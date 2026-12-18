@@ -33,9 +33,11 @@ struct NestedWiredModelTests {
     @Test("A press crosses two walls and waits once: the nested house takes the flat house's steps")
     func messageWaitsOnceAcrossWalls() throws {
         // The hand count. A state is (presses p, messages waiting on the house's one wire q, times lit l). Every press
-        // makes one message and every delivery lights the bulb once, so p = q + l, and the button allows p <= 2:
-        //   p = 0: (0,0,0)                  p = 1: (1,1,0) (1,0,1)          p = 2: (2,2,0) (2,1,1) (2,0,2)
-        // six states. `tap` runs where p < 2 (three states) and the one delivery where q > 0 (three states): six
+        // makes one message and every delivery lights the bulb once, so p = q + l, and the button allows p <= 2. The
+        // wire holds one message (its capacity, 1), so q <= 1:
+        //   p = 0: (0,0,0)                  p = 1: (1,1,0) (1,0,1)          p = 2: (2,1,1) (2,0,2)
+        // five states. `tap` runs where p < 2 and no message waits, (0,0,0) and (1,0,1): a press while one waits would
+        // overfill the queue, so the step is refused. The one delivery runs where q > 0, (1,1,0) and (2,1,1): four
         // transitions. The remote and the room have no wire and hold models of `@Action` steps, so they have no
         // inside step: the house has exactly one, its wire. The press reaches the house's queue in the `tap` step and
         // the bulb in the delivery step, so each message takes exactly ONE delivery step.
@@ -58,9 +60,9 @@ struct NestedWiredModelTests {
         let flatHouse = try shape(flatGraph, presses: "buttonPresses", lit: "bulbLit",
             queue: "_queue_button_pressed") { try flatStart.formalCall(for: $0).name }
 
-        let expected: Set<[Int]> = [[0, 0, 0], [1, 1, 0], [1, 0, 1], [2, 2, 0], [2, 1, 1], [2, 0, 2]]
+        let expected: Set<[Int]> = [[0, 0, 0], [1, 1, 0], [1, 0, 1], [2, 1, 1], [2, 0, 2]]
         #expect(house.states == expected)
-        #expect(house.transitions.values.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } } == 6)
+        #expect(house.transitions.values.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } } == 4)
         for (from, edges) in house.transitions {
             for (action, targets) in edges {
                 for to in targets {

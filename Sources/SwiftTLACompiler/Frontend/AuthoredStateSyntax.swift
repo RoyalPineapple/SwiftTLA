@@ -54,6 +54,9 @@ package struct AuthoredStateField {
         case expression(input: Int, binder: String)
     }
     package let domainDependency: DomainDependency?
+    /// Whether the domain is written `@In(values)`: any finite Swift collection of the field's type, read as a parameter's
+    /// `@In` is. `@TLADomain(set)` is read as a formal set.
+    package let domainIsCollection: Bool
     package let implicitDomain: ImplicitConfigurationDomain?
     package var hasExplicitDomain: Bool { configurationDomain != nil }
     package let identifier: TokenSyntax
@@ -209,6 +212,7 @@ package struct AuthoredStateField {
             var usesRefinementLabels = false
             var domain: ExprSyntax?
             var dependency: DomainDependency?
+            var domainIsCollection = false
             for entry in variable.attributes {
                 if let attribute = entry.as(AttributeSyntax.self), SourceDeclarationTypes.attributeName(attribute) == "Control" {
                     guard allowsControl, !configuration, !isControl else {
@@ -271,6 +275,26 @@ package struct AuthoredStateField {
                     } else {
                         throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute)
                     }
+                case "In" where configuration && domain == nil && arguments.count == 1 && argument.label == nil:
+                    domainIsCollection = true
+                    guard let path = argument.expression.as(KeyPathExprSyntax.self) else {
+                        domain = argument.expression
+                        break
+                    }
+                    // `@In(\Self.nodes)`: the members of an earlier configuration field, read by its name.
+                    guard path.root?.trimmedDescription == ownerName || path.root?.trimmedDescription == "Self",
+                          path.components.count == 1,
+                          let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
+                          let index = earlierFields[property.declName.baseName.sourceIdentifierName] else {
+                        throw SourceParseDiagnostic(message: "A key path in `@In` on a configuration field names an earlier "
+                            + "configuration field: `@In(\\Self.nodes)`.", source: attribute)
+                    }
+                    let name = property.declName.baseName.sourceIdentifierName
+                    dependency = .expression(input: index, binder: name)
+                    domain = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
+                case "In" where !configuration:
+                    throw SourceParseDiagnostic(message: "`@In` gives the values of a configuration `let` or a parameter. "
+                        + "A state `var` starts at its value, or at each of `anyOf(values)`.", source: attribute)
                 default:
                     throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute)
                 }
@@ -307,7 +331,8 @@ package struct AuthoredStateField {
             return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel,
                         isControl: isControl, usesRefinementLabels: usesRefinementLabels, fieldType: type, initial: initial,
                         preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
-                        configurationDomain: domain, domainDependency: dependency, implicitDomain: implicitDomain, identifier: identifier)
+                        configurationDomain: domain, domainDependency: dependency, domainIsCollection: domainIsCollection,
+                        implicitDomain: implicitDomain, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)

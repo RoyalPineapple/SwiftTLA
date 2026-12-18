@@ -30,8 +30,7 @@ struct SymmetricBoundary {
     }
 
     @Constraint var withinStage: Bool { stage <= 1 }
-    @ActionConstraint(on: \Self.stage)
-    func nonDecreasing(_ before: Int, _ after: Int) -> Bool { before <= after }
+    @ActionConstraint func nonDecreasing(next: Self) -> Bool { stage <= next.stage }
     @Fairness var progress: FairnessRule<Action> { .weak(.next, on: stage) }
     @TLAName("Reached") @Reachable var reached: Bool { stage == 1 }
     @TLAName("Nonnegative") @Invariant var nonnegative: Bool { stage >= 0 }

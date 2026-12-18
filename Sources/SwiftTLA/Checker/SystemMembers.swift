@@ -55,6 +55,9 @@ public protocol SystemMemberMachine: StateMachine {
     /// The member's state for a report, each part under its path from the top model: `home.phone: ...`.
     @_documentation(visibility: internal)
     func _systemDescription(at path: String) throws -> [String]
+    /// Whether the model is idle: no message waits on a wire at any depth inside it, and none of its inside steps is
+    /// enabled. A model of `@Action` steps is always idle; a model with a `@Process` is idle when no turn can run.
+    var isIdle: Bool { get throws }
 }
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
@@ -90,6 +93,15 @@ extension SystemMemberMachine {
 
     public func _systemDescription(at path: String) throws -> [String] {
         [path + ": " + (try describeForReport(snapshot))]
+    }
+
+    /// No wire is inside the model: it is idle when none of its inside steps, the turns of its process, can run, as
+    /// the engine model `SystemScheduling` decides.
+    public var isIdle: Bool {
+        get throws {
+            let enabled = try (1..<Self._systemInsideStepCount + 1).filter { try !_systemInsideSteps($0).isEmpty }
+            return SystemScheduling.isIdle(length: [], enabled: enabled, membersIdle: true)
+        }
     }
 }
 
@@ -230,6 +242,32 @@ private func hashMemberSnapshot<Machine: SystemMemberMachine>(_ machine: Machine
 /// The boxes' models at one state of a system, for building the author's system struct.
 public struct SystemModels: Sendable {
     let members: [SystemMemberState]
+    /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
+    /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
+    let observed: (queues: [[TransitionEffectObservation]], isIdle: Bool)?
+
+    /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
+    init(members: [SystemMemberState]) {
+        self.members = members
+        observed = nil
+    }
+
+    /// The boxes and what a claim reads beside them.
+    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], isIdle: Bool) {
+        self.members = members
+        observed = (queues: queues, isIdle: isIdle)
+    }
+
+    /// Whether the model is idle, for a claim; nil for a step.
+    public var _isIdle: Bool? { observed?.isIdle }
+
+    /// The messages waiting on the model's own wires, for a claim: wire by wire in the order written, oldest first on
+    /// each, each as `delivery` gives it from the wire's index and the message. Nil for a step.
+    public func _pendingDeliveries<Delivery>(_ delivery: (Int, TransitionEffectObservation) throws -> Delivery) rethrows
+        -> [Delivery]? {
+        guard let queues = observed?.queues else { return nil }
+        return try queues.indices.flatMap { wire in try queues[wire].map { try delivery(wire, $0) } }
+    }
 
     /// The author's struct of the box at `index`, whose machine is `Machine`.
     public func model<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws -> Machine.SystemModel {
@@ -351,6 +389,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
     /// The call of the system's action that is an inside step of the member: the member's call under its role.
     let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
+    /// Whether the member is idle at its state.
+    let idle: @Sendable (SystemMemberState) throws -> Bool
 
     /// The box `role` whose machine is `Machine`. `action` and `memberAction` name the box's inside steps in the system
     /// (the case of the system's `Action`) and take them back; `property` names the box's claims in the system (the
@@ -465,6 +505,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let call = try state.machine(as: Machine.self).formalCall(for: candidate)
             return FormalActionCall(name: PairedMachines.stepName(role: role, label: call.name), arguments: call.arguments)
         }
+        idle = { state in
+            try state.machine(as: Machine.self).isIdle
+        }
     }
 }
 
@@ -473,6 +516,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let sender: Int
     let effect: String
     let receiver: Int
+    /// The number of messages the wire's queue holds: its `capacity:`, or 1.
+    let capacity: Int
     /// Whether a message the receiver refuses leaves the queue (`.discard`).
     let discards: Bool
     /// Whether a message the receiver refuses fails the built-in claim `NoUnacceptedMessage` (`.fail`).
@@ -500,11 +545,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine>(
         from sender: Int, _: Sender.Type, effect: String, payload _: () -> Void,
         to receiver: Int, _: Receiver.Type, action: Receiver.Action,
-        unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
+        unaccepted: UnacceptedDelivery, capacity: Int, delivery: Spec.Action, discard: Spec.Action?
     ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
+        self.capacity = capacity
         discards = unaccepted == .discard
         fails = unaccepted == .fail
         self.delivery = delivery
@@ -520,11 +566,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine, each Value>(
         from sender: Int, _: Sender.Type, effect: String, payload _: (repeat each Value) -> Void,
         to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Action, repeat each Value>,
-        unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
+        unaccepted: UnacceptedDelivery, capacity: Int, delivery: Spec.Action, discard: Spec.Action?
     ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
+        self.capacity = capacity
         discards = unaccepted == .discard
         fails = unaccepted == .fail
         self.delivery = delivery

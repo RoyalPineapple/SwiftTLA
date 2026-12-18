@@ -12,7 +12,7 @@ struct ViewedHistoryReport {
         history += 1
     }
 
-    @ActionConstraint(on: \Self.history) func boundsHistory(_ before: Int, _ after: Int) -> Bool { after <= 2 }
+    @ActionConstraint func boundsHistory(next: Self) -> Bool { next.history <= 2 }
     @Invariant var historyBelowTwo: Bool { history < 2 }
     @Invariant var historyAtZero: Bool { history == 0 }
     @Reachable var historyAtOne: Bool { history == 1 }
@@ -40,7 +40,7 @@ struct ConstraintReport {
     }
 
     @Constraint var admitted: Bool { value == 0 }
-    @ActionConstraint(on: \Self.value) func allowed(_ before: Int, _ after: Int) -> Bool { after != 3 }
+    @ActionConstraint func allowed(next: Self) -> Bool { next.value != 3 }
 }
 
 @TLAModel

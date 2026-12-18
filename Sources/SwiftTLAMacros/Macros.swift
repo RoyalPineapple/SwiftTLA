@@ -84,10 +84,6 @@ public macro Invariant() = #externalMacro(module: "SwiftTLAModelPlugin", type: "
 @attached(peer)
 public macro Initial() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A condition on the completed validation summary, named by its method. Select it in `Machine.ValidationScenario.run`.
-@attached(peer)
-public macro Postcondition() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
 /// A state predicate the checker should try to reach, named by its property.
 @attached(peer)
 public macro Reachable() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -101,11 +97,11 @@ public macro Assumption() = #externalMacro(module: "SwiftTLAModelPlugin", type: 
 @attached(peer)
 public macro Constraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Filters checker transitions with a method that receives the projected value before and after the step.
-/// Public action execution still uses the original transition.
+/// Limits which steps the checker follows, named by its method: `self` is the state before the step, `next` the state
+/// after it. The checker does not follow a step for which the method returns false; the machine's `send` is not limited.
+/// `@ActionConstraint func allowed(next: Self) -> Bool { next.sent <= sent + 1 }`
 @attached(peer)
-public macro ActionConstraint(on value: AnyKeyPath) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro ActionConstraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a computed state projection that a check can use as its search identity, named by the property.
 @attached(peer)
@@ -137,6 +133,18 @@ public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAMode
 /// Binds a model's computed property to a linked formal module or to one typed instance of it.
 @attached(peer)
 public macro TLAInstance() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// The values a configuration field may be given: `@In(0...2) let route: Int`, `@In(["a", "b"]) let name: String`, or an
+/// earlier configuration field by key path, `@In(\Self.nodes) let leader: Int`. A parameter takes the same spelling
+/// through the property wrapper `In`; on a stored property Swift picks this macro, which only marks the field.
+@attached(peer)
+public macro In<Domain: Sequence>(_ domain: Domain) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
+
+/// A configuration field whose values are the members of an earlier configuration field: `@In(\Self.nodes)`.
+@attached(peer)
+public macro In<Root, Domain: Sequence>(_ domain: KeyPath<Root, Domain>) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
 
 /// Restricts a Configuration field to an explicit formal set of allowed values.
 @attached(peer)

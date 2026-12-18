@@ -29,14 +29,15 @@ struct Pairing {
     @Temporal var requestIsAnswered: TemporalProperty { .leadsTo(phone.state == .waiting, phone.state != .waiting) }
 }
 
-/// A wire that carries a value: each reading arrives as the argument of the log's action.
+/// A wire that carries a value: each reading arrives as the argument of the log's action. The wire holds two readings,
+/// so both may wait at once, in the order they were sent.
 @TLAModel
 struct MeteredLog {
     private(set) var meter = ReadingMeter()
     private(set) var log = ReadingLog()
 
     @Wiring var wires: Wires<Self> {
-        Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record)
+        Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record, capacity: 2)
         Passthrough(\.meter, .tick)
     }
 
@@ -105,8 +106,8 @@ struct RenamedSplit {
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
         Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge)
-        Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
+        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
         Passthrough(\.splitter, .split, as: "start")
         Passthrough(\.splitter, .bothBack, as: "done")
     }
@@ -122,8 +123,8 @@ struct QuietSplit {
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
         Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge)
-        Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
+        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
         Passthrough(\.splitter, .split)
         Ignored(\.splitter, .bothBack)
     }

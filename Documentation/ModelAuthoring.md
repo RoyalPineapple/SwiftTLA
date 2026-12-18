@@ -351,7 +351,9 @@ recurse. A value helper computes an expression without writing model state.
 Declare effects as an `@Effects` enum: each case is one output. `@Effects` on
 anything else, such as a protocol, is an error. Register effects with
 `@TLAModel(effects: CameraEffects.self)`. The methods on `effects` take the declared payload types and observe the values at the request
-site. A connected session delivers requests in issue order after a successful
+site. An `@Action` or a step of the `@Process` (a synchronous method the process awaits) requests outputs. The
+requests of a step belong to that step and are delivered after it. A request in the process function or in an `async`
+procedure, between steps, is an error: "Request an output inside a step. Code between steps is only order." A connected session delivers requests in issue order after a successful
 commit, each to the one handler the application gave it, which receives the
 enum value. The checker and formal export observe request values without
 invoking a handler. A paired model uses a typed `@PairBuilder` method to bind a
@@ -373,6 +375,7 @@ receiver's generated `Action.Delivery` member.
 | Swift conditionals | A predicate selects one continuation |
 | An `async` method that awaits turns, and its turns | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
+| `effects.name(...)` in a turn | Each request is bound where it is made; the turn assigns its whole list of requests once, on each path, before its control transfer |
 
 `choose(from:where:)` is the one way to pick a fixed member. Two equal Swift
 sets can list their members in different orders, so `.first`,
@@ -434,13 +437,11 @@ evidence.
 | `@Temporal` | The selected temporal formula holds on behaviors admitted by the model and fairness. |
 | `@Assumption` | The configuration and constants satisfy a precondition. |
 | `@Constraint` | Only matching states are admitted to exploration. |
-| `@ActionConstraint(on:)` | The projected before and after values admit an edge to exploration. |
+| `@ActionConstraint` | The checker follows only steps the method allows, from `self` to `next`. |
 | `@StateView` | A check can use the computed projection for state identity. |
-| `@Postcondition` | The selected condition holds over the finished checking summary. |
 
-State and action constraints limit exploration. They do not disable public
-execution, and generated checking can still report an invariant failure at
-an excluded boundary candidate. A reachability witness establishes existence.
+State and action constraints limit exploration (see [Constraints](#constraints)).
+A reachability witness establishes existence.
 Reporting an absent target requires completion within the claimed scope.
 
 A selected VIEW can merge complete snapshots. Exhausting the representative
@@ -448,6 +449,44 @@ graph establishes its traversal result within that scope. A projected cycle
 requires concrete replay evidence before it can be presented as a repeatable
 execution. Where omissions prevent a temporal or refinement conclusion,
 report the unavailable verdict.
+
+### Constraints
+
+A constraint bounds the search. It limits which states and steps the checker
+explores, like a final `require` that only the checker sees. The machine's
+`send` never reads it. A state constraint is a `Bool` property that the checker
+reads in each state before it expands it:
+
+```swift
+@Constraint var fewMessages: Bool { sent <= 3 }
+```
+
+An action constraint is a method that the checker calls on the state before a
+step, with the state after it. Use it to follow only some steps, for example
+only steps that send at most one message:
+
+```swift
+@ActionConstraint func allowed(next: Self) -> Bool { next.sent <= sent + 1 }
+```
+
+`self` and the bare property names read the state before the step, and
+`next.name` reads a stored property of the state after it. The method takes
+exactly one parameter, `next: Self`, and is not `mutating`, `async` or
+`throws`. A model can have several constraints of each kind; the checker
+follows a step only when every action constraint returns true. Each is named
+by its property or method, and `@TLAName("Name")` gives it another name. The
+checker runs your own compiled code, so a trap in a constraint is a finding
+like a trap in a claim. The TLA+ export writes the action constraints as one
+`ActionConstraint` operator, with `next.name` as the primed variable `name'`,
+and the TLC configuration line `ACTION_CONSTRAINT ActionConstraint`. Every
+check report names the constraints that limited it.
+
+When an action constraint returns false, the step is not followed: the
+checker adds no edge and does not explore the state after it through that
+step, as TLC does. The state still counts as having a successor, so it is not
+a deadlock, and the checker still evaluates invariants and reachability goals
+at that excluded boundary state, so it can report an invariant failure
+there.
 
 ### Fairness and symmetry
 
@@ -499,8 +538,11 @@ invariant marked `@Initial` can constrain those starts. A preferred start
 selects a default for execution while the checker can still explore every legal
 start. The complete snapshot includes `@Control` fields and generated control.
 
-The generated `Configuration` keeps the input types. Use `@TLADomain` to
-validate a finite input domain. A model without configuration has one empty
+The generated `Configuration` keeps the input types. Write `@In(values)` on an
+input to validate a finite input domain, as on a parameter:
+`@In(0...3) let limit: Int`, or an earlier input by key path,
+`@In(\Self.nodes) let leader: Int`. `@TLADomain` still states a formal set
+until the ports move to `@In`. A model without configuration has one empty
 configuration. An assumption-only model can validate its inputs without a
 generated state machine.
 

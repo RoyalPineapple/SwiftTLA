@@ -31,8 +31,7 @@ struct DivisionAdmission {
 
     @Constraint var admitted: Bool { x < stateLimit }
 
-    @SwiftTLAMacros.ActionConstraint(on: \Self.x)
-    func admittedStep(before: Int, after: Int) -> Bool { !limitActions || after < 3 }
+    @SwiftTLAMacros.ActionConstraint func admittedStep(next: Self) -> Bool { !limitActions || next.x < 3 }
 
     @TLAName("BeforeZeroDivisor") @Invariant var beforeZeroDivisor: Bool { x < 3 }
 }

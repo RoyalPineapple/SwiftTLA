@@ -211,7 +211,16 @@ extension ParserSession {
                 domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
             }
             let domainExpression: StateExpr?
-            if let syntax = field.configurationDomain {
+            if let syntax = field.configurationDomain, field.domainIsCollection {
+                // `@In(values)` means what it means on a parameter: a finite collection of the field's type.
+                let choice = choiceDomain(syntax, scope: domainScope)
+                guard let choice, choice.element == (try? field.resolvedType(using: sourceTypeResolver)) else {
+                    components.diagnostics.append(.init(
+                        message: "The values in `@In` on '\(field.name)' are a finite collection of the field's type.", source: syntax))
+                    continue
+                }
+                domainExpression = choice.domain
+            } else if let syntax = field.configurationDomain {
                 domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
             } else {
                 domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in

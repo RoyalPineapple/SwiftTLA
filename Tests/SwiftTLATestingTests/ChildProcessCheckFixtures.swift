@@ -57,3 +57,27 @@ struct TicketOffice {
         sold[seat] = true
     }
 }
+
+/// `CyclingCounter` with a fair step, a state constraint and an action constraint. Neither constraint removes a state
+/// of the cycle, so the check holds over the same three states.
+@TLAModel
+struct ConstrainedCyclingCounter {
+    private(set) var value = 0
+
+    @Fair @Action mutating func advance() throws {
+        try require(value < 2)
+        value += 1
+    }
+
+    @Action mutating func reset() throws {
+        try require(value == 2)
+        value = 0
+    }
+
+    @Constraint var belowFive: Bool { value < 5 }
+
+    @ActionConstraint(on: \Self.value)
+    func changes(_ before: Int, _ after: Int) -> Bool { before != after }
+
+    @Invariant var belowThree: Bool { value < 3 }
+}

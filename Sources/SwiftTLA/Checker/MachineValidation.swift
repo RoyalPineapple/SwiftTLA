@@ -604,7 +604,8 @@ public enum MachineValidator {
             exclusions.map { exclusions in
                 .init(identity: searchIdentity, stateComparison: stateComparison, initialIdentities: initialCount,
                       distinctStates: frontier.state.discovered,
-                      retainedTransitions: edgeCount, viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
+                      retainedTransitions: edgeCount, maximumLevel: maximumLevel,
+                      viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
                       fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
                       queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })

@@ -26,8 +26,7 @@ struct ProjectedStatePerEvaluationModel {
 
     @TLAName("SecondFixed") @Invariant var secondFixed: Bool { values["b"]! == 1 }
 
-    @ActionConstraint(on: \Self.values)
-    func changesOnlyTheFirst(_ before: [String: Int], _ after: [String: Int]) -> Bool {
-        after["a"]! != before["a"]! && after["b"]! == before["b"]! && before["b"]! == 1
+    @ActionConstraint func changesOnlyTheFirst(next: Self) -> Bool {
+        next.values["a"]! != values["a"]! && next.values["b"]! == values["b"]! && values["b"]! == 1
     }
 }

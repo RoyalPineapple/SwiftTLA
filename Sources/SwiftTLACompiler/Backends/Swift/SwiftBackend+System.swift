@@ -72,9 +72,10 @@ extension SwiftBackend {
             SwiftTLA.SystemWire(from: \(index[wire.senderHandle] ?? 0), \(sender).self, effect: \(String(reflecting: wire.effect)),
                 payload: \(sender).SystemEffects._Payload().\(name(wire.effect)),
                 to: \(index[wire.receiverHandle] ?? 0), \(receiver).self, action: \(wire.actionExpression.trimmedDescription),
-                unaccepted: \(policy), delivery: .\(name(delivery)), discard: \(discard))
+                unaccepted: \(policy), capacity: \(wire.capacity), delivery: .\(name(delivery)), discard: \(discard))
             """)
         }
+        let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
@@ -192,7 +193,7 @@ extension SwiftBackend {
         }
         let ownAction = system.own == nil ? "Swift.Never" : "OwnAction"
 
-        return """
+        return observed.declarations + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
         public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
@@ -282,6 +283,7 @@ extension SwiftBackend {
                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in
                     var _system = \(start)
                     \(loads.joined(separator: "\n"))
+                    \(observed.loads)
                     return _system
                 }
             }
@@ -302,5 +304,84 @@ extension SwiftBackend {
             }
         }
         """
+    }
+
+    /// What a claim of the model reads beside its state, and how `load` fills it in: `isIdle` for every model with
+    /// members, and `pendingDeliveries`, a list of the generated `Delivery`, for one with wires. Both are read-only.
+    /// `pendingDeliveries` and `Delivery` are private: the model's claims read them, and code outside the model cannot.
+    /// A struct built for a step, which reads neither, keeps the stored values as they start.
+    static func observedMembers(_ system: WiredSystemSyntax.System, typeName: String, machineOf: [String: String])
+        -> (declarations: String, loads: String) {
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        var declarations = """
+            /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
+            /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
+            /// answers the same outside it.
+            var isIdle: Swift.Bool { _swiftTLAIsIdle }
+            private var _swiftTLAIsIdle = false
+
+            """
+        var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
+        guard !system.wires.isEmpty else { return (declarations, loads) }
+        // One case for each wire, in the order written, named after its effect or its `as:` name. A wire to an action
+        // with arguments carries the values the receiver's `_DeliveryValues` names.
+        var cases: [String] = [], reads: [String] = [], equal: [String] = [], hashes: [String] = []
+        var carriesValues = false
+        for (index, wire) in system.wires.enumerated() {
+            let delivery = name(wire.deliveryName)
+            guard wire.actionOwner != nil else {
+                cases.append("case \(delivery)")
+                reads.append("case \(index): self = .\(delivery)")
+                equal.append("case (.\(delivery), .\(delivery)): true")
+                hashes.append("case .\(delivery): hasher.combine(\(index))")
+                continue
+            }
+            carriesValues = true
+            let values = (machineOf[wire.receiverHandle] ?? wire.receiverHandle) + "._DeliveryValues"
+            cases.append("case \(delivery)(\(values).\(name(wire.action)))")
+            reads.append("case \(index): self = try .\(delivery)(\(values)._decode_\(wire.action)(_message.arguments))")
+            equal.append("case (.\(delivery)(let _left), .\(delivery)(let _right)): _left == _right")
+            hashes.append("case .\(delivery): hasher.combine(\(index))")
+        }
+        // A tuple of values is not `Hashable`: the conformance compares the values and hashes the case.
+        let conformance = !carriesValues ? "" : """
+
+                static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+                    switch (lhs, rhs) {
+                    \(equal.joined(separator: "\n"))
+                    \(system.wires.count > 1 ? "default: false" : "")
+                    }
+                }
+
+                func hash(into hasher: inout Swift.Hasher) {
+                    switch self {
+                    \(hashes.joined(separator: "\n"))
+                    }
+                }
+            """
+        declarations += """
+            /// A message waiting on one of the model's own wires: one case for each wire, named after its effect or its
+            /// `as:` name, with the effect's values.
+            private enum Delivery: Swift.Hashable, Swift.Sendable {
+                \(cases.joined(separator: "\n"))
+
+                /// The message `_message` waiting on the wire at `_wire`, in the order the wires are written.
+                init(_wire: Swift.Int, _ _message: SwiftTLA.TransitionEffectObservation) throws {
+                    switch _wire {
+                    \(reads.joined(separator: "\n"))
+                    default: throw SwiftTLA.SystemMachineError.memberMismatch
+                    }
+                }\(conformance)
+            }
+
+            /// The messages waiting on the model's own wires: wire by wire in the order written, the oldest first on each.
+            /// A member's wires are its own: only the member's claims read its `pendingDeliveries`.
+            private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }
+            private var _swiftTLAPendingDeliveries: [Delivery] = []
+
+            """
+        loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_wire: $0, $1) }) {\n"
+            + "    _system._swiftTLAPendingDeliveries = _pending\n}"
+        return (declarations, loads)
     }
 }

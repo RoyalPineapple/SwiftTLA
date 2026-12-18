@@ -150,10 +150,14 @@ extension SystemMachine {
 
     public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
 
-    public static var pairQueueCapacity: Int? { Spec.wires.isEmpty ? nil : capacity }
+    /// The report's queue bound: the largest capacity of a wire, which bounds every queue. Nil without a wire.
+    public static var pairQueueCapacity: Int? { capacities.max() }
 
+    /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
+    /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
     private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
-        try Spec.load(SystemModels(members: snapshot.members))
+        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues).isIdle
+        return try Spec.load(SystemModels(members: snapshot.members, queues: snapshot.queues, isIdle: idle))
     }
 
     /// Whether the receiver of a `.fail` wire refuses the message at the front of its queue, as the model decides.
@@ -181,7 +185,7 @@ extension SystemMachine {
             violated += try member.violated(snapshot.members[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacity: Self.capacity) {
+           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: Self.capacities) {
             violated.append(overfill)
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try holdsUnacceptedMessage() {

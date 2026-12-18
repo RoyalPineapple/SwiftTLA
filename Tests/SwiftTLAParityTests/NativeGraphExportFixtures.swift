@@ -18,17 +18,8 @@ struct ReachabilityExportModel {
     @TLAName("BeyondLimit") @Reachable var beyondLimit: Bool { value > 2 }
     @StateView var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
 
-    @TLAName("TraceAccepted") @Postcondition
-    func traceAccepted(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 3 }
-
-    @TLAName("TooDeep") @Postcondition
-    func tooDeep(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 4 }
-
     static func scenarios() -> [Machine.ValidationScenario] {
-        [
-            .run("levelView", checking: [], deadlock: nil, view: .levelKey, postcondition: .traceAccepted),
-            .run("rejectedView", checking: [], deadlock: nil, view: .levelKey, postcondition: .tooDeep, expectingPostcondition: .violated)
-        ]
+        [.run("levelView", checking: [], deadlock: nil, view: .levelKey)]
     }
 }
 

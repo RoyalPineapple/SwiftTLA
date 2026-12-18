@@ -44,14 +44,15 @@ struct Worker {
     }
 }
 
-/// The dispatcher's jobs wait on one wire to the worker. The worker's turns are inside steps 2 and 3.
+/// The dispatcher's jobs wait on one wire to the worker, which holds both jobs. The worker's turns are inside steps 2
+/// and 3.
 @TLAModel
 struct Office {
     private(set) var dispatcher = Dispatcher()
     private(set) var worker = Worker()
 
     @Wiring var wires: Wires<Self> {
-        Wire(\.dispatcher, .job, to: \.worker, .assign)
+        Wire(\.dispatcher, .job, to: \.worker, .assign, capacity: 2)
         Passthrough(\.dispatcher, .post)
     }
 
@@ -61,7 +62,7 @@ struct Office {
 }
 
 /// The office by hand: the wire's queue is `waiting`, its delivery is `deliver`, and the worker's process is the
-/// model's own.
+/// model's own. The dispatcher posts at most two jobs, so the queue never holds more than the wire's capacity, 2.
 @TLAModel
 struct FlatOffice {
     private(set) var sent = 0
@@ -113,7 +114,7 @@ struct NestedOffice {
     private(set) var desk = WorkDesk()
 
     @Wiring var wires: Wires<Self> {
-        Wire(\.dispatcher, .job, to: \.desk, .assign)
+        Wire(\.dispatcher, .job, to: \.desk, .assign, capacity: 2)
         Passthrough(\.dispatcher, .post)
     }
 

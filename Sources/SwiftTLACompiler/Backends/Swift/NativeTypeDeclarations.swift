@@ -115,7 +115,6 @@ package struct NativeTypeDeclarations: Sendable {
                 $0.bindings.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
             })
             pending.append(contentsOf: program.behavior.validationViews.map(\.expression))
-            pending.append(contentsOf: program.behavior.namedPostconditions.map(\.expression))
             pending.append(contentsOf: program.behavior.actions.flatMap { $0.bindings.map(\.domain) })
             pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.expression.predicates.map(\.expression) })
             pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })

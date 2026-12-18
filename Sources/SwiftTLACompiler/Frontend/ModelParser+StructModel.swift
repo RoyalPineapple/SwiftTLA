@@ -209,18 +209,6 @@ extension ParserSession {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
         switch property.role {
-        case .postcondition:
-            guard let method = property.declaration.as(FunctionDeclSyntax.self),
-                  let summary = property.parameters.first, summary.name != "_", summary.domain == nil,
-                  StructModelSyntax.isPostconditionSummary(summary.type) else {
-                throw SourceParseDiagnostic(message: "Use one MachineValidationSummary<Machine.Property> parameter "
-                    + "for @Postcondition.", source: property.declaration)
-            }
-            let scope = sourceScope.extendingCheckingSummary(summary.name)
-            let expression = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration), scope: scope)
-            components.namedPostconditions.append((method.name.sourceIdentifierName, name, expression))
-            declarationLocations.properties["postconditions.\(name)", default: []].append(offset)
         case .stateView:
             guard let type = try? sourceTypeResolver.resolve(property.resultType),
                   let value = Self.singleExpression(in: property.body),
@@ -278,19 +266,21 @@ extension ParserSession {
             components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings, reference: reference))
             declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .actionConstraint:
-            guard let projection = property.projection,
-                  let member = Self.modelPropertyName(in: projection, model: model.typeName) else {
-                throw SourceParseDiagnostic(message: "Use a key path to a model property in @ActionConstraint.", source: property.declaration)
+            // `self.x` and `x` read the state before the step, `next.x` the state after it: `x` and `x'` in TLA+.
+            // Each `next.x` reads through a local bound to `x'`, so every place that reads a local reads it.
+            var scope = sourceScope
+            for field in authoredStateFields {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
+                guard let value = sourceScope.value(for: reference) else { continue }
+                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
             }
-            let reference = DeclReferenceExprSyntax(baseName: member)
-            guard let shape = sourceScope.shape(for: reference), let value = sourceScope.value(for: reference),
-                  property.parameters.allSatisfy({ (try? sourceTypeResolver.resolve($0.type)) == shape }) else {
-                throw SourceParseDiagnostic(message: "The before and after parameters must have the projected property's type.",
-                    source: projection)
+            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
+            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
+            if let leftover = NextStateReads.otherUse(in: body) {
+                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
+                    + "its stored properties, as `next.name`.", source: leftover)
             }
-            let scope = sourceScope.extending(binding: property.parameters[0].name, to: value, shape: shape)
-                .extending(binding: property.parameters[1].name, to: .nextState(value), shape: shape)
-            let predicate = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+            let predicate = try parsePredicateBody(body, named: name, kind: property.role.rawValue,
                 source: Syntax(property.declaration), scope: scope)
             components.actionConstraints.append(.init(predicate, sourceOffset: offset))
         case .invariant, .reachable, .assumption, .constraint:
@@ -388,5 +378,46 @@ extension ParserSession {
               let root = path.root?.as(IdentifierTypeSyntax.self), ["Self", model].contains(root.name.text),
               let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
         return property.declName.baseName.trimmed
+    }
+}
+
+/// Rewrites each `next.x` of an `@ActionConstraint` body, where `x` is a stored state property, into one reference to a
+/// local the reader binds to `x'`. The local's name is no Swift identifier, so it never meets a name the author wrote.
+/// The rewritten text has the same length as the written one, so every node keeps its source position.
+private final class NextStateReads: SyntaxRewriter {
+    let fields: Set<String>
+
+    init(fields: Set<String>) {
+        self.fields = fields
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func boundName(_ field: String) -> String { "next." + field }
+
+    override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+        guard let base = node.base?.as(DeclReferenceExprSyntax.self), base.baseName.text == "next",
+              node.declName.argumentNames == nil, fields.contains(node.declName.baseName.sourceIdentifierName) else {
+            return super.visit(node)
+        }
+        let token = TokenSyntax.identifier(Self.boundName(node.declName.baseName.sourceIdentifierName),
+            leadingTrivia: node.leadingTrivia, trailingTrivia: node.trailingTrivia)
+        return ExprSyntax(DeclReferenceExprSyntax(baseName: token))
+    }
+
+    /// A `next` left after the rewrite: the state after the step used whole, or a property that is not stored state.
+    static func otherUse(in body: CodeBlockItemListSyntax) -> DeclReferenceExprSyntax? {
+        final class Finder: SyntaxVisitor {
+            var found: DeclReferenceExprSyntax?
+            override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+                if found == nil, node.baseName.text == "next",
+                   node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id {
+                    found = node
+                }
+                return .skipChildren
+            }
+        }
+        let finder = Finder(viewMode: .sourceAccurate)
+        finder.walk(body)
+        return finder.found
     }
 }

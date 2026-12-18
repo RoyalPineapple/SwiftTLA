@@ -35,6 +35,10 @@
 // Its own actions are inputs and its own effects that no wire carries are outputs, under their own names. A `Wire`
 // may end at an own action, `Wire(\.sensor, .lowBattery, to: .batteryWarning)`, or start at an own effect,
 // `Wire(.alarm, to: \.siren, .ring)`.
+//
+// A wire's queue holds one message, or `capacity:` messages. A model's claims read the messages waiting on its own
+// wires, `pendingDeliveries`, and whether it is idle, `isIdle`, which `@TLAModel` writes into the struct: the first
+// private, so that only the model's claims read it.
 
 /// An effect family that a wire can name: `@Effects` gives each family a static member for each of its effects.
 public protocol WiredEffects {
@@ -70,12 +74,16 @@ public struct SystemNoPayload: Sendable {
 /// The messages of a wire wait in a queue of their own, first in, first out. Delivering one is a step of the system.
 /// A message waits while the receiver refuses the action, unless the wire says `unaccepted: .discard`.
 /// Every wire is weakly fair: a message that the receiver can take is delivered.
+///
+/// The queue holds one message, or `capacity:` messages (a whole number of 1 or more): a step that would add a message
+/// to a full queue is not a step. The model's `pendingDeliveries` names the messages waiting on a wire by the effect's
+/// name, or by the name `as:` gives (a Swift identifier), which two wires of one model whose effects share a name need.
 public struct Wire<System>: Sendable {
     /// A wire to an action without arguments: `Wire(\.phone, .pairRequest, to: \.device, .pairRequested)`.
     public init<Sender: SystemMemberModel, Receiver: SystemMemberModel>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
         to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        unaccepted: UnacceptedDelivery = .wait
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) {}
 
     /// A wire whose effect carries values to an action with the same arguments in the same order:
@@ -83,7 +91,7 @@ public struct Wire<System>: Sendable {
     public init<Sender: SystemMemberModel, Receiver: SystemMemberModel, each Value>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
         to receiver: KeyPath<System, Receiver>, _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
-        unaccepted: UnacceptedDelivery = .wait
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) {}
 }
 
@@ -94,26 +102,28 @@ extension Wire where System: SystemMemberModel {
     /// A wire to an own action without arguments: `Wire(\.device, .lowBattery, to: .batteryWarning)`.
     public init<Sender: SystemMemberModel, Spec>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect, to action: Spec.OwnAction,
-        unaccepted: UnacceptedDelivery = .wait
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire whose effect carries values to an own action with the same arguments in the same order:
     /// `Wire(\.meter, .reading, to: Home.Action.Delivery.record)`.
     public init<Sender: SystemMemberModel, Spec, each Value>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
-        to action: DeliveryAction<Spec.OwnAction, repeat each Value>, unaccepted: UnacceptedDelivery = .wait
+        to action: DeliveryAction<Spec.OwnAction, repeat each Value>,
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire from an own effect to an action of a member without arguments: `Wire(.alarm, to: \.phone, .ring)`.
     public init<Receiver: SystemMemberModel, Spec>(
         _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        unaccepted: UnacceptedDelivery = .wait
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire whose own effect carries values to an action of a member with the same arguments in the same order.
     public init<Receiver: SystemMemberModel, Spec, each Value>(
         _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>,
-        _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>, unaccepted: UnacceptedDelivery = .wait
+        _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
+        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 }
 
@@ -331,4 +341,18 @@ public func _systemPassthroughDescription(_ name: String, _ action: some Sendabl
     let text = String(describing: action)
     guard let open = text.firstIndex(of: "(") else { return name }
     return name + text[open...]
+}
+
+/// The value at `index` of a message's values, as the receiving action takes it: one value of a case of a wired model's
+/// `Delivery`. The receiver's generated `_DeliveryValues` writes one call for each value of an action with arguments.
+@_documentation(visibility: internal)
+public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservation.Argument], _ index: Int) throws -> Value {
+    guard arguments.indices.contains(index) else { throw TransitionEffectError.invalidRequest }
+    let value: Any = switch arguments[index] {
+    case .integer(let integer): integer
+    case .string(let string): string
+    case .boolean(let boolean): boolean
+    }
+    guard let typed = value as? Value else { throw TransitionEffectError.invalidRequest }
+    return typed
 }

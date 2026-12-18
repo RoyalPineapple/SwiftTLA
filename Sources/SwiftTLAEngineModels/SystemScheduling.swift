@@ -30,10 +30,14 @@ import SwiftTLAMacros
 ///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
 ///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
 ///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
-/// - `admits(before:after:capacity:)`: a step that appends to a queue is refused (it is not a step) when that queue
-///   held a message before the step and holds more than `capacity` after it. A step may fill an empty queue past the
-///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacity:)`) then reports it. The rule is the
+/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`Wire(..., capacity: 3)`, 1 when the
+///   wire does not say). A step that appends to a queue is refused (it is not a step) when that queue held a message
+///   before the step and holds more than its wire's capacity after it. A step may fill an empty queue past the
+///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacities:)`) then reports it. The rule is the
 ///   same for every step that sends: an outside input, a delivery whose receiver answers, and a process step.
+/// - `isIdle(length:enabled:membersIdle:)`: a system is idle when no message waits on any of its wires, no inside step
+///   is enabled, and every member is idle (no message waits inside it either). A system can be quiet and not idle: a
+///   message waits that its receiver refuses.
 /// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
 ///
 /// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
@@ -62,10 +66,10 @@ import SwiftTLAMacros
 /// - Round robin does not bound overtaking from three steps on: the environment can disable a step exactly at the
 ///   picks that would reach it. So round robin gives weak fairness, not strong.
 ///
-/// A queue is a window of sequence numbers counted modulo `capacity + 1`: the messages sent and not yet removed. A push
-/// gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the window is the
-/// queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running system keeps only
-/// `order`.
+/// A queue is a window of sequence numbers counted modulo its wire's capacity plus one: the messages sent and not yet
+/// removed. A push gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the
+/// window is the queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running
+/// system keeps only `order`.
 @TLAModel
 struct SystemScheduling {
     /// What a delivery on a wire does now.
@@ -93,8 +97,8 @@ struct SystemScheduling {
     let discarding: Set<Int>
     /// The wires on which a refused message is a failure (`unaccepted: .fail`). Every other wire waits.
     let failing: Set<Int>
-    /// The number of messages one queue holds.
-    let capacity: Int
+    /// For each wire, the number of messages its queue holds.
+    let capacities: [Int]
     /// The scheduler's rule: oldest first (strong fairness) when true, round robin (weak fairness) when false.
     let oldestFirst: Bool
 
@@ -106,9 +110,10 @@ struct SystemScheduling {
 
     /// The number of messages waiting on each wire.
     private(set) var length: [Int]
-    /// For each wire, the messages sent on it, modulo `capacity + 1`: the number the next message gets.
+    /// For each wire, the messages sent on it, modulo its capacity plus one: the number the next message gets.
     private(set) var sent: [Int]
-    /// For each wire, the messages removed from it, modulo `capacity + 1`: the number of the oldest waiting message.
+    /// For each wire, the messages removed from it, modulo its capacity plus one: the number of the oldest waiting
+    /// message.
     private(set) var removed: [Int]
     /// The wires whose receiver takes the message at the front now.
     private(set) var accepting: Set<Int> = []
@@ -133,14 +138,14 @@ struct SystemScheduling {
     private(set) var overtaken: [Int]
 
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, discarding: Set<Int>, failing: Set<Int>,
-         capacity: Int, oldestFirst: Bool) {
+         capacities: [Int], oldestFirst: Bool) {
         self.boxes = boxes
         self.senders = senders
         self.receivers = receivers
         self.processes = processes
         self.discarding = discarding
         self.failing = failing
-        self.capacity = capacity
+        self.capacities = capacities
         self.oldestFirst = oldestFirst
         length = Array(repeating: 0, count: senders.count)
         sent = Array(repeating: 0, count: senders.count)
@@ -158,10 +163,10 @@ struct SystemScheduling {
     }
 
     /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
-    /// before the step may not hold more than `capacity` after it.
-    static func admits(before: [Int], after: [Int], capacity: Int) -> Bool {
+    /// before the step may not hold more than its wire's capacity after it.
+    static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
         (0..<before.count).allSatisfy { wire in
-            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacity
+            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacities[wire]
         }
     }
 
@@ -171,9 +176,15 @@ struct SystemScheduling {
         fails && queued > 0 && !accepted
     }
 
-    /// Whether every queue holds at most `capacity` messages: the built-in claim `NoQueueOverfill`.
-    static func withinCapacity(_ length: [Int], capacity: Int) -> Bool {
-        length.allSatisfy { queued in queued <= capacity }
+    /// Whether every queue holds at most its wire's capacity: the built-in claim `NoQueueOverfill`.
+    static func withinCapacity(_ length: [Int], capacities: [Int]) -> Bool {
+        (0..<length.count).allSatisfy { wire in length[wire] <= capacities[wire] }
+    }
+
+    /// Whether a system is idle: no message waits on any of its wires, none of its inside steps is enabled, and each
+    /// of its members is idle. `enabled` lists the enabled inside steps.
+    static func isIdle(length: [Int], enabled: [Int], membersIdle: Bool) -> Bool {
+        membersIdle && enabled.isEmpty && length.allSatisfy { queued in queued == 0 }
     }
 
     /// The scheduler's first order of `count` inside steps: in order of number.
@@ -213,50 +224,51 @@ struct SystemScheduling {
         (0..<left.count).map { wire in left[wire] - right[wire] }
     }
 
-    /// Each counter advanced by `change`, modulo `modulus`.
-    static func counted(_ counters: [Int], _ change: [Int], modulus: Int) -> [Int] {
-        (0..<counters.count).map { wire in (counters[wire] + change[wire]) % modulus }
+    /// Each wire's counter advanced by `change`, modulo the wire's capacity plus one.
+    static func counted(_ counters: [Int], _ change: [Int], capacities: [Int]) -> [Int] {
+        (0..<counters.count).map { wire in (counters[wire] + change[wire]) % (capacities[wire] + 1) }
     }
 
     /// Whether the delivery on `wire` is a step: it drops the front message, or the receiver takes it and the reply
     /// on wire `reply` (zero: none) is admitted after the front message left.
     static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, discards: Bool,
-                             capacity: Int) -> Bool {
+                             capacities: [Int]) -> Bool {
         let decision = delivery(queued: length[wire - 1], accepted: accepted, discards: discards)
         let rest = minus(length, one(on: wire, wires: length.count))
         return decision == Delivery.discard
             || (decision == Delivery.deliver
-                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacity: capacity))
+                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities))
     }
 
     /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
-    static func processRuns(length: [Int], reply: Int, capacity: Int) -> Bool {
-        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacity: capacity)
+    static func processRuns(length: [Int], reply: Int, capacities: [Int]) -> Bool {
+        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacities: capacities)
     }
 
     /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
     static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], discarding: Set<Int>,
-                             ready: Set<Int>, processes: Int, capacity: Int) -> [Int] {
+                             ready: Set<Int>, processes: Int, capacities: [Int]) -> [Int] {
         (1..<length.count + processes + 1).map { step in step }.filter { step in
             step > length.count
-                ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacity: capacity)
+                ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacities: capacities)
                 : deliveryRuns(step, length: length, accepted: accepting.contains(step), reply: replies[step - 1],
-                               discards: discarding.contains(step), capacity: capacity)
+                               discards: discarding.contains(step), capacities: capacities)
         }
     }
 
     /// The inside steps enabled now.
     var enabledNow: [Int] {
         Self.enabledSteps(length: length, accepting: accepting, replies: replies, discarding: discarding,
-                          ready: ready, processes: processes, capacity: capacity)
+                          ready: ready, processes: processes, capacities: capacities)
     }
 
     /// The step a running system takes next, or zero when it is quiet.
     var nextStep: Int { Self.nextToRun(order: order, enabled: enabledNow, oldestFirst: oldestFirst) }
 
     @Assumption var wellFormed: Bool {
-        boxes > 0 && capacity > 0 && processes >= 0 && senders.count + processes > 0
-            && receivers.count == senders.count
+        boxes > 0 && processes >= 0 && senders.count + processes > 0
+            && receivers.count == senders.count && capacities.count == senders.count
+            && capacities.allSatisfy { capacity in capacity > 0 }
             && senders.allSatisfy { box in box >= 1 && box <= boxes }
             && receivers.allSatisfy { box in box >= 1 && box <= boxes }
             && discarding.allSatisfy { wire in wireNumbers.contains(wire) && !failing.contains(wire) }
@@ -271,9 +283,9 @@ struct SystemScheduling {
         try require(first == 0 || senders[first - 1] == box)
         try require(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try require(Self.admits(before: length, after: Self.plus(length, added), capacity: capacity))
+        try require(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
         length = Self.plus(length, added)
-        sent = Self.counted(sent, added, modulus: capacity + 1)
+        sent = Self.counted(sent, added, capacities: capacities)
     }
 
     @Action mutating func accept(@In(\Self.wireNumbers) wire: Int) throws {
@@ -322,8 +334,8 @@ struct SystemScheduling {
         let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
         let added = Self.one(on: sending, wires: wires)
         length = Self.plus(Self.minus(length, taken), added)
-        sent = Self.counted(sent, added, modulus: capacity + 1)
-        removed = Self.counted(removed, taken, modulus: capacity + 1)
+        sent = Self.counted(sent, added, capacities: capacities)
+        removed = Self.counted(removed, taken, capacities: capacities)
         overtaken = oldestFirst
             ? (1..<wires + processes + 1).map { step in
                 step == chosen ? 0
@@ -363,14 +375,22 @@ struct SystemScheduling {
         !oldestFirst || overtaken.allSatisfy { times in times < senders.count + processes }
     }
 
-    // Holds while no single step sends more than `capacity` messages on one wire; an outside input here sends two.
+    // An idle system takes no inside step: a running system stops when it is idle, and may stop before, when a
+    // message waits that its receiver refuses.
+    @Invariant var idleSystemIsQuiet: Bool {
+        !Self.isIdle(length: length, enabled: enabledNow, membersIdle: true) || nextStep == 0
+    }
+
+    // Holds while no single step sends more than a wire's capacity on it; an outside input here sends two.
     @Invariant var queueWithinCapacity: Bool {
-        Self.withinCapacity(length, capacity: capacity)
+        Self.withinCapacity(length, capacities: capacities)
     }
 
     // The messages waiting on a wire are those sent and not removed, and a pop takes the oldest.
     @Invariant var firstInFirstOut: Bool {
-        (0..<senders.count).allSatisfy { wire in (removed[wire] + length[wire]) % (capacity + 1) == sent[wire] }
+        (0..<senders.count).allSatisfy { wire in
+            (removed[wire] + length[wire]) % (capacities[wire] + 1) == sent[wire]
+        }
     }
 
     // A message leaves its queue only when its receiver takes it, or when its receiver refuses it on a discarding wire.
@@ -381,10 +401,11 @@ struct SystemScheduling {
 
     // An inside step sends only when its receiver takes the message or it is a process step, and only what the
     // capacity admits: a delivery's reply and a process step's message obey the rule an outside input obeys. Like
-    // `queueWithinCapacity`, it holds while no outside input sends more than `capacity` messages on one wire.
+    // `queueWithinCapacity`, it holds while no outside input sends more than a wire's capacity on it.
     @Invariant var insideSendsAreAdmitted: Bool {
         ranSent == 0
-            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn) && length[ranSent - 1] <= capacity)
+            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn)
+                && length[ranSent - 1] <= capacities[ranSent - 1])
     }
 
     // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.

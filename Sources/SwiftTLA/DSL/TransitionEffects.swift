@@ -152,6 +152,72 @@ package struct IssuedTransitionEffect: Sendable, Equatable {
     }
 }
 
+/// The requests of one process step as one assignment. An action clears the list of requests and then appends each
+/// request to it. A process step is one PlusCal label, and PlusCal assigns a variable at most once on each path through
+/// a label. So a process step binds each request where it is made, and assigns the whole list once at the end of each
+/// path, before the path leaves the step. A step that makes no request assigns the empty list.
+package enum ProcessStepRequests {
+    package static func assignedOnce(_ statements: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
+        var count = 0
+        return collect(statements, pending: [], count: &count)
+    }
+
+    private static func collect(
+        _ statements: [AlgorithmStatementModel], pending: [StateExpr], count: inout Int
+    ) -> [AlgorithmStatementModel] {
+        let root = TransitionEffectOperand.root
+        var kept: [AlgorithmStatementModel] = []
+        for index in statements.indices {
+            let rest = Array(statements[(index + 1)...])
+            switch statements[index] {
+            case .set(target: .root(root), value: .tupleAppend(.variable(root), let request)):
+                // The request's value is the one at this point of the step, before any later assignment.
+                count += 1
+                let name = "__binder_request\(count)"
+                return kept + [.letBinding(variable: .local(name), value: request,
+                    collect(rest, pending: pending + [.variable(name)], count: &count))]
+            case .ifElse(let condition, let yes, let no) where continues(yes) || continues(no):
+                return kept + [.ifElse(condition, collect(yes + rest, pending: pending, count: &count),
+                    collect(no + rest, pending: pending, count: &count))]
+            case .either(let first, let second) where continues(first) || continues(second):
+                return kept + [.either(collect(first + rest, pending: pending, count: &count),
+                    collect(second + rest, pending: pending, count: &count))]
+            case .letBinding(let variable, let value, let body) where continues(body):
+                return kept + [.letBinding(variable: variable, value: value,
+                    collect(body + rest, pending: pending, count: &count))]
+            case .with(let variable, let source, let body) where continues(body):
+                return kept + [.with(variable: variable, source: source, collect(body + rest, pending: pending, count: &count))]
+            case .choose(let variable, let domain, let body) where continues(body):
+                return kept + [.choose(variable: variable, domain: domain,
+                    collect(body + rest, pending: pending, count: &count))]
+            case .goto, .stop, .return, .call:
+                return kept + [assignment(pending)] + statements[index...]
+            default:
+                kept.append(statements[index])
+            }
+        }
+        return kept + [assignment(pending)]
+    }
+
+    /// Whether the end of the step's list of requests lies inside `statements`: they make a request or leave the step.
+    private static func continues(_ statements: [AlgorithmStatementModel]) -> Bool {
+        let root = TransitionEffectOperand.root
+        return statements.contains { statement in
+            switch statement {
+            case .set(target: .root(root), value: .tupleAppend(.variable(root), _)), .goto, .stop, .return, .call: true
+            case .ifElse(_, let first, let second), .either(let first, let second): continues(first) || continues(second)
+            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): continues(body)
+            default: false
+            }
+        }
+    }
+
+    private static func assignment(_ requests: [StateExpr]) -> AlgorithmStatementModel {
+        .set(target: .root(TransitionEffectOperand.root), value: requests.isEmpty ? TransitionEffectOperand.empty
+            : .assertView(.tupleLiteral(requests), TransitionEffectOperand.requestsShape))
+    }
+}
+
 /// Holds the committed machine on the actor that connected it, and delivers its requests there.
 ///
 /// A session is not `Sendable`: it stays on the actor that made it. Only the closure a receiver gets

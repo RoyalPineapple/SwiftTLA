@@ -40,7 +40,7 @@ struct ProcessMemberModelTests {
         //   and at finished:                                                             5
         //   start, at start where j = s - q > 0: (1,0), (2,0), (2,1):                    3
         //   finish, at finish:                                                           3
-        // 16 transitions. A queue holds at most two jobs, its capacity, so no step waits for room.
+        // 16 transitions. The wire holds two jobs (`capacity: 2`), so no step waits for room.
         #expect(Worker.Machine._systemInsideStepCount == 2)
         #expect(Office.Interleaving._systemInsideStepCount == 3)
         #expect(WorkDesk.Interleaving._systemInsideStepCount == 2)

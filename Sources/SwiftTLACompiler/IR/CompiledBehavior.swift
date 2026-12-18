@@ -11,13 +11,10 @@ package struct CompiledBehavior: Sendable {
         }
         return inline + namedViews.enumerated().map { (validationScenarios.count + $0.offset, $0.element.expression) }
     }
-    package var namedPostconditions: [CompiledNamedPostcondition] = []
+    /// The postcondition each validation scenario selects inline, by scenario index.
     package var validationPostconditions: [(index: Int, name: String, expression: IRExpr)] {
-        let inline: [(index: Int, name: String, expression: IRExpr)] = validationScenarios.enumerated().compactMap { index, scenario in
+        validationScenarios.enumerated().compactMap { index, scenario in
             scenario.postcondition.map { (index, $0.name, $0.expression) }
-        }
-        return inline + namedPostconditions.enumerated().map {
-            (validationScenarios.count + $0.offset, $0.element.name, $0.element.expression)
         }
     }
     package let validationScenarios: [CompiledValidationScenario]
@@ -73,12 +70,6 @@ package struct CompiledBehavior: Sendable {
         let views = try mode.map(namedViews) { view in
             let value = try expression(view.expression, root, .view)
             return (view.name, value)
-        }
-        let postconditions = try mode.map(namedPostconditions) { postcondition in
-            let value = try expression(postcondition.expression, root, .postcondition)
-            return mode.assemble(postcondition) {
-                .init(swiftName: postcondition.swiftName, name: postcondition.name, expression: value)
-            }
         }
         let scenarios = try mode.map(validationScenarios) { scenario in
             let scope = IRStructuralScope(.scenario(scenario.name))
@@ -142,7 +133,7 @@ package struct CompiledBehavior: Sendable {
         let assume = try assume.map { try $0.map { try expression($0, root, .condition) } }
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
-                checkingRegisterInitializations: registerInitializations, namedViews: views, namedPostconditions: postconditions,
+                checkingRegisterInitializations: registerInitializations, namedViews: views,
                 validationScenarios: scenarios, initializations: initializations, initialInvariant: initialInvariant, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
@@ -150,16 +141,6 @@ package struct CompiledBehavior: Sendable {
         }
     }
 
-}
-
-package struct CompiledNamedPostcondition: Sendable {
-    package let swiftName: String
-    package let name: String
-    package let expression: IRExpr
-
-    package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
-        try .init(swiftName: swiftName, name: name, expression: transform(expression))
-    }
 }
 
 package struct CompiledFairnessProfile: Sendable {

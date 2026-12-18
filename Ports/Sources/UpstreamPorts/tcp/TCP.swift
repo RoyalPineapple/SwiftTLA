@@ -267,21 +267,17 @@ package struct TCPModel {
         }
     }
 
-    typealias Connection = Triple<[Peer: Bool], [Peer: Phase], [Peer: [Segment]]>
-    var connection: Connection { Triple(first: hasControlBlock, second: phase, third: inbox) }
-
     // SingleActiveOpen excludes any edge satisfying OPEN or SEND, even when another action produced it.
-    @ActionConstraint(on: \Self.connection)
-    func singleActiveOpen(_ before: Connection, _ after: Connection) -> Bool {
+    @ActionConstraint func singleActiveOpen(next: Self) -> Bool {
         !peers.contains { local in peers.contains { remote in
-            let remoteUnchanged = after.second[remote]! == before.second[remote]!
-                && after.first[remote]! == before.first[remote]!
-            let opens = before.second[local]! == Phase.closed && after.first[local]!
-            let passive = opens && after.second[local]! == Phase.listening && after.third[remote]! == before.third[remote]!
-            let sends = before.second[local]! == Phase.listening && after.first[local]! == before.first[local]!
-            let active = (opens || sends) && after.second[local]! == Phase.synSent
-                && after.third[remote]! == before.third[remote]! + [Segment.syn]
-            return local != remote && remoteUnchanged && after.third[local]! == before.third[local]! && (passive || active)
+            let remoteUnchanged = next.phase[remote]! == phase[remote]!
+                && next.hasControlBlock[remote]! == hasControlBlock[remote]!
+            let opens = phase[local]! == Phase.closed && next.hasControlBlock[local]!
+            let passive = opens && next.phase[local]! == Phase.listening && next.inbox[remote]! == inbox[remote]!
+            let sends = phase[local]! == Phase.listening && next.hasControlBlock[local]! == hasControlBlock[local]!
+            let active = (opens || sends) && next.phase[local]! == Phase.synSent
+                && next.inbox[remote]! == inbox[remote]! + [Segment.syn]
+            return local != remote && remoteUnchanged && next.inbox[local]! == inbox[local]! && (passive || active)
         } }
     }
 }

@@ -13,7 +13,8 @@ import Testing
 struct SystemFollowsSchedulingModelTests {
     private typealias Model = SwiftTLAEngineModels.SystemScheduling
 
-    /// The model's configuration for the system `Spec`: its boxes, its wires and what each wire does with a refusal.
+    /// The model's configuration for the system `Spec`: its boxes, its wires, what each wire does with a refusal and
+    /// how many messages each wire's queue holds.
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
         return .init(boxes: Spec.members.count, senders: wires.map { $0.sender + 1 },
@@ -21,7 +22,7 @@ struct SystemFollowsSchedulingModelTests {
                      processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
                      discarding: Set(wires.indices.filter { wires[$0].discards }.map { $0 + 1 }),
                      failing: Set(wires.indices.filter { wires[$0].fails }.map { $0 + 1 }),
-                     capacity: SystemMachine<Spec>.capacity, oldestFirst: false)
+                     capacities: SystemMachine<Spec>.capacities, oldestFirst: false)
     }
 
     /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
@@ -97,9 +98,13 @@ struct SystemFollowsSchedulingModelTests {
             let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count), accepting: accepting,
                                              replies: answers.map(\.reply), discarding: configuration.discarding,
                                              ready: ready, processes: configuration.processes,
-                                             capacity: configuration.capacity)
+                                             capacities: configuration.capacities)
             let state = try system.describeForReport(snapshot)
             #expect(SystemMachine<Spec>.numbers(of: taken) == enabled, "\(state)")
+            // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
+            let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(snapshot.members[$0]) }
+            #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,
+                                                      membersIdle: membersIdle), "\(state)")
         }
     }
 

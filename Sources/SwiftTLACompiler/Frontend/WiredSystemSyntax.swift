@@ -65,11 +65,13 @@ package enum WiredSystemSyntax {
     /// The role of the model's own part, as a box of its system: `self`.
     package static let ownRole = "self"
 
-    /// One `Wire(\.sender, .effect, to: \.receiver, .action, unaccepted: .discard)` statement. An end without a key path
-    /// is the model's own: its `handle` is `ownRole`.
+    /// One `Wire(\.sender, .effect, to: \.receiver, .action, unaccepted: .discard, capacity: 2, as: "name")`
+    /// statement. An end without a key path is the model's own: its `handle` is `ownRole`.
     package struct Wire {
         package let senderHandle: String
         package let effect: String
+        /// The case of the model's `Delivery` for a message waiting on the wire: the effect, or the `as:` name.
+        package let deliveryName: String
         package let receiverHandle: String
         /// The Swift name of the receiver's action case.
         package let action: String
@@ -77,6 +79,8 @@ package enum WiredSystemSyntax {
         package let actionOwner: PairedSpecificationSyntax.Delivery.ActionOwner?
         package let actionExpression: MemberAccessExprSyntax
         package let unaccepted: PairedMachines.Unaccepted
+        /// The number of messages the wire's queue holds: the `capacity:` literal, or 1.
+        package let capacity: Int
         package let call: FunctionCallExprSyntax
     }
 
@@ -118,8 +122,12 @@ package enum WiredSystemSyntax {
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine"
+        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine", "Delivery"
     ]
+
+    /// The read-only properties `@TLAModel` gives a model with members for its claims: the messages waiting on its own
+    /// wires, and whether it is idle.
+    package static let observedNames: Set<String> = ["pendingDeliveries", "isIdle"]
 
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [PairedMachines.overfillCheckName, PairedMachines.unacceptedCheckName]
@@ -209,6 +217,13 @@ package enum WiredSystemSyntax {
         for wire in wires where !wired.insert(wire.senderHandle + "." + wire.effect).inserted {
             throw SourceParseDiagnostic(message: "An effect has at most one wire: '\(wire.senderHandle).\(wire.effect)' "
                 + "is already wired.", source: wire.call)
+        }
+        // A message waiting on a wire is a case of the model's `Delivery`, named after the wire's effect.
+        var deliveries: Set<String> = []
+        for wire in wires where !deliveries.insert(wire.deliveryName).inserted {
+            throw SourceParseDiagnostic(message: "Two wires of '\(system.name.text)' carry a message named "
+                + "'\(wire.deliveryName)', so its pendingDeliveries cannot tell them apart. Name the messages of one "
+                + "wire with as: \"name\".", source: wire.call)
         }
         // Every effect is named in exactly one line. A passthrough may name an action; naming it twice is an error too.
         var namedOnce = wired
@@ -379,17 +394,37 @@ package enum WiredSystemSyntax {
         }
         var publicName = name
         if arguments.count == 3 {
-            guard let literal = arguments[2].expression.as(StringLiteralExprSyntax.self),
-                  let value = literal.representedLiteralValue else {
-                throw SourceParseDiagnostic(message: "Give the new name as a string literal: as: \"name\".", source: arguments[2])
-            }
-            guard isIdentifier(value) else {
-                throw SourceParseDiagnostic(message: "'\(value)' is not a valid Swift identifier. "
-                    + "Give the passthrough a name that Swift accepts as an action or effect name.", source: arguments[2])
-            }
-            publicName = value
+            publicName = try givenName(arguments[2], naming: "the passthrough", as: "an action or effect name")
         }
         return Passthrough(memberHandle: member, name: name, publicName: publicName, source: Syntax(call))
+    }
+
+    /// The name an `as: "name"` argument gives: a string literal that is a Swift identifier. `naming` and `role` say
+    /// what is named, and what Swift accepts the name as.
+    private static func givenName(_ argument: LabeledExprSyntax, naming: String, as role: String) throws -> String {
+        guard let literal = argument.expression.as(StringLiteralExprSyntax.self), let value = literal.representedLiteralValue else {
+            throw SourceParseDiagnostic(message: "Give the new name as a string literal: as: \"name\".", source: argument)
+        }
+        guard isIdentifier(value) else {
+            throw SourceParseDiagnostic(message: "'\(value)' is not a valid Swift identifier. "
+                + "Give \(naming) a name that Swift accepts as \(role).", source: argument)
+        }
+        return value
+    }
+
+    /// The number a `capacity:` argument gives: a whole-number literal of 1 or more.
+    private static func capacity(_ argument: LabeledExprSyntax) throws -> Int {
+        if argument.expression.is(KeyPathExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "A capacity read from the model's Configuration is not supported yet: "
+                + "a model with members has no Configuration. Write the capacity as a number: capacity: 2.",
+                source: argument)
+        }
+        guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
+              let value = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")), value >= 1 else {
+            throw SourceParseDiagnostic(message: "Write the capacity as a whole number of 1 or more: capacity: 2. "
+                + "A wire's queue holds at least one message.", source: argument)
+        }
+        return value
     }
 
     private static func ignoredEffects(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws
@@ -421,6 +456,16 @@ package enum WiredSystemSyntax {
         if let lossy = arguments.first(where: { $0.label?.text == "lossy" }) {
             throw SourceParseDiagnostic(message: "Lossy wires are not supported yet: a wire delivers every message.",
                 source: lossy)
+        }
+        var deliveryName: String?
+        if let last = arguments.last, last.label?.text == "as" {
+            deliveryName = try givenName(last, naming: "the wire's messages", as: "a case of the model's Delivery")
+            arguments.removeLast()
+        }
+        var capacity = 1
+        if let last = arguments.last, last.label?.text == "capacity" {
+            capacity = try Self.capacity(last)
+            arguments.removeLast()
         }
         var unaccepted = PairedMachines.Unaccepted.wait
         if let last = arguments.last, last.label?.text == "unaccepted" {
@@ -484,9 +529,10 @@ package enum WiredSystemSyntax {
             owner = .init(model: model.baseName.sourceIdentifierName,
                 actionType: actionType.declName.baseName.sourceIdentifierName)
         }
-        return Wire(senderHandle: sender, effect: effect.declName.baseName.sourceIdentifierName, receiverHandle: receiver,
-            action: action.declName.baseName.sourceIdentifierName, actionOwner: owner, actionExpression: action,
-            unaccepted: unaccepted, call: call)
+        let effectName = effect.declName.baseName.sourceIdentifierName
+        return Wire(senderHandle: sender, effect: effectName, deliveryName: deliveryName ?? effectName,
+            receiverHandle: receiver, action: action.declName.baseName.sourceIdentifierName, actionOwner: owner,
+            actionExpression: action, unaccepted: unaccepted, capacity: capacity, call: call)
     }
 
     /// The own part of `system`: the struct with `removed` (its members, its wiring and its claims) blanked out, its
@@ -505,7 +551,14 @@ package enum WiredSystemSyntax {
             }
             return nil
         }
-        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)))
+        // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
+        // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
+        let observing = try memberUsers(in: kept, handles: observedNames).actions
+        if let function = kept.first(where: { observing.contains($0.decl.id) })?.decl.as(FunctionDeclSyntax.self) {
+            throw SourceParseDiagnostic(message: "The action '\(function.name.text)' reads pendingDeliveries or isIdle. "
+                + "They are for the model's claims: an action does not read them.", source: function.name)
+        }
+        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)).union(observedNames))
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {

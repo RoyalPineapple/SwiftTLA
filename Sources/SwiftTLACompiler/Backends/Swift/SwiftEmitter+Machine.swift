@@ -268,7 +268,7 @@ extension SwiftEmitter {
     /// and types, which a wired model holding the model lifts into its own `Action`, and a static name that a
     /// `Passthrough` line finds.
     private func systemActionsSource() throws -> String {
-        var entries: [String] = [], names: [String] = [], calls: [String] = []
+        var entries: [String] = [], names: [String] = [], calls: [String] = [], values: [String] = []
         // A turn of the process is no input: only the system takes it, as an inside step of the member.
         let turns = Set(processTurnActions.map(\.compiledAction))
         for api in model.api.actions where !turns.contains(api.compiledAction) {
@@ -279,12 +279,27 @@ extension SwiftEmitter {
                 continue
             }
             let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
-            var parameters: [String] = [], arguments: [String] = []
+            var parameters: [String] = [], arguments: [String] = [], types: [String] = [], reads: [String] = []
             for (position, binding) in bindings.enumerated() {
                 let type = try swiftType(program.bindingTypes[binding.binder]!)
                 parameters.append("\(binding.swiftIdentifier) _a\(position): \(type)")
                 arguments.append("\(binding.argumentPrefix)_a\(position)")
+                // A tuple of more than one value keeps the action's labels.
+                let label = bindings.count == 1 || binding.swiftIdentifier == "_" ? "" : binding.swiftIdentifier + ": "
+                types.append(label + type)
+                reads.append(label + "SwiftTLA._systemDeliveryValue(_arguments, \(position))")
             }
+            // The values of a message waiting for the action, as a wired model's `Delivery` holds them: the value itself
+            // for one argument, a tuple for more.
+            let tuple: ([String]) -> String = { $0.count == 1 ? $0[0] : "(" + $0.joined(separator: ", ") + ")" }
+            values.append("""
+            public typealias \(name) = \(tuple(types))
+            public static func _decode_\(name.replacingOccurrences(of: "`", with: ""))(
+                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
+            ) throws -> \(name) {
+                try \(tuple(reads))
+            }
+            """)
             entries.append("""
             public var \(name): \(call)<Action> {
                 .init(_lift: SwiftTLA.SystemLift(matching: { if case .\(name) = $0 { true } else { false } }))
@@ -315,6 +330,12 @@ extension SwiftEmitter {
             \(names.joined(separator: "\n"))
         }
         \(calls.joined(separator: "\n"))
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+            \(values.joined(separator: "\n"))
+        }
         """
     }
 
@@ -1681,6 +1702,18 @@ extension SwiftEmitter {
         """
     }
 
+    /// The author's `@ActionConstraint` methods, called on the state before the step with the state after it, conjoined in
+    /// source order as the compiled predicate conjoins its clauses. Nil when the model keeps the generated evaluation, or
+    /// when the clauses of the compiled predicate are not the recorded methods one for one.
+    func authoredActionConstraintBody(methods: [String], of query: CompiledStateQuery, configurationArguments: String) -> String? {
+        guard model.loadsAuthoredState, !methods.isEmpty, methods.count == query.clauseSourceOffsets.count else { return nil }
+        return """
+        let _model = try Self._authoredModel(state\(configurationArguments))
+        let _next = try Self._authoredModel(nextState\(configurationArguments))
+        return \(methods.map { "_model.`\($0)`(next: _next)" }.joined(separator: " && "))
+        """
+    }
+
     /// The table of the author's process function and the location of each turn it can stand at.
     func authoredProcessDeclarations() throws -> String? {
         guard stepsThroughAuthoredMethods, let process = model.surface.authoredStruct?.process else { return nil }
@@ -2486,6 +2519,13 @@ extension SwiftEmitter {
         var checks: [String] = []
         declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
+        // The check report names the constraints that limited the search.
+        for (names, property) in [(model.surface.authoredStruct?.stateConstraintNames ?? [], "stateConstraintNames"),
+                                  (model.surface.authoredStruct?.actionConstraintNames ?? [], "actionConstraintNames")]
+            where !names.isEmpty {
+            let list = names.map { String(reflecting: $0) }.joined(separator: ", ")
+            declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
+        }
         if let pair = model.pair {
             declarations += try fragments.declarations("public static var pairQueueCapacity: \(nativeIntType)? { \(pair.capacity) }")
         }
@@ -2511,10 +2551,17 @@ extension SwiftEmitter {
             declarations += try fragments.declarations("public func satisfiesStateConstraint() throws -> \(nativeBoolType) { true }")
         }
         if let actionConstraint = program.behavior.actionConstraint {
-            let previousCheckingContextName = checkingContextName
-            checkingContextName = "context"
-            let body = try projectingTransitionOnce(expression: { emitter in try emitter.expression(actionConstraint.expression) })
-            checkingContextName = previousCheckingContextName
+            // A model that steps through its methods calls the author's own `@ActionConstraint` methods.
+            let body: String
+            if let authored = authoredActionConstraintBody(methods: model.surface.authoredStruct?.actionConstraints ?? [],
+                of: actionConstraint, configurationArguments: arguments) {
+                body = authored
+            } else {
+                let previousCheckingContextName = checkingContextName
+                checkingContextName = "context"
+                body = try projectingTransitionOnce(expression: { emitter in try emitter.expression(actionConstraint.expression) })
+                checkingContextName = previousCheckingContextName
+            }
             declarations += try fragments.declarations("""
             private static func _actionConstraintHolds(in state: Snapshot, nextState: Snapshot,
                 checking context: inout CheckingContext<CheckingRegisters>?\(configurationParameters)) throws -> \(nativeBoolType) {

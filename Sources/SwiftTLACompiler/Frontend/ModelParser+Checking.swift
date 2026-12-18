@@ -14,10 +14,6 @@ extension ParserSession {
             return member.declName.baseName.sourceIdentifierName == "checkingLevel"
                 ? .checkingLevel : .checkingDiameter
         }
-        if let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "maximumLevel",
-           let owner = member.base?.as(DeclReferenceExprSyntax.self), scope.isCheckingSummary(owner) {
-            return .checkingDiameter
-        }
         return nil
     }
 }

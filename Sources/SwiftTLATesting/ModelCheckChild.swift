@@ -21,24 +21,26 @@ enum CheckChildExit: CInt {
     case failed = 71
 }
 
-/// Runs the model's whole check and ends the process with the outcome. `#check` calls it inside the first child.
+/// Runs the model's whole check, writes its `CheckReport` on standard output and ends the process with the outcome.
+/// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
     named model: String, maximumStates: Int = checkStateLimit, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
-        let report = try WholeModelScenario(name: model, makeInitialMachines: initialMachines)
+        let full = try WholeModelScenario(name: model, makeInitialMachines: initialMachines)
             .checkReport(maximumStates: maximumStates)
-        let coverage = report.coverage
-        let met = switch coverage.selectionSummary {
-        case .metWithinScope, .noRequirements: true
-        case .failed, .undetermined: false
+        guard let report = CheckReport(full) else {
+            finishChild(.failed, message: "\(model) could not be checked: the search did not count its states.\n"
+                + full.description)
         }
-        if coverage.stopReason == .exhausted && met { finishChild(.held) }
-        let verdict = coverage.stopReason == .stateLimit
-            ? "\(model) did not finish its check within \(maximumStates) states."
-            : "\(model) failed its check."
-        finishChild(.failed, message: verdict + "\n" + report.description)
+        try writeUnbuffered(ReportOutput.text(report), to: 1)
+        let verdict = switch report.outcome {
+        case .held: finishChild(.held)
+        case .stateLimitReached: "\(model) did not finish its check within \(maximumStates) states."
+        case .violated, .deadlocked, .undetermined: "\(model) failed its check."
+        }
+        finishChild(.failed, message: verdict + "\n" + full.description)
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
@@ -123,6 +125,9 @@ private func tracedSearch<Machine: StateMachine>(maximumStates: Int, _ initialMa
                 return true
             }
             for successor in successors {
+                if Machine.hasActionConstraint {
+                    TraceEvent.actionConstraint(id: id, action: String(describing: action)).write()
+                }
                 guard try machine.satisfiesActionConstraint(to: successor, checking: &context) else { continue }
                 try admit(successor, parent: id, action: action, level: level + 1)
             }
@@ -140,9 +145,14 @@ private func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> N
 
 /// Writes with `write(2)` and no buffer: a trace line must already be out of the process when the next step traps.
 func writeToStandardError(_ text: String) {
+    writeUnbuffered(text, to: 2)
+}
+
+/// Writes all of `text` to a file descriptor, unbuffered, so nothing waits in a buffer when the process ends.
+private func writeUnbuffered(_ text: String, to descriptor: CInt) {
     var bytes = Array(text.utf8)[...]
     while !bytes.isEmpty {
-        let written = bytes.withUnsafeBytes { write(2, $0.baseAddress, $0.count) }
+        let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
         guard written > 0 else { return }
         bytes = bytes.dropFirst(written)
     }

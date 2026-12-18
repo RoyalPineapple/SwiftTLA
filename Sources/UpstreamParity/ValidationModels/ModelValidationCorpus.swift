@@ -3,7 +3,6 @@ import SwiftTLA
 import SwiftTLACompiler
 
 private let fixtureModelRegistrations: [PortModel] = [
-    .init(id: "checking-postcondition", file: "ValidationModels/CheckingPostcondition.swift", scenarios: { CheckingPostconditionModel.scenarios() }),
     .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
     .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
     .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",

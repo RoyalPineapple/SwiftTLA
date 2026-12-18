@@ -47,8 +47,8 @@ struct SplitAndEcho {
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
         Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge)
-        Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
+        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
         Passthrough(\.splitter, .split)
         Passthrough(\.splitter, .bothBack)
     }

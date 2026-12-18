@@ -270,20 +270,24 @@ extension ParserSession {
             }
         }
 
+        // A step of a model with effects assigns its whole list of requests once, also when it makes none.
+        func requesting(_ statements: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
+            effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
+        }
         if kind != .unit, let value = Self.singleExpression(in: action.body), let direct = result(value, scope) {
-            return direct
+            return requesting(direct)
         }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: scope,
             helpers: helpers, processReturn: kind == .unit ? nil : result) else {
             throw algorithmSourceDiagnostic ?? SourceParseDiagnostic(
                 message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
         }
-        if kind == .unit { return statements + paths.completed }
+        if kind == .unit { return requesting(statements + paths.completed) }
         guard Self.finishesTurn(statements) else {
             throw SourceParseDiagnostic(message: "End every branch with a step result. No statements may follow a return.",
                 source: action.function)
         }
-        return statements
+        return requesting(statements)
     }
 
     private func immediateBooleanReturn(

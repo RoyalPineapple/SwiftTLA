@@ -1,0 +1,107 @@
+import Foundation
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+import Testing
+
+/// A step of a `@Process` requests outputs exactly like an `@Action`: the step's requests are part of the step, the
+/// generated machine records them the same way, and they are delivered after the step.
+struct ProcessEffectTests {
+    /// The graph of a check of `machine` that reaches no failure.
+    private func graph<Machine: StateMachine>(_ machine: Machine) throws -> ReachabilityGraph<Machine>? {
+        let report = try machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish:\n\(report)")
+            return nil
+        }
+        return graph
+    }
+
+    @Test("A process step's requests are part of the state its step leaves, as an action's are")
+    func stepRequestsAreState() throws {
+        // The hand count (UNVERIFIED: not yet run). A state is (inbox, current, where the process stands, the requests
+        // of the step that left it). `submit` runs only on an empty inbox, so the inbox holds at most one job.
+        //   start ([], nil, take, none)                                                        1
+        //   after submit j at take: ([j], nil, take, none)                                     2
+        //   after take: ([], j, finish, none)                                                  2
+        //   after submit k at finish: ([k], j, finish, none)                                   4
+        //   after finish from an empty inbox: ([], nil, take, done(j))                         2
+        //   after finish from a full inbox: ([k], nil, take, done(j))                          4
+        // 15 states. Without the requests in the state, the last two rows would merge with the first two: 9 states.
+        // Transitions: the start submits 2 jobs (2); each of the 6 states with a job in the inbox at take takes it (6);
+        // ([], j, finish) submits 2 and finishes (6); ([k], j, finish) finishes (4); ([], nil, take, done(j)) submits
+        // 2 jobs (4). 2 + 6 + 6 + 4 + 4 = 22.
+        guard let graph = try graph(JobWorker.Machine.makeMachine()) else { return }
+        #expect(graph.transitions.count == 15)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 22)
+        let machine = try JobWorker.Machine.makeMachine()
+        for (_, edges) in graph.transitions {
+            for edge in edges {
+                let requests = try machine.describeEffects(arrivingAt: edge.target)
+                if case .finish = edge.action {
+                    #expect(requests.count == 1 && requests[0].contains("done"), "\(requests)")
+                } else {
+                    #expect(requests.isEmpty, "\(edge.action): \(requests)")
+                }
+            }
+        }
+    }
+
+    @MainActor
+    @Test("A connected handler receives the request after the step that made it")
+    func handlerReceivesTheStepRequest() throws {
+        var received: [JobEffect] = []
+        let session = try JobWorker.Machine.makeMachine().connect { _ in { received.append($0) } }
+        try session.send(.submit(job: 2))
+        try session.send(.take)
+        #expect(received.isEmpty)
+        try session.send(.finish)
+        #expect(received == [.done(job: 2)])
+        #expect(session.machine.state.current == nil)
+    }
+
+    @Test("The TLA+ export assigns the requests of a process step")
+    func exportAssignsTheRequests() throws {
+        // UNVERIFIED: the rendered text was not read. Each step assigns its whole list once (`ProcessStepRequests`).
+        let fixture = packageRoot().appendingPathComponent("Tests/SwiftTLATests/Semantics/ProcessEffectFixtures.swift")
+        let rendered = try CompiledModel(contentsOf: fixture, declarationNamed: "JobWorker").render()
+        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let text = bundle.files.map(\.tla).joined(separator: "\n")
+        #expect(text.contains("requestedEffects'"), "\(text)")
+    }
+
+    @Test("A request between the steps of a process is an error")
+    func rejectsRequestBetweenSteps() {
+        let source = """
+        @Effects enum Report: Hashable, Sendable { case done }
+        @TLAModel(effects: Report.self)
+        struct Reporter {
+            private(set) var count = 0
+            @Action mutating func bump() { count += 1 }
+            @Process private static func run() async throws {
+                try await step()
+                effects.done()
+            }
+            private mutating func step() { count += 1 }
+        }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Reporter")
+            Issue.record("A request between steps was accepted")
+        } catch {
+            #expect(String(describing: error).contains("Request an output inside a step. Code between steps is only order."),
+                "\(error)")
+        }
+    }
+
+    @Test("A member's process step requests an output, and the wiring routes it like an action's")
+    func memberProcessRequestIsRouted() throws {
+        #expect(Shift.Interleaving._systemInsideStepCount == 3)
+        var shift = try Shift.Interleaving.makeMachine()
+        // The input, then the inside steps until the shift is quiet: `start`, `finish`, then the delivery to the tally.
+        #expect(try shift.run(.assign).isEmpty)
+        let model = try shift._systemModel()
+        #expect(model.worker.position == .finished)
+        #expect(model.tally.count == 1)
+        #expect(shift.snapshot.queues.map(\.count) == [0])
+    }
+}

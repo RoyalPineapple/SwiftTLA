@@ -89,6 +89,8 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let initialIdentities: Int
     public let distinctStates: Int
     public let retainedTransitions: Int
+    /// Highest one-based breadth-first level among the distinct states: 1 when only initial states were reached.
+    public let maximumLevel: Int
     /// Whether a different complete snapshot was omitted by VIEW so far. Nil if VIEW evidence is unavailable or unused.
     public let viewOmittedSnapshots: Bool?
     /// Whether a fingerprint collision omitted a snapshot. Nil if fingerprint hits were not compared.
@@ -397,6 +399,11 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let isStrong: Bool
         public let usesProjection: Bool
 
+        /// The scope as the report names it, such as `weak advance`.
+        public var reportDescription: String {
+            "\(isStrong ? "strong" : "weak") \(name)" + (usesProjection ? " (projected progress)" : "")
+        }
+
         package init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
             name = condition.name
             isStrong = condition.isStrong
@@ -424,6 +431,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
         public let scenario: Scenario?
         public let hasActionConstraint: Bool
+        /// The `@ActionConstraint` methods that limited which steps the search followed, in source order.
+        public let actionConstraintNames: [String]
+        /// The `@Constraint` properties that limited which states the search expanded, in source order.
+        public let stateConstraintNames: [String]
         /// Effective maximum messages per sender queue. Nil for machines without an exposed queue bound.
         public let pairQueueCapacity: Int?
         /// Nil when the machine provides no declaration metadata.
@@ -589,9 +600,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         func describeFairness(_ scopes: [FairnessScope]) -> String {
             if scopes.isEmpty { return "none" }
-            return scopes.map {
-                "\($0.isStrong ? "strong" : "weak") \($0.name)" + ($0.usesProjection ? " (projected progress)" : "")
-            }.joined(separator: ", ")
+            return scopes.map(\.reportDescription).joined(separator: ", ")
         }
         var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")",
                      "State comparison · \(stateComparison?.description ?? "unavailable")"]
@@ -836,6 +845,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             fairness != nil && fairnessResolution == .resolved ? traversalFairness : nil
         }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
+            actionConstraintNames: Machine.actionConstraintNames, stateConstraintNames: Machine.stateConstraintNames,
             pairQueueCapacity: Machine.pairQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
             startingSelection: startingSelection, enumeratesAllInitialStates: allLegalStarts, traversal: traversal,
             configurationDescription: machine.configurationForReport,
@@ -844,8 +854,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         if let capacity = context.pairQueueCapacity { lines.append("Queue capacity · \(capacity) per sender") }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
-        let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"
-        let stateConstraint = context.hasStateConstraint.map { $0 ? "enabled" : "absent" } ?? "declaration unavailable"
+        func named(_ names: [String]) -> String { names.isEmpty ? "enabled" : names.joined(separator: ", ") }
+        let actionConstraint = context.hasActionConstraint ? named(context.actionConstraintNames) : "absent"
+        let stateConstraint = context.hasStateConstraint.map { $0 ? named(context.stateConstraintNames) : "absent" }
+            ?? "declaration unavailable"
         lines.append("Constraints · action constraint \(actionConstraint) · state constraint \(stateConstraint)")
         if let traversal {
             lines.append("Traversal counts · \(traversal.initialIdentities) initial identities · "

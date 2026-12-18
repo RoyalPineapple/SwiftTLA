@@ -9,6 +9,8 @@ enum TraceEvent: Equatable {
     case properties(id: Int)
     /// An action is about to run from a state.
     case step(id: Int, action: String)
+    /// The action constraint is about to be evaluated on a step of an action from a state.
+    case actionConstraint(id: Int, action: String)
 
     static let prefix = "SWIFTTLA-TRACE"
 
@@ -22,6 +24,7 @@ enum TraceEvent: Equatable {
             ["state", String(id), parent.map(String.init) ?? "", action ?? "", description]
         case .properties(let id): ["properties", String(id)]
         case .step(let id, let action): ["step", String(id), action]
+        case .actionConstraint(let id, let action): ["actionConstraint", String(id), action]
         }
         return ([Self.prefix] + fields.map(Self.escape)).joined(separator: "\t") + "\n"
     }
@@ -42,6 +45,9 @@ enum TraceEvent: Equatable {
         case ("step", 4):
             guard let id = Int(fields[2]) else { return nil }
             self = .step(id: id, action: fields[3])
+        case ("actionConstraint", 4):
+            guard let id = Int(fields[2]) else { return nil }
+            self = .actionConstraint(id: id, action: fields[3])
         default:
             return nil
         }
@@ -106,6 +112,9 @@ struct TraceLog {
         switch last {
         case .step(let id, let action):
             "\(model) trapped in action \(action) from state \(describe(id))." + detail + "\n" + trace(to: id)
+        case .actionConstraint(let id, let action):
+            "\(model) trapped while evaluating its action constraint on a step of action \(action) from state "
+                + "\(describe(id))." + detail + "\n" + trace(to: id)
         case .properties(let id):
             "\(model) trapped while evaluating its invariants, reachability predicates or state constraint "
                 + "in state \(describe(id))." + detail + "\n" + trace(to: id)

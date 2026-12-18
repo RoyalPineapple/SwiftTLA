@@ -139,11 +139,6 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Wiring on a computed property of a @TLAModel struct.", source: node)
             }
             return []
-        case "Postcondition":
-            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Postcondition on a summary method of a @TLAModel struct.", source: node)
-            }
-            return []
         case "ActionConstraint":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @ActionConstraint on a method of a @TLAModel struct.", source: node)

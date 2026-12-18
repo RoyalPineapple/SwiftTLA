@@ -48,8 +48,7 @@ struct TraceReplaySampledConstraints {
     }
 
     @Constraint var admitted: Bool { includeBoundary || x < 3 }
-    @ActionConstraint(on: \Self.x)
-    func increments(_ before: Int, _ after: Int) -> Bool { after == before + 1 }
+    @ActionConstraint func increments(next: Self) -> Bool { next.x == x + 1 }
     @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 }
 

@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-/// `#check(Model.self)` checks a model in a child process at the test that names it.
+/// `#check(Model.self)` checks a model in a child process at the test that names it and returns the child's report.
 ///
 /// Swift Testing starts a child process only from `#expect(processExitsWith:)` written in code that is not generic, so
 /// the call cannot live in a library function over any model. This expansion writes the two calls at the test, where
@@ -35,11 +35,12 @@ public struct CheckMacro: ExpressionMacro {
         let child = "named: \(name)\(limit), { try \(model).Machine.initialMachines(\(configuration)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
+        // The first child writes its report on standard output; `_checkReport` makes the result discardable.
         let source = """
-            { () async -> Void in
+            SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                await SwiftTLATesting._checkModel(\(site), checking: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent]) {
+                return try await SwiftTLATesting._checkModel(\(site), checking: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(\(child))
                     }
                 }, tracing: {
@@ -48,9 +49,9 @@ public struct CheckMacro: ExpressionMacro {
                     }
                 })
                 #else
-                SwiftTLATesting._recordUnsupportedModelCheck(\(site))
+                return try SwiftTLATesting._recordUnsupportedModelCheck(\(site))
                 #endif
-            }()
+            }())
             """
         return "\(raw: source)"
     }

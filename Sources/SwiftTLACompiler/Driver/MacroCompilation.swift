@@ -82,6 +82,13 @@ package struct GeneratedSurface: Sendable {
         /// this order, as the compiled predicate does.
         package var constraints: [String] = []
         package var assumptions: [String] = []
+        /// The Swift name of each `@ActionConstraint` method in source order: the checker calls each on the state before
+        /// a step with the state after it, and follows the step only when all return true.
+        package var actionConstraints: [String] = []
+        /// The name of each `@Constraint` property and each `@ActionConstraint` method, in source order, for the check
+        /// report. Kept even when the machine evaluates them from the compiled program.
+        package var stateConstraintNames: [String] = []
+        package var actionConstraintNames: [String] = []
         /// The Swift name of each `@StateView` property, by formal name.
         package var views: [String: String] = [:]
 

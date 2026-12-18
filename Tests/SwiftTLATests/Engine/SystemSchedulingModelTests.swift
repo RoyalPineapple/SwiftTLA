@@ -15,20 +15,20 @@ struct SystemSchedulingModelTests {
 
     /// One wire from box 1 to box 2, and one process step.
     private static func wireAndProcess(oldestFirst: Bool) -> Configuration {
-        .init(boxes: 2, senders: [1], receivers: [2], processes: 1, discarding: [], failing: [], capacity: 2,
+        .init(boxes: 2, senders: [1], receivers: [2], processes: 1, discarding: [], failing: [], capacities: [2],
               oldestFirst: oldestFirst)
     }
 
-    /// Two boxes and two wires between them, one each way.
-    private static func twoWires(discarding: Set<Int> = [], failing: Set<Int> = [], capacity: Int = 2,
+    /// Two boxes and two wires between them, one each way, each with its own capacity.
+    private static func twoWires(discarding: Set<Int> = [], failing: Set<Int> = [], capacities: [Int] = [2, 2],
                                  processes: Int = 0, oldestFirst: Bool = false) -> Configuration {
         .init(boxes: 2, senders: [1, 2], receivers: [2, 1], processes: processes, discarding: discarding,
-              failing: failing, capacity: capacity, oldestFirst: oldestFirst)
+              failing: failing, capacities: capacities, oldestFirst: oldestFirst)
     }
 
     /// One box with `count` process steps and no wire: the fair scheduler alone.
     private static func processesOnly(_ count: Int, oldestFirst: Bool) -> Configuration {
-        .init(boxes: 1, senders: [], receivers: [], processes: count, discarding: [], failing: [], capacity: 1,
+        .init(boxes: 1, senders: [], receivers: [], processes: count, discarding: [], failing: [], capacities: [],
               oldestFirst: oldestFirst)
     }
 
@@ -72,8 +72,8 @@ struct SystemSchedulingModelTests {
         guard let graph = try Self.exhausted(Self.scenario("Wires", configuration)) else { return }
         let states = graph.transitions.keys.map(\.state)
         #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "answer", "pick"])
-        // A queue fills to the capacity, a message is delivered, and a discarding wire drops one.
-        #expect(states.contains { $0.length.contains(configuration.capacity) })
+        // A queue fills to its capacity, a message is delivered, and a discarding wire drops one.
+        #expect(states.contains { state in (0..<2).contains { state.length[$0] == configuration.capacities[$0] } })
         #expect(states.contains { $0.outcome == .delivered })
         #expect(states.contains { $0.outcome == .discarded } == !discarding.isEmpty)
         // The system is quiet with a message waiting: a receiver refuses it and its wire does not drop it.
@@ -83,7 +83,7 @@ struct SystemSchedulingModelTests {
             (1...2).contains { wire in
                 let reply = state.replies[wire - 1]
                 return state.length[wire - 1] > 0 && state.accepting.contains(wire) && reply != 0
-                    && state.length[reply - 1] == configuration.capacity
+                    && state.length[reply - 1] == configuration.capacities[reply - 1]
                     && !Self.enabled(state, configuration).contains(wire)
             }
         })
@@ -94,7 +94,7 @@ struct SystemSchedulingModelTests {
     private static func enabled(_ state: SystemScheduling.State, _ configuration: Configuration) -> [Int] {
         SystemScheduling.enabledSteps(length: state.length, accepting: state.accepting, replies: state.replies,
                                       discarding: configuration.discarding, ready: state.ready,
-                                      processes: configuration.processes, capacity: configuration.capacity)
+                                      processes: configuration.processes, capacities: configuration.capacities)
     }
 
     private static func next(_ state: SystemScheduling.State, _ configuration: Configuration) -> Int {
@@ -124,12 +124,12 @@ struct SystemSchedulingModelTests {
         #expect(states.contains { $0.outcome == .processTurn && $0.ranSent == 1 })
         // The wire's queue is full, and a process step that can run and sends on it waits: it is not enabled.
         #expect(states.contains { state in
-            state.ready.contains(2) && state.replies[1] == 1 && state.length[0] == configuration.capacity
+            state.ready.contains(2) && state.replies[1] == 1 && state.length[0] == configuration.capacities[0]
                 && !Self.enabled(state, configuration).contains(2)
         })
         // A process step that sends nothing runs on a full queue.
         #expect(states.contains { state in
-            state.ready.contains(2) && state.replies[1] == 0 && state.length[0] == configuration.capacity
+            state.ready.contains(2) && state.replies[1] == 0 && state.length[0] == configuration.capacities[0]
                 && Self.enabled(state, configuration).contains(2)
         })
     }
@@ -138,21 +138,21 @@ struct SystemSchedulingModelTests {
     func processAdmissionIsTheRule() {
         let capacity = 2
         for queued in 0...3 {
-            #expect(SystemScheduling.processRuns(length: [queued], reply: 1, capacity: capacity)
+            #expect(SystemScheduling.processRuns(length: [queued], reply: 1, capacities: [capacity])
                 == (queued == 0 || queued + 1 <= capacity))
-            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacity: capacity))
+            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacities: [capacity]))
         }
         // The enabled steps of one wire and one ready process step that sends on it, as the wire's queue fills.
         for queued in 0...2 {
             let enabled = SystemScheduling.enabledSteps(length: [queued], accepting: [], replies: [0, 1], discarding: [],
-                                                        ready: [2], processes: 1, capacity: capacity)
+                                                        ready: [2], processes: 1, capacities: [capacity])
             #expect(enabled == (queued < capacity ? [2] : []))
         }
     }
 
     @Test("A step that sends more than the capacity on an empty queue overfills it, and the claim reports it")
     func overfillingAnEmptyQueueIsReported() throws {
-        let report = try Machine.makeMachine(configuration: Self.twoWires(capacity: 1))
+        let report = try Machine.makeMachine(configuration: Self.twoWires(capacities: [1, 1]))
             .checkReport(properties: [.queueWithinCapacity], checkDeadlock: false, maximumStates: 200_000)
         guard case .counterexample = report.outcome else {
             Issue.record("no queue held more than its capacity:\n\(report)")
@@ -199,17 +199,52 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A step is refused exactly when a queue that held a message gets one more than the capacity")
+    @Test("A step is refused exactly when a queue that held a message gets more than its own wire's capacity")
     func admissionIsTheRule() {
-        let capacity = 2
-        for before in 0...3 {
-            for added in 0...3 {
-                let after = before + added
-                let refused = before > 0 && added > 0 && after > capacity
-                #expect(SystemScheduling.admits(before: [before, 0], after: [after, 0], capacity: capacity) == !refused)
-                #expect(SystemScheduling.withinCapacity([after, 0], capacity: capacity) == (after <= capacity))
+        // Wire 1 holds one message, wire 2 three: each queue is held to its own wire's capacity.
+        let capacities = [1, 3]
+        for wire in 0..<2 {
+            for before in 0...4 {
+                for added in 0...4 {
+                    let after = before + added
+                    let refused = before > 0 && added > 0 && after > capacities[wire]
+                    var lengthBefore = [0, 0], lengthAfter = [0, 0]
+                    lengthBefore[wire] = before
+                    lengthAfter[wire] = after
+                    #expect(SystemScheduling.admits(before: lengthBefore, after: lengthAfter, capacities: capacities)
+                        == !refused)
+                    #expect(SystemScheduling.withinCapacity(lengthAfter, capacities: capacities)
+                        == (after <= capacities[wire]))
+                }
             }
         }
+    }
+
+    @Test("A system is idle exactly when no message waits, no inside step is enabled and every member is idle")
+    func idleIsTheRule() {
+        for waiting in [[0, 0], [1, 0], [0, 2]] {
+            for enabled in [[], [1], [3]] {
+                for membersIdle in [false, true] {
+                    let expected = waiting == [0, 0] && enabled.isEmpty && membersIdle
+                    #expect(SystemScheduling.isIdle(length: waiting, enabled: enabled, membersIdle: membersIdle)
+                        == expected)
+                }
+            }
+        }
+        // A model without wires and without inside steps is idle.
+        #expect(SystemScheduling.isIdle(length: [], enabled: [], membersIdle: true))
+    }
+
+    @Test("Wires of different capacities keep the claims, and each queue fills to its own capacity")
+    func unequalCapacitiesKeepTheClaims() throws {
+        // An outside input sends up to two messages, so every capacity here is at least two (see `queueWithinCapacity`).
+        let configuration = Self.twoWires(capacities: [2, 3])
+        guard let graph = try Self.exhausted(Self.scenario("UnequalCapacities", configuration)) else { return }
+        let states = graph.transitions.keys.map(\.state)
+        // Wire 2 fills to three; wire 1 refuses a third message.
+        #expect(states.contains { $0.length[1] == 3 })
+        #expect(states.contains { $0.length[0] == 2 })
+        #expect(!states.contains { $0.length[0] > 2 || $0.length[1] > 3 })
     }
 
     // MARK: The scheduler alone
@@ -308,6 +343,7 @@ struct SystemSchedulingModelTests {
         let rendered = try Self.rendered(Self.scenario("Wires", Self.twoWires(discarding: [1])))
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: false)
         for claim in ["enabledStepRuns", "onlyAnEnabledStepIsPicked", "quietExactlyWhenNothingIsEnabled",
+                      "idleSystemIsQuiet",
                       "firstInFirstOut", "removedOnlyByAcceptanceOrDiscard", "queueWithinCapacity",
                       "insideSendsAreAdmitted"] {
             #expect(bundle.root.tla.contains(claim))

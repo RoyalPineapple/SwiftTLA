@@ -48,7 +48,8 @@ extension ConfigurationDomainExpansion {
             }) == true
         guard declaration.is(VariableDeclSyntax.self), let owner, structModelInput || (owner.name.text == "Configuration"
               && context.lexicalContext.dropFirst().contains(where: { $0.is(EnumDeclSyntax.self) || $0.is(StructDeclSyntax.self) })) else {
-            throw SourceParseDiagnostic(message: "Use @TLADomain on a model Configuration field.", source: node.trimmedDescription)
+            throw SourceParseDiagnostic(message: "Use @\(node.attributeName.trimmedDescription) on a configuration `let` of a "
+                + "@TLAModel struct.", source: node.trimmedDescription)
         }
         return []
     }

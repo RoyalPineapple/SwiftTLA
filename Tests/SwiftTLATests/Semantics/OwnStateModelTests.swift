@@ -172,12 +172,13 @@ struct OwnStateModelTests {
         #expect(porch.snapshot.queues.map(\.count) == [1])
         let waiting = try porch.describeForReport(porch.snapshot)
         #expect(waiting.contains("speaker.beeped waits: beeped()"), "\(waiting)")
-        try porch.send(.ring)
-        #expect(porch.snapshot.queues.map(\.count) == [2])
-        // A third beep would overfill the queue. The model refuses the step, as it refuses the speaker's own `beep`.
+        // The wire holds one message: a second beep would overfill its queue. The model refuses the step, as it would
+        // refuse the speaker's own `beep`.
         #expect(try !porch.isEnabled(.ring))
         try porch.send(.deliver_speaker_beeped)
         #expect(try porch.isEnabled(.ring))
+        try porch.send(.ring)
+        #expect(porch.snapshot.queues.map(\.count) == [1])
 
         // The speaker's `muted` passes through: it leaves the porch in the own action's step. `run` then delivers the
         // beep that still waits.

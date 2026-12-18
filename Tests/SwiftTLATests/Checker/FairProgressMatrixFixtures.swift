@@ -25,8 +25,7 @@ struct FairProgressMatrix {
     }
 
     @Constraint var withinStateLimit: Bool { position <= stateLimit }
-    @ActionConstraint(on: \Self.position)
-    func withinEdgeLimit(_ before: Int, _ after: Int) -> Bool { after <= edgeLimit }
+    @ActionConstraint func withinEdgeLimit(next: Self) -> Bool { next.position <= edgeLimit }
 
     @Invariant var avoidOne: Bool { position != 1 }
     @Temporal var alwaysAvoidOne: TemporalProperty { .always(position != 1) }

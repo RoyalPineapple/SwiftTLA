@@ -203,7 +203,6 @@ package final class ParserSession {
             /// A closure parameter of a helper function: an operator parameter of its definition.
             case operatorParameter(String, arity: Int)
             case checkingScope
-            case checkingSummary
         }
 
         private struct Binding: Sendable {
@@ -235,16 +234,6 @@ package final class ParserSession {
 
         func extendingCheckingScope(_ name: String) -> Self {
             Self(bindings: bindings + [.init(sourceName: name, meaning: .checkingScope, shape: nil)])
-        }
-
-        func extendingCheckingSummary(_ name: String) -> Self {
-            Self(bindings: bindings + [.init(sourceName: name, meaning: .checkingSummary, shape: nil)])
-        }
-
-        func isCheckingSummary(_ reference: DeclReferenceExprSyntax) -> Bool {
-            guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
-                  case .checkingSummary = binding.meaning else { return false }
-            return true
         }
 
         func isCheckingScope(_ reference: DeclReferenceExprSyntax) -> Bool {

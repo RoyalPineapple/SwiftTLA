@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct StructActionConstraintTests {
-    @Test("The projected before and after values filter checking edges while public send can still execute them")
+    @Test("The before and after states filter checking edges while public send can still execute them")
     func filtersOnlyChecking() throws {
         typealias Model = StructTransitionCounter
         let initial = try Model.Machine.makeMachine()
@@ -24,18 +24,46 @@ struct StructActionConstraintTests {
         #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
     }
 
-    @Test("Action constraints reject foreign projections and mismatched parameters", arguments: [
-        (#"@ActionConstraint(on: \Foreign.count) func allows(_ before: Int, _ after: Int) -> Bool { true }"#,
-         "Use a key path to a model property"),
-        (#"@ActionConstraint(on: \Self.count) func allows(_ before: Bool, _ after: Bool) -> Bool { true }"#,
-         "must have the projected property's type"),
-        (#"@ActionConstraint(on: \Self.count) var allows: Bool { true }"#,
-         "method with before and after parameters")
+    @Test("Several action constraints all limit the search, and the report names each by its method or @TLAName")
+    func namesEachConstraint() throws {
+        typealias Model = TwoActionConstraints
+        #expect(Model.Machine.actionConstraintNames == ["belowThree", "Steady"])
+        #expect(Model.Machine.stateConstraintNames == ["belowFour"])
+        let initial = try Model.Machine.makeMachine()
+        let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 8,
+            checking: .init(properties: [], checkDeadlock: false))
+        // `belowThree` stops the step to three; `Steady` stops the jump by two.
+        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 1, 2])
+        #expect(Set(graph.transitions.values.flatMap { $0 }.map(\.action)) == [.step])
+
+        var application = initial
+        try application.send(.jump)
+        try application.send(.step)
+        #expect(application.state.count == 3)
+
+        let report = try Model.Machine.ValidationScenario.run("all", checking: [], deadlock: nil)
+            .checkReport(maximumStates: 8)
+        #expect(report.coverage.context.actionConstraintNames == ["belowThree", "Steady"])
+        #expect(report.description.contains("action constraint belowThree, Steady"))
+        #expect(report.description.contains("state constraint belowFour"))
+    }
+
+    @Test("An action constraint has one form: a nonmutating method that takes the state after the step", arguments: [
+        (#"@ActionConstraint(on: \Self.count) func allows(_ before: Int, _ after: Int) -> Bool { true }"#,
+         "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint func allows(after: Self) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint func allows(next: Int) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint func allows(next: Self) throws -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint mutating func allows(next: Self) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint var allows: Bool { true }"#, "func allowed(next: Self) -> Bool"),
+        (#"@ActionConstraint func allows(next: Self) -> Bool { next.count > 0 && next.doubled > 0 }"#,
+         "only through its stored properties, as `next.name`")
     ])
     func rejectsUnsupportedDeclaration(_ member: String, _ diagnostic: String) {
         let source = """
         @TLAModel struct InvalidTransitionConstraint {
             var count = 0
+            var doubled: Int { count * 2 }
             @TLAName("Advance") @Action mutating func advance() { count += 1 }
             \(member)
         }

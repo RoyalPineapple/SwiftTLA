@@ -11,7 +11,7 @@
 // A system is a member of other systems, to any depth. Its inside steps are numbered: first one for each wire, then
 // each member's own inside steps, member by member: the turns of its process, or the deliveries inside a wired member.
 // A member's inside step is a step of the system too: the requests it makes cross the member's wall in the same step,
-// and are queued (as the model's capacity admits), passed through or dropped like the requests of an outside input.
+// and are queued (as each wire's capacity admits), passed through or dropped like the requests of an outside input.
 //
 // SystemMembers.swift holds the plumbing that lets one machine hold boxes of different types;
 // SystemMachine+Checking.swift gives the checker its view (claims, fairness, reports).
@@ -35,8 +35,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         public init() {}
     }
 
-    /// The number of messages one queue holds.
-    public static var capacity: Int { PairedMachines.defaultCapacity }
+    /// For each wire, the number of messages its queue holds: its `capacity:`, or 1.
+    public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public let snapshot: SystemSnapshot
 
@@ -109,7 +109,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                  checking context: inout CheckingContext<CheckingRegisters>) -> [Step] {
         let routed = Spec.route(step.requests, onto: queues)
         guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
-                                      capacity: Self.capacity) else {
+                                      capacities: Self.capacities) else {
             context._recordQueueCapacityRejection()
             return []
         }
@@ -150,6 +150,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// The numbers of the inside steps that the model enables: those with a step.
     static func numbers(of inside: [[Step]]) -> [Int] {
         inside.indices.filter { !inside[$0].isEmpty }.map { $0 + 1 }
+    }
+
+    /// Whether the system is idle, as the model decides it: no message waits on any of its wires, no inside step is
+    /// enabled, and every member is idle, so no message waits at any depth inside it.
+    public var isIdle: Bool {
+        get throws {
+            var context = CheckingContext(registers: CheckingRegisters())
+            let inside = try (1..<Self._systemInsideStepCount + 1).map { try insideStep($0, checking: &context) }
+            let members = Spec.members
+            let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
+            return SystemScheduling.isIdle(length: snapshot.queues.map(\.count), enabled: Self.numbers(of: inside),
+                                           membersIdle: membersIdle)
+        }
     }
 
     /// Becomes the one outcome of a step an app takes, and returns its outputs. An app's step has exactly one outcome.

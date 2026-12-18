@@ -63,8 +63,7 @@ struct FirstStepBoundary {
     }
 
     @Constraint var remainsZero: Bool { value == 0 }
-    @ActionConstraint(on: \Self.value)
-    func permitted(_ before: Int, _ after: Int) -> Bool { !excludeAction || after == 0 }
+    @ActionConstraint func permitted(next: Self) -> Bool { !excludeAction || next.value == 0 }
     @StateView var byValue: Int { value }
     @TLAName("AtZero") @Invariant var atZero: Bool { value == 0 }
 }

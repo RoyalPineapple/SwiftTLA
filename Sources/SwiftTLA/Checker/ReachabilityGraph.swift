@@ -34,6 +34,10 @@ public protocol StateMachine: Sendable {
     static var checksDeadlock: Bool { get }
     static var hasActionConstraint: Bool { get }
     static var hasStateConstraintForReport: Bool? { get }
+    /// The names of the model's `@Constraint` properties, in source order. Empty when the machine names none.
+    static var stateConstraintNames: [String] { get }
+    /// The names of the model's `@ActionConstraint` methods, in source order. Empty when the machine names none.
+    static var actionConstraintNames: [String] { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self,
@@ -90,6 +94,8 @@ extension StateMachine {
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
+    public static var stateConstraintNames: [String] { [] }
+    public static var actionConstraintNames: [String] { [] }
 
     @_documentation(visibility: internal)
     public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }

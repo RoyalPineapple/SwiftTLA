@@ -69,7 +69,8 @@ public func anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.Unbound
 /// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a model
 /// property by key path, `@In(\Self.ballots) ballot: Int`, which may be computed from the configuration. A Bool or
 /// finite-enum parameter needs none; an Int or String has infinitely many values, so it needs one. Inside the action
-/// the parameter is its plain value.
+/// the parameter is its plain value. On a configuration `let`, the same spelling is the `In` macro of SwiftTLAMacros:
+/// Swift applies a property wrapper to a parameter and an attached macro to a stored property.
 @propertyWrapper
 public struct In<Value> {
     public var wrappedValue: Value

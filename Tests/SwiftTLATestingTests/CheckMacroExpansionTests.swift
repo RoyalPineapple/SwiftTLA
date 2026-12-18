@@ -7,7 +7,7 @@ import Testing
 
 /// `#check` writes the two child-process calls at the test, copies its arguments into the children's code, and points
 /// its issue at the line that names the model.
-@Suite("The check macro writes both child processes at the test")
+@Suite("The check macro writes both child processes at the test and returns the report")
 struct CheckMacroExpansionTests {
     private func expand(_ source: String) throws -> String {
         let file = Parser.parse(source: source)
@@ -18,17 +18,21 @@ struct CheckMacroExpansionTests {
         return try CheckMacro.expansion(of: node, in: context).description
     }
 
-    @Test("the expansion runs the check and the traced rerun as exit tests on macOS and Linux")
+    @Test("the expansion runs the check and the traced rerun as exit tests and returns the first child's report")
     func expansion() throws {
         let expanded = try expand("#check(TicketOffice.self)")
-        let exitTest = "await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent])"
-        #expect(expanded.ranges(of: exitTest).count == 2)
+        let check = "await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent])"
+        let trace = "await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent])"
+        #expect(expanded.ranges(of: check).count == 1)
+        #expect(expanded.ranges(of: trace).count == 1)
+        #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
+        #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
         #expect(expanded.contains(
             #"SwiftTLATesting._runCheckInChild(named: "TicketOffice", { try TicketOffice.Machine.initialMachines() })"#))
         #expect(expanded.contains(
             #"SwiftTLATesting._runTracedCheckInChild(named: "TicketOffice", { try TicketOffice.Machine.initialMachines() })"#))
         #expect(expanded.contains("#if os(macOS) || os(Linux)"))
-        #expect(expanded.contains("SwiftTLATesting._recordUnsupportedModelCheck("))
+        #expect(expanded.contains("return try SwiftTLATesting._recordUnsupportedModelCheck("))
         #expect(expanded.contains(#"fileID: "Checks/Checks.swift", filePath: "/checks/Checks.swift", line: 1, column: 1"#))
         #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
     }

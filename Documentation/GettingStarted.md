@@ -173,20 +173,23 @@ Run this test after fixing the completion handler. The regression protects the i
 
 ## Check a model in a test
 
-`#check` runs the whole check of a model from one line of a Swift Testing test. Add the `SwiftTLATesting` product to your test target.
+`#check` runs the whole check of a model from one line of a Swift Testing test and returns a report. Add the `SwiftTLATesting` product to your test target.
 
 ```swift
 import SwiftTLATesting
 import Testing
 
-@Test func holds() async {
-    await #check(TicketOffice.self)
+@Test func holds() async throws {
+    let report = try await #check(TicketOffice.self)
+    #expect(report.distinctStates == 5)
 }
 ```
 
+The report holds the outcome (`.held`, `.violated` with the claim's name, `.deadlocked`, `.stateLimitReached` or `.undetermined`), the counts of the search (`distinctStates`, `transitions` and `depth`, the deepest level reached), the claims that held, the constraints that limited the search and the fairness it assumed. Assert on it with `#expect` like any other value. A count in a test catches a change that quietly adds or loses states. A test that only needs the check to pass can write `try await #check(TicketOffice.self)` and ignore the report.
+
 The check starts from every initial state of the model. It checks every property the model declares and uses the model's own deadlock setting. Pass `configuration:` for a model with inputs and `maximumStates:` to change the limit of one million states. The configuration is copied into the check's code as written. It can use types and literals but not the test's local values.
 
-The checker runs the model's own methods. An overflow, a missing dictionary key or a failed `precondition` in an action stops the process that runs it. For this reason `#check` runs the check in a child process. A broken property or a search that does not finish fails the test with the check's report. A stop in an action fails the test with the action, its arguments, the state it started from and the trace to that state. `#check` runs on macOS and Linux test targets. On other platforms it records an issue and checks nothing.
+The checker runs the model's own methods. An overflow, a missing dictionary key or a failed `precondition` in an action stops the process that runs it. For this reason `#check` runs the check in a child process. A broken property or a search that does not finish fails the test with the check's report, and `#check` still returns the report. A stop in an action fails the test with the action, its arguments, the state it started from and the trace to that state. That search did not finish, so there is no report: `#check` throws `CheckReportUnavailable` after it records the failure. `#check` runs on macOS and Linux test targets. On other platforms it records an issue, checks nothing and throws.
 
 ## Put the machine in your app
 

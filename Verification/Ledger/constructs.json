@@ -2009,11 +2009,12 @@
       {
         "id": "S08",
         "family": "Initialization",
-        "placement": "@TLADomain finite input, key path, mapping domain overload",
+        "placement": "@TLADomain finite input, key path, mapping domain overload; @In on a configuration let",
         "entryDisposition": "supported",
         "entryRule": "Each declared overload describes input membership, not selection of one reachable state. The map form derives keys from configuration and checks their value domains.",
         "sources": [
           "Sources/SwiftTLAMacros/Macros.swift#public macro TLADomain",
+          "Sources/SwiftTLAMacros/Macros.swift#public macro In",
           "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#TLADomain",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#parameterDomain"
         ],
@@ -2023,6 +2024,7 @@
         ],
         "testLeads": [
           "Tests/SwiftTLATests/Lower/ConfigurationDomainLoweringTests.swift",
+          "Tests/SwiftTLATests/Frontend/ConfigurationInDomainTests.swift",
           "Tests/SwiftTLATests/TypeCheck/ArgumentDomainMembershipTests.swift"
         ],
         "remaining": "The three overloads need separate external fixtures with valid/invalid members and exact configuration exports. Identify current limit for unbounded inputs instead of generalizing finite coverage."
@@ -3155,19 +3157,20 @@
       {
         "id": "P11",
         "family": "Process",
-        "placement": "Second call site, escaping result, arbitrary async and effectful process",
+        "placement": "Second call site, escaping result, arbitrary async, and an effect requested between process steps",
         "entryDisposition": "rejected",
-        "entryRule": "The supported process subset does not supply multi-site continuation identity, storage past an intervening label or native effects within a process.",
+        "entryRule": "The supported process subset does not supply multi-site continuation identity, storage past an intervening label or a request made between steps: a step requests effects like an action, the process function and procedures only order steps.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#earlier awaited result",
-          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#Effects require independent @Action"
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#Request an output inside a step"
         ],
         "relatedConstructs": [],
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsExpiredResult",
           "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#rejectsAwaitedIndependentAction",
-          "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift"
+          "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift",
+          "Tests/SwiftTLATests/Semantics/ProcessEffectTests.swift#rejectsRequestBetweenSteps"
         ],
         "remaining": "Preserve support for the nearest valid forms and leave continuation expansion to 11.8. Test compiled Swift public-call boundary separately.",
         "currentNote": "An arbitrary async call cannot suspend an atomic turn. A supported async procedure transfer is at the end of the calling turn."
@@ -3220,9 +3223,9 @@
       {
         "id": "C03",
         "family": "Checking",
-        "placement": "@ActionConstraint(on:) exact before/after projection",
+        "placement": "@ActionConstraint func f(next: Self) -> Bool over the states before and after a step",
         "entryDisposition": "supported",
-        "entryRule": "Two typed parameters describe an edge with their independently projected before and after values. The action constraint limits checking, not execution.",
+        "entryRule": "self is the state before the step and next the state after it; the checker calls the author's method and follows the step only when every action constraint returns true. The TLA+ export reads next.x as x'. The action constraint limits checking, not execution.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#actionConstraint",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .actionConstraint"
@@ -3232,7 +3235,8 @@
           "M7.7"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Checker/ActionConstraintCheckingTests.swift"
+          "Tests/SwiftTLATests/Checker/ActionConstraintCheckingTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructActionConstraintTests.swift"
         ],
         "remaining": "Add independently computed predicate for before-versus-after values and an allowed same-state public send excluded from graph traversal."
       },
@@ -3367,21 +3371,19 @@
         "id": "C10",
         "family": "Checking",
         "placement": "@Postcondition and its typed checking summary",
-        "entryDisposition": "supported",
-        "entryRule": "The native selection evaluates the checked summary. The compiler does not export the postcondition as a TLA state predicate.",
+        "entryDisposition": "rejected",
+        "entryRule": "@Postcondition was removed. A test asserts on the CheckReport that #check returns (distinctStates, transitions, depth) with #expect.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#isPostconditionSummary",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .postcondition",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+Checking.swift#decodeCheckingExpression"
+          "Sources/SwiftTLATesting/CheckReport.swift#CheckReport",
+          "Sources/SwiftTLATesting/ModelCheck.swift#_checkModel"
         ],
         "relatedConstructs": [
           "M7.7"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Frontend/StructPostconditionSourceTests.swift",
-          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift"
+          "Tests/SwiftTLATestingTests/ChildProcessCheckTests.swift"
         ],
-        "remaining": "Check lost scope on interrupted results and explicitly mark no independent TLA equivalent for native summary selection."
+        "remaining": "None for the attribute. Scenario-selected postconditions in validation declarations remain and have no struct-model spelling."
       },
       {
         "id": "C11",
