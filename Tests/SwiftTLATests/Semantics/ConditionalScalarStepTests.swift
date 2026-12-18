@@ -86,7 +86,7 @@ struct ConditionalScalarStepTests {
                     switch plain.applying(action, input: input) {
                     case .next(let after):
                         #expect(try machine.successors(for: action).count == 1)
-                        try sent.send(action)
+                        try sent.step(action)
                         let state = sent.state
                         #expect(PlainScan(cursor: state.cursor, total: state.total, bound: state.bound,
                             parked: state.parked, label: after.label) == after)
@@ -95,7 +95,7 @@ struct ConditionalScalarStepTests {
                     case .disabled:
                         disabled += 1
                         #expect(try machine.successors(for: action).isEmpty)
-                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(action) }
+                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.step(action) }
                         #expect(sent.snapshot == prior)
                     case .failure:
                         break

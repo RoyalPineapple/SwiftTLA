@@ -12,46 +12,15 @@ import SwiftTLACompilerSupport
 enum OrderedIntSourceWitness {
     private typealias Component = OrderedIntSourceComponent
 
-    // Compare the same algorithm body for a binding-inferred name and an inline literal name.
-    private static func algorithm(in item: CodeBlockItemSyntax)
-        -> (name: String, call: FunctionCallExprSyntax)? {
-        if var call = item.item.as(FunctionCallExprSyntax.self),
-           call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm",
-           let first = call.arguments.first, first.label == nil,
-           let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty {
-            call.arguments = LabeledExprListSyntax(call.arguments.dropFirst())
-            return (name, call)
-        }
-        guard let variable = item.item.as(VariableDeclSyntax.self), variable.bindingSpecifier.text == "let",
-              variable.bindings.count == 1, let binding = variable.bindings.first,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
-              call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm"
-        else { return nil }
-        return (name, call)
-    }
-
     /// Compares the parser's reading of one model in a source file with this witness.
     static func verify(source: String, declarationNamed name: String) throws {
         let file = Parser.parse(source: source)
-        let declaration = file.statements.lazy.compactMap { item -> (any DeclGroupSyntax)? in
-            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model }
-            if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
-            return nil
-        }.first
-        guard let declaration else { throw SourceParseDiagnostic(message: "No model named \(name).", source: file) }
-        let members = declaration.memberBlock.members
-        if let specification = try ModelSpecificationSyntax.find(in: members, defaultName: name) {
-            let parsed = try CompiledModel(fixtureSource: source, declarationNamed: name).parsedSpecification
-            let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: specification.header?.actions)
-            try verify(specification.closure, parsed: parsed, enums: metadata.enums, sourceTypes: metadata,
-                authoredState: specification.header?.state.flatMap { metadata.structs[$0] }, header: specification.header)
-        } else if let model = declaration.as(StructDeclSyntax.self) {
-            let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
-            try verifyStruct(model, parsed: parsed)
-        } else {
-            throw SourceParseDiagnostic(message: "No #spec in \(name).", source: file)
+        guard let model = file.statements.lazy.compactMap({ $0.item.as(StructDeclSyntax.self) })
+            .first(where: { $0.name.text == name }) else {
+            throw SourceParseDiagnostic(message: "No struct model named \(name).", source: file)
         }
+        let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
+        try verifyStruct(model, parsed: parsed)
     }
 
     /// Reads the struct's Int initializers, turns and branch layout directly from Swift syntax.
@@ -177,9 +146,12 @@ enum OrderedIntSourceWitness {
     ) throws {
         guard let marker = structAttribute("Process", in: declaration.attributes), let body = declaration.body,
               declaration.signature.parameterClause.parameters.isEmpty else { throw structMismatch("algorithms.authoredProcess") }
+        // The process takes its name from the function, or from `@TLAName`.
+        guard marker.arguments == nil else { throw structMismatch("algorithms.authoredProcess") }
         let name: String
-        if let arguments = marker.arguments?.as(LabeledExprListSyntax.self), !arguments.isEmpty {
-            guard arguments.count == 1, let first = arguments.first, first.label == nil,
+        if let renamed = structAttribute("TLAName", in: declaration.attributes) {
+            guard let arguments = renamed.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
+                  let first = arguments.first, first.label == nil,
                   let label = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
                 throw structMismatch("algorithms.authoredProcess")
             }
@@ -503,56 +475,6 @@ enum OrderedIntSourceWitness {
             nextSafeAction: "Inspect this struct syntax-to-source-model translation.")
     }
 
-    static func verify(_ syntax: ClosureExprSyntax, parsed: TLASpec, enums: [SourceEnum],
-                       sourceTypes: SourceTypeMetadata? = nil, authoredState: StructDeclSyntax? = nil, header: SpecTypeHeader? = nil) throws {
-        let primitiveNames = ["Int", "Swift", "SwiftTLA", "Expr"]
-        let unshadowed = !primitiveNames.contains { name in
-            enums.contains { $0.typeName == name }
-                || sourceTypes?.structs[name] != nil || sourceTypes?.aliases[name] != nil
-        }
-        let fields = try authoredState.map { try AuthoredStateField.read($0) } ?? []
-        let actual = parsed.variables
-        guard actual.prefix(fields.count).map(\.name) == fields.map(\.name) else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "variables.authoredFields", expected: "all authored state fields in declaration order",
-                actual: "the compiled field names or order differ", nextSafeAction: "Report this state registration failure.")
-        }
-        if unshadowed {
-            let inputs = try initialInputs(in: syntax, header: header)
-            var visibleInts: Set<String> = []
-            for (field, variable) in zip(fields, actual) where ["Int", "Swift.Int"].contains(field.type) {
-                let input = inputs[field.name]
-                let expected = input.flatMap {
-                    readInitializer($0, state: header?.state) { visibleInts.contains($0) }
-                } ?? (input == nil ? field.fixedInitial.flatMap {
-                    initializerValue($0, root: { _ in nil }).map { expressionInitializer($0.value) }
-                } : nil)
-                if let expected {
-                    try verifyInitializers([.variable(root: field.name, initialization: expected)],
-                        actual: [(variable.name, variable.initialization)], path: "variables.authoredIntInitializers")
-                }
-                visibleInts.insert(field.name)
-            }
-        }
-        let stateReceiver = try header?.stateReceiver(in: syntax)
-        let ints = Set(fields.filter { ["Int", "Swift.Int"].contains($0.type) }.map { $0.name })
-        for item in syntax.statements {
-            guard let (name, call) = algorithm(in: item) else { continue }
-            let matches = parsed.sourceAlgorithms.filter { $0.model.name == name }
-            guard unshadowed, let receiver = stateReceiver,
-                  let witness = components(of: call, receiver: receiver, action: header?.actions, enums: enums),
-                  witness.fields.isSubset(of: ints) else { continue }
-            let expected = witness.steps
-            guard matches.count == 1, matches[0].model.matchesOrderedIntSource(expected) else {
-                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape,
-                    stage: .validation, path: "algorithms.\(name).authoredSyntax",
-                    expected: "the Int initializers and ordered Do assignments in the authored #spec",
-                    actual: "the parsed source model changes an initial value, label, target, read, or addition",
-                    nextSafeAction: "Report this #spec syntax-to-source-model translation failure.")
-            }
-        }
-    }
-
     private static func verifyInitializers(_ expected: [Component],
                                           actual: [(String, VariableInitialization)], path: String) throws {
         guard expected.count == actual.count, zip(expected, actual).allSatisfy({ source, actual in
@@ -566,60 +488,9 @@ enum OrderedIntSourceWitness {
         }
     }
 
-    private enum InitialInput {
-        case value(ExprSyntax), domain(ExprSyntax)
-    }
-
-    private static func initialInputs(in syntax: ClosureExprSyntax, header: SpecTypeHeader?) throws
-        -> [String: InitialInput] {
-        let scoped = try header?.scopedFields(in: syntax)
-        let arguments = scoped?.arguments ?? header?.domains?.as(FunctionCallExprSyntax.self)?.arguments ?? []
-        var result: [String: InitialInput] = [:]
-        for argument in arguments {
-            guard let field = argument.label?.sourceIdentifierName else { continue }
-            if let call = argument.expression.as(FunctionCallExprSyntax.self),
-               let method = call.calledExpression.as(MemberAccessExprSyntax.self), method.base == nil,
-               call.arguments.count == 1, let inner = call.arguments.first, inner.label == nil,
-               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
-                switch method.declName.baseName.sourceIdentifierName {
-                case "value": result[field] = .value(inner.expression)
-                case "oneOf": result[field] = .domain(inner.expression)
-                default: break
-                }
-            } else if scoped == nil {
-                result[field] = .domain(argument.expression)
-            }
-        }
-        return result
-    }
-
     private static func expressionInitializer(_ value: StateExpr) -> VariableInitialization {
         if case .value(let literal) = value { return .value(literal) }
         return .expression(value)
-    }
-
-    private static func readInitializer(_ input: InitialInput, state: String?,
-                                        isAvailable: (String) -> Bool) -> VariableInitialization? {
-        func root(_ expression: ExprSyntax) -> String? {
-            guard let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  let method = call.calledExpression.as(MemberAccessExprSyntax.self),
-                  method.declName.baseName.sourceIdentifierName == "initial",
-                  method.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == state,
-                  let arg = call.arguments.first, arg.label == nil,
-                  let path = arg.expression.as(KeyPathExprSyntax.self),
-                  path.root == nil, path.components.count == 1,
-                  let field = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-                  field.genericArgumentClause == nil, field.declName.argumentNames == nil else { return nil }
-            let name = field.declName.baseName.sourceIdentifierName
-            return isAvailable(name) ? name : nil
-        }
-        switch input {
-        case .value(let expression):
-            return initializerValue(expression, root: root).map { expressionInitializer($0.value) }
-        case .domain(let expression):
-            return value(expression, root: root, type: .set(.int)).map(VariableInitialization.memberOf)
-        }
     }
 
     private static func initializerValue(_ syntax: ExprSyntax, root: (ExprSyntax) -> String?)
@@ -678,77 +549,6 @@ enum OrderedIntSourceWitness {
               case .value(.int(let second)) = rhs.value else { return nil }
         let sum = first.addingReportingOverflow(second)
         return sum.overflow ? nil : (.value(.int(sum.partialValue)), false)
-    }
-
-    private static func components(of call: FunctionCallExprSyntax, receiver: String, action: String?, enums: [SourceEnum])
-        -> (steps: [Component], fields: Set<String>)? {
-        guard call.arguments.allSatisfy({ $0.label?.text == "label" }), let body = call.trailingClosure,
-              body.signature == nil, !body.statements.isEmpty else { return nil }
-        var fields = Set<String>()
-        func root(_ expression: ExprSyntax) -> String? {
-            guard let member = expression.as(MemberAccessExprSyntax.self),
-                  member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == receiver else { return nil }
-            let name = member.declName.baseName.sourceIdentifierName
-            fields.insert(name)
-            return name
-        }
-        var result: [Component] = []
-        for item in body.statements {
-            guard let step = item.item.as(FunctionCallExprSyntax.self),
-                  step.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Do",
-                  step.arguments.first?.label == nil, let label = step.arguments.first?.expression.as(MemberAccessExprSyntax.self),
-                  let statements = step.trailingClosure, step.additionalTrailingClosures.isEmpty else { return nil }
-            let owner = label.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
-            guard let owner = label.base == nil ? action : owner else { return nil }
-            let member = label.declName.baseName.sourceIdentifierName
-            guard case .string(let identity) = enums.first(where: { $0.typeName == owner })?.value(named: member) else { return nil }
-            var writes: [(root: String, value: StateExpr)] = []
-            if StateCopySyntax.matches(step) {
-                guard step.arguments.map({ $0.label?.text }) == [nil, "in"],
-                      let copies = try? StateCopySyntax.fields(in: step) else { return nil }
-                for copy in copies {
-                    let target = copy.target.sourceIdentifierName
-                    fields.insert(target)
-                    let rhs: StateExpr
-                    switch copy.source {
-                    case .integer(let value): rhs = .value(.int(value))
-                    case .field(let token):
-                        fields.insert(token.sourceIdentifierName)
-                        rhs = .variable(token.sourceIdentifierName)
-                    }
-                    writes.append((target, copy.adds ? .add(.variable(target), rhs) : rhs))
-                }
-            } else {
-                guard step.arguments.count == 1, statements.signature == nil else { return nil }
-                for statement in statements.statements {
-                    let target: String
-                    let rhs: StateExpr
-                    if let invocation = statement.item.as(FunctionCallExprSyntax.self),
-                       invocation.trailingClosure == nil, invocation.additionalTrailingClosures.isEmpty {
-                        let args = Array(invocation.arguments)
-                        if let setter = invocation.calledExpression.as(MemberAccessExprSyntax.self),
-                           setter.declName.baseName.sourceIdentifierName == "set", let base = setter.base, let field = root(base),
-                           args.count == 1, args[0].label == nil, let expression = value(args[0].expression, root: root) {
-                            (target, rhs) = (field, expression)
-                        } else if invocation.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Assign",
-                                  args.count == 2, args[0].label == nil, args[1].label?.text == "to",
-                                  let field = root(args[0].expression), let expression = value(args[1].expression, root: root) {
-                            (target, rhs) = (field, expression)
-                        } else { return nil }
-                    } else if let sequence = statement.item.as(SequenceExprSyntax.self) {
-                        let parts = Array(sequence.elements)
-                        guard parts.count >= 3, parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "+=",
-                              let field = root(parts[0]) else { return nil }
-                        let tail = parts.count == 3 ? parts[2] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(parts.dropFirst(2))))
-                        guard let expression = value(tail, root: root) else { return nil }
-                        (target, rhs) = (field, .add(.variable(field), expression))
-                    } else { return nil }
-                    writes.append((target, rhs))
-                }
-            }
-            result.append(.step(label: identity, assignments: writes))
-        }
-        return (result, fields)
     }
 
     private static func integer(_ syntax: ExprSyntax) -> Int? {
@@ -896,36 +696,9 @@ enum OrderedIntSourceWitness {
     }
 }
 
-/// What the witness reads from authored syntax for a straight-line Int algorithm.
+/// What the witness reads from an authored Int initializer.
 enum OrderedIntSourceComponent {
     case variable(root: String, initialization: VariableInitialization)
-    case step(label: String, assignments: [(root: String, value: StateExpr)])
-}
-
-extension AlgorithmModel {
-    func matchesOrderedIntSource(_ expected: [OrderedIntSourceComponent]) -> Bool {
-        guard components.count == expected.count else { return false }
-        for (source, actual) in zip(expected, components) {
-            switch (source, actual) {
-            case (.variable(let root, let initialization), .shared(let state)):
-                guard state.root == root, state.initialization == initialization else { return false }
-                if case .value = initialization {
-                    guard state.swiftTypeName == "Int" else { return false }
-                } else {
-                    guard state.swiftTypeName == nil || state.swiftTypeName == "Int" else { return false }
-                }
-            case (.step(let label, let assignments), .step(let step)):
-                guard step.label.name == label, step.loopCondition == nil,
-                      step.statements.count == assignments.count else { return false }
-                for (source, actual) in zip(assignments, step.statements) {
-                    guard case .set(.root(let root), let value) = actual,
-                          root == source.root, value == source.value else { return false }
-                }
-            default: return false
-            }
-        }
-        return true
-    }
 }
 
 /// The order of explicit suspensions in one authored sequential process.

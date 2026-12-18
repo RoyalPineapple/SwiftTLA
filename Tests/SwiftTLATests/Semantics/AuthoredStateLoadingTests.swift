@@ -38,7 +38,7 @@ struct AuthoredStateLoadingTests {
             var machine = outcomes.states[0]
             let initial = try machine.violatedInvariants(atLevel: 1)
             precondition(initial.isEmpty)
-            try machine.send(.step)
+            try machine.step(.step)
             precondition(machine.state == .init(divisor: 1, quotient: 1, steps: 1))
             let after = try machine.violatedInvariants(atLevel: 2)
             precondition(after.isEmpty)
@@ -51,12 +51,12 @@ struct AuthoredStateLoadingTests {
     fileprivate static func stepProcessFromDividingStart() {
         do {
             let outcomes = try DividingStartProcessModel.Machine.initialOutcomes()
-            precondition(outcomes.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
+            precondition(outcomes.states.map(\.state) == [.init(divisor: 1, quotient: 1, visits: 0)])
             var machine = outcomes.states[0]
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)
                 precondition(violated.isEmpty)
-                try machine.send(action)
+                try machine.step(action)
             }
             let finished = try machine.violatedInvariants(atLevel: 3)
             precondition(finished.isEmpty)
@@ -80,11 +80,10 @@ struct AuthoredStateLoadingTests {
             }
             """))
         #expect(try Self.expandedInitializer(of: "DividingStartProcessModel") == Self.tokens(of: """
-            private init(_swiftTLALoading _swiftTLAState: State, `visits` _swiftTLAControl0: Int,
-                         position _swiftTLALoadedPosition: Position? = nil) {
+            private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
                 self.`divisor` = _swiftTLAState.`divisor`
                 self.`quotient` = _swiftTLAState.`quotient`
-                self.`visits` = _swiftTLAControl0
+                self.`visits` = _swiftTLAState.`visits`
                 if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }
             }
             """))

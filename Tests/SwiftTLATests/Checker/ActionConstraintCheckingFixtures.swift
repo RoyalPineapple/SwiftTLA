@@ -1,13 +1,12 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// The process counts to 3; the action constraint lets the checker follow only steps that end at 1 or below.
-@TLAModel(named: "ActionConstrainedCounter")
+@TLAModel
 struct ActionConstrainedCounter {
     private(set) var count: Int = 0
 
-    @Process("counter", label: "ActionConstrainedCounter")
+    @TLAName("counter") @Process
     private static func run() async throws {
         while true {
             try await advance()
@@ -23,29 +22,21 @@ struct ActionConstrainedCounter {
     @TLAName("BelowTwo") @Invariant var belowTwo: Bool { count < 2 }
 }
 
-@TLAModel(.fixture)
-enum ActionConstrainedMixedOutcomeModel {
-    @_FixtureState struct State {
-        var divisor: Int = 0
-        var result: Int = 0
-    }
+/// `pick` has two arms: the first sets `result` to 1, the second divides by the zero `divisor` and traps.
+@TLAModel
+struct ActionConstrainedMixedOutcomeModel {
+    private(set) var divisor: Int = 0
+    private(set) var result: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case pick
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ActionConstrainedMixedOutcomeModel") { state in
-            Do(Action.pick) {
-                Either {
-                    Assign(state.result, to: 1)
-                } or: {
-                    Assign(state.result, to: 1 / state.divisor)
-                }
-            }
-            ActionConstraint(on: state.result) { _, after in after >= 0 }
+    @Action mutating func pick() throws {
+        if try #oneOf([true, false]) {
+            result = 1
+        } else {
+            result = 1 / divisor
         }
     }
+
+    @ActionConstraint func allowed(next: Self) -> Bool { next.result >= 0 }
 }
 
 @TLAModel

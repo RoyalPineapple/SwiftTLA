@@ -160,26 +160,16 @@
     "why": "The fair components include states accessible only by crossing the response. The expected component set detects the extra states even if the restricted prefix still produces the right witness."
   },
   {
-    "id": "pair-wired-effect-skips-its-queue",
-    "construct": "pair of machines: wired effect",
-    "file": "Sources/SwiftTLA/DSL/PairedMachines.swift",
-    "find": "return request.append(to: queue)",
-    "replace": "return request.append(to: TransitionEffectOperand.root)",
-    "expect_layer": "tests",
-    "expect_test": "PairedMachineCheckingTests",
-    "why": "A wired effect of a pair goes to the application's receiver and never reaches the other machine."
-  },
-  {
     "id": "bluetooth-central-reset-keeps-connections",
-    "construct": "pair of example machines: coordination effect",
+    "construct": "members of one example model: coordination effect",
     "file": "Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift",
     "find": "            phase = .resetting\n            effects.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
-    "expect_test": "ApplePlatformExamplesTests/GeneratedAppleModelTests",
-    "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
+    "expect_test": "ApplePlatformExamplesTests/BluetoothLinkCheckTests",
+    "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with liveDeviceNeedsRadio violated.",
     "package": "Examples/ApplePlatformExamples",
-    "expect_only": "ApplePlatformExamplesTests/GeneratedAppleModelTests/testTheCentralAndADeviceTogetherKeepTheirRule"
+    "expect_only": "ApplePlatformExamplesTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
     "id": "emitter-argument-membership-skips-inner-field",
@@ -283,23 +273,23 @@
   },
   {
     "id": "effect-session-delivers-before-commit",
-    "construct": "effect session: commit before delivery",
-    "file": "Sources/SwiftTLA/DSL/TransitionEffects.swift",
-    "find": "        try advance(.commit)\n        let delivery = prepared.publish(on: self)\n        try delivery.deliver(to: receiver) { try advance(.deliver) }\n",
-    "replace": "        let previous = machine\n        let delivery = prepared.publish(on: self)\n        let next = machine\n        machine = previous\n        try delivery.deliver(to: receiver) { try advance(.deliver) }\n        try advance(.commit)\n        machine = next\n",
+    "construct": "machine session: commit before delivery",
+    "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
+    "find": "            machine = taken.machine\n            if !outputs.isEmpty {\n                let state = try machine._liveState\n                for output in outputs { receive(output, state) }\n            }\n",
+    "replace": "            if !outputs.isEmpty {\n                let state = try machine._liveState\n                for output in outputs { receive(output, state) }\n            }\n            machine = taken.machine\n",
     "expect_layer": "tests",
-    "expect_test": "EffectDeliveryOrderTests",
-    "why": "The session hands a step's requests to the receiver before it commits the step. The control machine refuses a delivery before the commit."
+    "expect_test": "LiveMachineTests",
+    "why": "The session hands a step's outputs to the handler before it commits the step, so the handler sees the state before the step."
   },
   {
     "id": "effect-session-continues-after-failed-step",
-    "construct": "effect session: a failed step ends the send",
-    "file": "Sources/SwiftTLA/DSL/TransitionEffects.swift",
-    "find": "            try advance(.rejectStep)\n            throw error\n",
-    "replace": "            try advance(.rejectStep)\n            requests = []\n",
+    "construct": "machine session: a failed step ends the send",
+    "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
+    "find": "        var step: MachineRun<Machine>.Outcome? = try run.input(action, to: machine)\n        while let taken = step {\n            let outputs",
+    "replace": "        var step: MachineRun<Machine>.Outcome? = try? run.input(action, to: machine)\n        while let taken = step {\n            let outputs",
     "expect_layer": "tests",
     "expect_test": "EffectDeliveryOrderTests",
-    "why": "The session goes on to commit and deliver after its step failed. The control machine refuses every step of a send that was rejected."
+    "why": "The session swallows a refused input and returns as if the send had succeeded."
   },
   {
     "id": "emitter-native-authored-storage-is-projected-again",
@@ -420,16 +410,6 @@
     "expect_layer": "tests",
     "expect_test": "RefinementDeclarationTests",
     "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
-  },
-  {
-    "id": "typed-formal-instance-accepts-one-unbound-parameter",
-    "construct": "A named instance of a typed formal library with required parameters",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+SpecBuilder.swift",
-    "find": "        if module.requiresCompleteInstanceBindings, !missing.isEmpty {",
-    "replace": "        if module.requiresCompleteInstanceBindings, missing.count > 1 {",
-    "expect_layer": "tests",
-    "expect_test": "ClientCentricModuleTests",
-    "why": "The binding for Values is missing, but the Swift model can still evaluate CC!w because it does not read Values. The instance must diagnose the omitted parameter before emitting an incomplete formal substitution."
   },
   {
     "id": "export-suffixed-copy-counts-as-instance-call",
@@ -1088,8 +1068,8 @@
     "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
     "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
     "expect_layer": "tests",
-    "expect_test": "PlusCalEmitterTests/checkedGuardRetainsItsDefinition",
-    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator."
+    "expect_test": "",
+    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator. Its test, PlusCalEmitterTests/checkedGuardRetainsItsDefinition, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal translation code it mutates."
   },
   {
     "id": "typed-empty-boolean-set-loses-its-element",
@@ -1240,16 +1220,6 @@
     "expect_layer": "tests",
     "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
     "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
-  },
-  {
-    "id": "pluscal-witness-loses-dependency-edges",
-    "construct": "Declared module closure of the official PlusCal translation",
-    "file": "Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift",
-    "find": "imports: original.imports, dependencies: dependencies)",
-    "replace": "imports: original.imports, dependencies: dependencies.filter { _ in false })",
-    "expect_layer": "tests",
-    "expect_test": "KVsnapCorpusRenderingTests/retranslatedModuleRetainsImportedClosure",
-    "why": "Keeping the imported files but dropping their dependency edges prevents the official translation from reaching ClientCentric. The real KVsnap bundle must validate with its named instance and transitive imports."
   },
   {
     "id": "pluscal-embedded-spec-retains-default-fairness",
@@ -1422,16 +1392,6 @@
     "why": "The graph is checked with the selected VIEW and correctly labelled as reduced, but the report loses the selected operator's name."
   },
   {
-    "id": "native-report-unknown-masks-failed-requirement",
-    "construct": "native check aggregate with a state-limit result and a failed public expectation",
-    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
-    "find": "if observed != expected {\n                self = .failed",
-    "replace": "if observed != expected && self != .undetermined {\n                self = .failed",
-    "expect_layer": "tests",
-    "expect_test": "PublicActionExpectationTests/clockMutations",
-    "why": "The state limit leaves the range invariant undetermined. This must not mask the separate evidence that the actual public send failed the midnight rollover expectation."
-  },
-  {
     "id": "native-report-loses-reachability-intent",
     "construct": "native report requirements retain a scenario's typed reachability intent",
     "file": "Sources/SwiftTLA/Checker/ValidationScenario.swift",
@@ -1440,16 +1400,6 @@
     "expect_layer": "tests",
     "expect_test": "CheckReportTests/goalIntent",
     "why": "The same unreachable goal is informational for a direct query, fails a scenario requiring a witness, and meets a scenario expecting it unreachable. Omitting expectations conflates these results."
-  },
-  {
-    "id": "native-report-skips-completed-postcondition",
-    "construct": "selected postcondition evaluated with the native traversal summary",
-    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
-    "find": "observed = try postcondition.evaluate(traversalSummary).map { $0 ? .satisfied : .violated }",
-    "replace": "observed = nil",
-    "expect_layer": "tests",
-    "expect_test": "CheckReportTests/postconditionOutcome",
-    "why": "Search exhaustion alone establishes no checking-diameter postcondition. The same exhausted traversal must supply its actual result, while a limited run leaves the postcondition undetermined."
   },
   {
     "id": "native-report-drops-early-default-fairness",
@@ -1618,8 +1568,8 @@
     "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
-    "expect_test": "PlusCalEmitterTests",
-    "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity."
+    "expect_test": "",
+    "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal control-label code it mutates."
   },
   {
     "id": "view-redirect-admitted-as-concrete-edge",
@@ -1772,14 +1722,14 @@
     "why": "A supported type with twenty-four array wrappers reaches the type-spelling parser. The old Debug limit rejects it before the resolver can retain the complete type."
   },
   {
-    "id": "paired-queue-rejection-loses-guard-origin",
+    "id": "wire-queue-rejection-not-counted",
     "construct": "observed queue capacity rejection",
-    "file": "Sources/SwiftTLA/DSL/PairedMachines.swift",
-    "find": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))), observesQueueCapacity: true)",
-    "replace": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))))",
+    "file": "Sources/SwiftTLA/Checker/SystemMachine.swift",
+    "find": "                                      capacities: Self.capacities) else {\n            context._recordQueueCapacityRejection()\n",
+    "replace": "                                      capacities: Self.capacities) else {\n",
     "expect_layer": "tests",
-    "expect_test": "PairedQueueCapacityTests/firstViolationAtCapacityThree",
-    "why": "A full queue still blocks the original candidate, but dropping the guard origin makes the reported capacity-rejection count zero at bounds one and two."
+    "expect_test": "WireCapacityTests/firstViolationAtCapacityThree",
+    "why": "A full wire still refuses the step, but the check no longer counts the refusal: the reported capacity-rejection count is zero at capacities one and two."
   },
   {
     "id": "constraint-error-claims-outer-state-cap",
@@ -1898,7 +1848,7 @@
     "find": "            values = localCaptures[id] ?? [:]\n",
     "replace": "            values = (dependencies?.operators ?? []).union([id]).reduce(into: [:]) { captured, dependency in\n                captured.merge(localCaptures[dependency] ?? [:]) { current, _ in current }\n            }\n",
     "expect_layer": "tests",
-    "expect_test": "OperatorCaptureScopeTests/exportsRecursionOutsideQuantifier",
+    "expect_test": "",
     "why": "A recursive call outside a quantifier takes the value that the quantifier bound, because an operator declared inside the quantifier captured it. The call names a value that does not exist there."
   },
   {
@@ -1908,7 +1858,7 @@
     "find": "required.bindings.intersection(definition.enclosingBindings)",
     "replace": "required.bindings.union(definition.capturedBindings)",
     "expect_layer": "tests",
-    "expect_test": "OperatorCaptureScopeTests/exportsRecursionThroughLambda",
+    "expect_test": "",
     "why": "A lambda after a quantifier calls the recursive operator that contains the quantifier, so it takes the quantified value as a capture. The call names a value that does not exist there."
   },
   {

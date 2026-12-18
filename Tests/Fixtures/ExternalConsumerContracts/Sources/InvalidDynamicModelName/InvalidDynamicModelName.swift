@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 let dynamicName: StaticString = "DynamicModelName"
 
-@TLAModel(named: dynamicName)
+@TLAName(dynamicName) @TLAModel
 struct InvalidDynamicModelName {
     private(set) var count = 0
 

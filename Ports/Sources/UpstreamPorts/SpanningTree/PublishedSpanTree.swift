@@ -54,8 +54,8 @@ package struct PublishedSpanTreeModel {
         }
     }
 
-    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
-    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
+    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(!isEnabled(.action(.relax))) }
 }
 
 package enum PublishedSpanTreeChecks {

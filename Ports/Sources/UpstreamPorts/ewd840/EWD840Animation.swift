@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD840_anim")
+@TLAName("EWD840_anim") @TLAModel
 package struct EWD840AnimationModel {
     package enum Color: String, CaseIterable {
         case white

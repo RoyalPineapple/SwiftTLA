@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "VoteProof")
+@TLAName("VoteProof") @TLAModel
 package struct PublishedVoteProofModel {
     package enum Proposal: CaseIterable {
         @TLAName("v1") case one

@@ -26,23 +26,23 @@ struct PendingDeliveriesAndIdleTests {
     @Test("A wire holds one message unless it says capacity:, in a check and in a running model alike")
     func capacityBoundsEachWire() throws {
         var room = try QuietRoom.Interleaving.makeMachine()
-        try room.send(.mute)
-        try room.send(.muteRight)
-        try room.send(.turn)
-        try room.send(.turn)
+        try room.step(.mute)
+        try room.step(.muteRight)
+        try room.step(.turn)
+        try room.step(.turn)
         #expect(room.snapshot.queues.map(\.count) == [1, 1, 2])
 
         var bell = try StuckBell.Interleaving.makeMachine()
-        try bell.send(.press)
+        try bell.step(.press)
         // The ring waits, and the wire holds one: a second press would overfill it, so it is no step.
         #expect(try !bell.isEnabled(.press))
         let full = bell
         #expect(throws: (any Error).self) {
             var again = full
-            try again.send(.press)
+            try again.step(.press)
         }
         var run = try StuckBell.Interleaving.makeMachine()
-        #expect(try run.run(.press).isEmpty)
+        #expect(try run.send(.press).isEmpty)
         #expect(try run.isEnabled(.press))
     }
 
@@ -51,17 +51,17 @@ struct PendingDeliveriesAndIdleTests {
         var room = try QuietRoom.Interleaving.makeMachine()
         #expect(try room.isIdle)
         #expect(try room._systemModel().isIdle)
-        try room.send(.turn)
+        try room.step(.turn)
         #expect(try !room.isIdle)
         #expect(try !room._systemModel().isIdle)
-        #expect(try room.run(.mute).isEmpty)
+        #expect(try room.send(.mute).isEmpty)
         #expect(try room.isIdle)
 
         var bell = try StuckBell.Interleaving.makeMachine()
-        #expect(try bell.run(.press).isEmpty)
+        #expect(try bell.send(.press).isEmpty)
         #expect(try bell.isIdle)
         // The lit lamp refuses the second ring: nothing can run, so the running model stops, and a message waits.
-        #expect(try bell.run(.press).isEmpty)
+        #expect(try bell.send(.press).isEmpty)
         #expect(bell.snapshot.queues.map(\.count) == [1])
         #expect(try !bell.isIdle)
         let report = try StuckBell.Interleaving.makeMachine().checkReport(properties: [.waitsWhileLit],
@@ -76,12 +76,12 @@ struct PendingDeliveriesAndIdleTests {
     func idlenessAtEveryDepth() throws {
         var box = try TickBox.Interleaving.makeMachine()
         #expect(try box.isIdle)
-        try box.send(.advance)
+        try box.step(.advance)
         // The tick waits on the inner wire: the box has no wire of its own, but it is not idle.
         #expect(box.snapshot.queues.isEmpty)
         #expect(try !box.isIdle)
         #expect(try !box._systemModel().counting.isIdle)
-        try box.send(._inside_counting(.deliver_ticker_tick))
+        try box.step(._inside_counting(.deliver_ticker_tick))
         #expect(try box.isIdle)
         #expect(try box._systemModel().counting.isIdle)
     }
@@ -90,7 +90,7 @@ struct PendingDeliveriesAndIdleTests {
     func idlenessOfASingleModel() throws {
         var worker = try Worker.Machine.makeMachine()
         #expect(try worker.isIdle)
-        try worker.send(.assign)
+        try worker.step(.assign)
         #expect(try !worker.isIdle)
         #expect(try Bell.Machine.makeMachine().isIdle)
     }
@@ -188,7 +188,7 @@ struct PendingDeliveriesAndIdleTests {
         // Renamed, the two wires compile as far as a system does.
         expectDiagnostic(WiredSystemSourceFixture.source(wires: """
             Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired, unaccepted: .discard, capacity: 2, as: "linked")
+            Wire(\\.device, .accepted, to: \\.phone, .paired, capacity: 2, as: "linked")
             Passthrough(\\.phone, .tapPair)
             """), "is not supported yet")
     }

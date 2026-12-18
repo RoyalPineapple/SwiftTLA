@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInternalMemory")
+@TLAName("MCInternalMemory") @TLAModel
 package struct InternalMemoryModel {
     package enum Atom: CaseIterable {
         case p1, p2, a1, a2, a3, v1, v2

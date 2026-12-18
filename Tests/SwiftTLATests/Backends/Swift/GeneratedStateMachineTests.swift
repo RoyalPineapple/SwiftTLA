@@ -16,25 +16,25 @@ struct GeneratedStateMachineTests {
         #expect(build.output.split(whereSeparator: \.isNewline).contains("Primitive shadowing passed"))
     }
 
-    @Test("an algorithm label names the algorithm in the compiled description")
-    func algorithmLabelNamesTheAlgorithm() throws {
+    @Test("@TLAName on the process names the algorithm in the compiled description")
+    func processNameNamesTheAlgorithm() throws {
         let source = testSourceFile("../Fixtures/ExternalConsumerContracts/Sources/ProcessConsumer/main.swift")
         let description = try CompiledModel(contentsOf: source, declarationNamed: "Counter").specification.description
         #expect(description.algorithms.map(\.name) == ["counterAlgorithm"])
-        #expect(description.algorithms.map(\.displayName) == ["Counting algorithm"])
+        #expect(description.algorithms.map(\.displayName) == ["counterAlgorithm"])
     }
 
     @Test("@TLAModel generates a parameterized action")
     func modelParameterizedAction() throws {
         var machine = try SingleParameterActionMachine.Machine.makeMachine()
-        try machine.send(.select(choice: 1))
+        try machine.step(.select(choice: 1))
         #expect(machine.state.value == 1)
     }
 
     @Test("Generated actions retain every declared parameter")
     func generatedActionsRetainEveryDeclaredParameter() throws {
         var enabled = try ThreeParameterActionMachine.Machine.makeMachine()
-        try enabled.send(.transfer(source: 2, destination: 20, amount: 200))
+        try enabled.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.state.value == 1)
         // A struct model's action is still an atomic step when parsed; it becomes a formal action only when lowered.
         #expect(try syntaxSource(ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
@@ -43,7 +43,7 @@ struct GeneratedStateMachineTests {
         var invalidMiddleParameter = try ThreeParameterActionMachine.Machine.makeMachine()
         let before = invalidMiddleParameter.state
         #expect(throws: GeneratedMachineError.self) {
-            try invalidMiddleParameter.send(.transfer(source: 2, destination: 30, amount: 200))
+            try invalidMiddleParameter.step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(invalidMiddleParameter.state.value == 0)
         #expect(invalidMiddleParameter.state == before)
@@ -84,10 +84,10 @@ struct GeneratedStateMachineTests {
 
         var generatedMachine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let before = generatedMachine.state
-        try generatedMachine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try generatedMachine.step(.transfer(source: 2, destination: 20, amount: 200))
         #expect(generatedMachine.state.value == 222)
         #expect(throws: GeneratedMachineError.self) {
-            try generatedMachine.send(.transfer(source: 2, destination: 30, amount: 200))
+            try generatedMachine.step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(generatedMachine.state.value == 222)
         #expect(before.value == 0)
@@ -98,14 +98,14 @@ struct GeneratedStateMachineTests {
         var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let action = ThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
         let transitionBefore = machine.state
-        try machine.send(action)
+        try machine.step(action)
 
         #expect(transitionBefore.value == 0)
         #expect(machine.state.value == 1)
 
         let before = machine.state
         #expect(throws: GeneratedMachineError.self) {
-            try machine.send(.transfer(source: 2, destination: 30, amount: 200))
+            try machine.step(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(machine.state == before)
     }
@@ -116,7 +116,7 @@ struct GeneratedStateMachineTests {
         let before = machine.state
 
         let transitionBefore = machine.state
-        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try machine.step(.transfer(source: 2, destination: 20, amount: 200))
         let after = machine.state
 
         #expect(transitionBefore.value == 0)
@@ -129,7 +129,7 @@ struct GeneratedStateMachineTests {
     func actorMatchesGeneratedMachineThreeArgumentTransition() async throws {
         var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let expectedBefore = machine.state
-        try machine.send(.transfer(source: 2, destination: 20, amount: 200))
+        try machine.step(.transfer(source: 2, destination: 20, amount: 200))
 
         let actor = try ThreeParameterActionMachine.Machine.Actor()
         let actedBefore = await actor.state
@@ -145,7 +145,7 @@ struct GeneratedStateMachineTests {
         var machine = try ThreeParameterActionMachine.Machine.makeMachine()
         let machineBefore = machine.state
         do {
-            try machine.send(.transfer(source: 2, destination: 30, amount: 200))
+            try machine.step(.transfer(source: 2, destination: 30, amount: 200))
             Issue.record("Expected rejected machine action")
         } catch {
             #expect(error is GeneratedMachineError)
@@ -160,24 +160,6 @@ struct GeneratedStateMachineTests {
         #expect(await actor.state == actorBefore)
     }
 
-    @Test("The removed fixed-arity action builder has no macro")
-    func fixedArityActionSyntaxDoesNotCompile() throws {
-        let build = try buildExternalConsumer("InvalidActionParameterAPI")
-
-        #expect(build.status != 0)
-        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in 12...15 {
-            #expect(errors.contains { $0.contains("InvalidActionParameterAPI.swift:\(line):") && $0.contains("no macro named 'spec'") })
-        }
-        for (line, name) in [(4, "NamedAction"), (6, "NamedAction"), (9, "ActionBinding")] {
-            #expect(errors.contains { error in
-                error.contains("InvalidActionParameterAPI.swift:\(line):")
-                    && (error.contains("cannot find '\(name)' in scope")
-                        || (error.contains("'\(name)'") && error.contains("is inaccessible")))
-            }, "\(build.output)")
-        }
-    }
-
     @Test("Algorithm initialization produces the expected generated and explored states")
     func generatedAlgorithmInitialState() throws {
         var machine = try GeneratedAlgorithmMachine.Machine.makeMachine()
@@ -188,7 +170,7 @@ struct GeneratedStateMachineTests {
         #expect(projection.entries.count == 2)
         #expect(projection.value(for: user) == .int(1))
         #expect(projection.value(for: control) == .string("tick"))
-        try machine.send(.tick)
+        try machine.step(.tick)
         #expect(machine.state.pc == 2)
         let graph = try ReachabilityGraph(initialMachines: GeneratedAlgorithmMachine.Machine.initialMachines(), maximumStates: 100)
         #expect(graph.initialStates.count == 1)

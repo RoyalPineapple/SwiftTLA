@@ -174,7 +174,6 @@ struct SwiftEmitter {
     private var nextMembershipPredicate = 0
     var checkingContextName: String?
     var checkingLevelName: String?
-    var checkingDiameterName: String?
     var printTOutputName: String?
     var sourceNominalPrefix: String?
 
@@ -372,65 +371,6 @@ struct SwiftEmitter {
         case .stringKeyedDictionary: return "try SwiftTLA._nativeAuthoredStringKeyedDictionary(\(value))"
         case .checked: return "try SwiftTLA._nativeCheckedProjection(\(value))"
         case nil: return zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
-        }
-    }
-
-    /// The type holds a `OneOf` that generated code stores as its own union type.
-    private func storesUnion(_ type: CompiledValueType) -> Bool {
-        if case .oneOf = type, typeDeclarations.names[type] != nil { return true }
-        return type.components.contains(where: storesUnion)
-    }
-
-    /// `value` of the generated storage type `type`, as the author's own type.
-    private func authoredUnionValue(_ value: String, type: CompiledValueType) throws -> String {
-        guard storesUnion(type) else { return value }
-        switch type {
-        case .oneOf(let first, let second):
-            let parts = "{ (union: \(try swiftType(type))) -> (\(try swiftType(first))?, \(try swiftType(second))?) in "
-                + "switch union { case .first(let part): return (part, nil); case .second(let part): return (nil, part) } }(\(value))"
-            return "(SwiftTLA._authoredOneOf(\(parts), { \(try authoredUnionValue("$0", type: first)) }, "
-                + "{ \(try authoredUnionValue("$0", type: second)) }))"
-        case .dictionary(let key, let element) where !storesUnion(key):
-            return "(\(value).mapValues { \(try authoredUnionValue("$0", type: element)) })"
-        default:
-            throw unsupported("a control field that holds a OneOf inside this collection")
-        }
-    }
-
-    /// `value` of the author's own type, as the generated storage type `type`.
-    private func storedUnionValue(_ value: String, type: CompiledValueType) throws -> String {
-        guard storesUnion(type) else { return value }
-        switch type {
-        case .oneOf(let first, let second):
-            let name = try swiftType(type)
-            return "(SwiftTLA._storedOneOf(\(value), { \(name).first(\(try storedUnionValue("$0", type: first))) }, "
-                + "{ \(name).second(\(try storedUnionValue("$0", type: second))) }))"
-        case .dictionary(let key, let element) where !storesUnion(key):
-            return "(\(value).mapValues { \(try storedUnionValue("$0", type: element)) })"
-        default:
-            throw unsupported("a control field that holds a OneOf inside this collection")
-        }
-    }
-
-    /// A control field's snapshot storage `value`, as the author's stored property holds it.
-    func authoredControlValue(_ id: VariableID, from value: String) throws -> String {
-        if let type = program.variableTypes[id], storesUnion(type) { return try authoredUnionValue(value, type: type) }
-        switch storageProjection(id) {
-        case .string: return "try SwiftTLA._nativeAuthoredString(\(value))"
-        case .stringKeyedDictionary: return "try SwiftTLA._nativeAuthoredStringKeyedDictionary(\(value))"
-        case .checked: return "try SwiftTLA._nativeCheckedProjection(\(value))"
-        case nil: return value
-        }
-    }
-
-    /// The author's stored control property `value`, as the snapshot stores it.
-    func nativeControlValue(_ id: VariableID, from value: String) throws -> String {
-        if let type = program.variableTypes[id], storesUnion(type) { return try storedUnionValue(value, type: type) }
-        switch storageProjection(id) {
-        case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
-        case .stringKeyedDictionary: return "(try SwiftTLA._nativeFormalStringKeyedDictionary(\(value)))"
-        case .checked: return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(program.variableTypes[id]!)))"
-        case nil: return value
         }
     }
 
@@ -1450,8 +1390,7 @@ struct SwiftEmitter {
             }
             return "(try { () throws -> \(nativeIntType) in guard let level = \(context)?.level else { throw NativeMachineEvaluationError.checkingContextRequired }; return level }())"
         case .checkingDiameter:
-            guard let checkingDiameterName else { throw unsupported("checking diameter outside a postcondition") }
-            return checkingDiameterName
+            throw unsupported("checking diameter")
         case .stutteringStep:
             guard state != "nextState." else { throw unsupported("nested successor-state read") }
             let before = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)

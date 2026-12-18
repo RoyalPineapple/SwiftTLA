@@ -50,8 +50,6 @@ package struct NativeValidationReport: Codable, Sendable {
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
-    package let postconditionName: String?
-    package let postcondition: ValidationVerdict?
 }
 
 package enum NativeValidationRunnerError: Error, Equatable {
@@ -100,8 +98,6 @@ package enum NativeValidationRunner {
                   $0.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil
               }),
               scenario.checking.properties == Set(scenario.expectations.keys),
-              scenario.postconditionName == rendered.postconditionName,
-              (scenario.postconditionExpectation != nil) == (scenario.postconditionName != nil),
               (scenario.deadlockExpectation != nil) == scenario.checking.checkDeadlock else {
             throw NativeValidationRunnerError.invalidCoverage(scenario.name)
         }
@@ -135,9 +131,6 @@ package enum NativeValidationRunner {
         }
         let safety = scenario.checking.properties.intersection(invariant.union(reachability))
         let decisive = scenario.checkingMode == .decisiveCounterexample
-        guard !decisive || scenario.postconditionName == nil else {
-            throw NativeValidationRunnerError.unavailable("postcondition requires exhaustive exploration")
-        }
         guard !decisive || (safety.count == 1 && scenario.checking.properties == safety) else {
             throw NativeValidationRunnerError.unavailable("decisive mode requires one selected safety check")
         }
@@ -255,15 +248,6 @@ package enum NativeValidationRunner {
         } else {
             deadlock = nil
         }
-        let postcondition: ValidationVerdict?
-        if scenario.postconditionName != nil {
-            guard let satisfied = try scenario.postconditionSatisfied(after: batch) else {
-                throw NativeValidationRunnerError.unavailable("postcondition requires complete exploration")
-            }
-            postcondition = satisfied ? .satisfied : .violated
-        } else {
-            postcondition = nil
-        }
         let interactions = try scenario.checkPublicActions()
         return NativeValidationReport(
             publicActions: interactions.isEmpty ? nil : interactions,
@@ -276,8 +260,7 @@ package enum NativeValidationRunner {
             initialEvaluationFailure: !preparation.initialFailureChecked ? nil
                 : (preparation.initialOutcomes.firstFailure == nil ? .satisfied : .violated),
             properties: properties, deadlock: deadlock,
-            deadlockSelected: scenario.checking.checkDeadlock,
-            postconditionName: scenario.postconditionName, postcondition: postcondition)
+            deadlockSelected: scenario.checking.checkDeadlock)
     }
 
     package static func run<Scenario: ModelValidationScenario>(
@@ -332,9 +315,7 @@ package enum NativeValidationRunner {
         let preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
-        // A selected postcondition receives the full summary through the scenario's callback.
-        let checking = scenario.postconditionName == nil
-            ? preparation.checking.omittingOrderedActionFailureHistory : preparation.checking
+        let checking = preparation.checking.omittingOrderedActionFailureHistory
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
@@ -403,9 +384,6 @@ package enum NativeValidationRunner {
         scenario: Scenario, caseID: String, maximumStates: Int,
         traces: Int, maximumDepth: Int, to directory: URL
     ) throws -> NativeValidationReport {
-        guard scenario.postconditionName == nil else {
-            throw NativeValidationRunnerError.unavailable("postcondition requires exhaustive exploration")
-        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -499,8 +477,7 @@ package enum NativeValidationRunner {
             initialStates: sampledTraceCount, states: sampledStateCount, edges: sampledEdgeCount,
             initialEvaluationFailure: nil,
             properties: properties, deadlock: deadlock,
-            deadlockSelected: scenario.checking.checkDeadlock,
-            postconditionName: nil, postcondition: nil)
+            deadlockSelected: scenario.checking.checkDeadlock)
     }
 
     package static func verifySampledWitness<Scenario: ModelValidationScenario>(
@@ -508,7 +485,7 @@ package enum NativeValidationRunner {
         in directory: URL
     ) throws {
         guard case .simulation(let traces, let maximumDepth) = scenario.checkingMode,
-              scenario.postconditionName == nil, !report.graphComplete, report.search == nil,
+              !report.graphComplete, report.search == nil,
               report.scenario == scenario.name, report.properties.values.contains(.violated) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native report")
         }
@@ -560,9 +537,7 @@ package enum NativeValidationRunner {
               retained.initialEvaluationFailure == observed.initialEvaluationFailure,
               retained.properties == observed.properties,
               retained.deadlock == observed.deadlock,
-              retained.deadlockSelected == observed.deadlockSelected,
-              retained.postconditionName == observed.postconditionName,
-              retained.postcondition == observed.postcondition else { return false }
+              retained.deadlockSelected == observed.deadlockSelected else { return false }
         if let retainedActions = retained.publicActions, let observedActions = observed.publicActions {
             return retainedActions.elementsEqual(observedActions) {
                 $0.name == $1.name && $0.verdict == $1.verdict && $0.detail == $1.detail

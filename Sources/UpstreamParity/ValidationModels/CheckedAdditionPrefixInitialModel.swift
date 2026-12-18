@@ -14,7 +14,7 @@ package struct CheckedAdditionPrefixInitialModel {
         last = second + Self.maximum
     }
 
-    @Process("algorithm", label: "CheckedAdditionPrefixInitial")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await stay()
     }

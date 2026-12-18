@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCConsensus")
+@TLAName("MCConsensus") @TLAModel
 package struct PaxosInductiveConsensusModel {
     @TLAName("Value") package let values: Set<String>
     private(set) package var chosen: Set<String>

@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "AtomicCommitProtocol")
+@TLAName("AtomicCommitProtocol") @TLAModel
 package struct AtomicCommitProtocolModel {
     package enum Member: String, CaseIterable {
         case p0, p1, p2

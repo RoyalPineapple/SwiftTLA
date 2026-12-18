@@ -124,17 +124,9 @@ public enum FairScope: Sendable {
 }
 
 /// A temporal property of a struct model: `@TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(a, b) }`.
-/// The compiler reads the property's source; the value is never computed.
+/// The compiler reads the formula's shape once, from the source. The checker calls the property in each state it asks
+/// about and reads the truth values of the formula's leaves.
 public typealias TemporalProperty = TemporalCondition<Bool>
-
-extension TemporalCondition where Expression == Bool {
-    /// `[][P(v, v')]_v`: every step that changes `value` relates its value before and after.
-    public static func alwaysStep<Value>( // swiftlint:disable:this unavailable_function
-        on value: Value, _ predicate: (Value, Value) -> Bool
-    ) -> Self {
-        preconditionFailure("alwaysStep(on:) is read by the SwiftTLA compiler; it is never evaluated.")
-    }
-}
 
 extension Dictionary where Value: Hashable {
     /// Every dictionary that maps each of `keys` to one of `values`: TLA+ `[keys -> values]`.

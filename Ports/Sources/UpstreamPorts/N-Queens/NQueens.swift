@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
 @Fair
-@TLAModel(named: "QueensPluscal")
+@TLAName("QueensPluscal") @TLAModel
 package struct NQueensModel {
     @TLAName("N") package let boardSize: Int
     @TLAName("todo") private(set) package var pending: Set<[Int]> = [[]]
@@ -27,7 +27,7 @@ package struct NQueensModel {
 
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
-    @Process("QueensPluscal")
+    @TLAName("QueensPluscal") @Process
     private static func placeQueens() async throws {
         try await nextQueen()
     }

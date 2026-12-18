@@ -3,8 +3,6 @@
 For a bug, start with the smallest authored model and the operation that
 diverges. Include its starting state, configuration, selected checks or
 action, compiler version, SwiftTLA revision and first unexpected result.
-The [support checklist](Documentation/Adoption.md#migrate-and-troubleshoot)
-covers replay and data to sanitize before opening an issue.
 
 Follow the [repository rules](AGENTS.md) for guarded commands and the
 [testing guide](Tests/TESTING.md) for selectors. Run the smallest check that

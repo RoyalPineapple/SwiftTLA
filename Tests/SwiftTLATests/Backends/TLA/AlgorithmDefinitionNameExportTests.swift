@@ -11,11 +11,11 @@ struct AlgorithmDefinitionNameExportTests {
     /// One sequential process with one step that calls the model's only helper.
     private func program(definition: String) throws -> IRProgram {
         let source = """
-            @TLAModel(named: "NamedSteps")
+            @TLAModel
             struct NamedSteps {
                 private(set) var count = 0
 
-                @Process("NamedSteps")
+                @TLAName("NamedSteps") @Process
                 private static func run() async throws {
                     try await advance()
                 }

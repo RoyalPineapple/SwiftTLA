@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// `limit` ranges over a large `@In` range, so the configuration checks membership without enumerating it.
-@TLAModel(named: "SymbolicConfiguration")
+@TLAName("SymbolicConfiguration") @TLAModel
 struct SymbolicConfigurationModel {
     @In(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
     let input: [Int]
@@ -17,7 +17,7 @@ struct SymbolicConfigurationModel {
         sequence = input
     }
 
-    @Process("symbolicConfiguration", label: "SymbolicConfiguration")
+    @TLAName("symbolicConfiguration") @Process
     private static func run() async throws {
         try await append()
     }

@@ -30,7 +30,7 @@ struct ProgressAliasBindingModel {
 
     private(set) var value: Int = 0
 
-    @Process("retry")
+    @TLAName("retry") @Process
     private static func run() async throws {
         try await advance()
         try await finish()

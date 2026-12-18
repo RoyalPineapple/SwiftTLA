@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "CheckingLevelRandomElement")
+@TLAName("CheckingLevelRandomElement") @TLAModel
 struct CheckingLevelRandomElementModel {
     private(set) var value: Int = 0
 
@@ -12,7 +12,7 @@ struct CheckingLevelRandomElementModel {
 }
 
 /// Steps through the author's method: `randomElement` and `printValue` run as Swift under the checker.
-@TLAModel(named: "AuthoredRandomElement")
+@TLAName("AuthoredRandomElement") @TLAModel
 struct AuthoredRandomElementModel {
     private(set) var chosen: Int = 0
     private(set) var drawn: Int = 0

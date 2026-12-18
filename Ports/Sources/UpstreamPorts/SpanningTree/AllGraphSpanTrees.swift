@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "SpanTreeTest")
+@TLAName("SpanTreeTest") @TLAModel
 package struct AllGraphSpanTreesModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
@@ -59,7 +59,7 @@ package struct AllGraphSpanTreesModel {
         }
     }
 
-    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
+    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(postCondition) }
 }
 

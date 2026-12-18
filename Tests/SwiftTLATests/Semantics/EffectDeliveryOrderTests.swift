@@ -44,7 +44,7 @@ struct EffectDeliveryOrderTests {
         }
 
         var commands: [DeliveryCommand] = []
-        let session = start.connect { _ in { commands.append($0) } }
+        let session = start.connect { command, _ in commands.append(command) }
         #expect(try start.successors(for: .reply).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
@@ -74,7 +74,7 @@ struct EffectDeliveryOrderTests {
         #expect(duplicate[0].state.count == 7)
 
         var commands: [DeliveryCommand] = []
-        let session = start.connect { _ in { command in commands.append(command) } }
+        let session = start.connect { command, _ in commands.append(command) }
         try session.send(.duplicate)
         #expect(session.machine.snapshot == destination)
         #expect(commands == [.open(channel: 7)])
@@ -93,92 +93,59 @@ struct EffectDeliveryOrderTests {
         #expect(try session.state() == DeliveryState(stage: 1))
     }
 
-    @Test("an action a handler sends back runs after all of the step's requests were delivered")
-    func handlerResponseRunsAfterTheDeliveryLoop() async throws {
+    @Test("a handler gets the state after the step that made its request")
+    func handlerGetsTheStateOfTheStep() throws {
+        var stages: [Int] = []
+        let session = try EnumEffectDelivery.Machine.makeMachine().connect { _, state in stages.append(state.stage) }
+
+        try session.send(.begin)
+
+        // `open` was issued at stage 0; the step ended at stage 1, and every request arrives with that state.
+        #expect(stages == [1, 1, 1])
+    }
+
+    @Test("a response a handler keeps for later is sent after send returns, and its requests follow")
+    func handlerResponseIsSentAfterTheRun() throws {
         let session = try EffectDeliverySession.connect()
-        let respond = session.respond
-        var responses: [Task<Void, any Error>] = []
-        // A handler is synchronous and the closure is async, so a handler cannot await it.
-        // It can only start a task. This handler does so on the first of three requests.
+        var responses: [DeliveryStep] = []
+        // A handler is synchronous and must not send. It keeps the response; the application sends it afterwards.
         session.log.onDelivery = { command in
             guard command == .open(channel: 0) else { return }
-            responses.append(Task { try await respond(.reply) })
+            responses.append(.reply)
         }
 
         try session.send(.begin)
 
         #expect(session.log.commands == begun)
         #expect(try session.state().stage == 1)
-        #expect(responses.count == 1)
+        #expect(responses == [.reply])
 
-        for response in responses { try await response.value }
+        for response in responses { try session.send(response) }
 
         #expect(session.log.commands == begun + [.close])
         #expect(session.log.records.map(\.stage) == [1, 1, 1, 2])
         #expect(try session.state().stage == 2)
     }
 
-    @Test("requests are delivered on the main actor, also for an action sent from another executor")
-    func deliveryRunsOnTheMainActor() async throws {
+    @Test("requests are delivered on the main actor")
+    func deliveryRunsOnTheMainActor() throws {
         let session = try EffectDeliverySession.connect()
-        let respond = session.respond
 
         try session.send(.begin)
-        try await Task.detached { try await respond(.reply) }.value
+        try session.send(.reply)
 
         #expect(session.log.commands == begun + [.close])
         #expect(session.log.records.allSatisfy { $0.onMainThread })
     }
 
-    @Test("a step sent from another executor runs on the main actor")
-    func stepRunsOnTheMainActor() async throws {
-        let log = DeliveryLog()
-        var respond: (@Sendable (DeliveryStep) async throws -> Void)?
-        // The session is wired by hand so that the step itself can record where it runs.
-        let session = TransitionEffectSession<Int, DeliveryStep, DeliveryCommandRequests>.connect(
-            machine: 0,
-            performing: { count, _ in
-                log.stepsOnMainThread.append(runsOnMainActor())
-                count += 1
-                return []
-            },
-            receiving: { send in
-                respond = send
-                return { command in log.record(command) }
-            })
-        let send = try #require(respond)
-
-        try session.send(.begin)
-        try await Task.detached { try await send(.reply) }.value
-
-        #expect(session.machine == 2)
-        #expect(log.stepsOnMainThread == [true, true])
-    }
-
-    // Documents a limit: a response the machine cannot accept is dropped unless the caller handles the error.
-    @Test("a response the machine cannot accept throws to its sender and changes nothing")
-    func unacceptedResponseThrowsAndChangesNothing() async throws {
+    @Test("a closed session throws a cancellation error and changes nothing")
+    func closedSessionThrowsCancellation() throws {
         let session = try EffectDeliverySession.connect()
-        let respond = session.respond
-        try session.send(.begin)
-        try await respond(.reply)
-        let committed = try session.state()
 
-        await #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try await respond(.reply) }
+        session.close()
 
-        #expect(try session.state() == committed)
-        #expect(session.log.commands == begun + [.close])
-    }
-
-    // Documents a limit: a receiver that outlives its session cannot send; its closure throws CancellationError.
-    @Test("the receiver's send closure throws a cancellation error after the session is released")
-    func sendClosureThrowsCancellationAfterRelease() async throws {
-        let session = try EffectDeliverySession.connect()
-        let respond = session.respond
-
-        session.release()
-
-        await #expect(throws: CancellationError.self) { try await respond(.begin) }
+        #expect(throws: CancellationError.self) { try session.send(.begin) }
+        #expect(try session.state().stage == 0)
         #expect(session.log.records.isEmpty)
     }
 }

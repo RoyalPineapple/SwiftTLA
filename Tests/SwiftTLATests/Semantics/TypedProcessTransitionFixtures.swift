@@ -7,7 +7,7 @@ public struct TypedCustomerTurn {
     private(set) public var trail: Int = 0
     private(set) public var receipt: Int = 0
 
-    @Process("Customer") private static func run() async throws {
+    @TLAName("Customer") @Process private static func run() async throws {
         try await collect()
         try await finish()
     }

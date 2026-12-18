@@ -16,7 +16,7 @@ public protocol EffectsExpansion: PeerMacro {}
 extension EffectsExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        // Each case of the enum is one output. The application hands the session one handler, which receives the value.
+        // Each case of the enum is one output. The application's handler receives the value.
         guard let enumeration = declaration.as(EnumDeclSyntax.self) else {
             throw InvalidDeclaration()
         }
@@ -128,7 +128,6 @@ extension EffectsExpansion {
                 \(access)subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
             }
             \(access)typealias Declaration = \(name)
-            \(access)typealias Receiver = (\(name)) -> Void
             /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
             /// action of the model holding it calls requests as itself.
             \(access)struct _ModelBinding {
@@ -149,12 +148,12 @@ extension EffectsExpansion {
                 default: throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
             }
+            /// One request as the application receives it: a case of the enum.
+            \(access)static func _output(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
+                try decode(row)
+            }
             \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> Swift.String {
                 Swift.String(describing: try decode(row))
-            }
-            \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @Sendable (@escaping Receiver) -> Void {
-                let request = try decode(row)
-                return { handler in handler(request) }
             }
         }
         """)]

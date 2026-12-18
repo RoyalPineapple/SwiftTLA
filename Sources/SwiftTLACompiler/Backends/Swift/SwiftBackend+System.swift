@@ -51,28 +51,16 @@ extension SwiftBackend {
         var actionCases: [String] = [], descriptions: [String] = []
         var wires: [String] = []
         for wire in system.wires {
-            let delivery = PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)
+            let delivery = SystemFormalNames.deliveryStepName(from: wire.senderHandle, effect: wire.effect)
             actionCases.append("case \(name(delivery))")
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
-            var discard = "nil"
-            if wire.unaccepted == .discard {
-                let step = PairedMachines.discardStepName(from: wire.senderHandle, effect: wire.effect)
-                actionCases.append("case \(name(step))")
-                descriptions.append("case .\(name(step)): \(String(reflecting: step))")
-                discard = "." + name(step)
-            }
-            let policy = switch wire.unaccepted {
-            case .wait: ".wait"
-            case .discard: ".discard"
-            case .fail: ".fail"
-            }
             let sender = machineOf[wire.senderHandle] ?? wire.senderHandle
             let receiver = machineOf[wire.receiverHandle] ?? wire.receiverHandle
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[wire.senderHandle] ?? 0), \(sender).self, effect: \(String(reflecting: wire.effect)),
                 payload: \(sender).SystemEffects._Payload().\(name(wire.effect)),
                 to: \(index[wire.receiverHandle] ?? 0), \(receiver).self, action: \(wire.actionExpression.trimmedDescription),
-                unaccepted: \(policy), capacity: \(wire.capacity), delivery: .\(name(delivery)), discard: \(discard))
+                capacity: \(wire.capacity), delivery: .\(name(delivery)))
             """)
         }
         let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
@@ -92,6 +80,7 @@ extension SwiftBackend {
         // no action of the member, and `_Payload` gives its values only for an effect. A probe of each line tells the
         // family's `_EveryEffect` whether the name is an effect, which a model holding the system must name.
         var effects: [String] = [], payloads: [String] = [], probes: [String] = [], everyName: [String] = []
+        var outputProbes: [String] = [], outputCases: [String] = [], outputReads: [String] = [], outputEquals: [String] = []
         for (line, passthrough) in system.passthroughs.enumerated() {
             let member = machineOf[passthrough.memberHandle] ?? passthrough.memberHandle
             let input = WiredSystemSyntax.inputCaseName(passthrough.publicName)
@@ -117,6 +106,19 @@ extension SwiftBackend {
             public let \(publicName) = \(member).SystemEffects._Payload().\(name(passthrough.name))
             """)
             probes.append("public enum \(probe): SwiftTLA._SystemOutputProbe { public static let value = Effect.\(publicName) }")
+            // The line's case of `Output`, whose value type Swift finds from the member: an effect's values, or `Never`
+            // for an action, which no output carries.
+            let payload = "_OutputPayload_\(line)"
+            outputProbes.append("""
+            public enum \(payload): SwiftTLA._SystemOutputPayloadProbe {
+                public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().\(publicName))
+            }
+            """)
+            outputCases.append("case \(publicName)(\(payload).Value)")
+            outputReads.append("case \(String(reflecting: passthrough.publicName)): "
+                + "return try \(payload).payload.output(_request.arguments, Output.\(publicName))")
+            outputEquals.append("if case .\(publicName)(let _left) = lhs, case .\(publicName)(let _right) = rhs { "
+                + "return \(payload).payload.isEqual(_left, _right) }")
             everyName.append("associatedtype \(publicName): SwiftTLA.SystemNameMark = \(probe).Kind._Unnamed")
         }
         // Every effect of every member is named once: a type of the member's `_EveryEffect` protocol with a type alias
@@ -136,9 +138,7 @@ extension SwiftBackend {
 
         var ownProperties = system.claims.map(\.name)
         let overfill = !system.wires.isEmpty
-        let unaccepted = system.wires.contains { $0.unaccepted == .fail }
-        if overfill { ownProperties.append(PairedMachines.overfillCheckName) }
-        if unaccepted { ownProperties.append(PairedMachines.unacceptedCheckName) }
+        if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
@@ -192,6 +192,9 @@ extension SwiftBackend {
                 + arguments.joined(separator: ", ") + "))"
         }
         let ownAction = system.own == nil ? "Swift.Never" : "OwnAction"
+        // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
+        let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> Swift.Bool {\n"
+            + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
 
         return observed.declarations + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -232,7 +235,25 @@ extension SwiftBackend {
                 }
             }
 
-            /// One action for each passed-through action, by its public name, the deliveries and discards of the wires,
+            \(outputProbes.joined(separator: "\n\n"))
+
+            /// What leaves the model, as an application receives it: one case for each own output and each
+            /// passed-through output, by its public name, with the output's values (one value is itself, more are a
+            /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
+            /// leaves it out.
+            public enum Output: Swift.Equatable, Swift.Sendable {
+                \(outputCases.joined(separator: "\n"))
+                \(outputEquality)
+            }
+
+            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+                switch SwiftTLA._systemOutputName(_request) {
+                \(outputReads.joined(separator: "\n"))
+                default: throw SwiftTLA.TransitionEffectError.invalidRequest
+                }
+            }
+
+            /// One action for each passed-through action, by its public name, the deliveries of the wires,
             /// and the inside steps of each member. A member's other actions are not the system's.
             public enum Action: Hashable, Sendable, CustomStringConvertible {
                 \(actionCases.joined(separator: "\n"))
@@ -275,9 +296,7 @@ extension SwiftBackend {
 
             public static let claims: [SwiftTLA.SystemClaim<\(specification)>] = [\(list(claims))]
 
-            public static var queueOverfill: Property? { \(overfill ? "." + name(PairedMachines.overfillCheckName) : "nil") }
-
-            public static var unacceptedMessage: Property? { \(unaccepted ? "." + name(PairedMachines.unacceptedCheckName) : "nil") }
+            public static var queueOverfill: Property? { \(overfill ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
 
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in

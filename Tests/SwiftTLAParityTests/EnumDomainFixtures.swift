@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "IntEnumToggle")
+@TLAName("IntEnumToggle") @TLAModel
 struct IntEnumToggleModel {
     enum Mode: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case idle = 0
@@ -13,7 +13,7 @@ struct IntEnumToggleModel {
 
     private(set) var mode: Mode = .idle
 
-    @Process("algorithm", label: "Toggle") private static func run() async throws {
+    @TLAName("algorithm") @Process private static func run() async throws {
         while true { try await toggle() }
     }
 
@@ -24,7 +24,7 @@ struct IntEnumToggleModel {
     @TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }
 }
 
-@TLAModel(named: "StringEnumToggle")
+@TLAName("StringEnumToggle") @TLAModel
 struct StringEnumToggleModel {
     enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case on = "e\u{301}", off, alias = "é"
@@ -35,7 +35,7 @@ struct StringEnumToggleModel {
 
     private(set) var status: Status = .on
 
-    @Process("algorithm", label: "Toggle") private static func run() async throws {
+    @TLAName("algorithm") @Process private static func run() async throws {
         while true { try await toggle() }
     }
 

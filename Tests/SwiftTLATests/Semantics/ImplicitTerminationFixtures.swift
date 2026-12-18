@@ -7,7 +7,7 @@ import SwiftTLAMacros
 struct ImplicitTerminationCounter {
     private(set) var value: Int = 0
 
-    @Process("counter")
+    @TLAName("counter") @Process
     private static func run() async throws {
         try await advance()
     }

@@ -22,7 +22,7 @@ struct QuintupleValueTests {
     }
 }
 
-@TLAModel(named: "QuintupleValue")
+@TLAName("QuintupleValue") @TLAModel
 struct QuintupleValueModel {
     private(set) var value: Quintuple<Int, Bool, String, Int, Bool> = Quintuple(first: 0, second: false, third: "open", fourth: 1, fifth: true)
 

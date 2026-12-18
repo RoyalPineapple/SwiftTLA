@@ -46,10 +46,10 @@ struct WiredSystemTests {
         let initial = try MeteredLog.Interleaving.makeMachine()
         var path = initial
         try #require(try !path.isEnabled(.deliver_meter_reading))
-        try path.send(.tick)
-        try path.send(.tick)
-        try path.send(.deliver_meter_reading)
-        try path.send(.deliver_meter_reading)
+        try path.step(.tick)
+        try path.step(.tick)
+        try path.step(.deliver_meter_reading)
+        try path.step(.deliver_meter_reading)
         #expect(try !path.isEnabled(.deliver_meter_reading))
 
         let report = try initial.checkReport(properties: [.bothRecorded], checkDeadlock: false, maximumStates: 1_000)
@@ -57,19 +57,6 @@ struct WiredSystemTests {
             Issue.record("the log never stored both readings in order:\n\(report)")
             return
         }
-    }
-
-    @Test("A wire with unaccepted: .discard drops a message its receiver refuses")
-    func discardingWire() throws {
-        var path = try BellAndLamp.Interleaving.makeMachine()
-        try path.send(.press)
-        #expect(try !path.isEnabled(.discard_bell_ring))
-        try path.send(.deliver_bell_ring)
-        try path.send(.press)
-        #expect(try !path.isEnabled(.deliver_bell_ring))
-        #expect(try path.isEnabled(.discard_bell_ring))
-        try path.send(.discard_bell_ring)
-        #expect(try !path.isEnabled(.discard_bell_ring))
     }
 
     @Test("A member's invariant is checked in the system and reported under the member's role")
@@ -88,23 +75,23 @@ struct WiredSystemTests {
     func renamedPassthroughs() throws {
         var system = try RenamedSplit.Interleaving.makeMachine()
         #expect(try system.isEnabled(.start))
-        let outputs = try system.run(.start)
-        #expect(outputs.map(\.signature) == ["done()"])
+        let outputs = try system.send(.start)
+        #expect(outputs == [.done(())])
         #expect(try system.formalCall(for: .start).name == "start")
     }
 
     @Test("An ignored effect is dropped, and a passed-through effect leaves the system in the same step")
     func ignoredEffectLeavesNoOutput() throws {
         var quiet = try QuietSplit.Interleaving.makeMachine()
-        #expect(try quiet.run(.split).isEmpty)
+        #expect(try quiet.send(.split).isEmpty)
         #expect(quiet.snapshot.queues.allSatisfy { $0.isEmpty })
 
         // The splitter's second acknowledgement is the step that sends `bothBack`: the output is that step's.
         var loud = try SplitAndEcho.Interleaving.makeMachine()
-        try loud.send(.split)
-        try loud.send(.deliver_splitter_left)
-        try loud.send(.deliver_splitter_right)
-        try loud.send(.deliver_left_back)
+        try loud.step(.split)
+        try loud.step(.deliver_splitter_left)
+        try loud.step(.deliver_splitter_right)
+        try loud.step(.deliver_left_back)
         var context = CheckingContext(registers: SplitAndEcho.Interleaving.CheckingRegisters())
         let last = try loud.steps(checking: &context).filter { $0.action == .deliver_right_back }
         #expect(last.map { $0.outputs.map(\.signature) } == [["bothBack()"]])
@@ -294,12 +281,12 @@ struct WiredSystemTests {
     func actionNotPassedThrough() throws {
         let passed = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
             var system = try Linked.Interleaving.makeMachine()
-            try system.send(.tapPair)
+            try system.step(.tapPair)
             """)
         #expect(passed.status == 0, "\(passed.output)")
         let result = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
             var system = try Linked.Interleaving.makeMachine()
-            try system.send(.paired)
+            try system.step(.paired)
             """)
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("error:") && result.output.contains("paired"), "\(result.output)")
@@ -313,7 +300,7 @@ struct WiredSystemTests {
             Passthrough(\\.phone, .tapPair)
             """, client: """
             var system = try Linked.Interleaving.makeMachine()
-            try system.send(.linked)
+            try system.step(.linked)
             """)
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("error:"), "\(result.output)")
@@ -384,12 +371,16 @@ struct WiredSystemTests {
             "Members stored in a collection")
     }
 
-    @Test("Lossy wires are not supported yet")
+    @Test("A wire delivers every message: it has no lossy: or unaccepted: argument")
     func lossyWire() {
         expectDiagnostic(WiredSystemSourceFixture.source(wires: """
             Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested, lossy: true)
             Wire(\\.device, .accepted, to: \\.phone, .paired)
-            """), "Lossy wires are not supported yet")
+            """), "A wire delivers every message")
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Wire(\\.device, .accepted, to: \\.phone, .paired, unaccepted: .discard)
+            """), "Remove 'unaccepted'")
     }
 
     @Test("A member with a Configuration declared inside the system is reported at the member")

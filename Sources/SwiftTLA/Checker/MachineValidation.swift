@@ -110,7 +110,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
 
-    mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
+    mutating func send(_ action: ExplorationControl.Action) throws { try control.step(action) }
 
     func lookup(_ identity: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
         seen.lookup(identity, hash: hash)
@@ -608,7 +608,7 @@ public enum MachineValidator {
                       viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
                       fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
-                      queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
+                      queueCapacityRejections: Machine.wireQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
         }
 

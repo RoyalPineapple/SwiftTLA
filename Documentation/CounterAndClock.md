@@ -40,7 +40,7 @@ import SwiftTLAMacros
 struct SequentialCounter {
     private(set) var value = 0
 
-    @Process("counter") private static func count() async throws {
+    @TLAName("counter") @Process private static func count() async throws {
         try await advance()
     }
 
@@ -70,25 +70,22 @@ too.
 ## Write the system rules
 
 For a rule that repeats, consider a clock. Each tick adds a second. At
-23:59:59 it rolls over to midnight. Select `validTime` to check the hour,
-minute, and second in the starting state and in each state the checker reaches.
+23:59:59 it rolls over to midnight. The claim `validTime` checks the hour,
+minute, and second in each starting state and in each state the checker reaches.
 
 **Example ID:** `clock-model`
 
 ```swift
-import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Clock")
+@TLAName("Clock") @TLAModel
 public struct ClockModel {
     private(set) public var hour: Int = #anyOf(0...23)
     private(set) public var minute: Int = #anyOf(0...59)
     private(set) public var second: Int = #anyOf(0...59)
 
-    public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
-
-    @Process("clock") private static func clock() async throws {
+    @Process private static func clock() async throws {
         while true { try await tick() }
     }
 
@@ -110,36 +107,26 @@ public struct ClockModel {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }
-
-public enum ClockChecks {
-    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
-        "clockSafety", checking: [.validTime]
-    )
-    public static let midnightRollover = ClockModel.Machine.Expect(
-        "midnightRollover", sending: .tick,
-        from: .init(hour: 23, minute: 59, second: 59),
-        toProduce: .init(hour: 0, minute: 0, second: 0)
-    )
-    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
-        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
-    )
-}
 ```
 
 Two declarations describe the clock.
 
-- **Where can it start?** The three `#anyOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **Where can it start?** The three `#anyOf` expressions admit every combination of the ranges. The checker starts from each one; the app picks one when it makes the machine.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
+
+`@TLAName("Clock")` on the struct names the exported TLA+ module.
 
 ## Run the generated machine
 
-Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
+Each `ClockModel.Machine` instance has its own state. Pick its start and take
+one tick with `step`. The clock's process never finishes, so it never becomes
+idle: drive it with `step`, which takes one transition, instead of `send`.
 
 ```swift
 var clock = try ClockModel.Machine.makeMachine(
     .init(hour: 16, minute: 19, second: 59)
 )
-try clock.send(.tick)
+try clock.step(.tick)
 print(clock.state)
 // State(hour: 16, minute: 20, second: 0)
 ```
@@ -153,6 +140,7 @@ the `SwiftTLATesting` product.
 @Test func clockKeepsValidTime() async throws {
     let report = try await #check(ClockModel.self)
     #expect(report.outcome == .held)
+    #expect(report.distinctStates == 86_400)
 }
 ```
 
@@ -182,7 +170,7 @@ struct ClockView: View {
                 Button("Tick") {
                     do {
                         guard var machine else { return }
-                        try machine.send(.tick)
+                        try machine.step(.tick)
                         self.machine = machine
                         diagnostic = ""
                     } catch {
@@ -212,7 +200,7 @@ struct ClockView: View {
 ```
 
 `machine` is the generated machine stored by the view. The button loads the current
-machine when pressed and stores it after a successful send. A failed action throws,
+machine when pressed and stores it after a successful step. A failed action throws,
 leaves the machine state unchanged, and gives the view a diagnostic to display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.

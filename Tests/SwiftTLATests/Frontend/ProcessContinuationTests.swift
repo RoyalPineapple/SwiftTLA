@@ -252,7 +252,7 @@ struct ProcessContinuationTests {
             #expect(try machine.enabledActions() == [action])
             let successors = try machine.successors(for: action)
             try #require(successors.count == 1)
-            try machine.send(action)
+            try machine.step(action)
             #expect(machine.snapshot == successors[0].snapshot)
             #expect(try machine.enabledActions() == [next])
             #expect(machine.state.choices == choices)
@@ -262,7 +262,7 @@ struct ProcessContinuationTests {
             #expect(formal.entries.map(\.token.description) == ["choices", "pc", "total"])
         }
         let finished = machine.snapshot
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == finished)
     }
 
@@ -296,7 +296,7 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct MergeDecision {
             var remaining = 1
-            @Process("Merge") static func run() async throws {
+            @TLAName("Merge") @Process static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
@@ -317,7 +317,7 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct OptionalLookup {
             var flags: [Int: Bool] = [1: false]
-            @Process("Lookup") static func run() async throws {
+            @TLAName("Lookup") @Process static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
@@ -342,7 +342,7 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct NonBooleanDecision {
             var count = 0
-            @Process("Decide") static func run() async throws {
+            @TLAName("Decide") @Process static func run() async throws {
                 while let left = try await choose() {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }

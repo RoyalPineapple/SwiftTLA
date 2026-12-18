@@ -57,11 +57,11 @@ struct ConfiguredPlusCalExportTests {
         #expect(initializer.resultType == .bool)
     }
 
-    @Test("configured process visits initialize hidden state for every member and update only the acting member")
-    func hiddenVisitedGraph() throws {
+    @Test("configured process visits initialize state for every member and update only the acting member")
+    func visitedGraph() throws {
         let model = try compiledFixture(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
         let visited = try #require(model.program.layout.variables.first { $0.formalName == "visited" })
-        #expect(visited.isControl && !visited.exposesPublicState)
+        #expect(visited.exposesPublicState)
         #expect(model.program.variableTypes[visited.id] == .dictionary(.int, .bool))
 
         let token = try #require(TLAStateProjection.Token(validating: "visited"))

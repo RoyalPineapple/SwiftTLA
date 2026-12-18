@@ -24,12 +24,12 @@ private final class DeviceLinks {
     var connectionsLost: @MainActor () -> Void = {}
 }
 
-// One central serves many devices, and the checked pair `BluetoothLink` has one device.
+// One central serves many devices, and the checked model `BluetoothLink` holds one device.
 // So this class still passes the two wired messages by hand, once for each device:
 // a device's `requestLink` arrives here as `linkRequested`, and `connectionsLost` reaches every device.
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: TransitionEffectSession<BluetoothLink.Central.Machine, BluetoothLink.Central.Action, CentralEffectRequests>
+    private let session: MachineSession<BluetoothLink.Central.Machine>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
@@ -41,15 +41,14 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
         let links = DeviceLinks()
         self.links = links
         central = manager
-        session = machine.connect { _ in
-            { effect in
-                switch effect {
-                case .startScanning: manager.scanForPeripherals(withServices: nil)
-                case .stopScanning: manager.stopScan()
-                case .openConnection:
-                    if let peripheral = links.asking { manager.connect(peripheral) }
-                case .connectionsLost: links.connectionsLost()
-                }
+        session = machine.connect { effect, _ in
+            switch effect {
+            case .startScanning: manager.scanForPeripherals(withServices: nil)
+            case .stopScanning: manager.stopScan()
+            case .openConnection:
+                if let peripheral = links.asking { manager.connect(peripheral) }
+            // A handler does not send: a device's own send may be what led here. The devices hear it next.
+            case .connectionsLost: Task { @MainActor in links.connectionsLost() }
             }
         }
         super.init()

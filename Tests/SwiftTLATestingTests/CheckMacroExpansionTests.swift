@@ -27,10 +27,11 @@ struct CheckMacroExpansionTests {
         #expect(expanded.ranges(of: trace).count == 1)
         #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
-        #expect(expanded.contains(
-            #"SwiftTLATesting._runCheckInChild(named: "TicketOffice", { try TicketOffice.Machine.initialMachines() })"#))
-        #expect(expanded.contains(
-            #"SwiftTLATesting._runTracedCheckInChild(named: "TicketOffice", { try TicketOffice.Machine.initialMachines() })"#))
+        let child = #"(named: "TicketOffice", claims: [], stopping: .isFinding, maximumStates: 1_000_000, "#
+            + "{ try TicketOffice.Machine.initialMachines() })"
+        #expect(expanded.contains("SwiftTLATesting._runCheckInChild" + child))
+        #expect(expanded.contains("SwiftTLATesting._runTracedCheckInChild" + child))
+        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", stopping: .isFinding, maximumStates: 1_000_000, "#))
         #expect(expanded.contains("#if os(macOS) || os(Linux)"))
         #expect(expanded.contains("return try SwiftTLATesting._recordUnsupportedModelCheck("))
         #expect(expanded.contains(#"fileID: "Checks/Checks.swift", filePath: "/checks/Checks.swift", line: 1, column: 1"#))
@@ -40,9 +41,26 @@ struct CheckMacroExpansionTests {
     @Test("a configuration and a state limit are copied into both children")
     func arguments() throws {
         let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
-        let child = #"named: "DraftSave", maximumStates: 64, "#
+        let child = #"named: "DraftSave", claims: [], stopping: .isFinding, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
         #expect(expanded.ranges(of: child).count == 2)
+    }
+
+    @Test("claims are copied as their Swift names and the stopping rule as written")
+    func claims() throws {
+        let expanded = try expand(
+            #"#check(TicketOffice.self, claims: \.noDoubleSale, \.phone.paired, TicketOffice.respondsToEveryone, "#
+                + "stopping: .allowed)")
+        let child = #"named: "TicketOffice", claims: ["noDoubleSale", "phone.paired", "respondsToEveryone"], "#
+            + "stopping: .allowed, maximumStates: 1_000_000, "
+        #expect(expanded.ranges(of: child).count == 2)
+        #expect(expanded.contains(#"_checkModel(named: "TicketOffice", stopping: .allowed, "#))
+    }
+
+    @Test("a claim named by anything but a key path to a property or a method of the model is rejected")
+    func rejectsOtherClaimForms() {
+        #expect(throws: (any Error).self) { try expand(#"#check(TicketOffice.self, claims: \.seats[0])"#) }
+        #expect(throws: (any Error).self) { try expand("#check(TicketOffice.self, claims: someClaim)") }
     }
 
     @Test("a model named by a value instead of a type is rejected")

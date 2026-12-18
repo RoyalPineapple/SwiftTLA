@@ -31,7 +31,7 @@ struct SymmetryParserFidelityTests {
 }
 
 /// A symmetry over a configured set: the export names it, and a scenario may select it.
-@TLAModel(named: "GeneratedParameterSymmetry")
+@TLAName("GeneratedParameterSymmetry") @TLAModel
 struct GeneratedParameterSymmetryModel {
     let members: Set<Int>
 

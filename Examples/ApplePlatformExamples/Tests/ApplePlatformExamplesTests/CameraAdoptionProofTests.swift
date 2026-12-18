@@ -150,19 +150,17 @@ final class CameraAdoptionProofTests: XCTestCase {
             }
         }
         let writer = Writer()
-        var callback: (@Sendable (CameraWorkflow.Action) async throws -> Void)?
-        let session = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2)).connect { send in
-            callback = send
-            return { effect in writer.handle(effect) }
-        }
+        let session = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+            .connect { effect, _ in writer.handle(effect) }
         writer.phase = { [weak session] in session?.machine.state.phase }
-        let send = try XCTUnwrap(callback)
+        // The driver's events arrive after `send` returns, as an application sends them.
+        let send = session.send
         try session.send(.start)
         try session.send(.ready)
         for id in 1...6 {
             try session.send(.record)
-            try await send(.writerFinished(attempt: id))
-            try await send(.saveCompleted(result: .init(.succeeded, attempt: id)))
+            try send(.writerFinished(attempt: id))
+            try send(.saveCompleted(result: .init(.succeeded, attempt: id)))
         }
         try session.send(.record)
         XCTAssertTrue(try session.machine.isEnabled(.cancelRecording))
@@ -170,14 +168,14 @@ final class CameraAdoptionProofTests: XCTestCase {
         try session.send(.cancelRecording)
         XCTAssertEqual(writer.stopped, [7])
         XCTAssertEqual(writer.phaseWhenStopped, .cancelling)
-        try await send(.writerFinished(attempt: 7))
+        try send(.writerFinished(attempt: 7))
         XCTAssertEqual(session.machine.state.phase, .discarding)
         XCTAssertEqual(session.machine.state.currentAttempt, 7)
         XCTAssertEqual(writer.discarded, [7])
 
         let discarding = session.machine.snapshot
         do {
-            try await send(.writerFinished(attempt: 7))
+            try send(.writerFinished(attempt: 7))
             XCTFail("Accepted writer 7 a second time while discarding its clip")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         XCTAssertEqual(session.machine.snapshot, discarding)
@@ -185,11 +183,11 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(writer.discarded, [7])
         XCTAssertEqual(writer.kept, Array(1...6))
 
-        try await send(.discardCompleted(result: .init(.succeeded, attempt: 7)))
+        try send(.discardCompleted(result: .init(.succeeded, attempt: 7)))
         try session.send(.record)
         let before = session.machine.snapshot
         do {
-            try await send(.writerFinished(attempt: 7))
+            try send(.writerFinished(attempt: 7))
             XCTFail("Accepted writer 7 while recording 8")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         XCTAssertEqual(session.machine.snapshot, before)

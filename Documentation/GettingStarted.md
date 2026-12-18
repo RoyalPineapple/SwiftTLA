@@ -1,10 +1,10 @@
 # Getting started with SwiftTLA
 
-[← SwiftTLA](../README.md) · [Install](#try-it-in-swift) · [Run the check](#2-let-the-checker-choose-the-events) · [Fix the rule](#3-fix-the-rule-and-run-the-same-test)
+[← SwiftTLA](../README.md) · [Authoring guide](AuthoringGuide.md) · [Install](#try-it-in-swift) · [Run the check](#2-let-the-checker-choose-the-events) · [Fix the rule](#3-fix-the-rule-and-run-the-same-test)
 
 You tap **Save** and keep typing. A moment later the editor says **Saved**. Is it safe to close the document?
 
-In this walkthrough you'll give SwiftTLA a small editor and one rule. If the editor says **Saved**, the revision on disk must match the one on screen. You'll let the checker find the bad timing, reproduce it through the public API, and keep the result as a Swift regression test.
+If you haven't yet, read the [authoring guide](AuthoringGuide.md) first: it explains every word this walkthrough uses. In this walkthrough you'll give SwiftTLA a small editor and one rule. If the editor says **Saved**, the revision on disk must match the one on screen. You'll let the checker find the bad timing, reproduce it through the public API, and keep the result as a Swift regression test.
 
 ## Try it in Swift
 
@@ -93,46 +93,32 @@ Add this test below the model. Run it from Xcode's Test navigator or with `swift
 **Example ID:** `save-badge-exploration`
 
 ```swift
+import SwiftTLATesting
 import Testing
 
-@Test func theSavedBadgeTellsTheTruth() throws {
-    let start = try SaveBadge.Machine.makeMachine()
-    let report = try start.checkReport(
-        properties: [.honestBadge],
-        checkDeadlock: false,
-        maximumStates: 64
-    )
+@Test func theSavedBadgeTellsTheTruth() async throws {
+    let report = try await #check(SaveBadge.self, stopping: .allowed, maximumStates: 64)
 
     print(report)
-
-    if case .counterexample(let witness) = report.outcome {
-        let replay = try witness.replay(from: start, sending: { try $0.send($1) })
-        let state = replay.machine.state
-        Issue.record("Badge says Saved at revision \(state.edited), but disk has \(state.saved)")
-        return
-    }
-
-    guard case .exhausted = report.outcome else {
-        Issue.record("The search stopped before it finished")
-        return
-    }
-    #expect(report.propertyResults[.honestBadge]?.observed == .satisfied)
+    #expect(report.outcome == .held)
 }
 ```
 
-The first run should fail. A **counterexample** is a starting point and a sequence of steps that breaks the rule. Here's the one to look for, with the revision numbers written out.
+`#check` tries every action in every order from every start, up to 64 states. After two edits and a finished save, no action is possible; `stopping: .allowed` says that is fine for this editor.
 
-| Event | On screen | Sent to disk | Confirmed | Badge |
-|---|---:|---:|---:|---|
-| Start | 0 | — | 0 | Saved |
-| Edit | 1 | — | 0 | Unsaved |
-| Save | 1 | 1 | 0 | Unsaved |
-| Edit again | 2 | 1 | 0 | Unsaved |
-| Save finishes | **2** | 1 | **1** | **Saved** |
+The first run should fail. The report's outcome is `.violated("honestBadge")`, and its trace is the starting state followed by the steps that break the rule. Here's the one to look for, with the revision numbers written out.
 
-Look back at the test. We never told it to edit during a save. We gave it one starting machine, one rule and a search limit.
+| Step | Action | On screen | Sent to disk | Confirmed | Badge |
+|---|---|---:|---:|---:|---|
+| 1 | Start | 0 | — | 0 | Saved |
+| 2 | `edit` | 1 | — | 0 | Unsaved |
+| 3 | `save` | 1 | 1 | 0 | Unsaved |
+| 4 | `edit` | 2 | 1 | 0 | Unsaved |
+| 5 | `finished` | **2** | 1 | **1** | **Saved** |
 
-The replay calls the same public `send` your app uses. It checks the configuration and complete machine snapshot after each event. You can put a breakpoint inside the replay closure and step through the failure.
+Look back at the test. We never told it to edit during a save. We gave it one model, one rule and a search limit.
+
+The checker ran your own `finished()` method, the one your app will run. Each step of the trace is an action you can send through the same public `send` your app uses, which is what the regression test below does.
 
 ## 3. Fix the rule and run the same test
 
@@ -145,7 +131,7 @@ A completion tells us which save succeeded. It says nothing about whether the us
 +        clean = sent == edited
 ```
 
-Run the test again. It should finish exploring the reachable states and report that `honestBadge` held. Now try lowering `maximumStates` to `1`. The test should fail again, this time because the search couldn't finish. Restore the limit to `64`.
+Run the test again. It should finish exploring the reachable states, and the outcome is `.held`. Now try lowering `maximumStates` to `1`. The test should fail again, this time with `.stateLimitReached`, because the search couldn't finish. Restore the limit to `64`.
 
 In a real editor, you could go one step further and derive the badge from `saved == edited`. That removes a flag the rest of the app has to keep in sync.
 
@@ -174,7 +160,7 @@ Run this test after fixing the completion handler. The regression protects the i
 
 ## Check a model in a test
 
-`#check` runs the whole check of a model from one line of a Swift Testing test and returns a report. `CyclingCounter` counts to 2 and resets to 0.
+`#check` runs the whole check of a model from one line of a Swift Testing test and returns the full report. Its arguments (`configuration:`, `claims:`, `stopping:`, `maximumStates:`) and the report are described in the [authoring guide](AuthoringGuide.md#checking), with every detail in the [reference](ModelAuthoring.md#6-checking).
 
 ```swift
 import SwiftTLATesting
@@ -187,15 +173,9 @@ import Testing
 }
 ```
 
-The report holds the outcome (`.held`, `.violated` with the claim's name, `.deadlocked`, `.stateLimitReached` or `.undetermined`), the counts of the search (`distinctStates`, `transitions` and `depth`, the deepest level reached), the claims that held, the constraints that limited the search and the fairness it assumed. Assert on it with `#expect` like any other value. A count in a test catches a change that quietly adds or loses states. A test that only needs the check to pass can write `try await #check(CyclingCounter.self)` and ignore the report.
-
-The check starts from every initial state of the model. It checks every claim the model declares. A reached state with no enabled step is a deadlock, reported as `.deadlocked`. Pass `configuration:` for a model with inputs and `maximumStates:` to change the limit of one million states. The configuration is copied into the check's code as written. It can use types and literals but not the test's local values.
-
-The checker runs the model's own methods. An overflow, a missing dictionary key or a failed `precondition` in an action stops the process that runs it. For this reason `#check` runs the check in a child process. A broken property or a search that does not finish fails the test with the check's report, and `#check` still returns the report. A stop in an action fails the test with the action, its arguments, the state it started from and the trace to that state. That search did not finish, so there is no report: `#check` throws `CheckReportUnavailable` after it records the failure. `#check` runs on macOS and Linux test targets. On other platforms it records an issue, checks nothing and throws.
-
 ## Put the machine in your app
 
-Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
+Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
 
 When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs your own `finished()` method, the one the checker explored. Your app handles the actual file write.
 
@@ -210,12 +190,13 @@ A check covers the starts, the configuration and the state limit it was given, a
 | Outcome | What you can say |
 |---|---|
 | `.violated(claim)` | "These steps break the claim." The issue at the `#check` shows the trace. |
-| `.deadlocked` | "A reached state has no enabled step." |
-| `.held` | "Every claim held in every state this search could reach, from these starts and with this configuration." |
+| `.stopped` | "A reached state has no possible step and nothing has finished." The trace leads to it. |
+| `.crashed(crash)` | "The model's own code stopped the process here." The trace leads to the state it started from. |
+| `.held` | "Every checked claim held in every state this search could reach, from these starts and with this configuration." |
 | `.stateLimitReached` | "The search stopped with work left." Nothing is established. |
 | `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
 
-A `@Reachable` claim holds when the search reached it; it is then listed in `claimsHeld`. A `@StateView` merges snapshots it treats as the same, so a result over those representatives can miss a difference that matters to your rule. Constraints and fairness limit what was explored: the report lists both.
+A `@Reachable` claim is `.reached` when the search reached it, with its trace in `witnesses`; one the finished search did not reach is `.notReached` and does not change the outcome. Claims that `claims:` left out establish nothing. A `@StateView` merges snapshots it treats as the same, so a result over those representatives can miss a difference that matters to your rule. Constraints and fairness limit what was explored: the report lists both.
 
 ## Next steps
 

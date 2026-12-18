@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DiningPhilosophersPCal")
+@TLAName("DiningPhilosophersPCal") @TLAModel
 package struct DiningPhilosophersModel {
     package struct PhilosopherState: Hashable, Sendable {
         var hungry: Bool
@@ -33,7 +33,7 @@ package struct DiningPhilosophersModel {
 
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
-    @Fair @Process("DiningPhilosophers")
+    @Fair @TLAName("DiningPhilosophers") @Process
     private static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
             if try await takeTurn(process) {

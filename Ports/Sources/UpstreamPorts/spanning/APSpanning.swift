@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "APspanning")
+@TLAName("APspanning") @TLAModel
 package struct APSpanningModel {
     enum Move: CaseIterable {
         case send, report, idle

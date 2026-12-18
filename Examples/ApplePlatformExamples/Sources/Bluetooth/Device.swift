@@ -6,21 +6,19 @@ import SwiftTLA
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
     private let peripheral: CBPeripheral
-    private let session: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectRequests>
+    private let session: MachineSession<BluetoothLink.Device.Machine>
     @Published public private(set) var services: [CBUUID] = []
     @Published public private(set) var diagnostic: String?
 
     init(peripheral: CBPeripheral, central: CBCentralManager, requestLink: @escaping @MainActor @Sendable (CBPeripheral) -> Void) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try BluetoothLink.Device.Machine.live().connect { _ in
-            { effect in
-                switch effect {
-                // Passes the request to the central's machine, which opens the connection or refuses.
-                case .requestLink: requestLink(peripheral)
-                case .closeConnection: central.cancelPeripheralConnection(peripheral)
-                case .discoverServices: peripheral.discoverServices(nil)
-                }
+        session = try BluetoothLink.Device.Machine.live().connect { effect, _ in
+            switch effect {
+            // Passes the request to the central's machine, which opens the connection or refuses.
+            case .requestLink: requestLink(peripheral)
+            case .closeConnection: central.cancelPeripheralConnection(peripheral)
+            case .discoverServices: peripheral.discoverServices(nil)
             }
         }
         super.init()

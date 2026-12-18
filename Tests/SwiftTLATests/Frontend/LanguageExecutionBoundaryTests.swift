@@ -11,7 +11,7 @@ struct LanguageExecutionBoundaryTests {
         var singleton = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
         #expect(try singleton.isEnabled(.pick))
         #expect(try singleton.successors(for: .pick).map(\.state.value) == [1])
-        try singleton.send(.pick)
+        try singleton.step(.pick)
         #expect(singleton.state.value == 1)
     }
 
@@ -21,11 +21,11 @@ struct LanguageExecutionBoundaryTests {
         var missing = try Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
         let entry = missing.snapshot
         #expect(try !missing.isEnabled(.guardedRead))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try missing.send(.guardedRead) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try missing.step(.guardedRead) }
         #expect(missing.snapshot == entry)
 
         var found = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
-        try found.send(.read)
+        try found.step(.read)
         #expect(found.state.value == 8)
     }
 

@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 /// A model whose state holds one value of every leaf and container shape the evidence encoder writes,
 /// without a dictionary over model values. Each step changes every shape.
-@TLAModel(named: "EvidenceShapes")
+@TLAName("EvidenceShapes") @TLAModel
 struct EvidenceShapesModel {
     enum Color: CaseIterable {
         case red, green

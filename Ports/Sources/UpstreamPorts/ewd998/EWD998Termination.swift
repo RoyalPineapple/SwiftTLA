@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
-@TLAModel(named: "AsyncTerminationDetection")
+@TLAName("AsyncTerminationDetection") @TLAModel
 package struct EWD998TerminationModel {
     @TLAName("N") package let nodeCount: Int
 

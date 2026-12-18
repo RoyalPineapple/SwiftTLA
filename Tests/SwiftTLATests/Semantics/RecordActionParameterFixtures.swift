@@ -38,7 +38,7 @@ struct RecordActionParameterModel {
     }
 }
 
-@TLAModel(named: "BoundedPacketActions")
+@TLAName("BoundedPacketActions") @TLAModel
 struct BoundedPacketActionModel {
     enum Symbol: CaseIterable {
         case first, second

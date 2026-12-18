@@ -2,11 +2,11 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A process with one turn: `advance` sets the count, then the process finishes.
-@TLAModel(named: "NativePropertyIdentity")
+@TLAName("NativePropertyIdentity") @TLAModel
 struct NativePropertyIdentityModel {
     private(set) var count: Int = 0
 
-    @Process("nativePropertyIdentity", label: "NativePropertyIdentity")
+    @TLAName("nativePropertyIdentity") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -20,11 +20,11 @@ struct NativePropertyIdentityModel {
     @TLAName("NeverOne") @Temporal var neverOne: TemporalProperty { .always(count == 0) }
 }
 
-@TLAModel(named: "NativePropertyless")
+@TLAName("NativePropertyless") @TLAModel
 struct NativePropertylessModel {
     private(set) var count: Int = 0
 
-    @Process("nativePropertyless", label: "NativePropertyless")
+    @TLAName("nativePropertyless") @Process
     private static func run() async throws {
         try await advance()
     }

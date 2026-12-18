@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCCheckpointCoordination")
+@TLAName("MCCheckpointCoordination") @TLAModel
 package struct CheckpointCoordinationModel {
     package enum Member: CaseIterable {
         case n1, n2, n3

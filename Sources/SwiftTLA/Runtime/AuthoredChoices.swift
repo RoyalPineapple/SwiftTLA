@@ -33,3 +33,18 @@ func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
     script.start([])
     return try ChoiceScript.$current.withValue(script, operation: body)
 }
+
+/// The values of an action parameter's `@In(values)` domain, as the machine offers them: each value once, in TLA+'s
+/// order of formal values, the order `#oneOf` and `#choose` use. The domain is the author's own expression, evaluated
+/// on the struct the machine loads the state into. Two equal `Set`s can list their members in different orders, so
+/// the order of the collection is never used. An element that is no formal value keeps the collection's order.
+///
+/// The successors of an action follow this order, and a sent argument is a member exactly when it is `contains`ed here.
+@_documentation(visibility: internal)
+public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Element] where Domain.Element: Hashable {
+    var seen = Set<Domain.Element>()
+    let members = domain.filter { seen.insert($0).inserted }
+    let keyed = members.compactMap { member in (member as? any TLAValueType).map { (member: member, value: $0.tlaValue) } }
+    guard keyed.count == members.count else { return members }
+    return keyed.sorted { $0.value < $1.value }.map(\.member)
+}

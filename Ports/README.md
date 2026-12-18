@@ -1,6 +1,6 @@
 # Upstream ports
 
-Each model under `Sources/UpstreamPorts` keeps the published action labels. The model declares its inputs, behavior and claims. KVsnap’s formal imports live beside it in `KeyValueStore/Modules`. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`. A few fixtures are local harnesses or edited copies (for example `kvsnap/MCKVsnap.cfg`); each says so in a README or comment beside it. Seven cases (the Dining Philosophers, Readers–Writers, Bosco, and EWD840 animation ports) store a variable in a different shape from upstream, and the upstream comparison rewrites upstream states to match.
+Each model under `Sources/UpstreamPorts` keeps the published action labels. The model declares its inputs, behavior and claims. KVsnap ports the upstream `ClientCentric` and `Util` operators as helper functions in its own file. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`. A few fixtures are local harnesses or edited copies (for example `kvsnap/MCKVsnap.cfg`); each says so in a README or comment beside it. Seven cases (the Dining Philosophers, Readers–Writers, Bosco, and EWD840 animation ports) store a variable in a different shape from upstream, and the upstream comparison rewrites upstream states to match.
 
 ## Where to start
 

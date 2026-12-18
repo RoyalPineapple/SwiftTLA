@@ -5,14 +5,14 @@ import SwiftTLAMacros
 package struct RecurringPopulation {
     package let members: Set<Int>
     private(set) package var value = 0
-    @Control private(set) var visited: [Int: Bool]
+    private(set) var visited: [Int: Bool]
 
     init(members: Set<Int>) {
         self.members = members
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Fair @Process("Toggle")
+    @Fair @TLAName("Toggle") @Process
     private static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }

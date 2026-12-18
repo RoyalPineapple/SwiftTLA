@@ -66,11 +66,11 @@ struct ElementWriteBeforeBranchTests {
             switch plain.tally(value, limit: limit) {
             case let next?:
                 #expect(try stepped.successors(for: .tally).map { PlainTally($0.state) } == [next])
-                try stepped.send(.tally)
+                try stepped.step(.tally)
                 plain = next
             case nil:
                 #expect(try stepped.successors(for: .tally).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.tally) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.tally) }
                 finished = false
             }
             #expect(PlainTally(stepped.state) == plain)
@@ -93,15 +93,15 @@ struct ElementWriteBeforeBranchTests {
     @Test("A disabled step restores the written element while a Swift copy shares its buffer")
     func restoresAliasedBufferAfterRejectedWrite() throws {
         var machine = try ElementWriteBeforeBranch.Machine.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: 2))
-        try machine.send(.tally)
-        try machine.send(.tally)
+        try machine.step(.tally)
+        try machine.step(.tally)
         let alias = machine.state.counts
         let before = machine.snapshot
         #expect(alias == [2, 0])
         #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
         // The third step writes 3 and then fails the late guard at limit 2.
         #expect(try machine.successors(for: .tally).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.tally) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.tally) }
         #expect(machine.snapshot == before)
         #expect(machine.state.counts == [2, 0])
         #expect(alias == [2, 0])

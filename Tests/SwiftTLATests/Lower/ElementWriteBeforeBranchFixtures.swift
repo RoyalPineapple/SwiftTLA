@@ -33,7 +33,7 @@ struct ElementWriteBeforeBranch {
         width >= 0 && (0..<input.count).allSatisfy { index in input[index] >= 1 && input[index] <= width }
     }
 
-    @Process("ElementWriteBeforeBranch")
+    @TLAName("ElementWriteBeforeBranch") @Process
     private static func run() async throws {
         while try await tally() {}
         try await finish()

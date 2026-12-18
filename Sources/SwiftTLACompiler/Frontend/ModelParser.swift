@@ -532,7 +532,6 @@ package final class ParserSession {
 
     var linkedLibraries: [String: LinkedLibrary]
     var linkedLibraryDiagnostic: SourceParseDiagnostic?
-    var typedInstances: [String: [String: TypedInstanceOperator]] = [:]
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var specBindings = SpecBindings()
     var requiresFunctionsModule = false
@@ -1338,9 +1337,6 @@ package final class ParserSession {
         expectedEnumType: String?
     ) -> StateExpr? {
         let expression = ExprSyntax(call)
-        if let operation = typedInstanceOperator(call, scope: scope) {
-            return decodeTypedInstanceCall(call, operation: operation, scope: scope)
-        }
         if let helperCall = decodeHelperFunctionCall(call, scope: scope) { return helperCall }
         if let arguments = zSequenceWordsArguments(call, scope: scope) {
             return decodeZSequenceWords(arguments, at: call, scope: scope)
@@ -2768,7 +2764,6 @@ package final class ParserSession {
     }
 
     private func typedCallValueType(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
-        if let operation = typedInstanceOperator(call, scope: scope) { return operation.result }
         if let (_, function) = linkedLibraryFunction(call, scope: scope),
            let result = function.signature.returnClause?.type {
             return try? sourceTypeResolver.resolve(result)

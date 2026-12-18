@@ -16,7 +16,7 @@ struct IntegerBoundComparisonTests {
             private static let maximum = 9_223_372_036_854_775_807
             var value = 3
 
-            @Process("program") static func run() async throws {
+            @TLAName("program") @Process static func run() async throws {
                 while true { try await tick() }
             }
 
@@ -35,7 +35,7 @@ struct IntegerBoundComparisonTests {
         struct BoundComparisonCheck {
             static func main() throws {
                 var machine = try BoundComparisonModel.Machine.makeMachine()
-                try machine.send(.tick)
+                try machine.step(.tick)
                 precondition(machine.state.value == 4)
                 print("BOUND 4")
             }

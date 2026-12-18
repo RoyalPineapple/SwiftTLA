@@ -12,7 +12,7 @@ struct DependentInitializationOutputProofModel {
         choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))
     }
 
-    @Process("proof", label: "DependentInitializationOutputProofModel")
+    @TLAName("proof") @Process
     private static func run() async throws {
         try await finish()
     }

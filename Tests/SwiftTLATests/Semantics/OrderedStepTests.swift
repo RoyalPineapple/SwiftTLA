@@ -15,7 +15,7 @@ import SwiftSyntax
         var machine = try OrderedCopyModel.Machine.makeMachine()
         let initial = machine.snapshot
         let transitionBefore = machine.state
-        try machine.send(.copy)
+        try machine.step(.copy)
         let transitionAfter = machine.state
         #expect(transitionBefore.x == 1)
         #expect(transitionBefore.y == 0)
@@ -23,7 +23,7 @@ import SwiftSyntax
         #expect(transitionAfter.y == 2)
         let afterCopy = machine.snapshot
         let repeatedBefore = machine.state
-        try machine.send(.repeatWrites)
+        try machine.step(.repeatWrites)
         #expect(repeatedBefore == transitionAfter)
         #expect(machine.state.x == 4)
         #expect(machine.state.y == 2)
@@ -59,7 +59,7 @@ import SwiftSyntax
     @Test("each emitted read selects the preceding write even when both writes have the same value")
     func equalWritesRetainTheirOwnReadDeclarations() throws {
         var machine = try EqualWriteReadModel.Machine.makeMachine()
-        try machine.send(.copy)
+        try machine.step(.copy)
         #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
@@ -128,7 +128,7 @@ import SwiftSyntax
         let before = machine.snapshot
         #expect(try machine.successors(for: .advance).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
-            try machine.send(.advance)
+            try machine.step(.advance)
         }
         #expect(machine.snapshot == before)
     }
@@ -160,7 +160,7 @@ import SwiftSyntax
         let start = try machine.formalProjection(of: machine.snapshot)
         #expect(start.value(for: pc) == .string("start"))
         #expect(start.value(for: stack) == .tuple([]))
-        try machine.send(.start)
+        try machine.step(.start)
         let entered = try machine.formalProjection(of: machine.snapshot)
         #expect(machine.state.input == 7 && machine.state.output == 0)
         #expect(entered.value(for: pc) == .string("enter"))
@@ -173,14 +173,14 @@ import SwiftSyntax
         #expect(actions.count == 1)
         let enter = try #require(actions.first)
         #expect(try machine.formalCall(for: enter).name == "enter")
-        try machine.send(enter)
+        try machine.step(enter)
         let returned = try machine.formalProjection(of: machine.snapshot)
         #expect(machine.state.output == 7)
         #expect(returned.value(for: parameter) == .int(0))
         #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: pc) == .string("finished"))
         #expect(try machine.enabledActions() == [.finish])
-        try machine.send(.finish)
+        try machine.step(.finish)
         let stopped = try machine.formalProjection(of: machine.snapshot)
         #expect(stopped.value(for: pc) == .string("Done"))
 
@@ -236,7 +236,7 @@ import SwiftSyntax
     @Test("Ordinary let captures at its declaration and preserves shadowed values")
     func savedValuesAreStable() throws {
         var machine = try SavedStepValueModel.Machine.makeMachine()
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 4)
         #expect(machine.state.copied == 3)
         let graph = try ReachabilityGraph(

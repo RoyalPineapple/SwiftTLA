@@ -6,7 +6,7 @@ struct GuardedAlgorithm {
     private(set) var ready: Int = #anyOf(0...1)
     private(set) var value = 0
 
-    @Process("guardedAlgorithm")
+    @TLAName("guardedAlgorithm") @Process
     private static func run() async throws {
         try await choose()
         try await finish()
@@ -31,7 +31,7 @@ struct GuardedProcesses {
     private(set) var value = 0
     var nodes: Set<Node> { Set(Node.allCases) }
 
-    @Process("guardedProcesses")
+    @TLAName("guardedProcesses") @Process
     private static func run(@In(\Self.nodes) node: Node) async throws {
         try await enter(node)
         try await choose(1)
@@ -76,7 +76,7 @@ struct GuardedProcesses {
 struct CheckedGuardOverflow {
     private(set) var count: Int = #anyOf(Set([1, 9_223_372_036_854_775_807]))
 
-    @Process("algorithm")
+    @TLAName("algorithm") @Process
     private static func run() async throws { try await advance() }
 
     @Step private mutating func advance() throws {

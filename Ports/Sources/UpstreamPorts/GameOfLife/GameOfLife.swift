@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/GameOfLife/GameOfLife.tla
-@TLAModel(named: "GameOfLife")
+@TLAName("GameOfLife") @TLAModel
 package struct GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
 

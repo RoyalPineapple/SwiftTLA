@@ -140,7 +140,6 @@ package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenari
     if let rendered {
         guard let selection = rendered.compiledValidation, selection.name == scenario.name,
               selection.model.value == scenario.compilationIdentity,
-              rendered.postconditionName == scenario.postconditionName,
               case .compiled = rendered.tlaBundle.provenance else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
         }

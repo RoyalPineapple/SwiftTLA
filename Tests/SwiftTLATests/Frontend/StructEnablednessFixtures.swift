@@ -7,7 +7,8 @@ import SwiftTLAMacros
 struct EnablednessCounter {
     private(set) var value = 0
 
-    var canMove: Bool { isEnabled(.next) }
+    /// Whether some action can step: each action, asked with each argument in its domain.
+    var canMove: Bool { (1...2).contains { target in isEnabled(.action(.raise(to: target))) } || isEnabled(.action(.next)) }
 
     @TLAName("Raise") @Action mutating func raise(@In(1...2) to target: Int) throws {
         try #when(value == 0 && target > 1)
@@ -28,7 +29,7 @@ struct EnablednessCounter {
     }
 
     @TLAName("Progress") @Temporal var progress: TemporalProperty {
-        .always(isEnabled(.next) || value == 3)
+        .always(canMove || value == 3)
     }
 }
 

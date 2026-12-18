@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCLamportMutex")
+@TLAName("MCLamportMutex") @TLAModel
 package struct LamportDistributedMutexModel {
     package enum MessageKind: String, CaseIterable {
         case request = "req", acknowledgement = "ack", release = "rel"

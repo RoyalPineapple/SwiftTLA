@@ -4,7 +4,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "TestMCReachability")
+@TLAName("TestMCReachability") @TLAModel
 package struct AbstractGraphChecker {
     package typealias Edge = Pair<Int, Int>
     package typealias Pending = Triple<Int, Int, Int>

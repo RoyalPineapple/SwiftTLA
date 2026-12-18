@@ -20,7 +20,7 @@ public struct BubbleSort {
         unsettled = input.count
     }
 
-    @Process("BubbleSort")
+    @TLAName("BubbleSort") @Process
     private static func sort() async throws {
         while try await compare() {
             try await swap()
@@ -88,7 +88,7 @@ public struct InsertionSort {
         items = input
     }
 
-    @Process("InsertionSort")
+    @TLAName("InsertionSort") @Process
     private static func sort() async throws {
         while try await compare() {
             try await slide()
@@ -154,7 +154,7 @@ public struct SelectionSort {
         items = input
     }
 
-    @Process("SelectionSort")
+    @TLAName("SelectionSort") @Process
     private static func sort() async throws {
         while try await scan() {
             try await place()
@@ -228,7 +228,7 @@ public struct MergeSort {
         items = input
     }
 
-    @Process("MergeSort")
+    @TLAName("MergeSort") @Process
     private static func sort() async throws {
         while try await startMerge() {
             while let takeLeftNext = try await compare() {

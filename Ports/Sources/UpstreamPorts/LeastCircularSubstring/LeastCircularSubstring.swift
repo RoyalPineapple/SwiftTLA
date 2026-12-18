@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCLeastCircularSubstring")
+@TLAName("MCLeastCircularSubstring") @TLAModel
 package struct LeastCircularSubstringModel {
     @TLAName("CharSetSize") package let alphabetSize: Int
     @TLAName("MaxStringLength") package let maximumLength: Int
@@ -24,7 +24,7 @@ package struct LeastCircularSubstringModel {
         failureLinks = Dictionary(uniqueKeysWithValues: (0...(length * 2)).map { ($0, -1) })
     }
 
-    @Process("LeastCircularSubstring")
+    @TLAName("LeastCircularSubstring") @Process
     private static func search() async throws {
         while try await checkCursor() {
             try await readFailureLink()

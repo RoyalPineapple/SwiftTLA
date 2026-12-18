@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInnerFIFO")
+@TLAName("MCInnerFIFO") @TLAModel
 package struct BoundedFIFOModel {
     package enum Datum: String, CaseIterable {
         case m1, m2, m3

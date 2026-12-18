@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/chang_roberts/ChangRoberts.tla.
-@TLAModel(named: "ChangRoberts")
+@TLAName("ChangRoberts") @TLAModel
 package struct ChangRobertsModel {
     package enum ProcessState: String, CaseIterable {
         case candidate = "cand"
@@ -38,7 +38,7 @@ package struct ChangRobertsModel {
         }
     }
 
-    @Process("ChangRoberts")
+    @TLAName("ChangRoberts") @Process
     private static func electLeader(@In(\Self.nodes) process: Int) async throws {
         try await sendIDIfInitiator(process)
         while true { try await processIncomingID(process) }

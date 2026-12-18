@@ -296,7 +296,7 @@ extension SwiftEmitter {
         let runStep = usesSend ? """
         private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
             do {
-                try send(action)
+                try step(action)
             } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
                 throw SwiftTLA.RunToCompletionError.deadlock(location: location)
             } catch SwiftTLA.GeneratedMachineError.ambiguousAction {

@@ -1,16 +1,13 @@
-import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Clock")
+@TLAName("Clock") @TLAModel
 public struct ClockModel {
     private(set) public var hour: Int = #anyOf(0...23)
     private(set) public var minute: Int = #anyOf(0...59)
     private(set) public var second: Int = #anyOf(0...59)
 
-    public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
-
-    @Process("clock") private static func clock() async throws {
+    @Process private static func clock() async throws {
         while true { try await tick() }
     }
 
@@ -33,16 +30,3 @@ public struct ClockModel {
     }
 }
 
-public enum ClockChecks {
-    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
-        "clockSafety", checking: [.validTime]
-    )
-    public static let midnightRollover = ClockModel.Machine.Expect(
-        "midnightRollover", sending: .tick,
-        from: .init(hour: 23, minute: 59, second: 59),
-        toProduce: .init(hour: 0, minute: 0, second: 0)
-    )
-    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
-        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
-    )
-}

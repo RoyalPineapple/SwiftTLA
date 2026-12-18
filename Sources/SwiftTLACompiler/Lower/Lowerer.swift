@@ -517,21 +517,14 @@ struct Lowerer {
             throw invalid("declarations", "duplicate property registration")
         }
         var scenarios: [CompiledValidationScenario] = []
-        for (scenarioIndex, scenario) in spec.validationScenarios.enumerated() {
+        for scenario in spec.validationScenarios {
             guard scenario.propertySelections.count <= 1, scenario.deadlockSelections.count <= 1,
                   scenario.behaviorSelections.count <= 1,
                   scenario.fairnessProfileSelections.count <= 1,
                   scenario.checkingModeSelections.count <= 1,
                   scenario.symmetrySelections.count <= 1,
-                  scenario.viewSelections.count <= 1,
-                  scenario.postconditionSelections.count <= 1 else {
+                  scenario.viewSelections.count <= 1 else {
                 throw invalid(scenario.name, "duplicate check selection")
-            }
-            let postconditionName = scenario.postconditionSelections.first?.name
-                ?? "__SwiftTLAPostcondition\(scenarioIndex)"
-            if scenario.postconditionSelections.first != nil,
-               postconditionName.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) == nil {
-                throw invalid(scenario.name, "postcondition name must be a TLA identifier")
             }
             if let mode = scenario.checkingModeSelections.first,
                case .simulation(let traces, let maximumDepth) = mode,
@@ -645,9 +638,6 @@ struct Lowerer {
                 symmetry: selectedSymmetry, fairnessProfileIndex: fairnessProfileIndex,
                 view: try scenario.viewSelections.first.map {
                     try lower($0, at: "validation.\(scenario.name).view", scope: rootScope)
-                }, postcondition: try scenario.postconditionSelections.first.map {
-                    try .init(name: postconditionName, expectation: $0.expected,
-                        expression: lower($0.condition, at: "validation.\(scenario.name).postcondition", scope: rootScope))
                 }))
         }
         return scenarios

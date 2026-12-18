@@ -36,7 +36,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/AuthoringGuide.md", "Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
 
 failures = []
 

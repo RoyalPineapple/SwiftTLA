@@ -13,7 +13,7 @@ import SwiftTLACompilerSupport
 package enum AuthoringRestrictions {
     /// The diagnostics for one model struct, in source order.
     ///
-    /// `nestedInModel` is true for a model declared inside another model, such as one model of a pair. The outer
+    /// `nestedInModel` is true for a model declared inside another model. The outer
     /// model's machine sets this model's state, so a stored `var` there needs `fileprivate(set)`, not `private(set)`.
     package static func diagnostics(in model: StructDeclSyntax, nestedInModel: Bool = false) -> [Diagnostic] {
         var pass = Pass(model: model, nestedInModel: nestedInModel)
@@ -526,7 +526,7 @@ private func isStored(_ binding: PatternBindingSyntax) -> Bool {
     return accessors.allSatisfy { observers.contains($0.accessorSpecifier.tokenKind) }
 }
 
-/// Whether a declaration is a model of its own, such as one model of a pair. It gets its own expansion and its own pass.
+/// Whether a declaration is a model of its own, declared inside another. It gets its own expansion and its own pass.
 private func isNestedModel(_ node: some SyntaxProtocol) -> Bool {
     guard let structure = node.as(StructDeclSyntax.self) else { return false }
     return structure.attributes.contains {

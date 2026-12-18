@@ -18,9 +18,6 @@ extension CheckReport.Coverage {
     /// Nil if deadlock checking was omitted or has an observed verdict.
     public var deadlockUnavailabilityReason: NativeSelectionUnavailableReason? { reason(for: deadlockResult) }
 
-    /// Nil if the postcondition was omitted or has an observed verdict.
-    public var postconditionUnavailabilityReason: NativeSelectionUnavailableReason? { reason(for: postconditionResult?.result) }
-
     private func reason(for result: CheckReport<Machine>.SelectionResult?) -> NativeSelectionUnavailableReason? {
         guard let result, result.observed == nil else { return nil }
         if let temporal = result.temporalReason { return .temporal(temporal) }

@@ -25,9 +25,9 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
-          "suite": "TLCConfigurationSelectionTests",
-          "test": "rendersAssumptionOnlyConfiguration"
+          "file": "Tests/SwiftTLATests/Checker/AssumptionOnlyValidationTests.swift",
+          "suite": "AssumptionOnlyValidationTests",
+          "test": "checksConfiguredAssumptionsWithoutState"
         },
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
@@ -133,16 +133,6 @@
           "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsFieldsNamedAfterBehavior"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
-          "suite": "StateDeclarationNamesTests",
-          "test": "retainsRenamedFailurePrefix"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
-          "suite": "StateDeclarationNamesTests",
-          "test": "retainsFormalNamesInAuthoredExport"
         }
       ],
       "layers": [
@@ -167,18 +157,14 @@
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
-          "test": "retainsRefinementSourceNames"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
-          "suite": "StateDeclarationNamesTests",
           "test": "resolvesEscapedStateNames"
         }
       ],
       "layers": [
         "ledger-tests"
       ],
-      "open": "General key-path interpretation and source/query correspondence remain open."
+      "open": "General key-path interpretation and source/query correspondence remain open.",
+      "note": "retainsRefinementSourceNames bound builder key-path refinement mappings (`Map`), which were removed with the #spec builder. resolvesEscapedStateNames reads the escaped source declarations through the generated State key paths."
     },
     {
       "id": "I5g",
@@ -246,18 +232,11 @@
     {
       "id": "I5k",
       "title": "Bind authored procedure parameters and their backing state to the same allocated formal name.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
-          "suite": "PlusCalEmitterTests",
-          "test": "rendersProcedureParametersWithCompiledStateNames"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "The row names no remaining obligation."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "The row names no remaining obligation.",
+      "note": "The guarding test (rendersProcedureParametersWithCompiledStateNames) checked the PlusCal writer, which was removed, and procedures with it."
     },
     {
       "id": "I5l",
@@ -283,13 +262,14 @@
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
-          "test": "retainsFormalNamesInAuthoredExport"
+          "test": "retainsFieldsNamedAfterBehavior"
         }
       ],
       "layers": [
         "ledger-tests"
       ],
-      "open": "Other declaration and import namespaces remain open."
+      "open": "Other declaration and import namespaces remain open.",
+      "note": "retainsFormalNamesInAuthoredExport checked the PlusCal writer, which was removed. retainsFieldsNamedAfterBehavior checks fields named Len, Cardinality, Int, Nat, PrintT and RandomSubset in the TLA+ export."
     },
     {
       "id": "I5n",
@@ -303,39 +283,20 @@
     {
       "id": "I5o",
       "title": "Prevent lexical binders from capturing selected standard-module operators.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "parsesBoundTupleCounts"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Other declaration namespaces, opaque imports and general binding correspondence remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Other declaration namespaces, opaque imports and general binding correspondence remain open.",
+      "note": "The guarding test (parsesBoundTupleCounts) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it."
     },
     {
       "id": "I5p",
       "title": "Keep source property identities and labels while allocating distinct formal property names.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
-          "suite": "PlusCalEmitterTests",
-          "test": "rendersTopLevelTypedProperty"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
-          "suite": "PlusCalEmitterTests",
-          "test": "compiledAuthoredPropertiesPreserveLoweredIdentities"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Other declarations, opaque imports and general binding correspondence remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Other declarations, opaque imports and general binding correspondence remain open.",
+      "note": "The guarding tests (rendersTopLevelTypedProperty, compiledAuthoredPropertiesPreserveLoweredIdentities) checked the PlusCal writer, which was removed."
     },
     {
       "id": "I5q",
@@ -591,11 +552,6 @@
           "test": "operationalErrorsAreNotModelFailures"
         },
         {
-          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
-          "suite": "AlternativeTraversalTests",
-          "test": "executionLimitWithholdsUnfinishedAlternative"
-        },
-        {
           "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
           "test": "rejectsUnmappedFailure"
@@ -609,34 +565,20 @@
     {
       "id": "I5af",
       "title": "Omit bounded loop bodies for literal or lexically known false Boolean filters.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Generic filtering/effects, binding/type interpretation, full assembly and Swift/TLA correspondence remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Generic filtering/effects, binding/type interpretation, full assembly and Swift/TLA correspondence remain open.",
+      "note": "The guarding test (preservesScalarLoopFiltersAndRejectsUnsupportedBodies) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it."
     },
     {
       "id": "I5ag",
       "title": "Preserve known per-index primitive predicates during bounded builder-loop assembly.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Unhandled scalar spellings, contextual types, operator binding, effects, traps and full source/IR/backend correspondence remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Unhandled scalar spellings, contextual types, operator binding, effects, traps and full source/IR/backend correspondence remain open.",
+      "note": "The guarding test (preservesScalarLoopFiltersAndRejectsUnsupportedBodies) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it."
     },
     {
       "id": "I5ah",
@@ -715,34 +657,20 @@
     {
       "id": "I5am",
       "title": "Carry source values and shapes through raw expression decoding.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/DSL/StateExprMemberAccessTests.swift",
-          "suite": "StateExprMemberAccessTests",
-          "test": "scopedRawMembers"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Values and shapes use that same frame; generic source/implementation correspondence is still open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Values and shapes use that same frame; generic source/implementation correspondence is still open.",
+      "note": "The guarding test (StateExprMemberAccessTests.scopedRawMembers) decoded builder `Expr` source; the builder and its reader were removed with it."
     },
     {
       "id": "I5an",
       "title": "Preserve known `Expr` wrapper shapes before source member and selector queries.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/DSL/StateExprMemberAccessTests.swift",
-          "suite": "StateExprMemberAccessTests",
-          "test": "scopedRawMembers"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "General contextual inference, opaque aliases, binding/overload interpretation, value conversion and source/IR/Swift/TLA/helper/kernel composition remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "General contextual inference, opaque aliases, binding/overload interpretation, value conversion and source/IR/Swift/TLA/helper/kernel composition remain open.",
+      "note": "The guarding test (StateExprMemberAccessTests.scopedRawMembers) decoded builder `Expr` source; the builder and its reader were removed with it."
     },
     {
       "id": "I5ao",
@@ -834,16 +762,6 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift",
-          "suite": "RecursiveFunctionDomainTests",
-          "test": "checksDomainAcrossRecursiveCalls"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift",
-          "suite": "NativeOperatorEvaluationTests",
-          "test": "lambdaFramesCountTowardLimit"
-        },
-        {
           "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "operationalErrorsAreNotModelFailures"
@@ -853,7 +771,7 @@
         "ledger-tests"
       ],
       "open": "Not a completion of the observation or checking proofs.",
-      "note": "The initial recovery helper delivers a recursive logical domain failure and propagates the call-depth error without invoking recovery. The classifier distinguishes missing context too. A missing-context failure from actual initializer execution is not exercised."
+      "note": "The initial recovery helper delivers a recursive logical domain failure and propagates the call-depth error without invoking recovery. The classifier distinguishes missing context too. A missing-context failure from actual initializer execution is not exercised. checksDomainAcrossRecursiveCalls and lambdaFramesCountTowardLimit were removed with the #spec builder: their fixtures used LocalOperator domains and LAMBDA, which struct models do not spell, and the generated machine now runs the author's Swift."
     },
     {
       "id": "M0d",
@@ -953,11 +871,6 @@
       "title": "Derive the call-free Int addition node case from its established child contracts.",
       "state": "closed",
       "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "parsedInitializersRetainCheckedArithmetic"
-        },
         {
           "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
@@ -1428,19 +1341,11 @@
     {
       "id": "L3a",
       "title": "Derive scalar literal extraction and recognized value-initializer acceptance from the actual code.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "parsedAndBuiltLiteralInitializersShareIdentity"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Full L3 and its source/type/call-coverage obligations remain open.",
-      "note": "Controls cover signed radix and signed boundary literals, matching compiled builder identity and rejection after changing the value under the same initializer syntax."
+      "note": "The guarding test (parsedAndBuiltLiteralInitializersShareIdentity) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it. Former scope: Controls cover signed radix and signed boundary literals, matching compiled builder identity and rejection after changing the value under the same initializer syntax."
     },
     {
       "id": "L3b",
@@ -1451,11 +1356,6 @@
           "file": "Tests/SwiftTLATests/DSL/SpecBuilderTests.swift",
           "suite": "SpecBuilderTests",
           "test": "literalAndExpressionInitializersShareIdentity"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
-          "suite": "AlgorithmBuilderParsingTests",
-          "test": "parsedAndBuiltLiteralInitializersShareIdentity"
         }
       ],
       "layers": [
@@ -1663,7 +1563,7 @@
       {
         "id": "A03",
         "family": "Declaration",
-        "placement": "@TLAModel(named:), @TLAName and display labels",
+        "placement": "@TLAName (module, process, action, step, claim, field) and display labels",
         "entryDisposition": "supported",
         "entryRule": "Literal names affect formal names or report labels at defined placements. Check selections and bindings retain source declarations.",
         "sources": [
@@ -1768,26 +1668,6 @@
           "Tests/SwiftTLATests/Backends/Swift/CrossFileMachineConformanceTests.swift"
         ],
         "remaining": "Separate supported nested declaration input from top-level name lookup. Add a public conflicting-leaf name control."
-      },
-      {
-        "id": "A08",
-        "family": "Declaration",
-        "placement": "@Control and @Control(refinementLabels:)",
-        "entryDisposition": "supported",
-        "entryRule": "Control is stored in the complete snapshot without appearing in public State. The label flag is only recognized for a supported refinement control projection.",
-        "sources": [
-          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#controlAttribute",
-          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#refinementLabels"
-        ],
-        "relatedConstructs": [
-          "M2.5",
-          "M3.2"
-        ],
-        "testLeads": [
-          "Tests/SwiftTLATests/Frontend/ProcessPositionDomainTests.swift",
-          "Tests/SwiftTLATests/Frontend/StructRefinementTests.swift"
-        ],
-        "remaining": "Use identical public State with unequal control snapshots and a wrong formal label mapping. Keep replay and lookup identity observations separate."
       },
       {
         "id": "S01",
@@ -2176,8 +2056,7 @@
           "M7.1"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Lower/VariantPatternContractTests.swift",
-          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift"
+          "Tests/SwiftTLATests/Lower/VariantPatternContractTests.swift"
         ],
         "remaining": "Produce absent and mismatched tags, overlapping pattern bindings and a nominal recursive value; test authorized recursive enum use and recursive struct rejection separately."
       },
@@ -2299,7 +2178,6 @@
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift",
           "Tests/SwiftTLATests/TypeCheck/CompilerBoundaryDiagnosticTests.swift"
         ],
         "remaining": "Public negative test must fail at the recursive shape diagnostic, independent of Swift rejecting an impossible direct recursive memory layout."
@@ -2592,8 +2470,7 @@
           "M7.2"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Semantics/FormalOperatorRecursionTests.swift",
-          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift"
+          "Tests/SwiftTLATests/Semantics/FormalOperatorRecursionTests.swift"
         ],
         "remaining": "Use reachable base case and exhaustion, distinguishing unsupported syntax or resource exhaustion from a model false verdict."
       },
@@ -3028,7 +2905,7 @@
         "family": "Process",
         "placement": "let result = await and while let result = await",
         "entryDisposition": "supported",
-        "entryRule": "A forwarded payload comes from the same existing hidden control slot and an immediately consuming turn. Family slots must be indexed by their owner and survive peers' moves.",
+        "entryRule": "A forwarded payload comes from the same existing state slot and an immediately consuming turn. Family slots must be indexed by their owner and survive peers' moves.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessResult.swift#processResult",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#stored result"
@@ -3334,7 +3211,7 @@
         "testLeads": [
           "Tests/SwiftTLATestingTests/ChildProcessCheckTests.swift"
         ],
-        "remaining": "None for the attribute. Scenario-selected postconditions in validation declarations remain and have no struct-model spelling."
+        "remaining": "None. Scenario-selected postconditions in validation declarations were removed as well; TLC POSTCONDITION is kept only for generated public-action checks."
       },
       {
         "id": "C11",
@@ -3480,11 +3357,10 @@
         "id": "L03",
         "family": "Linkage",
         "placement": "@TLAInstance, named namespaces and WITH substitutions",
-        "entryDisposition": "supported",
-        "entryRule": "A typed instance maps arguments and preserves owning module, declaration and imported operator identity.",
+        "entryDisposition": "excluded",
+        "entryRule": "Removed: SwiftTLA never reads TLA+ modules, so a model neither imports nor instances one. A shared operator is a plain Swift helper function, which the reader lowers to a formal definition of the model.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+TypedInstances.swift#registerTypedInstances",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+LinkedLibraries.swift#linkedLibraryInstances"
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift#helperDefinitions"
         ],
         "relatedConstructs": [
           "I5a",
@@ -3499,11 +3375,9 @@
           "I5aa"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Lower/ImportedModuleConfigurationTests.swift",
-          "Tests/SwiftTLATests/Lower/NestedModuleBindingTests.swift",
-          "Tests/SwiftTLATests/TypeCheck/TypedFormalAssemblyTests.swift"
+          "Tests/SwiftTLAParityTests/KVsnapCorpusRenderingTests.swift"
         ],
-        "remaining": "Keep the syntactically valid wrong-substitution control and an independent TLC outcome with matching root/order/import bytes."
+        "remaining": "None: the attribute and its reader are deleted."
       },
       {
         "id": "L04",
@@ -3548,27 +3422,28 @@
         "testLeads": [
           "Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift",
           "Tests/SwiftTLATests/Semantics/EffectDeliveryOrderTests.swift",
-          "Tests/SwiftTLATests/Backends/Swift/EffectSessionOnActorTests.swift"
+          "Tests/SwiftTLATests/Backends/Swift/EffectSessionOnActorTests.swift",
+          "Tests/SwiftTLATests/Semantics/LiveMachineTests.swift"
         ],
         "remaining": "Public actor/client tests need commit, callback count/order, refusal, no callback during checking, and formal handling or explicit omission of effects."
       },
       {
         "id": "L06",
         "family": "Linkage",
-        "placement": "Paired synchronized machine actions and public replay",
+        "placement": "Models held as members of one model (wiring) and public replay",
         "entryDisposition": "supported",
-        "entryRule": "Selection coordinates constituent machine actions and commits compatible complete snapshots together. A failed side must publish neither participant.",
+        "entryRule": "A model with members runs each member's own machine; a wire queues an effect of one member for an action of another, and a step that would overfill a wire is no step.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/PairedSpecificationSyntax.swift#read",
-          "Sources/SwiftTLACompiler/Driver/PairedModelSource.swift#PairedModelSource"
+          "Sources/SwiftTLACompiler/Frontend/WiredSystemSyntax.swift#read",
+          "Sources/SwiftTLA/Checker/SystemMachine.swift#SystemMachine"
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift",
+          "Tests/SwiftTLATests/Checker/CheckingMachinesTogetherTests.swift",
           "Tests/SwiftTLATests/Checker/CounterexampleReplayTests.swift",
-          "Tests/SwiftTLATests/Semantics/PairedQueueCapacityTests.swift"
+          "Tests/SwiftTLATests/Semantics/WireCapacityTests.swift"
         ],
-        "remaining": "Per-side failure, backpressure and equal-occurrence controls. Use the actual external app and independent formal transition matches after an authored repair."
+        "remaining": "TLA+ export of a model with members, and independent formal transition matches."
       },
       {
         "id": "L07",
@@ -3583,8 +3458,7 @@
         ],
         "relatedConstructs": [],
         "testLeads": [
-          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
-          "Tests/SwiftTLATests/Frontend/FormalDefinitionFidelityMacroTests.swift"
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift"
         ],
         "remaining": "Retain fixtures as regression evidence while publishing a narrower language inventory. Explicitly decide each former public legacy call before counting it."
       }
@@ -3641,7 +3515,7 @@
       {
         "file": "Sources/SwiftTLAMacros/Macros.swift",
         "line": 14,
-        "signature": "public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =",
+        "signature": "public macro TLAModel(refinementTarget: Bool = false, effects: Any.Type? = nil) =",
         "cases": [
           "A01",
           "A02",
@@ -3659,15 +3533,6 @@
           "A03",
           "V03",
           "V05"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 24,
-        "signature": "public macro Control(refinementLabels: Bool = false) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
-        "cases": [
-          "A08",
-          "P07"
         ]
       },
       {
@@ -3808,14 +3673,6 @@
       },
       {
         "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 102,
-        "signature": "public macro TLAInstance() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
-        "cases": [
-          "L03"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
         "line": 123,
         "signature": "public macro _TLAActionPayloads(",
         "cases": [
@@ -3857,7 +3714,7 @@
       {
         "file": "Sources/SwiftTLAMacros/Macros.swift",
         "line": 153,
-        "signature": "public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "signature": "public macro Process() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
         "cases": [
           "P01",
           "P02"

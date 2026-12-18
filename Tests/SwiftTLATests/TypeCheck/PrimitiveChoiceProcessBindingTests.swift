@@ -67,13 +67,13 @@ struct PrimitiveChoiceProcessBindingTests {
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {
         var machine = try ProgressAliasBindingModel.Machine.makeMachine()
         #expect(try machine.enabledActions() == [.advance])
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 1)
         #expect(try machine.enabledActions() == [.advance])
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 1)
         #expect(try machine.enabledActions() == [.finish])
-        try machine.send(.finish)
+        try machine.step(.finish)
         #expect(machine.state.value == 2)
     }
 
@@ -92,17 +92,17 @@ struct PrimitiveChoiceProcessBindingTests {
         ]
         for (input, first, second) in cases {
             var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
-            try machine.send(.startMerge)
+            try machine.step(.startMerge)
             for next in [first, second, .copyBack] {
                 try #require(try machine.enabledActions() == [.compare])
                 let before = machine.state
                 let successors = try machine.successors(for: .compare)
                 try #require(successors.count == 1)
-                try machine.send(.compare)
+                try machine.step(.compare)
                 #expect(machine.snapshot == successors[0].snapshot)
                 #expect(machine.state == before)
                 #expect(try machine.enabledActions() == [next])
-                if next != .copyBack { try machine.send(next) }
+                if next != .copyBack { try machine.step(next) }
             }
             #expect(machine.state.output == [1, 2])
         }
@@ -126,7 +126,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 #expect(try machine.enabledActions() == [action])
                 let arrivals = try machine.successors(for: action)
                 try #require(arrivals.count == 1)
-                try machine.send(action)
+                try machine.step(action)
                 #expect(machine.snapshot == arrivals[0].snapshot)
                 let projected = try machine.formalProjection(of: machine.snapshot)
                 #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "pc", "total"])
@@ -145,7 +145,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 static func main() throws {
                     var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
                         key: 1, flags: [1: true, 2: false], choices: 0, total: 0))
-                    try machine.send(.choose)
+                    try machine.step(.choose)
                     print(machine.state.total)
                 }
             }

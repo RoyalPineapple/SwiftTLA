@@ -66,11 +66,8 @@ extension ParserSession {
             return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
         }
         let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
-            source: Syntax(model.model), allowsControl: true, initialType: StructModelSyntax.stateTypeName)
-        if let declaration = preference.first {
-            guard !fields.contains(where: \.isControl) else {
-                throw SourceParseDiagnostic(message: "A preferred State cannot select hidden control fields.", source: declaration)
-            }
+            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName)
+        if !preference.isEmpty {
             binding.preferredStart = try preferredStart(fields)
         }
         binding.fields = try fields.map { field in
@@ -106,7 +103,6 @@ extension ParserSession {
         for constant in model.constants {
             parseLocalDeclaration(constant, into: &components)
         }
-        registerTypedInstances(model.typedInstanceProperties, into: &components)
         registerAuthoredFields(into: &components)
         // The family validator reports an invalid parameter type at its declaration.
         if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
@@ -187,6 +183,9 @@ extension ParserSession {
         // `@Fair` on the struct comes after the actions' marks, where the `@Fairness` property it replaces stood when it was
         // the model's first one, so the TLA+ text keeps its order.
         if let next = model.nextFairness { components.fairness.append(next) }
+        // A model with state and no steps is checked on its starting states. It has no next step to wait for, so a
+        // start is not a deadlock.
+        if model.actions.isEmpty { components.checkDeadlock = false }
         for property in model.properties {
             do {
                 try registerCheckingProperty(property, model: model, into: &components)
@@ -256,10 +255,22 @@ extension ParserSession {
                 scope = sourceScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
                 bindings = [.init(name: binder, domain: domain, generatedSwiftType: element.swiftType)]
             }
+            // A temporal claim is checked on whole behaviors: there is no one level, and no one step into the state.
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: {
+                ["Checking", "wasOnlyRequest"].contains($0.text)
+            }) {
+                throw SourceParseDiagnostic(message: "A @Temporal property is checked on whole behaviors, so it cannot read "
+                    + "`\(word.text == "Checking" ? "Checking.level" : "wasOnlyRequest")`: read it in an @Invariant instead.",
+                    source: word)
+            }
+            // The checker calls the property in every state it asks about and reads only the truth values of the leaves,
+            // so the temporal words and their nesting are the same in every state.
             guard let expression = Self.singleExpression(in: property.body),
                   let condition = decodeTemporalCondition(expression, scope: scope) else {
                 throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one temporal formula such as "
-                    + "`.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`.", source: property.body)
+                    + "`.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`. Its temporal words cannot depend on "
+                    + "the state: choose between two formulas with `.conditional(test, then: ..., else: ...)`, not `if`.",
+                    source: property.body)
             }
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
             components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings, reference: reference))

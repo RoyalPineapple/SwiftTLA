@@ -15,7 +15,7 @@ struct IdentitySensitiveSymmetryModel {
 
     @TLAName("members") @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
 
-    @Process("algorithm")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }

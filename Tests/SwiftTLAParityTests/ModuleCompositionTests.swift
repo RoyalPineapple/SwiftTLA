@@ -8,7 +8,7 @@ import Testing
   ) throws -> RenderedSpecification {
     try CompiledModel(source: """
       \(fair ? "@Fair" : "")
-      @TLAModel(named: "\(name)")
+      @TLAName("\(name)") @TLAModel
       struct Counter {
         var x = 0
 

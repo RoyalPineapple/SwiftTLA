@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "PublishedNamedCounter")
+@TLAName("PublishedNamedCounter") @TLAModel
 struct NamedCounter {
     let start: Int
     private(set) var count: Int

@@ -1,11 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ReachabilityExport")
+@TLAName("ReachabilityExport") @TLAModel
 struct ReachabilityExportModel {
     private(set) var value = 0
 
-    @Process("counter", label: "Counter") private static func run() async throws {
+    @TLAName("counter") @Process private static func run() async throws {
         while true { try await advance() }
     }
 
@@ -23,7 +23,7 @@ struct ReachabilityExportModel {
     }
 }
 
-@TLAModel(named: "FailingExport")
+@TLAName("FailingExport") @TLAModel
 struct FailingExportModel {
     private(set) var value: Int = #anyOf(0...1)
 
@@ -38,7 +38,7 @@ struct FailingExportModel {
 }
 
 @Fair
-@TLAModel(named: "CyclicExport")
+@TLAName("CyclicExport") @TLAModel
 struct CyclicExportModel {
     private(set) var value = 0
 

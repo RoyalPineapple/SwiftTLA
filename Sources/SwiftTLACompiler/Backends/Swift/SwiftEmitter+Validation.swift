@@ -16,6 +16,11 @@ extension SwiftEmitter {
         let displayProjections = zip(identifiers, displayNames).map {
             ".\($0.0): \(String(reflecting: $0.1))"
         }.joined(separator: ",\n")
+        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
+        let swiftNameProjections = properties.compactMap { property -> String? in
+            guard let swiftName = swiftNames[property.declaration.name] ?? swiftNames[property.formalName] else { return nil }
+            return ".\(propertyCases[property.id]!): \(String(reflecting: swiftName))"
+        }
         let locations = properties.compactMap { property -> String? in
             guard property.declaration.kind == .invariant,
                   let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
@@ -30,6 +35,9 @@ extension SwiftEmitter {
         }
         public static var propertyDisplayNames: [Property: \(nativeStringType)] {
             [\(identifiers.isEmpty ? ":" : displayProjections)]
+        }
+        public static var claimSwiftNames: [Property: \(nativeStringType)] {
+            [\(swiftNameProjections.isEmpty ? ":" : swiftNameProjections.joined(separator: ",\n"))]
         }
         """)
         if !locations.isEmpty {
@@ -85,7 +93,6 @@ extension SwiftEmitter {
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
         var needsViewAdmission = false
-        var postconditionCases: [String] = []
         for (index, view) in program.behavior.validationViews {
             let previousCheckingLevelName = checkingLevelName
             checkingLevelName = "level"
@@ -179,12 +186,6 @@ extension SwiftEmitter {
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
-        for postcondition in program.behavior.validationPostconditions {
-            let previousCheckingDiameterName = checkingDiameterName
-            checkingDiameterName = "summary.maximumLevel"
-            defer { checkingDiameterName = previousCheckingDiameterName }
-            postconditionCases.append("case \(postcondition.index): return \(try expression(postcondition.expression, state: ""))")
-        }
         for (index, scenario) in program.behavior.validationScenarios.enumerated() {
             let bindings = try program.layout.parameters.map { parameter in
                 guard let value = scenario.bindings[parameter.binder] else {
@@ -199,9 +200,6 @@ extension SwiftEmitter {
                 scenario.expectations[property.id].map { ".\(identifier): .\($0.rawValue)" }
             }.joined(separator: ", ")
             let deadlock = scenario.deadlockExpectation.map { ".\($0.rawValue)" } ?? "nil"
-            let postcondition = scenario.postcondition.map {
-                "(index: \(index), name: \(String(reflecting: $0.name)), expectation: .\($0.expectation.rawValue))"
-            } ?? "nil"
             let symmetry = scenario.symmetry.map { String(reflecting: "Symm\($0.variableName)") } ?? "nil"
             let profileName = scenario.fairnessProfileIndex.map {
                 String(reflecting: program.behavior.fairnessProfiles[$0].name)
@@ -231,7 +229,6 @@ extension SwiftEmitter {
                 selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
                 selectedFairnessProfileName: \(profileName),
                 selectedView: \(scenario.view == nil ? "nil" : String(index)),
-                selectedPostcondition: \(postcondition),
                 expectations: [\(expectations.isEmpty ? ":" : expectations)],
                 deadlockExpectation: \(deadlock))
             """)
@@ -275,7 +272,7 @@ extension SwiftEmitter {
             ? "Machine.Expect._checkAll(interactions) { \(makeInteractionMachine) }"
             : """
             interactions.map {
-                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.send($1) }, state: { $0.state })
+                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.step($1) }, state: { $0.state })
             }
             """
         let interactions = model.supportsPublicActions ? """
@@ -336,7 +333,6 @@ extension SwiftEmitter {
                     checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
-                    selectedPostcondition: nil,
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock\(searchArgument), isExternal: true)
             }
@@ -367,9 +363,6 @@ extension SwiftEmitter {
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?
-            fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
-            public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
-            public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
@@ -378,15 +371,6 @@ extension SwiftEmitter {
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
             public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
-
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
-                guard case .exhausted = summary.completion else { return nil }
-                switch selectedPostcondition?.index {
-                \(postconditionCases.joined(separator: "\n"))
-                case nil: return nil
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
                 \(sampledInitialOutcomes)

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Simple")
+@TLAName("Simple") @TLAModel
 package struct TeachingSimpleModel {
     @TLAName("N") package let processCount: Int
     @TLAName("x") private(set) package var flags: [Int: Int]
@@ -22,7 +22,7 @@ package struct TeachingSimpleModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Process("Simple")
+    @TLAName("Simple") @Process
     private static func run(@In(\Self.processes) process: Int) async throws {
         try await raiseFlag(process)
         try await readPredecessor(process)

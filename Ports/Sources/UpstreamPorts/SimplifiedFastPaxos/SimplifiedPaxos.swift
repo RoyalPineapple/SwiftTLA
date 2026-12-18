@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Paxos")
+@TLAName("Paxos") @TLAModel
 package struct SimplifiedPaxosModel {
     package enum Replica: CaseIterable {
         case r1, r2, r3, r4

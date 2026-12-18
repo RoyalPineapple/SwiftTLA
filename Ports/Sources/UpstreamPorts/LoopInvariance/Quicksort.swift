@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "Quicksort")
+@TLAName("Quicksort") @TLAModel
 package struct QuicksortModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
@@ -60,7 +60,7 @@ package struct QuicksortModel {
             }
     }
 
-    @Process("Quicksort")
+    @TLAName("Quicksort") @Process
     private static func sort() async throws {
         try await partitionOrRemoveSingleton()
     }

@@ -10,7 +10,7 @@ struct TransitionEffectDeliveryTests {
         let run = try runExternalConsumer("EffectDelegateConsumer")
         try #require(run.status == 0, "\(run.output)")
         #expect(run.output.contains("Recorder boundary · single-main delivered in order after commit"))
-        #expect(run.output.contains("Recorder boundary · pair-main delivered in order after commit"))
+        #expect(run.output.contains("Recorder boundary · wired-main delivered in order after each step"))
         #expect(run.output.contains("Recorder boundary · neutral-worker delivered in order"))
     }
 
@@ -27,7 +27,6 @@ struct TransitionEffectDeliveryTests {
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
         #expect(build.output.contains("@Effects goes on an enum; each case is one output."), "\(build.output)")
-        #expect(build.output.contains("has no member 'connect'"), "\(build.output)")
     }
 
     @Test("struct effect requests are checked against the declared signatures",

@@ -5,7 +5,7 @@ import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@PortModel(named: "GermanData")
+@TLAName("GermanData") @PortModel
 package struct APGermanDataModel {
     package enum Payload: String, CaseIterable {
         case d1, d2, noData

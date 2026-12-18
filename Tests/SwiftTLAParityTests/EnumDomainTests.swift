@@ -7,7 +7,7 @@ struct EnumDomainTests {
   private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> RenderedSpecification {
     let invariant = withTypeInvariant ? #"@TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }"# : ""
     return try CompiledModel(source: """
-      @TLAModel(named: "\(name)")
+      @TLAName("\(name)") @TLAModel
       struct IntegerToggle {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
         var mode: Mode = .idle
@@ -133,7 +133,7 @@ struct EnumDomainTests {
     #expect(Set([alias.snapshot, initial.snapshot]).count == 1)
     #expect(try alias.formalProjection(of: alias.snapshot).value(for: token) == projected)
     #expect(try alias.violatedInvariants(checking: [.TypeOK], atLevel: 1).isEmpty)
-    try alias.send(.toggle)
+    try alias.step(.toggle)
     #expect(alias.state.status == .off)
     let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 2)
     #expect(Set(graph.transitions.keys.map(\.state.status)) == [.on, .off])

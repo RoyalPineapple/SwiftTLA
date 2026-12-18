@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD998Chan")
+@TLAName("EWD998Chan") @TLAModel
 package struct EWD998SequenceChannel {
     package enum Color: String, CaseIterable, Sendable {
         case white, black

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ModelCollection2")
+@TLAName("ModelCollection2") @TLAModel
 package struct SymmetryConformanceScope2: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1
@@ -24,7 +24,7 @@ package struct SymmetryConformanceScope2: Sendable {
     }
 }
 
-@TLAModel(named: "ModelCollection3")
+@TLAName("ModelCollection3") @TLAModel
 package struct SymmetryConformanceScope3: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2
@@ -47,7 +47,7 @@ package struct SymmetryConformanceScope3: Sendable {
     }
 }
 
-@TLAModel(named: "ModelCollection4")
+@TLAName("ModelCollection4") @TLAModel
 package struct SymmetryConformanceScope4: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3
@@ -70,7 +70,7 @@ package struct SymmetryConformanceScope4: Sendable {
     }
 }
 
-@TLAModel(named: "ModelCollection5")
+@TLAName("ModelCollection5") @TLAModel
 package struct SymmetryConformanceScope5: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3, m4

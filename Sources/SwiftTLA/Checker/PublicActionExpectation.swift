@@ -86,7 +86,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Public
     ) -> [PublicActionResult]
     where Machine.State == State, Machine.Action == Action, State: Equatable {
         expectations.map {
-            $0._check(make: make, send: { try $0.send($1) }, state: { $0.state })
+            $0._check(make: make, send: { try $0.step($1) }, state: { $0.state })
         }
     }
 

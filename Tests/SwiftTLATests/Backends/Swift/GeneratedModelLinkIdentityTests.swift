@@ -8,7 +8,7 @@ import Testing
 struct GeneratedModelLinkIdentityTests {
     private static func target(named formalName: String, writing value: Int) -> String {
         """
-        @TLAModel(named: "\(formalName)")
+        @TLAName("\(formalName)") @TLAModel
         struct Abstract {
             var value: Int = 0
 

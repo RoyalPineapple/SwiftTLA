@@ -24,8 +24,8 @@ struct GeneratedSwiftRecord {
     private(set) var history: [Packet] = [Packet(count: 0, ready: false)]
     private(set) var archive: FormalSet<Packet> = [Packet(count: 0, ready: false), Packet(count: 1, ready: false)]
     private(set) var lookup: FormalDictionary<Packet, Int> = [Packet(count: 0, ready: false): 0, Packet(count: 1, ready: false): 1]
-    // The process's own packet: part of the snapshot, not of the public state, so two successors can share a state.
-    @Control private(set) var localPacket: [Int: Packet] = [0: Packet(count: 0, ready: false)]
+    // The process's own packet.
+    private(set) var localPacket: [Int: Packet] = [0: Packet(count: 0, ready: false)]
 
     @SwiftTLAMacros.Process("generatedSwiftRecord")
     private static func run(@In(Set<Int>([0])) process: Int) async throws {

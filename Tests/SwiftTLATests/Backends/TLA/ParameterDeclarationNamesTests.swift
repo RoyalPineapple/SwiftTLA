@@ -61,7 +61,7 @@ import Testing
 
     @Test("a configured parameter and a model value can share their published spelling")
     func modelValueCollision() throws {
-        let scenarios = try ParameterAndModelValueNames.Machine.validationScenarios()
+        let scenarios = try ParameterAndModelValueNames.scenarios()
         try #require(scenarios.count == 2)
         for scenario in scenarios {
             let selected = scenario.configuration.leader

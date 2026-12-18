@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Elevator")
+@TLAName("Elevator") @TLAModel
 package struct MultiCarElevator {
     package enum PersonID: CaseIterable {
         case p1, p2, p3

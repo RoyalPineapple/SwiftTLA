@@ -11,7 +11,7 @@ struct AuthoredInvariantWitnessTests {
         typealias Machine = InvariantSourceModel.Machine
         let initial = try Machine.makeMachine()
         var safe = initial
-        try safe.send(.choose(selection: 1))
+        try safe.step(.choose(selection: 1))
         #expect(safe.state.result == 1)
 
         let report = try initial.checkReport(properties: [.Safe, .Nonnegative], checkDeadlock: false, maximumStates: 4)
@@ -56,7 +56,7 @@ struct AuthoredInvariantWitnessTests {
         let wrongArgument = Machine.Action.choose(selection: 1)
         try #require(try start.isEnabled(wrongArgument))
         var alternate = start
-        try alternate.send(wrongArgument)
+        try alternate.step(wrongArgument)
         try #require(alternate.state.result == 1 && alternate.snapshot != arrival)
 
         var trace = witness.trace
@@ -109,58 +109,6 @@ struct AuthoredInvariantWitnessTests {
             endLine: 5, endColumn: 14, fileID: "/build/two/Model.swift")
         #expect(explicit.file == "/build/one/Model.swift")
         #expect(explicit.description == "Model.swift:5:8")
-    }
-
-    @Test("the pair and each member contribute their own invariant coordinates to the checked interleaving")
-    func locatesPairAndMemberInvariants() throws {
-        typealias Pair = LendingDeskWithoutRecall
-        typealias Machine = Pair.Interleaving
-        let fixture = testSourceFile("PairedMachineCheckingFixtures.swift")
-        let source = try String(contentsOf: fixture, encoding: .utf8)
-        let module = #fileID.prefix { $0 != "/" }
-        let fileID = "\(module)/\(fixture.lastPathComponent)"
-        let original = try CompiledModel(source: source, declarationNamed: "LendingDeskWithoutRecall",
-            fileName: fixture.path, fileID: fileID)
-        let moved = try CompiledModel(source: "\n\n" + source, declarationNamed: "LendingDeskWithoutRecall",
-            fileName: fixture.path, fileID: fileID)
-        #expect(original.program.identity == moved.program.identity)
-
-        let cases: [(Machine.Property, String, String)] = [
-            (.HeldBookNeedsOpenDesk, "HeldBookNeedsOpenDesk", """
-                Always("HeldBookNeedsOpenDesk") {
-                            !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
-                        }
-                """),
-            (.DeskHasKnownPhase, "DeskHasKnownPhase", #"Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }"#),
-            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"@TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .closed || phase == .open }"#),
-            (.borrower_HasKnownPhase, "borrower_HasKnownPhase",
-                #"@TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }"#)
-        ]
-        let locations = Machine.authoredInvariantLocations
-        #expect(Set(locations.keys) == Set(cases.map(\.0)))
-        let originalMembers = try original.nativeMembers().map(\.description).joined(separator: "\n")
-        let movedMembers = try moved.nativeMembers().map(\.description).joined(separator: "\n")
-        for (property, name, spelling) in cases {
-            let range = try #require(locations[property])
-            let excerpt = try text(at: range, in: source, file: fixture.path)
-            #expect(excerpt == spelling)
-            let file = String(reflecting: range.file)
-            let columns = "column: \(range.column), endLine: "
-            #expect(range.fileID == fileID)
-            let end = "endColumn: \(range.endColumn), fileID: \(String(reflecting: fileID)))"
-            #expect(originalMembers.contains(".\(name): .init(file: \(file), line: \(range.line), \(columns)\(range.endLine), \(end)"))
-            #expect(movedMembers.contains(".\(name): .init(file: \(file), line: \(range.line + 2), \(columns)\(range.endLine + 2), \(end)"))
-        }
-
-        let report = try Pair.Machine.makeMachine().checkReport(
-            properties: [.HeldBookNeedsOpenDesk], checkDeadlock: true, maximumStates: 10_000)
-        guard case .counterexample(let witness) = report.outcome else {
-            Issue.record("Expected the missing recall to violate the pair invariant")
-            return
-        }
-        let range = try #require(locations[.HeldBookNeedsOpenDesk])
-        #expect(witness.invariantLocation(for: .HeldBookNeedsOpenDesk) == range)
-        #expect(report.description.contains("Authored invariant (at build): \(range)"))
     }
 
     private func text(at location: AuthoredBranchLocation, in source: String, file: String = #filePath) throws -> String {

@@ -39,6 +39,9 @@ import SwiftTLAMacros
 ///   is enabled, and every member is idle (no message waits inside it either). A system can be quiet and not idle: a
 ///   message waits that its receiver refuses.
 /// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
+/// - `takesInput(running:)` and `continuesRun(taken:)`: when a running model takes an input, and how many inside
+///   steps one run may take before it stops with an error. A single model runs the same way: it is a system of one box,
+///   whose inside steps are the turns of its process.
 ///
 /// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
 /// it explores every order. A running system takes an outside input, then the inside step `pick` takes, again and
@@ -207,6 +210,29 @@ struct SystemScheduling {
     /// `order` after `step` ran: it moves to the end, and the others keep their order.
     static func afterRunning(_ step: Int, in order: [Int]) -> [Int] {
         order.filter { other in other != step } + [step]
+    }
+
+    // MARK: The decisions of a running model
+
+    /// Whether a running model takes a new input now. One `send` is one run: the input, then the inside steps `pick`
+    /// takes, and the application's handler gets each step's outputs as the step ends. A send made while a run is
+    /// still going on, from inside a handler, is refused and changes nothing: it would start a run inside a run. The
+    /// application sends it after `send` returns.
+    static func takesInput(running: Bool) -> Bool {
+        !running
+    }
+
+    /// The most inside steps one run takes after its input. A model whose inside steps never stop (a process that
+    /// loops forever, two members that answer each other forever) never becomes quiet; that is a modelling error, which
+    /// the built-in idle claim is to report in a check. Until then a run that has taken this many inside steps and
+    /// could take another stops with an error instead of hanging the application.
+    static func maximumInsideSteps() -> Int {
+        100_000
+    }
+
+    /// Whether a run that has taken `taken` inside steps may take one more.
+    static func continuesRun(taken: Int) -> Bool {
+        taken < maximumInsideSteps()
     }
 
     // MARK: The model's own arithmetic on queue lengths

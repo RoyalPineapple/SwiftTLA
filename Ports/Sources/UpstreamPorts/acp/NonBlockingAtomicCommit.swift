@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "NonBlockingAtomicCommit")
+@TLAName("NonBlockingAtomicCommit") @TLAModel
 package struct NonBlockingAtomicCommitModel {
     package enum Member: CaseIterable {
         case p0, p1

@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "CoffeeCan")
+@TLAName("CoffeeCan") @TLAModel
 package struct CoffeeCanModel {
     package struct Can: Hashable, Sendable {
         package var black: Int

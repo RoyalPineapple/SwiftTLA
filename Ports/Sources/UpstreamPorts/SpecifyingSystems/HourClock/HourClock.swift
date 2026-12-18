@@ -4,11 +4,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "HourClock")
+@TLAName("HourClock") @TLAModel
 package struct HourClockModel {
     private(set) package var hr: Int = #anyOf(1...12)
 
-    @Process("Clock")
+    @TLAName("Clock") @Process
     private static func clock() async throws {
         while true {
             try await tick()

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "bcastFolklore")
+@TLAName("bcastFolklore") @TLAModel
 package struct FolkloreBroadcastModel {
     package typealias Message = Pair<Int, String>
 

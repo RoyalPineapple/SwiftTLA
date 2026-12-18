@@ -24,12 +24,12 @@ import Testing
         for (action, state) in expected {
             let successors = try entry.successors(for: action)
             var trial = entry
-            try trial.send(action)
+            try trial.step(action)
             #expect(trial.state == state)
             #expect(successors.map(\.snapshot) == [trial.snapshot])
         }
         var trial = entry
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try trial.send(.disabled(delta: Int.max - 1)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try trial.step(.disabled(delta: Int.max - 1)) }
         #expect(trial.snapshot == before && entry.snapshot == before)
     }
 
@@ -206,7 +206,7 @@ import Testing
         let entry = try DirectCopyWrites.Machine.makeMachine()
         let visited = try entry.successors(for: .copy).map(\.snapshot)
         var trial = entry
-        try trial.send(.copy)
+        try trial.step(.copy)
         #expect(trial.state == .init(first: 1, second: 1, x: 1, y: 1))
         #expect(visited == [trial.snapshot])
     }

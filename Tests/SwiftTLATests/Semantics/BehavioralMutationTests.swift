@@ -19,7 +19,7 @@ struct BehavioralMutationTests {
     func nativeHourClockWrapMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: clockSource(mutated: mutated), packageInternal: true, body: #"""
             var machine = try HourClockModel.Machine.makeMachine(.init(hr: 12))
-            try machine.send(.tick)
+            try machine.step(.tick)
             let inRange = try machine.violatedInvariants(checking: [.HCini], atLevel: 1).isEmpty
             print("\(machine.state.hr),\(inRange)")
             """#)
@@ -121,7 +121,7 @@ struct BehavioralMutationTests {
     func nativeWrongContinuationMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: continuationSource(mutated: mutated), body: #"""
             var machine = try ContinuationSeed.Machine.makeMachine()
-            try machine.send(.launch)
+            try machine.step(.launch)
             let key = TLAStateProjection.Token(validating: "pc")!
             guard case .string(let position)? = try machine.formalProjection(of: machine.snapshot).value(for: key) else {
                 preconditionFailure("Missing process position")

@@ -64,7 +64,7 @@ private enum FeatureShape: String {
             @inline(never)
             mutating func advance() throws -> Bool {
                 do {
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     return true
                 } catch GeneratedMachineError.noMatchingSuccessor {
                     return false

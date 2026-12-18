@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
-@TLAModel(named: "Prisoners")
+@TLAName("Prisoners") @TLAModel
 package struct PrisonersModel {
     package enum PrisonerID: CaseIterable {
         case p1, p2, p3, p4

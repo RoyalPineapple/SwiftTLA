@@ -77,7 +77,7 @@ Then discover that it really is.
 - SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. See [formal syntax ownership](Documentation/Design.md#formal-syntax-ownership).
 - Every runtime decision and every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, and the product runs the Swift generated from it. The hand-written runtime only carries out the model's answers (for a model with members, `SystemScheduling` decides and `SystemMachine` executes). Compiler passes are not required to be models.
 - One question gets one model. Before you write a new engine model, check whether an existing one answers the question. If one does, call it or extend it. If you add a model, say why no existing one fits.
-- A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
+- A generated machine holds one body for each step. The run loop, `step`, `send` and the checker all call that body. The checker does not have a copy of its own.
 - Speed comes from making the one path faster, never from a second path.
 
 ## Kept On Purpose
@@ -111,7 +111,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 ## Concurrency
 
 - All public SwiftTLA values and generated APIs must have compiler-checked `Sendable` conformance.
-- One exception: the effect session (`TransitionEffectSession`) is not `Sendable`, and neither is the closure it holds to receive an enum of effects. Both stay on the actor that connected the session.
+- One exception: the machine session (`MachineSession`, from `connect`) is not `Sendable`, and neither is the handler it holds to receive outputs. Both stay on the actor that connected the session.
 - Do not use `@unchecked Sendable` in repository-owned source or tests.
 - SwiftTLA model state is value data only. Do not add arbitrary instance storage to a model declaration.
 
@@ -128,6 +128,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Model Authoring
 
+- The [authoring guide](Documentation/AuthoringGuide.md) is the product definition in the owner's words, and the first thing an author reads. [Model authoring](Documentation/ModelAuthoring.md) is the reference behind it.
 - Apply the [language design rules](Documentation/ModelAuthoring.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process locals in their lexical scope: a value one step hands to a later step is a `let` in the process function or a step's return value.
 - Errors for authors are compile-time diagnostics in plain English, at the authored line.
 - Remove compatibility spellings instead of preserving them. When a new spelling lands, delete the old one with its reader support and convert its callers and tests in the same change.

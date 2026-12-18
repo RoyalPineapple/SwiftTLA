@@ -97,19 +97,6 @@ struct CheckingContextTests {
         #expect(machine.snapshot == (try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))).snapshot)
     }
 
-    @Test("a reached level-dependent transition is scoped even when no register was used")
-    func reportsContextLevelRead() throws {
-        let start = try TraversalDepthRead.Machine.makeMachine()
-        let report = try start.checkReport(properties: [.Advanced], checkDeadlock: false, maximumStates: 1)
-        let coverage = report.coverage
-        #expect(coverage.stopReason == .stateLimit)
-        let access = try #require(coverage.context.traversal?.checkingContextAccess)
-        #expect(access.readsLevel && !access.readsRegisters && !access.writesRegisters)
-        #expect(coverage.goals[.Advanced] == .reached(atConstraintBoundary: nil))
-        #expect(report.description.contains("read the checking level"))
-        #expect(report.description.contains("Observed traversal path"))
-    }
-
     @Test("Handwritten inout accesses stay conservatively scoped even with public generated-machine conformance")
     func threadsRunContext() throws {
         let initial = CheckingContextProbe(machine: try ConvergingFrontiers.Machine.makeMachine(.init(node: 1)))

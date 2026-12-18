@@ -3,11 +3,11 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One claim of each kind, each named by its Swift property.
-@TLAModel(named: "QualifiedPropertyClaims")
+@TLAModel
 struct QualifiedPropertyClaims {
     private(set) var value: Int = 0
 
-    @Process("loop", label: "Loop")
+    @TLAName("loop") @Process
     private static func run() async throws {
         try await stay()
     }

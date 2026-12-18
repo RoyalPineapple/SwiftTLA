@@ -3,18 +3,18 @@ import SwiftTLAMacros
 
 /// Each configured member publishes once. `value` holds each member's own local: it starts at the member plus 10, so
 /// `Family` holds until that member publishes.
-@TLAModel(named: "ConfiguredLocalFamily")
+@TLAName("ConfiguredLocalFamily") @TLAModel
 struct ConfiguredLocalFamilyModel: Sendable {
     let members: Set<Int>
 
-    @Control private(set) var value: [Int: Int]
+    private(set) var value: [Int: Int]
 
     init(members: Set<Int>) {
         self.members = members
         value = Dictionary(uniqueKeysWithValues: members.map { member in (member, member + 10) })
     }
 
-    @Process("publish", label: "Publish")
+    @TLAName("publish") @Process
     private static func run(@In(\Self.members) member: Int) async throws {
         try await publish(member)
     }

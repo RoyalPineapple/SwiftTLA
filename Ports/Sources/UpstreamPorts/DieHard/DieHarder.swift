@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DieHarder")
+@TLAName("DieHarder") @TLAModel
 package struct DieHarderModel {
     @TLAName("Jug") package let jugs: Set<String>
     @TLAName("Capacity")

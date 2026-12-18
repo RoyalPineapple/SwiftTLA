@@ -130,7 +130,6 @@ extension TLASpec {
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
             unavailable.formUnion(compiled.generatedRefinements.map(\.instanceName))
             for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
-            unavailable.formUnion(compiled.semantics.behavior.validationPostconditions.map(\.name))
         }
         var instanceReservations = unavailable.union(tlaPredefinedIdentifierNames)
             .union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
@@ -311,7 +310,6 @@ extension TLASpec {
         if semantics.behavior.constraint != nil { operatorReservations.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { operatorReservations.insert("ActionConstraint") }
         for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
-        operatorReservations.formUnion(semantics.behavior.validationPostconditions.map(\.name))
         operatorReservations.formUnion(knownModelValues)
         // A requested parameter name owns the TLA symbol. The model value keeps
         // its name in data and gets a separate declaration for use in expressions.
@@ -331,7 +329,6 @@ extension TLASpec {
             .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
         for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
-        occupied.formUnion(semantics.behavior.validationPostconditions.map(\.name))
         if semantics.behavior.constraint != nil { occupied.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied
@@ -804,7 +801,7 @@ extension TLASpec {
             return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
                 displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin, isControl: variable.isControl)
+                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
         }
         return folded
     }

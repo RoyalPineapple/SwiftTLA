@@ -81,16 +81,7 @@ extension FormalNameExpansion {
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         // `@Action` and `@Invariant` mark a struct model's methods and properties; the compiler reads them from syntax.
         switch SourceDeclarationTypes.attributeName(node) {
-        case "Control":
-            guard let variable = declaration.as(VariableDeclSyntax.self),
-                  variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
-                  variable.bindings.first?.accessorBlock == nil,
-                  !variable.modifiers.contains(where: { $0.name.text == "static" }),
-                  isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Control on a stored var of a @TLAModel struct.", source: node)
-            }
-            return []
-        case "Refinement", "TLAInstance":
+        case "Refinement":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let attribute = node.attributeName.trimmedDescription
                 throw SourceParseDiagnostic(message: "Put @\(attribute) on a computed property of a @TLAModel struct.",
@@ -174,6 +165,8 @@ extension FormalNameExpansion {
             return []
         default: break
         }
+        // `@TLAName("Name")` on a `@TLAModel` struct names its TLA+ module. The model reader checks the name.
+        if SourceDeclarationTypes.attributeName(node) == "TLAName", isModelStruct(Syntax(declaration)) { return [] }
         // `@TLATag` names the tag field of an enum whose cases carry payloads; the compiler reads it from syntax.
         if SourceDeclarationTypes.attributeName(node) == "TLATag" {
             guard let variant = declaration.as(EnumDeclSyntax.self),

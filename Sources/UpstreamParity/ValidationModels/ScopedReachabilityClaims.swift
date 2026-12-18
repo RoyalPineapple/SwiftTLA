@@ -5,14 +5,14 @@ import SwiftTLAMacros
 package struct ScopedReachabilityClaims {
     package let members: Set<Int>
     private(set) package var owner = 0
-    @Control private(set) var visited: [Int: Bool]
+    private(set) var visited: [Int: Bool]
 
     init(members: Set<Int>) {
         self.members = members
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Process("Ownership")
+    @TLAName("Ownership") @Process
     private static func ownership(@In(\Self.members) member: Int) async throws {
         while true { try await visit(member) }
     }

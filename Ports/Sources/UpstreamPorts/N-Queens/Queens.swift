@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The upstream direct-TLA Queens model with its published FourQueens scenario.
 @Fair
-@TLAModel(named: "Queens")
+@TLAName("Queens") @TLAModel
 package struct QueensModel {
     @TLAName("N") package let boardSize: Int
     @TLAName("todo") private(set) package var pending: Set<[Int]> = Set<[Int]>([[]])

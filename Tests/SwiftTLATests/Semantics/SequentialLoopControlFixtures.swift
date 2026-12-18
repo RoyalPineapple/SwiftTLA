@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct GuardedEndlessLoop {
     private(set) var value = 0
 
-    @Process("loop", label: "Loop")
+    @TLAName("loop") @Process
     private static func run() async throws {
         while true { try await advance() }
     }
@@ -20,7 +20,7 @@ struct GuardedEndlessLoop {
 struct FinishingLoop {
     private(set) var value = 0
 
-    @Process("loop", label: "Loop")
+    @TLAName("loop") @Process
     private static func run() async throws {
         while try await advance() {}
     }

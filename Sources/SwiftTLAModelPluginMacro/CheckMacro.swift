@@ -9,6 +9,8 @@ import SwiftSyntaxMacros
 /// the model's type is known, and hands everything else to library functions in `SwiftTLATesting`: the first child runs
 /// the check, and only when it dies by a signal does the second child repeat the search, naming each step before it
 /// runs. The child cannot see the test's local values, so every argument is copied into the child's code as written.
+/// A claim named by `claims:` is copied as its name: the macro sees `\.noDoubleSale` as syntax and writes
+/// `"noDoubleSale"`.
 ///
 /// Like `@TLAModelPlugin`, this expansion only writes syntax, so it shares this plugin instead of starting another.
 public struct CheckMacro: ExpressionMacro {
@@ -22,17 +24,30 @@ public struct CheckMacro: ExpressionMacro {
         }
         let model = base.trimmedDescription
         var configuration = ""
-        var limit = ""
+        var claims: [String] = []
+        var stopping = ".isFinding"
+        // The default of the macro declarations: the report names the limit the check ran with.
+        var limit = "1_000_000"
+        var label: String?
         for argument in node.arguments.dropFirst() {
-            switch argument.label?.text {
+            // The arguments after `claims:` without a label are more claims.
+            label = argument.label?.text ?? label
+            switch label {
             case "configuration": configuration = "configuration: " + argument.expression.trimmedDescription
-            case "maximumStates": limit = ", maximumStates: " + argument.expression.trimmedDescription
-            default: throw CheckMacroError("`#check` takes the model, then `configuration:` and `maximumStates:`.")
+            case "claims": claims.append(try claimName(argument.expression, model: model))
+            case "stopping": stopping = argument.expression.trimmedDescription
+            case "maximumStates": limit = argument.expression.trimmedDescription
+            default:
+                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `stopping:` and "
+                    + "`maximumStates:`.")
             }
         }
         let name = StringLiteralExprSyntax(content: model).description
-        let site = "named: \(name), " + location(of: node, in: context)
-        let child = "named: \(name)\(limit), { try \(model).Machine.initialMachines(\(configuration)) }"
+        let names = "[" + claims.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
+        let unsupportedSite = "named: \(name), " + location(of: node, in: context)
+        let site = "named: \(name), stopping: \(stopping), maximumStates: \(limit), " + location(of: node, in: context)
+        let child = "named: \(name), claims: \(names), stopping: \(stopping), maximumStates: \(limit), "
+            + "{ try \(model).Machine.initialMachines(\(configuration)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
@@ -49,11 +64,30 @@ public struct CheckMacro: ExpressionMacro {
                     }
                 })
                 #else
-                return try SwiftTLATesting._recordUnsupportedModelCheck(\(site))
+                return try SwiftTLATesting._recordUnsupportedModelCheck(\(unsupportedSite))
                 #endif
             }())
             """
         return "\(raw: source)"
+    }
+
+    /// The Swift name of the claim `expression` names: `\.noDoubleSale` is `noDoubleSale`, `\.phone.paired` is
+    /// `phone.paired` (a claim of the member `phone`), and `TicketOffice.respondsToEveryone` is `respondsToEveryone`
+    /// (a `@Temporal func`, which a key path cannot name). Swift has already checked that the model has the member; the
+    /// child process reports a member that is not a claim.
+    private static func claimName(_ expression: ExprSyntax, model: String) throws -> String {
+        if let keyPath = expression.as(KeyPathExprSyntax.self) {
+            let names = keyPath.components.compactMap { $0.component.as(KeyPathPropertyComponentSyntax.self)?.declName }
+            guard !names.isEmpty, names.count == keyPath.components.count,
+                  names.allSatisfy({ $0.argumentNames == nil }) else {
+                throw CheckMacroError("Name a claim by a key path to its property, as in `\\.noDoubleSale`.")
+            }
+            return names.map(\.baseName.text).joined(separator: ".")
+        }
+        if let method = expression.as(MemberAccessExprSyntax.self), method.base != nil {
+            return method.declName.baseName.text
+        }
+        throw CheckMacroError("Name a claim as `\\.property`, or a `@Temporal func` as `\(model).method`.")
     }
 
     /// The `#check` itself, so that an issue points at the line the author wrote and not into this expansion.

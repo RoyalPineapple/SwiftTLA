@@ -8,8 +8,8 @@ struct ActionConstraintCheckingTests {
     func filtersExplorationWithoutChangingExecution() throws {
         var application = try ActionConstrainedCounter.Machine.makeMachine()
         #expect(application.state.count == 0)
-        try application.send(.advance)
-        try application.send(.advance)
+        try application.step(.advance)
+        try application.step(.advance)
         #expect(application.state.count == 2)
 
         let initial = try ActionConstrainedCounter.Machine.makeMachine()
@@ -98,48 +98,28 @@ struct ActionConstraintCheckingTests {
 
             var application = try Machine.makeMachine(configuration: config)
             #expect(try application.isEnabled(.advance))
-            try application.send(.advance)
+            try application.step(.advance)
             #expect(application.snapshot == witness.trace.last?.state)
-        }
-    }
-
-    @Test("A later evaluation failure does not hide an earlier permitted transition")
-    func retainsSuccessBeforeFailure() throws {
-        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
-        var events: [MachineValidationEvent<ActionConstrainedMixedOutcomeModel.Machine>] = []
-        let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 2,
-            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: true) {
-            events.append($0)
-        }
-        #expect(result.completion == .evaluationFailure(.divisionByZero))
-        #expect(result.states == 2 && result.edges == 1)
-        #expect(events.count == 4)
-        guard events.count == 4 else { return }
-        if case .edge(source: 0, action: .pick, target: 1) = events[2] {} else {
-            Issue.record("The successful branch must be retained before its later failure")
-        }
-        if case .evaluationFailure(source: 0, action: .pick, reason: .divisionByZero) = events[3] {} else {
-            Issue.record("The later branch must still report its evaluation failure")
         }
     }
 
     // The one search admits each successor as it is generated, as TLC does. An earlier successor that
     // exceeds the state limit therefore ends the search before a later branch of the same step is evaluated.
-    @Test("An earlier successor over the state limit ends the search before a later branch's evaluation failure")
-    func stateLimitOnAnEarlierSuccessorPrecedesALaterBranchFailure() throws {
+    @Test("An earlier successor over the state limit ends the search before a later branch traps")
+    func stateLimitOnAnEarlierSuccessorPrecedesALaterBranchTrap() throws {
         let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }
     }
 
-    @Test("With room for the earlier successor, the later branch's evaluation failure is reported")
-    func laterBranchFailureIsReportedWithinTheStateLimit() throws {
-        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
-        let failure = MachineActionEvaluationFailure<ActionConstrainedMixedOutcomeModel.Action>(
-            action: .pick, reason: .divisionByZero)
-        #expect(throws: failure) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 100)
+    #if os(macOS) || os(Linux)
+    @Test("With room for the earlier successor, the later branch's division by zero stops the process")
+    func laterBranchTrapStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? ReachabilityGraph(initialMachines: [ActionConstrainedMixedOutcomeModel.Machine.makeMachine()], maximumStates: 100)
         }
     }
+    #endif
 }

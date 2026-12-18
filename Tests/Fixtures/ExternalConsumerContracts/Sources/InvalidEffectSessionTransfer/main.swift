@@ -16,14 +16,14 @@ struct Lamp {
     }
 }
 
-typealias LampSession = TransitionEffectSession<Lamp.Machine, Lamp.Action, LampCommandRequests>
+typealias LampSession = MachineSession<Lamp.Machine>
 
 actor LampOwner {
     var session: LampSession?
 
     // Valid: the session is made on this actor and stays here.
     func connect() throws {
-        session = try Lamp.Machine.makeMachine().connect { _ in { _ in } }
+        session = try Lamp.Machine.makeMachine().connect { _, _ in }
     }
 }
 
@@ -34,7 +34,7 @@ func takeSession(from owner: LampOwner) async -> LampSession? {
 
 // Invalid: code with no actor cannot connect a session.
 func connectWithNoActor() throws -> LampSession {
-    try Lamp.Machine.makeMachine().connect { _ in { _ in } }
+    try Lamp.Machine.makeMachine().connect { _, _ in }
 }
 
 // Invalid: a session is not Sendable.

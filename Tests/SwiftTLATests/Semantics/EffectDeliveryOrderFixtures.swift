@@ -70,12 +70,11 @@ struct DeliveryState: Equatable, Sendable {
 
 enum DeliveryStep: String, Sendable { case begin, reply, split }
 
-enum DeliveryFixtureError: Error { case unknownStep, released, noSendClosure }
+enum DeliveryFixtureError: Error { case unknownStep, released }
 
 @MainActor
 final class DeliveryLog {
     var records: [DeliveryRecord] = []
-    var stepsOnMainThread: [Bool] = []
     var readStage: @MainActor () -> Int = { -1 }
     var onDelivery: @MainActor (DeliveryCommand) -> Void = { _ in }
 
@@ -99,55 +98,36 @@ struct EffectDeliverySession {
     let log: DeliveryLog
     /// The session's own `send(_:)`.
     let send: @MainActor (DeliveryStep) throws -> Void
-    /// The closure the receiver was given to send an action back.
-    let respond: @Sendable (DeliveryStep) async throws -> Void
     let state: @MainActor () throws -> DeliveryState
     /// Drops the only strong reference to the session.
     let release: @MainActor () -> Void
     /// Closes the session and keeps it.
     let close: @MainActor () -> Void
 
-    init<Machine: Sendable, Action: Sendable & RawRepresentable, Effects: TransitionEffects>(
-        log: DeliveryLog,
-        session: TransitionEffectSession<Machine, Action, Effects>,
-        respond: (@Sendable (Action) async throws -> Void)?,
-        state: @escaping @MainActor (Machine) -> DeliveryState
-    ) throws where Action.RawValue == String {
-        guard let respond else { throw DeliveryFixtureError.noSendClosure }
+    /// Connects a new `EnumEffectDelivery` machine. Its handler records each request in the log.
+    static func connect() throws -> EffectDeliverySession {
+        let log = DeliveryLog()
+        let session = try EnumEffectDelivery.Machine.makeMachine().connect { command, _ in log.record(command) }
+        return EffectDeliverySession(log: log, session: session)
+    }
+
+    private init(log: DeliveryLog, session: MachineSession<EnumEffectDelivery.Machine>) {
         let holder = SessionHolder(session)
         self.log = log
         send = { step in
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            guard let action = Action(rawValue: step.rawValue) else { throw DeliveryFixtureError.unknownStep }
+            guard let action = EnumEffectDelivery.Action(rawValue: step.rawValue) else {
+                throw DeliveryFixtureError.unknownStep
+            }
             try session.send(action)
         }
-        self.respond = { step in
-            guard let action = Action(rawValue: step.rawValue) else { throw DeliveryFixtureError.unknownStep }
-            try await respond(action)
-        }
-        self.state = {
+        state = {
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            return state(session.machine)
+            return DeliveryState(stage: session.machine.state.stage)
         }
         release = { holder.session = nil }
         close = { holder.session?.close() }
-        log.readStage = {
-            guard let session = holder.session else { return -1 }
-            return state(session.machine).stage
-        }
-    }
-
-    /// Connects a new `EnumEffectDelivery` machine. Its handler records each request in the log.
-    static func connect() throws -> EffectDeliverySession {
-        let log = DeliveryLog()
-        var respond: (@Sendable (EnumEffectDelivery.Action) async throws -> Void)?
-        let session = try EnumEffectDelivery.Machine.makeMachine().connect { send in
-            respond = send
-            return { command in log.record(command) }
-        }
-        return try EffectDeliverySession(log: log, session: session, respond: respond) {
-            DeliveryState(stage: $0.state.stage)
-        }
+        log.readStage = { holder.session?.machine.state.stage ?? -1 }
     }
 }
 

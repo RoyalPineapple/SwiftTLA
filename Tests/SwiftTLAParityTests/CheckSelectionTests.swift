@@ -85,15 +85,19 @@ struct CheckSelectionTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
-        // The temporal claim keeps its generated evaluation, which reports the division by zero as an error.
-        let machines = try scenario.initialMachines()
-        #expect(throws: (any Error).self) {
-            try ReachabilityGraph(initialMachines: machines, maximumStates: 1,
-                checking: ModelChecks(properties: [.UndefinedTemporal], checkDeadlock: false))
-        }
     }
 
     #if os(macOS) || os(Linux)
+    // A selected temporal claim runs the author's property too, whose division by zero stops the process.
+    @Test("a selected temporal claim that divides by zero stops the process")
+    func selectedUndefinedTemporal() async {
+        await #expect(processExitsWith: .failure) {
+            _ = try? ReachabilityGraph(initialMachines: UnselectedPredicateModel.Machine.initialMachines(), maximumStates: 1,
+                checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    properties: [.UndefinedTemporal], checkDeadlock: false))
+        }
+    }
+
     // A selected invariant or goal runs the author's property, whose division by zero stops the process.
     @Test("a selected invariant that divides by zero stops the process")
     func selectedUndefinedInvariant() async {

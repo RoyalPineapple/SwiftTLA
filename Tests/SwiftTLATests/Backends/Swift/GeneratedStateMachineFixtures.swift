@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 /// Formal action names that are not Swift identifiers, one that collides with another once sanitized, and one named
 /// like the compiler's terminal action. The formal export renames each to a distinct TLA+ name.
-@TLAModel(named: "SanitizedActionModel")
+@TLAModel
 struct SanitizedActionModel {
     private(set) var value: Int = 0
 
@@ -26,7 +26,7 @@ struct SanitizedActionModel {
 }
 
 /// The generated machine declares members of its own; an action named `toInvocation` must not collide with them.
-@TLAModel(named: "InvocationNamedActionModel")
+@TLAModel
 struct InvocationNamedActionModel {
     private(set) var value: Int = 0
 
@@ -36,7 +36,7 @@ struct InvocationNamedActionModel {
 }
 
 /// Two fair processes share one counter and each increments it while it is below 2.
-@TLAModel(named: "GeneratedAlgorithmCounter")
+@TLAModel
 struct GeneratedAlgorithmCounter {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
@@ -48,7 +48,7 @@ struct GeneratedAlgorithmCounter {
 
     private(set) var count: Int = 0
 
-    @Fair @Process("generatedAlgorithmCounter", label: "GeneratedAlgorithmCounter")
+    @Fair @TLAName("generatedAlgorithmCounter") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         while try await increment(process) {}
     }
@@ -67,7 +67,7 @@ struct GeneratedAlgorithmCounter {
 }
 
 /// `advance` counts up to 2 and then wraps to 0; each start in 0...2 is an initial state.
-@TLAModel(named: "SeededCounterMachine")
+@TLAModel
 struct SeededCounterMachine {
     private(set) var value: Int = #anyOf(0...2)
 
@@ -83,11 +83,11 @@ struct SeededCounterMachine {
 }
 
 /// The process population is the single identifier 1.
-@TLAModel(named: "GeneratedRestrictedProcessDomain")
+@TLAModel
 struct GeneratedRestrictedProcessDomain {
     private(set) var count: Int = 0
 
-    @Process("generatedRestrictedProcessDomain", label: "GeneratedRestrictedProcessDomain")
+    @TLAName("generatedRestrictedProcessDomain") @Process
     private static func run(@In(Set<Int>([1])) process: Int) async throws {
         try await increment(process)
     }
@@ -97,11 +97,11 @@ struct GeneratedRestrictedProcessDomain {
     }
 }
 
-@TLAModel(named: "GeneratedSequentialCounter")
+@TLAModel
 struct GeneratedSequentialCounter {
     private(set) var count: Int = 0
 
-    @Process("generatedSequentialCounter", label: "GeneratedSequentialCounter")
+    @TLAName("generatedSequentialCounter") @Process
     private static func run() async throws {
         try await increment()
         try await finish()
@@ -118,12 +118,12 @@ struct GeneratedSequentialCounter {
     }
 }
 
-@TLAModel(named: "GeneratedSavedValueSwap")
+@TLAModel
 struct GeneratedSavedValueSwap {
     private(set) var left: Int = 1
     private(set) var right: Int = 2
 
-    @Process("generatedSavedValueSwap", label: "GeneratedSavedValueSwap")
+    @TLAName("generatedSavedValueSwap") @Process
     private static func run() async throws {
         try await swap()
     }
@@ -136,11 +136,11 @@ struct GeneratedSavedValueSwap {
 }
 
 /// `choose` picks one of two pairs, so it has two successors.
-@TLAModel(named: "GeneratedPairPattern")
+@TLAModel
 struct GeneratedPairPattern {
     private(set) var selected: Int = 0
 
-    @Process("generatedPairPattern", label: "GeneratedPairPattern")
+    @TLAName("generatedPairPattern") @Process
     private static func run() async throws {
         try await choose()
     }
@@ -153,11 +153,11 @@ struct GeneratedPairPattern {
 }
 
 /// Both choices of `choose` write the same value, so the step has one successor.
-@TLAModel(named: "GeneratedDuplicateSuccessor")
+@TLAModel
 struct GeneratedDuplicateSuccessor {
     private(set) var selected: Int = 0
 
-    @Process("generatedDuplicateSuccessor", label: "GeneratedDuplicateSuccessor")
+    @TLAName("generatedDuplicateSuccessor") @Process
     private static func run() async throws {
         try await choose()
     }
@@ -169,7 +169,7 @@ struct GeneratedDuplicateSuccessor {
     }
 }
 
-@TLAModel(named: "GeneratedRangeInitializedAlgorithm")
+@TLAModel
 struct GeneratedRangeInitializedAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case clock
@@ -180,7 +180,7 @@ struct GeneratedRangeInitializedAlgorithm {
 
     private(set) var hour: Int = #anyOf(1...3)
 
-    @Process("generatedRangeInitializedAlgorithm", label: "GeneratedRangeInitializedAlgorithm")
+    @TLAName("generatedRangeInitializedAlgorithm") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         try await advance(process)
     }
@@ -191,7 +191,7 @@ struct GeneratedRangeInitializedAlgorithm {
     }
 }
 
-@TLAModel(named: "GeneratedIntegerChoice")
+@TLAName("GeneratedIntegerChoice") @TLAModel
 struct GeneratedIntegerChoiceAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case only
@@ -202,7 +202,7 @@ struct GeneratedIntegerChoiceAlgorithm {
 
     private(set) var selected: Int = 0
 
-    @Process("generatedIntegerChoice", label: "GeneratedIntegerChoice")
+    @TLAName("generatedIntegerChoice") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         try await choose(process)
     }
@@ -214,7 +214,7 @@ struct GeneratedIntegerChoiceAlgorithm {
 }
 
 /// Each process has its own `count` and one turn that changes nothing.
-@TLAModel(named: "GeneratedProcessLocalInvariant")
+@TLAModel
 struct GeneratedProcessLocalInvariant {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
@@ -225,9 +225,9 @@ struct GeneratedProcessLocalInvariant {
     }
 
     // Each process's own count, a PlusCal process variable.
-    @Control private(set) var count: [Node: Int] = [Node.left: 0, Node.right: 0]
+    private(set) var count: [Node: Int] = [Node.left: 0, Node.right: 0]
 
-    @Process("generatedProcessLocalInvariant", label: "GeneratedProcessLocalInvariant")
+    @TLAName("generatedProcessLocalInvariant") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         try await receive(process)
     }
@@ -246,7 +246,7 @@ struct GeneratedProcessLocalInvariant {
 }
 
 /// `mirrors` starts from the chosen `seed`: the left node is active exactly when the seed is true.
-@TLAModel(named: "GeneratedDependentInitialAlgorithm")
+@TLAModel
 struct GeneratedDependentInitialAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case left
@@ -272,7 +272,7 @@ struct GeneratedDependentInitialAlgorithm {
         mirrors = [Node.left: seed ? Phase.active : Phase.inactive, Node.right: Phase.inactive]
     }
 
-    @Process("generatedDependentInitialAlgorithm", label: "GeneratedDependentInitialAlgorithm")
+    @TLAName("generatedDependentInitialAlgorithm") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         try await stop(process)
     }
@@ -285,11 +285,11 @@ struct GeneratedDependentInitialAlgorithm {
 
 /// The state variable `pc` takes the name the process's control variable would have, so the control variable is
 /// renamed `pc_1`.
-@TLAModel(named: "GeneratedAlgorithmMachine")
+@TLAModel
 struct GeneratedAlgorithmMachine {
     private(set) var pc: Int = 1
 
-    @Process("generatedAlgorithmMachine", label: "GeneratedAlgorithmMachine")
+    @TLAName("generatedAlgorithmMachine") @Process
     private static func run() async throws {
         try await tick()
     }
@@ -305,7 +305,7 @@ struct GeneratedAlgorithmMachine {
     @Invariant var valid: Bool { pc >= 1 && pc <= 12 }
 }
 
-@TLAModel(named: "SingleParameterActionMachine")
+@TLAModel
 struct SingleParameterActionMachine {
     private(set) var value: Int = 0
 
@@ -314,7 +314,7 @@ struct SingleParameterActionMachine {
     }
 }
 
-@TLAModel(named: "ThreeParameterActionMachine")
+@TLAModel
 struct ThreeParameterActionMachine {
     private(set) var value: Int = 0
 
@@ -325,7 +325,7 @@ struct ThreeParameterActionMachine {
     }
 }
 
-@TLAModel(named: "EndToEndThreeParameterActionMachine")
+@TLAModel
 struct EndToEndThreeParameterActionMachine {
     private(set) var value: Int = 0
 
@@ -336,7 +336,7 @@ struct EndToEndThreeParameterActionMachine {
     }
 }
 
-@TLAModel(named: "NestedComposedCounter")
+@TLAModel
 struct NestedComposedCounter: Sendable {
     private(set) var count: Int = 0
 

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ReadersWriters")
+@TLAName("ReadersWriters") @TLAModel
 package struct ReadersWritersModel {
     package enum RequestKind: String, CaseIterable {
         case read, write

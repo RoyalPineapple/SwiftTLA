@@ -22,10 +22,10 @@ extension SystemMachine {
         return first
     }
 
-    /// Takes the step `action`. It must have exactly one outcome.
-    public mutating func send(_ action: Action) throws {
-        var context = CheckingContext(registers: CheckingRegisters())
-        _ = try take(steps(checking: &context).filter { $0.action == action })
+    /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
+    /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+    public mutating func step(_ action: Action) throws {
+        self = try MachineRun<Self>.only(_liveInputOutcomes(action)).machine
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
@@ -70,7 +70,7 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
-    /// Each passed-through action, at each of the member's arguments, then each delivery and discard, then the actions
+    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
     /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
         var result: [Action] = []
@@ -79,7 +79,6 @@ extension SystemMachine {
         }
         for wire in Spec.wires {
             result.append(wire.delivery)
-            if let discard = wire.discard { result.append(discard) }
         }
         for (index, member) in Spec.members.enumerated() {
             result += try member.candidates(snapshot.members[index])
@@ -92,10 +91,7 @@ extension SystemMachine {
         for wire in Spec.wires {
             let sender = members[wire.sender].role
             if action == wire.delivery {
-                return FormalActionCall(name: PairedMachines.deliveryStepName(from: sender, effect: wire.effect))
-            }
-            if action == wire.discard {
-                return FormalActionCall(name: PairedMachines.discardStepName(from: sender, effect: wire.effect))
+                return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect))
             }
         }
         for passthrough in Spec.passthroughs {
@@ -118,7 +114,6 @@ extension SystemMachine {
         }
         properties += Spec.members.flatMap(\.invariantProperties)
         if let overfill = Spec.queueOverfill { properties.append(overfill) }
-        if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
         return properties
     }
 
@@ -136,8 +131,7 @@ extension SystemMachine {
         var names: [Property: String] = [:]
         for claim in Spec.claims { names[claim.property] = claim.name }
         for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
-        if let overfill = Spec.queueOverfill { names[overfill] = PairedMachines.overfillCheckName }
-        if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = PairedMachines.unacceptedCheckName }
+        if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
         return names
     }
 
@@ -150,23 +144,22 @@ extension SystemMachine {
 
     public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
 
+    /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
+    public static var claimSwiftNames: [Property: String] {
+        var names: [Property: String] = [:]
+        for claim in Spec.claims { names[claim.property] = claim.name }
+        for member in Spec.members { names.merge(member.claimSwiftNames) { first, _ in first } }
+        return names
+    }
+
     /// The report's queue bound: the largest capacity of a wire, which bounds every queue. Nil without a wire.
-    public static var pairQueueCapacity: Int? { capacities.max() }
+    public static var wireQueueCapacity: Int? { capacities.max() }
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
     private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
         let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, queues: snapshot.queues, isIdle: idle))
-    }
-
-    /// Whether the receiver of a `.fail` wire refuses the message at the front of its queue, as the model decides.
-    private func holdsUnacceptedMessage() throws -> Bool {
-        try Spec.wires.indices.contains { index in
-            let wire = Spec.wires[index], queue = snapshot.queues[index]
-            let taken = try wire.receiverSteps(snapshot.members, front: queue.first)
-            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty, fails: wire.fails)
-        }
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -187,9 +180,6 @@ extension SystemMachine {
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
            !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: Self.capacities) {
             violated.append(overfill)
-        }
-        if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try holdsUnacceptedMessage() {
-            violated.append(unaccepted)
         }
         return violated
     }
@@ -212,27 +202,17 @@ extension SystemMachine {
         return matched
     }
 
-    /// A temporal claim of the system is read from the author's struct: its shape at this state, and its conditions at
-    /// each state the checker asks about.
+    /// A temporal claim of the system is read from the author's struct: its shape at this state, and the truth value of
+    /// each of its leaves at each state the checker asks about, as a single model's machine reads one.
     public func temporalProperties(checking: Set<Property>)
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
-        typealias Predicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
-        var result: [Property: TemporalCondition<Predicate>] = [:]
+        var result: [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             guard case .temporal(let formula) = claim.kind else { continue }
-            let shape = try formula(Self.model(at: snapshot))
-            let count = shape.predicates.count
-            let name = claim.name
-            var position = 0
-            result[claim.property] = shape.map { _ -> Predicate in
-                let index = position
-                position += 1
-                return { current, _ in
-                    let predicates = try formula(Self.model(at: current)).predicates
-                    guard predicates.count == count else { throw SystemMachineError.temporalShapeChanged(name) }
-                    return predicates[index]
-                }
+            let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
+                try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
             }
+            result[claim.property] = _authoredTemporalCondition(try read(snapshot, snapshot), read)
         }
         for (index, member) in Spec.members.enumerated() {
             try result.merge(member.temporal(snapshot.members[index], checking, index)) { first, _ in first }
@@ -240,14 +220,14 @@ extension SystemMachine {
         return result
     }
 
-    /// Each wire is weakly fair: a message its receiver can take is delivered, or dropped when the wire discards.
+    /// Each wire is weakly fair: a message its receiver can take is delivered.
     /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
         let members = Spec.members
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = Spec.wires.map { wire in
-            let delivery = wire.delivery, discard = wire.discard
-            let name = PairedMachines.deliveryStepName(from: members[wire.sender].role, effect: wire.effect)
-            return (name: name, isStrong: false, matches: { $0 == delivery || $0 == discard }, changes: nil)
+            let delivery = wire.delivery
+            let name = SystemFormalNames.deliveryStepName(from: members[wire.sender].role, effect: wire.effect)
+            return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
         for (index, member) in members.enumerated() {
             conditions += try member.fairness(snapshot.members[index], index)
@@ -291,6 +271,18 @@ extension SystemMachine {
 
     public func describeForReport(_ snapshot: SystemSnapshot) throws -> String {
         try Self.describe(snapshot, prefix: "").joined(separator: " · ")
+    }
+
+    /// Each box's fields under its role (`phone.state`), then the messages waiting on each wire, oldest first
+    /// (`phone.pairRequest waiting`), as an empty list when none waits.
+    public func describeFieldsForReport(_ snapshot: SystemSnapshot) throws -> [(name: String, value: String)] {
+        let members = Spec.members
+        var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
+        for (position, wire) in Spec.wires.enumerated() {
+            fields.append((name: members[wire.sender].role + "." + wire.effect + " waiting",
+                           value: "[" + snapshot.queues[position].map(\.signature).joined(separator: ", ") + "]"))
+        }
+        return fields
     }
 
     /// Each box's state and each waiting queue, under its path from the top model: `prefix` is the path of this

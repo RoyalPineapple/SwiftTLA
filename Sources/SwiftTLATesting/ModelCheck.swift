@@ -8,32 +8,47 @@ import Darwin
 import SwiftTLA
 import Testing
 
-/// Checks every state the model can reach and returns what the check found.
+/// Checks every state the model can reach and returns everything the check found.
 ///
 /// ```swift
 /// @Test func holds() async throws {
 ///     let report = try await #check(TicketOffice.self)
-///     #expect(report.distinctStates == 5)
+///     #expect(report.outcome == .held)
 /// }
+///
+/// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
+/// let report = try await #check(TicketOffice.self, stopping: .allowed)
 /// ```
 ///
-/// The checker runs the model's own compiled methods, so an overflow, a missing dictionary key or a failed `precondition`
-/// in an action stops the process that runs it. The check therefore runs in a child process, and such a stop is a
-/// finding: the test names the action, its arguments and the state it started from, with the trace to that state.
-/// A check that does not hold records an issue at the `#check`, so the test fails without an assertion. The report
-/// comes back whenever the search finished or stopped at its limit, also after a violation. When the model trapped,
-/// or no child could run, there is no report and `#check` throws `CheckReportUnavailable` after recording the issue.
-/// Child processes exist only on macOS and Linux. On other platforms the test records an issue and checks nothing.
-/// The default `maximumStates` is the same as `checkStateLimit`, which the child uses when the argument is left out.
+/// The arguments come in this order, each optional: `claims:`, `stopping:`, `maximumStates:`.
+///
+/// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
+///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
+///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
+/// - `stopping:` says whether a reached state where no step is possible, and nothing has finished, is a finding
+///   (`.isFinding`, the default) or allowed (`.allowed`). A process that reached its end is finished.
+/// - `maximumStates:` is the state limit, one million when left out. The report names it.
+///
+/// The checker runs the model's own compiled methods, so an overflow, a missing dictionary key or a failed
+/// `precondition` stops the process that runs it. The check therefore runs in a child process, and such a stop is a
+/// finding: the report's outcome is `.crashed`, with what was running, Swift's message, the line it named and the
+/// trace to the state the crashing code started from. A check that does not hold records one issue at the `#check`,
+/// with the report's text, so the test fails without an assertion; the report still comes back. When no check could
+/// run, `#check` records the issue and throws `CheckReportUnavailable`. Child processes exist only on macOS and Linux.
+/// On other platforms the test records an issue and checks nothing.
+///
+/// A model with members (`@Wiring`) is checked the same way: the checker explores its system of members.
 @discardableResult @freestanding(expression)
-public macro check<Model: ModelDefinition>(_ model: Model.Type, maximumStates: Int = 1_000_000) -> CheckReport =
-    #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+public macro check<Model: CheckableModel>(
+    _ model: Model.Type, claims: (Model) -> Any..., stopping: Stopping = .isFinding, maximumStates: Int = 1_000_000
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
-/// may use types and literals but not the test's local values.
+/// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
-    _ model: Model.Type, configuration: Model.Configuration, maximumStates: Int = 1_000_000
+    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., stopping: Stopping = .isFinding,
+    maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
@@ -43,39 +58,45 @@ public macro check<Model: ModelDefinition>(
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
 #if os(macOS) || os(Linux)
-/// Runs the check in a child process, records one issue for what it finds and returns the child's report.
-/// `#check` writes the call.
+/// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
+/// writes the call.
 ///
 /// `checking` and `tracing` are the two `#expect(processExitsWith:)` calls, which Swift Testing accepts only outside
-/// generic code. `tracing` runs only when the first child dies by a signal.
+/// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
 @_documentation(visibility: internal)
 public func _checkModel(
-    named model: String, fileID: String, filePath: String, line: Int, column: Int,
+    named model: String, stopping: Stopping, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
     checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
+    let location = SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column)
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
-    let report = ReportOutput.report(in: checked.standardOutputContent)
-    let finding: String
+    let report: CheckReport
     switch checked.exitStatus {
-    case .exitCode(CheckChildExit.held.rawValue):
-        if let report { return report }
-        finding = "The check of \(model) held, but the child wrote no report it could read.\n"
-            + ChildOutput(checked.standardErrorContent).text
-    case .exitCode(CheckChildExit.failed.rawValue):
-        finding = ChildOutput(checked.standardErrorContent).message
-    case .exitCode(let code):
-        finding = "The check of \(model) ended with exit code \(code).\n" + ChildOutput(checked.standardErrorContent).text
+    case .exitCode(CheckChildExit.reported.rawValue):
+        guard let written = ReportOutput.report(in: checked.standardOutputContent) else {
+            Issue.record(Comment(rawValue: "The check of \(model) ended, but the child wrote no report it could read.\n"
+                + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+            throw CheckReportUnavailable(model: model)
+        }
+        report = written
     case .signal(let signal):
-        let traced = await tracing()
-        finding = trapFinding(model: model, signal: signal, checked: checked, traced: traced)
+        report = await crashReport(model: model, stopping: stopping, maximumStates: maximumStates, signal: signal,
+                                   checked: checked, traced: tracing())
+    case .exitCode(CheckChildExit.failed.rawValue):
+        Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    case .exitCode(let code):
+        Issue.record(Comment(rawValue: "The check of \(model) ended with exit code \(code).\n"
+            + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
     @unknown default:
-        finding = "The check of \(model) ended with \(checked.exitStatus).\n" + ChildOutput(checked.standardErrorContent).text
+        Issue.record(Comment(rawValue: "The check of \(model) ended with \(checked.exitStatus).\n"
+            + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
     }
-    Issue.record(Comment(rawValue: finding),
-                 sourceLocation: SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column))
-    guard let report else { throw CheckReportUnavailable(model: model) }
+    if report.outcome != .held { Issue.record(Comment(rawValue: report.description), sourceLocation: location) }
     return report
 }
 
@@ -88,42 +109,22 @@ private func disableErrorBacktraces() {
     if getenv(name).map({ String(cString: $0) }) != "0" { _ = setenv(name, "0", 1) }
 }
 
-/// The issue for a child that died by a signal, built from the traced second run.
-private func trapFinding(model: String, signal: CInt, checked: ExitTest.Result, traced: ExitTest.Result?) -> String {
-    let stopped = "The process stopped with \(signalName(signal))."
-    guard let traced else {
-        return "\(model) trapped during its check. \(stopped) The traced rerun could not start."
-            + runtimeMessages(checked.standardErrorContent)
-    }
-    switch traced.exitStatus {
-    case .signal:
-        return TraceLog(ChildOutput(traced.standardErrorContent).text)
-            .finding(model: model, detail: runtimeMessages(traced.standardErrorContent)) + "\n" + stopped
-    case .exitCode(CheckChildExit.held.rawValue):
-        // The traced run visits the states in its own order and stops at the state limit like the check does,
-        // so it can miss a trap that depends on which states the check reached first.
-        return "\(model) trapped during its check, but the traced rerun finished without a trap. \(stopped)"
-            + runtimeMessages(checked.standardErrorContent)
-    default:
-        return "\(model) trapped during its check. \(stopped) The traced rerun ended with \(traced.exitStatus): "
-            + ChildOutput(traced.standardErrorContent).message + runtimeMessages(checked.standardErrorContent)
-    }
-}
-
-/// The lines the Swift runtime writes when it stops a program, such as `Fatal error: Unexpectedly found nil`.
-private func runtimeMessages(_ standardError: [UInt8]) -> String {
-    let markers = ["Fatal error", "Precondition failed", "Assertion failed", "Program crashed"]
-    let lines = String(decoding: standardError, as: UTF8.self).split(separator: "\n")
-        .filter { line in markers.contains { line.contains($0) } }
-        .prefix(3)
-    return lines.isEmpty ? "" : "\nThe runtime said:\n" + lines.map { "  " + $0 }.joined(separator: "\n")
+/// The report of a check whose first child crashed, built from the traced rerun: what was running and the trace to it.
+/// Swift's message comes from the rerun when it crashed too, else from the first child.
+private func crashReport(model: String, stopping: Stopping, maximumStates: Int, signal: CInt, checked: ExitTest.Result,
+                         traced: ExitTest.Result?) -> CheckReport {
+    let crashed: Bool = if case .signal = traced?.exitStatus { true } else { false }
+    let failureText = ChildOutput(crashed ? traced?.standardErrorContent ?? [] : checked.standardErrorContent).text
+    return TraceLog(traced.map { ChildOutput($0.standardErrorContent).text } ?? "")
+        .report(model: model, stopping: stopping, maximumStates: maximumStates, signal: signalName(signal),
+                failure: RuntimeFailure(failureText), crashed: crashed)
 }
 
 private func signalName(_ signal: CInt) -> String {
     let names: [CInt: String] = [
         SIGILL: "SIGILL", SIGTRAP: "SIGTRAP", SIGABRT: "SIGABRT", SIGBUS: "SIGBUS", SIGFPE: "SIGFPE", SIGSEGV: "SIGSEGV"
     ]
-    return "signal \(signal)" + (names[signal].map { " (\($0))" } ?? "")
+    return names[signal] ?? "signal \(signal)"
 }
 #endif
 

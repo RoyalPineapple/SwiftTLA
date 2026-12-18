@@ -6,7 +6,9 @@ SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#langua
 
 The checker explores the same generated machine your app runs, and that machine runs your own compiled methods. Check a model in a Swift Testing test with one line, `let report = try await #check(Model.self)`. When a rule breaks, the test shows the sequence of actions that led there.
 
-[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
+**Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
+
+[Authoring guide](Documentation/AuthoringGuide.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
 
 ## Two buyers, one seat
 
@@ -86,12 +88,12 @@ A lock that never opens satisfies this rule. [Checking progress](Documentation/S
 
 ## Run the generated Swift
 
-Step through an algorithm with `send` or run it to completion. Both run the same methods as the checker.
+Take one step at a time with `step`, or let `send` run the machine until it is idle. Both run the same methods as the checker.
 
 ```swift
 var merge = try SortedMerge.Machine.makeMachine(configuration: .init(left: [1, 3], right: [3]))
-try merge.send(.pick)
-try merge.send(.append)
+try merge.step(.pick)
+try merge.step(.append)
 print(merge.state.merged)  // [1]
 ```
 
@@ -113,4 +115,4 @@ SwiftTLA aims for one reaction: *I cannot believe this is ordinary Swift*, and t
 
 ## Documentation
 
-[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/ModelAuthoring.md) · [Checking machines together](Documentation/CheckingMachinesTogether.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)
+[Authoring guide](Documentation/AuthoringGuide.md) (read this first) · [Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language reference](Documentation/ModelAuthoring.md) · [Checking machines together](Documentation/CheckingMachinesTogether.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)

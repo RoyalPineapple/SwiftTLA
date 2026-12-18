@@ -21,23 +21,14 @@ private func path(_ name: String, in report: MachineExecutionReport) -> MachineE
 }
 
 struct SequentialRunToCompletionTests {
-    @Test("send and checking publish only the reached arm's collection write after evaluation succeeds",
-          arguments: [[3], [3, 5], [3, 5, 7]])
-    func publishesCapturedCollectionOnlyOnSuccess(input: [Int]) throws {
+    @Test("send and checking publish the reached arm's collection write", arguments: [[3, 5], [3, 5, 7]])
+    func publishesCapturedCollection(input: [Int]) throws {
         let start = try ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: input))
         var sent = start
-        if input.count == 1 {
-            let failure = NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 1)
-            #expect(throws: failure) { try start.successors(for: .advance) }
-            #expect(throws: failure) { try sent.send(.advance) }
-            #expect(sent.snapshot == start.snapshot)
-            return
-        }
-
         let successors = try start.successors(for: .advance)
         #expect(successors.count == 1)
         let checked = try #require(successors.first)
-        try sent.send(.advance)
+        try sent.step(.advance)
         #expect(checked.snapshot == sent.snapshot)
         #expect(sent.state.items == (input.count == 2 ? [3, 5] : [1, 4]))
         #expect(sent.state.observed == (input.count == 2 ? 3 : 5))
@@ -51,10 +42,10 @@ struct SequentialRunToCompletionTests {
 
         var stepped = start
         // One `add` for each element, one more `add` to leave the loop, then `record`.
-        for _ in 0...input.count { try stepped.send(.add) }
-        try stepped.send(.record)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.add) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.record) }
+        for _ in 0...input.count { try stepped.step(.add) }
+        try stepped.step(.record)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.add) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.record) }
 
         var run = start
         let steps = try run.runToCompletion(maximumSteps: input.count + 2)
@@ -75,7 +66,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtTwoArms() throws {
         var machine = try SequentialTwoArmStep.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -88,7 +79,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtTwoMembers() throws {
         var machine = try SequentialTwoMemberChoice.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -101,7 +92,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtBlockedStep() throws {
         var machine = try SequentialBlockedStep.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.deadlock(location: "wait")) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -122,8 +113,8 @@ struct SequentialRunToCompletionTests {
         #expect(limited.state.value == 4)
         #expect(limited.state.rounds == 2)
         var stepped = start
-        try stepped.send(.grow)
-        try stepped.send(.grow)
+        try stepped.step(.grow)
+        try stepped.step(.grow)
         #expect(limited.snapshot == stepped.snapshot)
 
         // The run continues from where the limit stopped it: one doubling, then the step that leaves the loop.
@@ -286,3 +277,17 @@ struct SequentialRunToCompletionTests {
         }
     }
 }
+
+// A read before the start of the input in the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension SequentialRunToCompletionTests {
+    @Test("a read before the start of a one-element input stops the process")
+    func capturedCollectionReadStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: [3]))
+            _ = try? machine?.step(.advance)
+        }
+    }
+}
+#endif

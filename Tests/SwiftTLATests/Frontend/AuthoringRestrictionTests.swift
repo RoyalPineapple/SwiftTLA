@@ -75,7 +75,6 @@ struct AuthoringRestrictionTests {
 
     @Test("A stored var is private or has a private setter", arguments: [
         ("var n = 0", "private(set) var n = 0"),
-        ("@Control var n = 0", "@Control private(set) var n = 0"),
         ("internal(set) var n = 0", "private(set) var n = 0"),
         ("public var n = 0", "private(set) public var n = 0"),
         ("var n: Int { get { 0 } set { } }", "private(set) var n: Int { get { 0 } set { } }")
@@ -150,7 +149,7 @@ struct AuthoringRestrictionTests {
         @TLAModel struct M {
             private(set) var n = 0
 
-            @Process("run") static func run() async throws {
+            @Process static func run() async throws {
                 try await start()
                 try await finish()
             }
@@ -170,7 +169,7 @@ struct AuthoringRestrictionTests {
         #expect(try rules(Self.process) == Array(repeating: "process-access", count: 5))
         #expect(try diagnostics(Self.process).first?.message.contains("process function `run`") == true)
         let result = try fixed(Self.process)
-        #expect(result.contains("@Process(\"run\") private static func run()"))
+        #expect(result.contains("@Process private static func run()"))
         #expect(result.contains("private mutating func enter()"))
         #expect(result.contains("private func finish()"))
         #expect(try rules(result).isEmpty)
@@ -183,7 +182,7 @@ struct AuthoringRestrictionTests {
 
             @Action mutating func submit(@In(1...2) job: Int) { inbox.append(job) }
 
-            @Fair @Process("Run") private static func run(@In(1...2) id: Int) async throws {
+            @Fair @TLAName("Run") @Process private static func run(@In(1...2) id: Int) async throws {
                 while true {
                     try await take(id)
                     try await settle(id)
@@ -226,7 +225,7 @@ struct AuthoringRestrictionTests {
 
                 @Action mutating func submit(@In(1...2) job: Int) { inbox.append(job); finish() }
 
-                @Process("Run") private static func run() async throws {
+                @TLAName("Run") @Process private static func run() async throws {
                     while true {
                         try await take()
                         if try await idle() { try await finish() }
@@ -286,7 +285,7 @@ struct AuthoringRestrictionTests {
                 private(set) var n = 0
                 @TLAName("A") @Action mutating func a() { n += 1 }
                 @TLAName("B") @Action mutating func b() { a(); self.a() }
-                @Process("run") private static func run() async throws { try await step() }
+                @Process private static func run() async throws { try await step() }
                 @Step private mutating func step() { a() }
             }
             """

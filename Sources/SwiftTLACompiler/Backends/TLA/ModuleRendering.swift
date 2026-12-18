@@ -78,9 +78,6 @@ extension IRProgram {
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
-        let postconditions = try behavior.validationPostconditions.map {
-            "\($0.name) == \(try renderer.state($0.expression))"
-        }
         let initialSelection = try plusCalInitialSelectionNames.map { names in
             guard let selected = declarations.selectedInitialPredicates else {
                 throw PlusCalTranslationSection.invalidInitialSelection()
@@ -95,7 +92,7 @@ extension IRProgram {
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
             prelude: prelude, define: define,
-            postTranslation: declarations.instances.map(\.text) + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
+            postTranslation: declarations.instances.map(\.text) + views + (typeInvariant.map { [$0.definition] } ?? []),
             parameterNames: layout.parameters.map { binderNames[$0.binder]! },
             requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile,
             initialSelection: initialSelection)
@@ -190,7 +187,6 @@ extension IRProgram {
             .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(behavior.fairnessProfiles.map(\.operatorName))
             .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
-            .union(behavior.validationPostconditions.map(\.name))
             .union(modules.values).union([moduleName, layout.specificationName])
     }
 
@@ -1455,10 +1451,7 @@ extension CompiledModuleMetadata {
         for view in behavior.validationViews {
             lines.append(try .definition("__SwiftTLAView\(view.index)", body: renderer.stateSource(view.expression)))
         }
-        for postcondition in behavior.validationPostconditions {
-            lines.append(try .definition(postcondition.name, body: renderer.stateSource(postcondition.expression)))
-        }
-        if !behavior.validationViews.isEmpty || !behavior.validationPostconditions.isEmpty {
+        if !behavior.validationViews.isEmpty {
             lines.append(.blank)
         }
         lines.append(contentsOf: renderedTemporalProperties)
@@ -1498,8 +1491,7 @@ extension CompiledModuleMetadata {
             properties: behavior.temporalProperties.map(\.name),
             refinements: refinementNames,
             symmetry: symmetrySets.map { "Symm\($0.variableName)" },
-            viewOperators: behavior.validationViews.map { "__SwiftTLAView\($0.index)" },
-            postconditionOperators: behavior.validationPostconditions.map(\.name)
+            viewOperators: behavior.validationViews.map { "__SwiftTLAView\($0.index)" }
         )
     }
 

@@ -22,7 +22,7 @@ enum AssignmentFamilyFixtures {
 
         \(nested("qualifiedNested", rhs: "self.x + (self.y + self.x)"))
 
-            @Process("assignmentTurn")
+            @TLAName("assignmentTurn") @Process
             mutating func run() async { await overflow() }
 
             @Step mutating func overflow() {

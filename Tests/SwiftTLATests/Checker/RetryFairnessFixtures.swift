@@ -8,7 +8,7 @@ struct RetryFairnessFamily {
     private(set) var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
-    @Fair @Process("RetryFamily")
+    @Fair @TLAName("RetryFamily") @Process
     private static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
@@ -44,7 +44,7 @@ struct IntermittentRetryFairness {
     private(set) var eligible = false
     private(set) var completed = false
 
-    @Process("IntermittentRetry")
+    @TLAName("IntermittentRetry") @Process
     private static func serve() async throws {
         try await retry()
     }

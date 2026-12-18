@@ -20,7 +20,7 @@ struct TripleHistoryTests {
     }
 }
 
-@TLAModel(named: "TripleHistory")
+@TLAName("TripleHistory") @TLAModel
 struct TripleHistoryModel {
     private(set) var history: Triple<Int, Int, String> = Triple(first: 0, second: 0, third: "init")
 

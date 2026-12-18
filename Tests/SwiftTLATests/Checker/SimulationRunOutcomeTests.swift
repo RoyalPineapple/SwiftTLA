@@ -26,7 +26,7 @@ struct SimulationRunOutcomeTests {
 
     @Test("A successor that breaks an invariant ends the walk and the run")
     func successorViolationEndsTheRun() throws {
-        let initial = try RevisitedStateCheckingLevelModel.Machine.makeMachine()
+        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
         let run = observeSimulation([initial], maximumDepth: 2, traceCount: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil) // UNCONFIRMED

@@ -11,7 +11,7 @@ struct CounterexampleReplayTests {
     func onlyMachinesWithDispatchCanReplayBySending() throws {
         var actionable = try Machine.makeMachine(.init(value: 0), configuration: .init(route: 0))
         let initialSnapshot = actionable.snapshot
-        try actionable.send(.enter)
+        try actionable.step(.enter)
         #expect(actionable.snapshot != initialSnapshot)
 
         let actionless: Any = try FiniteSetInitialStateModel.Machine.makeMachine(.init(value: 2))
@@ -129,7 +129,7 @@ struct CounterexampleReplayTests {
 
         var sent: [Constrained.Action] = []
         let replay = try witness.replay(from: start) { machine, action in
-            try machine.send(action)
+            try machine.step(action)
             sent.append(action)
         }
         #expect(replay.dispatch == .callerSupplied)
@@ -150,11 +150,11 @@ struct CounterexampleReplayTests {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
         let witness = try counterexample(from: start)
         var afterEnter = start
-        try afterEnter.send(.enter)
+        try afterEnter.step(.enter)
         var afterFirstAdvance = afterEnter
-        try afterFirstAdvance.send(.advance)
+        try afterFirstAdvance.step(.advance)
         var afterSecondAdvance = afterFirstAdvance
-        try afterSecondAdvance.send(.advance)
+        try afterSecondAdvance.step(.advance)
         var snapshots = [afterEnter, afterFirstAdvance, afterSecondAdvance].makeIterator()
 
         let replay = try witness.replay(from: start) { machine, _ in
@@ -171,7 +171,7 @@ struct CounterexampleReplayTests {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
         let witness = try counterexample(from: start)
         var entered = start
-        try entered.send(.enter)
+        try entered.step(.enter)
         #expect(entered.state == start.state)
         #expect(entered.snapshot != start.snapshot)
         do {
@@ -186,11 +186,11 @@ struct CounterexampleReplayTests {
             Issue.record("Expected the different starting configuration to be rejected")
         } catch CounterexampleReplayError.configurationMismatch(step: 0) {}
 
-        try otherConfiguration.send(.enter)
+        try otherConfiguration.step(.enter)
         #expect(otherConfiguration.snapshot == entered.snapshot)
         do {
             _ = try witness.replay(from: start, sending: { machine, action in
-                try machine.send(action)
+                try machine.step(action)
                 machine = otherConfiguration
             })
             Issue.record("Expected the substituted configuration to be rejected after the first send")
@@ -204,7 +204,7 @@ struct CounterexampleReplayTests {
         #expect(try start.replay(witness).snapshot == witness.trace.last?.state)
 
         var entered = start
-        try entered.send(.enter)
+        try entered.step(.enter)
         let alternatives = try entered.successors(for: .advance)
         #expect(alternatives.map(\.state.value) == [1, 1])
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
@@ -260,7 +260,7 @@ struct PublicReplayCounter {
 
     private(set) var value = 0
 
-    @Process("advanceValue") private static func process() async throws {
+    @TLAName("advanceValue") @Process private static func process() async throws {
         try await enter()
         while true {
             if try await advance() {

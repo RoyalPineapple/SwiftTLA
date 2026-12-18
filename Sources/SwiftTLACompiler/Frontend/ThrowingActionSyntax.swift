@@ -27,7 +27,7 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
 
     /// `nil` when no method of `authored` is written with `throws` or `try`.
     init?(_ authored: Declaration) {
-        // A pair holds its two models as nested types, so the methods of every nested type count.
+        // A model may hold other models as nested types, so the methods of every nested type count.
         let collector = Methods(viewMode: .sourceAccurate)
         collector.walk(authored.memberBlock)
         let methods = collector.found

@@ -141,9 +141,9 @@ struct ProcedureLoweringTests {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
 
-        try machine.send(.start)
+        try machine.step(.start)
         let outer = try #require(machine.formalProjection(of: machine.snapshot).value(for: pc))
-        try machine.send(.procedure_outer_enter)
+        try machine.step(.procedure_outer_enter)
         let nested = try machine.formalProjection(of: machine.snapshot)
         let inner = try #require(nested.value(for: pc))
 
@@ -153,9 +153,9 @@ struct ProcedureLoweringTests {
             .record(["procedure": .string("inner"), "pc": .string("resume")]),
             .record(["procedure": .string("outer"), "pc": .string("finish")])
         ]))
-        try machine.send(.procedure_inner_enter)
+        try machine.step(.procedure_inner_enter)
         #expect(try machine.enabledActions() == [.procedure_outer_resume])
-        try machine.send(.procedure_outer_resume)
+        try machine.step(.procedure_outer_resume)
         #expect(try machine.enabledActions() == [.finish])
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
     }

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DijkstraMutex")
+@TLAName("DijkstraMutex") @TLAModel
 package struct DijkstraMutexModel {
     package enum Process: CaseIterable {
         @TLAName("p1") case one
@@ -26,7 +26,7 @@ package struct DijkstraMutexModel {
     @TLAName("b") private(set) package var outsideProtocol: [Process: Bool]
     @TLAName("c") private(set) package var outsideFinalCheck: [Process: Bool]
     @TLAName("k") private(set) package var preferredProcess: Process
-    @Control @TLAName("temp") private(set) package var temporary: [Process: Temporary]
+    @TLAName("temp") private(set) package var temporary: [Process: Temporary]
 
     init(processes: Set<Process>) {
         self.processes = processes
@@ -38,7 +38,7 @@ package struct DijkstraMutexModel {
         })
     }
 
-    @Fair @Process("DijkstraMutex")
+    @Fair @TLAName("DijkstraMutex") @Process
     private static func compete(@In(\Self.processes) process: Process) async throws {
         while true {
             try await announceIntent(process)

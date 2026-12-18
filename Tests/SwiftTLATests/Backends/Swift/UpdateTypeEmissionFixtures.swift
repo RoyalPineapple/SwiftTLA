@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct UpdateTypeTurnstile {
     private(set) var passes = 0
     private(set) var fare = 3
-    @Control private(set) var gate = 0
+    private(set) var gate = 0
 
     @TLAName("Pay") @Action mutating func pay() throws {
         try #when(gate == 0 && passes < 2)

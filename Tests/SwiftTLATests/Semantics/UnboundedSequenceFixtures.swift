@@ -1,11 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "UnboundedSequence")
+@TLAName("UnboundedSequence") @TLAModel
 struct UnboundedSequenceModel: Sendable {
     private(set) var sequence: [Int] = #anyOf(Array<Int>.all(of: Set([1, 2])))
 
-    @Process("unboundedSequence", label: "UnboundedSequence")
+    @TLAName("unboundedSequence") @Process
     private static func run() async throws { try await append() }
 
     @Step private mutating func append() { sequence.append(1) }

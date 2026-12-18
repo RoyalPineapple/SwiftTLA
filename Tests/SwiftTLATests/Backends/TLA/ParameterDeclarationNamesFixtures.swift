@@ -2,14 +2,14 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "LabeledParameters")
+@TLAName("LabeledParameters") @TLAModel
 struct LabeledParametersModel {
     @TLAName(label: "Visit limit") package let limit: Int
     let enabled: Bool
 
     private(set) var count: Int = 0
 
-    @Process("visits", label: "Visits")
+    @TLAName("visits") @Process
     private static func run() async throws {
         try await visit()
     }
@@ -44,29 +44,32 @@ struct UpstreamDeclarationNames {
     }
 }
 
-@TLAModel(.fixture)
-enum ParameterAndModelValueNames {
+/// A configured `leader` and the model value `Node.leader` are both written `Leader`. The model has no steps: it is
+/// checked on its one start.
+@TLAModel
+struct ParameterAndModelValueNames {
     enum Node: CaseIterable {
         @TLAName("Leader") case leader
         @TLAName("Other") case other
     }
 
-    @_FixtureConfiguration struct Configuration {
-        @TLAName("Leader") @In(Set<Node>([Node.leader, Node.other])) let leader: Node
-    }
-    @_FixtureState struct State {
-        var fixed: Node = Node.leader
-        var selected: Node
-    }
-    enum Action: Hashable, Sendable {}
+    @TLAName("Leader") @In(Set<Node>([Node.leader, Node.other])) let leader: Node
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterAndModelValueNames") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, selected: .value(config.leader))
-            Invariant("Fixed") { state.fixed == Node.leader }
-            Invariant("Selected") { state.selected == config.leader }
-            Validation("Same") { Bind(config.leader, to: Node.leader) }
-            Validation("Different") { Bind(config.leader, to: Node.other) }
-        }
+    private(set) var fixed: Node = Node.leader
+    private(set) var selected: Node
+
+    init(leader: Node) {
+        self.leader = leader
+        selected = leader
+    }
+
+    @TLAName("Fixed") @Invariant var fixedIsLeader: Bool { fixed == Node.leader }
+    @TLAName("Selected") @Invariant var selectedIsConfigured: Bool { selected == leader }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
+            .run("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
+        ]
     }
 }

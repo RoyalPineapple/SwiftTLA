@@ -25,7 +25,7 @@ struct DictionaryKeyIdentityTests {
         #expect(machine.state.labels == [.first: .first, .second: .second])
 
         let transitionBefore = machine.state
-        try machine.send(.update)
+        try machine.step(.update)
         #expect(transitionBefore.values[.first] == 1)
         #expect(machine.state.values == [.first: 2, .second: 2])
         #expect(machine.state.labels == [.first: .second, .second: .second])
@@ -37,7 +37,7 @@ struct DictionaryKeyIdentityTests {
         var machine = try Model.Machine.makeMachine()
         let before: Model.Values = machine.state.values
         #expect(before == [.first: 1, .second: 2])
-        try machine.send(.update)
+        try machine.step(.update)
         let ordinary: Model.Values = machine.state.values
         let formal: FormalDictionary<Model.Key, Int> = machine.state.formal
         #expect(ordinary == [.first: 2, .second: 2])
@@ -123,13 +123,13 @@ struct DictionaryKeyIdentityTests {
 
         var machine = try Model.Machine.makeMachine(selected)
         #expect(machine.snapshot == original.snapshot)
-        try machine.send(.mark)
-        try machine.send(.update)
+        try machine.step(.mark)
+        try machine.step(.update)
         #expect(machine.state.values == ["é": 2, "spare": 9])
-        try machine.send(.updateDecomposed)
+        try machine.step(.updateDecomposed)
         #expect(machine.state.values == ["é": 7, "spare": 9])
         #expect(machine.state.values.count == 2)
-        try machine.send(.discardComposed)
+        try machine.step(.discardComposed)
         #expect(machine.state.values == ["spare": 9])
     }
 
@@ -147,7 +147,7 @@ struct DictionaryKeyIdentityTests {
 }
 
 /// A process with one turn: `update` reads enum keys through an aliased dictionary, then the process finishes.
-@TLAModel(named: "DictionaryKeyIdentity")
+@TLAName("DictionaryKeyIdentity") @TLAModel
 struct DictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable { case first = 1, second = 2 }
     enum Label: String, CaseIterable { case first, second }
@@ -158,7 +158,7 @@ struct DictionaryKeyIdentityModel {
     private(set) var links: Links = [Key.first: Key.second, Key.second: Key.first]
     private(set) var labels: [Label: Key] = [Label.first: Key.first, Label.second: Key.second]
 
-    @Process("dictionaryKeyIdentity", label: "DictionaryKeyIdentity")
+    @TLAName("dictionaryKeyIdentity") @Process
     private static func run() async throws {
         try await update()
     }

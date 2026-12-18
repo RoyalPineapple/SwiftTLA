@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "BlockDagTest")
+@TLAName("BlockDagTest") @TLAModel
 package struct BlockDAGAssumptions {
     package typealias Vertex = [Int]
     package typealias Edge = Pair<Vertex, Vertex>

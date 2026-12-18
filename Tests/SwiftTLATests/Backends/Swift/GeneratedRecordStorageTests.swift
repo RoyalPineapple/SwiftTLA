@@ -10,7 +10,6 @@ struct GeneratedRecordStorageTests {
     /// The fixtures whose models once declared generated `NativeRecordN` structs, and the authored-storage fixture.
     private static let fixtures = [
         "AuthoredStorageFixtures.swift", "AuthoredStringFixtures.swift", "GuardedStepExecutionFixtures.swift",
-        "CheckedViewKindMismatchFixtures.swift",
     ]
 
     private static func models(in file: String) throws -> [any DeclGroupSyntax & NamedDeclSyntax] {

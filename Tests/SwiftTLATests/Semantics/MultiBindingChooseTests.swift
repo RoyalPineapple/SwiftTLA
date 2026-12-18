@@ -13,11 +13,11 @@ struct MultiBindingChooseTests {
 }
 
 /// One turn picks a value from each of two ordered ranges and stores both in `selected`.
-@TLAModel(named: "MultiBindingChoose")
+@TLAName("MultiBindingChoose") @TLAModel
 struct MultiBindingChooseModel {
     private(set) var selected: Int = 0
 
-    @Process("multiBindingChoose", label: "MultiBindingChoose")
+    @TLAName("multiBindingChoose") @Process
     private static func run() async throws {
         try await choose()
     }

@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MultiPaxos_MC")
+@TLAName("MultiPaxos_MC") @TLAModel
 package struct MultiPaxosSMRModel {
     package enum Atom: CaseIterable {
         case s1, s2, s3, w1, r1
@@ -105,7 +105,7 @@ package struct MultiPaxosSMRModel {
     // Writes and Reads are singletons in Small, so their conditional permutation sets are empty.
     @Symmetry var replicaSymmetry: Set<Atom> { replicas }
 
-    @Process("MultiPaxos")
+    @TLAName("MultiPaxos") @Process
     private static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
         try await rloop(replica)
     }

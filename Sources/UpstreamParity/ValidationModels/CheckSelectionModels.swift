@@ -1,11 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SelectedChecks")
+@TLAName("SelectedChecks") @TLAModel
 struct SelectedChecksModel {
     private(set) var value: Int = #anyOf(Set([0, 1]))
 
-    @Process("Advance") private static func loop() async throws {
+    @TLAName("Advance") @Process private static func loop() async throws {
         while true { try await advance() }
     }
 
@@ -31,12 +31,12 @@ struct SelectedChecksModel {
     }
 }
 
-@TLAModel(named: "UnselectedPredicate")
+@TLAName("UnselectedPredicate") @TLAModel
 struct UnselectedPredicateModel {
     enum Location: String, CaseIterable { case wait; case done = "Done" }
 
     private(set) var divisor = 0
-    @Control private(set) var pc: Location = .wait
+    private(set) var pc: Location = .wait
 
     @Action mutating func wait() throws {
         try #when(pc == .wait && divisor < 0)

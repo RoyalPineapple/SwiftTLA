@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(refinementTarget: true, named: "AbstractPairCounter")
+@TLAName("AbstractPairCounter") @TLAModel(refinementTarget: true)
 struct NativePairCounterTarget {
     private(set) var value: Pair<Int, Int> = Pair(first: 0, second: 0)
 
@@ -27,7 +27,7 @@ struct NativeRefinementCounter {
     }
 }
 
-@TLAModel(refinementTarget: true, named: "AbstractCounter")
+@TLAName("AbstractCounter") @TLAModel(refinementTarget: true)
 struct NativeCounterTarget {
     private(set) var value = 0
 
@@ -52,7 +52,7 @@ struct InvalidNativeRefinement {
 }
 
 @Fair
-@TLAModel(refinementTarget: true, named: "FairAbstractCounter")
+@TLAName("FairAbstractCounter") @TLAModel(refinementTarget: true)
 struct FairNativeCounterTarget {
     private(set) var value = 0
 
@@ -101,7 +101,7 @@ struct StoppedConcreteRefinement {
 }
 
 @Fair
-@TLAModel(refinementTarget: true, named: "EnablednessAbstract")
+@TLAName("EnablednessAbstract") @TLAModel(refinementTarget: true)
 struct EnablednessCounterTarget {
     private(set) var enabled = true
 
@@ -131,7 +131,7 @@ struct EnablednessNativeRefinement {
     }
 }
 
-@TLAModel(refinementTarget: true, named: "RejectedAbstractAssumption")
+@TLAName("RejectedAbstractAssumption") @TLAModel(refinementTarget: true)
 struct RejectedNativeCounterTarget {
     private(set) var value = 0
 
@@ -147,7 +147,7 @@ struct RejectedAbstractAssumptionRefinement {
     @TLAName("Refines") @Refinement var counter: RejectedNativeCounterTarget.State { .init(value: count) }
 }
 
-@TLAModel(refinementTarget: true, named: "UnrestrictedAbstract")
+@TLAName("UnrestrictedAbstract") @TLAModel(refinementTarget: true)
 struct UnrestrictedNativeCounterTarget {
     private(set) var value = 0
 

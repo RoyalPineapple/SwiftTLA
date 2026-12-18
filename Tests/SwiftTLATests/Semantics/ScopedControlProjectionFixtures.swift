@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScopedControlProjectionMachine {
-    @Process("algorithm")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await start()
         try await outer()

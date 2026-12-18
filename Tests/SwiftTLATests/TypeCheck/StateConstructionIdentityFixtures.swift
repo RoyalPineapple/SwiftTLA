@@ -12,11 +12,11 @@ struct StateConstructionIdentityModel {
     private(set) var decoy = 30
     private(set) var status: Status? = .ready
     private(set) var absent: Status? = nil
-    @Control private(set) var control = 7
-    @Control private(set) var otherControl = 19
-    @Control private(set) var queue: [Int] = [3, 5]
+    private(set) var control = 7
+    private(set) var otherControl = 19
+    private(set) var queue: [Int] = [3, 5]
 
-    @Initial @TLAName("ValidStart") @Invariant var validStart: Bool { untouched == 8 }
+    @TLAName("ValidStart") @Invariant var validStart: Bool { untouched == 8 }
 
     @TLAName("Choose") @Action mutating func choose() throws {
         let picked = try #oneOf(1...2)

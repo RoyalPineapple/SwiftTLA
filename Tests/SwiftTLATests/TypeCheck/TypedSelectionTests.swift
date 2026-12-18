@@ -11,7 +11,7 @@ struct TypedSelectionTests {
             guard machine.state.cursor < 3 else { break }
             let previous = machine.state.cursor
             #expect(try machine.enabledActions() == [.advance])
-            try machine.send(.advance)
+            try machine.step(.advance)
             #expect(machine.state.cursor == previous + 1)
         }
         #expect(machine.state.cursor == 3)
@@ -79,11 +79,11 @@ struct TypedSelectionTests {
         var machine = try BooleanSelection.Machine.makeMachine()
         #expect(machine.state.flag)
         #expect(try machine.enabledActions() == [.select])
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(!machine.state.flag)
         #expect(try machine.enabledActions() == [.Terminating])
         let completed = machine.snapshot
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == completed)
 
         let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -115,7 +115,7 @@ struct TypedSelectionTests {
 
         var machine = try EnumSelection.Machine.makeMachine()
         #expect(machine.state.selected == .zed)
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == .alpha)
 
         let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -140,7 +140,7 @@ struct TypedSelectionTests {
 
         var machine = try StringSelection.Machine.makeMachine()
         #expect(machine.state.selected == "zed")
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "alpha")
 
         let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -164,7 +164,7 @@ struct TypedSelectionTests {
         #expect(members == Set([.string("z"), .string("é")]))
 
         var machine = try CanonicalUnicodeStringSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "z")
 
         let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -176,7 +176,7 @@ struct TypedSelectionTests {
     @Test("String selection from a state set selects its least UTF-8 member")
     func stateDependentStringSelectionUsesLeastMember() throws {
         var machine = try StateDependentUnicodeStringSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "z")
 
         let module = try compiledFixture(StateDependentUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root
@@ -200,7 +200,7 @@ struct TypedSelectionTests {
 
         var machine = try SequenceSelection.Machine.makeMachine()
         #expect(machine.state.selected == [2])
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [1])
 
         let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -256,7 +256,7 @@ struct TypedSelectionTests {
         #expect(machines.count == 2)
         // The start with `attempt` set reaches the empty choice: `conditionalSelectionFailureStops` covers it.
         for var machine in machines where !machine.state.attempt {
-            try machine.send(.select)
+            try machine.step(.select)
             #expect(machine.state.selected == 2)
         }
 
@@ -275,7 +275,7 @@ struct TypedSelectionTests {
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicSequenceSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [1])
 
         let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
@@ -285,7 +285,7 @@ struct TypedSelectionTests {
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicBooleanSequenceSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [false])
 
         let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
@@ -301,7 +301,7 @@ extension TypedSelectionTests {
     func selectionWithoutMatchStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? IncreasingSelection.Machine.makeMachine()
-            for _ in 0..<4 { _ = try? machine?.send(.advance) }
+            for _ in 0..<4 { _ = try? machine?.step(.advance) }
         }
     }
 
@@ -309,7 +309,7 @@ extension TypedSelectionTests {
     func closedMissingSelectionStopsOnSend() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? ClosedMissingSelection.Machine.makeMachine()
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 
@@ -326,7 +326,7 @@ extension TypedSelectionTests {
     func missingStringSelectionStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? MissingStringSelection.Machine.makeMachine()
-            _ = try? machine?.send(.select)
+            _ = try? machine?.step(.select)
         }
     }
 
@@ -334,7 +334,7 @@ extension TypedSelectionTests {
     func nestedMissingSelectionStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? NestedMissingSelection.Machine.makeMachine()
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 
@@ -342,7 +342,7 @@ extension TypedSelectionTests {
     func aggregateMissingSelectionStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? AggregateMissingSelection.Machine.makeMachine()
-            _ = try? machine?.send(.select)
+            _ = try? machine?.step(.select)
         }
     }
 
@@ -350,7 +350,7 @@ extension TypedSelectionTests {
     func nestedSelectionOverflowStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? NestedOverflowSelection.Machine.makeMachine()
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 
@@ -359,7 +359,7 @@ extension TypedSelectionTests {
         await #expect(processExitsWith: .failure) {
             let machines = (try? ConditionalSelectionFailure.Machine.initialMachines()) ?? []
             for var machine in machines where machine.state.attempt {
-                _ = try? machine.send(.select)
+                _ = try? machine.step(.select)
             }
         }
     }
@@ -368,7 +368,7 @@ extension TypedSelectionTests {
     func conditionalChoiceConditionFailureStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? ConditionalChoiceConditionFailure.Machine.makeMachine()
-            _ = try? machine?.send(.select)
+            _ = try? machine?.step(.select)
         }
     }
 }

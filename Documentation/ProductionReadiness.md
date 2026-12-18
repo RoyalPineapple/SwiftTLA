@@ -53,16 +53,11 @@ use pinned external tools and reference inputs.
 | Workflow | Trigger | Evidence |
 | --- | --- | --- |
 | Product CI (`ci.yml`) | Automatically for pull requests into `main` and pushes to `main`. Also available on demand. | Documentation, construct ledger and lint. Ordinary product tests, portable client and Apple checks also run except on prose-only pull requests. |
-| Upstream CI (`ci.yml`) | On demand with `upstream_examples=true`. | Port compilation and parity tests, upstream tests, the slow scenario suite and a revision-bound PlusCal export. The three upstream test legs take the place of the ordinary Swift test leg in this run. |
+| Upstream CI (`ci.yml`) | On demand with `upstream_examples=true`. | Port compilation and parity tests, upstream tests and the slow scenario suite. The three upstream test legs take the place of the ordinary Swift test leg in this run. |
 | Independent validation (`validation-pipeline.yml`) | On demand for an explicit full SHA. | All registered cases and temporal/symmetry conformance in an unfiltered run. A single case or family selection runs a candidate diagnostic. Release admission requires the full matrix with `admission_mode=admission`. |
 
 There is no scheduled run or automatic pull request comparison matrix. Ordinary
-CI requires the [small reference suite](../Tests/TESTING.md) with pinned TLC. The
-`canonical-corpus-export` job reports success on ordinary CI after printing that
-the export was not requested. An upstream dispatch actually exports Bakery,
-Boulanger and KVsnap, uploads `canonical-corpus-<SHA>`, and checks the manifest's
-revision, expected modules and file hashes in that job. The artifact contains
-PlusCal inputs for those three ports.
+CI requires the [small reference suite](../Tests/TESTING.md) with pinned TLC.
 
 ## Run on-demand checks
 
@@ -124,9 +119,7 @@ legs use case settings with floors of 10,000,000 states and 1,800 seconds.
 The `tlc-validate oracle pluscal-witness` command applies `--maximum-states`
 to the generated graph at comparison time. TLC can exceed that count during
 capture. Its TLC process timeout is set separately by
-`SWIFTTLA_ORACLE_TIMEOUT_SECONDS` and defaults to 1,800 seconds. The PlusCal
-export job packages inputs for an independent translator check. It does not
-execute this witness.
+`SWIFTTLA_ORACLE_TIMEOUT_SECONDS` and defaults to 1,800 seconds.
 
 Read each result in its configured scope. An exact completed graph, a matched
 expected violation and a sampled result establish different things. A timeout,

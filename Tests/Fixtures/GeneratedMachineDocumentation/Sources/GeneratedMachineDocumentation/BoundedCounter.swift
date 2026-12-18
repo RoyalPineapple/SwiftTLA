@@ -7,7 +7,7 @@ import SwiftTLAMacros
 struct BoundedCounter {
     private(set) var value = 0
 
-    @Process("boundedCounter") private static func count() async throws {
+    @TLAName("boundedCounter") @Process private static func count() async throws {
         try await advance()
     }
 

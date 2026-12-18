@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import Testing
 import SwiftParser
@@ -11,12 +10,12 @@ import SwiftTLAMacros
 import UpstreamParity
 
 /// The starts are every pair of a positive member of {0, 1, 2} and a member of 3...4.
-@TLAModel(named: "CartesianInitialSelection")
+@TLAModel
 struct CartesianInitialSelection {
     private(set) var left: Int = #anyOf(Set([0, 1, 2]).filter { value in value > 0 })
     private(set) var right: Int = #anyOf(3...4)
 
-    @Process("cartesianInitialSelection", label: "CartesianInitialSelection")
+    @TLAName("cartesianInitialSelection") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -27,11 +26,11 @@ struct CartesianInitialSelection {
 }
 
 /// No member of {1} is negative, so the model has no start.
-@TLAModel(named: "EmptyInitialSelection")
+@TLAModel
 struct EmptyInitialSelection {
     private(set) var count: Int = #anyOf(Set([1]).filter { value in value < 0 })
 
-    @Process("emptyInitialSelection", label: "EmptyInitialSelection")
+    @TLAName("emptyInitialSelection") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -42,11 +41,11 @@ struct EmptyInitialSelection {
 }
 
 /// Both arms write the same value, so the two paths reach one successor.
-@TLAModel(named: "DuplicateExecutionPaths")
+@TLAModel
 struct DuplicateExecutionPaths {
     private(set) var count: Int = 0
 
-    @Process("duplicateExecutionPaths", label: "DuplicateExecutionPaths")
+    @TLAName("duplicateExecutionPaths") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -60,12 +59,12 @@ struct DuplicateExecutionPaths {
     }
 }
 
-@TLAModel(named: "NestedChoiceExecution")
+@TLAModel
 struct NestedChoiceExecution {
     private(set) var x: Int = 0
     private(set) var y: Int = 0
 
-    @Process("nestedChoiceExecution", label: "NestedChoiceExecution")
+    @TLAName("nestedChoiceExecution") @Process
     private static func run() async throws {
         try await choose()
     }
@@ -82,11 +81,11 @@ struct NestedChoiceExecution {
 }
 
 /// `select` either goes on to `left` or finishes, so its two successors differ only in their control position.
-@TLAModel(named: "HiddenControlAlternatives")
+@TLAModel
 struct HiddenControlAlternatives {
     private(set) var count: Int = 0
 
-    @Process("hiddenControlAlternatives", label: "HiddenControlAlternatives")
+    @TLAName("hiddenControlAlternatives") @Process
     private static func run() async throws {
         if try await select() {
             try await left()
@@ -103,11 +102,11 @@ struct HiddenControlAlternatives {
 }
 
 /// The one turn adds 1 to `Int.max`: Swift stops the program, and the export keeps its overflow check.
-@TLAModel(named: "CheckedExecutionOverflow")
+@TLAModel
 struct CheckedExecutionOverflow {
     private(set) var count: Int = 9_223_372_036_854_775_807
 
-    @Process("checkedExecutionOverflow", label: "CheckedExecutionOverflow")
+    @TLAName("checkedExecutionOverflow") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -117,11 +116,11 @@ struct CheckedExecutionOverflow {
     }
 }
 
-@TLAModel(named: "CheckedSubtractionOverflow")
+@TLAModel
 struct CheckedSubtractionOverflow {
     private(set) var count: Int = #anyOf(Set([3, 9_223_372_036_854_775_807]))
 
-    @Process("algorithm", label: "CheckedSubtractionOverflow")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -131,11 +130,11 @@ struct CheckedSubtractionOverflow {
     }
 }
 
-@TLAModel(named: "CheckedSubtractionUnderflow")
+@TLAModel
 struct CheckedSubtractionUnderflow {
     private(set) var count: Int = -9_223_372_036_854_775_807
 
-    @Process("algorithm", label: "CheckedSubtractionUnderflow")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -145,11 +144,11 @@ struct CheckedSubtractionUnderflow {
     }
 }
 
-@TLAModel(named: "CheckedNestedNegation")
+@TLAModel
 struct CheckedNestedNegation {
     private(set) var count: Int = #anyOf(Set([3, -9_223_372_036_854_775_807]))
 
-    @Process("algorithm", label: "CheckedNestedNegation")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -159,11 +158,11 @@ struct CheckedNestedNegation {
     }
 }
 
-@TLAModel(named: "CheckedExecutionBeyondTLCIntegerRange")
+@TLAModel
 struct CheckedExecutionBeyondTLCIntegerRange {
     private(set) var count: Int = 2_147_483_647
 
-    @Process("algorithm", label: "CheckedExecutionBeyondTLCIntegerRange")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -173,11 +172,11 @@ struct CheckedExecutionBeyondTLCIntegerRange {
     }
 }
 
-@TLAModel(named: "ReachableInvariantFailure")
+@TLAModel
 struct ReachableInvariantFailure {
     private(set) var count: Int = 0
 
-    @Process("reachableInvariantFailure", label: "ReachableInvariantFailure")
+    @TLAName("reachableInvariantFailure") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -216,15 +215,18 @@ struct ReachableInvariantFailure {
         let state = original.state
         #expect(try GeneratedSwiftRecord.Machine.makeMachine(state).snapshot == original.snapshot)
         let reordered = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
-            history: state.history, archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: state.lookup)
+            history: state.history, archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: state.lookup,
+            localPacket: state.localPacket)
         #expect(reordered == state)
         #expect(try GeneratedSwiftRecord.Machine.makeMachine(reordered).snapshot == original.snapshot)
         let wrongPacket = GeneratedSwiftRecord.State(packet: .init(count: 9, ready: false),
-            previousCount: state.previousCount, history: state.history, archive: state.archive, lookup: state.lookup)
+            previousCount: state.previousCount, history: state.history, archive: state.archive, lookup: state.lookup,
+            localPacket: state.localPacket)
         let wrongHistory = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
-            history: [.init(count: 9, ready: false)], archive: state.archive, lookup: state.lookup)
+            history: [.init(count: 9, ready: false)], archive: state.archive, lookup: state.lookup, localPacket: state.localPacket)
         let wrongArchive = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
-            history: state.history, archive: [.init(count: 9, ready: false), .init(count: 1, ready: false)], lookup: state.lookup)
+            history: state.history, archive: [.init(count: 9, ready: false), .init(count: 1, ready: false)], lookup: state.lookup,
+            localPacket: state.localPacket)
         #expect(wrongPacket.packet != state.packet)
         #expect(wrongHistory.history != state.history)
         #expect(wrongArchive.archive != state.archive)
@@ -262,7 +264,7 @@ struct ReachableInvariantFailure {
         #expect(context.finishRecordingBranchYields().map(\.retained) == [true, false, true, false])
         try #require(checked.count == 1)
         let selected = try #require(checked.first)
-        try duplicate.send(.advance)
+        try duplicate.step(.advance)
         #expect(duplicate.snapshot == selected.machine.snapshot)
         #expect(duplicate.state.count == 1)
 
@@ -275,7 +277,7 @@ struct ReachableInvariantFailure {
         #expect(Set(successors.map { $0.machine.state.count }) == [0])
         #expect(try machine.enabledActions() == [.select])
         do {
-            try machine.send(.select)
+            try machine.step(.select)
             Issue.record("Public equality must not merge distinct hidden control states")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.state == before)
@@ -414,7 +416,7 @@ struct ReachableInvariantFailure {
         #expect(Set(initial.map(\.state.count)) == [3, Int.max])
         var successful = try CheckedSubtractionOverflow.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == 4)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
@@ -466,7 +468,7 @@ struct ReachableInvariantFailure {
 
         var successful = try CheckedMultiplicationOverflow.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == 6)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
@@ -483,7 +485,7 @@ struct ReachableInvariantFailure {
         #expect(Int.min == -Int.max - 1)
         var successful = try CheckedNestedNegation.Machine.makeMachine(.init(count: 3))
         let transitionBefore = successful.state
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.state.count == -2)
         let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
@@ -520,7 +522,7 @@ struct ReachableInvariantFailure {
     @Test("generated Swift retains valid Int results beyond TLC's integer range")
     func arithmeticAboveTLCIntegerRange() throws {
         var machine = try CheckedExecutionBeyondTLCIntegerRange.Machine.makeMachine()
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 2_147_483_648)
     }
 
@@ -543,51 +545,9 @@ struct ReachableInvariantFailure {
     func invariantsAreObservations() throws {
         var machine = try ReachableInvariantFailure.Machine.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 1)
         #expect(try machine.violatedInvariants(atLevel: 2) == [.Zero])
-    }
-}
-
-@TLAModel(.fixture)
-private enum CheckedRecordConversion {
-
-    enum Level: Int, CaseIterable, FiniteTLAValueDomain {
-        case zero = 0
-        static var defaultValue: Self { .zero }
-        static let finiteValues = allCases
-    }
-    struct IntegerRecord: Hashable, Sendable { let count: Int }
-    struct FiniteRecord: Hashable, Sendable { let count: Level }
-    @_FixtureState struct State {
-        var record: IntegerRecord
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case valid
-        case change
-        case invalid
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CheckedRecordConversion") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                record: .value(IntegerRecord(count: 0)))
-            Algorithm("checkedRecordConversion", label: "CheckedRecordConversion") {
-                Do(
-                    Action.valid,
-                    when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
-                ) {}
-                Do(Action.change) {
-                    Assign(state.record.count, to: 1)
-                }
-                Do(
-                    Action.invalid,
-                    when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
-                ) {}
-            }
-        }
     }
 }
 
@@ -612,34 +572,6 @@ extension NativeExecutionBoundaryTests {
         #expect(lines.contains("  /\\ __\(module)_Int64InRange(count)"))
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }
-
-    @Test("record narrowing preserves valid fields and rejects out-of-domain values")
-    func checkedRecordConversion() throws {
-        var machine = try CheckedRecordConversion.Machine.makeMachine()
-        try machine.send(.valid)
-        try machine.send(.change)
-        let before = machine.state
-        #expect(before.record.count == 1)
-        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
-            try machine.send(.invalid)
-        }
-        #expect(machine.state == before)
-
-        let rendered = try compiledFixture(CheckedRecordConversion.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == ["TypeOK", "__SwiftTLAEvaluationOK"])
-        let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
-        #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
-
-        let syntax = Parser.parse(source: try String(contentsOfFile: #filePath, encoding: .utf8))
-        let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "CheckedRecordConversion" })
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
-        let members = try emitter.machineMembers()
-        _ = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_step2"
-        })
-    }
 }
 
 // The overflowing turns stop the program in the author's Swift, as in the app. Each check runs in a child process;
@@ -650,7 +582,7 @@ extension NativeExecutionBoundaryTests {
     func additionOverflowStopsOnSend() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? CheckedExecutionOverflow.Machine.makeMachine()
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 
@@ -667,11 +599,11 @@ extension NativeExecutionBoundaryTests {
     func subtractionOverflowStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? CheckedSubtractionOverflow.Machine.makeMachine(.init(count: Int.max))
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
         await #expect(processExitsWith: .failure) {
             var machine = try? CheckedSubtractionUnderflow.Machine.makeMachine()
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 
@@ -679,7 +611,7 @@ extension NativeExecutionBoundaryTests {
     func negationOverflowStops() async {
         await #expect(processExitsWith: .failure) {
             var machine = try? CheckedNestedNegation.Machine.makeMachine(.init(count: -Int.max))
-            _ = try? machine?.send(.advance)
+            _ = try? machine?.step(.advance)
         }
     }
 }

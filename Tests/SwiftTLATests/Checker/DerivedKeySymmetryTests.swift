@@ -127,7 +127,7 @@ struct DerivedKeySymmetryTests {
             var replay = initial
             for step in trace.dropFirst() {
                 let action = try #require(step.action)
-                try replay.send(action)
+                try replay.step(action)
                 #expect(replay.snapshot == step.state)
             }
             #expect(replay.snapshot == snapshot)
@@ -204,7 +204,7 @@ struct DerivedKeySymmetryTests {
 
                 var handled: Set<Key> = []
 
-                @Process("KeyedHandoff")
+                @TLAName("KeyedHandoff") @Process
                 static func run(@In(\\Self.keys) member: Key) async throws {
                     try await enter(member)
                     try await handle(member)

@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct BranchingControl {
     private(set) var value = 0
 
-    @Process("branchingControl")
+    @TLAName("branchingControl") @Process
     private static func branch() async throws {
         try await enter()
         try await choose()
@@ -25,7 +25,7 @@ struct BranchingControl {
 struct BlockedControl {
     private(set) var value = 0
 
-    @Process("blockedControl")
+    @TLAName("blockedControl") @Process
     private static func run() async throws {
         try await wait()
     }
@@ -40,7 +40,7 @@ struct BlockedControl {
 struct InvalidAssumption {
     private(set) var value = 0
 
-    @Process("invalidAssumption")
+    @TLAName("invalidAssumption") @Process
     private static func run() async throws {
         try await advance()
     }

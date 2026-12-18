@@ -5,7 +5,6 @@ import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
 import PortRegistry
-import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -164,66 +163,5 @@ struct PublishedPortCompilerTests {
         #expect(throws: TLAStateProjectionDiagnostic.self) {
             _ = try project(invalid, into: \.alloc)
         }
-    }
-
-    @Test("Util definitions execute without flattening their Functions dependency")
-    func executesUtilModuleDefinitions() throws {
-      let add = FormalOperator.lambda(.init(
-        parameters: ["left", "right"],
-        body: .add(.variable("left"), .variable("right"))
-      ))
-      let reduced = StateExpr.operatorApplication(
-        .reference("ReduceSet", arity: 3), [
-          .operator(add),
-          .value(.setLiteral([.int(1), .int(2), .int(3)])),
-          .value(.int(0))
-        ]
-      )
-      let index = StateExpr.operatorApplication(
-        .reference("Index", arity: 2), [
-          .value(.tupleLiteral([.value(.string("a")), .value(.string("b"))])),
-          .value(.value(.string("b")))
-        ]
-      )
-      let sequenceSet = StateExpr.operatorApplication(
-        .reference("SeqToSet", arity: 1), [
-          .value(.tupleLiteral([.int(2), .int(1), .int(2)]))
-        ]
-      )
-      let permutations = StateExpr.operatorApplication(
-        .reference("PermSeqs", arity: 1), [
-          .value(.setLiteral([.int(1), .int(2)]))
-        ]
-      )
-
-      let util = try ModuleLinker.resolve(root: KeyValueStoreUtil.module)
-        .linkedOperators.formalOperatorDefinitions
-      #expect(try compiledValue(reduced, formalOperators: util) == .int(6))
-      #expect(try compiledValue(index, formalOperators: util) == .int(2))
-      #expect(try compiledValue(sequenceSet, formalOperators: util) == .set([.int(1), .int(2)]))
-      #expect(try compiledValue(permutations, formalOperators: util) == .set([
-        .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
-      ]))
-      // A library module reaches TLA+ as an import of a model that uses it.
-      let imported = try #require(try utilUser(reduced).compile().productExport().tlaBundle.imports
-        .first { $0.name == "Util" })
-      #expect(imported.tla.contains("ReduceSet(op(_, _),"))
-    }
-
-    /// A model that imports the bundled Util module and assigns the value to its one variable.
-    private func utilUser(_ value: StateExpr) -> TLASpec {
-      canonicalTestSpec(variables: [("total", .value(.int(0)))],
-        actions: [("reduce", .assign(.named("total"), value), [])],
-        imports: [KeyValueStoreUtil.module])
-    }
-
-    @Test("the bundled KeyValueStore Util module preserves its upstream imports")
-    func bundledUtilModulePreservesImports() throws {
-        let add = FormalOperator.lambda(.init(parameters: ["left", "right"],
-          body: .add(.variable("left"), .variable("right"))))
-        let reduced = StateExpr.operatorApplication(.reference("ReduceSet", arity: 3),
-          [.operator(add), .value(.setLiteral([.int(1), .int(2)])), .value(.int(0))])
-        let bundle = try utilUser(reduced).compile().productExport().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util"])
     }
 }

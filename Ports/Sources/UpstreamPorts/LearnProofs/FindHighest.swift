@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Highest")
+@TLAName("Highest") @TLAModel
 package struct FindHighestModel {
     @TLAName("MaxLength") package let maxLength: Int
     @TLAName("MaxNat") package let maxNat: Int
@@ -22,7 +22,7 @@ package struct FindHighestModel {
     @Assumption var nonnegativeBounds: Bool { maxLength >= 0 && maxNat >= 0 }
     @Constraint var boundedLength: Bool { values.count <= maxLength }
 
-    @Process("Highest")
+    @TLAName("Highest") @Process
     private static func findHighest() async throws {
         while try await scanNextValue() {}
     }

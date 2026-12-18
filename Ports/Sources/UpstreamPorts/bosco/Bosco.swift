@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "bosco")
+@TLAName("bosco") @TLAModel
 package struct BoscoModel {
     package enum Echo: String, CaseIterable, Sendable {
         case zero = "ECHO0", one = "ECHO1"

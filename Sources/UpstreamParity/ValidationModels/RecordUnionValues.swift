@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "RecordUnionSentinel")
+@TLAName("RecordUnionSentinel") @TLAModel
 package struct RecordUnionSentinelModel {
     package enum Sentinel: CaseIterable {
         @TLAName("NoBlock") case noBlock
@@ -42,7 +42,7 @@ extension RecordUnionSentinelModel {
     }
 }
 
-@TLAModel(named: "RecordUnionOrdering")
+@TLAName("RecordUnionOrdering") @TLAModel
 package struct RecordUnionOrderingModel {
     package struct First: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let z: Int }
     package struct Second: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let b: Int }
@@ -63,7 +63,7 @@ package struct RecordUnionOrderingModel {
         Value.second(Tail.first(Second(a: 1, b: 9))),
         Value.second(Tail.second(Third(a: [], c: false)))
     ]))
-    @Control private(set) var pc: Location = .finish
+    private(set) var pc: Location = .finish
 
     @Action mutating func finish() throws {
         try #when(pc == .finish)
@@ -79,7 +79,7 @@ package struct RecordUnionOrderingModel {
     }
 }
 
-@TLAModel(named: "RecordUnionFieldDomain")
+@TLAName("RecordUnionFieldDomain") @TLAModel
 package struct RecordUnionFieldDomainModel {
     package struct Count: Hashable, Sendable, FormalCollectionElement { package let value: Int }
     package struct Flag: Hashable, Sendable, FormalCollectionElement { package let value: Bool }
@@ -94,7 +94,7 @@ package struct RecordUnionFieldDomainModel {
         Value.second(Flag(value: true)), Value.first(Count(value: 0)),
         Value.second(Flag(value: false)), Value.first(Count(value: -1))
     ]))
-    @Control private(set) var pc: Location = .finish
+    private(set) var pc: Location = .finish
 
     @Action mutating func finish() throws {
         try #when(pc == .finish)
@@ -110,7 +110,7 @@ package struct RecordUnionFieldDomainModel {
     }
 }
 
-@TLAModel(named: "SignedBlockAlternatives")
+@TLAName("SignedBlockAlternatives") @TLAModel
 package struct SignedBlockAlternativesModel {
     package enum NoBlock: CaseIterable {
         @TLAName("NoBlock") case value
@@ -167,7 +167,7 @@ package struct SignedBlockAlternativesModel {
     ]))
     private(set) package var ledger: [String: Value] = ["hash": .second(NoBlock.value)]
     private(set) package var pending: [Value] = [.second(NoBlock.value)]
-    @Control private(set) var pc: Location = .finish
+    private(set) var pc: Location = .finish
 
     @Action mutating func finish() throws {
         try #when(pc == .finish)

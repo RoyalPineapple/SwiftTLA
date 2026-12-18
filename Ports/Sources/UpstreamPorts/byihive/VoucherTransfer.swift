@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "VoucherTransfer")
+@TLAName("VoucherTransfer") @TLAModel
 package struct VoucherTransferModel {
     package enum Voucher: CaseIterable {
         case v1, v2, v3

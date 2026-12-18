@@ -72,7 +72,7 @@ public struct SystemNoPayload: Sendable {
 /// A wire of a system: an effect of one member arrives as an action of a member.
 ///
 /// The messages of a wire wait in a queue of their own, first in, first out. Delivering one is a step of the system.
-/// A message waits while the receiver refuses the action, unless the wire says `unaccepted: .discard`.
+/// A message waits while the receiver refuses the action: no message is lost.
 /// Every wire is weakly fair: a message that the receiver can take is delivered.
 ///
 /// The queue holds one message, or `capacity:` messages (a whole number of 1 or more): a step that would add a message
@@ -83,7 +83,7 @@ public struct Wire<System>: Sendable {
     public init<Sender: SystemMemberModel, Receiver: SystemMemberModel>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
         to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) {}
 
     /// A wire whose effect carries values to an action with the same arguments in the same order:
@@ -91,8 +91,51 @@ public struct Wire<System>: Sendable {
     public init<Sender: SystemMemberModel, Receiver: SystemMemberModel, each Value>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
         to receiver: KeyPath<System, Receiver>, _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) {}
+}
+
+/// A generated receiver action and the ordered types of the values it takes. A wire whose effect carries values names
+/// it through the receiver's generated `Action.Delivery` member: `Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record)`.
+public struct DeliveryAction<Action: Hashable & Sendable, each Value>: Sendable {
+    package let formalLabel: String
+
+    /// Implementation entry point for generated delivery members. The generated declaration provides the case's
+    /// label and constructor together. Calling this initializer directly does not establish that correspondence.
+    @_documentation(visibility: internal)
+    public init<Label: RawRepresentable>(_generated label: Label, declaring _: (repeat each Value) -> Action)
+    where Label.RawValue == String {
+        formalLabel = label.rawValue
+    }
+}
+
+/// The formal names of a model with members, as its checker reports them and its TLA+ names them.
+package enum SystemFormalNames {
+    /// The built-in claim that every queue holds at most its wire's capacity.
+    package static let overfillCheckName = "NoQueueOverfill"
+
+    /// A member's state field under the member's role: `phone` + `state` is `phoneState`.
+    package static func variableName(role: String, field: String) -> String {
+        role + field.prefix(1).uppercased() + String(field.dropFirst())
+    }
+
+    /// A member's step or claim under the member's role: `phone_tapPair`.
+    package static func stepName(role: String, label: String) -> String {
+        role + "_" + label
+    }
+
+    /// The step that delivers the front message of a wire: `deliver_phone_pairRequest`.
+    package static func deliveryStepName(from sender: String, effect: String) -> String {
+        "deliver_" + sender + "_" + effect
+    }
+
+    /// Whether a value of the Swift type can travel on a wire: `Int`, `String` or `Bool`.
+    package static func isDeliveryPayloadType(_ swiftType: String?) -> Bool {
+        switch swiftType {
+        case "Int", "Swift.Int", "String", "Swift.String", "Bool", "Swift.Bool": true
+        default: false
+        }
+    }
 }
 
 /// The wires with an end at the model's own part: an effect of a member to an action of the model's own, and an effect of
@@ -102,7 +145,7 @@ extension Wire where System: SystemMemberModel {
     /// A wire to an own action without arguments: `Wire(\.device, .lowBattery, to: .batteryWarning)`.
     public init<Sender: SystemMemberModel, Spec>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect, to action: Spec.OwnAction,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire whose effect carries values to an own action with the same arguments in the same order:
@@ -110,20 +153,20 @@ extension Wire where System: SystemMemberModel {
     public init<Sender: SystemMemberModel, Spec, each Value>(
         _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
         to action: DeliveryAction<Spec.OwnAction, repeat each Value>,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire from an own effect to an action of a member without arguments: `Wire(.alarm, to: \.phone, .ring)`.
     public init<Receiver: SystemMemberModel, Spec>(
         _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 
     /// A wire whose own effect carries values to an action of a member with the same arguments in the same order.
     public init<Receiver: SystemMemberModel, Spec, each Value>(
         _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>,
         _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
-        unaccepted: UnacceptedDelivery = .wait, capacity: Int = 1, as name: String? = nil
+        capacity: Int = 1, as name: String? = nil
     ) where System.Machine == SystemMachine<Spec> {}
 }
 
@@ -355,4 +398,73 @@ public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservatio
     }
     guard let typed = value as? Value else { throw TransitionEffectError.invalidRequest }
     return typed
+}
+
+// The `Output` enum of a model with members. `@TLAModel` reads only the model's own syntax, so it cannot tell which
+// `Passthrough` lines name effects, nor which values an effect carries. It writes one case for every line, named by
+// its public name, whose value type Swift finds from the line's member: the member's `_Payload` gives an effect's
+// values as a function type, and `SystemNoPayload` for an action. `_systemOutputPayload` turns the first into the
+// tuple of its values and the second into `Never`, so a passed-through action is a case that has no value: a `switch`
+// over the outputs leaves it out.
+
+/// The values one case of a model's `Output` carries, and how to read and compare them.
+public struct SystemOutputPayload<Value>: Sendable {
+    let decode: @Sendable ([TransitionEffectObservation.Argument]) throws -> Value
+    let equal: @Sendable (Value, Value) -> Bool
+
+    /// The case `wrap` of the output whose values are `arguments`.
+    public func output<Output>(_ arguments: [TransitionEffectObservation.Argument], _ wrap: (Value) -> Output) throws
+        -> Output {
+        wrap(try decode(arguments))
+    }
+
+    /// Whether two values of the case are equal.
+    public func isEqual(_ left: Value, _ right: Value) -> Bool {
+        equal(left, right)
+    }
+}
+
+/// The payload of an effect that carries `Value`s, in order: one value is itself, none is `()`, more are a tuple.
+@_documentation(visibility: internal)
+public func _systemOutputPayload<each Value: Equatable & Sendable>(_: (repeat each Value) -> Void)
+    -> SystemOutputPayload<(repeat each Value)> {
+    SystemOutputPayload(decode: { arguments in
+        var index = 0
+        func next<Element>(_: Element.Type) throws -> Element {
+            defer { index += 1 }
+            return try _systemDeliveryValue(arguments, index)
+        }
+        let values = (repeat try next((each Value).self))
+        guard index == arguments.count else { throw TransitionEffectError.invalidRequest }
+        return values
+    }, equal: { left, right in
+        for (one, other) in repeat (each left, each right) {
+            guard one == other else { return false }
+        }
+        return true
+    })
+}
+
+/// The payload of a passthrough that is an action: no value at all.
+@_documentation(visibility: internal)
+public func _systemOutputPayload(_: SystemNoPayload) -> SystemOutputPayload<Never> {
+    SystemOutputPayload(decode: { _ in throw TransitionEffectError.invalidRequest }, equal: _systemNoValuesAreEqual)
+}
+
+/// Two values of a type that has none.
+@Sendable private func _systemNoValuesAreEqual<Value>(_: Value, _: Value) -> Bool {
+    false
+}
+
+/// Tells Swift the value type of one case of a model's `Output`: `@TLAModel` writes one type of it for each line,
+/// `static let payload = _systemOutputPayload(Member.Machine.SystemEffects._Payload().name)`.
+public protocol _SystemOutputPayloadProbe {
+    associatedtype Value
+    static var payload: SystemOutputPayload<Value> { get }
+}
+
+/// The name of a request without its argument labels, as a case of a model's `Output` is named.
+@_documentation(visibility: internal)
+public func _systemOutputName(_ request: TransitionEffectObservation) -> String {
+    String(request.signature.prefix { $0 != "(" })
 }

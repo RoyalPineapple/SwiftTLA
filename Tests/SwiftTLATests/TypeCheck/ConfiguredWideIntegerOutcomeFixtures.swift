@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One step writes values beyond 32 bits: `small` passes 2^31 and `maximum` reaches `Int.max` without overflowing.
-@TLAModel(refinementTarget: true, named: "ConfiguredWideIntegerSuccess")
+@TLAName("ConfiguredWideIntegerSuccess") @TLAModel(refinementTarget: true)
 struct ConfiguredWideIntegerSuccessModel {
     private(set) var small: Int = 0
     private(set) var maximum: Int = 0
@@ -53,7 +53,7 @@ struct ConfiguredWideIntegerRefinementSource {
 }
 
 /// Configured integer inputs with no domain, one of them `Int.max`, bound by the `Boundary` scenario.
-@TLAModel(named: "ConfiguredWideIntegerParameter")
+@TLAName("ConfiguredWideIntegerParameter") @TLAModel
 struct ConfiguredWideIntegerParameterModel {
     package let increment: Int
     package let ceiling: Int
@@ -74,7 +74,7 @@ struct ConfiguredWideIntegerParameterModel {
 
 /// `copy` writes one conditional value to two fields. Its `start + 1` appears twice in the unarmed arm; once armed,
 /// the selected arm `limit + 2` overflows, so the tests never send `copy` after `arm`.
-@TLAModel(named: "ConditionalArithmetic")
+@TLAName("ConditionalArithmetic") @TLAModel
 struct ConditionalArithmeticModel {
     private(set) var start: Int = 1
     private(set) var limit: Int = 9_223_372_036_854_775_807

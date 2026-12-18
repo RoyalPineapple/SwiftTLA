@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Exercises string serialization through the same complete-graph comparison as corpus models.
-@TLAModel(named: "StringLiterals")
+@TLAName("StringLiterals") @TLAModel
 package struct StringLiteralModel {
     private(set) package var text: FormalString = "plain"
 

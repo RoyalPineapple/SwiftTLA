@@ -48,17 +48,17 @@ extension ParserSession {
                 ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
             let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
                 fairness: fairness, components: instructions, resolvedElementType: population.element, fairnessExcludedLabels: excluded)
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + [.process(family)])))
         } else if declarations.isEmpty, steps.count == 1, let step = steps.first,
                   step.statements.last == .goto(step.label),
                   !model.definitionNodes.contains(where: Self.readsFinishedPosition) {
             let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
                 loopCondition: .value(.bool(true)))
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: [.step(loop)])))
         } else {
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + instructions)))
         }
     }

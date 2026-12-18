@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TuringPaxos")
+@TLAName("TuringPaxos") @TLAModel
 package struct TuringPaxosModel {
     package enum Atom: CaseIterable {
         case a1, a2, a3, v1, v2

@@ -94,7 +94,7 @@ struct StructFairnessTests {
         let returns = conditions.filter { !$0.matches(.crash) }
         #expect(returns.count == 2)
         var returned = machine
-        try returned.send(.giveBack(client: .left))
+        try returned.step(.giveBack(client: .left))
         var changed = 0
         for condition in returns {
             #expect(condition.matches(.giveBack(client: .right)))
@@ -106,7 +106,7 @@ struct StructFairnessTests {
         let progresses = try #require(normal.changes)
         #expect(try progresses(machine.snapshot, returned.snapshot))
         var crashed = machine
-        try crashed.send(.crash)
+        try crashed.step(.crash)
         #expect(try !progresses(machine.snapshot, crashed.snapshot))
     }
 
@@ -146,7 +146,7 @@ struct StructFairnessTests {
             var value = 0
             var members: ClosedRange<Int> { 1...2 }
 
-            \(mark)@Process("Visits")
+            \(mark)@TLAName("Visits") @Process
             static func visit(@In(\\Self.members) member: Int) async throws {
                 while true {
                     try await rest(member)
@@ -190,14 +190,14 @@ struct StructFairnessTests {
         ("@Fair(.each) ", "", "On a @Process function, @Fair takes nothing or `.strong`"),
         ("@Fair(on: \\Self.value) ", "", "On a @Process function, @Fair takes nothing or `.strong`"),
         ("@Fair @Fair ", "", "Write @Fair once on a declaration."),
-        ("", "@Process(\"Visits\", fairness: .weak)",
-         "Write fairness as a mark on the process, not as an argument: `@Fair @Process(\"Visits\")`."),
-        ("", "@Process(\"Visits\", fairness: .strong)",
-         "Write fairness as a mark on the process, not as an argument: `@Fair(.strong) @Process(\"Visits\")`.")
+        ("", "@Process(fairness: .weak)",
+         "Write fairness as a mark on the process, not as an argument: `@Fair @Process`."),
+        ("", "@Process(fairness: .strong)",
+         "Write fairness as a mark on the process, not as an argument: `@Fair(.strong) @Process`.")
     ])
     func rejectsProcessFairness(mark: String, attribute: String, message: String) {
         var source = Self.family(mark: mark)
-        if !attribute.isEmpty { source = source.replacingOccurrences(of: "@Process(\"Visits\")", with: attribute) }
+        if !attribute.isEmpty { source = source.replacingOccurrences(of: "@TLAName(\"Visits\") @Process", with: attribute) }
         let reason = rejection(source, model: "FairFamily")
         #expect(reason?.contains(message) == true, "\(reason ?? "accepted")")
     }
@@ -214,7 +214,7 @@ struct StructFairnessTests {
     }
 
     @Test("A single process cannot be fair by itself", arguments: [
-        "@Fair @Process(\"Count\")", "@Process(\"Count\", fairness: .weak)"
+        "@Fair @Process", "@Process(fairness: .weak)"
     ])
     func rejectsSingleProcessFairness(attribute: String) {
         let source = """
@@ -250,8 +250,8 @@ struct StructFairnessTests {
     }
 
     @Test("A process family's fairness is @Fair on its @Process, not @Fairness", arguments: [
-        (".weakForEachProcess(excluding: [])", "`@Fair @Process(\"Name\")`"),
-        (".strongForEachProcess(excluding: [.rest])", "`@Fair(.strong) @Process(\"Name\")`")
+        (".weakForEachProcess(excluding: [])", "`@Fair @Process`"),
+        (".strongForEachProcess(excluding: [.rest])", "`@Fair(.strong) @Process`")
     ])
     func rejectsProcessFairnessRule(rule: String, replacement: String) {
         let source = Self.family(mark: "", extra: "@Fairness var progress: FairnessRule<Action> { \(rule) }")

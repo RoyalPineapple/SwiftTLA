@@ -68,9 +68,6 @@ def cases():
     for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
         yield ("TransitionEffectDeliveryTests/cameraRequestParity",
                f"Camera discard check · corrupt={corrupt} · TLC={result}")
-    for wire, outcome in (("requested", "completed"), ("close", "safetyViolation")):
-        yield ("PayloadFreeDeliveryTests/formalReceiver",
-               f"Semantic probe · loan-wire-{wire} · TLC={outcome}")
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
@@ -112,9 +109,6 @@ def cases():
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")
 
-    for profile, outcome in (("strict", "completed"), ("relaxed", "livenessViolation")):
-        yield ("PlusCalFairnessSelectionTLCTests/checksSelectedFairnessAfterTranslation",
-               f"Semantic probe · pluscal-{profile} · TLC={outcome}")
     yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
            "Semantic probe · shortest-tie · states=0,2,3")
     for selection, outcome in (("negative", "safetyViolation"), ("eventual", "completed"),
@@ -143,8 +137,8 @@ def cases():
     yield ("CheckingContextTests/threadsRunContext",
            "Semantic probe · handwritten-register-mutation · traversal-dependent")
     for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
-        yield ("PairedQueueCapacityTests/firstViolationAtCapacityThree",
-               f"Semantic probe · pair-capacity-{capacity} · {outcome}")
+        yield ("WireCapacityTests/firstViolationAtCapacityThree",
+               f"Semantic probe · wire-capacity-{capacity} · {outcome}")
 
 
 def check(log):

@@ -1,67 +1,45 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum BoundStateNamesModel {
-    @_FixtureState struct State {
-        @TLAName(label: "Current text") var text: FormalString = "payload"
-        @TLAName(label: "Current text") var Init: Int
-    }
+/// `Init` occupies a formal behavior name, so its formal name is renamed while its Swift name stays.
+@TLAName("BoundStateNames") @TLAModel
+struct BoundStateNamesModel {
+    @TLAName(label: "Current text") private(set) var text = "payload"
+    @TLAName(label: "Current text") private(set) var Init: Int = #anyOf(0...1)
+    @TLAName(label: "Visited?") private(set) var seen = false
 
-    enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BoundStateNames") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope, Init: .oneOf(IntRange(0, through: 1)))
-            Algorithm("workers", label: "Workers") {
-                Each(Set<Int>([1]), scoped: { member, process in
-                    let seen = process.localVar(label: "Visited?", initial: false)
-                    Do(Action.Label.visit) {
-                        state.Init.set(state.Init + member)
-                        state.text.set("visited")
-                        seen.set(true)
-                        Stop()
-                    }
-                })
-            }
-        }
+    @Action mutating func visit() throws {
+        try #when(!seen)
+        Init += 1
+        text = "visited"
+        seen = true
     }
 }
 
-@TLAModel(.fixture)
-enum EscapedStateNamesModel {
-    @_FixtureState struct State {
-        var `repeat`: FormalString = "payload"
-        var `default`: Int
-    }
-    @_FixtureConfiguration struct Configuration {
-        let `switch`: Int
-    }
-    enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
+/// Every declared name is a Swift keyword written with backticks.
+@TLAName("EscapedStateNames") @TLAModel
+struct EscapedStateNamesModel {
+    let `switch`: Int
+
+    private(set) var `repeat` = "payload"
+    private(set) var `default`: Int
+    private(set) var `case` = false
+
+    init(`switch`: Int) {
+        self.`switch` = `switch`
+        `default` = `switch`
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EscapedStateNames") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, default: .value(config.`switch`))
-            Algorithm("workers", label: "Workers") {
-                Each(Set<Int>([1]), scoped: { member, process in
-                    let `case` = process.localVar(initial: false)
-                    Do(Action.Label.visit) {
-                        state.`default`.set(state.`default` + member)
-                        state.`repeat`.set("visited")
-                        `case`.set(true)
-                        Stop()
-                    }
-                })
-                let `defer` = Invariant { state.`default` <= 2 }
-                Validation("one", label: "One") { Bind(config.`switch`, to: 1) }.checking(only: [`defer`])
-            }
-        }
+    @Action mutating func visit() throws {
+        try #when(!`case`)
+        `default` += 1
+        `repeat` = "visited"
+        `case` = true
+    }
+
+    @Invariant var `defer`: Bool { `default` <= 2 }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("one", label: "One", configuration: .init(switch: 1), checking: [.`defer`])]
     }
 }

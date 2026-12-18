@@ -6,102 +6,94 @@ import SwiftTLAMacros
 
 /// Peterson's two-process mutual-exclusion algorithm from the upstream
 /// PlusCal auxiliary-variables collection.
-@TLAModel(refinementTarget: true, named: "Peterson")
+@TLAName("Peterson") @TLAModel(refinementTarget: true)
 package struct PetersonModel {
     package enum Process: Int, CaseIterable {
         case one = 1
         case two = 2
     }
 
-    package enum Location: String, CaseIterable {
-        case outside = "a0"
-        case raising = "a1"
-        case yielding = "a2"
-        case waiting = "a3"
-        case critical = "cs"
-        case clearing = "a4"
-    }
-
     @TLAName("c") private(set) package var interested: [Process: Bool] = [Process.one: false, Process.two: false]
     private(set) package var turn: Process = .one
-    @Control(refinementLabels: true) private(set) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
-    static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
+    static func process(_ id: Int) -> Process { id == 1 ? Process.one : Process.two }
+
+    static func number(_ process: Process) -> Int { process == .one ? 1 : 2 }
 
     static func otherProcess(_ process: Process) -> Process { process == .one ? Process.two : Process.one }
 
-    static func holdsLock(_ location: Location) -> Bool { location == .critical || location == .clearing }
-
-    static func hasRaisedFlag(_ location: Location) -> Bool {
-        location == .yielding || location == .waiting || Self.holdsLock(location)
+    @TLAName("proc") @Process
+    private static func proc(@In(1...2) id: Int) async throws {
+        while true {
+            try await noncriticalSection(id)
+            try await raiseInterestFlag(id)
+            try await giveOtherProcessPriority(id)
+            try await awaitPermissionToEnter(id)
+            try await criticalSection(id)
+            try await clearInterestFlag(id)
+        }
     }
 
-    static func hasGivenPriority(_ location: Location) -> Bool {
-        location == .waiting || Self.holdsLock(location)
+    @TLAName("a0") @Step private func noncriticalSection(_ id: Int) {}
+
+    @TLAName("a1") @Step private mutating func raiseInterestFlag(_ id: Int) {
+        interested[Self.process(id)] = true
     }
 
-    static func lockLocation(_ location: Location) -> String {
-        location == .outside ? "l0" : (location == .critical ? "cs" : (location == .clearing ? "l2" : "l1"))
+    @TLAName("a2") @Step private mutating func giveOtherProcessPriority(_ id: Int) {
+        turn = Self.otherProcess(Self.process(id))
     }
 
-    @TLAName("a0") @Action mutating func noncriticalSection(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .outside)
-        pc[number] = .raising
+    @TLAName("a3") @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
+        let process = Self.process(id)
+        try #when(!interested[Self.otherProcess(process)]! || turn == process)
     }
 
-    @TLAName("a1") @Action mutating func raiseInterestFlag(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .raising)
-        interested[process] = true
-        pc[number] = .yielding
-    }
+    @TLAName("cs") @Step private func criticalSection(_ id: Int) {}
 
-    @TLAName("a2") @Action mutating func giveOtherProcessPriority(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .yielding)
-        turn = Self.otherProcess(process)
-        pc[number] = .waiting
-    }
-
-    @TLAName("a3") @Action mutating func awaitPermissionToEnter(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
-        pc[number] = .critical
-    }
-
-    @TLAName("cs") @Action mutating func criticalSection(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .critical)
-        pc[number] = .clearing
-    }
-
-    @TLAName("a4") @Action mutating func clearInterestFlag(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .clearing)
-        interested[process] = false
-        pc[number] = .outside
+    @TLAName("a4") @Step private mutating func clearInterestFlag(_ id: Int) {
+        interested[Self.process(id)] = false
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Process.allCases.contains(turn)
             && Dictionary.all(from: Process.allCases, to: [true, false]).contains(interested)
-            && Dictionary.all(from: 1...2, to: Location.allCases).contains(pc)
     }
 
-    var holders: Set<Int> { Set(1...2).filter { number in Self.holdsLock(pc[number]!) } }
+    /// The processes in `cs` or `a4`.
+    var holders: Set<Int> {
+        Set(1...2).filter { id in position[id] == .criticalSection || position[id] == .clearInterestFlag }
+    }
+
+    /// The processes in `a2`, `a3`, `cs` or `a4`: those whose flag is raised.
+    var raisedFlags: Set<Int> {
+        Set(1...2).filter { id in
+            position[id] == .giveOtherProcessPriority || position[id] == .awaitPermissionToEnter
+                || position[id] == .criticalSection || position[id] == .clearInterestFlag
+        }
+    }
+
+    /// The processes in `a3`, `cs` or `a4`: those that gave the other process priority.
+    var givenPriority: Set<Int> {
+        Set(1...2).filter { id in
+            position[id] == .awaitPermissionToEnter || position[id] == .criticalSection || position[id] == .clearInterestFlag
+        }
+    }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         Process.allCases.allSatisfy { process in
-            interested[process]! == Self.hasRaisedFlag(pc[Self.processNumber(process)]!)
+            interested[process]! == raisedFlags.contains(Self.number(process))
         } && Process.allCases.allSatisfy { process in
-            !Self.holdsLock(pc[Self.processNumber(process)]!) || turn == process
-                || !Self.hasGivenPriority(pc[Self.processNumber(Self.otherProcess(process))]!)
+            !holders.contains(Self.number(process)) || turn == process
+                || !givenPriority.contains(Self.number(Self.otherProcess(process)))
         } && holders.count <= 1
     }
 
     var lockPC: [Int: String] {
-        Dictionary(uniqueKeysWithValues: (1...2).map { number in (number, Self.lockLocation(pc[number]!)) })
+        Dictionary(uniqueKeysWithValues: (1...2).map { id in
+            (id, position[id] == .noncriticalSection ? "l0"
+                : (position[id] == .criticalSection ? "cs" : (position[id] == .clearInterestFlag ? "l2" : "l1")))
+        })
     }
 
     @TLAName("LSpec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {

@@ -22,7 +22,7 @@ public struct SortedMerge {
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("SortedMerge") private static func merge() async throws {
+    @TLAName("SortedMerge") @Process private static func merge() async throws {
         while try await pick() {
             try await append()
         }

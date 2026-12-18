@@ -84,8 +84,6 @@ package enum MacroExpansionHost {
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
-        "TLAInstance": MacroSpec(type: FormalNameMacro.self),
-        "Control": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Process": MacroSpec(type: FormalNameMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),

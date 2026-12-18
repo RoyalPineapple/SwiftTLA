@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "MCYoYoNoPruning")
+@TLAName("MCYoYoNoPruning") @TLAModel
 package struct YoYoNoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up

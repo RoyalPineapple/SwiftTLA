@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Lock acquisition takes two extra steps so observers can also see Peterson's intermediate states.
-@TLAModel(named: "LockHS")
+@TLAName("LockHS") @TLAModel
 package struct LockHSModel {
     package enum HistoryTag: String, CaseIterable, Sendable {
         case idle = "top"

@@ -11,7 +11,7 @@ struct ClockView: View {
                 Button("Tick") {
                     do {
                         guard var machine else { return }
-                        try machine.send(.tick)
+                        try machine.step(.tick)
                         self.machine = machine
                         diagnostic = ""
                     } catch {

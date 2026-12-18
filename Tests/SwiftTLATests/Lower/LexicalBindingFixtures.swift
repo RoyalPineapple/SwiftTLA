@@ -2,13 +2,13 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One turn binds three successive values read before it writes `value`, then writes all three fields from them.
-@TLAModel(named: "SavedValues")
+@TLAName("SavedValues") @TLAModel
 struct SavedValuesMachine {
     private(set) var value: Int = 1
     private(set) var result: Int = 0
     private(set) var valid: Bool = false
 
-    @Process("save", label: "Save")
+    @TLAName("save") @Process
     private static func run() async throws {
         try await save()
     }

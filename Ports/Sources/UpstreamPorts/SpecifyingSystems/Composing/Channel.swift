@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Channel")
+@TLAName("Channel") @TLAModel
 package struct ChannelModel {
     package enum Datum: String, CaseIterable {
         case d1, d2, d3

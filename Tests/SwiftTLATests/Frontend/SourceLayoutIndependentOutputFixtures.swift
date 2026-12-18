@@ -10,7 +10,7 @@ struct SourceLayoutModel {
 
     @Assumption var validSequence: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
 
-    @Process("sourceLayoutModel", label: "SourceLayoutModel") private static func run() async throws {
+    @TLAName("sourceLayoutModel") @Process private static func run() async throws {
         try await advance()
         try await adjust()
     }

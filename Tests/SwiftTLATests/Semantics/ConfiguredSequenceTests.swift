@@ -20,19 +20,17 @@ struct ConfiguredSequenceTests {
         }
     }
 
-    @Test("configured sequence domains preserve every length, order, and index convention")
+    @Test("configured sequence domains preserve every length and order")
     func completeConfiguredDomains() throws {
-        for scenario in try ConfiguredSequenceDomainMachine.Machine.validationScenarios() {
+        for scenario in try ConfiguredSequenceDomainMachine.scenarios() {
             let members = scenario.configuration.members
             let rows = Set(([[]] + members.map { [$0] } + members.flatMap { a in members.map { [a, $0] } })
                 .filter { scenario.configuration.lengths.contains($0.count) })
             let sorted = rows.filter { $0 == $0.sorted() }
-            let zeroBased = Set(rows.map { Dictionary(uniqueKeysWithValues: $0.enumerated().map { ($0.offset, $0.element) }) })
             let machines = try scenario.initialMachines()
-            #expect(machines.count == rows.count * sorted.count * zeroBased.count)
+            #expect(machines.count == rows.count * sorted.count)
             #expect(Set(machines.map { $0.state.row }) == rows)
             #expect(Set(machines.map { $0.state.sorted }) == sorted)
-            #expect(Set(machines.map { $0.state.zeroBased.tlaValue }) == Set(zeroBased.map(\.tlaValue)))
             let graph = try scenario.explore(maximumStates: 500)
             #expect(graph.initialStates == Set(machines.map(\.snapshot)))
             #expect(graph.transitions.count == machines.count)
@@ -59,7 +57,7 @@ struct ConfiguredSequenceTests {
         }
     }
 
-    @Test("empty length domains stay empty and negative lengths fail rather than becoming empty sequences")
+    @Test("empty member or length domains give no starting state")
     func validatesLengths() throws {
         for (members, lengths): (Set<Int>, Set<Int>) in [([1, 2], []), ([], [1, 2])] {
             let configuration = ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
@@ -67,10 +65,6 @@ struct ConfiguredSequenceTests {
             #expect(throws: GeneratedMachineError.noInitialState) {
                 try ConfiguredSequenceDomainMachine.Machine.makeMachine(configuration: configuration)
             }
-        }
-        let invalid = ConfiguredSequenceDomainMachine.Configuration(members: [1, 2], lengths: [-1, 0])
-        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
-            try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: invalid)
         }
     }
 }

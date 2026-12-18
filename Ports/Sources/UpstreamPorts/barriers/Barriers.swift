@@ -4,146 +4,146 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Barriers")
+@TLAName("Barriers") @TLAModel
 package struct BarriersModel {
-    package enum Location: String, CaseIterable {
-        case startBarrierRound = "a0"
-        case lockForArrival = "a1"
-        case countArrival = "a2"
-        case checkForLastArrival = "a3"
-        case openFirstGate = "a4"
-        case unlockAfterArrival = "a5"
-        case passFirstGate = "a6"
-        case lockForDeparture = "a7"
-        case countDeparture = "a8"
-        case checkForLastDeparture = "a9"
-        case openSecondGate = "a10"
-        case unlockAfterDeparture = "a11"
-        case passSecondGate = "a12"
-    }
-
     @TLAName("N") package let processCount: Int
 
     @TLAName("gate_2") private(set) package var secondGatePermits = 0
     private(set) package var lock = 1
     @TLAName("gate_1") private(set) package var firstGatePermits = 0
     @TLAName("rdv") private(set) package var arrivalCount = 0
-    @TLAName("pc") private(set) package var locations: [Int: Location]
 
     var processes: ClosedRange<Int> { 1...processCount }
 
     init(processCount: Int) {
         self.processCount = processCount
-        locations = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Location.startBarrierRound) })
     }
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @TLAName("a0") @Action mutating func startBarrierRound(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .startBarrierRound)
-        locations[process] = .lockForArrival
+    @TLAName("proc") @Process
+    private static func proc(@In(\Self.processes) id: Int) async throws {
+        while true {
+            try await startBarrierRound(id)
+            try await lockForArrival(id)
+            try await countArrival(id)
+            if try await checkForLastArrival(id) {
+                try await openFirstGate(id)
+            }
+            try await unlockAfterArrival(id)
+            try await passFirstGate(id)
+            try await lockForDeparture(id)
+            try await countDeparture(id)
+            if try await checkForLastDeparture(id) {
+                try await openSecondGate(id)
+            }
+            try await unlockAfterDeparture(id)
+            try await passSecondGate(id)
+        }
     }
 
-    @TLAName("a1") @Action mutating func lockForArrival(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .lockForArrival)
+    @TLAName("a0") @Step private func startBarrierRound(_ id: Int) {}
+
+    @TLAName("a1") @Step private mutating func lockForArrival(_ id: Int) throws {
         try #when(lock == 1)
         lock = 0
-        locations[process] = .countArrival
     }
 
-    @TLAName("a2") @Action mutating func countArrival(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .countArrival)
+    @TLAName("a2") @Step private mutating func countArrival(_ id: Int) {
         arrivalCount += 1
-        locations[process] = .checkForLastArrival
     }
 
-    @TLAName("a3") @Action mutating func checkForLastArrival(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .checkForLastArrival)
-        locations[process] = arrivalCount == processCount ? Location.openFirstGate : Location.unlockAfterArrival
+    /// Whether every process has arrived, so this one opens the first gate.
+    @TLAName("a3") @Step private func checkForLastArrival(_ id: Int) -> Bool {
+        arrivalCount == processCount
     }
 
-    @TLAName("a4") @Action mutating func openFirstGate(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .openFirstGate)
+    @TLAName("a4") @Step private mutating func openFirstGate(_ id: Int) {
         firstGatePermits += processCount
-        locations[process] = .unlockAfterArrival
     }
 
-    @TLAName("a5") @Action mutating func unlockAfterArrival(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .unlockAfterArrival)
+    @TLAName("a5") @Step private mutating func unlockAfterArrival(_ id: Int) {
         lock = 1
-        locations[process] = .passFirstGate
     }
 
-    @TLAName("a6") @Action mutating func passFirstGate(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .passFirstGate)
+    @TLAName("a6") @Step private mutating func passFirstGate(_ id: Int) throws {
         try #when(firstGatePermits > 0)
         firstGatePermits -= 1
-        locations[process] = .lockForDeparture
     }
 
-    @TLAName("a7") @Action mutating func lockForDeparture(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .lockForDeparture)
+    @TLAName("a7") @Step private mutating func lockForDeparture(_ id: Int) throws {
         try #when(lock == 1)
         lock = 0
-        locations[process] = .countDeparture
     }
 
-    @TLAName("a8") @Action mutating func countDeparture(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .countDeparture)
+    @TLAName("a8") @Step private mutating func countDeparture(_ id: Int) {
         arrivalCount -= 1
-        locations[process] = .checkForLastDeparture
     }
 
-    @TLAName("a9") @Action mutating func checkForLastDeparture(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .checkForLastDeparture)
-        locations[process] = arrivalCount == 0 ? Location.openSecondGate : Location.unlockAfterDeparture
+    /// Whether every process has left the first chamber, so this one opens the second gate.
+    @TLAName("a9") @Step private func checkForLastDeparture(_ id: Int) -> Bool {
+        arrivalCount == 0
     }
 
-    @TLAName("a10") @Action mutating func openSecondGate(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .openSecondGate)
+    @TLAName("a10") @Step private mutating func openSecondGate(_ id: Int) {
         secondGatePermits += processCount
-        locations[process] = .unlockAfterDeparture
     }
 
-    @TLAName("a11") @Action mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .unlockAfterDeparture)
+    @TLAName("a11") @Step private mutating func unlockAfterDeparture(_ id: Int) {
         lock = 1
-        locations[process] = .passSecondGate
     }
 
-    @TLAName("a12") @Action mutating func passSecondGate(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .passSecondGate)
+    @TLAName("a12") @Step private mutating func passSecondGate(_ id: Int) throws {
         try #when(secondGatePermits > 0)
         secondGatePermits -= 1
-        locations[process] = .startBarrierRound
     }
 
-    static let lockStations = Set([Location.countArrival, .checkForLastArrival, .openFirstGate, .unlockAfterArrival,
-        .countDeparture, .checkForLastDeparture, .openSecondGate, .unlockAfterDeparture])
-    static let firstChamberStations = Set([Location.startBarrierRound, .lockForArrival, .countArrival, .checkForLastArrival,
-        .openFirstGate, .unlockAfterArrival, .passFirstGate])
-    static let secondChamberStations = Set([Location.lockForDeparture, .countDeparture, .checkForLastDeparture, .openSecondGate,
-        .unlockAfterDeparture, .passSecondGate])
-    static let firstEntrance = Set([Location.startBarrierRound, .lockForArrival, .countArrival, .checkForLastArrival,
-        .openFirstGate])
-    static let secondEntrance = Set([Location.lockForDeparture, .countDeparture, .checkForLastDeparture, .openSecondGate])
-    static let arrivedStations = Set([Location.checkForLastArrival, .openFirstGate, .unlockAfterArrival, .passFirstGate,
-        .lockForDeparture, .countDeparture])
-    static let firstGateStations = Set([Location.unlockAfterArrival, .passFirstGate])
-    static let secondGateStations = Set([Location.unlockAfterDeparture, .passSecondGate])
-    static let refinementWaitingStations = Set([Location.lockForArrival, .countArrival, .checkForLastArrival, .openFirstGate,
-        .unlockAfterArrival, .passFirstGate, .lockForDeparture, .countDeparture, .checkForLastDeparture, .openSecondGate])
-
-    var lockHolders: Set<Int> { Set(processes.filter { process in Self.lockStations.contains(locations[process]!) }) }
-    var firstChamber: Set<Int> { Set(processes.filter { process in Self.firstChamberStations.contains(locations[process]!) }) }
-    var secondChamber: Set<Int> { Set(processes.filter { process in Self.secondChamberStations.contains(locations[process]!) }) }
-    var enteringFirst: Bool { processes.contains { process in Self.firstEntrance.contains(locations[process]!) } }
-    var enteringSecond: Bool { processes.contains { process in Self.secondEntrance.contains(locations[process]!) } }
-    var arrivedProcesses: Set<Int> { Set(processes.filter { process in Self.arrivedStations.contains(locations[process]!) }) }
+    var lockHolders: Set<Int> {
+        Set(processes.filter { process in
+            position[process] == .countArrival || position[process] == .checkForLastArrival
+                || position[process] == .openFirstGate || position[process] == .unlockAfterArrival
+                || position[process] == .countDeparture || position[process] == .checkForLastDeparture
+                || position[process] == .openSecondGate || position[process] == .unlockAfterDeparture
+        })
+    }
+    var firstChamber: Set<Int> {
+        Set(processes.filter { process in
+            position[process] == .startBarrierRound || position[process] == .lockForArrival
+                || position[process] == .countArrival || position[process] == .checkForLastArrival
+                || position[process] == .openFirstGate || position[process] == .unlockAfterArrival
+                || position[process] == .passFirstGate
+        })
+    }
+    var secondChamber: Set<Int> {
+        Set(processes.filter { process in
+            position[process] == .lockForDeparture || position[process] == .countDeparture
+                || position[process] == .checkForLastDeparture || position[process] == .openSecondGate
+                || position[process] == .unlockAfterDeparture || position[process] == .passSecondGate
+        })
+    }
+    var enteringFirst: Bool {
+        processes.contains { process in
+            position[process] == .startBarrierRound || position[process] == .lockForArrival
+                || position[process] == .countArrival || position[process] == .checkForLastArrival
+                || position[process] == .openFirstGate
+        }
+    }
+    var enteringSecond: Bool {
+        processes.contains { process in
+            position[process] == .lockForDeparture || position[process] == .countDeparture
+                || position[process] == .checkForLastDeparture || position[process] == .openSecondGate
+        }
+    }
+    var arrivedProcesses: Set<Int> {
+        Set(processes.filter { process in
+            position[process] == .checkForLastArrival || position[process] == .openFirstGate
+                || position[process] == .unlockAfterArrival || position[process] == .passFirstGate
+                || position[process] == .lockForDeparture || position[process] == .countDeparture
+        })
+    }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && firstGatePermits >= 0 && secondGatePermits >= 0
-            && Dictionary.all(from: processes, to: Location.allCases).contains(locations)
     }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {
@@ -153,19 +153,23 @@ package struct BarriersModel {
     @TLAName("Inv") @Invariant var invariant: Bool {
         (0...processCount).contains(firstGatePermits) && (0...processCount).contains(secondGatePermits)
             && arrivalCount == arrivedProcesses.count
-            && (firstGatePermits <= 0 || processes.contains { process in Self.firstGateStations.contains(locations[process]!) })
-            && (secondGatePermits <= 0 || processes.contains { process in Self.secondGateStations.contains(locations[process]!) })
+            && (firstGatePermits <= 0 || processes.contains { process in
+                position[process] == .unlockAfterArrival || position[process] == .passFirstGate
+            })
+            && (secondGatePermits <= 0 || processes.contains { process in
+                position[process] == .unlockAfterDeparture || position[process] == .passSecondGate
+            })
             && (firstGatePermits == 0 || secondGatePermits == 0) && (!enteringFirst || !enteringSecond)
             && firstGatePermits <= firstChamber.count && (!enteringFirst || firstGatePermits == 0)
             && processes.allSatisfy { process in
-                locations[process]! != .openFirstGate || (arrivalCount == processCount && processes.allSatisfy { other in
-                    process == other || locations[other]! == .passFirstGate
+                position[process] != .openFirstGate || (arrivalCount == processCount && processes.allSatisfy { other in
+                    process == other || position[other] == .passFirstGate
                 })
             }
             && secondGatePermits <= secondChamber.count && (!enteringSecond || secondGatePermits == 0)
             && processes.allSatisfy { process in
-                locations[process]! != .openSecondGate || (arrivalCount == 0 && processes.allSatisfy { other in
-                    process == other || locations[other]! == .passSecondGate
+                position[process] != .openSecondGate || (arrivalCount == 0 && processes.allSatisfy { other in
+                    process == other || position[other] == .passSecondGate
                 })
             }
     }
@@ -175,10 +179,15 @@ package struct BarriersModel {
             && (secondGatePermits <= 0 || secondGatePermits == secondChamber.count)
     }
 
+    /// Barrier's `pc`: `b1` from `a1` through `a10`, `b0` at `a0`, and at `a11` or `a12` `b0` once the second gate is open.
     var translatedLocations: [Int: String] {
         Dictionary(uniqueKeysWithValues: processes.map { process in
-            (process, Self.refinementWaitingStations.contains(locations[process]!) ? "b1"
-                : (locations[process]! == .startBarrierRound || secondGatePermits > 0 ? "b0" : "b1"))
+            let waiting = position[process] == .lockForArrival || position[process] == .countArrival
+                || position[process] == .checkForLastArrival || position[process] == .openFirstGate
+                || position[process] == .unlockAfterArrival || position[process] == .passFirstGate
+                || position[process] == .lockForDeparture || position[process] == .countDeparture
+                || position[process] == .checkForLastDeparture || position[process] == .openSecondGate
+            return (process, waiting ? "b1" : (position[process] == .startBarrierRound || secondGatePermits > 0 ? "b0" : "b1"))
         })
     }
 

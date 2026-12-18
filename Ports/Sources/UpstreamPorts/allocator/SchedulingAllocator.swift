@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SchedulingAllocator")
+@TLAName("SchedulingAllocator") @TLAModel
 package struct SchedulingAllocatorModel {
     package enum Client: CaseIterable {
         case c1, c2, c3

@@ -29,7 +29,7 @@ enum ContinuationFamilyFixtures {
                 @TLAModel
                 struct \(modelName) {
                     \(declarations)
-                    @Control var saved = \(initialSaved)
+                    var saved = \(initialSaved)
 
                     @Process
                     static func run() async throws {

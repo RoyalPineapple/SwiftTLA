@@ -59,20 +59,20 @@ struct OwnStateModelTests {
         #expect(try home.isEnabled(.batteryWarning))
         #expect(try home.isEnabled(.drain))
         #expect(try !home.isEnabled(.reset))
-        try home.send(.drain)
+        try home.step(.drain)
         #expect(home.snapshot.queues.map(\.count) == [1, 0])
-        try home.send(.deliver_sensor_lowBattery)
+        try home.step(.deliver_sensor_lowBattery)
         #expect(home.snapshot.queues.map(\.count) == [0, 1])
         #expect(try !home.isEnabled(.batteryWarning))
         let waiting = try home.describeForReport(home.snapshot)
         #expect(waiting.hasPrefix("self: ") && waiting.contains("sensor: ") && waiting.contains("siren: ")
             && waiting.contains("self.alarm waits: alarm()"), "\(waiting)")
-        try home.send(.deliver_self_alarm)
-        try home.send(.reset)
+        try home.step(.deliver_self_alarm)
+        try home.step(.reset)
 
         // Run, the model takes the input and then every delivery: the alarm is wired inside, so nothing leaves.
         var run = try AlarmHome.Interleaving.makeMachine()
-        #expect(try run.run(.drain).isEmpty)
+        #expect(try run.send(.drain).isEmpty)
         #expect(run.snapshot.queues.map(\.count) == [0, 0])
         #expect(try run.formalCall(for: .reset).name == "reset")
         #expect(try run.formalCall(for: .deliver_self_alarm).name == "deliver_self_alarm")
@@ -99,8 +99,8 @@ struct OwnStateModelTests {
     func ownPartOfAMember() throws {
         // Alone, the keeper's own effect leaves it, under its own name, in the step that made it.
         var keeper = try AlarmKeeper.Interleaving.makeMachine()
-        #expect(try keeper.run(.drain).map(\.signature) == ["alarm()"])
-        #expect(try keeper.run(.reset).isEmpty)
+        #expect(try keeper.send(.drain) == [.alarm(())])
+        #expect(try keeper.send(.reset).isEmpty)
 
         // The hand count. The estate's inputs are `drain` and `reset`; `batteryWarning` is not passed through. So the
         // states are: the start, drained (message waiting in the keeper), warned with the alarm waiting, warned and
@@ -114,10 +114,10 @@ struct OwnStateModelTests {
         #expect(edges(flat) == edges(estate))
 
         var run = try AlarmEstate.Interleaving.makeMachine()
-        #expect(try run.run(.drain).isEmpty)
+        #expect(try run.send(.drain).isEmpty)
         #expect(run.snapshot.queues.map(\.count) == [0])
         #expect(try run.isEnabled(.reset))
-        try run.send(.reset)
+        try run.step(.reset)
         let parts = try run.describeForReport(run.snapshot)
         #expect(parts.hasPrefix("keeper.self: ") && parts.contains("keeper.sensor: ") && parts.contains("siren: "),
             "\(parts)")
@@ -146,8 +146,8 @@ struct OwnStateModelTests {
 
         // The own action changes the own state and the member at once, and reads the other member as it is.
         var run = try Stereo.Interleaving.makeMachine()
-        try run.send(.mute)
-        try run.send(.muteRight)
+        try run.step(.mute)
+        try run.step(.muteRight)
         let model = try run._systemModel()
         #expect(model.quiet && model.left.isMuted && model.right.isMuted)
         // The right speaker refuses a second `mute`, so the own action that calls it is not enabled.
@@ -168,21 +168,21 @@ struct OwnStateModelTests {
     @Test("A member's request inside an own action is routed as the member's: a wired one waits, a passed one leaves")
     func memberRequestsInsideOwnAction() throws {
         var porch = try Porch.Interleaving.makeMachine()
-        try porch.send(.ring)
+        try porch.step(.ring)
         #expect(porch.snapshot.queues.map(\.count) == [1])
         let waiting = try porch.describeForReport(porch.snapshot)
         #expect(waiting.contains("speaker.beeped waits: beeped()"), "\(waiting)")
         // The wire holds one message: a second beep would overfill its queue. The model refuses the step, as it would
         // refuse the speaker's own `beep`.
         #expect(try !porch.isEnabled(.ring))
-        try porch.send(.deliver_speaker_beeped)
+        try porch.step(.deliver_speaker_beeped)
         #expect(try porch.isEnabled(.ring))
-        try porch.send(.ring)
+        try porch.step(.ring)
         #expect(porch.snapshot.queues.map(\.count) == [1])
 
         // The speaker's `muted` passes through: it leaves the porch in the own action's step. `run` then delivers the
         // beep that still waits.
-        #expect(try porch.run(.hush).map(\.signature) == ["muted()"])
+        #expect(try porch.send(.hush) == [.muted(())])
         #expect(porch.snapshot.queues.map(\.count) == [0])
         let model = try porch._systemModel()
         #expect(model.rings == 2 && model.speaker.isMuted && model.log.notes == 2)

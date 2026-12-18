@@ -14,10 +14,10 @@ struct GuardedStepExecutionTests {
         for var machine in try PrioritizedStep.Machine.initialMachines() {
             let before = machine.snapshot
             if machine.state.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.select) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
-                try machine.send(.select)
+                try machine.step(.select)
                 #expect(machine.state.value == (machine.state.input == 0 ? 10 : 20))
             }
         }
@@ -38,11 +38,11 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(enter) == (entryReady == 1))
             if entryReady == 0 {
                 #expect(try machine.successors(for: enter).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(enter) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(enter) }
                 #expect(machine.snapshot == initial.snapshot)
                 continue
             }
-            try machine.send(enter)
+            try machine.step(enter)
             #expect(machine.state.value == 1)
             let prepare = GuardedProcesses.Action.procedure_choose_prepare(process: node)
             let body = GuardedProcesses.Action.procedure_choose_body(process: node)
@@ -50,13 +50,13 @@ struct GuardedStepExecutionTests {
                 #expect(try !machine.isEnabled(.procedure_choose_prepare(process: other)))
             }
             #expect(try machine.violatedInvariants(atLevel: 2).isEmpty)
-            try machine.send(prepare)
+            try machine.step(prepare)
             #expect(machine.state.value == (bodyReady == 1 ? 3 : 1))
             if bodyReady == 1 {
                 #expect(try machine.isEnabled(prepare))
                 #expect(try !machine.isEnabled(body))
                 #expect(try machine.violatedInvariants(atLevel: 3).isEmpty)
-                try machine.send(prepare)
+                try machine.step(prepare)
                 #expect(machine.state.value == 3)
             }
             #expect(try !machine.isEnabled(prepare))
@@ -65,7 +65,7 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
             #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
             #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
-                try machine.send(body)
+                try machine.step(body)
             }
             #expect(machine.snapshot == before)
             #expect(Set(graph.transitions[before, default: []].filter { $0.action == body }.map(\.target))
@@ -136,7 +136,7 @@ struct GuardedStepExecutionTests {
         } == (ready == 1))
         #expect(visited == successors.map(\.snapshot))
         #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
-            try machine.send(.choose)
+            try machine.step(.choose)
         }
         #expect(machine.snapshot == initial)
 
@@ -148,7 +148,7 @@ struct GuardedStepExecutionTests {
             #expect(try !successor.isEnabled(.choose))
             #expect(try successor.isEnabled(.finish))
             let state = successor.state
-            try successor.send(.finish)
+            try successor.step(.finish)
             #expect(successor.state == state)
             #expect(try successor.isEnabled(.Terminating))
         }
@@ -158,7 +158,7 @@ struct GuardedStepExecutionTests {
     func guardOverflowKeepsEvaluationCheck() throws {
         var successful = try CheckedGuardOverflow.Machine.makeMachine(.init(count: 1))
         let transitionBefore = successful.state
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()

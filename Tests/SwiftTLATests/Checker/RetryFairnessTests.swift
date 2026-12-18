@@ -182,7 +182,7 @@ struct RetryFairnessTests {
             let witness = try #require(weakWitness)
             let cycle = try replay(witness, from: start) { machine, action, _ in
                 var next = machine
-                try next.send(action)
+                try next.step(action)
                 return next
             }
             #expect(Set(cycle.map(\.state.eligible)) == [false, true])
@@ -198,9 +198,9 @@ struct RetryFairnessTests {
                 == (strong == 0 ? [] : [active.name]))
 
             var finishing = start
-            try finishing.send(.retry)
-            try finishing.send(finish)
-            try finishing.send(.retry)
+            try finishing.step(.retry)
+            try finishing.step(finish)
+            try finishing.step(.retry)
             let terminal = try #require(try finishing.successor(for: .Terminating, matching: finishing.snapshot))
             #expect(terminal.snapshot == finishing.snapshot)
         }

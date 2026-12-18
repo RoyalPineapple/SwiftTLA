@@ -5,57 +5,39 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The two-process lock example from the PlusCal auxiliary-variables
-/// collection. `l2` explicitly returns to `l0`, mirroring the source loop.
-@TLAModel(refinementTarget: true, named: "Lock")
+/// collection. `l2` returns to `l0`, mirroring the source loop.
+@TLAName("Lock") @TLAModel(refinementTarget: true)
 package struct LockModel {
-    package enum Process: Int, CaseIterable {
-        case one = 1
-        case two = 2
-    }
-
-    package enum Location: String, CaseIterable {
-        case outside = "l0"
-        case waiting = "l1"
-        case critical = "cs"
-        case releasing = "l2"
-    }
-
     private(set) package var lock = 1
-    @Control(refinementLabels: true) private(set) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
-    static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
-
-    @TLAName("l0") @Action mutating func waitOutside(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .outside)
-        pc[number] = .waiting
+    @TLAName("proc") @Process
+    private static func proc(@In(1...2) id: Int) async throws {
+        while true {
+            try await waitOutside(id)
+            try await acquireLock(id)
+            try await useCriticalSection(id)
+            try await releaseLock(id)
+        }
     }
 
-    @TLAName("l1") @Action mutating func acquireLock(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .waiting && lock == 1)
+    @TLAName("l0") @Step private func waitOutside(_ id: Int) {}
+
+    @TLAName("l1") @Step private mutating func acquireLock(_ id: Int) throws {
+        try #when(lock == 1)
         lock = 0
-        pc[number] = .critical
     }
 
-    @TLAName("cs") @Action mutating func useCriticalSection(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .critical)
-        pc[number] = .releasing
-    }
+    @TLAName("cs") @Step private func useCriticalSection(_ id: Int) {}
 
-    @TLAName("l2") @Action mutating func releaseLock(process: Process) throws {
-        let number = Self.processNumber(process)
-        try #when(pc[number]! == .releasing)
+    @TLAName("l2") @Step private mutating func releaseLock(_ id: Int) {
         lock = 1
-        pc[number] = .outside
     }
 
-    @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        (0...1).contains(lock) && Dictionary.all(from: 1...2, to: Location.allCases).contains(pc)
-    }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { (0...1).contains(lock) }
 
-    var holders: Set<Int> { Set(1...2).filter { number in pc[number]! == .critical || pc[number]! == .releasing } }
+    var holders: Set<Int> {
+        Set(1...2).filter { id in position[id] == .useCriticalSection || position[id] == .releaseLock }
+    }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {
         holders.count <= 1 && (holders.isEmpty || lock == 0)

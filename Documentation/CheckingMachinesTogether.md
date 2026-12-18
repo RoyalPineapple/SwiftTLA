@@ -1,6 +1,6 @@
 # Checking machines together
 
-[Model authoring](ModelAuthoring.md) · [Generated machines](GeneratedMachines.md)
+[Authoring guide](AuthoringGuide.md#composing-machines) · [Model authoring](ModelAuthoring.md) · [Generated machines](GeneratedMachines.md)
 
 A phone asks a device to pair, the device asks a server, the server answers.
 Each part is a model of its own. To check them together, write one more model
@@ -13,8 +13,8 @@ Every example on this page is a fixture under `Tests/SwiftTLATests/Semantics`
 
 ## Members and wiring
 
-A member is a stored property whose value is another `@TLAModel`. Declare it
-`private(set)`: claims read a member, nothing outside drives it.
+A member is a stored property whose value is another `@TLAModel`. Claims read
+a member; nothing outside drives it.
 
 ```swift
 @TLAModel
@@ -122,6 +122,14 @@ struct RenamedSplit {
     }
 }
 ```
+
+In an app, `try machine.send(.start)` runs the input and the deliveries on the
+wires until the model is idle, and returns `[.done(())]`: the generated `Output`
+enum has one case for each passed-through output, whose value is a tuple of the
+output's values. A full wire refuses the step
+that writes to it, so a `send` whose input writes to a full wire throws
+`GeneratedMachineError.noMatchingSuccessor`. See
+[Use the machine in an app](GeneratedMachines.md#use-the-machine-in-an-app).
 
 ## Own state and actions next to the members
 
@@ -291,9 +299,13 @@ directly. A model that holds `Remote` must name `Remote`'s passed-through output
 
 ## Checking the outer model
 
-Check only the outermost model. Its check covers its own claims and the claims
-of every member at every depth. A member's claim is reported under its path:
-`room.litAtMostTwice`, or `counting.counter.belowTwo` two walls in.
+Check only the outermost model, with `#check` like any model:
+`let report = try await #check(Pairing.self)`. Its check covers its own claims
+and the claims of every member at every depth. A member's claim is reported,
+and selected with `claims:`, under its path: `room.litAtMostTwice`
+(`claims: \.room.litAtMostTwice`), or `counting.counter.belowTwo` two walls in.
+A trace shows each member's fields under its role, such as `lamp.lit`, and the
+messages waiting on each wire, such as `bell.ring waiting`.
 
 ## What a model with members cannot do yet
 

@@ -30,7 +30,11 @@ let package = Package(
         ),
         .testTarget(
             name: "GeneratedMachineDocumentationTests",
-            dependencies: ["GeneratedMachineDocumentation", .product(name: "SwiftTLACompiler", package: "SwiftTLA")]
+            dependencies: [
+                "GeneratedMachineDocumentation",
+                .product(name: "SwiftTLACompiler", package: "SwiftTLA"),
+                .product(name: "SwiftTLATesting", package: "SwiftTLA")
+            ]
         )
     ]
 )

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SimpleRegular")
+@TLAName("SimpleRegular") @TLAModel
 package struct TeachingSimpleRegularModel {
     @TLAName("N") package let processCount: Int
     @TLAName("x") private(set) package var flags: [Int: Set<Int>]
@@ -22,7 +22,7 @@ package struct TeachingSimpleRegularModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Process("SimpleRegular")
+    @TLAName("SimpleRegular") @Process
     private static func run(@In(\Self.processes) process: Int) async throws {
         try await beginWrite(process)
         try await finishWrite(process)

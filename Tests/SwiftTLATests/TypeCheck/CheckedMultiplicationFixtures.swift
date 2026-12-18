@@ -2,11 +2,11 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One turn doubles `count`. Two of the three starts overflow; the export keeps the overflow check for them.
-@TLAModel(named: "CheckedMultiplicationOverflow")
+@TLAModel
 struct CheckedMultiplicationOverflow {
     private(set) var count: Int = #anyOf(Set([3, 9_223_372_036_854_775_807, -9_223_372_036_854_775_807]))
 
-    @Process("algorithm", label: "CheckedMultiplicationOverflow")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }

@@ -241,7 +241,7 @@ The compiler derives the control location from the `@Process` method, and `posit
 
 The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L65)
 
-The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that calls to `send` reach the same snapshot as `runToCompletion`. [Execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L22-L63) · [Stepping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86)
+The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that taking one step at a time reaches the same snapshot as a complete run. [Execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L22-L63) · [Stepping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86)
 
 </details>
 

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCKVS")
+@TLAName("MCKVS") @TLAModel
 package struct TransactionalKeyValueStoreModel {
     package enum Key: CaseIterable { case k1, k2, k3 }
     package enum Transaction: CaseIterable { case t1, t2, t3 }

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Slush")
+@TLAName("Slush") @TLAModel
 package struct SlushModel {
     package enum ID: String, CaseIterable {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4

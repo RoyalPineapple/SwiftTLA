@@ -1,9 +1,8 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// An action names its configured sequence domain through local aliases; the choice still reads the configured limit.
-@TLAModel(named: "ConfiguredAlgorithmBindingMachine")
+@TLAModel
 struct ConfiguredAlgorithmBindingMachine {
     let limit: Int
 
@@ -26,53 +25,35 @@ struct ConfiguredAlgorithmBindingMachine {
     }
 }
 
-@TLAModel(.fixture)
-enum ConfiguredSequenceDomainMachine {
-    @_FixtureConfiguration struct Configuration {
-        package let members: Set<Int>
-        package let lengths: Set<Int>
+/// Starting sequences drawn from configured members and lengths, as plain rows and as nondecreasing rows.
+@TLAModel
+struct ConfiguredSequenceDomainMachine {
+    package let members: Set<Int>
+    package let lengths: Set<Int>
+
+    private(set) var row: [Int]
+    private(set) var sorted: [Int]
+
+    init(members: Set<Int>, lengths: Set<Int>) {
+        self.members = members
+        self.lengths = lengths
+        row = #anyOf(Array.all(of: members, counts: lengths))
+        sorted = #anyOf(Array.allSorted(of: members, counts: lengths))
     }
 
-    @_FixtureState struct State {
-        var row: [Int]
-        var sorted: [Int]
-        var zeroBased: ZeroBasedSequence<Int>
-    }
+    @Action mutating func stay() throws { try #when(true) }
+    @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= 2 && sorted.count <= 2 }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredSequenceDomainMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                row: .oneOf(Sequences(of: config.members, lengths: config.lengths)),
-                sorted: .oneOf(SortedSequences(of: config.members, lengths: config.lengths)),
-                zeroBased: .oneOf(ZeroBasedSequences(of: config.members, lengths: config.lengths)))
-
-            Do(Action.stay) { Skip() }
-            Invariant("Bounded") { state.row.count <= 2 && state.sorted.count <= 2 && state.zeroBased.count <= 2 }
-            Validation("empty", label: "Empty") {
-                Bind(config.members, to: Set<Int>([]))
-                Bind(config.lengths, to: Set<Int>([0, 1, 2]))
-            }
-            Validation("one", label: "One") {
-                Bind(config.members, to: Set<Int>([1]))
-                Bind(config.lengths, to: Set<Int>([0, 1, 2]))
-            }
-            Validation("two", label: "Two") {
-                Bind(config.members, to: Set<Int>([1, 2]))
-                Bind(config.lengths, to: Set<Int>([0, 1, 2]))
-            }
-            Validation("zeroLength", label: "Zero length") {
-                Bind(config.members, to: Set<Int>([1, 2]))
-                Bind(config.lengths, to: Set<Int>([0]))
-            }
-            Validation("positiveLengths", label: "Positive lengths") {
-                Bind(config.members, to: Set<Int>([1, 2]))
-                Bind(config.lengths, to: Set<Int>([1, 2]))
-            }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(members: [], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .run("one", label: "One", configuration: .init(members: [1], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .run("two", label: "Two", configuration: .init(members: [1, 2], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .run("zeroLength", label: "Zero length", configuration: .init(members: [1, 2], lengths: [0]),
+                 checking: [.Bounded]),
+            .run("positiveLengths", label: "Positive lengths", configuration: .init(members: [1, 2], lengths: [1, 2]),
+                 checking: [.Bounded])
+        ]
     }
 }
 

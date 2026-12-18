@@ -1,36 +1,21 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Independent Do permits a later write to supersede the append. A PlusCal label cannot write items twice.
-@TLAModel(.fixture)
-enum ConditionalCapturedCollection {
-    @_FixtureConfiguration struct Configuration {
-        package let input: [Int]
-    }
+/// The append runs first, then the arm may replace the whole array; the read after the arm reaches past the start of
+/// a one-element input.
+@TLAModel
+struct ConditionalCapturedCollection {
+    package let input: [Int]
 
-    @_FixtureState struct State {
-        var input: [Int]
-        var items: [Int] = [1]
-        var observed: Int = 0
-    }
+    private(set) var items: [Int] = [1]
+    private(set) var observed = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ConditionalCapturedCollection") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, input: .value(config.input))
-            Do(Action.advance) {
-                state.items.append(4)
-                If(state.input.count == 2) {
-                    Assign(state.items, to: state.input)
-                }
-                Assign(state.observed, to: state.input[state.input.count - 1])
-            }
+    @Action mutating func advance() {
+        items.append(4)
+        if input.count == 2 {
+            items = input
         }
+        observed = input[input.count - 2]
     }
 }
 
@@ -48,7 +33,7 @@ struct SequentialInputSum {
         pending = input
     }
 
-    @Process("sum", label: "SequentialInputSum")
+    @TLAName("sum") @Process
     private static func run() async throws {
         while try await add() {}
         try await record()
@@ -73,7 +58,7 @@ struct SequentialDoubling {
     private(set) var value: Int = #anyOf(Set([1, 2_305_843_009_213_693_952]))
     private(set) var rounds = 0
 
-    @Process("doubling", label: "SequentialDoubling")
+    @TLAName("doubling") @Process
     private static func run() async throws {
         while try await grow() {}
     }
@@ -94,7 +79,7 @@ struct SequentialDoubling {
 struct SequentialTwoArmStep {
     private(set) var value = 0
 
-    @Process("algorithm", label: "SequentialTwoArmStep")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await prepare()
         try await fork()
@@ -116,7 +101,7 @@ struct SequentialTwoArmStep {
 struct SequentialTwoMemberChoice {
     private(set) var value = 0
 
-    @Process("algorithm", label: "SequentialTwoMemberChoice")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await prepare()
         try await pick()
@@ -135,7 +120,7 @@ struct SequentialTwoMemberChoice {
 struct SequentialBlockedStep {
     private(set) var value = 0
 
-    @Process("algorithm", label: "SequentialBlockedStep")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await prepare()
         try await wait()
@@ -150,50 +135,43 @@ struct SequentialBlockedStep {
 }
 
 /// Each step reads one script entry and changes a collection in one arm of a condition. An entry past the
-/// end of `items` fails in its arm, and a large entry overflows `total` after the arms.
-@TLAModel(.fixture)
-enum ConditionalCollectionWrites {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let script: [Int]
+/// end of `items` traps in its arm, and a large entry overflows `total` after the arms.
+@TLAModel
+struct ConditionalCollectionWrites {
+    let script: [Int]
+
+    private(set) var items: [Int] = [5, 6, 7]
+    private(set) var seen: Set<Int> = []
+    private(set) var counts: [Int: Int] = [:]
+    private(set) var cursor = 0
+    private(set) var total = 0
+
+    @Fair @TLAName("ConditionalCollectionWrites") @Process
+    private static func run() async throws {
+        while try await apply() {}
     }
 
-    @_FixtureState struct State {
-        var items: [Int] = [5, 6, 7]
-        var seen: Set<Int> = Set<Int>()
-        var counts: [Int: Int] = [:]
-        var cursor: Int = 0
-        var total: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case apply
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ConditionalCollectionWrites") { state, config in
-            Algorithm("ConditionalCollectionWrites", fairness: .weak) {
-                While(Action.apply, state.cursor < config.script.count) {
-                    state.cursor += 1
-                    If(config.script[state.cursor] > 10) {
-                        // A position past the end of `items` fails here.
-                        state.items[config.script[state.cursor] - 10].set(state.total)
-                        Assign(state.seen, to: state.seen.inserting(config.script[state.cursor]))
-                    }.ElseIf(config.script[state.cursor] > 5) {
-                        state.items.swapAt(config.script[state.cursor] - 5, state.items.count)
-                        Assign(state.counts,
-                               to: state.counts.updatingValue(state.items[1], forKey: config.script[state.cursor]))
-                    }.ElseIf(config.script[state.cursor] > 0) {
-                        state.items.append(state.total)
-                        Assign(state.seen, to: state.seen.removing(config.script[state.cursor] + 10))
-                    } else: {
-                        // The whole value, in the arm beside the in-place writes of the same variable.
-                        Assign(state.items, to: state.items.appending(state.total).appending(state.cursor))
-                    }
-                    state.total += config.script[state.cursor]
-                }
+    @Step private mutating func apply() -> Bool {
+        if cursor < script.count {
+            cursor += 1
+            let entry = script[cursor - 1]
+            if entry > 10 {
+                items[entry - 11] = total
+                seen.insert(entry)
+            } else if entry > 5 {
+                items.swapAt(entry - 6, items.count - 1)
+                counts[entry] = items[0]
+            } else if entry > 0 {
+                items.append(total)
+                seen.remove(entry + 10)
+            } else {
+                // The whole value, in the arm beside the element writes of the same variable.
+                items = items + [total, cursor]
             }
+            total += entry
+            return true
+        } else {
+            return false
         }
     }
 }
@@ -205,7 +183,7 @@ struct SequentialSendBetweenInlineSteps {
     private(set) var items: [Int] = []
     private(set) var rounds = 0
 
-    @Process("SequentialSendBetweenInlineSteps", label: "SequentialSendBetweenInlineSteps")
+    @TLAName("SequentialSendBetweenInlineSteps") @Process
     private static func run() async throws {
         while try await grow() {
             try await pick()

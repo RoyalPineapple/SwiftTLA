@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Sailfish")
+@TLAName("Sailfish") @TLAModel
 package struct SailfishConsensus {
     package enum Member: CaseIterable, Sendable {
         case n1, n2, n3, n4

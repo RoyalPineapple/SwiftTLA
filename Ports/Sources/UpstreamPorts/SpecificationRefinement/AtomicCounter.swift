@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "abstract")
+@TLAName("abstract") @TLAModel
 package struct AtomicCounter {
     @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
     private(set) package var counter = 0

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "HourClock2")
+@TLAName("HourClock2") @TLAModel
 package struct HourClock2Model {
     private(set) package var hr: Int = #anyOf(1...12)
 

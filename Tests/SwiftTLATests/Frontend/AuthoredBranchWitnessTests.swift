@@ -73,7 +73,7 @@ struct AuthoredBranchWitnessTests {
             var value: Int = #anyOf(0...2)
             var route: Int = #anyOf(0...2)
 
-            @Process("advanceValue") static func process() async throws {
+            @TLAName("advanceValue") @Process static func process() async throws {
                 while true {
                     if try await advance() {
                         try await alternate()
@@ -141,14 +141,14 @@ struct AuthoredBranchWitnessTests {
                         precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
-                            try sent.send(.advance)
+                            try sent.step(.advance)
                             fatalError("Different hidden control states must be ambiguous")
                         } catch GeneratedMachineError.ambiguousAction {}
                         precondition(sent.snapshot == start.snapshot)
                     } else {
                         precondition(yields.map(\.retained) == (route == 0 ? [true, false] : [true]))
                         precondition(successors.count == 1)
-                        try sent.send(.advance)
+                        try sent.step(.advance)
                         precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
                     }
                 }

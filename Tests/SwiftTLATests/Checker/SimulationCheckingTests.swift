@@ -5,10 +5,10 @@ import Testing
 @testable import UpstreamParity
 
 struct SimulationCheckingTests {
-    @Test("Simulation revisits complete states and never treats a depth cutoff as success")
+    @Test("Simulation never treats a depth cutoff as success")
     func checksEachBehaviorLevel() throws {
-        let initial = try RevisitedStateCheckingLevelModel.Machine.makeMachine()
-        let checking = ModelChecks<RevisitedStateCheckingLevelModel.Machine.Property>(
+        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
+        let checking = ModelChecks<SimulationDepthCounterModel.Machine.Property>(
             properties: [.BeforeThirdState], checkDeadlock: false)
         var generator = SystemRandomNumberGenerator()
 
@@ -19,18 +19,16 @@ struct SimulationCheckingTests {
             return
         }
         #expect(reason == .maximumDepth)
-        #expect(prefix.count == 2)
-        #expect(prefix[0].state == prefix[1].state)
+        #expect(prefix.map { $0.state.state.value } == [0, 1])
 
         let violating = try MachineSimulator.run(
             initialMachines: [initial], maximumDepth: 2, checking: checking, using: &generator)
         guard case .counterexample(let witness) = violating else {
-            Issue.record("The third visit must violate the level-dependent invariant")
+            Issue.record("The third state must violate the invariant")
             return
         }
         #expect(witness.violations == [.invariant(.BeforeThirdState)])
-        #expect(witness.trace.count == 3)
-        #expect(witness.trace.allSatisfy { $0.state == initial.snapshot })
+        #expect(witness.trace.map { $0.state.state.value } == [0, 1, 2])
         #expect(witness.transitions.map(\.action) == [.loop, .loop])
     }
 
@@ -117,7 +115,7 @@ struct SimulationCheckingTests {
 
     @Test("model-owned simulation settings drive generated-machine sampling")
     func configuredScenarioSamplesRequestedTraces() throws {
-        let scenario = try #require(LaterTraceSafetySimulationModel.Machine.validationScenarios().first)
+        let scenario = try #require(LaterTraceSafetySimulationModel.scenarios().first)
         #expect(scenario.checkingMode == .simulation(traces: 2, maximumDepth: 2))
         var generator = LaterTraceCandidateGenerator()
         let result = try scenario.simulate(using: &generator)

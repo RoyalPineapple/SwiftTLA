@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "kvstore")
+@TLAName("kvstore") @TLAModel
 package struct KeyValueStoreModel {
     package enum Atom: String, CaseIterable {
         case a = "A", b = "B", c = "C"

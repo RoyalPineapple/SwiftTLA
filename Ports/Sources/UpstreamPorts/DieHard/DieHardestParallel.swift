@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DieHardestParallel")
+@TLAName("DieHardestParallel") @TLAModel
 package struct DieHardestParallelModel {
     @TLAName("Capacities")
     package let capacities: [[String: Int]]

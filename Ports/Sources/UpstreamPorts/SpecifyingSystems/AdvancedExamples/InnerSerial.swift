@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInnerSerial")
+@TLAName("MCInnerSerial") @TLAModel
 package struct InnerSerialModel {
     package enum Atom: CaseIterable {
         case p1, p2, r1, a1, v1, v2

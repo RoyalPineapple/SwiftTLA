@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// Sixteen variables: thirteen with one initial value each and three chosen from a set, the last
 /// one from a set that depends on the first. Each kind used to add a level of nesting to the
 /// generated initial-state code.
-@TLAModel(named: "ManyVariableInitialState")
+@TLAName("ManyVariableInitialState") @TLAModel
 struct ManyVariableInitialStateModel {
     private(set) var c0: Int
     private(set) var v0: Int = 0
@@ -29,7 +29,7 @@ struct ManyVariableInitialStateModel {
         c2 = #anyOf(c0...1)
     }
 
-    @Process("manyVariableInitialState", label: "ManyVariableInitialState")
+    @TLAName("manyVariableInitialState") @Process
     private static func run() async throws {
         try await advance()
     }

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "MCYoYoPruning")
+@TLAName("MCYoYoPruning") @TLAModel
 package struct YoYoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up
@@ -200,7 +200,15 @@ package struct YoYoPruningModel {
         }
     }
 
-    @TLAName("FinishIffTerminated") @Invariant var finishMatchesTermination: Bool { !isEnabled(.next) == terminated }
+    /// Whether some action can step: TLA+ `ENABLED Next`.
+    var canStep: Bool {
+        nodes.contains { node in
+            isEnabled(.action(.sendFromSource(node: node))) || isEnabled(.action(.forwardDownstream(node: node)))
+                || isEnabled(.action(.receiveAtSource(node: node))) || isEnabled(.action(.replyUpstream(node: node)))
+        }
+    }
+
+    @TLAName("FinishIffTerminated") @Invariant var finishMatchesTermination: Bool { !canStep == terminated }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(terminated) }
 }
 

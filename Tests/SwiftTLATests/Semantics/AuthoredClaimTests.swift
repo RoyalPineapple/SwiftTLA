@@ -15,16 +15,29 @@ struct AuthoredClaimTests {
         #expect(level.contains("SwiftTLA._withCheckingLevel(level) { _model.`beforeThirdState` }"))
     }
 
+    @Test("The machine checks a temporal claim by reading the author's property, and answers isEnabled(.next) itself")
+    func authoredTemporal() throws {
+        let swift = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
+            .nativeMembers().map(\.description).joined(separator: "\n")
+        // The shape the reader took from the source, with every leaf read from the author's property.
+        #expect(swift.contains("SwiftTLA._authoredTemporalCondition(.always(false))"))
+        #expect(swift.contains("SwiftTLA._authoredTemporal(in: state, nextState: nextState)"))
+        #expect(swift.contains("_model.`progress`"))
+        #expect(swift.contains("_model.`available`"))
+        #expect(swift.contains("next: { try !Self(execution: state).enabledActions().isEmpty }"))
+        #expect(!swift.contains("_temporal0_0"))
+    }
+
     @Test("An invariant that calls a private helper holds, then fails after three bumps")
     func helperInvariant() throws {
         var machine = try AuthoredClaimCounter.Machine.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties().isEmpty)
-        try machine.send(.bump)
-        try machine.send(.bump)
+        try machine.step(.bump)
+        try machine.step(.bump)
         #expect(try machine.violatedInvariants(atLevel: 3).isEmpty)
         #expect(try machine.matchedReachabilityProperties() == [.ReachesTwo])
-        try machine.send(.bump)
+        try machine.step(.bump)
         #expect(try machine.violatedInvariants(atLevel: 4) == [.BelowThree])
 
         let result = try ReachabilityGraph.check(initialMachines: [AuthoredClaimCounter.Machine.makeMachine()], maximumStates: 10,
@@ -42,7 +55,7 @@ struct AuthoredClaimTests {
     func positionInClaims() throws {
         var machine = try AuthoredClaimProcess.Machine.makeMachine()
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        for _ in 0..<3 { try machine.send(.tick) }
+        for _ in 0..<3 { try machine.step(.tick) }
         #expect(try machine.violatedInvariants(atLevel: 4) == [.NeverFinished])
         #expect(try machine.matchedReachabilityProperties() == [.Finished])
 

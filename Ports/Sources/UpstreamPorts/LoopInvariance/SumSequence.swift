@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 /// The upstream proof example's unbounded sequence-summing algorithm.
 @Fair
-@TLAModel(named: "SumSequence")
+@TLAName("SumSequence") @TLAModel
 package struct SumSequenceModel {
     @TLAName("Values") package let values: Set<Int>
 
@@ -29,7 +29,7 @@ package struct SumSequenceModel {
         current.isEmpty ? 0 : current[0] + sequenceSum(Array(current.dropFirst()))
     }
 
-    @Process("SumSequence")
+    @TLAName("SumSequence") @Process
     private static func sumSequence() async throws {
         try await accumulate()
     }

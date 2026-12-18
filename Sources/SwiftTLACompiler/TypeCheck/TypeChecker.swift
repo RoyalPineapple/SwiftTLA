@@ -397,10 +397,7 @@ package struct TypeChecker: Sendable {
                 expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
                 behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
                 fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") },
-                postcondition: try scenario.postcondition.map { postcondition in
-                    try postcondition.map { try checkOperand($0, expected: .bool) }
-                })
+                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") })
         }
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCWriteThroughCache")
+@TLAName("MCWriteThroughCache") @TLAModel
 package struct WriteThroughCacheModel {
     package enum Atom: CaseIterable {
         case p1, p2, a1, a2, a3, v1, v2

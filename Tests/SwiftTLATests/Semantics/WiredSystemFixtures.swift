@@ -45,18 +45,6 @@ struct MeteredLog {
     @Invariant var inOrder: Bool { log.total != 2 }
 }
 
-/// A lamp that is already lit refuses a ring. Its wire drops the refused message instead of keeping it waiting.
-@TLAModel
-struct BellAndLamp {
-    private(set) var bell = Bell()
-    private(set) var lamp = Lamp()
-
-    @Wiring var wires: Wires<Self> {
-        Wire(\.bell, .ring, to: \.lamp, .light, unaccepted: .discard)
-        Passthrough(\.bell, .press)
-    }
-}
-
 @Effects enum TickerOut: Hashable, Sendable { case tick }
 
 /// A member's own invariant is checked on every state of the system and reported under the member's role.

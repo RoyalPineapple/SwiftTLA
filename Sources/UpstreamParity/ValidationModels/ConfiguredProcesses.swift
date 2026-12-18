@@ -6,7 +6,7 @@ package struct ConfiguredProcessMachine {
     package let nodes: Set<Int>
 
     private(set) package var selected: Set<Int>
-    @Control private(set) var visited: [Int: Bool]
+    private(set) var visited: [Int: Bool]
 
     init(nodes: Set<Int>) {
         self.nodes = nodes
@@ -14,7 +14,7 @@ package struct ConfiguredProcessMachine {
         visited = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, false) })
     }
 
-    @Process("Visits")
+    @TLAName("Visits") @Process
     private static func visits(@In(\Self.nodes) member: Int) async throws {
         try await visit(member)
     }
@@ -48,7 +48,7 @@ package struct WeaklyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Fair @Process("Visits")
+    @Fair @TLAName("Visits") @Process
     private static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
@@ -78,7 +78,7 @@ package struct StronglyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Fair(.strong) @Process("Visits")
+    @Fair(.strong) @TLAName("Visits") @Process
     private static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }

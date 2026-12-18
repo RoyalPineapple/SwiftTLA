@@ -24,15 +24,9 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     typealias Machine = NativeReportOutcomeModel.Machine
     typealias Property = Machine.Property
 
-    enum InfrastructureFailure: Error { case postconditionServiceUnavailable }
-
     var allowsRun = true
     var safeThrough = 1
-    var requiredLevel = 2
     var expectedInvariant: ValidationExpectation = .satisfied
-    var expectedPostcondition: ValidationExpectation = .satisfied
-    var interruptsPostcondition = false
-    var omitsPostconditionVerdict = false
 
     let name = "outcomeDistinction"
     let displayName = "Outcome distinction"
@@ -40,8 +34,6 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     let behavior = ModelBehavior.initialAndNext
     let checking = ModelChecks<Property>(properties: [.WithinLimit, .Nonnegative], checkDeadlock: false)
     let deadlockExpectation: ValidationExpectation? = nil
-    let postconditionName: String? = "RequiredDiscoveryLevel"
-    var postconditionExpectation: ValidationExpectation? { expectedPostcondition }
     var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
     var expectations: [Property: ValidationExpectation] {
         [.WithinLimit: expectedInvariant, .Nonnegative: .satisfied]
@@ -49,10 +41,5 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
 
     func initialMachines() throws -> [Machine] {
         [try Machine.makeMachine(configuration: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
-    }
-
-    func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool? {
-        if interruptsPostcondition { throw InfrastructureFailure.postconditionServiceUnavailable }
-        return omitsPostconditionVerdict ? nil : summary.maximumLevel == requiredLevel
     }
 }

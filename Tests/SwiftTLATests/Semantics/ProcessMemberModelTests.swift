@@ -65,52 +65,53 @@ struct ProcessMemberModelTests {
         var office = try Office.Interleaving.makeMachine()
         let start = try #require(try action(named: "worker_start", at: office))
         #expect(try !office.isEnabled(start))
-        try office.send(.post)
-        try office.send(.deliver_dispatcher_job)
+        try office.step(.post)
+        try office.step(.deliver_dispatcher_job)
         #expect(try office.isEnabled(start))
-        try office.send(start)
+        try office.step(start)
         let finish = try #require(try action(named: "worker_finish", at: office))
-        try office.send(finish)
+        try office.step(finish)
         let model = try office._systemModel()
         #expect(model.worker.position == .finished)
         #expect(model.worker.done == 1 && model.worker.jobs == 0)
         // A finished process takes no turn. The worker still takes jobs, which it holds.
         #expect(try !office.isEnabled(start) && !office.isEnabled(finish))
-        try office.send(.post)
-        try office.send(.deliver_dispatcher_job)
+        try office.step(.post)
+        try office.step(.deliver_dispatcher_job)
         #expect(try office._systemModel().worker.jobs == 1)
     }
 
     @Test("A running office takes the input, then the delivery and the two turns, round robin, until it is quiet")
     func runDrainsTheTurns() throws {
+        var run = MachineRun<Office.Interleaving>()
         var office = try Office.Interleaving.makeMachine()
-        var context = CheckingContext(registers: Office.Interleaving.CheckingRegisters())
-        var outputs = try office.take(office.steps(checking: &context).filter { $0.action == .post })
-        var order = SystemScheduling.firstOrder(count: Office.Interleaving._systemInsideStepCount)
+        let input = try run.input(.post, to: office)
+        office = input.machine
+        var outputs = input.requests
         var picks: [Int] = []
-        while true {
-            let next = try office.runNext(order: &order, outputs: &outputs)
-            guard next != 0 else { break }
-            picks.append(next)
+        while let next = try run.next(after: office) {
+            office = next.outcome.machine
+            outputs += next.outcome.requests
+            picks.append(next.number)
             try #require(picks.count < 10, "the office does not become quiet")
         }
         // The delivery (step 1), then `start` (step 2), then `finish` (step 3). Nothing leaves the office.
         #expect(picks == [1, 2, 3])
         #expect(outputs.isEmpty)
 
-        // `run(_:)` takes the same steps.
+        // `send(_:)` takes the same steps.
         var run = try Office.Interleaving.makeMachine()
-        #expect(try run.run(.post).isEmpty)
+        #expect(try run.send(.post).isEmpty)
         #expect(run.snapshot == office.snapshot)
         #expect(try run._systemModel().worker.position == .finished)
         // The second job is delivered and held: the process has finished.
-        #expect(try run.run(.post).isEmpty)
+        #expect(try run.send(.post).isEmpty)
         #expect(try run._systemModel().worker.jobs == 1)
         #expect(run.snapshot.queues.map(\.count) == [0])
 
         // One wall further in, the run is the same.
         var nested = try NestedOffice.Interleaving.makeMachine()
-        #expect(try nested.run(.post).isEmpty)
+        #expect(try nested.send(.post).isEmpty)
         #expect(try nested._systemModel().desk.worker.position == .finished)
     }
 

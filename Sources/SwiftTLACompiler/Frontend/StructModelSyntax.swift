@@ -96,12 +96,13 @@ package struct StructModelSyntax {
             ?? configurationFields.compactMap(name)
         let methods = actions.map { action in
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
-                .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
+                .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
+                domains: action.isProcessTurn ? [] : action.parameters.indices.map {
+                    action.parameters[$0].domain == nil ? nil : Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                }))
         }
-        let control = stateFields.filter { Self.controlAttribute(in: $0.decl) != nil }
-        let shown = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }
-        var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: shown.compactMap { identifier($0)?.sourceIdentifierName },
-            actions: Dictionary(methods) { first, _ in first }, readsOnlyItsState: !importsFormalModule, process: processFacts,
+        var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
+            actions: Dictionary(methods) { first, _ in first }, process: processFacts,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
         facts.constraints = claimNames(.constraint).map(\.swiftName)
         facts.actionConstraints = claimNames(.actionConstraint).map(\.swiftName)
@@ -109,7 +110,22 @@ package struct StructModelSyntax {
         facts.actionConstraintNames = properties.filter { $0.role == .actionConstraint }.map(\.name)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         facts.views = claimProperties(.stateView)
-        facts.controls = control.compactMap { identifier($0)?.sourceIdentifierName }
+        facts.claimSwiftNames = Dictionary(properties.filter { [.invariant, .reachable, .temporal].contains($0.role) }
+            .compactMap { property -> (String, String)? in
+                if let method = property.declaration.as(FunctionDeclSyntax.self) {
+                    return (property.name, method.name.sourceIdentifierName)
+                }
+                guard let token = property.declaration.as(VariableDeclSyntax.self)?.bindings.first?.pattern
+                    .as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+                return (property.name, token.sourceIdentifierName)
+            }) { first, _ in first }
+        // A `@Temporal` method takes its `@In` parameter by the label the machine calls it with.
+        facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
+            guard let method = property.declaration.as(FunctionDeclSyntax.self) else { return nil }
+            return (property.name, method.signature.parameterClause.parameters.map { parameter -> String? in
+                parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
+            })
+        }) { first, _ in first }
         // `Checking.level` is the level of the state in the checker's search. The machine binds it around the author's code
         // only for a model that writes it somewhere: a helper the action or the claim calls may read it.
         facts.readsCheckingLevel = model.memberBlock.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
@@ -125,24 +141,18 @@ package struct StructModelSyntax {
     /// needs none of it, and running it again for every step would also run each of its failures again.
     ///
     /// It lives in an extension, so the struct keeps the memberwise initializer Swift gives it. It takes `State` and
-    /// `Configuration` whole: they hold each field with the author's own type. A `@Control` property is outside State, so
-    /// it comes as its own parameter, and so does where the process stands. Their types can be private to the struct,
-    /// and then the initializer is too.
+    /// `Configuration` whole: they hold each field with the author's own type. Where the process stands comes as its own
+    /// parameter. Its type can be private to the struct, and then the initializer is too.
     package var loadingInitializer: String? {
-        guard !actions.isEmpty, let fields = try? AuthoredStateField.read(members: stateFields, ownerName: typeName,
-            source: Syntax(model), allowsControl: true, initialType: Self.stateTypeName) else { return nil }
+        guard hasMachine, let fields = try? AuthoredStateField.read(members: stateFields, ownerName: typeName,
+            source: Syntax(model), initialType: Self.stateTypeName) else { return nil }
         var parameters = ["_swiftTLALoading _swiftTLAState: \(Self.stateTypeName)"]
-        var assignments = fields.filter { !$0.isControl }.map { "self.`\($0.name)` = _swiftTLAState.`\($0.name)`" }
+        var assignments = fields.map { "self.`\($0.name)` = _swiftTLAState.`\($0.name)`" }
         if !configurationFields.isEmpty {
             parameters.append("configuration _swiftTLAConfiguration: \(Self.configurationTypeName)")
             assignments += configurationFields.compactMap {
                 $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
             }.map { "self.`\($0.sourceIdentifierName)` = _swiftTLAConfiguration.`\($0.sourceIdentifierName)`" }
-        }
-        let controls = fields.filter(\.isControl)
-        for (index, field) in controls.enumerated() {
-            parameters.append("`\(field.name)` _swiftTLAControl\(index): \(field.emittedType)")
-            assignments.append("self.`\(field.name)` = _swiftTLAControl\(index)")
         }
         // A process whose machine keeps no position, a loop of one turn, stands where it starts.
         if let process {
@@ -150,23 +160,13 @@ package struct StructModelSyntax {
             parameters.append("position _swiftTLALoadedPosition: \(type)? = nil")
             assignments.append("if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }")
         }
-        let access = controls.isEmpty && process == nil ? "" : "private "
+        let access = process == nil ? "" : "private "
         return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
     }
 
-    /// Whether the model has a `@TLAInstance`. The operators of an imported formal module have no Swift body: only the
-    /// generated step and the generated claims can evaluate them, so such a model keeps both.
-    private var importsFormalModule: Bool {
-        model.memberBlock.members.contains { member in
-            member.decl.as(VariableDeclSyntax.self).map { Self.attribute(named: "TLAInstance", in: $0.attributes) != nil } ?? false
-        }
-    }
-
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
-    /// Only the machine can answer `isEnabled(.next)`, and the author's struct traps on it. A model that writes it anywhere
-    /// keeps all its claims in generated code, because a helper the claim calls may read it. An invariant is checked at the
-    /// level its state was found at, and the machine binds that level for `Checking.level`. A reachability goal is checked
-    /// with no level, so a model that writes `Checking` keeps its goals in generated code.
+    /// An invariant is checked at the level its state was found at, and the machine binds that level for `Checking.level`.
+    /// A reachability goal is checked with no level, so a model that writes `Checking` keeps its goals in generated code.
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
         Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
     }
@@ -175,12 +175,9 @@ package struct StructModelSyntax {
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
-        let asksNext = tokens.indices.contains { index in
-            tokens[index] == "isEnabled" && Array(tokens[(index + 1)...].prefix(3)) == ["(", ".", "next"]
-        }
         let readsLevelWithoutOne = role != .invariant && tokens.contains("Checking")
         // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
-        guard !asksNext, !readsLevelWithoutOne, !tokens.contains("wasOnlyRequest"), !importsFormalModule else { return [] }
+        guard !readsLevelWithoutOne, !tokens.contains("wasOnlyRequest") else { return [] }
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
@@ -220,7 +217,50 @@ package struct StructModelSyntax {
         }
         let parameter = process.function.signature.parameterClause.parameters.first
         return .init(name: process.function.name.text, hasParameter: parameter != nil,
-            label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }, turns: turns)
+            label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text },
+            memberDomain: process.parameter?.domain == nil ? nil : Self.processDomainFunctionName, turns: turns)
+    }
+
+    /// The method that returns the values of parameter `parameter` of the author's method `method`.
+    static func domainFunctionName(method: String, parameter: Int) -> String {
+        "_swiftTLADomain_\(method.filter { $0 != "`" })_\(parameter)"
+    }
+
+    /// The method that returns the values of a process family's identifier.
+    static let processDomainFunctionName = "_swiftTLAProcessDomain"
+
+    /// For each parameter with `@In(values)`, of an `@Action` method or of the process function, two methods of the
+    /// author's struct that evaluate the author's own expression on the struct the machine loads the state into, so a key
+    /// path `\Self.name` reads the property of that state and its configuration. `name()` gives the values the checker
+    /// walks, each once in TLA+'s order of formal values (`SwiftTLA._authoredDomain`): two equal `Set`s can list their
+    /// members in different orders. `name(contains:)` decides whether a sent argument is a member with the collection's own
+    /// `contains`, so a range is never walked to test one value.
+    ///
+    /// The methods live in the extension that holds the loading initializer, so `Self` is the author's struct and a name
+    /// the domain reads resolves as it does where the author wrote it.
+    package var domainFunctions: [String] {
+        func function(_ name: String, _ parameter: Parameter) -> String? {
+            guard let domain = parameter.domain else { return nil }
+            let values = domain.is(KeyPathExprSyntax.self) ? "self[keyPath: \(domain.trimmedDescription)]" : domain.trimmedDescription
+            let type = parameter.type.trimmedDescription
+            return """
+            private func \(name)() -> [\(type)] {
+                SwiftTLA._authoredDomain(\(values))
+            }
+            private func \(name)(contains _swiftTLAValue: \(type)) -> Swift.Bool {
+                (\(values)).contains(_swiftTLAValue)
+            }
+            """
+        }
+        var functions = actions.filter { !$0.isProcessTurn }.flatMap { action in
+            action.parameters.indices.compactMap {
+                function(Self.domainFunctionName(method: action.swiftName, parameter: $0), action.parameters[$0])
+            }
+        }
+        if let parameter = process?.parameter, let member = function(Self.processDomainFunctionName, parameter) {
+            functions.append(member)
+        }
+        return functions
     }
 
     /// The steps whose `Bool?` result the process function or a procedure tests at once. Each step has one name, so one
@@ -239,19 +279,23 @@ package struct StructModelSyntax {
             + procedures.flatMap { [Syntax($0.function)] + $0.turns.map { Syntax($0.function) } }
             + properties.map { Syntax($0.declaration) }
             + refinementProperties.map { Syntax($0) }
-            + typedInstanceProperties.map { Syntax($0) }
     }
     package static let stateTypeName = "State"
     package static let configurationTypeName = "Configuration"
     package static let actionTypeName = "Action"
 
+    /// Whether the model has a machine: state, steps or both. A model with state and no steps is checked on its
+    /// starting states; its `Action` has no cases. A model with neither is a stateless assumption module.
+    var hasMachine: Bool { !actions.isEmpty || !stateFields.isEmpty }
+
     package var header: SpecTypeHeader {
-        SpecTypeHeader(state: actions.isEmpty ? nil : Self.stateTypeName, actions: actions.isEmpty ? nil : Self.actionTypeName,
+        SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
             configuration: configurationFields.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration, name: nil, domains: nil)
     }
 
-    /// A stateless assumption module has no action methods or generated State.
+    /// A struct model has an action, a process, an assumption, a constraint or a stored property. A struct holding
+    /// member models in a `@Wiring` list is a model with members, read by `WiredSystemSyntax`.
     static func recognizes(_ model: StructDeclSyntax) -> Bool {
         model.memberBlock.members.contains { member in
             if let function = member.decl.as(FunctionDeclSyntax.self) {
@@ -260,7 +304,13 @@ package struct StructModelSyntax {
             guard let property = member.decl.as(VariableDeclSyntax.self) else { return false }
             return attribute(named: "Assumption", in: property.attributes) != nil
                 || attribute(named: "Constraint", in: property.attributes) != nil
-        }
+        } || (!WiredSystemSyntax.recognizes(model) && model.memberBlock.members.contains { member in
+            guard let property = member.decl.as(VariableDeclSyntax.self),
+                  !property.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else { return false }
+            return property.bindings.contains { binding in
+                binding.accessorBlock.map { $0.isObserverOnly } ?? true
+            }
+        })
     }
 
     package static func read(_ declaration: some DeclGroupSyntax) throws -> Self? {
@@ -299,13 +349,6 @@ package struct StructModelSyntax {
         var actions: [ActionMethod] = []
         var properties: [CheckingProperty] = []
         for member in members {
-            if let marker = controlAttribute(in: member.decl) {
-                guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindingSpecifier.text == "var",
-                      variable.bindings.count == 1, variable.bindings.first?.accessorBlock == nil,
-                      !variable.modifiers.contains(where: { $0.name.text == "static" }) else {
-                    throw SourceParseDiagnostic(message: "Put @Control on a stored var of a @TLAModel struct.", source: marker)
-                }
-            }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 if let property = try checkingDeclaration(member.decl, attributes: function.attributes, primitives: primitives) {
                     properties.append(property)
@@ -322,7 +365,6 @@ package struct StructModelSyntax {
                 continue
             }
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            if Self.attribute(named: "TLAInstance", in: variable.attributes) != nil { continue }
             if let refinement = attribute(named: "Refinement", in: variable.attributes) {
                 guard try checkingDeclaration(member.decl, attributes: variable.attributes, primitives: primitives) == nil,
                       variable.attributes.compactMap({ $0.as(AttributeSyntax.self) })
@@ -366,20 +408,15 @@ package struct StructModelSyntax {
                     + "input, given when the model is checked.", source: variable)
             }
         }
+        // A model with state and no steps is valid: it is checked on its starting states.
         if actions.isEmpty {
             if let effects {
                 throw SourceParseDiagnostic(message: "Effects require independent @Action methods.", source: effects.syntax)
             }
-            if let field = state.first {
-                throw SourceParseDiagnostic(message: "A model with stored state needs an @Action method.", source: field)
+            if state.isEmpty, let property = properties.first(where: { $0.role != .assumption }) {
+                throw SourceParseDiagnostic(message: "A model without state or actions can only check @Assumption properties.",
+                    source: property.declaration)
             }
-            if let property = properties.first(where: { $0.role != .assumption }) {
-                throw SourceParseDiagnostic(message: "A model without actions can only check @Assumption properties.", source: property.declaration)
-            }
-        }
-        if let query = actions.lazy.compactMap({ NextEnablednessQuery.first(in: $0.function) }).first {
-            throw SourceParseDiagnostic(message: "An action asks about one action: `isEnabled(.action(.name))`. "
-                + "Ask `isEnabled(.next)` in a claim.", source: query)
         }
         let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         if initializers.count > 1 {
@@ -506,8 +543,8 @@ package struct StructModelSyntax {
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
         }
-        let publicState = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }.map(generatedStateField)
-        var source = actions.isEmpty ? "" : "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n"
+        let publicState = stateFields.map(generatedStateField)
+        var source = hasMachine ? "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n" : ""
         if !configurationFields.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(generatedConfigurationField)))\n}\n"
         }
@@ -532,7 +569,8 @@ package struct StructModelSyntax {
             source += "\(access)enum \(Self.actionTypeName): Swift.String, CaseIterable, Sendable\(conformance) {\n"
                 + allActions.map { "    case \($0.swiftName) = \(String(reflecting: $0.formalName))" }.joined(separator: "\n")
                 + "\n\(selectors)}\n"
-        } else if !actions.isEmpty {
+        } else if hasMachine {
+            // A model with state and no steps has an `Action` with no cases: nothing can be sent to it.
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
         if !actions.isEmpty { source += Self.enablednessDeclarations }
@@ -558,11 +596,6 @@ package struct StructModelSyntax {
 
     static func attribute(named name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
         attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { SourceDeclarationTypes.attributeName($0) == name }
-    }
-
-    private static func controlAttribute(in declaration: DeclSyntax) -> AttributeSyntax? {
-        guard let attributed = declaration.asProtocol(WithAttributesSyntax.self) else { return nil }
-        return attribute(named: "Control", in: attributed.attributes)
     }
 
     private static func actionAttribute(_ function: FunctionDeclSyntax) -> AttributeSyntax? {
@@ -842,29 +875,6 @@ private final class EffectRequestBetweenSteps: SyntaxVisitor {
         guard found == nil else { return .skipChildren }
         if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects" {
-            found = node
-        }
-        return .visitChildren
-    }
-}
-
-/// Finds `isEnabled(.next)` in an action. The author's struct answers `isEnabled` about one action; the whole next step
-/// is a question for a claim, which the generated machine evaluates.
-private final class NextEnablednessQuery: SyntaxVisitor {
-    private var found: FunctionCallExprSyntax?
-
-    static func first(in function: FunctionDeclSyntax) -> FunctionCallExprSyntax? {
-        guard let body = function.body else { return nil }
-        let finder = NextEnablednessQuery(viewMode: .sourceAccurate)
-        finder.walk(body)
-        return finder.found
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard found == nil else { return .skipChildren }
-        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled", node.arguments.count == 1,
-           let member = node.arguments.first?.expression.as(MemberAccessExprSyntax.self), member.base == nil,
-           member.declName.baseName.text == "next" {
             found = node
         }
         return .visitChildren

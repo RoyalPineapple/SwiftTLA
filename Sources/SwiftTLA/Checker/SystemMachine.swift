@@ -5,8 +5,8 @@
 // answers and nothing else: it calls a box's own generated step, pushes a request onto the end of its wire's queue,
 // pops the front of a queue. A step of the model's own action is a step of the whole model: it may change the own
 // part and the members it calls at once, and each request goes where the box that made it is wired. A check takes
-// every step from every state; a running system takes an outside input, then the inside steps the model picks until
-// it answers that the system is quiet. Both take the same steps.
+// every step from every state; a running system (`LiveMachine`) takes an outside input, then the inside steps the
+// model picks until it answers that the system is quiet. Both take the same steps.
 //
 // A system is a member of other systems, to any depth. Its inside steps are numbered: first one for each wire, then
 // each member's own inside steps, member by member: the turns of its process, or the deliveries inside a wired member.
@@ -92,12 +92,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let taken = try wire.receiverSteps(snapshot.members, front: queue.first)
         var rest = snapshot.queues
         rest[index] = Array(queue.dropFirst())
-        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: wire.discards) {
+        // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
+        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
         case .deliver:
             return taken.flatMap { sending($0, onto: rest, as: wire.delivery, checking: &context) }
-        case .discard:
-            return [Step(action: wire.dropped, machine: SystemMachine(members: snapshot.members, queues: rest), outputs: [])]
-        case .wait:
+        case .discard, .wait:
             return []
         }
     }
@@ -121,31 +120,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     // MARK: Running
 
-    /// Takes the outside input `action`, then the inside steps the model picks, one at a time, until the model answers
-    /// that the system is quiet. Returns the passed-through requests, in the order the steps made them.
-    public mutating func run(_ action: Action) throws -> [TransitionEffectObservation] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        var outputs = try take(steps(checking: &context).filter { $0.action == action })
-        var order = SystemScheduling.firstOrder(count: Self._systemInsideStepCount)
-        while try runNext(order: &order, outputs: &outputs) != 0 {}
-        return outputs
-    }
-
-    /// Takes the inside step the model picks and returns its number, or zero when the model answers that the system is
-    /// quiet. `order` is the scheduler's: every inside step once, the one that ran longest ago first.
-    mutating func runNext(order: inout [Int], outputs: inout [TransitionEffectObservation]) throws -> Int {
-        var context = CheckingContext(registers: CheckingRegisters())
-        let inside = try (1..<Self._systemInsideStepCount + 1).map { try insideStep($0, checking: &context) }
-        let next = SystemScheduling.nextToRun(order: order, enabled: Self.numbers(of: inside), oldestFirst: false)
-        switch next {
-        case 0:
-            return 0
-        default:
-            outputs += try take(inside[next - 1])
-            order = SystemScheduling.afterRunning(next, in: order)
-            return next
-        }
-    }
+    // A running system is a `LiveMachine` (Runtime/LiveMachine.swift): `send` takes an outside input, then the inside
+    // steps `SystemScheduling` picks until none can run, through `_liveInputOutcomes` and `_liveInsideOutcomes` below.
 
     /// The numbers of the inside steps that the model enables: those with a step.
     static func numbers(of inside: [[Step]]) -> [Int] {
@@ -165,11 +141,31 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    /// Becomes the one outcome of a step an app takes, and returns its outputs. An app's step has exactly one outcome.
-    mutating func take(_ outcomes: [Step]) throws -> [TransitionEffectObservation] {
-        guard let only = outcomes.first else { throw GeneratedMachineError.noMatchingSuccessor }
-        guard outcomes.count == 1 else { throw GeneratedMachineError.ambiguousAction }
-        self = only.machine
-        return only.outputs
+}
+
+/// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries
+/// and its members' passed-through effects, as the generated `Output` enum. A handler gets the author's struct.
+extension SystemMachine: LiveMachine {
+    public typealias Output = Spec.Output
+
+    public static var _liveInsideStepCount: Int { _systemInsideStepCount }
+
+    public func _liveInputOutcomes(_ action: Action) throws
+        -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+    }
+
+    public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try insideStep(number, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
+    }
+
+    public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {
+        try Spec.output(request)
+    }
+
+    public var _liveState: Spec.Model {
+        get throws { try _systemModel() }
     }
 }

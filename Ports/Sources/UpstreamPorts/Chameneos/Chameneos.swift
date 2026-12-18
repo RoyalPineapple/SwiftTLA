@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/Chameneos/Chameneos.tla
-@TLAModel(named: "Chameneos")
+@TLAName("Chameneos") @TLAModel
 package struct ChameneosModel {
     package enum Hue: String, CaseIterable {
         case blue, red, yellow

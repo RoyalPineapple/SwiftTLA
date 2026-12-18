@@ -14,7 +14,7 @@ struct OrderedAssignmentLoweringTests {
     @Test("A dependent initializer preserves the scheduled write in a separate action")
     func otherIntInitializerRetainsActionCheck() throws {
         let model = try CompiledModel(fixtureSource: """
-            @TLAModel(named: "OtherIntInitializer")
+            @TLAModel
             struct OtherIntInitializer {
                 var first: Int
                 var second: Int
@@ -24,7 +24,7 @@ struct OrderedAssignmentLoweringTests {
                     second = first * 2
                 }
 
-                @Process("algorithm") static func run() async throws {
+                @TLAName("algorithm") @Process static func run() async throws {
                     try await step()
                 }
 
@@ -48,7 +48,6 @@ struct OrderedAssignmentLoweringTests {
     /// example models as well as the fixtures below.
     @Test("The engine and example models' Int initializers and ordered steps agree with an independent reading",
           arguments: [
-            ("Sources/SwiftTLAEngineModels/EffectDelivery.swift", "EffectDelivery"),
             ("Sources/SwiftTLAEngineModels/ExplorationControl.swift", "ExplorationControl"),
             ("Sources/SwiftTLAEngineModels/SimulationControl.swift", "SimulationControl"),
             ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "BubbleSort"),
@@ -129,7 +128,7 @@ struct OrderedAssignmentLoweringTests {
                 limit = input.count
             }
 
-            @Process("Order") static func run() async throws {
+            @TLAName("Order") @Process static func run() async throws {
                 while try await readNext() { try await exchange() }
                 try await finish()
             }
@@ -162,7 +161,7 @@ struct OrderedAssignmentLoweringTests {
             ("items = input", "items = otherInput", "variables.authoredArrayInitializers"),
             ("[7, 9]", "[9, 7]", "variables.authoredArrayInitializers"),
             ("limit = input.count", "limit = otherInput.count", "variables.authoredIntInitializers"),
-            ("@Process(\"Order\") ", "", "algorithms.authoredProcess"),
+            ("@TLAName(\"Order\") @Process ", "", "algorithms.authoredProcess"),
             ("{ try await exchange() }", "{}", "algorithms.Order.authoredLabels"),
             ("{ try await exchange() }\n        try await finish()", "{ try await finish() }\n        try await exchange()",
              "algorithms.Order.authoredLabels"),
@@ -527,11 +526,11 @@ struct OrderedAssignmentLoweringTests {
     func orderedIntValidationKeepsInitialOutcomes() throws {
         // The checks are selected on the rendered output, so the model needs no in-model validation.
         let model = try CompiledModel(fixtureSource: """
-            @TLAModel(named: "OrderedIntValidationOutput")
+            @TLAModel
             struct OrderedIntValidationOutput {
                 var value = 0
 
-                @Process("algorithm") static func run() async throws {
+                @TLAName("algorithm") @Process static func run() async throws {
                     try await step()
                 }
 

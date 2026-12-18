@@ -6,21 +6,31 @@ import SwiftTLA
 ///
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
-/// Supply `named:` to use a different formal module name while keeping the Swift type name.
+/// The TLA+ module is named by the struct. `@TLAName("Name") @TLAModel struct Counter` gives it another name.
 /// A struct with independent actions can declare its `@Effects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
-public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =
+public macro TLAModel(refinementTarget: Bool = false, effects: Any.Type? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
-/// Sets the published TLA identifier of a state field, action case, struct model helper, action or claim.
-/// An action or claim is named by its method or property; `@TLAName("TypeOK") @Invariant var typeOK: Bool` names it again.
+/// The old spelling of a module name. It is an error that shows the new one.
+@available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
+public macro TLAModel(refinementTarget: Bool = false, named: StaticString?, effects: Any.Type? = nil) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
+
+/// The one way to give something a TLA+ name other than its Swift name. Everything is named by its Swift name: a model
+/// by its struct, a process by its function, an action or step by its method, a claim by its property, a field by its
+/// name. `@TLAName("TypeOK") @Invariant var typeOK: Bool` names a claim again, `@TLAName("Clock") @TLAModel struct M`
+/// names the module and `@TLAName("Bakery") @Process private static func run()` names the process.
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Keeps a stored variable of a struct model in its execution snapshot and formal model only.
-/// A refinement target may accept checked formal string labels for an enum-valued dictionary.
+/// The old mark of a field that holds a value one process step hands to a later one. It is an error that shows the new way.
+@available(*, unavailable, message: "Write a plain private(set) var: one step writes it and a later step reads it.")
 @attached(peer)
 public macro Control(refinementLabels: Bool = false) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
@@ -46,7 +56,7 @@ public macro Step() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Forma
 /// Makes the thing it marks fair. With no mark there is no fairness.
 ///
 /// - On an `@Action` method: `@Fair @Action mutating func receive()` is TLA+ `WF_vars(receive)`.
-/// - On the `@Process` function of a family: `@Fair @Process("Bakery")` is a PlusCal `fair process`.
+/// - On the `@Process` function of a family: `@Fair @Process` is a PlusCal `fair process`.
 /// - On the `@TLAModel` struct: `@Fair @TLAModel struct M` is `WF_vars(Next)`.
 @attached(peer)
 public macro Fair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -137,10 +147,6 @@ public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Binds a model's computed property to a linked formal module or to one typed instance of it.
-@attached(peer)
-public macro TLAInstance() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
 // MARK: - The model words
 //
 // Each word is a macro, so it stands out from plain Swift, and each expands to one call of a SwiftTLA function, so a
@@ -223,9 +229,18 @@ public macro Refinement(behavior: ModelBehavior = .specification) =
 
 /// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
 /// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
-/// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
+/// The process is named by its function; `@TLAName("Name") @Process` gives it another TLA+ name.
 @attached(peer)
-public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// The old spellings of a process name and label. Each is an error that shows the new spelling.
+@available(*, unavailable, message: "Write @TLAName(\"Name\") @Process to give the process another TLA+ name.")
+@attached(peer)
+public macro Process(_ name: StaticString?, label: StaticString? = nil) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@available(*, unavailable, message: "Remove label: from @Process. The process is named by its function or by @TLAName.")
+@attached(peer)
+public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// A step of a `@Fair` process family where a member may stop forever, like PlusCal's `ncs:-` label:
 /// `@Unfair @Step private func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.

@@ -82,7 +82,7 @@ private extension Array where Element: Sendable {
 
 /// Caller overloads above and the private `_NativeMachineOperations` below shadow library support names; the
 /// generated machine must still bind to the library.
-@TLAModel(named: "NativeSupportBindingModel")
+@TLAModel
 struct NativeSupportBindingModel {
 
     private enum _NativeMachineOperations {
@@ -106,7 +106,7 @@ struct NativeSupportBindingModel {
         minimum = -9_223_372_036_854_775_808
     }
 
-    @Process("algorithm", label: "NativeSupportBindingModel")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }

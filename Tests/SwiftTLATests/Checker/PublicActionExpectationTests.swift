@@ -24,8 +24,6 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        let clock = try String(contentsOf: root.appendingPathComponent(
-            "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift"), encoding: .utf8)
         let camera = try cameraSource(in: root)
         let branch = """
         import SwiftTLA
@@ -33,7 +31,7 @@ struct PublicActionExpectationTests {
         @TLAModel struct Branch {
             var value = 0
 
-            @Process("branch") static func run() async throws {
+            @TLAName("branch") @Process static func run() async throws {
                 while true {
                     while try await choose() {}
                     try await other()
@@ -66,19 +64,18 @@ struct PublicActionExpectationTests {
                 if ambiguous {
                     precondition(Set(successors.map(\\.snapshot)).count == 2)
                     do {
-                        try machine.send(.choose)
+                        try machine.step(.choose)
                         preconditionFailure("distinct process positions must make public send ambiguous")
                     } catch GeneratedMachineError.ambiguousAction {}
                 } else {
                     precondition(successors.map(\\.snapshot) == [before])
-                    try machine.send(.choose)
+                    try machine.step(.choose)
                 }
                 precondition(machine.snapshot == before)
             }
         }
         """
         let cases = [
-            (clock, "ClockModel", "ClockChecks.clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
             (camera, "CameraWorkflow", "CameraChecks.cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
             (branch, "Branch", "BranchChecks.selfLoop", "#when(value == 1)", "#when(value == 0)")
         ]
@@ -167,58 +164,6 @@ struct PublicActionExpectationTests {
         #expect(check.bundle.usesConfiguredInt64)
     }
 
-    @Test("an enabled wrong tick and a disabled tick each fail their interaction while the range holds")
-    func clockMutations() throws {
-        let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
-        var clock = try String(contentsOf: url, encoding: .utf8)
-        for (before, after) in [("hour: Int = #anyOf(0...23)", "hour: Int = #anyOf(23...23)"),
-                                ("minute: Int = #anyOf(0...59)", "minute: Int = #anyOf(59...59)"),
-                                ("second: Int = #anyOf(0...59)", "second: Int = #anyOf(59...59)"),
-                                ("static var initial: State { .init(hour: 0, minute: 0, second: 0) }",
-                                 "static var initial: State { .init(hour: 23, minute: 59, second: 59) }"),
-                                ("expectations: [midnightRollover]", "deadlock: nil, expectations: [midnightRollover]")] {
-            try #require(clock.components(separatedBy: before).count == 2)
-            clock = clock.replacingOccurrences(of: before, with: after)
-        }
-        let reset = "hour = hour == 23 ? 0 : hour + 1"
-        let tick = "mutating func tick() {"
-        try #require(clock.components(separatedBy: reset).count == 2)
-        try #require(clock.components(separatedBy: tick).count == 2)
-        let wrong = clock.replacingOccurrences(of: reset, with: "hour = hour == 23 ? 23 : hour + 1")
-        let disabled = clock.replacingOccurrences(of: "ClockModel", with: "DisabledClock")
-            .replacingOccurrences(of: "ClockChecks", with: "DisabledClockChecks")
-            .replacingOccurrences(of: tick, with: "mutating func tick() throws {\n        try #when(hour != 23 || minute != 59 || second != 59)")
-            .replacingOccurrences(of: "mutating func clock() async {\n        while true { await tick() }",
-                with: "mutating func clock() async throws {\n        while true { try await tick() }")
-        let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
-        @main struct Client {
-            static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {
-                let report = try scenario.checkReport(maximumStates: 4000)
-                guard case .exhausted = report.outcome,
-                      report.selectionSummary == .failed,
-                      report.publicActions.map(\.verdict) == [.failed],
-                      report.description.contains("validTime  HELD"),
-                      report.description.contains("Selected requirements · FAILED"),
-                      report.publicActions[0].detail.contains(observed)
-                else { fatalError(report.description) }
-            }
-            static func main() throws {
-                let wrong = ClockChecks.clockCorrectness
-                let disabled = DisabledClockChecks.clockCorrectness
-                try verify(wrong, observed: "hour: 23, minute: 0, second: 0")
-                try verify(disabled, observed: "noMatchingSuccessor")
-                let limited = try wrong.checkReport(maximumStates: 1)
-                guard case .incomplete = limited.outcome,
-                      limited.selectionSummary == .failed,
-                      limited.description.contains("validTime  UNDETERMINED"),
-                      limited.description.contains("Selected requirements · FAILED")
-                else { fatalError(limited.description) }
-            }
-        }
-        """#].joined(separator: "\n"))
-        try #require(client.status == 0, "\(client.output)")
-    }
-
     @Test("rejection cannot pass after only the hidden control location changes")
     func rejectedControlTransfer() throws {
         typealias Model = ScenarioFairnessSelectionModel
@@ -230,7 +175,7 @@ struct PublicActionExpectationTests {
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
                                                   from: start.state, toFailWith: .noMatchingSuccessor)
         let observed = expectation._check(make: { try Model.Machine.makeMachine($0) }, send: { machine, action in
-            do { try machine.send(action) } catch {
+            do { try machine.step(action) } catch {
                 machine = advanced
                 throw error
             }
@@ -422,7 +367,7 @@ struct PublicActionExpectationTests {
             let increment: Int
             var value: Int = 9_223_372_036_854_775_807
 
-            @Process("accumulate") static func run() async throws {
+            @TLAName("accumulate") @Process static func run() async throws {
                 while true { try await add() }
             }
 
@@ -528,13 +473,13 @@ struct PublicActionExpectationTests {
                 let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
                 let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
                 var live = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-                try live.send(.start)
-                try live.send(.ready)
+                try live.step(.start)
+                try live.step(.ready)
                 var calls = 0
                 func observe(_ expectation: CameraWorkflow.Machine.Expect, changeAfterRejection: Bool) -> PublicActionResult {
                     expectation._check(make: { try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
-                        do { try machine.send(action) } catch {
+                        do { try machine.step(action) } catch {
                             if changeAfterRejection { machine = live }
                             throw error
                         }

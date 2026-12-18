@@ -12,9 +12,9 @@ struct ProcessTurnContractTests {
         for (count, value) in [(1, 1), (2, 3)] {
             let before = machine.snapshot
             #expect(try machine.enabledActions() == [.scan])
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.record) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.record) }
             #expect(machine.snapshot == before)
-            try machine.send(.scan)
+            try machine.step(.scan)
             #expect(machine.state.count == count)
             #expect(machine.state.total == 0)
             let projected = try machine.formalProjection(of: machine.snapshot)
@@ -22,13 +22,13 @@ struct ProcessTurnContractTests {
             #expect(projected.value(for: saved) == .int(value))
         }
         let scanned = machine.snapshot
-        try machine.send(.scan)
+        try machine.step(.scan)
         #expect(machine.snapshot != scanned)
         #expect(try machine.enabledActions() == [.record])
         let completed = try machine.formalProjection(of: machine.snapshot)
         #expect(completed.value(for: position) == .string("Record"))
         #expect(completed.value(for: saved) == .int(3))
-        try machine.send(.record)
+        try machine.step(.record)
         #expect(machine.state.total == 3)
         let graph = try PendingScan.Machine.ValidationScenario.run("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
         #expect(graph.safetyViolations.isEmpty)
@@ -40,7 +40,7 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct AwaitedAction {
             var value = 0
-            @Process("Once") static func once() async throws { try await increment() }
+            @TLAName("Once") @Process static func once() async throws { try await increment() }
             @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
@@ -57,7 +57,7 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct EarlyExit {
             var count = 0
-            @Process("Count") static func countOnce() async throws { try await increment() }
+            @TLAName("Count") @Process static func countOnce() async throws { try await increment() }
             @Step mutating func increment() -> Progress<Void> {
                 if count == 0 { return .pending }
                 count += 1
@@ -82,22 +82,22 @@ struct ProcessTurnContractTests {
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
             try #require(successors.count == 1)
-            try machine.send(.prepare)
+            try machine.step(.prepare)
             #expect(machine.snapshot == successors[0].snapshot)
             #expect(machine.state == .init(prepared: prepared, credit: credit))
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string(next))
         }
 
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.settle) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.settle) }
         #expect(machine.snapshot == before)
         let successors = try machine.successors(for: .transfer)
         try #require(successors.count == 1)
-        try machine.send(.transfer)
+        try machine.step(.transfer)
         #expect(machine.snapshot == successors[0].snapshot)
         #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
-        try machine.send(.settle)
+        try machine.step(.settle)
         #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
@@ -167,20 +167,20 @@ struct ProcessTurnContractTests {
         var machine = try InterleavedTurns.Machine.makeMachine()
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        try machine.send(.reserve(process: 1))
+        try machine.step(.reserve(process: 1))
         let first = machine.snapshot
         let firstResult = try machine.formalProjection(of: first)
         #expect(firstResult.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(0)]))
         #expect(firstResult.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("reserve")]))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.record(process: 2)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.record(process: 2)) }
         #expect(machine.snapshot == first)
-        try machine.send(.reserve(process: 2))
+        try machine.step(.reserve(process: 2))
         let bothResults = try machine.formalProjection(of: machine.snapshot)
         #expect(bothResults.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(2)]))
         #expect(bothResults.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("record")]))
-        try machine.send(.record(process: 1))
+        try machine.step(.record(process: 1))
         #expect(machine.state.total == 1)
-        try machine.send(.record(process: 2))
+        try machine.step(.record(process: 2))
         #expect(machine.state.total == 3)
     }
 

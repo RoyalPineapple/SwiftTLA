@@ -18,19 +18,19 @@ extension ExecutableFieldIdentityTests {
             #expect(try first.successors(for: rejected).isEmpty)
             var trial = first
             #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
-                try trial.send(rejected)
+                try trial.step(rejected)
             }
             #expect(trial.snapshot == first.snapshot)
         }
 
         var arrival = first
-        try arrival.send(registered)
+        try arrival.step(registered)
         let accepted = arrival.snapshot
         #expect(arrival.state.value == 2)
         #expect(try first.isEnabled(registered))
         #expect(try first.successors(for: registered).map(\.snapshot) == [arrival.snapshot])
         #expect(try arrival.enabledActions() == [.next])
-        try arrival.send(.next)
+        try arrival.step(.next)
         #expect(arrival.state.value == 3)
         #expect(try arrival.enabledActions().isEmpty)
 

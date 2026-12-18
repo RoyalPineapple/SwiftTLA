@@ -64,7 +64,7 @@ extension IRProgram {
                 extendedArithmetic: &extendedArithmetic) }) else { return nil }
 
         let predicateIDs = Set(predicates.map(\.id))
-        guard behavior.validationViews.isEmpty, behavior.validationPostconditions.isEmpty,
+        guard behavior.validationViews.isEmpty,
               behavior.validationScenarios.allSatisfy({ scenario in
             scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) }
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil

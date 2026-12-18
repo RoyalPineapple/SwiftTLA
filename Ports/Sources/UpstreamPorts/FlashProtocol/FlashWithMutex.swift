@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "FlashWithMutex")
+@TLAName("FlashWithMutex") @TLAModel
 package struct FlashWithMutexModel {
     package enum Symbol: CaseIterable {
         case n1, n2, d1, d2

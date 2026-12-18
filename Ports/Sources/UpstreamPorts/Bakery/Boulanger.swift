@@ -4,17 +4,17 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Boulanger")
+@TLAName("Boulanger") @TLAModel
 package struct BoulangerModel {
     @TLAName("N") package let processCount: Int
     @TLAName("MaxNat") package let maximumNatural: Int
 
     @TLAName("num") private(set) package var numbers: [Int: Int]
     @TLAName("flag") private(set) package var choosing: [Int: Bool]
-    @Control private(set) var unchecked: [Int: Set<Int>]
-    @Control @TLAName("max") private(set) var maxima: [Int: Int]
-    @Control @TLAName("nxt") private(set) var nextMembers: [Int: Int]
-    @Control private(set) var previous: [Int: Int]
+    private(set) var unchecked: [Int: Set<Int>]
+    @TLAName("max") private(set) var maxima: [Int: Int]
+    @TLAName("nxt") private(set) var nextMembers: [Int: Int]
+    private(set) var previous: [Int: Int]
 
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
@@ -33,7 +33,7 @@ package struct BoulangerModel {
     @Assumption var validMaximum: Bool { maximumNatural >= 0 }
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
-    @Fair @Process("Boulanger")
+    @Fair @TLAName("Boulanger") @Process
     private static func boulanger(@In(\Self.processes) id: Int) async throws {
         while true {
             try await outside(id)

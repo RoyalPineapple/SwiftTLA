@@ -28,7 +28,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(try machine.enabledActions().contains(.Terminating))
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.state.value == 4)
     }
 
@@ -53,10 +53,10 @@ struct GeneratedAlgorithmMachineTests {
         var run = machine
         let start = machine.snapshot
         #expect(try machine.enabledActions() == [.advance])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.Terminating) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.Terminating) }
         #expect(machine.snapshot == start)
 
-        try machine.send(.advance)
+        try machine.step(.advance)
         let done = machine.snapshot
         #expect(machine.state.value == 1)
         #expect(try machine.enabledActions() == [.Terminating])
@@ -65,7 +65,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(edges.map(\.machine.snapshot) == [done])
         #expect(try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []))
         #expect(try machine.successor(for: .Terminating, matching: done)?.snapshot == done)
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == done)
         #expect(try run.runToCompletion(maximumSteps: 1) == 1)
         #expect(run.snapshot == done)
@@ -89,7 +89,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(machine.state.count == 0)
         let action = GeneratedAlgorithmCounter.Action.increment(process: .left)
         let transitionBefore = machine.state
-        try machine.send(action)
+        try machine.step(action)
         #expect(transitionBefore.count == 0)
         #expect(machine.state.count == 1)
     }
@@ -99,7 +99,7 @@ struct GeneratedAlgorithmMachineTests {
         var machine = try SeededCounterMachine.Machine.makeMachine(.init(value: 2))
 
         #expect(machine.state.value == 2)
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 0)
     }
 

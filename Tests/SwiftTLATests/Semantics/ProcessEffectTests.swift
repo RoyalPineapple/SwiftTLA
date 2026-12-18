@@ -47,16 +47,23 @@ struct ProcessEffectTests {
     }
 
     @MainActor
-    @Test("A connected handler receives the request after the step that made it")
+    @Test("A send runs the input, then the process's turns until none can run, and the handler gets each output then")
     func handlerReceivesTheStepRequest() throws {
-        var received: [JobEffect] = []
-        let session = try JobWorker.Machine.makeMachine().connect { _ in { received.append($0) } }
+        var received: [(output: JobEffect, current: Int?)] = []
+        let session = try JobWorker.Machine.makeMachine().connect { output, state in
+            received.append((output: output, current: state.current))
+        }
+        // `submit`, then the turns `take` and `finish`; `take` cannot run again on an empty inbox.
         try session.send(.submit(job: 2))
-        try session.send(.take)
-        #expect(received.isEmpty)
-        try session.send(.finish)
-        #expect(received == [.done(job: 2)])
-        #expect(session.machine.state.current == nil)
+        #expect(received.map(\.output) == [.done(job: 2)])
+        // The state is the state after `finish`, the step that made the output.
+        #expect(received.map(\.current) == [nil])
+        #expect(session.machine.state.current == nil && session.machine.state.inbox.isEmpty)
+
+        // The machine alone takes the same steps and returns the output.
+        var machine = try JobWorker.Machine.makeMachine()
+        #expect(try machine.send(.submit(job: 1)) == [.done(job: 1)])
+        #expect(machine.state.inbox.isEmpty && machine.state.current == nil)
     }
 
     @Test("The TLA+ export assigns the requests of a process step")
@@ -98,7 +105,7 @@ struct ProcessEffectTests {
         #expect(Shift.Interleaving._systemInsideStepCount == 3)
         var shift = try Shift.Interleaving.makeMachine()
         // The input, then the inside steps until the shift is quiet: `start`, `finish`, then the delivery to the tally.
-        #expect(try shift.run(.assign).isEmpty)
+        #expect(try shift.send(.assign).isEmpty)
         let model = try shift._systemModel()
         #expect(model.worker.position == .finished)
         #expect(model.tally.count == 1)

@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct GeneratedStorageAccess {
     private(set) var value = 0
 
-    @Process("generatedStorageAccess") private static func run() async throws {
+    @TLAName("generatedStorageAccess") @Process private static func run() async throws {
         try await advance()
     }
 

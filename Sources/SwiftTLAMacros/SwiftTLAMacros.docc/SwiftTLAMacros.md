@@ -62,8 +62,8 @@ Check a model in a Swift Testing test with `#check` from `SwiftTLATesting`.
 
 ### Macros
 
-- ``TLAModel(refinementTarget:named:effects:)``
+- ``TLAModel(refinementTarget:effects:)``
 - ``Action()``
-- ``Process(_:label:)``
+- ``Process()``
 - ``Step()``
 - ``Wiring()``

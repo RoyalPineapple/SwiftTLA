@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The published stone-scale puzzle, evaluated as a configured assumption.
-@TLAModel(named: "Stones")
+@TLAName("Stones") @TLAModel
 package struct StonesModel {
     @TLAName("W") package let totalWeight: Int
     @TLAName("N") package let stoneCount: Int

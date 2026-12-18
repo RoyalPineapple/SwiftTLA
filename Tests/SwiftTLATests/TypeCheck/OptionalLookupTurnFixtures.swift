@@ -8,7 +8,7 @@ struct OptionalLookupTurn {
     private(set) var choices = 0
     private(set) var total = 0
 
-    @Process("Lookup")
+    @TLAName("Lookup") @Process
     private static func run() async throws {
         while let left = try await choose() {
             if left {

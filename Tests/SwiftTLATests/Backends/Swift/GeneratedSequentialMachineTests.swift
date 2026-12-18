@@ -12,7 +12,7 @@ struct GeneratedSequentialMachineTests {
     func generatedSequentialAlgorithmAdvancesTypedState() throws {
 
         var machine = try GeneratedSequentialCounter.Machine.makeMachine()
-        try machine.send(.increment)
+        try machine.step(.increment)
         #expect(machine.state.count == 1)
     }
 }

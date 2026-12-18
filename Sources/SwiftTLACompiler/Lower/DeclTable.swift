@@ -37,12 +37,11 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let authoredSwiftType: AuthoredSwiftType?
     package fileprivate(set) var preferredValue: CompiledValue?
     package fileprivate(set) var formalName: String
-    package let isControl: Bool
-    package var exposesPublicState: Bool { declaration.origin == .source && !isControl }
+    package var exposesPublicState: Bool { declaration.origin == .source }
 
     init(id: VariableID, declaration: CompiledDeclaration, displayLabel: String?,
          generatedSwiftType: String?, resolvedValueType: CompiledValueType?,
-         authoredSwiftType: AuthoredSwiftType? = nil, formalName: String? = nil, isControl: Bool = false) {
+         authoredSwiftType: AuthoredSwiftType? = nil, formalName: String? = nil) {
         self.id = id
         self.declaration = declaration
         self.displayLabel = displayLabel
@@ -50,7 +49,6 @@ package struct CompiledVariableLayout: Hashable, Sendable {
         self.resolvedValueType = resolvedValueType
         self.authoredSwiftType = authoredSwiftType
         self.formalName = formalName ?? declaration.name
-        self.isControl = isControl
     }
 }
 
@@ -137,7 +135,7 @@ package struct DeclTable: Hashable, Sendable {
                 displayLabel: variable.displayLabel,
                 generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, formalName: variable.tlaName, isControl: variable.isControl
+                authoredSwiftType: variable.authoredSwiftType, formalName: variable.tlaName
             )
         }
         let controlLocations = Self.controlLocations(

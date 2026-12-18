@@ -34,12 +34,6 @@ count and test selection.
 ../../../scripts/local-validation.sh xcode-test GeneratedMachineDocumentationTests/NestedConditionalClientTests release
 ```
 
-For the prepared independent Draft Save iOS client, use the checkout's absolute
-`scripts/local-validation.sh` path with `draft-save-ios <swifttla-sha> <simulator-udid>`
-from the app's root. Follow the [iOS rehearsal](../Examples/DraftSaveiOS/README.md)
-to generate and resolve its workspace first. The route shares the checkout's
-Xcode capacity controls and runs the app tests with the checked workspace pin.
-
 Keep a small model used by one suite private in that suite’s file. Put shared
 fixtures in a separate file. Keep a standalone source fixture when a parser
 or compiler check reads that file as an input.
@@ -146,11 +140,11 @@ and duplicate observations fail the job.
     `ShortestTraceSearchTLCTests`, `SortedMergeTLCTests`,
     `StronglyConnectedComponentsPerInputTLCTests`.
   - Execution and export: `ConstantProjectionRefinementTests`,
-    `DictionaryKeyInsertionAndRemovalTLCTests`, `EffectDeliveryTLCTests`,
-    `ExportedTypeOKTLCTests`, `HelperFunctionTLCTests`,
+    `DictionaryKeyInsertionAndRemovalTLCTests`, `ExportedTypeOKTLCTests`,
+    `HelperFunctionTLCTests`,
     `ImportedModuleByNameExportTests`, `KeyTypeParameterTests`,
     `LibraryDeclarationTests`, `NestedInstanceExportTests`,
-    `PairedMachineTLCTests`, `RecursiveDataTLCTests`,
+    `RecursiveDataTLCTests`,
     `RecursiveHelperTLCTests`, `SequenceFoldExportTests`,
     `TLCIntegerRepresentationTests`, `DivisionAdmissionTLCTests`, `SwiftHelperLocalTests`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,

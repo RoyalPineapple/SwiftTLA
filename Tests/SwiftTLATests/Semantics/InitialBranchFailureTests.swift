@@ -12,39 +12,6 @@ private enum InvalidInitialFailureShape: Error { case unexpected }
 
 @Suite("Initial branch failures")
 struct InitialBranchFailureTests {
-    @Test("A failed dependent expression does not discard its valid initial sibling")
-    func preservesValidInitialSibling() throws {
-        let generated = try DependentDivisionInitialModel.Machine.initialOutcomes()
-        #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
-        #expect(generated.firstFailure == .divisionByZero)
-
-        let firstField = Var<Int>("first")
-        let spec = TLASpec("InitialSibling") {
-            Variable(firstField, in: IntRange(0, through: 2))
-            Variable(Var<Int>("second"), firstField + Int.max)
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let module = try program.renderModule().renderedModuleSource
-        #expect(module.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
-        #expect(!module.contains("__SwiftTLASelectedInitialFailureRecord"))
-    }
-
-    @Test("A selected invariant failure retains its valid initial sibling")
-    func preservesValidSiblingWhenSelectedInvariantFails() throws {
-        let generated = try SelectedInitialInvariantFailureModel.Machine.initialOutcomes()
-        #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
-        #expect(generated.firstFailure == .divisionByZero)
-    }
-
-    @Test("An out-of-domain function read retains the valid initial branch")
-    func preservesValidFunctionReadSibling() throws {
-        let generated = try DependentFunctionReadInitialModel.Machine.initialOutcomes()
-        #expect(generated.states.count == 1)
-        #expect(generated.states[0].state.key == 0)
-        #expect(generated.states[0].state.result == 42)
-        #expect(generated.firstFailure == .functionArgumentOutsideDomain)
-    }
-
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
         let sourceCompilation = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")

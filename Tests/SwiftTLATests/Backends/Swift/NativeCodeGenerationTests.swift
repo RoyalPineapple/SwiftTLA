@@ -47,7 +47,7 @@ struct NativeCodeGenerationTests {
             static func main() throws {
                 try FileManager.default.removeItem(atPath: #filePath)
                 var machine = try Counter.Machine.makeMachine()
-                try machine.send(.tick)
+                try machine.step(.tick)
                 print(machine.state.count)
             }
         }
@@ -298,81 +298,6 @@ struct NativeCodeGenerationTests {
         #expect(throws: EvalError.noMatchingCase) {
             try view.operation.apply(to: &invalid, operandCount: 1)
         }
-    }
-
-    @Test("The evaluated model uses the complete enum declaration for both compiler outputs")
-    func resolvesEvaluatedNumericEnumDeclaration() throws {
-        let fixture = testSourceFile("EvaluatedNumericEnumProjectionFixture.swift")
-        let name = String(describing: EvaluatedNumericEnumProjectionFixture.self)
-        let source = try String(contentsOf: fixture, encoding: .utf8)
-        let specification = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
-        let compilation = try specification.compile()
-        let model = try CompiledModel(fixtureSource: source, declarationNamed: name)
-        let program = model.program
-        try #require(program.identity == compilation.identity)
-        #expect(program.enums.cases["Number"]?.map(\.value) == [.integer(1), .integer(7)])
-        let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
-        #expect(program.variableTypes[number.id] == .named("Number"))
-        let action = try #require(program.behavior.actions.first)
-        let tla = try program.renderModule()
-        #expect(tla.renderedModuleSource.contains("__SwiftTLAActionFailureHistory\(action.id.ordinal) =="))
-        let membersSyntax = try model.nativeMembers()
-        let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
-        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)?.text
-        let plusCal = try #require(renderedPlusCal)
-        #expect(!ConfiguredInt64.isDeclared(in: plusCal))
-        #expect(!plusCal.contains("__\(name)_Int64"))
-        let evaluationBodies = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
-            $0.name.text == "_visitUpdates\(action.id.ordinal)" || $0.name.text == "_step\(action.id.ordinal)"
-        }
-        #expect(evaluationBodies.contains { $0.description.contains("case .`seven`: return 7") })
-        Attachment.record(Array(source.utf8), named: "\(name).swift")
-        Attachment.record(Array(tla.renderedModuleSource.utf8), named: "\(name).tla")
-        let cfg = try tla.configuration.render(usesSymmetryReduction: false)
-        Attachment.record(Array(cfg.utf8), named: "\(name).cfg")
-        let members = membersSyntax.map { $0.formatted().description }.joined(separator: "\n\n")
-        let parsed = Parser.parse(source: members)
-        try #require(!parsed.hasError)
-        let emitted = membersSyntax.flatMap { $0.tokens(viewMode: .sourceAccurate).map(\.text) }
-        let decoded = parsed.tokens(viewMode: .sourceAccurate).map(\.text).filter { !$0.isEmpty }
-        try #require(emitted.elementsEqual(decoded, by: { $0.utf8.elementsEqual($1.utf8) }))
-        Attachment.record(Array(members.utf8), named: "\(name)NativeMembers.swift")
-
-        guard case .and(.guard_, _) = action.body else {
-            Issue.record("The resolved assignment action lost its control guard")
-            return
-        }
-        _ = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-        _ = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
-
-        let conversionPattern = #"case\s+\.`seven`:\s+return\s+7\b"#
-        var search = members.startIndex..<members.endIndex
-        var testedConversions = 0
-        while let corrupt = members.range(of: conversionPattern, options: .regularExpression, range: search) {
-            let changed = members.replacingCharacters(in: corrupt, with: "case .`seven`: return 1")
-            try #require(!Parser.parse(source: changed).hasError)
-            testedConversions += 1
-            search = corrupt.upperBound..<members.endIndex
-        }
-        try #require(testedConversions > 0)
-
-        let algorithm = try #require(specification.sourceAlgorithms.first).model
-
-        func withStepPrefix(_ statement: AlgorithmStatementModel) -> TLASpec {
-            let components = algorithm.components.map { component in
-                guard case .step(let step) = component else { return component }
-                return .step(.init(label: step.label, statements: [statement] + step.statements,
-                    loopCondition: step.loopCondition))
-            }
-            var variant = specification
-            variant.sourceAlgorithms = [.init(model: .init(name: algorithm.name, components: components))]
-            return variant
-        }
-        let rejected = withStepPrefix(.rejected(.invalidTarget))
-        let rejection = try #require(rejected.sourceAlgorithms.first?.validate().first)
-            .compilationDiagnostic(algorithmName: algorithm.name)
-        #expect(throws: rejection) { try rejected.compile() }
     }
 
     @Test("Native emission plans each execution and temporal function once")
@@ -764,7 +689,7 @@ extension NativeCodeGenerationTests {
         let source = Parser.parse(source: """
         struct NestedSource {
             var count: Int = 0
-            @Process("nestedSource", label: "NestedSource")
+            @TLAName("nestedSource") @Process
             static func run() async throws { try await advance() }
             @Step mutating func advance() { count = \(update) }
         }

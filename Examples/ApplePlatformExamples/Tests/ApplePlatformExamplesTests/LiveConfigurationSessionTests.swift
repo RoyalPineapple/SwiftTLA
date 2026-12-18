@@ -120,7 +120,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let requests = CameraRequests()
         let clock = ContinuousClock()
         let start = clock.now
-        let session = try CameraWorkflow.Machine.live().connect { _ in { effect in requests.record(effect) } }
+        let session = try CameraWorkflow.Machine.live().connect { effect, _ in requests.record(effect) }
         XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max, mediaLimit: .max))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
@@ -161,36 +161,56 @@ final class LiveConfigurationSessionTests: XCTestCase {
     /// disconnects a device that is not disconnected.
     @MainActor
     private final class BluetoothApp {
-        var central: TransitionEffectSession<BluetoothLink.Central.Machine, BluetoothLink.Central.Action, CentralEffectRequests>!
-        var device: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectRequests>!
+        /// A message one machine's handler passes to the other. A handler does not send: the app sends each message
+        /// after the send that made it returns.
+        private enum Message {
+            case central(BluetoothLink.Central.Action)
+            case device(BluetoothLink.Device.Action)
+        }
+
+        var central: MachineSession<BluetoothLink.Central.Machine>!
+        var device: MachineSession<BluetoothLink.Device.Machine>!
         var log: [String] = []
         var sent: (central: Set<BluetoothLink.Central.Action>, device: Set<BluetoothLink.Device.Action>) = ([], [])
+        private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.Machine.live().connect { _ in
-                { [unowned self] effect in
-                    self.log.append("\(effect)")
-                    if effect == .connectionsLost, (try? self.device.machine.isEnabled(.disconnect)) == true {
-                        self.send(.disconnect)
-                    }
-                }
+            central = try BluetoothLink.Central.Machine.live().connect { [unowned self] effect, _ in
+                self.log.append("\(effect)")
+                if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.Machine.live().connect { _ in
-                { [unowned self] effect in
-                    self.log.append("\(effect)")
-                    if effect == .requestLink { self.send(.linkRequested) }
-                }
+            device = try BluetoothLink.Device.Machine.live().connect { [unowned self] effect, _ in
+                self.log.append("\(effect)")
+                if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
             }
         }
 
         func send(_ action: BluetoothLink.Central.Action, file: StaticString = #filePath, line: UInt = #line) {
             sent.central.insert(action)
             XCTAssertNoThrow(try central.send(action), "central \(action)", file: file, line: line)
+            deliverMessages(file: file, line: line)
         }
 
         func send(_ action: BluetoothLink.Device.Action, file: StaticString = #filePath, line: UInt = #line) {
             sent.device.insert(action)
             XCTAssertNoThrow(try device.send(action), "device \(action)", file: file, line: line)
+            deliverMessages(file: file, line: line)
+        }
+
+        /// Sends the messages the handlers kept, in order, and those that their sends make in turn.
+        private func deliverMessages(file: StaticString, line: UInt) {
+            while !messages.isEmpty {
+                switch messages.removeFirst() {
+                case .central(let action):
+                    sent.central.insert(action)
+                    XCTAssertNoThrow(try central.send(action), "central \(action)", file: file, line: line)
+                case .device(let action):
+                    // A device that is already disconnected drops it.
+                    guard (try? device.machine.isEnabled(action)) == true else { continue }
+                    sent.device.insert(action)
+                    XCTAssertNoThrow(try device.send(action), "device \(action)", file: file, line: line)
+                }
+            }
         }
 
         /// Sends one action and compares both phases and the work requested since the last call.

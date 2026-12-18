@@ -29,9 +29,9 @@ struct Counter {
         CarID.one: Car(floor: 1, doorsOpen: false),
         CarID.two: Car(floor: 2, doorsOpen: false)
     ]
-    @Control private(set) var visits: [Node: Int] = [Node.only: 0]
+    private(set) var visits: [Node: Int] = [Node.only: 0]
 
-    @Process("counterAlgorithm", label: "Counting algorithm")
+    @TLAName("counterAlgorithm") @Process
     private static func count(@In(Set<Node>([.only])) node: Node) async throws {
         try await advance(node)
     }
@@ -52,7 +52,7 @@ guard scenarios.map(\.name) == ["complete", "repeated"],
     throw FixtureError.invalidTransition
 }
 var counter = try Counter.Machine.makeMachine()
-try counter.send(.advance(process: .only))
+try counter.step(.advance(process: .only))
 guard counter.state.value == 1,
       counter.state.cars[.one]?.floor == 2,
       counter.state.cars[.one]?.doorsOpen == false else {

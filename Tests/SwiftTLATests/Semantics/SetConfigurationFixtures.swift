@@ -9,7 +9,7 @@ struct SetConfiguredMachine {
 
     private(set) var selected: Set<Int> = []
 
-    @Process("selection", label: "Selection")
+    @TLAName("selection") @Process
     private static func run() async throws {
         while true { try await adopt() }
     }

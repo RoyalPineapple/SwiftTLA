@@ -8,7 +8,7 @@ struct UnboundedSequenceTests {
         for input in [[], [1, 2], Array(repeating: 2, count: 10_000)] {
             var machine = try UnboundedSequenceModel.Machine.makeMachine(.init(sequence: input))
             #expect(machine.state.sequence == input)
-            try machine.send(.append)
+            try machine.step(.append)
             #expect(machine.state.sequence == input + [1])
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {

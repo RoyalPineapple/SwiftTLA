@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// `stay` changes nothing, so its successor keeps every variable.
-@TLAModel(named: "GeneratedSkipFrameModel")
+@TLAModel
 struct GeneratedSkipFrameModel {
     private(set) var value: Int = 0
 

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SimpleAllocator")
+@TLAName("SimpleAllocator") @TLAModel
 package struct SimpleAllocatorModel {
     package enum Client: CaseIterable {
         case c1, c2, c3

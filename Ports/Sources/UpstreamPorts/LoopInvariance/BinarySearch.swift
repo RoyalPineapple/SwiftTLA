@@ -11,7 +11,7 @@ import SwiftTLAMacros
 /// nondecreasing sequences. Each midpoint probe and the final exit use the
 /// published label `a`.
 @Fair
-@TLAModel(named: "BinarySearch")
+@TLAName("BinarySearch") @TLAModel
 package struct BinarySearchModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
@@ -44,7 +44,7 @@ package struct BinarySearchModel {
 
     @Assumption var validLength: Bool { maximumSequenceLength >= 0 }
 
-    @Process("BinarySearch")
+    @TLAName("BinarySearch") @Process
     private static func search() async throws {
         try await probeMidpointOrFinish()
     }

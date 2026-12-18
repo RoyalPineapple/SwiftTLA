@@ -7,7 +7,7 @@ import SwiftTLAMacros
 struct IncreasingSelection {
     @TLAName("position") private(set) var cursor: Int = 0
 
-    @Process("increasingSelection", label: "IncreasingSelection")
+    @TLAName("increasingSelection") @Process
     private static func run() async throws {
         while true {
             try await advance()
@@ -24,7 +24,7 @@ struct IncreasingSelection {
 struct ClosedMissingSelection {
     @TLAName("position") private(set) var cursor: Int = 0
 
-    @Process("closedMissingSelection")
+    @TLAName("closedMissingSelection") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -38,7 +38,7 @@ struct ClosedMissingSelection {
 struct MissingStringSelection {
     private(set) var selected: FormalString = "none"
 
-    @Process("missingStringSelection")
+    @TLAName("missingStringSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -52,7 +52,7 @@ struct MissingStringSelection {
 struct NestedMissingSelection {
     @TLAName("position") private(set) var cursor: Int = 0
 
-    @Process("nestedMissingSelection")
+    @TLAName("nestedMissingSelection") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -76,7 +76,7 @@ struct AggregateMissingSelection {
 struct NestedOverflowSelection {
     @TLAName("position") private(set) var cursor: Int = 0
 
-    @Process("nestedOverflowSelection")
+    @TLAName("nestedOverflowSelection") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -90,7 +90,7 @@ struct NestedOverflowSelection {
 struct BooleanSelection {
     private(set) var flag: Bool = true
 
-    @Process("booleanSelection")
+    @TLAName("booleanSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -110,7 +110,7 @@ struct EnumSelection {
 
     private(set) var selected: Mode = .zed
 
-    @Process("enumSelection")
+    @TLAName("enumSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -124,7 +124,7 @@ struct EnumSelection {
 struct StringSelection {
     private(set) var selected: FormalString = "zed"
 
-    @Process("stringSelection")
+    @TLAName("stringSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -138,7 +138,7 @@ struct StringSelection {
 struct CanonicalUnicodeStringSelection {
     private(set) var selected: FormalString = "é"
 
-    @Process("canonicalUnicodeStringSelection")
+    @TLAName("canonicalUnicodeStringSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -162,7 +162,7 @@ struct StateDependentUnicodeStringSelection {
 struct SequenceSelection {
     private(set) var selected: [Int] = [2]
 
-    @Process("sequenceSelection")
+    @TLAName("sequenceSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -178,7 +178,7 @@ struct ConditionalSelectionFailure {
     private(set) var attempt: Bool = #anyOf([false, true])
     private(set) var selected: Int = 0
 
-    @Process("conditionalSelectionFailure")
+    @TLAName("conditionalSelectionFailure") @Process
     private static func run() async throws {
         try await select()
     }
@@ -197,7 +197,7 @@ struct ConditionalSelectionFailure {
 struct ConditionalChoiceConditionFailure {
     private(set) var selected: Int = 0
 
-    @Process("conditionalChoiceConditionFailure")
+    @TLAName("conditionalChoiceConditionFailure") @Process
     private static func run() async throws {
         try await select()
     }
@@ -216,7 +216,7 @@ struct DynamicSequenceSelection {
     private(set) var candidates: Set<[Int]> = Set<[Int]>([[2], [1, 0], [1]])
     private(set) var selected: [Int] = [2]
 
-    @Process("dynamicSequenceSelection")
+    @TLAName("dynamicSequenceSelection") @Process
     private static func run() async throws {
         try await select()
     }
@@ -231,7 +231,7 @@ struct DynamicBooleanSequenceSelection {
     private(set) var candidates: Set<[Bool]> = Set<[Bool]>([[true], [false, true], [false]])
     private(set) var selected: [Bool] = [true]
 
-    @Process("dynamicBooleanSequenceSelection")
+    @TLAName("dynamicBooleanSequenceSelection") @Process
     private static func run() async throws {
         try await select()
     }

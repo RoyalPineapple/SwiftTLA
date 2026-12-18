@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The single translated consensus step and its safety and liveness checks.
-@TLAModel(named: "Consensus")
+@TLAName("Consensus") @TLAModel
 package struct ConsensusModel {
     package enum Choice: CaseIterable {
         @TLAName("v1") case one

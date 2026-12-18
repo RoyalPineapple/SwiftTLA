@@ -8,7 +8,7 @@ package struct MixedStepComposition {
     private static let processes = Set([Process.only])
 
     private(set) package var value = 0
-    @Control private(set) var advanced: [Process: Bool]
+    private(set) var advanced: [Process: Bool]
 
     init() {
         advanced = Dictionary(uniqueKeysWithValues: Self.processes.map { process in (process, false) })

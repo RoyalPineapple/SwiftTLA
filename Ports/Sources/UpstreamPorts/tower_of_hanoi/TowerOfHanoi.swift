@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Hanoi")
+@TLAName("Hanoi") @TLAModel
 package struct TowerOfHanoiModel {
     @TLAName("D") package let diskCount: Int
     @TLAName("N") package let pegCount: Int

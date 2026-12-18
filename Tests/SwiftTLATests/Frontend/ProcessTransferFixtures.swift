@@ -8,7 +8,7 @@ struct ProcessTransfer {
     private(set) var credit: Int = #anyOf(Set<Int>([41, 9_223_372_036_854_775_807]))
     private(set) var settled = 0
 
-    @Process("Payment")
+    @TLAName("Payment") @Process
     private static func moveFunds() async throws {
         try await prepare()
         try await transfer()

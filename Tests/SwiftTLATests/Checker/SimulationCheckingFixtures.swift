@@ -1,26 +1,19 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum RevisitedStateCheckingLevelModel {
-    @_FixtureState struct State {
-        var value: Int = 0
+/// `value` counts up forever, so the third state of every walk breaks `BeforeThirdState`.
+@TLAName("SimulationDepthCounter") @TLAModel
+struct SimulationDepthCounterModel {
+    private(set) var value: Int = 0
+
+    @Action mutating func loop() {
+        value += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case loop
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RevisitedStateCheckingLevel") { state, checkingScope in
-            Do(Action.loop) { Assign(state.value, to: state.value) }
-            Invariant("BeforeThirdState") { checkingScope.checkingLevel < 3 }
-        }
-    }
+    @TLAName("BeforeThirdState") @Invariant var beforeThirdState: Bool { value < 2 }
 }
 
-@TLAModel(named: "CandidateSafetySimulation")
+@TLAName("CandidateSafetySimulation") @TLAModel
 struct CandidateSafetySimulationModel {
     private(set) var value: Int = 2
 
@@ -36,46 +29,34 @@ struct LastCandidateGenerator: RandomNumberGenerator {
     mutating func next() -> UInt64 { .max }
 }
 
-@TLAModel(.fixture)
-enum ConstrainedInitialSafetySimulationModel {
-    @_FixtureState struct State { var value: Int }
-    enum Action: Hashable, Sendable {}
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ConstrainedInitialSafetySimulation") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope, value: .oneOf(IntRange(0, through: 1)))
-            let value = state.value
-            Constraint(value == 0)
-            Invariant("OnlyZero") { value == 0 }
-        }
-    }
+/// A model with state and no steps. The constraint excludes the start at 1, which still breaks `OnlyZero`.
+@TLAName("ConstrainedInitialSafetySimulation") @TLAModel
+struct ConstrainedInitialSafetySimulationModel {
+    private(set) var value: Int = #anyOf(0...1)
+
+    @Constraint var atZero: Bool { value == 0 }
+    @TLAName("OnlyZero") @Invariant var onlyZero: Bool { value == 0 }
 }
 
 struct FirstCandidateGenerator: RandomNumberGenerator {
     mutating func next() -> UInt64 { 0 }
 }
 
-@TLAModel(.fixture)
-enum LaterTraceSafetySimulationModel {
-    @_FixtureState struct State {
-        var value: Int = 2
+/// From 2 either choice is safe; from the chosen value the next step writes -1, which breaks `NonNegative`.
+@TLAName("LaterTraceSafetySimulation") @TLAModel
+struct LaterTraceSafetySimulationModel {
+    private(set) var value: Int = 2
+
+    @Action mutating func choose() throws {
+        try #when(value != 0)
+        let choice = try #oneOf(0...1)
+        value = value == 2 ? choice : -1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-    }
+    @TLAName("NonNegative") @Invariant var nonNegative: Bool { value >= 0 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "LaterTraceSafetySimulation") { state, checkingScope in
-            Do(Action.choose) {
-                Guard(state.value != 0)
-                With(IntRange(0, through: 1)) { choice in
-                    Assign(state.value, to: If(state.value == 2, then: choice, else: -1))
-                }
-            }
-            let NonNegative = Invariant { state.value >= 0 && checkingScope.checkingLevel <= 3 }
-            Validation("sampled") {}.checking(only: [NonNegative])
-                .checkingDeadlock(false).simulating(traces: 2, maximumDepth: 2)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("sampled", checking: [.NonNegative], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 2))]
     }
 }
 
@@ -89,7 +70,7 @@ struct LaterTraceCandidateGenerator: RandomNumberGenerator {
 }
 
 /// `value` stops at 2, so a sampled trace violates `EventuallyThree`.
-@TLAModel(named: "SampledTemporalViolation")
+@TLAName("SampledTemporalViolation") @TLAModel
 struct SampledTemporalViolationModel {
     private(set) var value: Int = 0
 
@@ -106,7 +87,7 @@ struct SampledTemporalViolationModel {
     }
 }
 
-@TLAModel(named: "SampledTemporalNonproof")
+@TLAName("SampledTemporalNonproof") @TLAModel
 struct SampledTemporalNonproofModel {
     private(set) var value: Int = 0
 
@@ -123,7 +104,7 @@ struct SampledTemporalNonproofModel {
 }
 
 /// The constraint omits the state after the fair `advance`, but `advance` stays enabled.
-@TLAModel(named: "SampledFairTemporal")
+@TLAName("SampledFairTemporal") @TLAModel
 struct SampledFairTemporalModel {
     private(set) var value: Int = 0
 
@@ -144,7 +125,7 @@ struct SampledFairTemporalModel {
     }
 }
 
-@TLAModel(named: "SampledFairTemporalViolation")
+@TLAName("SampledFairTemporalViolation") @TLAModel
 struct SampledFairTemporalViolationModel {
     private(set) var value: Int = 0
 

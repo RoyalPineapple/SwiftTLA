@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DiningPhilosophers")
+@TLAName("DiningPhilosophers") @TLAModel
 package struct ForkOrdering {
     @TLAName("N") package let seatCount: Int
 
@@ -60,7 +60,12 @@ package struct ForkOrdering {
             && available.isSubset(of: seats)
     }
 
-    @TLAName("NoDeadlock") @Invariant var noDeadlock: Bool { isEnabled(.next) }
+    @TLAName("NoDeadlock") @Invariant var noDeadlock: Bool {
+        seats.contains { seat in
+            isEnabled(.action(.takeLeft(seat: seat))) || isEnabled(.action(.takeRight(seat: seat)))
+                || isEnabled(.action(.release(seat: seat)))
+        }
+    }
 
     @TLAName("NoLivelock") @Temporal var noLivelock: TemporalProperty {
         .alwaysEventually(seats.contains { seat in held[seat]!.count == 2 })

@@ -45,7 +45,6 @@ enum IRStructuralRole {
     case assignmentValue(VariableID)
     case assignmentIndex
     case view
-    case postcondition
     case fairnessProjection
     case fairnessPreserved
     case refinementMapping

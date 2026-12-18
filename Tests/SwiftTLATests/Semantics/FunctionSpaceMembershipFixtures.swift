@@ -1,10 +1,9 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Starts from every total function from the configured keys `0..<size` to {0, 1}; with no keys, the one empty
 /// function.
-@TLAModel(named: "ConfiguredFunctionDomainModel")
+@TLAModel
 struct ConfiguredFunctionDomainModel {
     let size: Int
 
@@ -28,7 +27,7 @@ struct ConfiguredFunctionDomainModel {
 }
 
 /// Starts from functions built over the configured keys: one reads its key, the other ignores it.
-@TLAModel(named: "ConfiguredFunctionMappingModel")
+@TLAModel
 struct ConfiguredFunctionMappingModel {
     let size: Int
 
@@ -61,45 +60,21 @@ enum CollidingFunctionKey: Hashable, TLAValueType {
     }
 }
 
-@TLAModel(.fixture)
-enum FunctionSpaceMembershipModel {
-    enum Key: String, CaseIterable, FiniteTLAValueDomain { case first, second, third }
+/// Asks whether a function belongs to a function space. `candidateFailure` builds its candidate with a division by zero.
+@TLAModel
+struct FunctionSpaceMembershipModel {
+    enum Key: String, CaseIterable { case first, second, third }
 
-    @_FixtureState struct State {
-        var result: Bool = false
-        var zero: Int = 0
+    private(set) var result = false
+    private(set) var zero = 0
+
+    @Action mutating func accepted() {
+        result = Dictionary.all(from: Key.allCases, to: Set([0, 1]))
+            .contains(Dictionary(uniqueKeysWithValues: Key.allCases.map { key in (key, 0) }))
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case accepted
-        case candidateFailure
-        case largeAccepted
-        case integerRangeAccepted
-        case integerRangeRejected
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.accepted) {
-                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([0, 1]))
-                    .contains(Function<Key, Int>.mapping { _ in 0 }))
-            }
-            Do(Action.candidateFailure) {
-                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([]))
-                    .contains(Function<Key, Int>.mapping { _ in 1 / state.zero }))
-            }
-            Do(Action.largeAccepted) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 99), to: Set<Int>([0, 1]))
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 99)) { _ in 0 }))
-            }
-            Do(Action.integerRangeAccepted) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 2)) { _ in 0 }))
-            }
-            Do(Action.integerRangeRejected) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 1)) { _ in 0 }))
-            }
-        }
+    @Action mutating func candidateFailure() {
+        result = Dictionary.all(from: Key.allCases, to: Set<Int>())
+            .contains(Dictionary(uniqueKeysWithValues: Key.allCases.map { key in (key, 1 / zero) }))
     }
 }

@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Dijkstra's termination detector from EWD 840.
-@TLAModel(named: "EWD840")
+@TLAName("EWD840") @TLAModel
 package struct EWD840Model {
     package enum Color: String, CaseIterable {
         case white

@@ -9,7 +9,6 @@ extension StructModelSyntax {
         let name: String
         let parameter: Parameter?
         let names: Set<String>
-        var displayLabel: String?
         /// `@Fair` on the family's `@Process` function.
         var fairness: Fairness?
 
@@ -179,25 +178,18 @@ extension StructModelSyntax {
                 throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
                     source: method.signature)
             }
-            var name = method.name.sourceIdentifierName
-            var displayLabel: String?
-            var seen: Set<String> = []
-            for argument in marker.arguments?.as(LabeledExprListSyntax.self) ?? [] {
-                let key = argument.label?.text ?? ""
-                if key == "fairness" {
-                    let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
-                    throw parameters.isEmpty ? singleProcessFairness(strong: strong, model: model, source: argument)
-                        : oldFairnessArgument(in: marker, kind: "Process", what: "the process")
-                }
-                guard ["", "label"].contains(key), seen.insert(key).inserted else {
-                    throw SourceParseDiagnostic(message: "Give @Process one formal name and one display label.", source: argument)
-                }
-                if argument.expression.is(NilLiteralExprSyntax.self) { continue }
-                guard let literal = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !literal.isEmpty else {
-                    throw SourceParseDiagnostic(message: "Use a nonempty string literal for the process name or label.", source: argument)
-                }
-                if key == "label" { displayLabel = literal } else { name = literal }
+            let arguments = marker.arguments?.as(LabeledExprListSyntax.self)
+            if let argument = arguments?.first(where: { $0.label?.text == "fairness" }) {
+                let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
+                throw parameters.isEmpty ? singleProcessFairness(strong: strong, model: model, source: argument)
+                    : oldFairnessArgument(in: marker, kind: "Process", what: "the process")
             }
+            // The process is named by its function, as an action is named by its method.
+            if let argument = arguments?.first {
+                throw SourceParseDiagnostic(message: "@Process takes no arguments. The process is named by its function; "
+                    + "write `@TLAName(\"Name\") @Process` to give it another TLA+ name.", source: argument)
+            }
+            let name = try formalName(in: method.attributes, swiftName: method.name.sourceIdentifierName)
             let parameter = try parameters.first.map { id in
                 guard let domain = id.domain else {
                     throw SourceParseDiagnostic(message: "Declare the process population with @In on its ID.", source: id.syntax)
@@ -209,8 +201,7 @@ extension StructModelSyntax {
             guard !names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, displayLabel: displayLabel,
-                fairness: fairness)
+            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, fairness: fairness)
         }
         return result
     }

@@ -105,10 +105,8 @@ extension StructModelSyntax {
             options.append("on: " + projection.expression.trimmedDescription)
         }
         let mark = "@Fair" + (options.isEmpty ? "" : "(" + options.joined(separator: ", ") + ")")
-        let kept = arguments.filter { !["fairness", "on"].contains($0.label?.text) }
-            .map { $0.with(\.trailingComma, nil).trimmedDescription }
-        let marker = "@\(kind)" + (kept.isEmpty ? "" : "(" + kept.joined(separator: ", ") + ")")
-        return SourceParseDiagnostic(message: "Write fairness as a mark on \(what), not as an argument: `\(mark) \(marker)`.",
+        // `@Action` and `@Process` take no other arguments: each is named by its function.
+        return SourceParseDiagnostic(message: "Write fairness as a mark on \(what), not as an argument: `\(mark) @\(kind)`.",
             source: attribute)
     }
 }

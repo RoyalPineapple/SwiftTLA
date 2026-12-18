@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCReachable")
+@TLAName("MCReachable") @TLAModel
 package struct ReachableModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4

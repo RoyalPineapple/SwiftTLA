@@ -6,7 +6,7 @@ import UpstreamParity
 struct DeadlockScenarios {
     private(set) var value = 0
 
-    @Process("blocked", label: "Blocked") private static func run() async throws {
+    @TLAName("blocked") @Process private static func run() async throws {
         while true { try await wait() }
     }
 
@@ -44,7 +44,7 @@ struct InitialFailureWithSiblingModel {
 
     init() { quotient = 1 / divisor }
 
-    @Process("algorithm", label: "InitialFailureWithSiblingModel") private static func run() async throws {
+    @TLAName("algorithm") @Process private static func run() async throws {
         try await stay()
     }
 

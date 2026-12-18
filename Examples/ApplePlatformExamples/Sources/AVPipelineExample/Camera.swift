@@ -6,7 +6,7 @@ import SwiftTLA
 @MainActor
 final class Camera {
     let media: CameraMedia
-    private let workflow: TransitionEffectSession<CameraWorkflow.Machine, CameraWorkflow.Action, CameraEffectsRequests>
+    private let workflow: MachineSession<CameraWorkflow.Machine>
 
     init() throws {
         let media = try CameraMedia()
@@ -14,7 +14,7 @@ final class Camera {
         self.media = media
         let driver = CameraDriver(media: media, send: callbacks.send)
         workflow = try CameraWorkflow.Machine.live()
-            .connect { _ in { effect in driver.perform(effect) } }
+            .connect { effect, _ in driver.perform(effect) }
         callbacks.camera = self
     }
 

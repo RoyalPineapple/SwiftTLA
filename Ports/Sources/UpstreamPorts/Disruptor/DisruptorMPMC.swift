@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCDisruptor_MPMC")
+@TLAName("MCDisruptor_MPMC") @TLAModel
 package struct DisruptorMPMCModel {
     package enum ThreadID: CaseIterable {
         case w1, w2, r1, r2, r3

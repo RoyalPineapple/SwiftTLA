@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCReachabilityTest")
+@TLAName("MCReachabilityTest") @TLAModel
 package struct ReachabilityAssumptions {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4

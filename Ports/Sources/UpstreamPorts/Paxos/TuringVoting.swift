@@ -6,7 +6,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TuringVoting")
+@TLAName("TuringVoting") @TLAModel
 package struct TuringVotingModel {
     package enum Member: CaseIterable { case a1, a2, a3 }
     package enum Choice: CaseIterable { case v1, v2 }

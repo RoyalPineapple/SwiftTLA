@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "stages")
+@TLAName("stages") @TLAModel
 package struct GlowingStagesModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int

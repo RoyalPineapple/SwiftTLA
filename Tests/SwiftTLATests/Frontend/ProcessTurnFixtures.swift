@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct PendingScan {
     private(set) var count = 0
     private(set) var total = 0
-    @Control private(set) var saved = 0
+    private(set) var saved = 0
 
     @Process
     private static func countTwice() async throws {
@@ -36,7 +36,7 @@ struct PendingScan {
 struct InterleavedTurns {
     private(set) var count = 0
     private(set) var total = 0
-    @Control private(set) var saved: [Int: Int] = Dictionary(uniqueKeysWithValues: (1...2).map { ($0, 0) })
+    private(set) var saved: [Int: Int] = Dictionary(uniqueKeysWithValues: (1...2).map { ($0, 0) })
 
     var participants: ClosedRange<Int> { 1...2 }
 

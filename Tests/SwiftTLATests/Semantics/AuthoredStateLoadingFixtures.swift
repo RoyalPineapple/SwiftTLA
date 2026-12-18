@@ -20,13 +20,13 @@ struct DividingStartModel {
     @Invariant var quotientIsOne: Bool { quotient == 1 }
 }
 
-/// The same start in a process with a `@Control` field: the machine loads the control field and where the process
+/// The same start in a process with a field its steps write: the machine loads the field and where the process
 /// stands, and runs nothing of `init`.
 @TLAModel
 struct DividingStartProcessModel {
     private(set) var divisor: Int = #anyOf([0, 1])
     private(set) var quotient: Int
-    @Control private(set) var visits: Int
+    private(set) var visits: Int
 
     init() {
         quotient = 1 / divisor

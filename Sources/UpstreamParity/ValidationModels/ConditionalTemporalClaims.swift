@@ -6,7 +6,7 @@ package struct ConditionalTemporalClaims {
     enum Location: String, CaseIterable { case converge; case done = "Done" }
 
     private(set) package var value: Int = #anyOf(0...1)
-    @Control private(set) var pc: Location = .converge
+    private(set) var pc: Location = .converge
 
     @Fair @Action mutating func converge() throws {
         try #when(pc == .converge)

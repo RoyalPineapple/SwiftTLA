@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "Spanning")
+@TLAName("Spanning") @TLAModel
 package struct SpanningModel {
     package enum MissingParent: CaseIterable {
         @TLAName("NoPrnt") case none

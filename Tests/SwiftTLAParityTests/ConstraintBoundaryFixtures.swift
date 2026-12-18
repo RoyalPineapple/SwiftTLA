@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct ConstraintReachabilityCounter {
     private(set) var count = 0
 
-    @Process("counter", label: "Counter") private static func run() async throws {
+    @TLAName("counter") @Process private static func run() async throws {
         while true { try await advance() }
     }
 
@@ -19,7 +19,7 @@ struct ConstraintBoundaryCounter {
     let safetyLimit: Int
     private(set) var count = 0
 
-    @Process("counter", label: "Counter") private static func run() async throws {
+    @TLAName("counter") @Process private static func run() async throws {
         while true { try await advance() }
     }
 
@@ -32,7 +32,7 @@ struct ConstraintBoundaryCounter {
 struct ConstraintInitialCounter {
     private(set) var count: Int = #anyOf(0...2)
 
-    @Process("counter", label: "Counter") private static func run() async throws {
+    @TLAName("counter") @Process private static func run() async throws {
         while true { try await stay() }
     }
 

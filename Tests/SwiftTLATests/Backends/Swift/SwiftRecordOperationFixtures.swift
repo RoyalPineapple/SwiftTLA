@@ -6,7 +6,7 @@ import Testing
 
 func swiftRecordModel(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") throws -> MacroCompilation {
     let source = Parser.parse(source: """
-        @TLAModel(named: "Records")
+        @TLAName("Records") @TLAModel
         struct RecordMachine {
             struct Packet: Hashable, Sendable { let count: Int; let ready: Bool }
             struct Other: Hashable, Sendable { let count: Int; let ready: Bool }

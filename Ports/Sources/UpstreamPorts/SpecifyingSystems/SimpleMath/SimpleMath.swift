@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SimpleMath")
+@TLAName("SimpleMath") @TLAModel
 package struct SimpleMathModel {
     package enum Atom: CaseIterable {
         case a, b, c, d, e, f, g

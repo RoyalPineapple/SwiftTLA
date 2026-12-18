@@ -195,12 +195,10 @@ extension SequenceFoldExportTests {
         let cases: [(Model.Action, Model.Action, Model.Action)] = [
             (.prepareForward, .foldLeft, .foldRight), (.prepareBackward, .foldRight, .foldLeft)
         ]
-        for (prepare, succeeds, fails) in cases {
+        // The other fold reaches `x % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
+        for (prepare, succeeds, _) in cases {
             var machine = try Model.Machine.makeMachine()
             try machine.send(prepare)
-            let before = machine.snapshot
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(fails) }
-            #expect(machine.snapshot == before)
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
@@ -333,12 +331,8 @@ extension SequenceFoldExportTests {
             var success = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 8]))
             try success.send(action)
             #expect(success.state.result == 1) // 11 % (8 % 3)
-
-            var failure = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
-            let before = failure.snapshot
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try failure.send(action) }
-            #expect(failure.snapshot == before)
         }
+        // Input [11, 9] reaches `11 % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
         let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]), id: "checked-fold-success")
         #expect(count == 2, "\(output)")
 
@@ -373,3 +367,31 @@ extension SequenceFoldExportTests {
         #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
     }
 }
+
+// A remainder by zero in the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+struct SequenceFoldExportTrapTests {
+    @Test("a remainder fold that reaches a zero accumulator stops the process")
+    func remainderFoldStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceModuloDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareForward)
+            _ = try? machine?.send(.foldRight)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceModuloDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareBackward)
+            _ = try? machine?.send(.foldLeft)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
+            _ = try? machine?.send(.direct)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
+            _ = try? machine?.send(.captured)
+        }
+    }
+}
+#endif

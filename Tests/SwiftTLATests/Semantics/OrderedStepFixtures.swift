@@ -2,12 +2,12 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One turn repeated forever. The second write reads the first write's value.
-@TLAModel(named: "OrderedAlgorithmCopyProofModel")
+@TLAModel
 struct OrderedAlgorithmCopyProofModel {
     private(set) var first = 1
     private(set) var second = 2
 
-    @Process("algorithm", label: "OrderedAlgorithmCopyProofModel")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         while true {
             try await copy()
@@ -21,12 +21,12 @@ struct OrderedAlgorithmCopyProofModel {
 }
 
 /// Copies once, then restores the start, then ends.
-@TLAModel(named: "SequentialCopyProofModel")
+@TLAModel
 struct SequentialCopyProofModel {
     private(set) var first = 1
     private(set) var second = 2
 
-    @Process("algorithm", label: "SequentialCopyProofModel")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await copy()
         try await finish()
@@ -44,7 +44,7 @@ struct SequentialCopyProofModel {
 }
 
 /// `second` starts from a sum over `first`'s start.
-@TLAModel(named: "SequentialDependentIntInitialProofModel")
+@TLAModel
 struct SequentialDependentIntInitialProofModel {
     private(set) var first = 1
     private(set) var second: Int
@@ -53,7 +53,7 @@ struct SequentialDependentIntInitialProofModel {
         second = (first + 2) + 1
     }
 
-    @Process("algorithm")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -63,7 +63,7 @@ struct SequentialDependentIntInitialProofModel {
 
 /// Independent steps: their writes compose in order. A turn of a process is a PlusCal label, which assigns each
 /// variable at most once.
-@TLAModel(named: "OrderedCopy")
+@TLAName("OrderedCopy") @TLAModel
 struct OrderedCopyModel {
     private(set) var x = 1
     private(set) var y = 0
@@ -97,11 +97,11 @@ struct EqualWriteReadModel {
 }
 
 /// The second addition overflows.
-@TLAModel(named: "NestedAdditionOverflow")
+@TLAName("NestedAdditionOverflow") @TLAModel
 struct NestedAdditionOverflowModel {
     private(set) var count = 9_223_372_036_854_775_806
 
-    @Process("algorithm", label: "NestedAdditionOverflow")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -110,7 +110,7 @@ struct NestedAdditionOverflowModel {
 }
 
 /// The choice reads the value the step wrote before it, so only 2 passes the guard.
-@TLAModel(named: "OrderedGuard")
+@TLAName("OrderedGuard") @TLAModel
 struct OrderedGuardModel {
     private(set) var value = 0
     private(set) var copied = 0
@@ -125,7 +125,7 @@ struct OrderedGuardModel {
 }
 
 /// The guard reads the value the step wrote before it, so the step never runs.
-@TLAModel(named: "OrderedBlocked")
+@TLAName("OrderedBlocked") @TLAModel
 struct OrderedBlockedModel {
     private(set) var value = 0
 
@@ -137,11 +137,11 @@ struct OrderedBlockedModel {
 }
 
 /// The assertion reads the value the turn wrote before it.
-@TLAModel(named: "OrderedAssertion")
+@TLAName("OrderedAssertion") @TLAModel
 struct OrderedAssertionModel {
     private(set) var value = 0
 
-    @Process("orderedAssertion", label: "OrderedAssertion")
+    @TLAName("orderedAssertion") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -153,11 +153,11 @@ struct OrderedAssertionModel {
 }
 
 /// The assertion fails in the first turn: Swift stops the process there.
-@TLAModel(named: "FailingAssertion")
+@TLAName("FailingAssertion") @TLAModel
 struct FailingAssertionModel {
     private(set) var value = 0
 
-    @Process("algorithm", label: "Check")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await check()
     }
@@ -168,7 +168,7 @@ struct FailingAssertionModel {
 }
 
 /// A `let` keeps the value it read, and an inner `let` built from it keeps its own.
-@TLAModel(named: "SavedStepValue")
+@TLAName("SavedStepValue") @TLAModel
 struct SavedStepValueModel {
     private(set) var count = 1
     private(set) var copied = 0

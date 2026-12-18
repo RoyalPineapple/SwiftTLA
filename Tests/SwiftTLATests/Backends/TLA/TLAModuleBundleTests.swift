@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -8,35 +7,6 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 import SwiftTLAMacros
-
-private func parseClosure(_ source: String) throws -> ClosureExprSyntax {
-  try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-}
-
-private func parseExpression(_ source: String) throws -> ExprSyntax {
-  try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-}
-
-@TLAModel(.fixture)
-private enum InstancedFormalModuleGeneratedModel {
-    @_FixtureState struct State {
-        var value: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case keep
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InstancedFormalModuleGeneratedModel") { state in
-            Instance("Folding", of: Folds.module)
-            Algorithm("instancedFormalModuleGeneratedModel", label: "InstancedFormalModuleGeneratedModel") {
-                Do(Action.keep) { Assign(state.value, to: state.value.expr) }
-            }
-        }
-    }
-}
 
 @Suite("TLA+ module bundles")
 struct TLAModuleBundleTests {
@@ -87,58 +57,6 @@ struct TLAModuleBundleTests {
     )) {
       try bundle.validateDeclaredClosure()
     }
-  }
-
-  @Test("the parser retains formal module parameters for builder fidelity")
-  func parserRetainsFormalModuleParameters() throws {
-    let source = "{ Parameter(\"Base\") }"
-    let closure = try parseClosure(source)
-    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
-    let built = TLASpec("Parameterized") {
-      Parameter("Base")
-    }
-    let parserTree = canonicalTestSpec(
-      variables: [], actions: [], invariants: [], formalParameters: parsed.formalParameters
-    )
-    let builtTree = canonicalTestSpec(
-      variables: [], actions: [], invariants: [], formalParameters: built.formalParameters
-    )
-
-    #expect(parsed.diagnostics.isEmpty)
-    #expect(try parserTree.compile().identity == builtTree.compile().identity)
-  }
-
-  @Test("#spec compilation preserves a named module instance")
-  func compiledSpecRetainsNamedModuleInstance() throws {
-    // The model declares the instance but never calls it, so the export writes neither the INSTANCE line nor
-    // the module. "a named instance retains source identity and a distinct emitted namespace" checks the line
-    // written for each of these reserved names.
-    let bundle = try compiledFixture(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render().tlaBundle
-    #expect(bundle.imports.isEmpty)
-    #expect(!bundle.root.tla.contains("INSTANCE"))
-    for (name, expected) in [("Folding", "Folding"), ("TRUE", "TRUE_1"), ("FALSE", "FALSE_1"),
-                             ("BOOLEAN", "BOOLEAN_1"), ("STRING", "STRING_1"),
-                             ("WF_Folding", "_WF_Folding"), ("_1", "v_1")] {
-      let parsed = ModelParser.parseSpecClosure(named: "NamedInstance",
-        try parseClosure("{ Instance(\"\(name)\", of: Folds.module) }"))
-      #expect(parsed.diagnostics.isEmpty)
-      #expect(parsed.moduleInstances.map(\.name) == [name])
-      var source = try syntaxSource(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift")
-      source.moduleInstances = parsed.moduleInstances
-      let compilation = try source.compile()
-      #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
-      let operation = try #require(compilation.bindings.sourceOperators["\(name)!MapThenFoldSet"])
-      #expect(compilation.bindings.operatorName(operation) == "\(expected)!MapThenFoldSet")
-    }
-  }
-
-  @Test("the parser preserves qualified ZSequences calls")
-  func parserRetainsQualifiedModuleCalls() throws {
-    let source = "ZSequences.rotation(of: corpus, leftBy: 1)"
-    let expression = try parseExpression(source)
-    let parsed = ModelParser.decodeStateExpr(expression)
-
-    #expect(parsed == .recursiveCall("Rotation", [.variable("corpus"), .int(1)]))
   }
 
   @Test("an import retains source identity while allocating legal file and dependency names", arguments: [
@@ -245,54 +163,6 @@ struct TLAModuleBundleTests {
     let bundle = try compilation.productExport().tlaBundle
     #expect(bundle.root.tla.contains("\(formalName)("))
     #expect(try #require(bundle.imports.first).tla.contains("RECURSIVE \(exportedName)("))
-  }
-
-  @Test("an instance applies its declared module parameters")
-  func namedModuleInstanceAppliesArguments() throws {
-    let arithmetic = TLASpec("ParameterizedArithmetic") {
-      Parameter("Base")
-      DefineRecursive("AddBase", params: ["number"]) {
-        StateExpr.variable("number") + StateExpr.variable("Base")
-      }
-    }
-    let value = Var<Int>("value", 3)
-    let consumer = TLASpec("UsesParameterizedArithmetic") {
-      let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: 2)])
-      math
-      Variable(value, 3)
-      Action("Stay") { value.stateExpr == 3 }
-      Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
-    }
-
-    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("Math == INSTANCE ParameterizedArithmetic WITH Base <- 2"))
-    let bundle = try consumer.compile().productExport().tlaBundle
-    let importedModule = try #require(bundle.imports.first)
-    #expect(importedModule.tla.contains("CONSTANTS Base"))
-    #expect(importedModule.tla.contains("ASSUME Base") == false)
-  }
-
-  @Test("an instance can bind a state-level module parameter")
-  func namedModuleInstanceAppliesVariableArgument() throws {
-    let arithmetic = TLASpec("VariableParameterizedArithmetic") {
-      Parameter("Base", kind: .variable)
-      DefineRecursive("AddBase", params: ["number"]) {
-        StateExpr.variable("number") + StateExpr.variable("Base")
-      }
-    }
-    let value = Var<Int>("value", 3)
-    let consumer = TLASpec("UsesVariableParameterizedArithmetic") {
-      let math = Instance(
-        "Math", of: arithmetic,
-        with: [ModuleArgument("Base", value: value.stateExpr)]
-      )
-      math
-      Variable(value, 3)
-      Action("Stay") { value.stateExpr == 3 }
-      Invariant("AddsItsStateParameter") { math.call("AddBase", value.stateExpr) == 6 }
-    }
-
-    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
-    #expect(try consumer.compile().productExport().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
   }
 
   // A root that declares only definitions has nothing for TLC to check. Its definitions reach TLA+ as an

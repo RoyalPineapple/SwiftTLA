@@ -2,11 +2,11 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// One process alternates between `ncs` and `cs`. Its weak fairness leaves out `ncs`, so it may stay there forever.
-@TLAModel(named: "ProcessFairnessExemption")
+@TLAName("ProcessFairnessExemption") @TLAModel
 struct ProcessFairnessExemptionModel {
     private(set) var entered = false
 
-    @Fair @Process("processFairnessExemption", label: "ProcessFairnessExemption")
+    @Fair @TLAName("processFairnessExemption") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -24,11 +24,11 @@ struct ProcessFairnessExemptionModel {
 }
 
 /// One weakly fair process with two turns that count up forever: one obligation covers both turns.
-@TLAModel(named: "ProcessFairnessGroup")
+@TLAName("ProcessFairnessGroup") @TLAModel
 struct ProcessFairnessGroupModel {
     private(set) var count: Int = 0
 
-    @Fair @Process("processFairnessGroup", label: "ProcessFairnessGroup")
+    @Fair @TLAName("processFairnessGroup") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await first(member)
@@ -47,11 +47,11 @@ struct ProcessFairnessGroupModel {
 
 /// One weakly fair process alternates between `ncs` and `cs`. The scenarios choose a profile that leaves out `ncs`,
 /// or both turns, without changing a step.
-@TLAModel(named: "ScenarioFairnessSelection")
+@TLAName("ScenarioFairnessSelection") @TLAModel
 struct ScenarioFairnessSelectionModel {
     private(set) var entered: Bool = false
 
-    @Fair @Process("algorithm", label: "ScenarioFairnessSelection")
+    @Fair @TLAName("algorithm") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -84,7 +84,7 @@ struct ScenarioFairnessSelectionModel {
 struct WaitingLockModel {
     private(set) var bobOwns: Bool = false
 
-    @Fair @Process("serveWaitingClient")
+    @Fair @TLAName("serveWaitingClient") @Process
     private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await grantBob(member)

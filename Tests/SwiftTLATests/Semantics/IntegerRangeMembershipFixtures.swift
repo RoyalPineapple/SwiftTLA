@@ -1,54 +1,26 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum IntegerRangeMembershipModel: Sendable {
-    @_FixtureConfiguration struct Configuration {
-        package let lower: Int
-        package let upper: Int
-        package let value: Int
-    }
+/// Asks whether a value lies in an `Int` range. The failure actions divide by `zero` inside the range or its bounds.
+@TLAModel
+struct IntegerRangeMembershipModel {
+    package let lower: Int
+    package let upper: Int
+    package let value: Int
 
-    @_FixtureState struct State {
-        var result: Bool = false
-        var zero: Int = 0
-    }
+    private(set) var result = false
+    private(set) var zero = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case check
-        case large
-        case overflow
-        case candidateFailure
-        case lowerFailure
-        case upperFailure
-        case unionFailure
-    }
+    // Half-open, so the range is empty when `upper` is one below `lower`.
+    @Action mutating func check() { result = (lower..<upper + 1).contains(value) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "IntegerRangeMembershipModel") { state, config in
-            Do(Action.check) {
-                Assign(state.result, to: IntRange(config.lower, through: config.upper).contains(config.value))
-            }
-            Do(Action.large) {
-                Assign(state.result, to: IntRange(0, through: 9_223_372_036_854_775_807).contains(config.value))
-            }
-            Do(Action.overflow) {
-                Assign(state.result, to: IntRange(0, through: 9_223_372_036_854_775_807).contains(1 / state.zero))
-            }
-            Do(Action.candidateFailure) {
-                Assign(state.result, to: IntRange(1, through: 0).contains(1 / state.zero))
-            }
-            Do(Action.lowerFailure) {
-                Assign(state.result, to: IntRange(1 / state.zero, through: 9_223_372_036_854_775_807).contains(config.value))
-            }
-            Do(Action.upperFailure) {
-                Assign(state.result, to: IntRange(0, through: 1 / state.zero).contains(config.value))
-            }
-            Do(Action.unionFailure) {
-                Assign(state.result, to: IntRange(0, through: 9_223_372_036_854_775_807)
-                    .union(SetExpr<Int>.literal(1 / state.zero)).contains(state.zero))
-            }
-        }
-    }
+    @Action mutating func large() { result = (0...Int.max).contains(value) }
+
+    @Action mutating func overflow() { result = (0...Int.max).contains(1 / zero) }
+
+    @Action mutating func candidateFailure() { result = (1..<1).contains(1 / zero) }
+
+    @Action mutating func lowerFailure() { result = ((1 / zero)...Int.max).contains(value) }
+
+    @Action mutating func upperFailure() { result = (0...(1 / zero)).contains(value) }
 }

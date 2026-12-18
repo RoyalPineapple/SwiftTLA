@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "RecordFieldAssignment")
+@TLAName("RecordFieldAssignment") @TLAModel
 struct RecordFieldAssignmentModel {
     struct Packet: Hashable, Sendable {
         var count: Int

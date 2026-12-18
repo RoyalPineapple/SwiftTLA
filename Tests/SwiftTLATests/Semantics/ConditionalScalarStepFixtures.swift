@@ -14,7 +14,7 @@ struct ConditionalScalarScan {
     private(set) var bound: Int = #anyOf(0...3)
     private(set) var parked: Int = 0
 
-    @Process("scan", label: "ConditionalScalarScan")
+    @TLAName("scan") @Process
     private static func run() async throws {
         while try await scan() {}
         try await settle()

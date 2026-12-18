@@ -75,9 +75,9 @@ struct RecordAlternativesOverConfiguredRange {
 
 /// One action for each shape of domain that holds an integer range. Each action records its own number.
 ///
-/// The domains are computed properties that the compiler reads as formal sets; the machine decides membership from
-/// them and never calls them in Swift, so a configured `limit` of 0 gives empty ranges and a `skip` of 0 fails the
-/// division in `failingUnionDomain` as an evaluation failure.
+/// The domains are computed properties. The machine evaluates them on the author's struct, as Swift runs them, so each
+/// range is half-open and a configured `limit` of 0 gives empty ranges; a `skip` of 0 divides by zero in
+/// `failingUnionDomain`, which stops the program.
 @TLAModel
 struct ArgumentDomainShapes {
     enum Verdict: String, CaseIterable, Sendable { case accepted, rejected }
@@ -98,14 +98,14 @@ struct ArgumentDomainShapes {
 
     private(set) var last = 0
 
-    var attempts: ClosedRange<Int> { 1...limit }
+    var attempts: Range<Int> { 1..<limit + 1 }
     var belowOne: ClosedRange<Int> { -2...0 }
-    var unionDomain: Set<Int> { Set(1...limit).union(Set([-3, 40])) }
-    // The right operand fails for a zero `skip`, whichever value is tested.
-    var failingUnionDomain: Set<Int> { Set(1...limit).union(Set(1...(6 / skip))) }
-    var conditionalDomain: Set<Int> { wide ? Set(1...limit) : Set(2...3) }
-    var filteredDomain: Set<Int> { Set(1...limit).filter { value in value != skip } }
-    var differenceDomain: Set<Int> { Set(1...limit).subtracting(Set(skip...skip)).intersection(Set(0...4)) }
+    var unionDomain: Set<Int> { Set(attempts).union(Set([-3, 40])) }
+    // The right operand divides by zero for a zero `skip`, whichever value is tested.
+    var failingUnionDomain: Set<Int> { Set(attempts).union(Set(1..<6 / skip + 1)) }
+    var conditionalDomain: Set<Int> { wide ? Set(attempts) : Set(2...3) }
+    var filteredDomain: Set<Int> { Set(attempts).filter { value in value != skip } }
+    var differenceDomain: Set<Int> { Set(attempts).subtracting(Set(skip...skip)).intersection(Set(0...4)) }
     var reports: Set<Report> {
         Set(attempts.flatMap { attempt in
             [
@@ -149,4 +149,22 @@ struct ArgumentDomainShapes {
     @Action mutating func span(@In(\Self.spans) span: Span) { last = 9 }
     @Action mutating func doubled(@In(\Self.doubledDomain) value: Int) { last = 10 }
     @Action mutating func repeated(@In(\Self.repeatedSpans) span: Span) { last = 11 }
+}
+
+/// Actions whose `@In` domains list values out of order, more than once, or as a `Set`, whose order differs between
+/// equal instances. The machine offers each value once, in the order of formal values.
+@TLAModel
+struct UnorderedArgumentDomains {
+    enum Light: String, CaseIterable, Sendable { case red, amber, green }
+
+    let sizes: Set<Int>
+    private(set) var last = 0
+    private(set) var light = Light.red
+
+    var largeSizes: Set<Int> { sizes.filter { size in size > 1 } }
+
+    @Action mutating func repeated(@In([3, 1, 3, 2]) value: Int) { last = value }
+    @Action mutating func sized(@In(\Self.largeSizes) size: Int) { last = size }
+    @Action mutating func lit(@In([.green, .red]) light: Light) { self.light = light }
+    @Action mutating func pick(light: Light) { self.light = light }
 }

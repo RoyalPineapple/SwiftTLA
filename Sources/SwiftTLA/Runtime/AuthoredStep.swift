@@ -101,29 +101,10 @@ func _forEachAuthoredSuccessor<Model>(
     }
 }
 
-/// Whether `body` completes on a copy of `model` for some combination of its choices: false when every run is refused.
-///
-/// A pair asks it to tell a message that the receiver's method accepts from one that it discards. The runs only
-/// answer that question. The step that takes the message runs the method again, so these runs print nothing,
-/// and their requests are dropped.
-@_documentation(visibility: internal)
-public func _authoredRunCompletes<Model>(of model: Model, _ body: (inout Model) throws -> Void) throws -> Bool {
-    let scope = _AuthoredRunScope(printsValues: false)
-    var completes = false
-    try _AuthoredRunScope.$current.withValue(scope) {
-        try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) {
-            try forEachSuccessor(of: model, { model in
-                scope.startRun()
-                try body(&model)
-            }, { _ in completes = true })
-        }
-    }
-    return completes
-}
-
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
+    @TaskLocal static var next: (@Sendable () throws -> Bool)?
 }
 
 /// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
@@ -138,6 +119,32 @@ public func _withAuthoredEnabledness<Action, Result>(
         }
         return try answer(action)
     }, operation: body)
+}
+
+/// Runs `body`, a claim of the author's struct, with `answer` as the answer to `isEnabled(.action(...))` and `next` as
+/// the answer to `isEnabled(.next)`: whether some action of the model can step from the claim's state.
+@_documentation(visibility: internal)
+public func _withAuthoredEnabledness<Action, Result>(
+    _ answer: @escaping @Sendable (Action) throws -> Bool, next: @escaping @Sendable () throws -> Bool,
+    _ body: () throws -> Result
+) rethrows -> Result {
+    try _AuthoredEnabledness.$next.withValue(next) {
+        try _withAuthoredEnabledness(answer, body)
+    }
+}
+
+/// `isEnabled(.next)` in the author's struct: whether some action could run from the state of the claim the machine
+/// checks. A failure stops the program, as it does in a step.
+@_documentation(visibility: internal)
+public func _authoredIsNextEnabled() -> Bool {
+    guard let answer = _AuthoredEnabledness.next else {
+        preconditionFailure("isEnabled(.next) has an answer while the generated machine checks a claim of this model.")
+    }
+    do {
+        return try answer()
+    } catch {
+        preconditionFailure("isEnabled(.next) failed: \(error)")
+    }
 }
 
 /// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
@@ -291,25 +298,3 @@ public func _authoredEffectText(_ text: String) -> String { text }
 
 @_documentation(visibility: internal)
 public func _authoredEffectText(_ text: String) -> _NativeString { _NativeString(sourceString: text) }
-
-/// The author's `OneOf` from the two parts of a generated union, of which one is set.
-@_documentation(visibility: internal)
-@inlinable
-public func _authoredOneOf<StoredFirst, StoredSecond, First: TLAValueType, Second: TLAValueType>(
-    _ parts: (StoredFirst?, StoredSecond?), _ first: (StoredFirst) -> First, _ second: (StoredSecond) -> Second
-) -> OneOf<First, Second> {
-    if let part = parts.0 { return .first(first(part)) }
-    return .second(second(parts.1!))
-}
-
-/// A generated union from the author's `OneOf`.
-@_documentation(visibility: internal)
-@inlinable
-public func _storedOneOf<First: TLAValueType, Second: TLAValueType, Stored>(
-    _ value: OneOf<First, Second>, _ first: (First) -> Stored, _ second: (Second) -> Stored
-) -> Stored {
-    switch value {
-    case .first(let part): first(part)
-    case .second(let part): second(part)
-    }
-}

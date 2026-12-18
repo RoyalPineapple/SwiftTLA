@@ -67,42 +67,8 @@ struct AuthoredSourceParsingTests {
         }
     }
 
-    @Test("All public source compiler entries reject the removed builder")
-    func rejectsRetiredBuilder() throws {
-        let source = """
-        @TLAModel
-        enum Retired {
-            struct State { var count = 0 }
-            enum Action: String, CaseIterable { case tick }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.tick) { state.count.set(1) }
-                }
-            }
-        }
-        """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Retired-\(UUID().uuidString).swift")
-        try source.write(to: file, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: file) }
-        let compilers: [() throws -> CompiledModel] = [
-            { try CompiledModel(source: source, declarationNamed: "Retired") },
-            { try CompiledModel(declaration: declaration) },
-            { try CompiledModel(contentsOf: file, declarationNamed: "Retired") },
-        ]
-        for compile in compilers {
-            do {
-                _ = try compile()
-                Issue.record("The public compiler accepted the retired builder")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message == "The #spec builder is no longer supported.")
-                #expect(diagnostic.expected == "a @TLAModel struct")
-            }
-        }
-    }
-
-    @Test("A state named spec is allowed, but a legacy builder inside a struct or pair is rejected")
-    func distinguishesStateFromLegacyBuilder() throws {
+    @Test("A state named spec is allowed")
+    func allowsStateNamedSpec() throws {
         let plain = """
         @TLAModel
         struct Counter {
@@ -112,37 +78,16 @@ struct AuthoredSourceParsingTests {
         """
         #expect(try CompiledModel(source: plain, declarationNamed: "Counter").render()
             .actions.contains { $0.sourceName == "Tick" })
-        let mixed = plain.replacingOccurrences(of: "var spec: Int = 0",
-            with: "var count: Int = 0; static let spec: TLASpec = #spec(\"Retired\") {}")
-            .replacingOccurrences(of: "spec += 1", with: "count += 1")
-        let fixture = PairedModelSourceFixture.self
-        let helper = fixture.helper.replacingOccurrences(of: "struct Helper {",
-            with: "struct Helper { static let spec: TLASpec = #spec(\"Retired\") {}")
-        let paired = fixture.pairSource(members: [fixture.asker, helper])
-        for (source, name) in [(mixed, "Counter"), (paired, "AskAndServe")] {
-            do {
-                _ = try CompiledModel(source: source, declarationNamed: name)
-                Issue.record("The public compiler accepted a legacy builder within \(name)")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message == "The #spec builder is no longer supported.")
-                #expect(diagnostic.source == #"#spec("Retired") {}"#)
-            }
-        }
     }
 
-    @Test("Public macro callbacks cannot translate a retired builder through another role",
-          arguments: ["TLAModel", "_TLAActionPayloads", "SwiftTLAMacros._TLAActionPayloads"])
-    func macroRolesRejectRetiredBuilder(attributeName: String) throws {
+    @Test("The action payload role refuses a struct through every public macro callback",
+          arguments: ["_TLAActionPayloads", "SwiftTLAMacros._TLAActionPayloads"])
+    func payloadRoleRejectsStruct(attributeName: String) throws {
         let source = """
         @\(attributeName)
         struct Retired {
             struct State { var count = 0 }
             enum Action: String, CaseIterable { case tick }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.tick) { state.count.set(1) }
-                }
-            }
         }
         """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
@@ -160,10 +105,8 @@ struct AuthoredSourceParsingTests {
         #expect(members.isEmpty)
         #expect(attributes.isEmpty)
         #expect(extensions.isEmpty)
-        let expected = attributeName == "TLAModel"
-            ? "The #spec builder is no longer supported." : "@_TLAActionPayloads requires an enum."
         #expect(context.diagnostics.count == 1)
-        #expect(context.diagnostics.first?.message.contains(expected) == true)
+        #expect(context.diagnostics.first?.message.contains("@_TLAActionPayloads requires an enum.") == true)
     }
 
     @Test("The payload role still expands on a qualified action enum")

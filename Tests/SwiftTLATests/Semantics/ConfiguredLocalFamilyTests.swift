@@ -11,7 +11,7 @@ struct ConfiguredLocalFamilyTests {
             #expect(ConfiguredLocalFamilyModel.Machine.Property.allCases == [.Family])
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for action in try machine.enabledActions() {
-                try machine.send(action)
+                try machine.step(action)
                 #expect(try machine.violatedInvariants(atLevel: 1) == (members.isEmpty ? [] : [.Family]))
             }
             let graph = try scenario.explore(maximumStates: 10)

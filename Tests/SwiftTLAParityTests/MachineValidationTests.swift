@@ -300,8 +300,7 @@ struct MachineValidationTests {
             scenario: scenario.name, maximumStates: 2, graphComplete: true,
             graphInputSHA256: "unused-before-receipt-check",
             initialEvaluationFailure: .violated,
-            properties: [:], deadlock: .satisfied, deadlockSelected: true,
-            postconditionName: nil, postcondition: nil)
+            properties: [:], deadlock: .satisfied, deadlockSelected: true)
         try JSONEncoder().encode(report).write(to: oracle.appendingPathComponent("oracle.json"))
         let graphReceipt: [String: Any] = [
             "caseID": caseID, "configuration": graphBundle.cfg,

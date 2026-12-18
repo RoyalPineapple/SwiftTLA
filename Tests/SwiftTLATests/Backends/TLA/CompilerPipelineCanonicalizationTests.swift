@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -34,98 +33,60 @@ private enum SecondGeneratedSurfaceValue: String, FiniteTLAValueDomain {
     static let finiteValues = [Self.value]
 }
 
-@TLAModel(.fixture)
-private enum CompilerPipelineGeneratedModel {
-    @_FixtureState struct State {
-        var counter: Int = 0
+/// One process turn adds one to `counter`.
+@TLAModel
+struct CompilerPipelineGeneratedModel {
+    private(set) var counter: Int = 0
+
+    @Process private static func run() async throws {
+        try await increment()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case increment
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CompilerPipelineGeneratedModel") { state in
-            Algorithm("compilerPipelineGeneratedModel", label: "CompilerPipelineGeneratedModel") {
-                Do(Action.increment) {
-                    Assign(state.counter, to: state.counter + 1)
-                }
-            }
-        }
+    @Step private mutating func increment() {
+        counter += 1
     }
 }
 
-@TLAModel(.fixture)
-private enum CompilerPipelineExplicitFormalNameModel {
-    @_FixtureState struct State {
-        var counter: Int = 0
+/// The struct name differs from the formal module name that `@TLAName` gives.
+@TLAName("CompilerPipelineExplicitFormalName") @TLAModel
+struct CompilerPipelineExplicitFormalNameModel {
+    private(set) var counter: Int = 0
+
+    @Process private static func run() async throws {
+        try await increment()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case increment
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CompilerPipelineExplicitFormalName") { state in
-            Algorithm("compilerPipelineExplicitFormalName", label: "CompilerPipelineExplicitFormalName") {
-                Do(Action.increment) {
-                    Assign(state.counter, to: state.counter + 1)
-                }
-            }
-        }
+    @Step private mutating func increment() {
+        counter += 1
     }
 }
 
-@TLAModel(.fixture)
-private enum CompilerPipelineAlgorithmModel {
-    @_FixtureState struct State {
-        var count: Int = 0
+/// One process turn adds one to `count`.
+@TLAModel
+struct CompilerPipelineAlgorithmModel {
+    private(set) var count: Int = 0
+
+    @Process private static func run() async throws {
+        try await increment()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case increment
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CompilerPipelineAlgorithmModel") { state in
-            Algorithm("compilerPipelineAlgorithmModel", label: "CompilerPipelineAlgorithmModel") {
-                Do(Action.increment) {
-                    Assign(state.count, to: state.count + 1)
-                }
-            }
-        }
+    @Step private mutating func increment() {
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-private enum CompilerPipelineInitializationModel {
-    @_FixtureState struct State {
-        var seed: Int = 0
-        var computed: Int
-        var choice: Int
+/// A plain starting value, one computed from an earlier field, and one chosen from a set.
+@TLAModel
+struct CompilerPipelineInitializationModel {
+    private(set) var seed: Int = 0
+    private(set) var computed: Int
+    private(set) var choice: Int = #anyOf([1, 2])
+
+    init() {
+        computed = seed + 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case done
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CompilerPipelineInitializationModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                computed: .value(State.initial(\.seed) + 1),
-                choice: .oneOf(SetExpr<Int>.literal(1, 2)))
-            Algorithm("compilerPipelineInitializationModel", label: "CompilerPipelineInitializationModel") {
-                Do(Action.done) {
-                    Assign(state.computed, to: state.computed)
-                    Assign(state.choice, to: state.choice)
-                }
-            }
-        }
-    }
+    @Invariant var chosen: Bool { choice > 0 }
 }
 
 @Suite("Compiler pipeline canonicalization")
@@ -968,7 +929,7 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(compilation.description.imports.isEmpty)
     }
 
-    @Test("scoped Algorithm declarations reach generated execution through one identity")
+    @Test("a process model reaches generated execution through one identity")
     func scopedAlgorithmMatchesGeneratedExecution() throws {
         let model = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
         let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
@@ -978,7 +939,7 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedRendered = try repeatedModel.render().tlaBundle.tla
         var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
         let transitionBefore = machine.state
-        try machine.send(.increment)
+        try machine.step(.increment)
 
         #expect(repeated.identity == compilation.identity)
         #expect(rendered == repeatedRendered)
@@ -1279,7 +1240,7 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(rendered == repeatedRendered)
     }
 
-    @Test("#spec lowering preserves each typed variable initialization form")
+    @Test("lowering preserves each typed variable initialization form")
     func specMacroRetainsInitializationForms() throws {
         let source = try syntaxSource(CompilerPipelineInitializationModel.self, in: "CompilerPipelineCanonicalizationTests.swift").loweredSourceModel()
         let compilation = try source.compile()

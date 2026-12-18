@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 /// An assumption that calls a recursive helper with no bound on its argument: the checker evaluates the plain Swift
 /// recursion, and the export declares the helper `RECURSIVE`.
-@TLAModel(named: "UnboundedLocalRecursionFixture")
+@TLAModel
 struct UnboundedLocalRecursionFixture: Sendable {
     static func sumTo(_ number: Int) -> Int {
         number == 0 ? 0 : number + sumTo(number - 1)

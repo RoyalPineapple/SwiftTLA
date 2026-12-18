@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 enum ValidationSliceFixture {
     /// The counter steps once, from 0 to 1.
-    @TLAModel(named: "SliceValidation")
+    @TLAName("SliceValidation") @TLAModel
     struct Counter {
         private(set) var value: Int = 0
 
@@ -23,7 +23,7 @@ enum ValidationSliceFixture {
 enum LongerValidationOwner {
     enum ValidationSliceFixture {
         /// The same counter under a longer owner path.
-        @TLAModel(named: "SliceValidation")
+        @TLAName("SliceValidation") @TLAModel
         struct Counter {
             private(set) var value: Int = 0
 

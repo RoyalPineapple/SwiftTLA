@@ -23,7 +23,7 @@ struct DescribedIntegerState {
     private(set) var rank: Int = Int.low
     private(set) var literal: Swift.Int = 1
 
-    @Process("describedIntegerState", label: "DescribedIntegerState")
+    @TLAName("describedIntegerState") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -41,7 +41,7 @@ struct BoundedExecutionCounter {
 
     private(set) var count: Int = 0
 
-    @Process("boundedExecutionCounter", label: "BoundedExecutionCounter")
+    @TLAName("boundedExecutionCounter") @Process
     private static func run() async throws {
         while true {
             try await advance()
@@ -62,7 +62,7 @@ struct SavedValueExecutionSwap {
     private(set) var left: Int = 1
     private(set) var right: Int = 2
 
-    @Process("savedValueExecutionSwap", label: "SavedValueExecutionSwap")
+    @TLAName("savedValueExecutionSwap") @Process
     private static func run() async throws {
         while true {
             try await swap()
@@ -80,7 +80,7 @@ struct SavedValueExecutionSwap {
 struct ConstrainedExecutionChoice {
     private(set) var selected: Int = 0
 
-    @Process("constrainedExecutionChoice", label: "ConstrainedExecutionChoice")
+    @TLAName("constrainedExecutionChoice") @Process
     private static func run() async throws {
         while true {
             try await select()
@@ -98,7 +98,7 @@ struct ConstrainedExecutionChoice {
 struct AmbiguousExecutionChoice {
     private(set) var selected: Int = #anyOf(0...1)
 
-    @Process("ambiguousExecutionChoice", label: "AmbiguousExecutionChoice")
+    @TLAName("ambiguousExecutionChoice") @Process
     private static func run() async throws {
         while true {
             try await select()
@@ -130,7 +130,7 @@ struct NativeMachineExecutionTests {
         let initialLiteral: Swift.Int = machine.state.literal
         #expect(initialLiteral == 1)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(1))
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.rank == .high)
         let nextLiteral: Swift.Int = machine.state.literal
         #expect(nextLiteral == 2)
@@ -150,13 +150,13 @@ struct NativeMachineExecutionTests {
             if expected < 3 {
                 let before = machine.state
                 let transitionBefore = machine.state
-                try machine.send(.advance)
+                try machine.step(.advance)
                 #expect(transitionBefore == before)
             }
         }
         let before = machine.state
         do {
-            try machine.send(.advance)
+            try machine.step(.advance)
             Issue.record("A disabled action must fail")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         #expect(machine.state == before)
@@ -181,7 +181,7 @@ struct NativeMachineExecutionTests {
         var machine = try SavedValueExecutionSwap.Machine.makeMachine()
         for _ in 0..<2 {
             let before = machine.state
-            try machine.send(.swap)
+            try machine.step(.swap)
             #expect(machine.state.left == before.right)
             #expect(machine.state.right == before.left)
         }
@@ -195,11 +195,11 @@ struct NativeMachineExecutionTests {
         #expect(try machine.enabledActions() == [.select])
         #expect(try Set(machine.successors(for: .select).map { $0.state.selected }) == [1, 2, 3])
         do {
-            try machine.send(.select)
+            try machine.step(.select)
             Issue.record("All three executable choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         let prior = machine.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.send(.select) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.step(.select) }
         #expect(machine.snapshot == prior && machine.state.selected == 0)
         let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1])
@@ -234,13 +234,13 @@ struct NativeMachineExecutionTests {
             if nativeNext.isEmpty {
                 disabled.insert(source)
                 do {
-                    try sending.send(.select)
+                    try sending.step(.select)
                     Issue.record("A disabled action must fail")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 #expect(sending.state == machine.state)
             } else {
                 do {
-                    try sending.send(.select)
+                    try sending.step(.select)
                     Issue.record("An ambiguous action must fail")
                 } catch GeneratedMachineError.ambiguousAction {}
                 #expect(sending.state == machine.state)

@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCtcp")
+@TLAName("MCtcp") @TLAModel
 package struct TCPModel {
     package enum Peer: CaseIterable {
         @TLAName("A") case a

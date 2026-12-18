@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCbtree")
+@TLAName("MCbtree") @TLAModel
 package struct BoundedBTree {
     package enum Atom: CaseIterable {
         @TLAName("nil") case absent

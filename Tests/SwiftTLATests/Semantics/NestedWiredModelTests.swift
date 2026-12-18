@@ -85,16 +85,16 @@ struct NestedWiredModelTests {
     @Test("A running nested system takes the input and the one delivery, and reports each part under its path")
     func runningNestedSystem() throws {
         var house = try House.Interleaving.makeMachine()
-        try house.send(.tap)
+        try house.step(.tap)
         #expect(house.snapshot.queues.map(\.count) == [1])
         let waiting = try house.describeForReport(house.snapshot)
         #expect(waiting.contains("remote.button: ") && waiting.contains("room.bulb: ")
             && waiting.contains("remote.pressed waits: pressed()"), "\(waiting)")
-        try house.send(.deliver_remote_pressed)
+        try house.step(.deliver_remote_pressed)
         #expect(house.snapshot.queues.map(\.count) == [0])
 
         var run = try House.Interleaving.makeMachine()
-        #expect(try run.run(.tap).isEmpty)
+        #expect(try run.send(.tap).isEmpty)
         #expect(run.snapshot == house.snapshot)
         #expect(House.Interleaving.propertyDisplayNames[.room(.litAtMostTwice)] == "room.litAtMostTwice")
     }
@@ -183,7 +183,7 @@ struct NestedWiredModelTests {
             @main struct Client {
                 static func main() throws {
                     var home = try Home.Interleaving.makeMachine()
-                    _ = try home.run(.tapPair)
+                    _ = try home.send(.tapPair)
                     let report = try Home.Machine.ValidationScenario.run("home",
                         checking: Set(Home.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
                     guard case .exhausted(let graph) = report.outcome else { fatalError("\\(report)") }
@@ -222,7 +222,7 @@ struct NestedWiredModelTests {
         var box = try RecorderBox.Interleaving.makeMachine()
         #expect(try box.isEnabled(.record(value: 2)))
         #expect(try !box.isEnabled(.record(value: 3)))
-        try box.send(.record(value: 2))
+        try box.step(.record(value: 2))
         #expect(try box._systemModel().recorder.last == 2)
         #expect(try box.formalCall(for: .record(value: 2)) == FormalActionCall(name: "record", arguments: [.int(2)]))
         #expect(try box.actionCandidates().count == 3)
@@ -233,7 +233,7 @@ struct NestedWiredModelTests {
     @Test("A passed-through action with arguments takes the name as: gives it")
     func renamedPassthroughWithArguments() throws {
         var box = try RenamedRecorderBox.Interleaving.makeMachine()
-        try box.send(.store(value: 1))
+        try box.step(.store(value: 1))
         #expect(try box._systemModel().recorder.last == 1)
         #expect(try box.formalCall(for: .store(value: 1)) == FormalActionCall(name: "store", arguments: [.int(1)]))
         #expect("\(RenamedRecorderBox.Interleaving.Action.store(value: 1))" == "store(value: 1)")
@@ -248,7 +248,7 @@ struct NestedWiredModelTests {
         #expect(shelved.states == 3 && shelved.transitions == 9)
 
         var shelf = try RecorderShelf.Interleaving.makeMachine()
-        try shelf.send(.keep(value: 2))
+        try shelf.step(.keep(value: 2))
         #expect(try shelf._systemModel().box.recorder.last == 2)
         #expect(try shelf.formalCall(for: .keep(value: 2)) == FormalActionCall(name: "keep", arguments: [.int(2)]))
         #expect("\(RecorderShelf.Interleaving.Action.keep(value: 0))" == "keep(value: 0)")

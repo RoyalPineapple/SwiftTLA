@@ -57,7 +57,7 @@ private struct GrowthSample: Sendable {
         if axis == .actions {
             let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
             process = """
-                @Process("growth") static func run() async throws {
+                @TLAName("growth") @Process static func run() async throws {
                     \(turns)
                 }
                 """
@@ -93,7 +93,7 @@ private struct GrowthSample: Sendable {
         let terminating = try machine.isEnabled(.Terminating)
         let enabledAfterLast = try actions.filter { try machine.isEnabled($0) }
         precondition(terminating && enabledAfterLast.isEmpty)
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         precondition(machine.snapshot == done)
         var ran = entry
         let completed = try ran.runToCompletion(maximumSteps: actions.count)
@@ -131,7 +131,7 @@ private struct GrowthSample: Sendable {
                             edges.append((label, next.snapshot))
                             return true
                         }
-                        try machine.send(action)
+                        try machine.step(action)
                         precondition(found && edges.count == 1 && edges[0].0 == action && edges[0].1 == machine.snapshot)
                         precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
                     }
@@ -142,7 +142,7 @@ private struct GrowthSample: Sendable {
                     let enabled = try disabled.isEnabled(first)
                     precondition(!enabled)
                     do {
-                        try disabled.send(first)
+                        try disabled.step(first)
                         preconditionFailure("the disabled guard must suppress overflow")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(disabled.snapshot == beforeDisabled)
@@ -177,7 +177,7 @@ import SwiftTLA
 func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine.Machine]) throws {
     for index in machines.indices {
         var machine = machines[index]
-        for action in actions { try machine.send(action) }
+        for action in actions { try machine.step(action) }
         machines[index] = machine
     }
 }

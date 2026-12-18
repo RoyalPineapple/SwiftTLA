@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "nbacc_ray97")
+@TLAName("nbacc_ray97") @TLAModel
 package struct RaynalAtomicCommitModel {
     package typealias Message = Pair<Int, String>
 

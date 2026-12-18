@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "bcastByz")
+@TLAName("bcastByz") @TLAModel
 package struct ByzantineBroadcastModel {
     package typealias Message = Pair<Int, String>
 

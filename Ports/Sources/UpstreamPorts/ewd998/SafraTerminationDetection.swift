@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD998")
+@TLAName("EWD998") @TLAModel
 package struct SafraTerminationDetectionModel {
     package enum Color: String, CaseIterable, Sendable {
         case white, black

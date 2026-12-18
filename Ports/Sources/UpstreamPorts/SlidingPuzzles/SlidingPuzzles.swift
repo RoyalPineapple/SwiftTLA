@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SlidingPuzzles")
+@TLAName("SlidingPuzzles") @TLAModel
 package struct SlidingPuzzlesModel {
     package typealias Position = Pair<Int, Int>
     package typealias Piece = Set<Position>

@@ -9,7 +9,7 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("generated refinement imports retain abstract model values in the root module and configuration")
     func retainsAbstractModelValues() throws {
-        let configuration = try ArrayValueMachine.Configuration(input: [])
+        let configuration = ArrayValueMachine.Configuration(input: [])
         let initial = try #require(try ArrayValueMachine.Machine.initialMachines(configuration: configuration).first)
         #expect(initial.state.row.isEmpty)
         #expect(initial.state.choices == [.one, .two, .one])
@@ -91,9 +91,9 @@ struct GeneratedRefinementBehaviorTests {
             .render(configuration: ConfiguredSequenceDomainMachine.Configuration(members: [], lengths: [0]))
         let mapped = try source.linkingGeneratedRefinement("SequenceSafety", instance: "sequences",
             target: sequences, behavior: .initialAndNext, parameters: [("members", "{}"), ("lengths", "{0}")],
-            state: [("zeroBased", "[k \\in {} |-> 0]"), ("sorted", "<<>>"), ("row", "<<>>")])
+            state: [("sorted", "<<>>"), ("row", "<<>>")])
         #expect(mapped.tlaBundle.root.tla.contains(
-            "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>), ([k \\in {} |-> 0])>>"))
+            "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>)>>"))
 
         let binding = try compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift")
             .render(configuration: ConfiguredAlgorithmBindingMachine.Configuration(limit: 1))

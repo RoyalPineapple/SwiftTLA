@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Fair
-@TLAModel(named: "APSpanTree")
+@TLAName("APSpanTree") @TLAModel
 package struct APSpanTreeModel {
     @TLAName("Nodes") package let nodes: Set<String>
     @TLAName("Root") package let root: String

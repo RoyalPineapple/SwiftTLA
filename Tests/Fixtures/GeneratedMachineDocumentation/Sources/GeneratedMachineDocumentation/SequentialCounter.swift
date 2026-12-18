@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct SequentialCounter {
     private(set) var value = 0
 
-    @Process("counter") private static func count() async throws {
+    @TLAName("counter") @Process private static func count() async throws {
         try await advance()
     }
 

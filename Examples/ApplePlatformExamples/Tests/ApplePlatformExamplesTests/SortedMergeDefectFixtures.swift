@@ -17,7 +17,7 @@ struct TailDroppingMerge {
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("TailDroppingMerge") private static func merge() async throws {
+    @TLAName("TailDroppingMerge") @Process private static func merge() async throws {
         while try await pick() {
             try await append()
         }

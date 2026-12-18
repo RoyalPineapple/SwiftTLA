@@ -56,7 +56,7 @@ extension ParserSession {
         if let written, let kind = resolved?.baseName.text, ["weakForEachProcess", "strongForEachProcess"].contains(kind) {
             let mark = kind == "strongForEachProcess" ? "@Fair(.strong)" : "@Fair"
             throw SourceParseDiagnostic(message: "Write a process family's fairness as a mark on the process: "
-                + "`\(mark) @Process(\"Name\")`, and mark a step that is left out with `@Unfair`.", source: written)
+                + "`\(mark) @Process`, and mark a step that is left out with `@Unfair`.", source: written)
         }
         guard let call = written, let operation = resolved, ["weak", "strong"].contains(operation.baseName.text),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first else {

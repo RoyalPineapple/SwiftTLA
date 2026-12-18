@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
 @Fair
-@TLAModel(named: "Majority")
+@TLAName("Majority") @TLAModel
 package struct MajorityModel {
     package enum Element: CaseIterable {
         case A, B, C

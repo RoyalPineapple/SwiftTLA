@@ -56,7 +56,7 @@ struct DirectCopyWrites {
     private(set) var x: Int = 0
     private(set) var y: Int = 0
 
-    @Process("copies")
+    @Process
     private static func copies() async throws {
         try await copy()
     }

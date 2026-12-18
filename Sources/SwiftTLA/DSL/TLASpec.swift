@@ -30,7 +30,6 @@ package struct NamedVar: Sendable, CustomStringConvertible, Equatable {
   package let resolvedValueType: CompiledValueType?
   package let authoredSwiftType: AuthoredSwiftType?
   package let origin: VariableOrigin
-  package let isControl: Bool
 
   package init(
     name: String, initial: TLAValue
@@ -49,7 +48,7 @@ package struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     generatedSwiftType: String? = nil,
     resolvedValueType: CompiledValueType? = nil,
     authoredSwiftType: AuthoredSwiftType? = nil,
-    origin: VariableOrigin, isControl: Bool = false
+    origin: VariableOrigin
   ) {
     self.name = name
     self.tlaName = tlaName
@@ -59,7 +58,6 @@ package struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     self.resolvedValueType = resolvedValueType
     self.authoredSwiftType = authoredSwiftType
     self.origin = origin
-    self.isControl = isControl
   }
   package var description: String {
     switch initialization {
@@ -880,7 +878,7 @@ package func Action(
     bindings: parameters.map(\.actionBinding)
   )
 }
-/// Declares a named safety rule in a `@PairBuilder` body. Supply the formal name as a string literal.
+/// Declares a named safety rule. Supply the formal name as a string literal.
 public func Invariant(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
   .init(reference: .init(name: name, displayLabel: label), body: body())
 }

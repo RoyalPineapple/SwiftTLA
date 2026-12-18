@@ -6,7 +6,7 @@ package struct ConstantStateClaims {
     package let enabled: Bool
     private(set) package var value = 0
 
-    @Process("Loop") private static func loop() async throws {
+    @TLAName("Loop") @Process private static func loop() async throws {
         while true { try await stay() }
     }
 

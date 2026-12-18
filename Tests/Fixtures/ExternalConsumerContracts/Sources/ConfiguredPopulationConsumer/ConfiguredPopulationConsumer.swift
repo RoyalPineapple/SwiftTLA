@@ -3,7 +3,7 @@ import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Devices")
+@TLAName("Devices") @TLAModel
 struct DeviceContract {
     enum DeviceID: String, CaseIterable, FiniteTLAValueDomain {
         case east, west
@@ -19,7 +19,7 @@ struct DeviceContract {
         phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
     }
 
-    @Process("advance")
+    @TLAName("advance") @Process
     private static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
         while true { try await advance(device) }
     }
@@ -52,7 +52,7 @@ guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Termi
       try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
-try machine.send(.advance(process: .east))
+try machine.step(.advance(process: .east))
 guard machine.state.phase == [.east: 1, .west: 0] else {
     throw FixtureError.invalidTransition
 }
@@ -86,7 +86,7 @@ do {
 } catch ExplorationError.configurationMismatch {
 }
 do {
-    try singleton.send(.advance(process: .west))
+    try singleton.step(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
     guard singleton.state.phase == [.east: 0] else {

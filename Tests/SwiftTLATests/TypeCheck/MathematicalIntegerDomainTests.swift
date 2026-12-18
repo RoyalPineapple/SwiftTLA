@@ -15,57 +15,6 @@ struct MathematicalIntegerDomainTests {
         #expect(try compiledValue(.in(.value(.set([vertices])), domain)) == .bool(false))
     }
 
-    @Test("Integer domains retain mathematical Int without machine-bound substitutions")
-    func configurationExecutionAndExport() throws {
-        for values: Set<Int> in [[], [-7, 42], [Int.min, Int.max]] {
-            let configuration = MathematicalIntegerDomainModel.Configuration(Values: values)
-            let input = values.sorted()
-            var machine = try MathematicalIntegerDomainModel.Machine.makeMachine(
-                .init(value: Int.min, copy: Int.min + 1, sequence: input), configuration: configuration)
-            try machine.send(.increment)
-            #expect(machine.state.value == Int.min + 1)
-            #expect(machine.state.copy == Int.min + 1)
-            #expect(machine.state.sequence == input)
-            for value in [Int.min, 0, Int.max - 1] {
-                let state = MathematicalIntegerDomainModel.State(value: value, copy: value + 1, sequence: input)
-                #expect(try MathematicalIntegerDomainModel.Machine.makeMachine(state,
-                    configuration: configuration).state == state)
-            }
-            #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-                try MathematicalIntegerDomainModel.Machine.makeMachine(
-                    .init(value: Int.max, copy: Int.max, sequence: input), configuration: configuration)
-            }
-            #expect(throws: NativeMachineEvaluationError.nonEnumerableIntegerDomain) {
-                try MathematicalIntegerDomainModel.Machine.initialMachines(configuration: configuration)
-            }
-            let bundle = try compiledFixture(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift").render(configuration: configuration).tlaBundle
-            #expect(!bundle.tla.contains("ASSUME Values"))
-            #expect(bundle.tla.contains("value \\in Int"))
-            #expect(bundle.tla.contains("Seq(Values)"))
-            #expect(bundle.tla.contains("Integers"))
-            let lines = bundle.tla.components(separatedBy: "\n")
-            let start = try #require(lines.firstIndex(of: "Init =="))
-            let end = lines[(start + 1)...].firstIndex(of: "") ?? lines.count
-            let predicates = lines[(start + 1)..<end].map { String($0.dropFirst(5)) }
-            for name in ["value", "copy"] {
-                let small = "(\(name) >= \(TLAValue.int(Int(Int32.min)).description) /\\ \(name) <= \(TLAValue.int(Int(Int32.max)).description))"
-                let allowed = "\(name) \\in \(TLAValue.int(Int.min).description)..\(TLAValue.int(Int.max).description)"
-                let predicate = "(IF \(small) THEN TRUE ELSE \(allowed))"
-                #expect(predicates.filter { $0 == predicate }.count == 1,
-                    "Declared Int state constraint missing: \(name)")
-            }
-            #expect(lines.contains { $0.hasPrefix("__SwiftTLAInitialOverflowFailure") },
-                "A mathematical domain prefix dropped the dependent initializer failure")
-        }
-        let unavailableConfiguration = MathematicalIntegerDomainModel.Configuration(Values: [])
-        do {
-            let result = try MathematicalIntegerDomainModel.Machine.initialOutcomes(configuration: unavailableConfiguration)
-            Issue.record("Native non-enumerable Int returned model outcomes: states=\(result.states.count), failure=\(String(describing: result.firstFailure)), initializer=\(String(describing: result.firstFailureInitializerOrdinal))")
-        } catch let failure as NativeMachineEvaluationError {
-            #expect(failure == .nonEnumerableIntegerDomain)
-        }
-    }
-
     @Test("Integer membership and subsets do not enumerate Int")
     func membershipAndEnumeration() throws {
         for value in [Int.min, -1, 0, 1, Int.max] {

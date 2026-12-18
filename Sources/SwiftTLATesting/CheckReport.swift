@@ -1,100 +1,178 @@
 import Foundation
 import SwiftTLA
 
-/// What `#check` found, for a test to assert on with ordinary `#expect`.
+/// Everything `#check` found, for a test to assert on with ordinary `#expect` and for a reader to read.
 ///
 /// ```swift
 /// @Test func holds() async throws {
 ///     let report = try await #check(CyclingCounter.self)
+///     #expect(report.outcome == .held)
 ///     #expect(report.distinctStates == 3)
 /// }
 /// ```
 ///
-/// A check that does not hold has already recorded an issue when the report arrives, so a test needs no assertion
-/// to fail on a violation. The counts are those of the search the checker ran in its child process.
-public struct CheckReport: Sendable, Equatable, Codable {
-    /// How the search ended.
+/// A check that does not hold has already recorded one issue when the report arrives, so a test needs no assertion to
+/// fail on a finding. The issue's text is `description`. The report says what was checked and under which limits,
+/// what the search reached, and, for every outcome but `.held`, the steps that lead to the finding. Print it, or read
+/// `verboseDescription` for every field of every state of the trace.
+public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible {
+    /// How the check ended.
     public enum Outcome: Sendable, Equatable, Codable {
-        /// The search finished and every claim of the model held.
+        /// The search finished and every checked claim holds. A `@Reachable` claim the search did not reach is listed
+        /// as `.notReached` in `claims`, and does not change the outcome.
         case held
-        /// A claim, named as the report names it, failed. The first by name when several failed.
+        /// A claim, named by its Swift name, fails. The first by name when several fail. `trace` shows the steps.
         case violated(String)
-        /// A reached state has no enabled action, and the model checks deadlock.
-        case deadlocked
-        /// The search stopped at its state limit before it finished.
+        /// The search reached a state where no step is possible and nothing has finished. A process that reached its
+        /// end is finished, so this is never its end. With `stopping: .allowed` such a state is no finding.
+        case stopped
+        /// The model's own code stopped the process: an overflow, a missing value, a failed `precondition`.
+        case crashed(Crash)
+        /// The search reached `maximumStates` before it finished.
         case stateLimitReached
-        /// The search finished, but the checker could not decide a claim, named as the report names it.
+        /// The search finished, but the checker could not decide this claim.
         case undetermined(String)
     }
 
-    public let outcome: Outcome
-    /// The distinct states the search reached.
-    public let distinctStates: Int
-    /// The transitions between them that the search kept.
-    public let transitions: Int
-    /// The highest breadth-first level the search reached: 1 when only initial states were reached.
-    public let depth: Int
-    /// The claims that held, sorted by name. A `@Reachable` claim holds when the search reached it.
-    public let claimsHeld: [String]
-    /// The Swift names of the model's `@Constraint` and `@ActionConstraint` declarations, which limited the search.
-    public let constraintsApplied: [String]
-    /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`.
-    public let fairnessAssumed: [String]
+    /// What a checked claim's search found.
+    public enum ClaimResult: String, Sendable, Equatable, Codable {
+        /// The claim holds in every state or behavior the search reached.
+        case held
+        /// The claim fails.
+        case violated
+        /// A `@Reachable` claim: the search reached a state where it is true. `witnesses` has the steps.
+        case reached
+        /// A `@Reachable` claim: the finished search reached no state where it is true.
+        case notReached
+        /// The search ended before it could decide the claim, or the checker cannot decide it.
+        case undetermined
+    }
 
-    public init(outcome: Outcome, distinctStates: Int, transitions: Int, depth: Int, claimsHeld: [String],
-                constraintsApplied: [String], fairnessAssumed: [String]) {
+    /// Where the model's code stopped the process. The traced rerun names what was running; Swift's message and the
+    /// line it names come from what the Swift runtime wrote. Each is nil when it was not found.
+    public struct Crash: Sendable, Equatable, Codable {
+        /// What was running: `action sell(seat: 3)`, `the action constraint on a step of sell(seat: 3)`, `the claims and
+        /// constraints of a state` or `building the initial states`. Nil when the traced rerun did not crash.
+        public let during: String?
+        /// What Swift said, such as `Unexpectedly found nil while unwrapping an Optional value`.
+        public let message: String?
+        /// The file and line Swift named.
+        public let file: String?
+        public let line: Int?
+        /// The signal that stopped the process, such as `SIGILL`.
+        public let signal: String
+
+        public init(during: String?, message: String?, file: String?, line: Int?, signal: String) {
+            self.during = during
+            self.message = message
+            self.file = file
+            self.line = line
+            self.signal = signal
+        }
+    }
+
+    /// One state of a trace and the step into it.
+    public struct Step: Sendable, Equatable, Codable {
+        /// The step as Swift prints the action, with its arguments: `sell(seat: 3)`. Nil for a starting state.
+        public let action: String?
+        /// The action's arguments by label, each as Swift prints it: `["seat": "3"]`. An argument without a label is
+        /// named by its position, `0`.
+        public let arguments: [String: String]
+        /// The state after the step: each field by name, as Swift prints its value. A member's field is under its role,
+        /// `phone.state`, and the messages waiting on a wire are `phone.pairRequest waiting`.
+        public let state: [String: String]
+
+        public init(action: String?, arguments: [String: String], state: [String: String]) {
+            self.action = action
+            self.arguments = arguments
+            self.state = state
+        }
+    }
+
+    /// The steps from a starting state to a finding.
+    public struct Trace: Sendable, Equatable, Codable {
+        /// The starting state first, then one entry for each step.
+        public let steps: [Step]
+        /// For a behavior that repeats forever (a failing `@Temporal` claim): the position in `steps` of the state the
+        /// cycle starts from. The last step returns to that state, and the steps after it repeat forever.
+        public let cycleStart: Int?
+
+        public init(steps: [Step], cycleStart: Int? = nil) {
+            self.steps = steps
+            self.cycleStart = cycleStart
+        }
+    }
+
+    /// The model's type name, as `#check` names it.
+    public let model: String
+    public let outcome: Outcome
+    /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
+    public let claims: [String: ClaimResult]
+    /// The model's claims that `claims:` left out, sorted. They were not evaluated at all.
+    public let claimsLeftOut: [String]
+    /// The names of the model's `@Constraint` and `@ActionConstraint` declarations, which limited the search.
+    public let constraintsApplied: [String]
+    /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`. Nil when the check
+    /// crashed before the fairness was known.
+    public let fairnessAssumed: [String]?
+    /// `stopping: .allowed`: a reached state where no step is possible is no finding.
+    public let stoppingAllowed: Bool
+    /// The state limit the search ran with.
+    public let maximumStates: Int
+    /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
+    public let distinctStates: Int?
+    /// The transitions between them that the search kept. Nil when the check crashed.
+    public let transitions: Int?
+    /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
+    /// check crashed.
+    public let depth: Int?
+    /// The steps to the finding, for every outcome but `.held`, `.stateLimitReached` and `.undetermined`. Nil when
+    /// the checker has no trace for the finding.
+    public let trace: Trace?
+    /// For each `@Reachable` claim the search reached, the steps to a state where it is true.
+    public let witnesses: [String: Trace]
+
+    public init(model: String, outcome: Outcome, claims: [String: ClaimResult], claimsLeftOut: [String],
+                constraintsApplied: [String], fairnessAssumed: [String]?, stoppingAllowed: Bool, maximumStates: Int,
+                distinctStates: Int?, transitions: Int?, depth: Int?, trace: Trace?, witnesses: [String: Trace]) {
+        self.model = model
         self.outcome = outcome
+        self.claims = claims
+        self.claimsLeftOut = claimsLeftOut
+        self.constraintsApplied = constraintsApplied
+        self.fairnessAssumed = fairnessAssumed
+        self.stoppingAllowed = stoppingAllowed
+        self.maximumStates = maximumStates
         self.distinctStates = distinctStates
         self.transitions = transitions
         self.depth = depth
-        self.claimsHeld = claimsHeld
-        self.constraintsApplied = constraintsApplied
-        self.fairnessAssumed = fairnessAssumed
+        self.trace = trace
+        self.witnesses = witnesses
     }
 
-    /// The summary of the checker's report. Nil when the search did not count its traversal.
-    init?<Machine: StateMachine>(_ report: SwiftTLA.CheckReport<Machine>) {
-        let coverage = report.coverage
-        guard let traversal = coverage.context.traversal else { return nil }
-        func name(_ property: Machine.Property) -> String {
-            Machine.propertyDisplayNames[property] ?? String(describing: property)
-        }
-        let results = coverage.propertyResults
-        let failed = results.filter { $0.value.expected != nil && $0.value.observed != $0.value.expected }
-        let violated = failed.filter { $0.value.observed != nil }.keys.map(name).sorted()
-        let undecided = failed.filter { $0.value.observed == nil }.keys.map(name).sorted()
-        let met = switch coverage.selectionSummary {
-        case .metWithinScope, .noRequirements: true
-        case .failed, .undetermined: false
-        }
-        outcome = if coverage.stopReason == .exhausted && met {
-            .held
-        } else if let first = violated.first {
-            .violated(first)
-        } else if coverage.deadlockResult?.observed == .violated {
-            .deadlocked
-        } else if coverage.stopReason == .stateLimit {
-            .stateLimitReached
-        } else {
-            .undetermined(undecided.first ?? "deadlock")
-        }
-        distinctStates = traversal.distinctStates
-        transitions = traversal.retainedTransitions
-        depth = traversal.maximumLevel
-        claimsHeld = results.filter { $0.value.observed == .satisfied }.keys.map(name).sorted()
-        constraintsApplied = Machine.stateConstraintNames + Machine.actionConstraintNames
-        fairnessAssumed = coverage.context.fairnessResolution == .resolved
-            ? coverage.context.traversalFairness.map(\.reportDescription) : []
+    /// The checked claims, sorted.
+    public var claimsChecked: [String] { claims.keys.sorted() }
+
+    /// The checked claims that held or were reached, sorted.
+    public var claimsHeld: [String] {
+        claims.filter { $0.value == .held || $0.value == .reached }.keys.sorted()
     }
+
+    /// The report as text: the outcome first, then what was checked under which limits, what the search reached and
+    /// the steps to the finding, each step with only the fields it changed.
+    public var description: String { CheckReportText.render(self, verbose: false) }
+
+    /// `description` with every field of every state of each trace.
+    public var verboseDescription: String { CheckReportText.render(self, verbose: true) }
 }
 
-/// `#check` returns no report when the check stopped before the checker could write one: the model trapped, the child
-/// could not start or run, or the platform has no child processes. The issue recorded at the `#check` says why.
+/// `#check` returns no report when the check could not run: the child could not start, the model could not be
+/// checked, or the platform has no child processes. The issue recorded at the `#check` says why.
 public struct CheckReportUnavailable: Error, CustomStringConvertible {
     public let model: String
 
     public var description: String {
-        "\(model) has no check report: the check stopped before it finished. The issue recorded at the #check says why."
+        "\(model) has no check report: the check could not run. The issue recorded at the #check says why."
     }
 }
 

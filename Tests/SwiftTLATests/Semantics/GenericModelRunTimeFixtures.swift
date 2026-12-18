@@ -31,7 +31,7 @@ struct NumberedClosure {
         reached = Array(repeating: false, count: count)
     }
 
-    @Process("NumberedClosure", label: "NumberedClosure")
+    @TLAName("NumberedClosure") @Process
     private static func run() async throws {
         while try await admit() {}
         while try await scan() {}
@@ -89,7 +89,7 @@ struct KeyedClosure<Key: TLAKey> {
     private(set) var head = 0
     private(set) var edge = 0
 
-    @Process("KeyedClosure", label: "KeyedClosure")
+    @TLAName("KeyedClosure") @Process
     private static func run() async throws {
         while try await admit() {}
         while try await scan() {}

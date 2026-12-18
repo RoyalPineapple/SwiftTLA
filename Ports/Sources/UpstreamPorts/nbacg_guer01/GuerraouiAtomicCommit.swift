@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "nbacg_guer01")
+@TLAName("nbacg_guer01") @TLAModel
 package struct GuerraouiAtomicCommitModel {
     package enum Phase: String, CaseIterable, Sendable {
         case yes = "YES", no = "NO", sent = "SENT", abort = "ABORT", commit = "COMMIT", byz = "BYZ"

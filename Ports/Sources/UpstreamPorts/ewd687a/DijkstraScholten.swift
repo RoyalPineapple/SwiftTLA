@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD687a")
+@TLAName("EWD687a") @TLAModel
 package struct DijkstraScholtenModel {
     package enum Node: CaseIterable {
         @TLAName("Leader") case leader

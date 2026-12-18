@@ -27,9 +27,8 @@ typed model consumed by both code generation and export. Backends must not
 reconstruct types or independently reinterpret the source.
 
 Application execution selects transitions. The checker explores all
-successors and evaluates the claims. Both call the same generated step, and
-the step calls the author's own method, with its guards, ordered assignments,
-choices and arithmetic. The checker runs in a child process, so a Swift trap in
+successors and evaluates the claims. Both run the author's own compiled
+method, with its guards, ordered assignments, choices and arithmetic. The checker runs in a child process, so a Swift trap in
 the author's code is a finding. There is no expression interpreter beside it.
 
 Decisions the runtime makes, such as which step of a model with members runs

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ActionReferences")
+@TLAName("ActionReferences") @TLAModel
 package struct ActionReferencesModel {
     private(set) package var count: Int = 0
 

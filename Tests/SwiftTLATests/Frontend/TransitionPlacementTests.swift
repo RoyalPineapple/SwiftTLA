@@ -41,7 +41,7 @@ struct TransitionPlacementTests {
             @main struct Client {
                 static func main() throws {
                     var machine = try TransitionPlacementModel.Machine.makeMachine()
-                    try machine.send(.tick)
+                    try machine.step(.tick)
                     print(machine.state.value)
                 }
             }
@@ -175,7 +175,7 @@ struct TransitionPlacementTests {
                     let call = try machine.formalCall(for: action)
                     precondition(call == .init(name: step.name))
                     let successors = try machine.successors(for: action)
-                    try machine.send(action)
+                    try machine.step(action)
                     precondition(successors.map(\.snapshot) == [machine.snapshot])
                     let state = try machine.formalProjection(of: machine.snapshot)
                     precondition(machine.state.value == step.value)

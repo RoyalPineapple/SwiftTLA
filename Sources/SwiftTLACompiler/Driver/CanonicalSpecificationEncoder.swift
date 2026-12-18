@@ -30,8 +30,6 @@ struct CanonicalSpecificationEncoder {
         field("declarationLayout", layout.canonicalEncoding(
             actions: SourceActionDeclarations(spec.actions, controlLocations: layout.controlLocations)))
         list("variables", spec.variables, canonicalVariable)
-        let controlFields = spec.variables.filter(\.isControl).map(\.name)
-        if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }
         let constants = spec.constants.sorted { $0.name < $1.name }.map {
             node("constant", [$0.name, canonicalValue($0.value)])
         }
@@ -81,10 +79,7 @@ struct CanonicalSpecificationEncoder {
                     canonicalList(scenario.symmetrySelections.map { reference in
                         String(spec.symmetrySets.firstIndex(where: { $0.reference == reference }) ?? -1)
                     }),
-                    canonicalList(scenario.viewSelections.map(canonicalExpression)),
-                    canonicalList(scenario.postconditionSelections.map {
-                        node("postcondition", [$0.name ?? "", canonicalExpression($0.condition), $0.expected.rawValue])
-                    })])
+                    canonicalList(scenario.viewSelections.map(canonicalExpression))])
             }
             list("validation", scenarios) { $0 }
         }

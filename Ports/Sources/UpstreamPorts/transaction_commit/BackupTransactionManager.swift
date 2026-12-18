@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "BackupTransactionManager")
+@TLAName("BackupTransactionManager") @TLAModel
 package struct BackupTransactionManagerModel {
     package enum Manager: CaseIterable {
         case rm1, rm2, rm3

@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "BufferedRandomAccessFile")
+@TLAName("BufferedRandomAccessFile") @TLAModel
 package struct BufferedRandomAccessFileModel {
     package enum Byte: CaseIterable {
         @TLAName("A") case a

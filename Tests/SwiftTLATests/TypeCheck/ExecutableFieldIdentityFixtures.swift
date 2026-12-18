@@ -45,7 +45,7 @@ enum ExecutableFieldIdentityFixtures {
                     let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
                     var machine = start
-                    try machine.send(.copyTwin)
+                    try machine.step(.copyTwin)
                     precondition(destinations == [machine.snapshot])
                     let expected = 1 + entry
                     precondition(machine.state == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
@@ -53,7 +53,7 @@ enum ExecutableFieldIdentityFixtures {
                     let enabled = try machine.enabledActions()
                     precondition(enabled.isEmpty)
                     do {
-                        try machine.send(.copyTwin)
+                        try machine.step(.copyTwin)
                         preconditionFailure("A disabled action committed")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(machine.snapshot == committed)
@@ -106,7 +106,7 @@ extension ExecutableFieldIdentityFixtures {
                 } onEvaluationFailure: { _, reason in throw reason }
                 precondition(found && entry.snapshot == before)
                 var sent = entry
-                try sent.send(.tick)
+                try sent.step(.tick)
                 precondition(visited == [sent.snapshot])
                 if sent.state == expected {
                     print("counter frame preserved")
@@ -197,11 +197,11 @@ extension ExecutableFieldIdentityFixtures {
                     return true
                 } onEvaluationFailure: { _, failure in throw failure }
                 var machine = initial
-                try machine.send(action)
+                try machine.step(action)
                 precondition(found && visited == [machine.snapshot])
                 let committed = machine.snapshot
                 do {
-                    try machine.send(action)
+                    try machine.step(action)
                     preconditionFailure("A disabled action committed")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(machine.snapshot == committed)

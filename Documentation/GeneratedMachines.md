@@ -33,7 +33,7 @@ import SwiftTLAMacros
 struct BoundedCounter {
     private(set) var value = 0
 
-    @Process("boundedCounter") private static func count() async throws {
+    @TLAName("boundedCounter") @Process private static func count() async throws {
         try await advance()
     }
 
@@ -58,9 +58,7 @@ A method marked `@Process` is a `private static async throws` function. Its body
 awaits the modeled turns in order. The generated machine runs this function to
 learn which turn comes next. A direct call such as `try await BoundedCounter.count()`
 stops the program, because no machine is running it. Use the generated
-`Machine`'s `send(_:)` instead. On a sequential machine that provides
-`runToCompletion(maximumSteps:)`, you can use it to run uniquely enabled turns
-to completion. A process model runs on macOS 15, iOS 18 or later, and on Linux.
+`Machine`'s `step(_:)` or `send(_:)` instead. A process model runs on macOS 15, iOS 18 or later, and on Linux.
 
 ## State, actions, and transitions
 
@@ -86,18 +84,20 @@ Both record forms expose typed fields. Finite unions become generated enums
 containing exactly their declared values. These mappings apply recursively to
 nested values.
 
-Use `try machine.send(action)` to commit the only distinct successor of an
-invocation. It returns `Void`. Read `machine.state` after success and save any
-fields you need before sending. Use `try await actor.send(action)` for an
-actor-owned machine.
+Use `try machine.step(action)` to commit the only distinct successor of an
+invocation: one transition, nothing more. It returns `Void`. Read
+`machine.state` after success and save any fields you need before stepping.
+`try machine.send(action)` takes that same step and then runs the machine until
+it is idle; see [Use the machine in an app](#use-the-machine-in-an-app). Use
+`try await actor.send(action)` for an actor-owned machine.
 
 Distinctness is equality of complete snapshots. Pending effect requests, queued
 messages, and process control can distinguish successors with equal public
-`State` values. If two authored branches yield equal complete snapshots, public
-send commits once. A connected session delivers the committed requests in
+`State` values. If two authored branches yield equal complete snapshots, a
+step commits once. A connected session delivers the committed requests in
 order. The checker can retain both authored occurrences.
 
-| Result of evaluating the invocation | Public send |
+| Result of evaluating the invocation | `step` |
 | --- | --- |
 | Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor`. |
 | One distinct successor | Commits that complete snapshot. |
@@ -169,7 +169,7 @@ func runDirectAction() throws {
     var machine = try BoundedCounter.Machine.makeMachine()
     let actions = try machine.enabledActions()
     let transitionBefore = machine.state
-    try machine.send(.advance)
+    try machine.step(.advance)
 
     assert(actions == [.advance])
     assert(transitionBefore.value == 0)
@@ -179,20 +179,6 @@ func runDirectAction() throws {
 
 Use `isEnabled(_:)` to advertise available actions. Handle errors from
 `send(_:)`, including ambiguity and changes since the view checked availability.
-
-A machine generated from one sequential algorithm also has
-`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step
-until the algorithm terminates, and returns the number of steps. Each step
-reaches the state `send(_:)` reaches. A step with one outcome at most has one
-generated body, which the model checker, `send(_:)` and the run all take; the
-run calls it over the state held in local variables for the whole run, and a
-collection it changes by one element changes in its own storage. Any other step
-goes through `send(_:)`, which takes it only when it has exactly one outcome. It throws `RunToCompletionError` when more than one step is possible,
-when no step is possible before the end, or when the step limit is reached. It
-throws `CancellationError` when the current task is cancelled, and rethrows an
-error that a step throws. After an error the machine holds the state after
-its last completed step. A model with several processes, or without a control
-location, has no such method.
 
 ### Work through a step
 
@@ -298,14 +284,60 @@ To continue on another actor, hand over the machine, not the session:
    session throws `CancellationError` and changes nothing.
 2. Read `session.machine` there. It is a `Sendable` value, and it stays
    readable after `close()`.
-3. On the new actor, call `machine.connect { send in ... }` with a receiver made
-   for that actor. A receiver belongs to one session; do not share it.
+3. On the new actor, call `machine.connect { output, state in ... }` with a
+   handler made for that actor.
 
-Hand over at a quiet moment: when no request waits for a reply. A late reply is
-addressed to the old session. If the old session is closed or released, the
-reply closure throws `CancellationError`, and the new session does not get the
-reply. If the old session is alive and not closed, the reply changes the old
-machine, and the new session does not see it.
+Hand over at a quiet moment: when no request waits for a reply. A reply is an
+input sent to a session. Sent to the closed old session, it throws
+`CancellationError`, and the new session does not get it.
+
+## Use the machine in an app
+
+An app uses one runtime for every model: the machine. A model with members and
+wires runs as one machine; a single model runs as a machine of one part.
+
+```swift
+var machine = try Home.Machine.makeMachine()
+let outputs = try machine.send(.press)
+```
+
+`send` runs the input as one step. Then it runs the machine's inside steps
+(process turns, and deliveries along wires) until none is enabled, and returns
+the outputs that reached the top, in the order they were made. A model without
+effects returns an empty array. The steps it took stay committed even if a later
+inside step throws.
+
+| What happens during `send` | Result |
+| --- | --- |
+| The input has no successor, for example because the wire it writes to is full | Throws `GeneratedMachineError.noMatchingSuccessor`; nothing changes. |
+| The input or an inside step has several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
+| Inside steps are still enabled after the bound in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`. |
+
+The bound is `SystemScheduling.maximumInsideSteps()`. A process that loops
+forever, such as the clock's `while true { try await tick() }`, never becomes
+idle: drive it with `step` instead of `send`.
+
+To react to each output as it happens, connect a handler:
+
+```swift
+let session = machine.connect { output, state in
+    switch output {
+    case .ring: bell.ring(volume: state.volume)
+    }
+}
+try session.send(.press)
+```
+
+The session calls the handler right after the step that made each output, with
+the machine's state at that moment, so the state can differ from the state at
+the end of the run. The handler runs synchronously on the actor that connected
+the session. `session.machine` is the machine after the last step.
+
+A handler must not send to its own session while it runs: that send throws
+`MachineRunError.sendInsideHandler` and changes nothing. To answer an output
+with an input, record it in the handler and send it after `session.send`
+returns. `session.close()` ends the session; every later send throws
+`CancellationError`.
 
 ## Actor
 
@@ -352,7 +384,7 @@ import SwiftTLA
 func runGeneratedMachineTesting() throws {
     var machine = try BoundedCounter.Machine.makeMachine()
     let transitionBefore = machine.state
-    try machine.send(.advance)
+    try machine.step(.advance)
     let beforeFailure = machine.state
 
     assert(transitionBefore.value == 0)
@@ -362,7 +394,7 @@ func runGeneratedMachineTesting() throws {
 
     var rejected = false
     do {
-        try machine.send(.advance)
+        try machine.step(.advance)
     } catch is GeneratedMachineError {
         rejected = true
     }
@@ -386,9 +418,9 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | Generated `State` | Holds declared model variables as Swift values. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
-| Generated `send(_:)` | Applies one typed action or throws. |
-| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one step at a time, each step reaching the state `send(_:)` reaches. |
-| `RunToCompletionError` | Reports why a run stopped before the algorithm's end. |
+| Generated `step(_:)` | Takes one transition: one typed action, or throws. |
+| Generated `send(_:)` | Takes one input, then runs the machine's inside steps until it is idle, and returns the outputs. |
+| Generated `connect(_:)` | Connects a handler `{ output, state in … }` and returns a `MachineSession`. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |

@@ -26,7 +26,7 @@ struct ConfiguredSequenceMapping {
         even = (1...length).map { index in index % 2 == 0 }
     }
 
-    @Process("ConfiguredSequenceMapping")
+    @TLAName("ConfiguredSequenceMapping") @Process
     private static func run() async throws {
         try await measure()
     }

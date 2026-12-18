@@ -1,0 +1,547 @@
+# SwiftTLA authoring guide
+
+Write your state machine in Swift. Check it. Ship it. This guide walks through every SwiftTLA word: what it means, the rules, and a small example. Spoiler: it’s mostly just Swift.
+
+## @TLAModel
+
+`@TLAModel struct Foo { ... }` is where it all begins. This annotation tells the macro “everything inside this has SwiftTLA semantics”.
+
+Rules
+
+- It goes on a `struct`, and the struct is the whole machine. Stored properties are the state, methods are the steps, and computed properties are the claims (the things you expect to be true).
+- The macro writes `Foo.Machine` for you. Your app sends actions to it, the checker explores it, and both run your own methods. The machine you check is the machine you run.
+- If the macro can’t give something a precise meaning, you get a compile error right at your line. It never guesses.
+
+Example
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct Counter {
+    private(set) var count = 0
+
+    @Action mutating func increment() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @Invariant var neverTooBig: Bool { count <= 3 }
+}
+
+var counter = try Counter.Machine.makeMachine()
+try counter.send(.increment)
+counter.state.count // 1
+```
+
+## State
+
+A state machine needs some state. We use the standard Swift var.
+
+Rules
+
+- Every stored `var` is state. It needs a private setter (`private(set)`), and it may or may not have a public getter. Only the model’s own steps change it, so nothing outside can sneak the machine into a state the checker never saw.
+- A model held inside another model plays by the same rule: its state is `private(set)`, and the outer model changes it only by calling its actions.
+- State is values: `Int`, `Bool`, enums, structs, and arrays, sets and dictionaries of those. No classes, actors or closures.
+- A stored `let` with no default is a configuration input. The check (or your app) hands it over once when the machine starts, and it never changes.
+- A default is the one starting value. `#anyOf(...)` in a default means “start from any of these”, and the checker tries every one.
+
+Example
+
+```swift
+@TLAModel
+struct Foo {
+    let limit: Int                          // configuration input
+    private(set) var count: Int = 0         // one start
+    private(set) var lamp: Bool = #anyOf([true, false])  // two starts
+    private(set) var queue: [Int] = []
+}
+```
+
+## Actions
+
+So your model needs a way to take steps and change this state. In SwiftTLA we call them actions. All input to your model comes in through an action.
+
+Rules
+
+- An action is a `mutating` method that `throws`, marked `@Action`. It’s synchronous: one call is one atomic step, all or nothing (more in “Where sync and async go”).
+- Actions are the only methods that are public and mutating. Everything else that mutates is private.
+- `try #when(condition)` says when the action can run. A failed `#when` anywhere in the body aborts the action: it throws, changes no state and sends no effects, even if it comes after some writes, because actions only commit on completion. Think of `#when` as `guard condition else { throw }`, not `else { return }`: a `return` would keep the earlier writes and count as a step that happened.
+- Parameters need a finite domain so the checker can try them all: `@In(1...3)`, `@In(Self.buyers)` or `@In(\Self.attempts)`. An enum that lists its cases needs no `@In`.
+- Actions don’t call other actions. Share code through a private helper.
+- An action reads only its state, its parameters and its `#oneOf` choices, because those are the inputs the checker tries every value of. So no `Date()`, random numbers, UUIDs, globals, `static var`, files or network, and a process awaits only its own steps and procedures.
+- Overflow, a missing dictionary key or a failed `precondition` crashes, in the app and in the check. A crash fails the check, reporting the action, the state and the trace that got there.
+
+Example
+
+```swift
+@Action mutating func increment() throws {
+    try #when(count < limit)
+    count += 1
+}
+
+@Action mutating func book(@In(Self.seats) seat: Int) throws {
+    try #when(!taken.contains(seat))
+    taken.insert(seat)
+}
+```
+
+And in the app:
+
+```swift
+var foo = try Foo.Machine.makeMachine(.init(limit: 3))
+try foo.send(.increment)
+try foo.send(.book(seat: 2))   // throws if the action is not enabled
+```
+
+## Processes
+
+Actions can be called from outside to step through states. But sometimes the model has its own work to do, in order. That’s a process. A process is a plain `async` function: each `await` is one atomic step, and the machine keeps track of where you are.
+
+Rules
+
+- A process is `@Process static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
+- The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
+- Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
+- Plain Swift control flow (`while`, `if`, `for` over an ordered range) picks the next step.
+- A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
+- Want one copy per member? Give the process a parameter with a domain, `static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
+- A procedure is an `async` instance method that awaits steps. Each procedure is awaited in one place.
+- The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
+- Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
+
+Example
+
+```swift
+@TLAModel
+struct HourClock {
+    private(set) var hr: Int = #anyOf(1...12)
+
+    @Process
+    static func clock() async throws {
+        while true {
+            try await tick()
+        }
+    }
+
+    @Step private mutating func tick() {
+        hr = hr == 12 ? 1 : hr + 1
+    }
+}
+```
+
+A step that waits:
+
+```swift
+@Step private mutating func waitForTurn(_ id: Int) -> Progress<Void> {
+    guard turn == id else { return .pending }
+    return .completed()
+}
+```
+
+### Where sync and async go
+
+The rule is short: sync is a step, async is an order. A synchronous method runs all in one go, so it’s one atomic step. An `async` function only says which step comes next, and every `await` is a spot where something else can happen.
+
+| What | Sync or async | Why |
+| --- | --- | --- |
+| `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
+| Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
+| `@Process` function | `static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
+| Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
+| Claims | sync, computed properties | Read one state and change nothing |
+
+The quick test is `await`. Called with `await`, it’s a step or a procedure, and other things can happen right there. Called without, it’s a helper, and it runs inside the current step.
+
+So you never need `await` inside an action or a step, and you never write state inside a process function.
+
+### Steps and processes, step by step
+
+Actions and steps are both synchronous, atomic, mutating methods. The only difference is who decides when they run.
+
+|  | Action | Step |
+| --- | --- | --- |
+| Declared as | `@Action mutating func`, public | `@Step private mutating func`, awaited by a process |
+| Runs when | The outside world sends it: your app, or the checker at any moment | Its process is at its `await`, and its `#when` conditions pass |
+| Fairness (the promise that it eventually runs) | The caller must keep it | The runtime keeps it |
+
+A process never awaits an `@Action`. If it did, that one method would mean both “the world did this” and “the machine did this”. Instead, the action is the inbox and a step reacts to it.
+
+Example: a device that answers pairing requests.
+
+```swift
+@TLAModel(effects: DeviceOut.self)
+struct Device {
+    private(set) var requested = false
+    private(set) var checking = false
+    private(set) var bound = false
+
+    // Input: the world asks to pair.
+    @Action mutating func pairRequested() throws {
+        try #when(!requested && !bound)
+        requested = true
+    }
+
+    // The order the device works in.
+    @Process static func run() async throws {
+        while true {
+            try await takeRequest()
+            try await bind()
+        }
+    }
+
+    @Step private mutating func takeRequest() throws {
+        try #when(requested)        // waits here until there is a request
+        requested = false
+        checking = true
+    }
+
+    @Step private mutating func bind() {
+        checking = false
+        bound = true
+        effects.accepted()
+    }
+}
+```
+
+One run, one row per atomic step:
+
+| # | Who | What happens | Position after | requested | checking | bound |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 |  | Start | `.takeRequest` | false | false | false |
+| 1 | App | `send(.pairRequested)` | `.takeRequest` | true | false | false |
+| 2 | Machine | `takeRequest()` runs: its `#when` now passes | `.bind` | false | true | false |
+| 3 | Machine | `bind()` runs, sends `accepted` | `.takeRequest` | false | false | true |
+
+What to notice:
+
+- At row 0 the process is parked at `takeRequest`. Its `#when(requested)` fails, so the step isn’t enabled and nothing runs. That’s not a deadlock: an action can still show up.
+- After each step the machine replays `run()` to find the next `await`. That’s how `position` moves, and you never write it.
+- Between rows 2 and 3 anything else can happen: another process’s step, a wire delivery, another outside action. The checker tries every order. In the app, the machine runs the enabled steps after each `send`, in a fair order.
+- `effects.accepted()` goes out when `bind()` commits, as part of that step.
+
+Wait, how does `run()` await `takeRequest()` when `takeRequest()` is sync? `run()` is `static`, so in there `takeRequest()` can’t mean the instance method. The macro writes a `static async` twin for each step. Awaiting the twin tells the machine “the process waits here”, and when the step runs, the machine calls your own sync method on the state. You write the step once as plain sync code, and the process still reads like plain async code.
+
+## Effects
+
+A machine sometimes needs to call things outside its scope or control: start a camera, write a file, send a packet. For this we use `@Effects`. Effects are your model’s outputs, the same way actions are its inputs.
+
+Rules
+
+- Declare the outputs once as an `@Effects` enum, one case per output, and name it on the model: `@TLAModel(effects: CameraEffects.self)`. `@Effects` goes on an enum only.
+- Your app handles every output in one place: `connect { output, state in switch output { … } }`. You get each output as a value with its arguments, and the state right after the step that made it.
+- Inside a step, call `effects.startCapture()`. The arguments are captured right at that line.
+- Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
+- The checker writes down every request but never calls your receiver. Checking, replaying or refusing an action never touches the real world.
+- The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs leave through effects, and everything comes back in through actions.
+- Effects carry only what the machine needs to decide. File URLs, buffers and handles stay in your app.
+
+Example
+
+```swift
+@Effects
+enum CameraEffects: Hashable, Sendable {
+    case startWriter(attempt: Int)
+    case stopWriter(attempt: Int)
+}
+
+@TLAModel(effects: CameraEffects.self)
+struct Camera {
+    private(set) var attempt = 0
+    private(set) var recording = false
+
+    @Action mutating func record() throws {
+        try #when(!recording && attempt < 2)
+        attempt += 1
+        recording = true
+        effects.startWriter(attempt: attempt)
+    }
+
+    @Action mutating func writerFinished(@In(1...2) attempt: Int) throws {
+        try #when(recording && attempt == self.attempt)
+        recording = false
+    }
+}
+```
+
+And in the app:
+
+```swift
+let camera = try Camera.Machine.makeMachine()
+let session = camera.connect { output, state in
+    switch output {
+    case .startWriter(let attempt): writer.start(attempt: attempt)
+    case .stopWriter(let attempt): writer.stop(attempt: attempt)
+    }
+}
+try session.send(.record)
+```
+
+An output with no values is a case with no payload:
+
+```swift
+@Effects enum TickerOut: Hashable, Sendable { case tick }
+```
+
+## Composing machines
+
+Composing machines is done with wires. Every model is a black box: actions go in, effects come out. Hold models as submodels and plug outputs into inputs, like plumbing.
+
+Three words, and every submodel output / effect goes through exactly one of them:
+
+| Word | What it does | Waits? |
+| --- | --- | --- |
+| `Wire` | A submodel’s output becomes an action (another submodel’s, or the outer model’s own) | Yes, once, in the queue of the receiving action |
+| `Passthrough` | A submodel’s action or output becomes the outer model’s own, same name or renamed | Never |
+| `Ignored` | Drops a submodel’s outputs on purpose | No |
+
+Rules
+
+- Submodels are private stored properties, and the wiring lives in one `@Wiring` property. Submodels can be declared anywhere: another file, another module, or nested right inside.
+- Wiring is exhaustive and explicit. You can’t hold a submodel without wiring it, and if you forget an output, the compiler tells you which one.
+- A `Wire` is the only place a message ever waits. It’s delivered later as its own step, and the checker tries every order. Wires don’t need a fairness mark: the runtime keeps them fair.
+- A wire can carry a value: name the receiving action’s delivery, `ReadingLog.Action.Delivery.record`.
+- `Passthrough(\.m, .x)` lifts a submodel’s action or output up to the outer model under the same name, in the same step, no queue. Rename it with a string: `Passthrough(\.left, .mute, as: "muteLeft")`.
+- `Ignored(\.phone, .a, .b)` drops the outputs you don’t care about. We require exhaustive coverage . There’s no ignore-everything.
+- Submodels are private. The outside world reaches them only through what you pass through, or through an outer `@Action` that forwards with `try submodel.action()`.
+- A model that holds other models can still have its own state, actions and effects.
+- Every submodel’s invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
+- Checked alone, a model gets every input in every order. Wired in, it only gets what its wires deliver, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the wiring never lets happen. Checking the whole can be more accurate, and each submodel explores less. The whole can still have more states than any one submodel, because it combines them with the messages in flight. Liveness is different: a temporal claim that holds alone can fail wired in, if a wire never delivers the input it was waiting for.
+
+Example
+
+```swift
+@TLAModel
+struct Pairing {
+    private var phone = Phone()
+    private var device = Device()
+    private var server = Server()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.phone, .tapPair)
+        Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
+        Wire(\.device, .check, to: \.server, .check)
+        Wire(\.server, .allowed, to: \.device, .allowed)
+        Wire(\.server, .denied, to: \.device, .denied)
+        Wire(\.device, .accepted, to: \.phone, .paired)
+        Wire(\.device, .refused, to: \.phone, .rejected)
+    }
+
+    @Invariant var pairedMeansBound: Bool {
+        phone.state != .paired || device.state == .bound
+    }
+}
+```
+
+Passing through, renaming and ignoring:
+
+```swift
+@TLAModel(effects: HeadsetOut.self)
+struct Headset {
+    private var left = Earbud()
+    private var right = Earbud()
+    private var charger = ChargingCase()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.charger, .opened, to: \.left, .wake)
+        Wire(\.charger, .opened, to: \.right, .wake)
+        Passthrough(\.left, .mute, as: "muteLeft")
+        Passthrough(\.right, .mute, as: "muteRight")
+        Passthrough(\.left, .overheated, as: "leftOverheated")
+        Ignored(\.right, .overheated, .battery)
+        Ignored(\.left, .battery)
+    }
+}
+```
+
+## Choices: #when, #oneOf, #anyOf, #choose, @In
+
+A handful of small words say where the machine could go more than one way. Everything else is plain Swift.
+
+| Word | Where | Means |
+| --- | --- | --- |
+| `try #when(x)` | in a step | The step can run only when `x` is true |
+| `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
+| `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
+| `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
+| `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
+
+Rules
+
+- `#oneOf` is never random. The checker runs the action once for each member. In the app, if exactly one member lets the action finish, that one runs. If more than one does, `send` throws instead of picking, and you pass the value yourself: `send(.serve, choosing: customer)`.
+- `#choose(from:where:)` is the one way to pick a fixed member. `.first` or `.first(where:)` on a `Set` or `Dictionary` field is a compile error, because two equal sets can list their members in different orders. On an `Array` or a range, go for it.
+- No logic that depends on the order you walk a `Set` or `Dictionary`.
+- `if ready, let v = try #oneOf(s)` reads left to right: if `ready` is false you take the `else` once, even when `s` is empty.
+
+Example
+
+```swift
+@Action mutating func serve() throws {
+    try #when(!waiting.isEmpty)
+    let customer = try #oneOf(waiting)   // the checker tries each
+    waiting.remove(customer)
+    served.insert(customer)
+}
+
+@Action mutating func elect() throws {
+    leader = #choose(from: alive) { $0 > 0 }  // always the same one
+}
+```
+
+## Claims
+
+Claims are what you expect to be true. They’re implemented as computed properties.
+
+| Mark | Asks |
+| --- | --- |
+| `@Invariant` | True in each state that the machine can reach |
+| `@Reachable` | Some run gets to a state where this is true |
+| `@Temporal` | True of each complete run, over time |
+| `@Initial` (with `@Invariant`) | Limits which starting states are legal |
+| `@Assumption` | The configuration is correct before anything runs |
+| `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
+| `@StateView` | Two states with the same view count as one state |
+| `@Symmetry` | These values are interchangeable, so the checker can skip states that are mirror images |
+
+Rules
+
+- A claim only asks. Writing an invariant doesn’t stop your app from breaking it. The check tells you that it can.
+- Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
+- Temporal claims talk about a whole run instead of a single state, using TLA+’s words for time:
+  - `.always(p)`: p is true in every state of every run. Like an invariant, but you can nest the other words inside it.
+  - `.eventually(p)`: every run reaches a state where p is true. “The download finishes.”
+  - `.alwaysEventually(p)`: p keeps coming back, no matter how long the run goes. “The light keeps turning green.”
+  - `.eventuallyAlways(p)`: at some point p becomes true and stays true for good. “The system settles.”
+  - `.leadsTo(p, q)`: whenever p is true, q is true then or later. “Every request gets an answer.”
+- An `.eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
+- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. A `Passthrough` of a submodel’s action takes its own mark, while wires and processes are already fair.
+- A claim reads state. It never changes it.
+
+Example
+
+```swift
+@Invariant var honestBadge: Bool { !clean || saved == edited }
+
+@Reachable var canFinish: Bool { saved == 2 }
+
+@Temporal var requestIsAnswered: TemporalProperty {
+    .leadsTo(phone.state == .waiting, phone.state != .waiting)
+}
+```
+
+## Fairness
+
+Fairness says what can’t be ignored forever. With no mark, nothing is fair, and a run is allowed to just stop.
+
+| Mark | Means | TLA+ |
+| --- | --- | --- |
+| `@Fair` | If it stays enabled, it eventually occurs | `WF` (weak fairness) |
+| `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs | `SF` (strong fairness) |
+| `@Unfair` | This step can wait forever. Use it only on a step of a fair process | `:-` label in PlusCal |
+
+Rules
+
+- No mark means no promise. Nothing is fair until you say so.
+- Put the mark on the thing that’s fair: the model struct (the whole next step), one `@Action`, or one `@Process` family.
+- In a process family, each member gets its own promise, like PlusCal’s `fair process`. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step of a fair process: anywhere else there is no promise to leave out, and it is a compile error.
+- On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
+- A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
+- Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
+- When a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests `@Fair`.
+
+Example
+
+```swift
+@TLAModel
+struct Bakery {
+    let processes: Set<Int>
+    // ...
+
+    @Fair @Process
+    static func baker(@In(\Self.processes) id: Int) async throws {
+        while true {
+            try await nonCritical(id)
+            try await takeTicket(id)
+            try await enter(id)
+        }
+    }
+
+    @Unfair @Step private mutating func nonCritical(_ id: Int) { }
+    // ...
+}
+
+@Fair @Action mutating func deliver() throws { ... }
+```
+
+## Checking
+
+One line in a test checks the whole model: every start, every action, every claim.
+
+Rules
+
+- `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
+- All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
+- A reached state where no step is possible, and nothing has finished, is a finding by default. `stopping: .allowed` says such a state is fine.
+- Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
+- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
+- An expected failure is still a failure in the report. The test just notes that you saw it coming.
+- `Checking.level` is the depth of the current state, starting at 1. Read it in a step or claim to bound a search by depth. It only has a value while the checker runs. Anywhere else it stops the program.
+- For a model composed of submodels, one `#check` on the outer model checks the submodels too.
+- Belt and suspenders: `#check` runs your real Swift. TLC checks the exported TLA+. The two should agree state for state, and the comparison tool shows you that they do.
+
+Example
+
+```swift
+import SwiftTLATesting
+import Testing
+
+@Test func holds() async throws {
+    let report = try await #check(TicketOffice.self)
+    #expect(report.outcome == .held)
+}
+
+@Test func smallOffice() async throws {
+    let report = try await #check(TicketOffice.self,
+                                  configuration: .init(buyers: [1, 2], seats: [1]),
+                                  claims: \.noDoubleSale,
+                                  stopping: .allowed,
+                                  maximumStates: 10_000)
+    #expect(report.claims["noDoubleSale"] == .held)
+}
+
+@Constraint var shallow: Bool { Checking.level <= 8 }
+```
+
+## Naming
+
+Every state field, action, step, process and claim appears in traces, reports and the exported TLA+ under its Swift name. Use `@TLAName("X")` to give it a different name in the model’s TLA+ representation, usually to match an existing TLA+ spec you’re porting. `@TLAName` is the one rename. The TLA+ module name works the same way: put `@TLAName("HourClock")` on the model struct. A process takes it too: `@TLAName("Clock") @Process`.
+
+Example
+
+```swift
+@TLAName("HourClock") @TLAModel
+struct Clock { ... }
+
+@TLAName("Clock") @Process static func run() async throws { ... }
+
+@TLAName("hr") private(set) var hour: Int = #anyOf(1...12)
+
+@TLAName("HCnxt") @Step private mutating func tick() { ... }
+
+@TLAName("TypeOK") @Invariant var validHour: Bool { (1...12).contains(hour) }
+```
+
+## What you can’t write
+
+SwiftTLA accepts a subset of Swift, so it can check exactly what your code does. The rules make sure that whatever your app can do, `#check` already tried. If your code breaks a rule, Xcode shows a compile error on that line, with a fix-it when possible.
+
+1. **Only actions are public and mutating.** Steps, procedures and helpers are private. The initializer is exempt.
+2. **State is `private(set) var`.** Read it from outside, change it only through actions.
+3. **State holds values, not references.** No classes or actors.
+4. **No hidden inputs.** No time, randomness, UUIDs, globals, `static var`, environment, files, network or console, and a process awaits only its own steps and procedures.
+5. **No order-dependent walks over a `Set` or `Dictionary`.** Use `#choose(from:where:)`, or sort first.
+6. **Actions don’t call actions, and only a process calls a step.** Steps and actoins may share code through a private synchronous helper func. The one exception: an outer model’s action may call a submodel’s action to forward it.
+7. **Nothing unsafe.** No escaping `inout`, and nothing starting with `Unsafe` or `withUnsafe`.

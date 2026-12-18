@@ -80,3 +80,112 @@ struct ConstrainedCyclingCounter {
 
     @Invariant var belowThree: Bool { value < 3 }
 }
+
+/// State and a claim, and no steps: its states are its two starts, and the claim is checked on each.
+@TLAModel
+struct StartingStatesOnly {
+    private(set) var value: Int = #anyOf(Set([1, 2]))
+
+    @Invariant var positive: Bool { value > 0 }
+}
+
+/// `CyclingCounter` with a second invariant that divides by zero in every state. A check that evaluates it crashes, so
+/// a check that selects only `belowThree` passes only when the other claim is not evaluated at all.
+@TLAModel
+struct DividingCounter {
+    private(set) var value = 0
+    private(set) var divisor = 0
+
+    @Action mutating func advance() throws {
+        try #when(value < 2)
+        value += 1
+    }
+
+    @Action mutating func reset() throws {
+        try #when(value == 2)
+        value = 0
+    }
+
+    @Invariant var belowThree: Bool { value < 3 }
+
+    @Invariant var dividesEvenly: Bool { value / divisor == 0 }
+}
+
+/// Takes two steps and then has none: its last state is a stop, a finding unless `stopping: .allowed`.
+@TLAModel
+struct RunningOut {
+    private(set) var left = 2
+
+    @Action mutating func take() throws {
+        try #when(left > 0)
+        left -= 1
+    }
+}
+
+/// Alternates between 0 and 1 forever under a fair step, so it never reaches 2: the temporal claim fails on a cycle.
+@TLAModel
+struct AlternatingCounter {
+    private(set) var count = 0
+
+    @Fair @Action mutating func advance() {
+        count = 1 - count
+    }
+
+    @Temporal var reachesTwo: TemporalProperty { .eventually(count == 2) }
+
+    @Reachable var reachesOne: Bool { count == 1 }
+}
+
+@Effects enum DoorbellOut: Hashable, Sendable { case ring }
+
+/// A bell pressed once; its ring lights the lamp.
+@TLAModel(effects: DoorbellOut.self)
+struct DoorbellButton {
+    fileprivate(set) var presses = 0
+
+    @Action mutating func press() throws {
+        try #when(presses < 1)
+        presses += 1
+        effects.ring()
+    }
+}
+
+@TLAModel
+struct DoorbellLamp {
+    fileprivate(set) var lit = false
+
+    @Action mutating func light() throws {
+        try #when(!lit)
+        lit = true
+    }
+}
+
+/// A model with members: the button's ring is wired to the lamp. After the press and the delivery nothing is left to
+/// do, so the last state is a stop.
+@TLAModel
+struct Doorbell {
+    private(set) var button = DoorbellButton()
+    private(set) var lamp = DoorbellLamp()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.button, .ring, to: \.lamp, .light)
+        Passthrough(\.button, .press)
+    }
+
+    @Invariant var litOnlyAfterPress: Bool { !lamp.lit || button.presses == 1 }
+}
+
+/// A process that arrives and departs, then ends. Its end is finished, not stopped.
+@TLAModel
+struct FinishingVisit {
+    private(set) var visits = 0
+
+    @Process private static func run() async throws {
+        try await arrive()
+        try await depart()
+    }
+
+    @Step private mutating func arrive() { visits += 1 }
+
+    @Step private mutating func depart() { visits += 1 }
+}

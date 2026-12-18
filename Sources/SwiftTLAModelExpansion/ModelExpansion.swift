@@ -73,9 +73,8 @@ private struct DeclarationFacts {
         })
         enums = types.enumNames
         variants = types.enumNames.intersection(model.program.enums.variants.keys)
-        hasState = !model.isPair && !model.program.layout.variables.isEmpty
-        // A pair is not a model definition: its two models are.
-        hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
+        hasState = !model.program.layout.variables.isEmpty
+        hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateProjectionFields = model.fieldIdentityProjections
@@ -325,11 +324,6 @@ extension ModelExpansion {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))
                 return []
             }
-        }
-        if let binding = ModelSourceCompiler.storedInstanceBinding(in: declaration) {
-            context.diagnose(Diagnostic(node: Syntax(binding.pattern),
-                message: ModelDiagnostic("model-instance-stored-state", message: ModelSourceCompiler.storedInstanceMessage)))
-            return []
         }
         return try compiledMembers(of: node, model: declaration, declaration: declaration, includeSurface: includeSurface,
             in: context) { try SwiftBackend.members(for: $0) }
@@ -585,16 +579,17 @@ extension ModelExpansion {
         if WiredSystemSyntax.recognizes(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             if let own = (try? WiredSystemSyntax.read(declaration))?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
-               let loading = try StructModelSyntax.read(own.view)?.loadingInitializer {
-                extensions.append(try ExtensionDeclSyntax("extension \(type) {\n\(raw: loading)\n}"))
+               let syntax = try StructModelSyntax.read(own.view), let loading = syntax.loadingInitializer {
+                extensions.append(try loadingExtension(of: type, members: [loading] + syntax.domainFunctions))
             }
             return extensions
         }
         guard let facts = declarationFacts(declaration) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
         // The loading initializer goes in an extension: one in the struct's body would take away its memberwise initializer.
-        if facts.loadsAuthoredState, let loading = try StructModelSyntax.read(declaration)?.loadingInitializer {
-            extensions.append(try ExtensionDeclSyntax("extension \(type) {\n\(raw: loading)\n}"))
+        // The methods that return the values of each `@In` domain go with it: the machine calls them on the loaded struct.
+        if facts.loadsAuthoredState, let syntax = try StructModelSyntax.read(declaration), let loading = syntax.loadingInitializer {
+            extensions.append(try loadingExtension(of: type, members: [loading] + syntax.domainFunctions))
         }
         guard conforming else { return extensions }
         if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
@@ -607,5 +602,10 @@ extension ModelExpansion {
         }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]
             + extensions
+    }
+
+    /// The extension of the author's struct with the loading initializer and the methods that return each `@In` domain.
+    private static func loadingExtension(of type: some TypeSyntaxProtocol, members: [String]) throws -> ExtensionDeclSyntax {
+        try ExtensionDeclSyntax("extension \(type) {\n\(raw: members.joined(separator: "\n"))\n}")
     }
 }

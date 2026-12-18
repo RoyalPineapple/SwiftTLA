@@ -65,9 +65,15 @@ package enum WiredSystemSyntax {
     /// The role of the model's own part, as a box of its system: `self`.
     package static let ownRole = "self"
 
-    /// One `Wire(\.sender, .effect, to: \.receiver, .action, unaccepted: .discard, capacity: 2, as: "name")`
+    /// One `Wire(\.sender, .effect, to: \.receiver, .action, capacity: 2, as: "name")`
     /// statement. An end without a key path is the model's own: its `handle` is `ownRole`.
     package struct Wire {
+        /// The explicit `Model.Action.Delivery` qualifier of an action that takes the effect's values.
+        package struct ActionOwner {
+            package let model: String
+            package let actionType: String
+        }
+
         package let senderHandle: String
         package let effect: String
         /// The case of the model's `Delivery` for a message waiting on the wire: the effect, or the `as:` name.
@@ -76,9 +82,8 @@ package enum WiredSystemSyntax {
         /// The Swift name of the receiver's action case.
         package let action: String
         /// The explicit `Model.Action.Delivery` qualifier of a payload reference.
-        package let actionOwner: PairedSpecificationSyntax.Delivery.ActionOwner?
+        package let actionOwner: ActionOwner?
         package let actionExpression: MemberAccessExprSyntax
-        package let unaccepted: PairedMachines.Unaccepted
         /// The number of messages the wire's queue holds: the `capacity:` literal, or 1.
         package let capacity: Int
         package let call: FunctionCallExprSyntax
@@ -130,7 +135,7 @@ package enum WiredSystemSyntax {
     package static let observedNames: Set<String> = ["pendingDeliveries", "isIdle"]
 
     /// The names of the checks every system with wires has.
-    package static let builtInCheckNames: Set<String> = [PairedMachines.overfillCheckName, PairedMachines.unacceptedCheckName]
+    package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName]
 
     private static let shapeMessage = "A model with members declares each member as `private(set) var name = Model()` "
         + "and names it in its one @Wiring property. Its other stored properties and its @Action methods are its own."
@@ -246,9 +251,8 @@ package enum WiredSystemSyntax {
                 + "'\(system.name.text)' itself. Give the passthrough another name with as: \"name\".", source: line.source)
         }
         // The public names share the system's `Action` with the deliveries.
-        var publicNames = Set(wires.flatMap { wire in
-            [PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)]
-                + (wire.unaccepted == .discard ? [PairedMachines.discardStepName(from: wire.senderHandle, effect: wire.effect)] : [])
+        var publicNames = Set(wires.map { wire in
+            SystemFormalNames.deliveryStepName(from: wire.senderHandle, effect: wire.effect)
         })
         publicNames.formUnion(members.map { insideCaseName($0.handle) } + (own == nil ? [] : [insideCaseName(ownRole)]))
         for line in ownLines + lines where !publicNames.insert(line.publicName).inserted
@@ -448,14 +452,14 @@ package enum WiredSystemSyntax {
 
     /// A wire between two members, `Wire(\.sender, .effect, to: \.receiver, .action)`, from a member to an action of
     /// the model's own, `Wire(\.sender, .effect, to: .action)`, or from an effect of the model's own to a member,
-    /// `Wire(.effect, to: \.receiver, .action)`. Each may end with `unaccepted:`.
+    /// `Wire(.effect, to: \.receiver, .action)`. Each may end with `capacity:` and `as:`.
     private static func wire(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws -> Wire {
         let form = "Wire(\\.sender, .effect, to: \\.receiver, .action), Wire(\\.sender, .effect, to: .ownAction) or "
             + "Wire(.ownEffect, to: \\.receiver, .action)"
         var arguments = Array(call.arguments)
-        if let lossy = arguments.first(where: { $0.label?.text == "lossy" }) {
-            throw SourceParseDiagnostic(message: "Lossy wires are not supported yet: a wire delivers every message.",
-                source: lossy)
+        if let lossy = arguments.first(where: { ["lossy", "unaccepted"].contains($0.label?.text) }) {
+            throw SourceParseDiagnostic(message: "A wire delivers every message: a message its receiver refuses waits. "
+                + "Remove '\(lossy.label?.text ?? "")'.", source: lossy)
         }
         var deliveryName: String?
         if let last = arguments.last, last.label?.text == "as" {
@@ -465,22 +469,6 @@ package enum WiredSystemSyntax {
         var capacity = 1
         if let last = arguments.last, last.label?.text == "capacity" {
             capacity = try Self.capacity(last)
-            arguments.removeLast()
-        }
-        var unaccepted = PairedMachines.Unaccepted.wait
-        if let last = arguments.last, last.label?.text == "unaccepted" {
-            guard let policy = last.expression.as(MemberAccessExprSyntax.self), policy.base == nil else {
-                throw SourceParseDiagnostic(message: "Write unaccepted: .discard, .fail or .wait, or leave it out to wait.",
-                    source: last)
-            }
-            switch policy.declName.baseName.text {
-            case "discard": unaccepted = .discard
-            case "fail": unaccepted = .fail
-            case "wait": unaccepted = .wait
-            default:
-                throw SourceParseDiagnostic(message: "Write unaccepted: .discard, .fail or .wait, or leave it out to wait.",
-                    source: last)
-            }
             arguments.removeLast()
         }
         guard let to = arguments.firstIndex(where: { $0.label?.text == "to" }), (1...2).contains(to),
@@ -518,7 +506,7 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Name the receiver's action as .name, or as Model.Action.Delivery.name "
                 + "when it takes the effect's values.", source: actionArgument)
         }
-        var owner: PairedSpecificationSyntax.Delivery.ActionOwner?
+        var owner: Wire.ActionOwner?
         if let base = action.base {
             guard let delivery = base.as(MemberAccessExprSyntax.self), delivery.declName.baseName.sourceIdentifierName == "Delivery",
                   let actionType = delivery.base?.as(MemberAccessExprSyntax.self),
@@ -532,7 +520,7 @@ package enum WiredSystemSyntax {
         let effectName = effect.declName.baseName.sourceIdentifierName
         return Wire(senderHandle: sender, effect: effectName, deliveryName: deliveryName ?? effectName,
             receiverHandle: receiver, action: action.declName.baseName.sourceIdentifierName, actionOwner: owner,
-            actionExpression: action, unaccepted: unaccepted, capacity: capacity, call: call)
+            actionExpression: action, capacity: capacity, call: call)
     }
 
     /// The own part of `system`: the struct with `removed` (its members, its wiring and its claims) blanked out, its

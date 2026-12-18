@@ -121,9 +121,9 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
         var stepped = start
         // One `count` for each element and one more to leave the loop; one `prune` for each key and one more.
-        for _ in 0...input.count { try stepped.send(.count) }
-        for _ in 0...3 { try stepped.send(.prune) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.prune) }
+        for _ in 0...input.count { try stepped.step(.count) }
+        for _ in 0...3 { try stepped.step(.prune) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.prune) }
 
         var run = start
         _ = try run.runToCompletion(maximumSteps: 100)

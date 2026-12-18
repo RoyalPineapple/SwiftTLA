@@ -6,7 +6,7 @@ struct ImmediateOptionalProcess {
     private(set) var choices = 0
     private(set) var total = 0
 
-    @Process("ImmediateOptional")
+    @TLAName("ImmediateOptional") @Process
     private static func run() async throws {
         while let left = try await choose() {
             if left {

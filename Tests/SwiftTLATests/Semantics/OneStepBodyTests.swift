@@ -31,7 +31,7 @@ private func stagedCounterSource(actions: [String], operation: String) -> String
             var value: Int = #anyOf(Set([0, 9_223_372_036_854_775_807]))
             var written: Bool = false
 
-            @Process("counter") static func run() async throws {
+            @TLAName("counter") @Process static func run() async throws {
                 \(turns)
             }
 
@@ -61,7 +61,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 var sent = initial
                 for (index, action) in actions.enumerated() {
                     let before = sent.snapshot
-                    try sent.send(action)
+                    try sent.step(action)
                     let successors = edges[before] ?? []
                     precondition(successors.count == 1, "Expected exactly one enabled action at each prefix")
                     precondition(successors[0].action == action && successors[0].target == sent.snapshot)
@@ -75,7 +75,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 let runs = steps / actions.count
                 for sample in 1...3 {
                     try measure("send", sample: sample, initial: initial, runs: runs, steps: steps, delta: delta) { machine in
-                        for action in actions { try machine.send(action) }
+                        for action in actions { try machine.step(action) }
                     }
                     try measure("run", sample: sample, initial: initial, runs: runs, steps: steps, delta: delta) { machine in
                         _ = try machine.runToCompletion(maximumSteps: actions.count)
@@ -220,7 +220,7 @@ struct OneStepBodyTests {
                     var value: Int = 0
                     var marker: String = ""
 
-                    @Process("counter") mutating func run() async {
+                    @TLAName("counter") @Process mutating func run() async {
                         \(turns)
                     }
 
@@ -325,27 +325,5 @@ struct OneStepBodyTests {
         try check(InPlaceArraySteps.self, in: inPlace)
         try check(InPlacePayloadSteps.self, in: inPlace)
         try check(ConditionalScalarScan.self, in: "ConditionalScalarStepFixtures.swift")
-    }
-
-    @Test("an operand evaluated before an arm leaves the step evaluation only in that arm's pending write")
-    func stagesCapturedOperandOnce() throws {
-        let program = try compiledFixture(ConditionalCapturedCollection.self, in: "SequentialRunToCompletionFixtures.swift").program
-        let surface = GeneratedSurface(typeName: "ConditionalCapturedCollection")
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
-        let machine = MachineFunctions(try emitter.machineMembers())
-        let action = try #require(program.behavior.actions.first { $0.renderedName == "advance" })
-        let step = "_step\(action.id.ordinal)"
-        let body = try #require(machine.functions[step])
-        let evaluate = try #require(body.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "evaluate" })
-        let returned = try #require(evaluate.body?.statements.last?.item.as(ReturnStmtSyntax.self))
-        let staged = returned.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(staged.filter { $0 == "_pending0" }.count == 1)
-        #expect(!staged.contains("_element0"))
-        #expect(machine.secondCopies() == [])
-        let visitor = try #require(machine.functions["_visitSuccessors\(action.id.ordinal)"])
-        let send = try #require(machine.functions["_commitSelected"])
-        #expect(MachineFunctions.calls(visitor, step))
-        #expect(MachineFunctions.calls(send, step))
     }
 }

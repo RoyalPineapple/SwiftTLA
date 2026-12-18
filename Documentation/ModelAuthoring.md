@@ -1,10 +1,10 @@
 # Model authoring in SwiftTLA
 
-Author a model as an ordinary Swift struct annotated with `@TLAModel`.
-Independent transitions are `@Action` methods. Use `@Process` when the
-order of atomic turns is part of the model.
+Read the [authoring guide](AuthoringGuide.md) first: it walks through every
+SwiftTLA word with its rules and an example. This page is the reference behind
+it, with the exact semantics, the diagnostics and the compiler boundaries.
 
-[Getting started](GettingStarted.md) · [Generated machines](GeneratedMachines.md) · [Checking machines together](CheckingMachinesTogether.md) · [Compiler design](Design.md)
+[Authoring guide](AuthoringGuide.md) · [Getting started](GettingStarted.md) · [Generated machines](GeneratedMachines.md) · [Checking machines together](CheckingMachinesTogether.md) · [Compiler design](Design.md)
 
 ## 1. Purpose
 
@@ -207,7 +207,10 @@ In the [Ticket Office](../Examples/ApplePlatformExamples/Sources/TicketBooking/T
 
 `Action.begin(buyer: 1)` is a bound action value. The checker enumerates the
 domain of the action family. Its arguments can depend on fixed configuration
-and constants. To choose against current state, use `let buyer = try #oneOf(waiting)`
+and constants. The machine runs your `@In` expression as Swift: the checker takes
+each value once, in the order of formal values, and `send` accepts an argument
+when the collection's own `contains` holds. A domain whose expression traps, such
+as a reversed range, is a finding. To choose against current state, use `let buyer = try #oneOf(waiting)`
 inside the method. An empty choice contributes no successor. A set's choice
 order is not a source-order guarantee.
 
@@ -215,10 +218,24 @@ Put `@Action` and `@Process` on their respective model methods. A marker on a st
 the property as state and move the marker to the method that defines its
 behavior.
 
-Swift names identify methods and fields. An `@Action` method or a claim is
-named by its method or property. `@TLAName("a")` on an action, a process turn
-or a claim gives another formal name. A display label customizes the
-report without changing the action, property or field identity.
+### Names
+
+Swift names are the TLA+ names everywhere. The model's module is named by its
+struct, the process by its `@Process` function, an action or a step by its
+method, a claim by its property, and a field by its name. `@TLAName("Name")` is
+the one way to give any of them a different TLA+ name:
+
+```swift
+@TLAName("Clock") @TLAModel
+struct ClockModel {
+    @TLAName("tick") @Process private static func run() async throws { ... }
+    @TLAName("Advance") @Step private mutating func advance() { ... }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { ... }
+}
+```
+
+`@TLAName(label: "Text")` on a State or Configuration field is a display label
+for reports. It does not change a TLA+ name.
 
 ### Atomicity and assignment semantics
 
@@ -300,8 +317,15 @@ type must account for the case when it exists. An unfinished state with no
 enabled transition is a deadlock. A loop with enabled transitions can still
 fail a temporal progress property.
 
-`#check` reports a deadlock as the outcome `.deadlocked` when the model checks
-deadlock.
+`#check` reports such a state as the outcome `.stopped`, with the trace to it,
+unless the check passes `stopping: .allowed`. A finished process is never a
+stop.
+
+A model with state and claims but no `@Action` and no `@Process` is valid. Its
+states are its starting states, and the checker checks the claims on each of
+them. Its `Action` has no cases, so nothing can be sent to it. It has no next
+step, so a start is not a deadlock. The TLA+ export writes `Next == FALSE` and
+`CHECK_DEADLOCK FALSE`.
 
 ### Integer arithmetic
 
@@ -332,6 +356,20 @@ Reporting an absent target requires completion within the claimed scope.
 
 A `@StateView` can merge complete snapshots. A check over those
 representatives establishes its result only for the representatives.
+
+A `@Temporal` property is one temporal formula: `.always`, `.eventually`,
+`.alwaysEventually`, `.eventuallyAlways`, `.leadsTo`, `.alwaysStep(on:)`,
+`.all` and `.conditional`. The compiler reads which words the formula uses, and
+in which nesting, once from the source. The checker then calls your property in
+each state it asks about and reads only the truth values of the formula's
+parts. So the words cannot depend on the state: write
+`.conditional(test, then: ..., else: ...)`, not `if`. All parts of the formula
+run each time, so a part that traps, such as a division by zero, is a finding
+even where another part decides the answer. A step part,
+`.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
+step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
+can step from the claim's state. A temporal property cannot read
+`Checking.level` or `wasOnlyRequest`: it is checked on whole behaviors.
 
 ### Constraints
 
@@ -444,17 +482,44 @@ test target.
 `CyclingCounter` counts to 2 and resets to 0
 ([fixture](../Tests/SwiftTLATestingTests/ChildProcessCheckFixtures.swift)).
 
-`#check` starts from every legal start, checks every claim the model declares
-and uses the model's own deadlock setting. It runs in a child process, so a
-trap in your code is a finding that names the action, its arguments and the
-state it started from. A claim that fails records an issue at the `#check`, so
-the test fails without an assertion. The report carries the outcome
-(`.held`, `.violated` with the claim's name, `.deadlocked`,
-`.stateLimitReached` or `.undetermined`), the counts of the search, the claims
-that held, the constraints that limited the search and the fairness it
-assumed. Pass `configuration:` for a model with configuration inputs: a model
-with several configurations gets one `#check` for each. A reached state with no
-enabled step is reported as `.deadlocked`.
+`#check` starts from every legal start and checks every claim the model
+declares. It runs in a child process, so a trap in your code is a finding: the
+outcome `.crashed` names the action and its arguments, what Swift said and the
+line it named, with the trace to the state the action started from. Every
+finding records one issue at the `#check` with the report's text, so the test
+fails without an assertion, and the report still comes back.
+
+The arguments after the model come in this order, each optional:
+`configuration:` for a model with configuration inputs (one `#check` for each
+configuration), `claims:`, `stopping:` and `maximumStates:`.
+
+```swift
+let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
+let report = try await #check(TicketOffice.self, stopping: .allowed)
+```
+
+`claims:` names the claims to check: a key path to a claim property
+(`\.noDoubleSale`, `\.phone.paired` for a claim of the member `phone`), or
+`TicketOffice.respondsToEveryone` for a `@Temporal func`. Swift rejects a name
+the model does not have; a member that is not a claim fails the check with
+"`x` is not a claim of TicketOffice". The claims left out are not evaluated at
+all. `stopping:` is `.isFinding` by default: a reached state where no step is
+possible and nothing has finished ends the check as `.stopped`. `.allowed`
+accepts such a state. `maximumStates:` is one million by default; the report
+names the limit it ran with. A model with members is checked as its system
+of members.
+
+The report is the full result: the outcome (`.held`, `.violated` with the
+claim's name, `.stopped`, `.crashed`, `.stateLimitReached` or
+`.undetermined`), each checked claim with its result, the claims left out,
+the constraints that limited the search, the fairness it assumed, whether a
+stop was allowed, the state limit, the counts of the search, and for every
+finding the trace: the starting state, then each step's action with its
+arguments and the state after it, as field names and printed values. A failing
+`@Temporal` claim's trace ends in a cycle, and `cycleStart` marks where it
+starts. A reached `@Reachable` claim has its trace in `witnesses`.
+`print(report)` lays it out as text with only the fields each step changed;
+`report.verboseDescription` shows every field.
 [Getting started](GettingStarted.md#check-a-model-in-a-test)
 
 ## 7. Types and compiler boundaries

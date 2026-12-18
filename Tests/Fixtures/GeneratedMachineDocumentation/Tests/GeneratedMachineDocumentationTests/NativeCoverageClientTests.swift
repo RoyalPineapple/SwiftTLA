@@ -28,7 +28,7 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertTrue(reduced.description.contains("scoped to retained representatives"))
         let omittedLine = reduced.description.split(separator: "\n").first { $0.hasPrefix("Checks omitted · ") }
         XCTAssertEqual(omittedLine,
-            "Checks omitted · historyAtOne, historyAtTwo, historyAtZero, deadlock, postcondition, public action expectations")
+            "Checks omitted · historyAtOne, historyAtTwo, historyAtZero, deadlock, public action expectations")
 
         for expectsViolation in [false, true] {
             let checked: Set<Machine.Property> = expectsViolation ? [] : [.historyBelowTwo]
@@ -59,7 +59,7 @@ final class NativeCoverageClientTests: XCTestCase {
             XCTAssertEqual(evidence.stepCount, 2)
             XCTAssertEqual(evidence.machine.snapshot, witness.trace.last?.state)
 
-            let callback = try witness.replay(from: start) { machine, action in try machine.send(action) }
+            let callback = try witness.replay(from: start) { machine, action in try machine.step(action) }
             XCTAssertEqual(callback.machine.snapshot, evidence.machine.snapshot)
             XCTAssertEqual(callback.dispatch, .callerSupplied)
             XCTAssertNil(callback.publicSendEvidence)
@@ -113,7 +113,7 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertEqual(path.first?.state, replay.snapshot)
         XCTAssertEqual(path.map(\.state.state.history), [0, 1, 2])
         for step in path.dropFirst() {
-            try replay.send(XCTUnwrap(step.action))
+            try replay.step(XCTUnwrap(step.action))
             XCTAssertEqual(replay.snapshot, step.state)
         }
 

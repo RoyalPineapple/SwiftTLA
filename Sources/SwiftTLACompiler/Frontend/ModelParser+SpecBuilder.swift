@@ -239,7 +239,7 @@ extension ParserSession {
         for (index, entry) in authoredStateFields.enumerated() {
             initializingStateField = index
             let field = entry.field
-            // A struct model's `oneOf(values)` takes any Swift collection, as `oneOf` in a step does.
+            // A struct model's `#anyOf(values)` takes any Swift collection, as `#oneOf` in an action does.
             let initialization = entry.isDomain
                 ? (authoredState.namesFieldsBare
                     ? choiceDomain(entry.input, scope: sourceScope)?.domain
@@ -254,7 +254,7 @@ extension ParserSession {
             let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
             components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
                 displayLabel: field.displayLabel, generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
-                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source, isControl: field.isControl))
+                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
             declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
             sourceScope = sourceScope.declaringField(authoredState.namesFieldsBare ? field.name : nil,
                 root: field.name, shape: entry.type)
@@ -639,7 +639,7 @@ extension ParserSession {
                     tlaName: variable.tlaName, displayLabel: variable.displayLabel,
                     generatedSwiftType: stateType.spelling,
                     resolvedValueType: stateType.resolved,
-                    origin: variable.origin, isControl: variable.isControl)
+                    origin: variable.origin)
                 // Authored fields are addressed through their receiver. A bare name can still refer to a local.
                 let localName = initializingStateField == nil ? patternName : nil
                 sourceScope = sourceScope.declaringField(localName, root: variable.name, shape: valueType)
@@ -1723,7 +1723,7 @@ extension ParserSession {
             generatedSwiftType: replacement.generatedSwiftType ?? existing.generatedSwiftType,
             resolvedValueType: replacement.resolvedValueType ?? existing.resolvedValueType,
             authoredSwiftType: replacement.authoredSwiftType ?? existing.authoredSwiftType,
-            origin: replacement.origin, isControl: replacement.isControl
+            origin: replacement.origin
         )
     }
 

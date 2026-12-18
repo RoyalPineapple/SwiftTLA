@@ -25,7 +25,6 @@ struct EvidenceFreeNativeCheckTests {
         #expect(report.graphComplete && witness.graphComplete, "\(scenario.name)")
         #expect(report.properties == witness.properties, "\(scenario.name)")
         #expect(report.deadlock == witness.deadlock, "\(scenario.name)")
-        #expect(report.postcondition == witness.postcondition, "\(scenario.name)")
         #expect(report.initialEvaluationFailure == witness.initialEvaluationFailure, "\(scenario.name)")
     }
 

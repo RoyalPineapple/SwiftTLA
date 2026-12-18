@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Echo")
+@TLAName("Echo") @TLAModel
 package struct EchoModel {
     package enum NodeID: String, CaseIterable, Sendable {
         case a, b, c
@@ -32,10 +32,10 @@ package struct EchoModel {
     package let edges: Set<Pair<NodeID, NodeID>>
 
     private(set) package var inbox: [NodeID: Set<Message>]
-    @Control private(set) var parent: [NodeID: Parent]
-    @Control private(set) var children: [NodeID: Set<NodeID>]
-    @Control @TLAName("rcvd") private(set) var received: [NodeID: Int]
-    @Control @TLAName("nbrs") private(set) var neighbors: [NodeID: Set<NodeID>]
+    private(set) var parent: [NodeID: Parent]
+    private(set) var children: [NodeID: Set<NodeID>]
+    @TLAName("rcvd") private(set) var received: [NodeID: Int]
+    @TLAName("nbrs") private(set) var neighbors: [NodeID: Set<NodeID>]
 
     init(nodes: Set<NodeID>, initiator: NodeID, edges: Set<Pair<NodeID, NodeID>>) {
         self.nodes = nodes
@@ -78,7 +78,7 @@ package struct EchoModel {
         }, in: nodes, edges: edges, remaining: remaining - 1)
     }
 
-    @Process("Echo")
+    @TLAName("Echo") @Process
     private static func echo(@In(\Self.nodes) id: NodeID) async throws {
         try await startBroadcast(id)
         try await receiveUntilAllNeighborsReply(id)

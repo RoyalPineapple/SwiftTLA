@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "UnitCounter")
+@TLAName("UnitCounter") @TLAModel
 package struct RefinementUnitCounter {
     private(set) package var value = 0
 
@@ -16,7 +16,7 @@ package struct RefinementScenarioCounter {
     package let stride: Int
     private(set) package var count = 0
 
-    @Process("Loop") private static func loop() async throws {
+    @TLAName("Loop") @Process private static func loop() async throws {
         while true { try await advance() }
     }
 

@@ -3,7 +3,7 @@ import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TemporalMatrix")
+@TLAName("TemporalMatrix") @TLAModel
 private struct UnfairTemporalMatrix {
     private(set) var x: Int = 0
 
@@ -35,7 +35,7 @@ private struct UnfairTemporalMatrix {
     @TLAName("LeavesZero") @Temporal var leavesZero: TemporalProperty { .leadsTo(x == 0, x != 0) }
 }
 
-@TLAModel(named: "TemporalMatrix")
+@TLAName("TemporalMatrix") @TLAModel
 private struct WeaklyFairTemporalMatrix {
     private(set) var x: Int = 0
 
@@ -67,7 +67,7 @@ private struct WeaklyFairTemporalMatrix {
     @TLAName("LeavesZero") @Temporal var leavesZero: TemporalProperty { .leadsTo(x == 0, x != 0) }
 }
 
-@TLAModel(named: "TemporalMatrix")
+@TLAName("TemporalMatrix") @TLAModel
 private struct StronglyFairTemporalMatrix {
     private(set) var x: Int = 0
 

@@ -13,7 +13,7 @@ struct ProcessClientBoundaryTests {
 
             public init() {}
 
-            @Process("Count") private static func run() async throws {
+            @TLAName("Count") @Process private static func run() async throws {
                 try await advance()
                 try await finish()
             }
@@ -38,9 +38,9 @@ struct ProcessClientBoundaryTests {
                     var machine = try ClientCounter.Machine.makeMachine()
                     let enabled = try machine.enabledActions()
                     precondition(enabled == [.advance])
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     precondition(machine.state.count == 1)
-                    try machine.send(.finish)
+                    try machine.step(.finish)
                     let remaining = try machine.enabledActions()
                     precondition(remaining == [.Terminating] && machine.state.count == 1)
                     print("generated turn committed")
@@ -90,14 +90,14 @@ struct ProcessClientBoundaryTests {
 
                         if value == 0 {
                             do {
-                                try machine.send(.guarded)
+                                try machine.step(.guarded)
                                 preconditionFailure("The disabled action committed")
                             } catch GeneratedMachineError.noMatchingSuccessor {}
                         } else {
-                            try machine.send(.guarded)
+                            try machine.step(.guarded)
                         }
                         precondition(machine.snapshot == before)
-                        try machine.send(.idle)
+                        try machine.step(.idle)
                         precondition(machine.snapshot == before)
                     }
                     print("disabled guard and enabled no-op distinguished")

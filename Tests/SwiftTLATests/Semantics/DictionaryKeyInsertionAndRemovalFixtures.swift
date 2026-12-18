@@ -129,7 +129,7 @@ struct SequentialTally {
         pending = input
     }
 
-    @Process("tally", label: "SequentialTally")
+    @TLAName("tally") @Process
     private static func run() async throws {
         while try await count() {}
         while try await prune() {}

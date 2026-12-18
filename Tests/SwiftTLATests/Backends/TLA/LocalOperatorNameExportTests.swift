@@ -100,11 +100,11 @@ struct LocalOperatorNameExportTests {
     func exportsLocalNameBesideAnAlgorithm() throws {
         // UNVERIFIED-TEXT: the expectation was written for the builder spelling of this model.
         let source = """
-            @TLAModel(named: "LocalSteps")
+            @TLAModel
             struct LocalSteps {
                 private(set) var count = 0
 
-                @Process("LocalSteps")
+                @TLAName("LocalSteps") @Process
                 private static func run() async throws {
                     try await advance()
                 }

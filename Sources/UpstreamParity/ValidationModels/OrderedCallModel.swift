@@ -1,12 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "OrderedCall")
+@TLAName("OrderedCall") @TLAModel
 package struct OrderedCallModel {
     private(set) package var input = 0
     private(set) package var output = 0
 
-    @Process("OrderedCall")
+    @TLAName("OrderedCall") @Process
     private static func run() async throws {
         try await start()
         try await copy(7)

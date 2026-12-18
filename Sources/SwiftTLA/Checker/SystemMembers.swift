@@ -3,13 +3,11 @@
 // system. Nothing here decides a step of the system; `SystemMachine.swift` takes the steps as the engine model
 // `SystemScheduling` decides.
 //
-// See Documentation/Proposals/CheckingMachinesTogether.md.
+// See Documentation/CheckingMachinesTogether.md.
 
 /// A model that a system can hold as a member: a model of `@Action` steps, a model with a `@Process`, or a wired model.
 /// `@TLAModel` gives the conformance to every such model. A wiring line names a member's actions and effects through it.
-public protocol SystemMemberModel {
-    associatedtype Machine: SystemMemberMachine where Machine.SystemModel == Self
-}
+public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMachine, Machine.SystemModel == Self {}
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
 /// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
@@ -117,11 +115,16 @@ public protocol SystemSpecification: Sendable {
     associatedtype OwnAction: Hashable & Sendable = Never
     /// The effects of the model's own part, which a `Wire` from the model's own effect names.
     associatedtype OwnEffect = Never
-    /// The system's actions: one for each passed-through action, the deliveries and discards of its wires, and the
+    /// The system's actions: one for each passed-through action, the deliveries of its wires, and the
     /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
     associatedtype Property: Hashable & CaseIterable & Sendable
+    /// What leaves the system, as an application receives it: the generated `Output` enum, one case for each
+    /// `Passthrough` line and own output, by its public name, with the output's values.
+    associatedtype Output: Sendable
     static var name: String { get }
+    /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
+    static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
     static var wires: [SystemWire<Self>] { get }
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
@@ -129,8 +132,6 @@ public protocol SystemSpecification: Sendable {
     static var claims: [SystemClaim<Self>] { get }
     /// The built-in check that no queue holds more than its capacity, when the system has a wire.
     static var queueOverfill: Property? { get }
-    /// The built-in check that a `.fail` wire's receiver takes its message, when the system has such a wire.
-    static var unacceptedMessage: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
     /// `model` with the requests of each box marked with the box's number plus one: the own part, then each member.
@@ -201,8 +202,6 @@ extension SystemSpecification {
 public enum SystemMachineError: Error, Equatable, Sendable {
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch
-    /// The temporal claim's formula has another shape at another state: only its conditions may depend on the state.
-    case temporalShapeChanged(String)
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
     case requestInsideWiredMember
@@ -371,6 +370,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let reachabilityProperties: [Spec.Property]
     let formalPropertyNames: [Spec.Property: String]
     let propertyDisplayNames: [Spec.Property: String]
+    /// The member's claims by their Swift names under its role: `phone.paired`.
+    let claimSwiftNames: [Spec.Property: String]
     let initial: @Sendable () throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
@@ -381,6 +382,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
     let describe: @Sendable (SystemMemberState, String) throws -> [String]
+    /// The member's fields for a report, each under the member's role: `phone.state`.
+    let fields: @Sendable (SystemMemberState) throws -> [(name: String, value: String)]
     /// The number of the member's inside steps: the steps it takes with no outside input.
     let insideStepCount: Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
@@ -409,15 +412,18 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         invariantProperties = Machine.invariantProperties.map(property)
         reachabilityProperties = Machine.reachabilityProperties.map(property)
         var formalNames: [Spec.Property: String] = [:], displayNames: [Spec.Property: String] = [:]
+        var swiftNames: [Spec.Property: String] = [:]
         var claims: [Spec.Property: Machine.Property] = [:]
         for claim in Machine.Property.allCases {
             let formal = Machine.formalPropertyNames[claim] ?? String(describing: claim)
-            formalNames[property(claim)] = PairedMachines.stepName(role: role, label: formal)
+            formalNames[property(claim)] = SystemFormalNames.stepName(role: role, label: formal)
             displayNames[property(claim)] = role + "." + (Machine.propertyDisplayNames[claim] ?? formal)
+            if let swiftName = Machine.claimSwiftNames[claim] { swiftNames[property(claim)] = role + "." + swiftName }
             claims[property(claim)] = claim
         }
         formalPropertyNames = formalNames
         propertyDisplayNames = displayNames
+        claimSwiftNames = swiftNames
         let memberClaims = claims
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
@@ -480,7 +486,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         projection = { state in
             let machine = try state.machine(as: Machine.self)
             return try machine.formalProjection(of: machine.snapshot).entries.map { entry in
-                let name = PairedMachines.variableName(role: role, field: entry.token.description)
+                let name = SystemFormalNames.variableName(role: role, field: entry.token.description)
                 guard let token = TLAStateProjection.Token(validating: name) else {
                     throw TLAStateProjectionDiagnostic.invalidKey(path: name)
                 }
@@ -489,6 +495,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         describe = { state, prefix in
             try state.machine(as: Machine.self)._systemDescription(at: prefix + role)
+        }
+        fields = { state in
+            let machine = try state.machine(as: Machine.self)
+            return try machine.describeFieldsForReport(machine.snapshot).map { (name: role + "." + $0.name, value: $0.value) }
         }
         inside = { state, number in
             try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in
@@ -503,7 +513,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         formalCall = { state, selected in
             guard let candidate = memberAction(selected) else { return nil }
             let call = try state.machine(as: Machine.self).formalCall(for: candidate)
-            return FormalActionCall(name: PairedMachines.stepName(role: role, label: call.name), arguments: call.arguments)
+            return FormalActionCall(name: SystemFormalNames.stepName(role: role, label: call.name), arguments: call.arguments)
         }
         idle = { state in
             try state.machine(as: Machine.self).isIdle
@@ -518,19 +528,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let receiver: Int
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
-    /// Whether a message the receiver refuses leaves the queue (`.discard`).
-    let discards: Bool
-    /// Whether a message the receiver refuses fails the built-in claim `NoUnacceptedMessage` (`.fail`).
-    let fails: Bool
     let delivery: Spec.Action
-    /// The step that drops a refused message, for a wire that `discards`.
-    let discard: Spec.Action?
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
     let deliver: @Sendable ([SystemMemberState], TransitionEffectObservation) throws -> [SystemBoxStep]
-
-    /// The action of the step that drops a refused message. `SystemScheduling` answers `.discard` only for a wire
-    /// that `discards`, and `@TLAModel` gives every such wire its `discard` action; the delivery stands in for the others.
-    var dropped: Spec.Action { discard ?? delivery }
 
     /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
     /// the receiver refuses the message.
@@ -545,16 +545,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine>(
         from sender: Int, _: Sender.Type, effect: String, payload _: () -> Void,
         to receiver: Int, _: Receiver.Type, action: Receiver.Action,
-        unaccepted: UnacceptedDelivery, capacity: Int, delivery: Spec.Action, discard: Spec.Action?
+        capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
         self.capacity = capacity
-        discards = unaccepted == .discard
-        fails = unaccepted == .fail
         self.delivery = delivery
-        self.discard = discard
         deliver = { states, message in
             guard message.arguments.isEmpty else { return [] }
             return try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: action)
@@ -566,16 +563,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine, each Value>(
         from sender: Int, _: Sender.Type, effect: String, payload _: (repeat each Value) -> Void,
         to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Action, repeat each Value>,
-        unaccepted: UnacceptedDelivery, capacity: Int, delivery: Spec.Action, discard: Spec.Action?
+        capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
         self.capacity = capacity
-        discards = unaccepted == .discard
-        fails = unaccepted == .fail
         self.delivery = delivery
-        self.discard = discard
         let label = action.formalLabel
         deliver = { states, message in
             let machine = try states[receiver].machine(as: Receiver.self)

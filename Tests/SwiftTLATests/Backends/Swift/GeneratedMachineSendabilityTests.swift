@@ -3,11 +3,11 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Public, non-frozen structs do not gain implicit Sendable conformance.
-@TLAModel(named: "TransferableCounter")
+@TLAModel
 public struct TransferableCounter {
     private(set) public var count: Int = 0
 
-    @Process("transferableCounter", label: "TransferableCounter")
+    @TLAName("transferableCounter") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -17,11 +17,11 @@ public struct TransferableCounter {
     }
 }
 
-@TLAModel(named: "ExplicitlyTransferableCounter")
+@TLAModel
 public struct ExplicitlyTransferableCounter: Sendable {
     private(set) public var count: Int = 0
 
-    @Process("explicitlyTransferableCounter", label: "ExplicitlyTransferableCounter")
+    @TLAName("explicitlyTransferableCounter") @Process
     private static func run() async throws {
         try await advance()
     }
@@ -46,7 +46,7 @@ public struct ExplicitlyTransferableCounter: Sendable {
         requireSendable(ScenarioExpectations.Configuration.self)
         requireSendable(ScenarioExpectations.Machine.ValidationScenario.self)
         var machine = try TransferableCounter.Machine.makeMachine()
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 1)
     }
 }

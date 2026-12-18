@@ -35,7 +35,7 @@ extension IRProgram {
             sourceTargetPaths: sourceTargetPaths, globalFreeze: scenario.checking.globalFreeze)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
             behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
-            view: scenario.selectedViewOperator, postcondition: scenario.postconditionName, publicActions: scenario.formalInteractions())
+            view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }
@@ -121,8 +121,7 @@ extension IRProgram {
             formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
             behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
             fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
-            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postcondition?.name,
-            publicActions: publicActions)
+            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, publicActions: publicActions)
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }
@@ -278,8 +277,7 @@ extension IRProgram {
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
             symmetry: explicitSymmetries + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
-            viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
-            actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
+            viewOperators: config.viewOperators, actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
             _generatedPlusCalInitialSelection: plusCalInitialSelectionNames,
             _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
             _generatedParameters: parameters, _generatedImports: try module.imports.map { file in

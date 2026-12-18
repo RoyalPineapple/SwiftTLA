@@ -67,7 +67,7 @@ struct ConfiguredProjection {
 @TLAModel(refinementTarget: true)
 struct PhasedUnitCounter {
     private(set) var count = 0
-    @Control private(set) var ready = false
+    private(set) var ready = false
 
     @TLAName("Read") @Action mutating func read() throws {
         try #when(!ready && count < 2)

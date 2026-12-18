@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -72,21 +71,5 @@ struct CheckingContextProbe: GeneratedModelMachine {
             if try !visit(successor.action, successor.machine) { break }
         }
         return found
-    }
-}
-
-@TLAModel(.fixture)
-enum TraversalDepthRead {
-    @_FixtureState struct State { var phase: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state, checking in
-            Do(Action.advance, when: state.phase == 0) {
-                Guard(checking.checkingLevel == 1)
-                state.phase.set(1)
-            }
-            Reachable("Advanced") { state.phase == 1 }
-        }
     }
 }

@@ -13,15 +13,14 @@ import Testing
 struct SystemFollowsSchedulingModelTests {
     private typealias Model = SwiftTLAEngineModels.SystemScheduling
 
-    /// The model's configuration for the system `Spec`: its boxes, its wires, what each wire does with a refusal and
-    /// how many messages each wire's queue holds.
+    /// The model's configuration for the system `Spec`: its boxes, its wires and how many messages each wire's queue
+    /// holds. No wire drops or fails a refused message: it waits.
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
         return .init(boxes: Spec.members.count, senders: wires.map { $0.sender + 1 },
                      receivers: wires.map { $0.receiver + 1 },
                      processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
-                     discarding: Set(wires.indices.filter { wires[$0].discards }.map { $0 + 1 }),
-                     failing: Set(wires.indices.filter { wires[$0].fails }.map { $0 + 1 }),
+                     discarding: [], failing: [],
                      capacities: SystemMachine<Spec>.capacities, oldestFirst: false)
     }
 
@@ -64,13 +63,13 @@ struct SystemFollowsSchedulingModelTests {
         for (index, answer) in try answers(system).enumerated() {
             let step = index + 1
             if step <= Spec.wires.count, answer.taken != model.state.accepting.contains(step) {
-                try model.send(answer.taken ? .accept(wire: step) : .refuse(wire: step))
+                try model.step(answer.taken ? .accept(wire: step) : .refuse(wire: step))
             }
             if step > Spec.wires.count, answer.taken != model.state.ready.contains(step) {
-                try model.send(answer.taken ? .enable(step: step) : .disable(step: step))
+                try model.step(answer.taken ? .enable(step: step) : .disable(step: step))
             }
             if answer.reply != model.state.replies[index] {
-                try model.send(.answer(step: step, sending: answer.reply))
+                try model.step(.answer(step: step, sending: answer.reply))
             }
         }
     }
@@ -112,7 +111,7 @@ struct SystemFollowsSchedulingModelTests {
     func checksTakeTheModelsSteps() throws {
         try expectChecksTakeTheModelsSteps(SplitAndEcho._SwiftTLASystem.self)
         try expectChecksTakeTheModelsSteps(Pairing._SwiftTLASystem.self)
-        try expectChecksTakeTheModelsSteps(BellAndLamp._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(StuckBell._SwiftTLASystem.self)
         try expectChecksTakeTheModelsSteps(MeteredLog._SwiftTLASystem.self)
         // An inner delivery that sends on an outer wire, and a member's process turns.
         try expectChecksTakeTheModelsSteps(EchoLamp._SwiftTLASystem.self)
@@ -129,30 +128,34 @@ struct SystemFollowsSchedulingModelTests {
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) {
         var system = try SystemMachine<Spec>.makeMachine()
         var model = try Model.Machine.makeMachine(configuration: Self.configuration(Spec.self))
-        var order = Model.firstOrder(count: SystemMachine<Spec>._systemInsideStepCount)
+        // One run across the script, so that the scheduler's order carries from input to input as the model's does.
+        // An application's `send` starts each run from the first order.
+        var run = MachineRun<SystemMachine<Spec>>()
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
             let before = system.snapshot.queues.map(\.count)
-            var context = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
-            var made = try system.take(system.steps(checking: &context).filter { $0.action == input.action })
+            let taken = try run.input(input.action, to: system)
+            system = taken.machine
+            var made = taken.requests
             let sentOn = before.indices.flatMap { wire in
                 Array(repeating: wire + 1, count: system.snapshot.queues[wire].count - before[wire])
             }
             try #require(sentOn.count <= 2, "an input sends at most two messages")
-            try model.send(.input(box: input.box + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
+            try model.step(.input(box: input.box + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
             var picked: [Int] = []
             while true {
                 try Self.tell(&model, about: system)
-                let next = try system.runNext(order: &order, outputs: &made)
-                guard next != 0 else {
+                guard let next = try run.next(after: system) else {
                     #expect(try !model.isEnabled(.pick))
                     break
                 }
-                try model.send(.pick)
-                #expect(model.state.ran == next)
-                #expect(model.state.order == order)
+                system = next.outcome.machine
+                made += next.outcome.requests
+                try model.step(.pick)
+                #expect(model.state.ran == next.number)
+                #expect(model.state.order == run.order)
                 #expect(model.state.length == system.snapshot.queues.map(\.count))
-                picked.append(next)
+                picked.append(next.number)
                 try #require(picked.count < 100, "the system does not become quiet")
             }
             outputs.append(made)
@@ -175,9 +178,9 @@ struct SystemFollowsSchedulingModelTests {
         // Request, check, denial, refusal: the phone is idle again and may ask again.
         #expect(pairing.picks == [[], [1, 2, 4, 6], [1, 2, 4, 6]])
 
-        let bell = try runSideBySide(BellAndLamp._SwiftTLASystem.self, [(0, .press), (0, .press)])
-        // The lamp takes the first ring and refuses the second, which the wire drops.
-        #expect(bell.picks == [[1], [1]])
+        let bell = try runSideBySide(StuckBell._SwiftTLASystem.self, [(0, .press), (0, .press)])
+        // The lamp takes the first ring and refuses the second, which waits: no step is picked after the second press.
+        #expect(bell.picks == [[1], []])
 
         // The tap waits on the inner wire. Its delivery, inside step 2, is an inside step that sends on the outer
         // wire 1, under the same capacity rule as an input; then the outer wire delivers.
@@ -190,11 +193,11 @@ struct SystemFollowsSchedulingModelTests {
         #expect(office.picks == [[1, 2, 3], [1]])
     }
 
-    @Test("run(_:) takes the input and then the picked steps until the system is quiet")
-    func runEndsQuiet() throws {
+    @Test("send(_:) takes the input and then the picked steps until the system is quiet")
+    func sendEndsQuiet() throws {
         var system = try SplitAndEcho.Interleaving.makeMachine()
-        let outputs = try system.run(.split)
-        #expect(outputs.map(\.signature) == ["bothBack()"])
+        let outputs = try system.send(.split)
+        #expect(outputs == [.bothBack(())])
         #expect(system.snapshot.queues.allSatisfy { $0.isEmpty })
         #expect(try !system.isEnabled(.deliver_splitter_left))
         #expect(try system.isEnabled(.split))

@@ -25,10 +25,6 @@ let package = Package(
       swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])]
     ),
     .executableTarget(
-      name: "InvalidActionParameterAPI",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidMutableProcessPopulation",
       dependencies: generatedMachineDependencies
     ),
@@ -37,7 +33,11 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidInlineSpecBuilder",
+      name: "InvalidModelNameArgument",
+      dependencies: generatedMachineDependencies
+    ),
+    .executableTarget(
+      name: "InvalidProcessNameArgument",
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(

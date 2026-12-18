@@ -3,15 +3,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "APParReach")
+@TLAName("APParReach") @TLAModel
 package struct APParallelReachabilityModel {
-    package enum Location: String, CaseIterable {
-        case claim = "a"
-        case mark = "b"
-        case publish = "c"
-        case done = "Done"
-    }
-
     @TLAName("Nodes") package let nodes: Set<String>
     @TLAName("Procs") package let workers: Set<String>
     @TLAName("Root") package let root: String
@@ -22,7 +15,6 @@ package struct APParallelReachabilityModel {
     @TLAName("vroot") private(set) package var frontier: Set<String>
     @TLAName("u") private(set) package var current: [String: String]
     @TLAName("toVroot") private(set) package var pending: [String: Set<String>]
-    @TLAName("pc") private(set) package var locations: [String: Location]
 
     init(nodes: Set<String>, workers: Set<String>, root: String, successors: [String: Set<String>]) {
         self.nodes = nodes
@@ -32,59 +24,59 @@ package struct APParallelReachabilityModel {
         frontier = Set([root])
         current = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, root) })
         pending = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, Set<String>()) })
-        locations = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, Location.claim) })
     }
 
-    var allFinished: Bool { workers.allSatisfy { worker in locations[worker]! == .done } }
+    var allFinished: Bool { workers.allSatisfy { worker in position[worker] == .finished } }
 
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
     @Assumption var validSuccessors: Bool {
         Set(successors.keys) == nodes && nodes.allSatisfy { node in successors[node]!.isSubset(of: nodes) }
     }
 
-    @TLAName("a") @Action mutating func claimFrontierNode(@In(\Self.workers) process: String) throws {
-        try #when(locations[process]! == .claim)
+    @Fair @TLAName("p") @Process
+    private static func p(@In(\Self.workers) id: String) async throws {
+        while try await claimFrontierNode(id) {
+            if try await markOrRemoveNode(id) {
+                try await publishNextSuccessor(id)
+            }
+        }
+    }
+
+    /// Claims a frontier node, or finds the frontier empty and finishes.
+    @TLAName("a") @Step private mutating func claimFrontierNode(_ id: String) throws -> Bool {
         if frontier.isEmpty {
-            locations[process] = .done
+            return false
         } else {
             // Choosing a node leaves it on the frontier, so another worker can pick the same node.
             let node = try #oneOf(frontier)
-            current[process] = node
-            locations[process] = .mark
+            current[id] = node
+            return true
         }
     }
 
-    @TLAName("b") @Action mutating func markOrRemoveNode(@In(\Self.workers) process: String) throws {
-        try #when(locations[process]! == .mark)
-        let node = current[process]!
+    /// Marks the claimed node and goes on to publish its successors, or removes a marked node and claims again.
+    @TLAName("b") @Step private mutating func markOrRemoveNode(_ id: String) -> Bool {
+        let node = current[id]!
         if marked.contains(node) {
             frontier.remove(node)
-            locations[process] = .claim
+            return false
         } else {
             marked.insert(node)
-            pending[process] = successors[node]!
-            locations[process] = .publish
+            pending[id] = successors[node]!
+            return true
         }
     }
 
-    @TLAName("c") @Action mutating func publishNextSuccessor(@In(\Self.workers) process: String) throws {
-        try #when(locations[process]! == .publish)
-        let outstanding = pending[process]!
+    @TLAName("c") @Step private mutating func publishNextSuccessor(_ id: String) throws -> Progress<Void> {
+        let outstanding = pending[id]!
         if outstanding.isEmpty {
-            locations[process] = .claim
+            return .completed()
         } else {
             let node = try #oneOf(outstanding)
             frontier.insert(node)
-            pending[process] = outstanding.subtracting(Set([node]))
+            pending[id] = outstanding.subtracting(Set([node]))
+            return .pending
         }
-    }
-
-    @TLAName("Terminating") @Action mutating func terminated() throws {
-        try #when(allFinished)
-    }
-
-    @Fairness func progress(@In(\Self.workers) worker: String) -> FairnessRule<Action> {
-        .weak(anyOf: [.claimFrontierNode(process: worker), .markOrRemoveNode(process: worker), .publishNextSuccessor(process: worker)])
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
@@ -92,8 +84,8 @@ package struct APParallelReachabilityModel {
             && Dictionary.all(from: workers, to: nodes).contains(current) && Set(pending.keys) == workers
             && workers.allSatisfy { worker in
                 pending[worker]!.isSubset(of: nodes)
-                    && (locations[worker]! == .publish || pending[worker]!.isEmpty)
-                    && (locations[worker]! != .mark || frontier.union(marked).contains(current[worker]!))
+                    && (position[worker] == .publishNextSuccessor || pending[worker]!.isEmpty)
+                    && (position[worker] != .markOrRemoveNode || frontier.union(marked).contains(current[worker]!))
             }
     }
 }

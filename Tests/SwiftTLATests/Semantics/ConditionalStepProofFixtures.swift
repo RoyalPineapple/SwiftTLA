@@ -9,7 +9,7 @@ struct ConditionalStepProofModel {
     private(set) var chooseFirst: Bool = #anyOf(Set([false, true]))
     private(set) var value: Int = 0
 
-    @Process("algorithm", label: "ConditionalStepProofModel")
+    @TLAName("algorithm") @Process
     private static func run() async throws {
         try await choose()
     }

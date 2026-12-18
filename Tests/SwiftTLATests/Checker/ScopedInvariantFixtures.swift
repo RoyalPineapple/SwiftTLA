@@ -7,14 +7,14 @@ struct ScopedInvariantMachine {
     let nodes: Set<Int>
 
     private(set) var value: Int = 0
-    @Control private(set) var visited: [Int: Bool]
+    private(set) var visited: [Int: Bool]
 
     init(nodes: Set<Int>) {
         self.nodes = nodes
         visited = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, false) })
     }
 
-    @Process("visits", label: "Visits")
+    @TLAName("visits") @Process
     private static func run(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }

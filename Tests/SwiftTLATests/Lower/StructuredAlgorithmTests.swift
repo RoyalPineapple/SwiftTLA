@@ -6,7 +6,7 @@ import SwiftTLAMacros
 /// The smallest end-to-end witness: a finite map holds typed records, an
 /// atomic action updates one nested field, and generated state stays typed. Each car is a process that opens its
 /// closed door once.
-@TLAModel(named: "StructuredCar")
+@TLAName("StructuredCar") @TLAModel
 struct StructuredCarModel {
 
     enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
@@ -38,7 +38,7 @@ struct StructuredCarModel {
         Car.south: CarState(floor: 2, door: .closed)
     ]
 
-    @Process("structuredCar", label: "StructuredCar")
+    @TLAName("structuredCar") @Process
     private static func run(@In(Set<Car>([.north, .south])) process: Car) async throws {
         try await open(process)
     }
@@ -55,7 +55,7 @@ struct StructuredAlgorithmTests {
     func generatedStateRetainsNestedTypedRecordUpdate() throws {
         var machine = try StructuredCarModel.Machine.makeMachine()
         let transitionBefore = machine.state
-        try machine.send(.open(process: .north))
+        try machine.step(.open(process: .north))
 
         #expect(transitionBefore.cars[.north]?.floor == 1)
         #expect(transitionBefore.cars[.north]?.door == .closed)

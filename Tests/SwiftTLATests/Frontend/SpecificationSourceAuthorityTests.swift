@@ -124,7 +124,7 @@ struct SpecificationSourceAuthorityTests {
     func initialDomainsUseDeclarationContext(_ inAlgorithm: Bool) throws {
         let step = inAlgorithm
             ? """
-              @Process("scopedDomain") private static func run() async throws { try await stay() }
+              @TLAName("scopedDomain") @Process private static func run() async throws { try await stay() }
               @Step private mutating func stay() throws { try #when(true) }
               """
             : "@Action mutating func stay() throws { try #when(true) }"

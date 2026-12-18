@@ -16,7 +16,7 @@ extension TLASpec {
             .init(name: $0.name, initialization: initialization($0.initialization), tlaName: $0.tlaName,
                 displayLabel: $0.displayLabel, generatedSwiftType: $0.generatedSwiftType,
                 resolvedValueType: $0.resolvedValueType, authoredSwiftType: $0.authoredSwiftType,
-                origin: $0.origin, isControl: $0.isControl)
+                origin: $0.origin)
         }
         specialized.actions = actions.map { $0.substitutingVariables(parameters) }
         specialized.invariants = invariants.map { .init(name: $0.name, body: state($0.body), reference: $0.reference) }

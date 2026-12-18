@@ -53,11 +53,7 @@ func checkTypes<M: ModelDefinition>(_ model: M.Type, _ machine: M.Machine, actio
 @MainActor
 func exercise() async throws {
     let driver = Driver()
-    var callback: (@Sendable (Recorder.Action) async throws -> Void)?
-    let session = try Recorder.Machine.makeMachine().connect { send in
-        callback = send
-        return { command in driver.record(command) }
-    }
+    let session = try Recorder.Machine.makeMachine().connect { command, _ in driver.record(command) }
     let initial: Recorder.State = try checkTypes(Recorder.self, session.machine, action: .cancel, configuration: .init(), effects: DeviceCommand.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
@@ -67,7 +63,7 @@ func exercise() async throws {
     } catch GeneratedMachineError.ambiguousAction {}
     guard driver.received.isEmpty else { throw ContractError.failed }
     var expectedMachine = session.machine
-    try expectedMachine.send(.cancel)
+    try expectedMachine.step(.cancel)
     var callbackSnapshots: [Recorder.Machine.Snapshot] = []
     driver.onCommand = { _ in callbackSnapshots.append(session.machine.snapshot) }
     defer { driver.onCommand = nil }
@@ -80,11 +76,10 @@ func exercise() async throws {
         try session.send(.cancel)
         throw ContractError.failed
     } catch GeneratedMachineError.noMatchingSuccessor {}
-    guard let callback else { throw ContractError.failed }
-    try await callback(.finished)
+    try session.send(.finished)
     guard driver.received == expectedRecorderRequests + [.flush] else { throw ContractError.failed }
 }
 guard CommandLine.arguments.count == 1 else { throw ContractError.failed }
 try await exercise()
-try await exercisePaired()
+try await exerciseWired()
 try await RecorderWorker().exerciseActorNeutral()

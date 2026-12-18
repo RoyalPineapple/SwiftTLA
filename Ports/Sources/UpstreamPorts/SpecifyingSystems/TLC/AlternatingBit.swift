@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCAlternatingBit")
+@TLAName("MCAlternatingBit") @TLAModel
 package struct AlternatingBitModel {
     package enum Datum: CaseIterable {
         case d1, d2

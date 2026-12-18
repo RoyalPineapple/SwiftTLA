@@ -13,7 +13,7 @@ extension AssignmentFamilyTests {
                 ]
                 for (name, action) in turns {
                     var current = original
-                    try current.send(action)
+                    try current.step(action)
                     let matches = try original.successors(for: action)
                     precondition(matches.map(\.snapshot) == [current.snapshot])
                     print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
@@ -23,7 +23,7 @@ extension AssignmentFamilyTests {
                 for (name, action) in [("wrongEqualWrites", Mutant.Action.equalWrites),
                                        ("wrongDifferentWrites", Mutant.Action.differentWrites)] {
                     var current = try Mutant.makeMachine()
-                    try current.send(action)
+                    try current.step(action)
                     print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
                 }
 

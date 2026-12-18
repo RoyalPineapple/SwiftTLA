@@ -166,7 +166,7 @@ struct CheckReportTests {
         #expect(path.map(\.action) == [nil, .stepToOne])
         #expect(path.map(\.state.state.value) == [0, 1])
         var machine = try Machine.makeMachine()
-        try machine.send(.stepToOne)
+        try machine.step(.stepToOne)
         #expect(machine.snapshot == path.last?.state)
 
         #expect(report.coverage.goals[.FirstSuccessor] == .reached(atConstraintBoundary: nil))
@@ -195,7 +195,7 @@ struct CheckReportTests {
         #expect(path.map(\.state.state.count) == [0, 1, 2])
         #expect(path.first?.state == machine.snapshot)
         for step in path.dropFirst() {
-            try machine.send(#require(step.action))
+            try machine.step(#require(step.action))
             #expect(machine.snapshot == step.state)
         }
     }

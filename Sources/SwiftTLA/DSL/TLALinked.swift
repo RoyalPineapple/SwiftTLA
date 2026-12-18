@@ -3,14 +3,13 @@
 /// A plugin lists its linked declarations (`ModelExpansion.linked`). Each entry carries the Swift name that models
 /// use for it and either its formal module or its declaration source.
 public protocol TLALinked: SendableMetatype {
-    /// The Swift name a model uses for the declaration in a typed `@TLAInstance` property.
+    /// The Swift name a model uses for the declaration.
     static var tlaSwiftName: String { get }
     static var tlaLinkage: TLALinkage { get }
 }
 
 /// A `@TLALibrary` whose authored helpers belong to an existing formal module.
 /// The module declares the formal name, parameters, imports and any definitions that remain in the formal core.
-/// Consumers call its operators through a typed `@TLAInstance` property.
 public protocol TLAFormalLibrary: SendableMetatype {
     static var module: TLASpec { get }
 }

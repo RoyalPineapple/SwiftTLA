@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "cf1s_folklore")
+@TLAName("cf1s_folklore") @TLAModel
 package struct OneStepByzantineConsensusModel {
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1", byz = "BYZ"
