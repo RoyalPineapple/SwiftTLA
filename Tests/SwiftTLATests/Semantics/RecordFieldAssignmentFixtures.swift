@@ -18,7 +18,7 @@ struct RecordFieldAssignmentModel {
 
     // An independent step: its writes compose in order. A step of an Algorithm is a PlusCal
     // label, which assigns each variable, record fields included, at most once.
-    @Action("advance") mutating func advance() {
+    @Action mutating func advance() {
         let saved = envelope
         envelope.packet.count = 1
         envelope.packet.count = envelope.packet.count + 1
@@ -26,5 +26,5 @@ struct RecordFieldAssignmentModel {
         savedCount = saved.packet.count
     }
 
-    @Invariant("Bounded") var bounded: Bool { envelope.packet.count <= 2 }
+    @TLAName("Bounded") @Invariant var bounded: Bool { envelope.packet.count <= 2 }
 }

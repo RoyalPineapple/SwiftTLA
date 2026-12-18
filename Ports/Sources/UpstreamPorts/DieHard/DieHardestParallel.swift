@@ -27,7 +27,7 @@ package struct DieHardestParallelModel {
         c2 = Dictionary(uniqueKeysWithValues: Set(capacities[1].keys).map { jug in (jug, 0) })
     }
 
-    @Action("NextParallel") mutating func nextParallel() throws {
+    @TLAName("NextParallel") @Action mutating func nextParallel() throws {
         try require(!freeze)
         let c1Jug = try oneOf(Set(firstCapacities.keys))
         let c1Operation = try oneOf([0, 1, 2])
@@ -70,7 +70,7 @@ package struct DieHardestParallelModel {
         }
     }
 
-    @Action("NextParallelFreeze") mutating func nextParallelFreeze() throws {
+    @TLAName("NextParallelFreeze") @Action mutating func nextParallelFreeze() throws {
         try require(freeze)
         if !c1.values.contains(goal) {
             let c1Jug = try oneOf(Set(firstCapacities.keys))
@@ -116,7 +116,7 @@ package struct DieHardestParallelModel {
         }
     }
 
-    @Invariant("NotSolved") var notSolved: Bool {
+    @TLAName("NotSolved") @Invariant var notSolved: Bool {
         !(c1.values.contains(goal) && c2.values.contains(goal))
     }
 }

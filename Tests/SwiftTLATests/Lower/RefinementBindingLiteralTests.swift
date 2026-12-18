@@ -12,8 +12,8 @@ struct RefinementBindingLiteralTests {
                 case n1, other
             }
             var owner: Node = Node.n1
-            @Action("hand") mutating func hand() { owner = Node.other }
-            @Refinement("Refinement")
+            @Action mutating func hand() { owner = Node.other }
+            @TLAName("Refinement") @Refinement
             var refinement: (configuration: AbstractOwnerModel.Configuration, state: AbstractOwnerModel.State) {
                 (configuration: .init(other: Node.other), state: .init(owner: owner))
             }

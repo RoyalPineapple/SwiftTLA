@@ -11,13 +11,13 @@ package struct LabelledPropertyClaims {
 
     @TLAName("stay") private func stay() {}
 
-    @Invariant("safe") @TLAName(label: "Safety / progress") var safe: Bool { value == 1 }
-    @Reachable("reachable") @TLAName(label: "Safety / progress") var reachable: Bool { value == 0 }
-    @Temporal("always") @TLAName(label: "Safety / progress") var always: TemporalProperty { .always(value == 0) }
-    @Temporal("eventually") @TLAName(label: "Safety / progress") var eventually: TemporalProperty { .eventually(value == 1) }
-    @Temporal("recurring") @TLAName(label: "Safety / progress") var recurring: TemporalProperty { .alwaysEventually(value == 0) }
-    @Temporal("stable") @TLAName(label: "Safety / progress") var stable: TemporalProperty { .eventuallyAlways(value == 0) }
-    @Temporal("response") @TLAName(label: "Safety / progress") var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
+    @Invariant @TLAName(label: "Safety / progress") var safe: Bool { value == 1 }
+    @Reachable @TLAName(label: "Safety / progress") var reachable: Bool { value == 0 }
+    @Temporal @TLAName(label: "Safety / progress") var always: TemporalProperty { .always(value == 0) }
+    @Temporal @TLAName(label: "Safety / progress") var eventually: TemporalProperty { .eventually(value == 1) }
+    @Temporal @TLAName(label: "Safety / progress") var recurring: TemporalProperty { .alwaysEventually(value == 0) }
+    @Temporal @TLAName(label: "Safety / progress") var stable: TemporalProperty { .eventuallyAlways(value == 0) }
+    @Temporal @TLAName(label: "Safety / progress") var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
         [

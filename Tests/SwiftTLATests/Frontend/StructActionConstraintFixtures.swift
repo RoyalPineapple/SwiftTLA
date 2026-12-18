@@ -8,13 +8,13 @@ struct StructTransitionCounter {
     private(set) var flipped = false
     var observation: Pair<Int, Bool> { Pair(first: count, second: flipped) }
 
-    @Action("Advance") mutating func advance() throws {
+    @TLAName("Advance") @Action mutating func advance() throws {
         try require(count < 2)
         count += 1
         flipped = !flipped
     }
 
-    @Action("Stay") mutating func stay() throws { try require(count == 1) }
+    @TLAName("Stay") @Action mutating func stay() throws { try require(count == 1) }
 
     @SwiftTLAMacros.ActionConstraint(on: \Self.observation)
     func permits(_ before: Pair<Int, Bool>, _ after: Pair<Int, Bool>) -> Bool {

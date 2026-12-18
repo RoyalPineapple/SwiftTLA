@@ -10,7 +10,7 @@ enum LampCommand: Hashable, Sendable {
 struct Lamp {
     private(set) var level: Int = 0
 
-    @Action("brighten") mutating func brighten() {
+    @Action mutating func brighten() {
         level += 1
         effects.light(level: level)
     }

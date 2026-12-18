@@ -12,7 +12,7 @@ struct GeneratedModelLinkIdentityTests {
         struct Abstract {
             var value: Int = 0
 
-            @Action("advance") mutating func advance() throws {
+            @Action mutating func advance() throws {
                 try require(value == 0)
                 value = \(value)
             }
@@ -34,12 +34,12 @@ struct GeneratedModelLinkIdentityTests {
                 struct Concrete {
                     var value: Int = 0
 
-                    @Action("advance") mutating func advance() throws {
+                    @Action mutating func advance() throws {
                         try require(value == 0)
                         value = 1
                     }
 
-                    @Refinement("Safety") var abstract: \(targetType).State { .init(value: value) }
+                    @TLAName("Safety") @Refinement var abstract: \(targetType).State { .init(value: value) }
                 }
             }
 

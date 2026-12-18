@@ -31,7 +31,7 @@ package struct TowerOfHanoiModel {
         bits(count).foldRight(0) { diskBit, total in diskBit + total }
     }
 
-    @Action("Next") mutating func moveTopDisk() throws {
+    @TLAName("Next") @Action mutating func moveTopDisk() throws {
         let rank = try oneOf(diskRanks)
         let sourcePeg = try oneOf(pegs)
         let destinationPeg = try oneOf(pegs)
@@ -45,16 +45,16 @@ package struct TowerOfHanoiModel {
         }
     }
 
-    @Invariant("Inv") var conservedDisks: Bool {
+    @TLAName("Inv") @Invariant var conservedDisks: Bool {
         towers.foldRight(0) { tower, total in tower + total } == allDisksMask
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         towers.allSatisfy { tower in tower >= 0 && tower <= allDisksMask }
     }
 
     // A counterexample gives the sequence of moves that assembles the last tower.
-    @Invariant("NotSolved") var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
+    @TLAName("NotSolved") @Invariant var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
 }
 
 package enum TowerOfHanoiChecks {

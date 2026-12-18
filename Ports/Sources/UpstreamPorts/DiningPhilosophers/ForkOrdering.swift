@@ -28,7 +28,7 @@ package struct ForkOrdering {
     }
 
     // A seat's number is also the number of its left fork.
-    @Action("TakeLeft") mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
+    @TLAName("TakeLeft") @Action mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
         try require(seat % 2 != 0 || held[seat]! == Set([right]))
         try require(available.contains(seat))
@@ -36,7 +36,7 @@ package struct ForkOrdering {
         held[seat] = held[seat]!.union(Set([seat]))
     }
 
-    @Action("TakeRight") mutating func takeRight(@In(\Self.seats) seat: Int) throws {
+    @TLAName("TakeRight") @Action mutating func takeRight(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
         try require(seat % 2 != 1 || held[seat]! == Set([seat]))
         try require(available.contains(right))
@@ -44,7 +44,7 @@ package struct ForkOrdering {
         held[seat] = held[seat]!.union(Set([right]))
     }
 
-    @Action("Release") mutating func release(@In(\Self.seats) seat: Int) throws {
+    @TLAName("Release") @Action mutating func release(@In(\Self.seats) seat: Int) throws {
         let both = Set([seat, seat % seatCount + 1])
         try require(held[seat]! == both)
         available.formUnion(both)
@@ -55,18 +55,18 @@ package struct ForkOrdering {
         .strong(anyOf: [.takeLeft(seat: seat), .takeRight(seat: seat), .release(seat: seat)])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(held.keys) == Set(seats) && seats.allSatisfy { seat in held[seat]!.isSubset(of: seats) }
             && available.isSubset(of: seats)
     }
 
-    @Invariant("NoDeadlock") var noDeadlock: Bool { isEnabled(.next) }
+    @TLAName("NoDeadlock") @Invariant var noDeadlock: Bool { isEnabled(.next) }
 
-    @Temporal("NoLivelock") var noLivelock: TemporalProperty {
+    @TLAName("NoLivelock") @Temporal var noLivelock: TemporalProperty {
         .alwaysEventually(seats.contains { seat in held[seat]!.count == 2 })
     }
 
-    @Temporal("NoStarvation") func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
+    @TLAName("NoStarvation") @Temporal func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
         .alwaysEventually(held[seat]!.count == 2)
     }
 }

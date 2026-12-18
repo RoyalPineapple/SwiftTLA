@@ -24,7 +24,7 @@ package struct GlowingCleanModel {
 
     var total: Int { template + primer + 2 * (dna + hybrid) }
 
-    @Action("heat") mutating func heat() throws {
+    @Action mutating func heat() throws {
         try require(tee == "Hot")
         tee = "TooHot"
         primer = primer + hybrid
@@ -33,12 +33,12 @@ package struct GlowingCleanModel {
         hybrid = 0
     }
 
-    @Action("cool") mutating func cool() throws {
+    @Action mutating func cool() throws {
         try require(tee == "TooHot")
         tee = "Hot"
     }
 
-    @Action("anneal") mutating func anneal() throws {
+    @Action mutating func anneal() throws {
         try require(tee == "Hot")
         let k = try oneOf(1...(primer < template ? primer : template))
         tee = "Warm"
@@ -47,23 +47,23 @@ package struct GlowingCleanModel {
         hybrid = hybrid + k
     }
 
-    @Action("extend") mutating func extend() throws {
+    @Action mutating func extend() throws {
         try require(tee == "Warm")
         tee = "Hot"
         dna = dna + hybrid
         hybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
     }
 
-    @Invariant("primerPositive") var primerPositive: Bool { primer >= 0 }
+    @Invariant var primerPositive: Bool { primer >= 0 }
 
-    @Invariant("preservationInvariant") var preservationInvariant: Bool { total == initialPrimer + 2 * initialDNA }
+    @Invariant var preservationInvariant: Bool { total == initialPrimer + 2 * initialDNA }
 
-    @Temporal("preservationProperty") var preservationProperty: TemporalProperty {
+    @Temporal var preservationProperty: TemporalProperty {
         .alwaysStep(on: total) { before, after in before == after }
     }
 }

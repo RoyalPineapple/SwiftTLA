@@ -28,7 +28,7 @@ package struct LockHSModel {
 
     var idle: Bool { Self.isIdle(acquisition) }
 
-    @Action("NoStutter") mutating func advanceOutsideAcquisition() throws {
+    @TLAName("NoStutter") @Action mutating func advanceOutsideAcquisition() throws {
         try require(idle)
         let process = try oneOf(1...2)
         let location = locations[process]!
@@ -43,7 +43,7 @@ package struct LockHSModel {
         }
     }
 
-    @Action("l1HS") mutating func acquireLockOrAdvanceHistory(@In(1...2) process: Int) throws {
+    @TLAName("l1HS") @Action mutating func acquireLockOrAdvanceHistory(@In(1...2) process: Int) throws {
         if idle {
             try require(locations[process]! == "l1" && lock == 1)
             lock = 0
@@ -63,11 +63,11 @@ package struct LockHSModel {
 
     var holders: Set<Int> { Set(1...2).filter { process in locations[process]! == "cs" || locations[process]! == "l2" } }
 
-    @Invariant("LockInv") var lockInvariant: Bool {
+    @TLAName("LockInv") @Invariant var lockInvariant: Bool {
         holders.count <= 1 && (holders.isEmpty || lock == 0)
     }
 
-    @Invariant("TypeOKHS") var typeOK: Bool {
+    @TLAName("TypeOKHS") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && (1...2).contains(turnHistory)
             && Dictionary.all(from: 1...2, to: Set(["l0", "l1", "cs", "l2"])).contains(locations)
             && (idle || (acquisition.secondValue!.id == .acquire
@@ -85,13 +85,13 @@ package struct LockHSModel {
         return (!waiting || location == "cs") && (!mustYield || turn == 3 - process)
     }
 
-    @Invariant("InvHS") var invariant: Bool {
+    @TLAName("InvHS") @Invariant var invariant: Bool {
         (1...2).allSatisfy { process in
             Self.validHistory(acquisition, location: locations[process]!, turn: turnHistory, process: process)
         }
     }
 
-    @Refinement("Spec") var lockRefinement: LockModel.Machine.RefinementState {
+    @TLAName("Spec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {
         .init(lock: lock, pc: locations)
     }
 
@@ -117,7 +117,7 @@ package struct LockHSModel {
         })
     }
 
-    @Refinement("PSpec") var petersonRefinement: PetersonModel.Machine.RefinementState {
+    @TLAName("PSpec") @Refinement var petersonRefinement: PetersonModel.Machine.RefinementState {
         .init(interested: SwiftTLA.formalProjection(flags), turn: SwiftTLA.formalProjection(turnHistory), pc: translatedPC)
     }
 }

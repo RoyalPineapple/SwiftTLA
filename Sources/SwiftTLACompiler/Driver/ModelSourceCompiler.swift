@@ -283,8 +283,8 @@ package enum ModelSourceCompiler {
                 guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
                       let name = SourceDeclarationTypes.actionNameAttributes(in: declaration).first else { continue }
                 throw SourceParseDiagnostic(message: "This enum case does not declare a model action, model value, or payload tag.",
-                    source: name, nextSafeAction: "Use @Action to name an independent action or @TLAName on an awaited turn "
-                        + "to name a process action.")
+                    source: name, nextSafeAction: "An action is named by its @Action method or awaited turn. "
+                        + "Use @TLAName on that method to give it another name.")
             }
         }
     }
@@ -425,7 +425,6 @@ package enum ModelSourceCompiler {
             } + facts.configurationFields.map { .init(field: $0, role: .configuration) }
             surface.swiftOperationAssumptions = facts.swiftOperationAssumptions
             surface.fieldIdentitySourceActions = facts.fieldIdentitySourceActions
-            surface.processTransitionSource = facts.processTransitionSource
             let names = declaration.memberBlock.members.flatMap { member -> [String] in
                 if let name = member.decl.asProtocol(NamedDeclSyntax.self)?.name { return [name.sourceIdentifierName] }
                 return member.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {

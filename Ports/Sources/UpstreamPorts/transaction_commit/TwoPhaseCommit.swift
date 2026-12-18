@@ -40,51 +40,51 @@ package struct TwoPhaseCommitModel {
         resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
     }
 
-    @Action("TMRcvPrepared") mutating func recordPreparedManager(manager: Manager) throws {
+    @TLAName("TMRcvPrepared") @Action mutating func recordPreparedManager(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(coordinatorState == .undecided)
         try require(messages.contains(.prepared(rm: manager)))
         preparedManagers.insert(manager)
     }
 
-    @Action("TMCommit") mutating func broadcastCommit() throws {
+    @TLAName("TMCommit") @Action mutating func broadcastCommit() throws {
         try require(coordinatorState == .undecided && preparedManagers == resourceManagers)
         coordinatorState = .committed
         messages.insert(.commit)
     }
 
-    @Action("TMAbort") mutating func broadcastAbort() throws {
+    @TLAName("TMAbort") @Action mutating func broadcastAbort() throws {
         try require(coordinatorState == .undecided)
         coordinatorState = .aborted
         messages.insert(.abort)
     }
 
-    @Action("RMPrepare") mutating func prepareAndNotifyCoordinator(manager: Manager) throws {
+    @TLAName("RMPrepare") @Action mutating func prepareAndNotifyCoordinator(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .prepared
         messages.insert(.prepared(rm: manager))
     }
 
-    @Action("RMChooseToAbort") mutating func abortLocally(manager: Manager) throws {
+    @TLAName("RMChooseToAbort") @Action mutating func abortLocally(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .aborted
     }
 
-    @Action("RMRcvCommitMsg") mutating func applyCommitMessage(manager: Manager) throws {
+    @TLAName("RMRcvCommitMsg") @Action mutating func applyCommitMessage(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(messages.contains(.commit))
         resourceManagerStates[manager] = .committed
     }
 
-    @Action("RMRcvAbortMsg") mutating func applyAbortMessage(manager: Manager) throws {
+    @TLAName("RMRcvAbortMsg") @Action mutating func applyAbortMessage(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(messages.contains(.abort))
         resourceManagerStates[manager] = .aborted
     }
 
-    @Invariant("TPTypeOK") var wellTyped: Bool {
+    @TLAName("TPTypeOK") @Invariant var wellTyped: Bool {
         Set(resourceManagerStates.keys) == resourceManagers
             && preparedManagers.isSubset(of: resourceManagers)
             && messages.allSatisfy { message in

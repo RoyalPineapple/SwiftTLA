@@ -92,14 +92,14 @@ private enum FieldIdentityGuardFixture {
             var prefix: Int = 0
             var maximum: Int = 9_223_372_036_854_775_807
 
-            @Action("blocked") mutating func blocked() throws {
+            @Action mutating func blocked() throws {
                 try require(value == 0)
                 prefix = 19
                 try require(false)
                 value = 1 / (value - value)
             }
 
-            @Action("overflowFirst") mutating func overflowFirst() throws {
+            @Action mutating func overflowFirst() throws {
                 try require(value == 0)
                 prefix = 23
                 value = maximum + 1
@@ -107,7 +107,7 @@ private enum FieldIdentityGuardFixture {
                 value = 99
             }
 
-            @Action("commit") mutating func commit() throws {
+            @Action mutating func commit() throws {
                 try require(value == 0)
                 prefix = 31
                 value = 1

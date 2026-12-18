@@ -29,7 +29,7 @@ struct PendingScan {
         total = value
     }
 
-    @Invariant("FinalTotal") var finalTotal: Bool { position != .finished || total == 3 }
+    @TLAName("FinalTotal") @Invariant var finalTotal: Bool { position != .finished || total == 3 }
 }
 
 @TLAModel

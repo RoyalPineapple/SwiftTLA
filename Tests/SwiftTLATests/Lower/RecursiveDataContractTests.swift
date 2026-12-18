@@ -204,7 +204,7 @@ struct RecursiveDataContractTests {
             struct TreeStart {
                 indirect enum Tree: Hashable, Sendable { case leaf; case node(Tree, Tree) }
                 var tree: Tree = anyOf(Tree.all)
-                @Action("keep") mutating func keep() throws { try require(true) }
+                @Action mutating func keep() throws { try require(true) }
             }
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))

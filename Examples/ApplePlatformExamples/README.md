@@ -88,7 +88,7 @@ Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover
 Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
-@Action("beginDiscovery") mutating func beginDiscovery() throws {
+@Action mutating func beginDiscovery() throws {
     try require(phase == .connected)
     phase = .discovering
     effects.discoverServices()

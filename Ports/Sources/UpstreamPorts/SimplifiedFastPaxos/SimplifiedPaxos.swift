@@ -86,12 +86,12 @@ package struct SimplifiedPaxosModel {
         quorums.allSatisfy { quorum in quorums.allSatisfy { other in !quorum.intersection(other).isEmpty } }
     }
 
-    @Action("PaxosPrepare") mutating func prepare() throws {
+    @TLAName("PaxosPrepare") @Action mutating func prepare() throws {
         let ballot = try oneOf(1...2)
         messages.insert(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot))))
     }
 
-    @Action("PaxosPromise") mutating func promise() throws {
+    @TLAName("PaxosPromise") @Action mutating func promise() throws {
         let acceptor = try oneOf(replicas)
         let ballot = try oneOf(Self.ballots)
         try require(messages.contains(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot)))))
@@ -101,7 +101,7 @@ package struct SimplifiedPaxosModel {
             acceptor: acceptor, maxVBallot: lastVoteBallot[acceptor]!, maxValue: lastVoteValue[acceptor]!))))
     }
 
-    @Action("PaxosAccept") mutating func accept() throws {
+    @TLAName("PaxosAccept") @Action mutating func accept() throws {
         let ballot = try oneOf(Self.ballots)
         let quorum = try oneOf(quorums)
         try require(!proposals.contains { proposal in proposal.ballot == ballot })
@@ -113,7 +113,7 @@ package struct SimplifiedPaxosModel {
         messages.insert(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value))))
     }
 
-    @Action("PaxosAccepted") mutating func accepted() throws {
+    @TLAName("PaxosAccepted") @Action mutating func accepted() throws {
         let acceptor = try oneOf(replicas)
         let ballot = try oneOf(Self.ballots)
         let value = try oneOf(values)
@@ -125,7 +125,7 @@ package struct SimplifiedPaxosModel {
         messages.insert(Message.second(PhaseTwo.second(Vote(type: .vote, ballot: ballot, acceptor: acceptor, value: value))))
     }
 
-    @Fair(.strong) @Action("PaxosDecide") mutating func decide() throws {
+    @Fair(.strong) @TLAName("PaxosDecide") @Action mutating func decide() throws {
         let ballot = try oneOf(Self.ballots)
         let quorum = try oneOf(quorums)
         let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }
@@ -150,7 +150,7 @@ package struct SimplifiedPaxosModel {
             && replicas.contains(message.acceptor) && values.contains(message.value) }
     }
 
-    @Invariant("PaxosTypeOK") var typeOK: Bool {
+    @TLAName("PaxosTypeOK") @Invariant var typeOK: Bool {
         messages.count == prepares.count + promises.count + proposals.count + votes.count
             && typedPrepares && typedPromises && typedProposals && typedVotes && undecidedOrValue.contains(decision)
             && Set(maxBallot.keys) == replicas && Set(lastVoteBallot.keys) == replicas && Set(lastVoteValue.keys) == replicas
@@ -158,18 +158,18 @@ package struct SimplifiedPaxosModel {
                 && Self.ballots.contains(lastVoteBallot[replica]!) && undecidedOrValue.contains(lastVoteValue[replica]!) }
     }
 
-    @Invariant("PaxosNontriviality") var nontriviality: Bool {
+    @TLAName("PaxosNontriviality") @Invariant var nontriviality: Bool {
         (decision == .none || proposals.contains { message in message.value == decision })
             && promises.allSatisfy { message in
                 (values.contains(message.maxValue) || message.maxVBallot == 0) && (message.maxValue == .none || message.maxVBallot > 0)
             }
     }
 
-    @Temporal("PaxosConsistency") var consistency: TemporalProperty {
+    @TLAName("PaxosConsistency") @Temporal var consistency: TemporalProperty {
         .alwaysStep(on: decision) { before, _ in before == .none }
     }
 
-    @Symmetry("paxosSymmetry") var paxosSymmetry: (Set<Value>, Set<Replica>) { (values, replicas) }
+    @Symmetry var paxosSymmetry: (Set<Value>, Set<Replica>) { (values, replicas) }
 }
 
 package enum SimplifiedPaxosChecks {

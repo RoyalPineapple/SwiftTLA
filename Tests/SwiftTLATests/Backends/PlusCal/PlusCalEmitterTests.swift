@@ -444,8 +444,8 @@ struct PlusCalEmitterTests {
 
                 mutating func increment() { value += 1 }
 
-                @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
-                @Temporal("CompletionAlias") var completion: TemporalProperty { .eventually(position == .finished) }
+                @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
+                @TLAName("CompletionAlias") @Temporal var completion: TemporalProperty { .eventually(position == .finished) }
             }
             """
         let model = try CompiledModel(source: source, declarationNamed: "TerminatingCounter")

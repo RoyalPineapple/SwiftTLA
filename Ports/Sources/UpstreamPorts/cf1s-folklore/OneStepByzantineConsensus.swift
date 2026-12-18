@@ -44,7 +44,7 @@ package struct OneStepByzantineConsensusModel {
     var quorum: Int { processCount - faultTolerance }
     var counts: ClosedRange<Int> { 0...processCount }
 
-    @Action("Next") mutating func next() throws {
+    @TLAName("Next") @Action mutating func next() throws {
         let process = try oneOf(processes)
         let phase = pc[process]!
         let receivedZero = nRcvd0[process]!
@@ -93,7 +93,7 @@ package struct OneStepByzantineConsensusModel {
     // Faulty is the only branch that increments the fault count.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: nFaulty) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         counts.contains(nSnt0) && counts.contains(nSnt1) && counts.contains(nSnt0F) && counts.contains(nSnt1F)
             && (0...faultCount).contains(nFaulty)
             && Dictionary.all(from: processes, to: Phase.allCases).contains(pc)
@@ -112,11 +112,11 @@ package struct OneStepByzantineConsensusModel {
         }
     }
 
-    @Temporal("OneStep0_Ltl") var oneStepZero: TemporalProperty {
+    @TLAName("OneStep0_Ltl") @Temporal var oneStepZero: TemporalProperty {
         .conditional(processes.allSatisfy { process in pc[process]! == .v0 },
             then: .always(zeroOnly), else: .always(true))
     }
-    @Temporal("OneStep1_Ltl") var oneStepOne: TemporalProperty {
+    @TLAName("OneStep1_Ltl") @Temporal var oneStepOne: TemporalProperty {
         .conditional(processes.allSatisfy { process in pc[process]! == .v1 },
             then: .eventually(oneOnly), else: .always(true))
     }

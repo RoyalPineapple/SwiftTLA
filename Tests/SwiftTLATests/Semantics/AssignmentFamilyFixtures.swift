@@ -36,7 +36,7 @@ enum AssignmentFamilyFixtures {
 
     private static func copy(_ action: String, second: Int) -> String {
         """
-            @Action("\(action)") mutating func \(action)() {
+            @Action mutating func \(action)() {
                 x = 3
                 z = x
                 x = \(second)
@@ -47,7 +47,7 @@ enum AssignmentFamilyFixtures {
 
     private static func nested(_ action: String, rhs: String) -> String {
         """
-            @Action("\(action)") mutating func \(action)() {
+            @Action mutating func \(action)() {
                 x = x + 1
                 z = 9
                 y = \(rhs)
@@ -73,7 +73,7 @@ enum AssignmentFamilyFixtures {
                 z = y + x
             }
 
-            @Action("clear") mutating func clear() { z = 0 }
+            @Action mutating func clear() { z = 0 }
         }
         """
 }

@@ -73,31 +73,31 @@ struct VariantPatternProbe {
         }
     }
 
-    @Action("promise") mutating func promise(manager: Manager) throws {
+    @Action mutating func promise(manager: Manager) throws {
         try require(Self.replies(msgs, manager).isEmpty)
         msgs.insert(Message.promise(ins: manager, bal: 0, val: Outcome.prepared))
     }
 
-    @Action("vote") mutating func vote(manager: Manager) throws {
+    @Action mutating func vote(manager: Manager) throws {
         try require(!Self.guardedReplies(msgs, manager).isEmpty && !Self.voted(msgs, manager, 0))
         msgs.insert(Message.vote(ins: manager, bal: 0, val: Outcome.prepared))
     }
 
-    @Action("decide") mutating func decide() throws {
+    @Action mutating func decide() throws {
         try require(Self.managers.allSatisfy { manager in Self.anyVote(msgs, manager) })
         try require(!Self.votes(msgs, Manager.r1).isEmpty)
         msgs.insert(Message.commit)
     }
 
-    @Invariant("VotesFollowPromises") var votesFollowPromises: Bool {
+    @TLAName("VotesFollowPromises") @Invariant var votesFollowPromises: Bool {
         Self.managers.allSatisfy { manager in !Self.anyVote(msgs, manager) || !Self.replies(msgs, manager).isEmpty }
     }
 
-    @Invariant("DecisionIsCommit") var decisionIsCommit: Bool {
+    @TLAName("DecisionIsCommit") @Invariant var decisionIsCommit: Bool {
         msgs.allSatisfy { m in !Self.isDecision(m) || Self.isCommit(m) }
     }
 
-    @Invariant("RepliesAgree") var repliesAgree: Bool {
+    @TLAName("RepliesAgree") @Invariant var repliesAgree: Bool {
         Self.managers.allSatisfy { manager in Self.replies(msgs, manager) == Self.expressionReplies(msgs, manager) }
     }
 }

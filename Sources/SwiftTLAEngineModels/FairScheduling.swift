@@ -88,17 +88,17 @@ struct FairScheduling {
 
     @Assumption var someProcess: Bool { count > 0 }
 
-    @Action("enable") mutating func enable(@In(\Self.processes) process: Int) throws {
+    @Action mutating func enable(@In(\Self.processes) process: Int) throws {
         try require(!enabled.contains(process))
         enabled.insert(process)
     }
 
-    @Action("disable") mutating func disable(@In(\Self.processes) process: Int) throws {
+    @Action mutating func disable(@In(\Self.processes) process: Int) throws {
         try require(enabled.contains(process))
         enabled.remove(process)
     }
 
-    @Fair @Action("pick") mutating func pick() throws {
+    @Fair @Action mutating func pick() throws {
         try require(!enabled.isEmpty)
         let chosen = Self.nextToRun(order: order, enabled: enabled, oldestFirst: oldestFirst)
         overtaken = (1..<count + 1).map { process in
@@ -110,25 +110,25 @@ struct FairScheduling {
         ran = chosen
     }
 
-    @Invariant("orderIsPermutation") var orderIsPermutation: Bool {
+    @Invariant var orderIsPermutation: Bool {
         order.count == count && processes.allSatisfy { process in order.contains(process) }
     }
 
     // `pick` runs the process this function names in the same state, so it holds of every pick.
-    @Invariant("onlyAnEnabledProcessIsPicked") var onlyAnEnabledProcessIsPicked: Bool {
+    @Invariant var onlyAnEnabledProcessIsPicked: Bool {
         enabled.isEmpty || enabled.contains(Self.nextToRun(order: order, enabled: enabled, oldestFirst: oldestFirst))
     }
 
-    @Invariant("lastToRunEndsTheOrder") var lastToRunEndsTheOrder: Bool {
+    @Invariant var lastToRunEndsTheOrder: Bool {
         ran == 0 || order[count - 1] == ran
     }
 
-    @Invariant("boundedOvertaking") var boundedOvertaking: Bool {
+    @Invariant var boundedOvertaking: Bool {
         !oldestFirst || overtaken.allSatisfy { times in times < count }
     }
 
     // Weak fairness of each process: one that stays enabled runs. Needs weak fairness of `pick`.
-    @Temporal("enabledProcessRuns") func enabledProcessRuns(@In(\Self.processes) process: Int) -> TemporalProperty {
+    @Temporal func enabledProcessRuns(@In(\Self.processes) process: Int) -> TemporalProperty {
         .leadsTo(enabled.contains(process), ran == process || !enabled.contains(process))
     }
 }

@@ -16,13 +16,13 @@ package struct PaxosInductiveConsensusModel {
 
     @Assumption var nonemptyValues: Bool { !values.isEmpty }
 
-    @Action("Next") mutating func choose() throws {
+    @TLAName("Next") @Action mutating func choose() throws {
         try require(chosen.isEmpty)
         let value = try oneOf(values)
         chosen.insert(value)
     }
 
-    @Invariant("Inv") var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
+    @TLAName("Inv") @Invariant var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
 }
 
 package enum PaxosInductiveConsensusChecks {

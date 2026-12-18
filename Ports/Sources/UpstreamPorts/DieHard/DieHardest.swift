@@ -25,7 +25,7 @@ package struct DieHardestModel {
     }
 
     /// Upstream `NextInterleaved`: pick a copy of the puzzle and one fill, empty or pour step on its jugs.
-    @Action("NextInterleaved") mutating func nextInterleaved() throws {
+    @TLAName("NextInterleaved") @Action mutating func nextInterleaved() throws {
         let copy = try oneOf(Self.copies)
         let operation = try oneOf(Self.operations)
         if copy == 1 {
@@ -71,7 +71,7 @@ package struct DieHardestModel {
         }
     }
 
-    @Invariant("NotSolved") var notSolved: Bool {
+    @TLAName("NotSolved") @Invariant var notSolved: Bool {
         !(c1.keys.contains { j in c1[j]! == goal } && c2.keys.contains { j in c2[j]! == goal })
     }
 }

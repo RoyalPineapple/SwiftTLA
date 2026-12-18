@@ -8,10 +8,10 @@ struct StructPostconditionSourceTests {
         @TLAModel
         struct StatefulPostcondition {
             var count = 0
-            @Action("advance") mutating func advance() { count += 1 }
+            @Action mutating func advance() { count += 1 }
             func currentCount() -> Int { count }
 
-            @Postcondition("Bad")
+            @TLAName("Bad") @Postcondition
             func bad(_ summary: MachineValidationSummary<Machine.Property>) -> Bool {
                 summary.maximumLevel == currentCount()
             }

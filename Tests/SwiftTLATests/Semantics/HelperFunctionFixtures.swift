@@ -29,25 +29,25 @@ struct HelperFunctionWarehouse {
         return levels.reduce(0) { number, digit in number * base + digit }
     }
 
-    @Action("restock") mutating func restock() throws {
+    @Action mutating func restock() throws {
         try require(Self.total(shelves) { level in level } < 4)
         shelves[0] = shelves[0] + 1
     }
 
-    @Action("ship") mutating func ship() throws {
+    @Action mutating func ship() throws {
         try require(shelves[0] > 0 && shipped < 3)
         shelves[0] = shelves[0] - 1
         shipped += 1
     }
 
-    @Action("audit") mutating func audit() { counted = Self.digits(shelves) }
+    @Action mutating func audit() { counted = Self.digits(shelves) }
 
-    @Invariant("StockStaysBounded") var stockStaysBounded: Bool {
+    @TLAName("StockStaysBounded") @Invariant var stockStaysBounded: Bool {
         Self.stock(shelves) <= 4 && Self.total(shelves) { level in level * shipped } <= 12
     }
 
     // The second shelf always holds two items, so a first-to-last fold ends in the digit 2.
-    @Invariant("AuditReadsTheShelvesInOrder") var auditReadsTheShelvesInOrder: Bool {
+    @TLAName("AuditReadsTheShelvesInOrder") @Invariant var auditReadsTheShelvesInOrder: Bool {
         counted == 0 || counted % 10 == 2
     }
 }

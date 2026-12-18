@@ -16,7 +16,7 @@ struct ChainedDictionaryMapping {
         })
     }
 
-    @Action("Advance") mutating func advance() {
+    @TLAName("Advance") @Action mutating func advance() {
         offset += 1
         copied = selected
     }

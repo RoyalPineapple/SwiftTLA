@@ -11,7 +11,7 @@ struct InitializerFieldIdentityModel {
         copied = origin
     }
 
-    @Action("Clear") mutating func clear() {
+    @TLAName("Clear") @Action mutating func clear() {
         copied = 0
     }
 }

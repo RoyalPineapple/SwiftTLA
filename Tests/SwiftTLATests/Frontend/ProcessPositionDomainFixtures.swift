@@ -14,7 +14,7 @@ struct ProcessPositionDomainFixture {
         observed.insert(id)
     }
 
-    @Invariant("ExactDomain") var exactDomain: Bool { positionDomain == Set([0, 1]) }
-    @Invariant("SmallerDomain") var smallerDomain: Bool { positionDomain == Set([0]) }
-    @Invariant("OtherKey") var otherKey: Bool { positionDomain == Set([0, 2]) }
+    @TLAName("ExactDomain") @Invariant var exactDomain: Bool { positionDomain == Set([0, 1]) }
+    @TLAName("SmallerDomain") @Invariant var smallerDomain: Bool { positionDomain == Set([0]) }
+    @TLAName("OtherKey") @Invariant var otherKey: Bool { positionDomain == Set([0, 2]) }
 }

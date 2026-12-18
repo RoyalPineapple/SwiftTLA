@@ -7,20 +7,20 @@ import SwiftTLAMacros
 struct SanitizedActionModel {
     private(set) var value: Int = 0
 
-    @Action("procedure.work.enter") mutating func procedure_work_enter() {
+    @TLAName("procedure.work.enter") @Action mutating func procedure_work_enter() {
         value = 1
     }
 
-    @Action("procedure_work_enter") mutating func procedure_work_enter_2() {
+    @TLAName("procedure_work_enter") @Action mutating func procedure_work_enter_2() {
         value = 2
     }
 
-    @Action("step-2") mutating func step_2() {
+    @TLAName("step-2") @Action mutating func step_2() {
         value = 3
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
+    @Action mutating func Terminating() {
         value = 4
     }
 }
@@ -30,7 +30,7 @@ struct SanitizedActionModel {
 struct InvocationNamedActionModel {
     private(set) var value: Int = 0
 
-    @Action("toInvocation") mutating func toInvocation() {
+    @Action mutating func toInvocation() {
         value = 1
     }
 }
@@ -71,7 +71,7 @@ struct GeneratedAlgorithmCounter {
 struct SeededCounterMachine {
     private(set) var value: Int = anyOf(0...2)
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         if try oneOf(Set([true, false])) {
             try require(value < 2)
             value += 1
@@ -236,11 +236,11 @@ struct GeneratedProcessLocalInvariant {
         try require(true)
     }
 
-    @Invariant("LocalCount") var localCount: Bool {
+    @TLAName("LocalCount") @Invariant var localCount: Bool {
         Node.allCases.allSatisfy { node in count[node]! == 0 }
     }
 
-    @Invariant("ControlLocation") var controlLocation: Bool {
+    @TLAName("ControlLocation") @Invariant var controlLocation: Bool {
         Node.allCases.allSatisfy { node in position[node] == .receive || position[node] == .finished }
     }
 }
@@ -302,14 +302,14 @@ struct GeneratedAlgorithmMachine {
         }
     }
 
-    @Invariant("valid") var valid: Bool { pc >= 1 && pc <= 12 }
+    @Invariant var valid: Bool { pc >= 1 && pc <= 12 }
 }
 
 @TLAModel(named: "SingleParameterActionMachine")
 struct SingleParameterActionMachine {
     private(set) var value: Int = 0
 
-    @Action("select") mutating func select(@In(Set([1, 2])) choice: Int) {
+    @Action mutating func select(@In(Set([1, 2])) choice: Int) {
         value = 1
     }
 }
@@ -318,7 +318,7 @@ struct SingleParameterActionMachine {
 struct ThreeParameterActionMachine {
     private(set) var value: Int = 0
 
-    @Action("transfer") mutating func transfer(
+    @Action mutating func transfer(
         @In(Set([1, 2])) source: Int, @In(Set([10, 20])) destination: Int, @In(Set([100, 200])) amount: Int
     ) {
         value = 1
@@ -329,7 +329,7 @@ struct ThreeParameterActionMachine {
 struct EndToEndThreeParameterActionMachine {
     private(set) var value: Int = 0
 
-    @Action("transfer") mutating func transfer(
+    @Action mutating func transfer(
         @In(Set([1, 2])) source: Int, @In(Set([10, 20])) destination: Int, @In(Set([100, 200])) amount: Int
     ) {
         value = source + destination + amount
@@ -340,7 +340,7 @@ struct EndToEndThreeParameterActionMachine {
 struct NestedComposedCounter: Sendable {
     private(set) var count: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(count < 2)
         count += 1
     }

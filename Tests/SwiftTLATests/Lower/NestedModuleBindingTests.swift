@@ -8,14 +8,14 @@ struct NestedModuleBindingTests {
             @TLAModel
             struct Inner {
                 var count = 2
-                @Action("advance") mutating func advance() { count += 1 }
+                @Action mutating func advance() { count += 1 }
             }
 
             @TLAModel
             struct Outer {
                 @TLADomain(IntRange(1, through: 2)) let increment: Int
                 var count = 10
-                @Action("advance") mutating func advance() { count += increment }
+                @Action mutating func advance() { count += increment }
                 @Refinement var target: Inner.State { .init(count: count - 8) }
             }
             """

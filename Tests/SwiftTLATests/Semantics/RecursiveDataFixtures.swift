@@ -43,12 +43,12 @@ struct SearchTreeProbe {
         }
     }
 
-    @Action("insertOne") mutating func insertOne() { tree = Self.insert(tree, 1) }
-    @Action("insertTwo") mutating func insertTwo() { tree = Self.insert(tree, 2) }
-    @Action("insertThree") mutating func insertThree() { tree = Self.insert(tree, 3) }
+    @Action mutating func insertOne() { tree = Self.insert(tree, 1) }
+    @Action mutating func insertTwo() { tree = Self.insert(tree, 2) }
+    @Action mutating func insertThree() { tree = Self.insert(tree, 3) }
 
-    @Invariant("AtMostThreeKeys") var atMostThreeKeys: Bool { Self.size(tree) <= 3 }
-    @Invariant("OnlyInsertedKeys") var onlyInsertedKeys: Bool { !Self.contains(tree, 4) }
+    @TLAName("AtMostThreeKeys") @Invariant var atMostThreeKeys: Bool { Self.size(tree) <= 3 }
+    @TLAName("OnlyInsertedKeys") @Invariant var onlyInsertedKeys: Bool { !Self.contains(tree, 4) }
 }
 
 /// The source of the recursive-data probe models the compiler does not accept yet, compiled from text.
@@ -73,12 +73,12 @@ enum RecursiveDataProbeSource {
                 nodes.isEmpty ? 0 : nodes[0].value + total(nodes[0].children) + total(Array(nodes.dropFirst()))
             }
 
-            @Action("grow") mutating func grow() throws {
+            @Action mutating func grow() throws {
                 try require(root.value < 3)
                 root = Node(value: root.value + 1, children: [root])
             }
 
-            @Invariant("TotalIsTriangular") var totalIsTriangular: Bool {
+            @TLAName("TotalIsTriangular") @Invariant var totalIsTriangular: Bool {
                 2 * Self.total([root]) == root.value * (root.value + 1)
             }
         }
@@ -109,7 +109,7 @@ struct SearchTreeGrowth {
         }
     }
 
-    @Action("insert") mutating func insert(@In(\Self.keyDomain) key: Int) {
+    @Action mutating func insert(@In(\Self.keyDomain) key: Int) {
         tree = Self.insert(tree, key)
     }
 }
@@ -143,17 +143,17 @@ struct NamedEventProbe {
         .named(label: label(event), count: count(event) + 1)
     }
 
-    @Action("start") mutating func start() throws {
+    @Action mutating func start() throws {
         try require(Self.count(event) == 0)
         event = Event.named(label: "go", count: 1)
     }
 
-    @Action("repeatLast") mutating func repeatLast() throws {
+    @Action mutating func repeatLast() throws {
         try require(Self.count(event) > 0 && Self.count(event) < 3)
         event = Self.repeated(event)
     }
 
-    @Invariant("LabelIsGo") var labelIsGo: Bool { Self.label(event) == "" || Self.label(event) == "go" }
+    @TLAName("LabelIsGo") @Invariant var labelIsGo: Bool { Self.label(event) == "" || Self.label(event) == "go" }
 }
 
 @TLAModel
@@ -170,5 +170,5 @@ struct NestedVariantTypeOKProbe {
 
     private(set) var envelope: Envelope = Envelope.empty
 
-    @Action("store") mutating func store() { envelope = Envelope.nested(Payload.number(1)) }
+    @Action mutating func store() { envelope = Envelope.nested(Payload.number(1)) }
 }

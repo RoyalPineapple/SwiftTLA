@@ -12,70 +12,70 @@ struct DictionaryKeySteps {
     private(set) var cursor: Int = anyOf(0...2)
     private(set) var stride: Int = anyOf(Set([1, 2]))
 
-    @Action("put") mutating func put() throws {
+    @Action mutating func put() throws {
         try require(cursor < 5)
         table.updateValue(cursor + 10, forKey: cursor)
         cursor += 1
     }
 
     // The key is present after `put` and absent otherwise; the value differs from the one `put` wrote.
-    @Action("overwrite") mutating func overwrite() {
+    @Action mutating func overwrite() {
         table.updateValue(cursor + 20, forKey: cursor)
     }
 
-    @Action("drop") mutating func drop() {
+    @Action mutating func drop() {
         table.removeValue(forKey: cursor)
     }
 
-    @Action("dropPresent") mutating func dropPresent() throws {
+    @Action mutating func dropPresent() throws {
         try require(table.keys.contains(cursor))
         table.removeValue(forKey: cursor)
     }
 
     // The value is computed, whether or not the key is present.
-    @Action("putSum") mutating func putSum() {
+    @Action mutating func putSum() {
         table.updateValue(cursor + stride, forKey: cursor)
     }
 
     // The key is computed.
-    @Action("dropSum") mutating func dropSum() {
+    @Action mutating func dropSum() {
         table.removeValue(forKey: cursor + stride)
     }
 
-    @Action("flag") mutating func flag() {
+    @Action mutating func flag() {
         flags.updateValue(cursor, forKey: cursor > 1)
     }
 
-    @Action("unflag") mutating func unflag() {
+    @Action mutating func unflag() {
         flags.removeValue(forKey: cursor > 1)
     }
 
     // Two dictionaries change in one step: a key moves from one to the other.
-    @Action("move") mutating func move() throws {
+    @Action mutating func move() throws {
         try require(table.keys.contains(cursor))
         flags.updateValue(table[cursor]!, forKey: cursor > 1)
         table.removeValue(forKey: cursor)
     }
 
     // A removal and then an insertion of the same dictionary: the value moves to the next key.
-    @Action("shift") mutating func shift() throws {
+    @Action mutating func shift() throws {
         try require(table.keys.contains(cursor))
         let value = table[cursor]!
         table.removeValue(forKey: cursor)
         table.updateValue(value, forKey: cursor + 1)
     }
 
-    @Action("pair") mutating func pair() {
+    @Action mutating func pair() {
         table.updateValue(0, forKey: cursor)
         table.updateValue(1, forKey: cursor + 1)
     }
 
     // The key and the value are both computed; the key's sum is evaluated first.
-    @Action("putBoth") mutating func putBoth() {
+    @Action mutating func putBoth() {
         table.updateValue(stride + cursor, forKey: cursor + stride)
     }
 
-    @Action("rewind") mutating func rewind() throws {
+    @Action mutating func rewind() throws {
         try require(cursor > 0)
         cursor -= 1
     }
@@ -89,30 +89,30 @@ struct GrowingDictionary {
     private(set) var entries: [Int: Int] = [:]
     private(set) var count: Int = 0
 
-    @Action("add") mutating func add(@In(0...2) key: Int) throws {
+    @Action mutating func add(@In(0...2) key: Int) throws {
         try require(!entries.keys.contains(key))
         entries.updateValue(0, forKey: key)
         count += 1
     }
 
-    @Action("replace") mutating func replace(@In(0...2) key: Int, @In(0...1) value: Int) throws {
+    @Action mutating func replace(@In(0...2) key: Int, @In(0...1) value: Int) throws {
         try require(entries.keys.contains(key))
         entries.updateValue(value, forKey: key)
     }
 
-    @Action("drop") mutating func drop(@In(0...2) key: Int) throws {
+    @Action mutating func drop(@In(0...2) key: Int) throws {
         try require(entries.keys.contains(key))
         entries.removeValue(forKey: key)
         count -= 1
     }
 
-    @Action("dropAbsent") mutating func dropAbsent(@In(0...2) key: Int) throws {
+    @Action mutating func dropAbsent(@In(0...2) key: Int) throws {
         try require(!entries.keys.contains(key))
         entries.removeValue(forKey: key)
     }
 
-    @Invariant("CountsKeys") var countsKeys: Bool { entries.keys.count == count }
-    @Invariant("ValuesAreBits") var valuesAreBits: Bool { entries.keys.allSatisfy { key in entries[key]! <= 1 } }
+    @TLAName("CountsKeys") @Invariant var countsKeys: Bool { entries.keys.count == count }
+    @TLAName("ValuesAreBits") @Invariant var valuesAreBits: Bool { entries.keys.allSatisfy { key in entries[key]! <= 1 } }
 }
 
 /// Counts how often each value occurs in the configured input, then forgets the values that occurred once.

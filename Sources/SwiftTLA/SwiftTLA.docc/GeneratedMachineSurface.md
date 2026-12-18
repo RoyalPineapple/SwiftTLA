@@ -21,7 +21,7 @@ contiguous offsets from zero. Pairs and records use generated immutable
 structs, and finite unions use generated enums.
 [Collection and indexing guide](../../../Documentation/ModelAuthoring.md)
 
-A method marked `@Action("advance")` with no arguments generates
+A method `@Action mutating func advance()` with no arguments generates
 `.advance`. A parameter such as `@In(1...4) request: Int` gives the checker
 the payload domain. In application code, `send(.acknowledged(request: 1))`
 selects one concrete action with its payload.

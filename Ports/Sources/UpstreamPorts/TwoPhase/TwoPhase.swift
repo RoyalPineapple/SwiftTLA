@@ -11,17 +11,17 @@ package struct TwoPhaseModel {
     private(set) package var c = 0
     private(set) package var x = 0
 
-    @Action("ProducerStep") mutating func produce() throws {
+    @TLAName("ProducerStep") @Action mutating func produce() throws {
         try require(p == c)
         p = (p + 1) % 2
     }
 
-    @Action("ConsumerStep") mutating func consume() throws {
+    @TLAName("ConsumerStep") @Action mutating func consume() throws {
         try require(p != c)
         c = (c + 1) % 2
     }
 
-    @Invariant("Inv") var inv: Bool {
+    @TLAName("Inv") @Invariant var inv: Bool {
         Set([0, 1]).contains(p) && Set([0, 1]).contains(c)
     }
 }

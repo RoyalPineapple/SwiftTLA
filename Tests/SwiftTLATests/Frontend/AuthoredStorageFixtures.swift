@@ -29,21 +29,21 @@ struct AuthoredStorageModel {
     var notes: Set<Note> { Set([Note(label: "x", count: 1), Note(label: "y", count: 2)]) }
     var tags: Set<Tag> { Set([Tag(name: "t")]) }
 
-    @Action("write") mutating func write(@In(\Self.notes) note written: Note) throws {
+    @Action mutating func write(@In(\Self.notes) note written: Note) throws {
         try require(note.count == 0)
         note = written
         counts[written.count] = counts[written.count]! + 1
     }
 
-    @Action("link") mutating func link(from: Node) throws {
+    @Action mutating func link(from: Node) throws {
         try require(links[from]!.isEmpty)
         links[from] = Set([Node.b])
     }
 
-    @Action("mark") mutating func mark(@In(\Self.tags) tag: Tag) throws {
+    @Action mutating func mark(@In(\Self.tags) tag: Tag) throws {
         try require(note.count == 0 && tag.name == "t")
         note = Note(label: tag.name, count: 3)
     }
 
-    @Invariant("OneWrite") var oneWrite: Bool { counts[1]! + counts[2]! <= 1 }
+    @TLAName("OneWrite") @Invariant var oneWrite: Bool { counts[1]! + counts[2]! <= 1 }
 }

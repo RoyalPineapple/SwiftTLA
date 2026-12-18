@@ -7,12 +7,12 @@ struct SearchAgreementDiamond {
     private(set) var left: Int = 0
     private(set) var right: Int = 0
 
-    @Action("raiseLeft") mutating func raiseLeft() throws {
+    @Action mutating func raiseLeft() throws {
         try require(left == 0)
         left = 1
     }
 
-    @Action("raiseRight") mutating func raiseRight() throws {
+    @Action mutating func raiseRight() throws {
         try require(right == 0)
         right = 1
     }
@@ -23,19 +23,19 @@ struct SearchAgreementDiamond {
 struct SearchAgreementLimitBeforeViolation {
     private(set) var value: Int = 0
 
-    @Action("stepToOne") mutating func stepToOne() throws {
+    @Action mutating func stepToOne() throws {
         try require(value == 0)
         value = 1
     }
 
-    @Action("stepToTwo") mutating func stepToTwo() throws {
+    @Action mutating func stepToTwo() throws {
         try require(value == 0)
         value = 2
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
-    @Reachable("FirstSuccessor") var firstSuccessor: Bool { value == 1 }
-    @Reachable("Never") var never: Bool { value == 3 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
+    @TLAName("FirstSuccessor") @Reachable var firstSuccessor: Bool { value == 1 }
+    @TLAName("Never") @Reachable var never: Bool { value == 3 }
 }
 
 /// A two-state cycle returns to the initial state at behavior length three.
@@ -43,11 +43,11 @@ struct SearchAgreementLimitBeforeViolation {
 struct SearchAgreementLevelBoundedCycle {
     private(set) var value: Int = 0
 
-    @Action("flip") mutating func flip() {
+    @Action mutating func flip() {
         value = 1 - value
     }
 
-    @Invariant("BeforeThirdLevel") var beforeThirdLevel: Bool { Checking.level < 3 }
+    @TLAName("BeforeThirdLevel") @Invariant var beforeThirdLevel: Bool { Checking.level < 3 }
 }
 
 /// Two of the three states match the reachability goal.
@@ -55,12 +55,12 @@ struct SearchAgreementLevelBoundedCycle {
 struct SearchAgreementRepeatedGoal {
     private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value < 2)
         value += 1
     }
 
-    @Reachable("Positive") var positive: Bool { value > 0 }
+    @TLAName("Positive") @Reachable var positive: Bool { value > 0 }
 }
 
 /// Three complete states that a view on `phase` merges into two.
@@ -69,13 +69,13 @@ struct SearchAgreementViewedCounter {
     private(set) var phase: Int = 0
     private(set) var history: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(history < 2)
         phase = 1 - phase
         history += 1
     }
 
-    @StateView("byPhase") var byPhase: Int { phase }
+    @StateView var byPhase: Int { phase }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("byPhase", checking: [], view: .byPhase)]
@@ -89,16 +89,16 @@ struct SearchAgreementViewedInvariants {
     private(set) var phase: Int = 0
     private(set) var history: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(history < 2)
         phase = 1 - phase
         history += 1
     }
 
-    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
-    @Invariant("phaseStaysZero") var phaseStaysZero: Bool { phase == 0 }
+    @Invariant var historyBelowTwo: Bool { history < 2 }
+    @Invariant var phaseStaysZero: Bool { phase == 0 }
 
-    @StateView("byPhase") var byPhase: Int { phase }
+    @StateView var byPhase: Int { phase }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [

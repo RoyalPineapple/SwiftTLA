@@ -12,7 +12,7 @@ struct SupersededFieldIdentityTests {
                 var value: Int = 0
                 var result: Int = 0
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     value = 7
                     value = 7
                     result = value + 1

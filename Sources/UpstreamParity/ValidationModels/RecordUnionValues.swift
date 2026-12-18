@@ -16,12 +16,12 @@ package struct RecordUnionSentinelModel {
         Value.first(SignedBlock(block: Block(account: "account", balance: 3), signature: "signature"))
     ]))
 
-    @Action("create") mutating func create() throws {
+    @Action mutating func create() throws {
         try require(value == Value.second(Sentinel.noBlock))
         value = Value.first(SignedBlock(block: Block(account: "NoBlock", balance: 0), signature: "NoBlock"))
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value != Value.second(Sentinel.noBlock))
         let signed = value.firstValue!
         try require(signed.block.balance < 3)
@@ -30,7 +30,7 @@ package struct RecordUnionSentinelModel {
             signature: signed.signature))
     }
 
-    @Action("clear") mutating func clear() throws {
+    @Action mutating func clear() throws {
         try require(value != Value.second(Sentinel.noBlock))
         value = Value.second(Sentinel.noBlock)
     }
@@ -65,12 +65,12 @@ package struct RecordUnionOrderingModel {
     ]))
     @Control private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() throws {
+    @TLAName("Terminating") @Action mutating func terminating() throws {
         try require(pc == .done)
     }
 
@@ -96,12 +96,12 @@ package struct RecordUnionFieldDomainModel {
     ]))
     @Control private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() throws {
+    @TLAName("Terminating") @Action mutating func terminating() throws {
         try require(pc == .done)
     }
 
@@ -169,12 +169,12 @@ package struct SignedBlockAlternativesModel {
     private(set) package var pending: [Value] = [.second(NoBlock.value)]
     @Control private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() throws {
+    @TLAName("Terminating") @Action mutating func terminating() throws {
         try require(pc == .done)
     }
 

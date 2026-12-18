@@ -34,7 +34,7 @@ package struct PrisonerSingleSwitchModel {
         light = anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
-    @Fair(.each) @Action("WardenAction")
+    @Fair(.each) @TLAName("WardenAction") @Action
     mutating func visitSwitchRoom(@In(\Self.prisoners) prisoner: String) {
         if prisoner == designatedCounter {
             if light == .on {
@@ -49,7 +49,7 @@ package struct PrisonerSingleSwitchModel {
         visitedPrisoners.insert(prisoner)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
             && Set<Bool>([false, true]).contains(announced)
             && Dictionary.all(from: otherPrisoners, to: 0...2).contains(signalled)
@@ -57,9 +57,9 @@ package struct PrisonerSingleSwitchModel {
             && visitedPrisoners.isSubset(of: prisoners)
     }
 
-    @Invariant("VictoryOK") var victoryOK: Bool { !announced || visitedPrisoners == prisoners }
+    @TLAName("VictoryOK") @Invariant var victoryOK: Bool { !announced || visitedPrisoners == prisoners }
 
-    @Temporal("Terminating") var terminating: TemporalProperty { .eventually(announced) }
+    @TLAName("Terminating") @Temporal var terminating: TemporalProperty { .eventually(announced) }
 }
 
 package enum PrisonerSingleSwitchChecks {

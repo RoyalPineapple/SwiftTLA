@@ -8,11 +8,11 @@ import SwiftTLAMacros
 package struct HourClock2Model {
     private(set) package var hr: Int = anyOf(1...12)
 
-    @Action("HCnxt2") mutating func tick() {
+    @TLAName("HCnxt2") @Action mutating func tick() {
         hr = hr % 12 + 1
     }
 
-    @Invariant("HCini") var validHour: Bool { (1...12).contains(hr) }
+    @TLAName("HCini") @Invariant var validHour: Bool { (1...12).contains(hr) }
 }
 
 package enum HourClock2Checks {

@@ -32,19 +32,19 @@ package struct AsynchInterfaceModel {
         acknowledged = ready
     }
 
-    @Action("Send") mutating func send() throws {
+    @TLAName("Send") @Action mutating func send() throws {
         try require(ready == acknowledged)
         let datum = try oneOf(dataValues)
         value = datum
         ready = 1 - ready
     }
 
-    @Action("Rcv") mutating func receive() throws {
+    @TLAName("Rcv") @Action mutating func receive() throws {
         try require(ready != acknowledged)
         acknowledged = 1 - acknowledged
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         dataValues.contains(value) && (0...1).contains(ready) && (0...1).contains(acknowledged)
     }
 }

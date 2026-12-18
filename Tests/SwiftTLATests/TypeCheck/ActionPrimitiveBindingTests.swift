@@ -75,7 +75,7 @@ struct ActionPrimitiveBindingTests {
             typealias SwiftTLA = Redirect
             var count: Int = 0
 
-            @Action("increment")
+            @Action
             mutating func increment() {
                 \(call)
                 count += 1

@@ -8,20 +8,20 @@ package struct ParameterizedAtomicSteps: Sendable {
     private(set) package var value: Int = 0
     private(set) package var copied: Int = 0
 
-    @Action("select") mutating func select(@In(\Self.members) member: Int) {
+    @Action mutating func select(@In(\Self.members) member: Int) {
         value = member
         copied = value
         assert(copied == member)
     }
 
-    @Action("transfer") mutating func transfer(@In(\Self.members) source: Int, @In(\Self.members) destination: Int) throws {
+    @Action mutating func transfer(@In(\Self.members) source: Int, @In(\Self.members) destination: Int) throws {
         try require(source != destination && value == source)
         value = destination
         copied = value
         assert(copied == destination)
     }
 
-    @Invariant("ordered") var ordered: Bool { value == copied && value >= 0 && value <= 1 }
+    @Invariant var ordered: Bool { value == copied && value >= 0 && value <= 1 }
 }
 
 extension ParameterizedAtomicSteps {

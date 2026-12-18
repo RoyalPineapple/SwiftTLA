@@ -14,17 +14,17 @@ struct SymmetricBoundary {
     private(set) var owner: Member = anyOf(Member.allCases)
     private(set) var stage: Int = 0
 
-    @Action("advance") mutating func advance(member: Member) throws {
+    @Action mutating func advance(member: Member) throws {
         try require(owner == member && stage == 0)
         stage = 1
     }
 
-    @Action("outside") mutating func outside(member: Member) throws {
+    @Action mutating func outside(member: Member) throws {
         try require(owner == member && stage == 0)
         stage = 2
     }
 
-    @Action("reverse") mutating func reverse(member: Member) throws {
+    @Action mutating func reverse(member: Member) throws {
         try require(owner == member && stage == 1)
         stage = 0
     }
@@ -33,11 +33,11 @@ struct SymmetricBoundary {
     @ActionConstraint(on: \Self.stage)
     func nonDecreasing(_ before: Int, _ after: Int) -> Bool { before <= after }
     @Fairness var progress: FairnessRule<Action> { .weak(.next, on: stage) }
-    @Reachable("Reached") var reached: Bool { stage == 1 }
-    @Invariant("Nonnegative") var nonnegative: Bool { stage >= 0 }
-    @StateView("stageOnly") var stageOnly: Int { stage }
+    @TLAName("Reached") @Reachable var reached: Bool { stage == 1 }
+    @TLAName("Nonnegative") @Invariant var nonnegative: Bool { stage >= 0 }
+    @StateView var stageOnly: Int { stage }
 
-    @Refinement("ProgressMapping", behavior: .initialAndNext)
+    @TLAName("ProgressMapping") @Refinement(behavior: .initialAndNext)
     var progressMapping: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws {
             (configuration: try .init(N: 1), state: .init(value: stage))

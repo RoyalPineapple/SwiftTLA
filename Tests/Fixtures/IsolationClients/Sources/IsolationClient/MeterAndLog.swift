@@ -12,7 +12,7 @@ struct MeterAndLog {
     struct Meter {
         fileprivate(set) var sent: Bool = false
 
-        @Action("tick") mutating func tick() throws {
+        @Action mutating func tick() throws {
             try require(!sent)
             sent = true
             effects.reading(value: 11)
@@ -25,7 +25,7 @@ struct MeterAndLog {
         fileprivate(set) var previous: Int = 0
         fileprivate(set) var last: Int = 0
 
-        @Action("record") mutating func record(@In(1...12) value: Int) {
+        @Action mutating func record(@In(1...12) value: Int) {
             previous = last
             last = value
         }

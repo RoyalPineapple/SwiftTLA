@@ -20,11 +20,11 @@ struct RangeMapping {
 
     var numbers: ClosedRange<Int> { start...end }
 
-    @Invariant("MappedImage") var mappedImage: Bool {
+    @TLAName("MappedImage") @Invariant var mappedImage: Bool {
         refreshed || Set(numbers.map { member in member % 2 }) == image
     }
 
-    @Action("Refresh") mutating func refresh() throws {
+    @TLAName("Refresh") @Action mutating func refresh() throws {
         try require(!refreshed)
         image = Set(image.map { member in member + 1 })
         refreshed = true
@@ -45,7 +45,7 @@ struct CollectionImages {
         })
     }
 
-    @Action("Extend") mutating func extend() {
+    @TLAName("Extend") @Action mutating func extend() {
         items = [1] + items + [2]
         sums = Set(sums.flatMap { value in [value, value + 1] })
     }

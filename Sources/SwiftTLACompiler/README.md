@@ -69,12 +69,6 @@ Two successful branches that yield the same complete snapshot retain two occurre
 
 [Choice and failure tests](../../Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift)
 
-## Transition freshness
-
-A prepared transition can have a valid source and destination even after its originating machine has advanced. Returning to an equal snapshot does not restore the validity of the earlier preparation. Check live identity, entry and location at publication. Exercise repeated helper calls with different continuations when changing the control representation.
-
-[Process transition tests](../../Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift)
-
 ## Atomic publication
 
 Prepare synchronized participants and validate delivery before publishing either update. If the second participant refuses, both snapshots must remain unchanged and no callback may fire. A receiver that reads the system during the first callback must see both updates. Single-use delivery prevents reuse but cannot establish receiver isolation or successful delivery.

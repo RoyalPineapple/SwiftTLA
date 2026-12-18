@@ -34,7 +34,7 @@ struct EvidenceShapesModel {
     private(set) var events: Set<Event> = []
     private(set) var last: Event = .first(Tick(kind: "tick", at: 0))
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(step < 3)
         step += 1
         flag = !flag
@@ -49,7 +49,7 @@ struct EvidenceShapesModel {
         last = tick
     }
 
-    @Action("paint") mutating func paint() throws {
+    @Action mutating func paint() throws {
         try require(step < 3 && color == .red)
         color = .green
         let mark = Event.second(Mark(kind: "mark", color: .green, seen: flag))
@@ -57,10 +57,10 @@ struct EvidenceShapesModel {
         last = mark
     }
 
-    @Invariant("ShortHistory") var shortHistory: Bool { history.count < 2 }
-    @Invariant("Unpainted") var unpainted: Bool { color == .red }
-    @StateView("stepAndGroups") var stepAndGroups: Pair<Int, Set<Set<Int>>> { Pair(first: step, second: groups) }
-    @StateView("parityAndEvents") var parityAndEvents: Pair<Int, Set<Event>> { Pair(first: step % 2, second: events) }
+    @TLAName("ShortHistory") @Invariant var shortHistory: Bool { history.count < 2 }
+    @TLAName("Unpainted") @Invariant var unpainted: Bool { color == .red }
+    @StateView var stepAndGroups: Pair<Int, Set<Set<Int>>> { Pair(first: step, second: groups) }
+    @StateView var parityAndEvents: Pair<Int, Set<Event>> { Pair(first: step % 2, second: events) }
 }
 
 enum EvidenceShapesChecks {

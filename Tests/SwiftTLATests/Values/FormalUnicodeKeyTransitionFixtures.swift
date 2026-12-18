@@ -12,13 +12,13 @@ struct FormalUnicodeKeyTransition {
         values = Dictionary(uniqueKeysWithValues: Set(["é", "e\u{301}"]).map { key in (key, key == "é" ? 10 : 20) })
     }
 
-    @Action("update") mutating func update() throws {
+    @Action mutating func update() throws {
         try require(!updated)
         values["e\u{301}"] = 21
         updated = true
     }
 
-    @Invariant("ReadsOneKey") var readsOneKey: Bool {
+    @TLAName("ReadsOneKey") @Invariant var readsOneKey: Bool {
         values["é"]! == (updated ? 21 : 10)
     }
 }

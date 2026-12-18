@@ -71,7 +71,7 @@ struct EffectDelivery {
     @Assumption var positiveMaximumRequests: Bool { maximumRequests > 0 }
     @Assumption var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
 
-    @Action("begin") mutating func begin() throws {
+    @Action mutating func begin() throws {
         try require(phase == .idle || (outerIssued.count < maximumNesting
             && (phase == .stepping || (phase == .delivering && delivered > 0))))
         if phase != .idle {
@@ -83,12 +83,12 @@ struct EffectDelivery {
         delivered = 0
     }
 
-    @Action("issue") mutating func issue() throws {
+    @Action mutating func issue() throws {
         try require(phase == .stepping && issued < maximumRequests)
         issued += 1
     }
 
-    @Action("rejectStep") mutating func rejectStep() throws {
+    @Action mutating func rejectStep() throws {
         try require(phase == .stepping)
         outcome = .rejected
         lastIssued = issued
@@ -110,17 +110,17 @@ struct EffectDelivery {
         }
     }
 
-    @Action("commit") mutating func commit() throws {
+    @Action mutating func commit() throws {
         try require(phase == .stepping)
         phase = .delivering
     }
 
-    @Action("deliver") mutating func deliver() throws {
+    @Action mutating func deliver() throws {
         try require(phase == .delivering && delivered < issued)
         delivered += 1
     }
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(phase == .delivering && delivered == issued)
         outcome = .delivered
         lastIssued = issued
@@ -143,46 +143,46 @@ struct EffectDelivery {
     }
 
     // A closed session refuses a send in any phase: a receiver can close it inside a delivery.
-    @Action("refuse") mutating func refuse() {
+    @Action mutating func refuse() {
         outcome = .cancelled
         lastIssued = 0
         lastDelivered = 0
     }
 
-    @Action("release") mutating func release() throws {
+    @Action mutating func release() throws {
         try require(phase == .idle)
         phase = .released
     }
 
-    @Invariant("bounded") var bounded: Bool {
+    @Invariant var bounded: Bool {
         issued <= maximumRequests && outerIssued.count <= maximumNesting && outerIssued.count == outerDelivered.count
     }
 
-    @Invariant("deliveredInIssueOrder") var deliveredInIssueOrder: Bool {
+    @Invariant var deliveredInIssueOrder: Bool {
         delivered <= issued
     }
 
-    @Invariant("nothingIsDeliveredBeforeTheCommit") var nothingIsDeliveredBeforeTheCommit: Bool {
+    @Invariant var nothingIsDeliveredBeforeTheCommit: Bool {
         phase != .stepping || delivered == 0
     }
 
-    @Invariant("noSendInFlightOwesNothing") var noSendInFlightOwesNothing: Bool {
+    @Invariant var noSendInFlightOwesNothing: Bool {
         (phase != .idle && phase != .released) || (issued == 0 && delivered == 0 && outerIssued.isEmpty)
     }
 
-    @Invariant("rejectedStepDeliveredNothing") var rejectedStepDeliveredNothing: Bool {
+    @Invariant var rejectedStepDeliveredNothing: Bool {
         outcome != .rejected || lastDelivered == 0
     }
 
-    @Invariant("returnedSendDeliveredEveryRequest") var returnedSendDeliveredEveryRequest: Bool {
+    @Invariant var returnedSendDeliveredEveryRequest: Bool {
         outcome != .delivered || lastDelivered == lastIssued
     }
 
-    @Invariant("refusedSendIssuedNothing") var refusedSendIssuedNothing: Bool {
+    @Invariant var refusedSendIssuedNothing: Bool {
         outcome != .cancelled || (lastIssued == 0 && lastDelivered == 0)
     }
 
-    @Invariant("nothingEndedMeansNothingRecorded") var nothingEndedMeansNothingRecorded: Bool {
+    @Invariant var nothingEndedMeansNothingRecorded: Bool {
         outcome != .none || (lastIssued == 0 && lastDelivered == 0)
     }
 }

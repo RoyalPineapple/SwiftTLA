@@ -29,7 +29,7 @@ struct DeviceContract {
         phase[device] = phase[device]! + 1
     }
 
-    @Invariant("NonnegativePhase") var nonnegativePhase: Bool {
+    @TLAName("NonnegativePhase") @Invariant var nonnegativePhase: Bool {
         devices.allSatisfy { device in phase[device]! >= 0 }
     }
 }

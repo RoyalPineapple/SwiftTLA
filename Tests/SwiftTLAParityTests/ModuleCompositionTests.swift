@@ -12,7 +12,7 @@ import Testing
       struct Counter {
         var x = 0
 
-        @Action("\(action)") mutating func \(action)() throws {
+        @Action mutating func \(action)() throws {
           try require(x < \(bound))
           x += 1
         }
@@ -42,7 +42,7 @@ import Testing
 
   @Test func generatedCfgReferencesNamedDefinitions() throws {
     let cfg = try renderedCounter(named: "Config", bound: 2, fair: true, declarations: """
-      @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
+      @TLAName("TypeOK") @Invariant var typeOK: Bool { x >= 0 }
       @Constraint var admitted: Bool { x <= 2 }
       """).tlaBundle.cfg
     #expect(cfg.contains("CONSTRAINT StateConstraint"))
@@ -61,7 +61,7 @@ import Testing
   }
 
   @Test func invariantOutput() throws {
-    let bundle = try renderedCounter(action: "inc", declarations: #"@Invariant("Safety") var safety: Bool { x >= 0 }"#).tlaBundle
+    let bundle = try renderedCounter(action: "inc", declarations: #"@TLAName("Safety") @Invariant var safety: Bool { x >= 0 }"#).tlaBundle
     #expect(bundle.tla.split(separator: "\n").contains(
       #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))

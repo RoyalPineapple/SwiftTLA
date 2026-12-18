@@ -10,17 +10,17 @@ struct StructHandshake {
     private(set) var p = 0
     private(set) var c = 0
 
-    @Action("ProducerStep") mutating func produce() throws {
+    @TLAName("ProducerStep") @Action mutating func produce() throws {
         try require(p == c)
         p = 1 - p
     }
 
-    @Action("ConsumerStep") mutating func consume() throws {
+    @TLAName("ConsumerStep") @Action mutating func consume() throws {
         try require(p != c)
         c = 1 - c
     }
 
-    @Invariant("Inv") var inv: Bool {
+    @TLAName("Inv") @Invariant var inv: Bool {
         (0...1).contains(p) && (0...1).contains(c)
     }
 }
@@ -41,7 +41,7 @@ struct StructTokens {
 
     private(set) var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
-    @Action("Give") mutating func give(from giver: Holder) throws {
+    @TLAName("Give") @Action mutating func give(from giver: Holder) throws {
         try require(tokens[giver]! > 0)
         let taker = try oneOf(Set(Holder.allCases))
         try require(taker != giver)
@@ -50,17 +50,17 @@ struct StructTokens {
         tokens[taker] = tokens[taker]! + 1
     }
 
-    @Action("Mint") mutating func mint(to holder: Holder, @In(amounts) amount: Int) throws {
+    @TLAName("Mint") @Action mutating func mint(to holder: Holder, @In(amounts) amount: Int) throws {
         try require(tokens[holder]! + amount <= limit)
         tokens[holder] = tokens[holder]! + amount
     }
 
-    @Action("Burn") mutating func burn(from holder: Holder) throws {
+    @TLAName("Burn") @Action mutating func burn(from holder: Holder) throws {
         try require(tokens[holder]! > 0)
         tokens[holder] = tokens[holder]! - 1
     }
 
-    @Invariant("Bounded") var bounded: Bool {
+    @TLAName("Bounded") @Invariant var bounded: Bool {
         tokens.keys.allSatisfy { tokens[$0]! >= 0 && tokens[$0]! <= limit }
     }
 }
@@ -76,17 +76,17 @@ struct StructBallots {
 
     private(set) var ballot = 0
 
-    @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
+    @TLAName("Raise") @Action mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
         try require(next > ballot)
         ballot = next
     }
 
-    @Action("Restart") mutating func restart() throws {
+    @TLAName("Restart") @Action mutating func restart() throws {
         try require(ballot == maxBallot)
         ballot = 0
     }
 
-    @Invariant("Bounded") var bounded: Bool {
+    @TLAName("Bounded") @Invariant var bounded: Bool {
         laterBallots.contains(ballot) || ballot == 0
     }
 }
@@ -107,14 +107,14 @@ struct StructCountdown {
         count = anyOf(0...start)
     }
 
-    @Fair @Action("Tick") mutating func tick() throws {
+    @Fair @TLAName("Tick") @Action mutating func tick() throws {
         try require(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 
-    @Temporal("Down") var down: TemporalProperty {
+    @TLAName("Down") @Temporal var down: TemporalProperty {
         .alwaysStep(on: count) { old, new in new < old }
     }
 }
@@ -129,12 +129,12 @@ struct StructUnfairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() throws {
+    @TLAName("Tick") @Action mutating func tick() throws {
         try require(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
 /// The countdown with weak fairness on the whole model (TLA+ `WF_vars(Next)`): `Done` holds again.
@@ -149,12 +149,12 @@ struct StructNextFairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() throws {
+    @TLAName("Tick") @Action mutating func tick() throws {
         try require(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
 @SwiftTLAMacros.Fair @TLAModel
@@ -167,24 +167,24 @@ struct QualifiedNextFairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() throws {
+    @TLAName("Tick") @Action mutating func tick() throws {
         try require(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
 @TLAModel
 struct HashCollisionCounter {
     private(set) var value = 0
 
-    @Action("Advance") mutating func advance() throws {
+    @TLAName("Advance") @Action mutating func advance() throws {
         try require(value < 2)
         value += 1
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
 }
 
 /// `first(where:)!` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
@@ -195,7 +195,7 @@ struct StructCanonicalChoice {
     let members: Set<Int>
     private(set) var chosen = 0
 
-    @Action("Choose") mutating func choose() throws {
+    @TLAName("Choose") @Action mutating func choose() throws {
         try require(chosen == 0)
         chosen = members.first(where: { $0 > 2 })!
     }
@@ -208,7 +208,7 @@ struct StructCanonicalPick {
     let members: Set<Int>
     private(set) var picked = 0
 
-    @Action("Pick") mutating func pick() throws {
+    @TLAName("Pick") @Action mutating func pick() throws {
         try require(picked == 0)
         let member = try oneOf(members)
         picked = member

@@ -218,7 +218,7 @@ struct DerivedKeySymmetryTests {
                     handled.insert(key)
                 }
 
-                @Invariant("handledIsConfigured") var handledIsConfigured: Bool { handled.isSubset(of: keys) }
+                @Invariant var handledIsConfigured: Bool { handled.isSubset(of: keys) }
             }
             """
         do {

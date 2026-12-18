@@ -104,7 +104,7 @@ package struct BoundedBTree {
         })
     }
 
-    @Fair(on: \Self.op) @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) throws {
+    @Fair(on: \Self.op) @TLAName("GetReq") @Action mutating func get(@In(\Self.keys) k: Int) throws {
         try require(state == .ready)
         op = Reply.first("get")
         args = Argument.first([Entry.first(k)])
@@ -112,7 +112,7 @@ package struct BoundedBTree {
         state = .get
     }
 
-    @Action("InsertReq") mutating func insert(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
+    @TLAName("InsertReq") @Action mutating func insert(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
         try require(state == .ready)
         op = Reply.first("insert")
         args = Argument.first([Entry.first(k), Entry.second(v)])
@@ -120,7 +120,7 @@ package struct BoundedBTree {
         state = .find
     }
 
-    @Action("UpdateReq") mutating func update(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
+    @TLAName("UpdateReq") @Action mutating func update(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
         try require(state == .ready)
         op = Reply.first("update")
         args = Argument.first([Entry.first(k), Entry.second(v)])
@@ -129,7 +129,7 @@ package struct BoundedBTree {
         state = .update
     }
 
-    @Action("GetValue") mutating func read() throws {
+    @TLAName("GetValue") @Action mutating func read() throws {
         try require(state == .get)
         let k = args.firstValue![0].firstValue!
         let leaf = Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf)
@@ -137,7 +137,7 @@ package struct BoundedBTree {
         state = .ready
     }
 
-    @Action("UpdateLeaf") mutating func replace() throws {
+    @TLAName("UpdateLeaf") @Action mutating func replace() throws {
         try require(state == .update)
         let k = args.firstValue![0].firstValue!
         let n = focus.firstValue!
@@ -151,7 +151,7 @@ package struct BoundedBTree {
         state = .ready
     }
 
-    @Action("FindLeafToAdd") mutating func find() throws {
+    @TLAName("FindLeafToAdd") @Action mutating func find() throws {
         try require(state == .find)
         let n = Self.FindLeafNode(args.firstValue![0].firstValue!, root, isLeaf, keysOf, childOf, lastOf)
         focus = Node.first(n)
@@ -159,7 +159,7 @@ package struct BoundedBTree {
         state = keysOf[n]!.count == capacity ? Atom.which : Atom.add
     }
 
-    @Action("WhichToSplit") mutating func split() throws {
+    @TLAName("WhichToSplit") @Action mutating func split() throws {
         try require(state == .which)
         let n = toSplit[0]
         if n == root {
@@ -174,7 +174,7 @@ package struct BoundedBTree {
         }
     }
 
-    @Action("AddToLeaf") mutating func add() throws {
+    @TLAName("AddToLeaf") @Action mutating func add() throws {
         try require(state == .add)
         let k = args.firstValue![0].firstValue!
         let n = focus.firstValue!
@@ -188,7 +188,7 @@ package struct BoundedBTree {
         state = .ready
     }
 
-    @Action("SplitLeaf") mutating func leaf() throws {
+    @TLAName("SplitLeaf") @Action mutating func leaf() throws {
         try require(state == .splitLeaf)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
@@ -214,7 +214,7 @@ package struct BoundedBTree {
         state = .add
     }
 
-    @Action("SplitRootLeaf") mutating func rootLeaf() throws {
+    @TLAName("SplitRootLeaf") @Action mutating func rootLeaf() throws {
         try require(state == .rootLeaf)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
@@ -234,7 +234,7 @@ package struct BoundedBTree {
         state = .add
     }
 
-    @Action("SplitRootInner") mutating func rootInner() throws {
+    @TLAName("SplitRootInner") @Action mutating func rootInner() throws {
         try require(state == .rootInner)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
@@ -275,7 +275,7 @@ package struct BoundedBTree {
         Atom.splitLeaf, Atom.splitInner, Atom.rootLeaf, Atom.rootInner, Atom.update,
     ])
 
-    @Invariant("TypeOk") var typeOK: Bool {
+    @TLAName("TypeOk") @Invariant var typeOK: Bool {
         nodes.contains(root) && validNodes.contains(focus) && Set(isLeaf.keys) == nodes && Set(keysOf.keys) == nodes
             && Set(childOf.keys) == indices && Set(lastOf.keys) == nodes && Set(valOf.keys) == indices
             && nodes.allSatisfy { n in keysOf[n]!.isSubset(of: Set(keys)) && validNodes.contains(lastOf[n]!) }
@@ -285,17 +285,17 @@ package struct BoundedBTree {
             && Self.phases.contains(state)
     }
 
-    @Invariant("InnersMustHaveLast") var innerNodesHaveLast: Bool { inners.allSatisfy { n in lastOf[n]! != Self.noNode } }
-    @Invariant("LeavesCantHaveLast") var leavesHaveNoLast: Bool { leaves.allSatisfy { n in lastOf[n]! == Self.noNode } }
-    @Invariant("KeyOrderPreserved") var keyOrder: Bool {
+    @TLAName("InnersMustHaveLast") @Invariant var innerNodesHaveLast: Bool { inners.allSatisfy { n in lastOf[n]! != Self.noNode } }
+    @TLAName("LeavesCantHaveLast") @Invariant var leavesHaveNoLast: Bool { leaves.allSatisfy { n in lastOf[n]! == Self.noNode } }
+    @TLAName("KeyOrderPreserved") @Invariant var keyOrder: Bool {
         inners.allSatisfy { n in keysOf[n]!.allSatisfy { k in
             keysOf[childOf[Pair(first: n, second: k)]!.firstValue!]!.allSatisfy { j in j < k }
         } }
     }
-    @Invariant("KeysInLeavesAreUnique") var distinctLeafKeys: Bool {
+    @TLAName("KeysInLeavesAreUnique") @Invariant var distinctLeafKeys: Bool {
         leaves.allSatisfy { a in leaves.allSatisfy { b in a == b || keysOf[a]!.intersection(keysOf[b]!).isEmpty } }
     }
-    @Invariant("FreeNodesRemain") var freeNodesRemain: Bool { !free.isEmpty }
+    @TLAName("FreeNodesRemain") @Invariant var freeNodesRemain: Bool { !free.isEmpty }
 }
 
 package enum BoundedBTreeChecks {

@@ -84,7 +84,7 @@ package struct VoucherIssueModel {
     var allVouchersAreUnissued: Bool { Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom])).contains(voucherStatus) }
     var allLifecyclesAreInitial: Bool { Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial])).contains(lifecyclePhase) }
 
-    @Action("VTPRcvPrepared") mutating func providerRecordsPreparedPair(
+    @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) holder: Participant,
         @In(\Self.participants) issuer: Participant) throws {
         try require(allVouchersAreUnissued)
@@ -96,7 +96,7 @@ package struct VoucherIssueModel {
         preparedParticipants.insert(issuer)
     }
 
-    @Action("VTPIssue") mutating func providerIssue(@In(\Self.vouchers) voucher: Voucher) throws {
+    @TLAName("VTPIssue") @Action mutating func providerIssue(@In(\Self.vouchers) voucher: Voucher) throws {
         try require(voucherStatus[voucher]! == VoucherStatus.phantom)
         try require(lifecyclePhase[voucher]! == LifecyclePhase.initial)
         try require(transactionProviderState == ProviderPhase.initial)
@@ -107,7 +107,7 @@ package struct VoucherIssueModel {
         messages.insert(issueMessage)
     }
 
-    @Action("VTPAbort") mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
+    @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
         try require(voucherStatus[voucher]! == VoucherStatus.phantom)
         try require(lifecyclePhase[voucher]! == LifecyclePhase.initial)
         try require(transactionProviderState == ProviderPhase.initial)
@@ -115,7 +115,7 @@ package struct VoucherIssueModel {
         messages.insert(abortMessage)
     }
 
-    @Action("HPrepare") mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
+    @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(holderState[holder]! == ParticipantPhase.waiting)
@@ -123,14 +123,14 @@ package struct VoucherIssueModel {
         messages.insert(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder)))
     }
 
-    @Action("HChooseToAbort") mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
+    @TLAName("HChooseToAbort") @Action mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(holderState[holder]! == ParticipantPhase.waiting)
         holderState[holder] = ParticipantPhase.aborted
     }
 
-    @Action("HRcvIssueMsg") mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) throws {
+    @TLAName("HRcvIssueMsg") @Action mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) throws {
         try require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus))
         try require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase))
         try require(holderState[holder]! == ParticipantPhase.waiting)
@@ -138,7 +138,7 @@ package struct VoucherIssueModel {
         holderState[holder] = ParticipantPhase.holding
     }
 
-    @Action("HRcvAbortMsg") mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
+    @TLAName("HRcvAbortMsg") @Action mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(holderState[holder]! == ParticipantPhase.waiting)
@@ -146,7 +146,7 @@ package struct VoucherIssueModel {
         holderState[holder] = ParticipantPhase.aborted
     }
 
-    @Action("IPrepare") mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) throws {
+    @TLAName("IPrepare") @Action mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(issuerState[issuer]! == ParticipantPhase.waiting)
@@ -154,14 +154,14 @@ package struct VoucherIssueModel {
         messages.insert(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer))))
     }
 
-    @Action("IChooseToAbort") mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) throws {
+    @TLAName("IChooseToAbort") @Action mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(issuerState[issuer]! == ParticipantPhase.waiting)
         issuerState[issuer] = ParticipantPhase.aborted
     }
 
-    @Action("IRcvIssueMsg") mutating func issuerReceivesIssue(@In(\Self.issuers) issuer: Participant) throws {
+    @TLAName("IRcvIssueMsg") @Action mutating func issuerReceivesIssue(@In(\Self.issuers) issuer: Participant) throws {
         try require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus))
         try require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase))
         try require(issuerState[issuer]! == ParticipantPhase.waiting)
@@ -169,7 +169,7 @@ package struct VoucherIssueModel {
         issuerState[issuer] = ParticipantPhase.issued
     }
 
-    @Action("IRcvAbortMsg") mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) throws {
+    @TLAName("IRcvAbortMsg") @Action mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) throws {
         try require(allVouchersAreUnissued)
         try require(allLifecyclesAreInitial)
         try require(issuerState[issuer]! == ParticipantPhase.waiting)
@@ -177,7 +177,7 @@ package struct VoucherIssueModel {
         issuerState[issuer] = ParticipantPhase.aborted
     }
 
-    @Invariant("VTPTypeOK") var typeOK: Bool {
+    @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus)
             && Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase)
             && Dictionary.all(from: holders, to: Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted])).contains(holderState)
@@ -191,7 +191,7 @@ package struct VoucherIssueModel {
             }
     }
 
-    @Invariant("VTPConsistent") var consistent: Bool {
+    @TLAName("VTPConsistent") @Invariant var consistent: Bool {
         holders.allSatisfy { h in
             issuers.allSatisfy { i in
                 !(holderState[h]! == ParticipantPhase.holding && issuerState[i]! == ParticipantPhase.aborted)
@@ -199,7 +199,7 @@ package struct VoucherIssueModel {
             }
         }
     }
-    @Refinement("VSpec")
+    @TLAName("VSpec") @Refinement
     var lifeCycle: (configuration: VoucherLifeCycleModel.Configuration, state: VoucherLifeCycleModel.State) {
         (configuration: .init(vouchers: SwiftTLA.formalProjection(vouchers)),
          state: .init(voucherStatus: SwiftTLA.formalProjection(voucherStatus), lifecyclePhase: SwiftTLA.formalProjection(lifecyclePhase)))

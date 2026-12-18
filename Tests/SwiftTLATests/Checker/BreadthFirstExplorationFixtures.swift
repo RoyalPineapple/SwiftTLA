@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct ConvergingFrontiers {
     private(set) var node: Int = anyOf(Set([1, 3]))
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(node <= 128)
         if node == 3 || node == 128 {
             node = 256

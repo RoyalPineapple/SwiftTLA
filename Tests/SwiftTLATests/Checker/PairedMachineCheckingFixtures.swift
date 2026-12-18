@@ -35,19 +35,19 @@ struct LendingDesk {
 
         fileprivate(set) var phase: Phase = .closed
 
-        @Action("open") mutating func open() throws {
+        @Action mutating func open() throws {
             try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() throws {
+        @Action mutating func close() throws {
             try require(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
         }
 
-        @Action("requested") mutating func requested() {
+        @Action mutating func requested() {
             if phase == .open {
                 effects.lend()
             } else {
@@ -55,7 +55,7 @@ struct LendingDesk {
             }
         }
 
-        @Reachable("canOpen") var canOpen: Bool { phase == .open }
+        @Reachable var canOpen: Bool { phase == .open }
     }
 
     @TLAModel(effects: BorrowerEffects.self)
@@ -68,24 +68,24 @@ struct LendingDesk {
 
         fileprivate(set) var phase: Phase = .idle
 
-        @Action("request") mutating func request() throws {
+        @Action mutating func request() throws {
             try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() throws {
+        @Action mutating func received() throws {
             try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() throws {
+        @Action mutating func giveBack() throws {
             try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
 
-        @Reachable("canHold") var canHold: Bool { phase == .holding }
+        @Reachable var canHold: Bool { phase == .holding }
     }
 
     @PairBuilder
@@ -119,18 +119,18 @@ struct LendingDeskWithoutRecall {
 
         fileprivate(set) var phase: Phase = .closed
 
-        @Action("open") mutating func open() throws {
+        @Action mutating func open() throws {
             try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() throws {
+        @Action mutating func close() throws {
             try require(phase == .open)
             phase = .closed
             effects.notice()
         }
 
-        @Action("requested") mutating func requested() {
+        @Action mutating func requested() {
             if phase == .open {
                 effects.lend()
             } else {
@@ -138,9 +138,9 @@ struct LendingDeskWithoutRecall {
             }
         }
 
-        @Invariant("HasKnownPhase") var knownPhase: Bool { phase == .closed || phase == .open }
+        @TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .closed || phase == .open }
 
-        @Reachable("canOpen") var canOpen: Bool { phase == .open }
+        @Reachable var canOpen: Bool { phase == .open }
     }
 
     @TLAModel(effects: BorrowerEffects.self)
@@ -153,26 +153,26 @@ struct LendingDeskWithoutRecall {
 
         fileprivate(set) var phase: Phase = .idle
 
-        @Action("request") mutating func request() throws {
+        @Action mutating func request() throws {
             try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() throws {
+        @Action mutating func received() throws {
             try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() throws {
+        @Action mutating func giveBack() throws {
             try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
 
-        @Invariant("HasKnownPhase") var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }
+        @TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }
 
-        @Reachable("canHold") var canHold: Bool { phase == .holding }
+        @Reachable var canHold: Bool { phase == .holding }
     }
 
     @PairBuilder
@@ -201,19 +201,19 @@ struct LendingDeskReportingUnaccepted {
 
         fileprivate(set) var phase: Phase = .closed
 
-        @Action("open") mutating func open() throws {
+        @Action mutating func open() throws {
             try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() throws {
+        @Action mutating func close() throws {
             try require(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
         }
 
-        @Action("requested") mutating func requested() {
+        @Action mutating func requested() {
             if phase == .open {
                 effects.lend()
             } else {
@@ -221,7 +221,7 @@ struct LendingDeskReportingUnaccepted {
             }
         }
 
-        @Reachable("canOpen") var canOpen: Bool { phase == .open }
+        @Reachable var canOpen: Bool { phase == .open }
     }
 
     @TLAModel(effects: BorrowerEffects.self)
@@ -234,24 +234,24 @@ struct LendingDeskReportingUnaccepted {
 
         fileprivate(set) var phase: Phase = .idle
 
-        @Action("request") mutating func request() throws {
+        @Action mutating func request() throws {
             try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() throws {
+        @Action mutating func received() throws {
             try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() throws {
+        @Action mutating func giveBack() throws {
             try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
 
-        @Reachable("canHold") var canHold: Bool { phase == .holding }
+        @Reachable var canHold: Bool { phase == .holding }
     }
 
     @PairBuilder
@@ -275,7 +275,7 @@ struct MeterAndLog {
     struct Meter {
         fileprivate(set) var ticks: Int = 0
 
-        @Action("tick") mutating func tick() throws {
+        @Action mutating func tick() throws {
             try require(ticks < 2)
             ticks += 1
             effects.reading(value: ticks * 10 + 1)
@@ -288,7 +288,7 @@ struct MeterAndLog {
         fileprivate(set) var previous: Int = 0
         fileprivate(set) var last: Int = 0
 
-        @Action("record") mutating func record(@In(1...22) value: Int) {
+        @Action mutating func record(@In(1...22) value: Int) {
             previous = last
             last = value
         }
@@ -307,7 +307,7 @@ struct MisleadingMeterAndLog {
     struct Meter {
         fileprivate(set) var ticked: Bool = false
 
-        @Action("tick") mutating func tick() throws {
+        @Action mutating func tick() throws {
             try require(!ticked)
             ticked = true
             effects.reading(value: 11)
@@ -320,12 +320,12 @@ struct MisleadingMeterAndLog {
         fileprivate(set) var previous: Int = 0
         fileprivate(set) var last: Int = 0
 
-        @Action("StoreReading") mutating func record(@In(11...12) value: Int) {
+        @TLAName("StoreReading") @Action mutating func record(@In(11...12) value: Int) {
             previous = last
             last = value
         }
 
-        @Action("DiscardReading") mutating func discard(@In(11...12) value: Int) {
+        @TLAName("DiscardReading") @Action mutating func discard(@In(11...12) value: Int) {
             previous = last
             last = 0 - value
         }
@@ -360,14 +360,14 @@ struct QueuePriorityPair {
     struct Sender {
         fileprivate(set) var started: Bool = false
 
-        @Action("begin") mutating func begin() throws {
+        @Action mutating func begin() throws {
             try require(!started)
             started = true
             effects.reading(value: 1)
             effects.reading(value: 2)
         }
 
-        @Action("accepted") mutating func accepted() {
+        @Action mutating func accepted() {
             effects.observedAcknowledgment()
         }
     }
@@ -377,12 +377,12 @@ struct QueuePriorityPair {
         fileprivate(set) var latest: Int = 0
         fileprivate(set) var acceptsSecond: Bool = true
 
-        @Action("refuseSecond") mutating func refuseSecond() throws {
+        @Action mutating func refuseSecond() throws {
             try require(acceptsSecond)
             acceptsSecond = false
         }
 
-        @Action("record") mutating func record(@In(1...2) value: Int) throws {
+        @Action mutating func record(@In(1...2) value: Int) throws {
             try require(value == 1 || acceptsSecond)
             latest = value
             effects.observedReading(value: value)
@@ -412,13 +412,13 @@ struct EndlessRally {
     struct Server {
         fileprivate(set) var serves: Int = 0
 
-        @Action("serve") mutating func serve() throws {
+        @Action mutating func serve() throws {
             try require(serves < 1)
             serves += 1
             effects.ball()
         }
 
-        @Action("hit") mutating func hit() {
+        @Action mutating func hit() {
             effects.ball()
         }
     }
@@ -427,7 +427,7 @@ struct EndlessRally {
     struct Returner {
         fileprivate(set) var ready: Bool = true
 
-        @Action("hit") mutating func hit() throws {
+        @Action mutating func hit() throws {
             try require(ready)
             effects.ball()
         }

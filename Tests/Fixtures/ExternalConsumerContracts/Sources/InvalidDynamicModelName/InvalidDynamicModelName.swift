@@ -7,5 +7,5 @@ let dynamicName: StaticString = "DynamicModelName"
 struct InvalidDynamicModelName {
     private(set) var count = 0
 
-    @Action("step") mutating func step() { count += 1 }
+    @Action mutating func step() { count += 1 }
 }

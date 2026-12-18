@@ -24,7 +24,7 @@ struct FinishedPositionModel {
         closedAtClose = position == .close
     }
 
-    @Invariant("ClosedWhenFinished") var closedWhenFinished: Bool {
+    @TLAName("ClosedWhenFinished") @Invariant var closedWhenFinished: Bool {
         position != .finished || (closedAtClose && count == 2)
     }
 }
@@ -38,12 +38,12 @@ struct EnabledTicketModel {
 
     var tickets: Set<Int> { Set([1, 2]) }
 
-    @Action("Take") mutating func take(@In(\Self.tickets) ticket: Int) throws {
+    @TLAName("Take") @Action mutating func take(@In(\Self.tickets) ticket: Int) throws {
         try require(!taken.contains(ticket))
         taken.insert(ticket)
     }
 
-    @Action("Watch") mutating func watch() throws {
+    @TLAName("Watch") @Action mutating func watch() throws {
         try require(watched < 2 && isEnabled(.action(.take(ticket: 1))) && !isEnabled(.action(.take(ticket: 3))))
         watched += 1
     }

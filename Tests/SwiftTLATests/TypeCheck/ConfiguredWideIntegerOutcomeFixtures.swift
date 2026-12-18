@@ -9,7 +9,7 @@ struct ConfiguredWideIntegerSuccessModel {
     private(set) var committed: Bool = false
 
     // Each field is written twice; the second write reads the first, as in the order the statements are written.
-    @Action("add") mutating func add() {
+    @Action mutating func add() {
         small = 2_147_483_647
         small += 1
         maximum = 9_223_372_036_854_775_807
@@ -17,7 +17,7 @@ struct ConfiguredWideIntegerSuccessModel {
         committed = true
     }
 
-    @Invariant("CommittedValues") var committedValues: Bool {
+    @TLAName("CommittedValues") @Invariant var committedValues: Bool {
         !committed || (small == 2_147_483_648 && maximum == 9_223_372_036_854_775_807)
     }
 
@@ -37,7 +37,7 @@ struct ConfiguredWideIntegerRefinementSource {
     private(set) var flag: Bool = false
     private(set) var limit: Int = 9_223_372_036_854_775_807
 
-    @Action("choose") mutating func choose() {
+    @Action mutating func choose() {
         if count < limit {
             count = 7
             flag = true
@@ -47,7 +47,7 @@ struct ConfiguredWideIntegerRefinementSource {
         }
     }
 
-    @Refinement("Projected") var projected: ConfiguredWideIntegerSuccessModel.State {
+    @TLAName("Projected") @Refinement var projected: ConfiguredWideIntegerSuccessModel.State {
         .init(small: 0, maximum: limit, committed: flag)
     }
 }
@@ -60,12 +60,12 @@ struct ConfiguredWideIntegerParameterModel {
 
     private(set) var value: Int = 2_147_483_647
 
-    @Action("add") mutating func add() throws {
+    @Action mutating func add() throws {
         try require(value == 2_147_483_647)
         value += increment
     }
 
-    @Invariant("UnderCeiling") var underCeiling: Bool { value <= ceiling }
+    @TLAName("UnderCeiling") @Invariant var underCeiling: Bool { value <= ceiling }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("Boundary", configuration: try .init(increment: 2, ceiling: Int.max), checking: Set(Machine.Property.allCases))]
@@ -82,12 +82,12 @@ struct ConditionalArithmeticModel {
     private(set) var first: Int = 0
     private(set) var second: Int = 0
 
-    @Action("copy") mutating func copy() {
+    @Action mutating func copy() {
         first = armed ? limit + 2 : (limit < start + 1 ? limit : start + 1)
         second = armed ? limit + 2 : (limit < start + 1 ? limit : start + 1)
     }
 
-    @Action("arm") mutating func arm() {
+    @Action mutating func arm() {
         armed = true
     }
 }

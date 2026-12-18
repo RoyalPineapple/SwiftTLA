@@ -16,7 +16,7 @@ private let defaultStartModel = """
 
         static var initial: State { .init(count: DIVIDED) }
 
-        @Action("stay") mutating func stay() throws { try require(true) }
+        @Action mutating func stay() throws { try require(true) }
     }
     """
 

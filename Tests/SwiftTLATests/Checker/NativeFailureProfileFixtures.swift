@@ -8,7 +8,7 @@ struct IntegerPrefixFailureModel {
     private(set) var result = 0
     private(set) var maximum: Int = Int.max
 
-    @Action("pick") mutating func pick() {
+    @Action mutating func pick() {
         if route == 0 {
             selected = 0
             result = maximum + 1

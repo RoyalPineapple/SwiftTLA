@@ -3961,7 +3961,6 @@ package enum ModelParser {
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
         let swiftOperationAssumptions: [SwiftOperationAssumption]
         let fieldIdentitySourceActions: [FieldIdentitySourceAction]
-        let processTransitionSource: ProcessTransitionSource?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
@@ -4016,7 +4015,6 @@ package enum ModelParser {
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: [], fieldIdentitySourceActions: [],
-            processTransitionSource: nil,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }

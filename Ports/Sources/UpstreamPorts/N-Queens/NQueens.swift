@@ -56,7 +56,7 @@ package struct NQueensModel {
         }
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         pending.allSatisfy { placement in
             placement.count < boardSize && Array.all(of: columns).contains(placement)
         } && solutions.allSatisfy { placement in
@@ -64,12 +64,12 @@ package struct NQueensModel {
         }
     }
 
-    @Invariant("Invariant") var correctSolutions: Bool {
+    @TLAName("Invariant") @Invariant var correctSolutions: Bool {
         solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
     }
 
-    @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
+    @TLAName("NoSolutions") @Invariant var noSolutions: Bool { solutions.isEmpty }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum NQueensChecks {

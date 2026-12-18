@@ -11,7 +11,7 @@ macro SharedModel() = #externalMacro(module: "SharedPhasePlugin", type: "SharedP
 struct AdmissionGate {
     var phase: SharedPhase = SharedPhase.available
 
-    @Action("admit") mutating func admit() throws {
+    @Action mutating func admit() throws {
         try require(phase == SharedPhase.available)
         phase = SharedPhase.occupied
     }
@@ -21,7 +21,7 @@ struct AdmissionGate {
 struct ReleaseGate {
     var phase: SharedPhase = SharedPhase.occupied
 
-    @Action("release") mutating func release() throws {
+    @Action mutating func release() throws {
         try require(phase == SharedPhase.occupied)
         phase = SharedPhase.available
     }

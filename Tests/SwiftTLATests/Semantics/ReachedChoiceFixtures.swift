@@ -9,14 +9,14 @@ struct ReachedChoiceModel {
     private(set) var choices: [Bool] = []
     private(set) var count: Int = 0
 
-    @Action("prepare")
+    @Action
     mutating func prepare(@In(Set([false, true])) populated: Bool) throws {
         try require(allowsPreparation)
         ready = true
         if populated { choices = [false, true] }
     }
 
-    @Action("step")
+    @Action
     mutating func step() throws {
         try require(count == 0)
         if ready, try SwiftTLA.oneOf(choices) {
@@ -35,7 +35,7 @@ struct ChainedChoiceModel {
     private(set) var second: [Bool] = []
     private(set) var count: Int = 0
 
-    @Action("prepare")
+    @Action
     mutating func prepare(
         @In(Set([false, true])) prefer: Bool, @In(-1...1) input: Int,
         @In(0...2) firstSize: Int, @In(Set([false, true])) populateSecond: Bool
@@ -50,7 +50,7 @@ struct ChainedChoiceModel {
         if populateSecond { second = [false, true] }
     }
 
-    @Action("step")
+    @Action
     mutating func step() throws {
         try require(count == 0)
         if preferred {

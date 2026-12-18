@@ -131,9 +131,9 @@ struct AuthoredInvariantWitnessTests {
                         }
                 """),
             (.DeskHasKnownPhase, "DeskHasKnownPhase", #"Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }"#),
-            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .closed || phase == .open }"#),
+            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"@TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .closed || phase == .open }"#),
             (.borrower_HasKnownPhase, "borrower_HasKnownPhase",
-                #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }"#)
+                #"@TLAName("HasKnownPhase") @Invariant var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }"#)
         ]
         let locations = Machine.authoredInvariantLocations
         #expect(Set(locations.keys) == Set(cases.map(\.0)))

@@ -25,15 +25,15 @@ package struct DieHarderModel {
         Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug]! > 0 }
     }
 
-    @Action("FillJug") mutating func fillJug(@In(\Self.jugs) j: String) {
+    @TLAName("FillJug") @Action mutating func fillJug(@In(\Self.jugs) j: String) {
         contents[j] = capacities[j]!
     }
 
-    @Action("EmptyJug") mutating func emptyJug(@In(\Self.jugs) j: String) {
+    @TLAName("EmptyJug") @Action mutating func emptyJug(@In(\Self.jugs) j: String) {
         contents[j] = 0
     }
 
-    @Action("JugToJug") mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
+    @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
         try require(j != k)
         if contents[j]! < capacities[k]! - contents[k]! {
             let amountPoured = contents[j]!
@@ -46,11 +46,11 @@ package struct DieHarderModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(contents.keys) == jugs && jugs.allSatisfy { jug in contents[jug]! >= 0 }
     }
 
-    @Invariant("NotSolved") var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
+    @TLAName("NotSolved") @Invariant var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
 }
 
 package enum DieHarderChecks {

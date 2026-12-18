@@ -11,7 +11,7 @@ package struct LockedCounter {
     @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
     @TLAName("lock") private(set) package var lockOwner = 0
 
-    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) throws {
+    @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "start")
         try require(lockOwner == 0)
         lockOwner = thread
@@ -19,7 +19,7 @@ package struct LockedCounter {
         savedCounter[thread] = counter
     }
 
-    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) throws {
+    @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "inc")
         try require(lockOwner == thread)
         lockOwner = 0
@@ -28,11 +28,11 @@ package struct LockedCounter {
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.
-    @Refinement("Refinement") var atomic: AtomicCounter.State {
+    @TLAName("Refinement") @Refinement var atomic: AtomicCounter.State {
         .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 
-    @Refinement("RefinesBad") var split: SplitCounter.State {
+    @TLAName("RefinesBad") @Refinement var split: SplitCounter.State {
         .init(phase: phase, counter: counter, savedCounter: savedCounter)
     }
 }

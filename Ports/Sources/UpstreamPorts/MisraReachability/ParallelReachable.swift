@@ -49,7 +49,7 @@ package struct ParallelReachableModel {
 
     @Assumption var validPopulation: Bool { nodes.contains(start) && !workers.isEmpty }
 
-    @Action("a") mutating func claimFrontierNode(@In(\Self.workers) process: Worker) throws {
+    @TLAName("a") @Action mutating func claimFrontierNode(@In(\Self.workers) process: Worker) throws {
         try require(locations[process]! == .claim)
         if frontier.isEmpty {
             locations[process] = .done
@@ -61,7 +61,7 @@ package struct ParallelReachableModel {
         }
     }
 
-    @Action("b") mutating func markOrRemoveNode(@In(\Self.workers) process: Worker) throws {
+    @TLAName("b") @Action mutating func markOrRemoveNode(@In(\Self.workers) process: Worker) throws {
         try require(locations[process]! == .mark)
         let node = current[process]!
         if marked.contains(node) {
@@ -74,7 +74,7 @@ package struct ParallelReachableModel {
         }
     }
 
-    @Action("c") mutating func publishNextSuccessor(@In(\Self.workers) process: Worker) throws {
+    @TLAName("c") @Action mutating func publishNextSuccessor(@In(\Self.workers) process: Worker) throws {
         try require(locations[process]! == .publish)
         let outstanding = pending[process]!
         if outstanding.isEmpty {
@@ -86,7 +86,7 @@ package struct ParallelReachableModel {
         }
     }
 
-    @Action("Terminating") mutating func terminated() throws {
+    @TLAName("Terminating") @Action mutating func terminated() throws {
         try require(allFinished)
     }
 
@@ -94,7 +94,7 @@ package struct ParallelReachableModel {
         .weak(anyOf: [.claimFrontierNode(process: worker), .markOrRemoveNode(process: worker), .publishNextSuccessor(process: worker)])
     }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
             && Set(current.keys) == workers && Set(pending.keys) == workers
             && workers.allSatisfy { worker in
@@ -107,7 +107,7 @@ package struct ParallelReachableModel {
     var sequentialFrontier: Set<Node> { frontier.union(Set(workers.flatMap { pending[$0]! })) }
     var sequentialLocation: Location { allFinished ? .done : .claim }
 
-    @Refinement("Refines") var sequential: (configuration: ReachableModel.Configuration, state: ReachableModel.State) {
+    @TLAName("Refines") @Refinement var sequential: (configuration: ReachableModel.Configuration, state: ReachableModel.State) {
         (configuration: .init(nodes: SwiftTLA.formalProjection(nodes), start: SwiftTLA.formalProjection(start)),
          state: .init(marked: SwiftTLA.formalProjection(marked), frontier: SwiftTLA.formalProjection(sequentialFrontier),
                       location: SwiftTLA.formalProjection(sequentialLocation)))

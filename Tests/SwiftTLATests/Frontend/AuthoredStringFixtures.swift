@@ -11,7 +11,7 @@ struct AuthoredStringModel {
     private(set) var label: Text = "e\u{301}"
     private(set) var advanced: Bool = false
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(label == needle && label == "é" && !advanced)
         advanced = true
     }

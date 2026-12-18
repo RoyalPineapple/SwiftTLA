@@ -9,17 +9,17 @@ struct EnablednessCounter {
 
     var canMove: Bool { isEnabled(.next) }
 
-    @Action("Raise") mutating func raise(@In(1...2) to target: Int) throws {
+    @TLAName("Raise") @Action mutating func raise(@In(1...2) to target: Int) throws {
         try require(value == 0 && target > 1)
         value = target
     }
 
-    @Action("Finish") mutating func next() throws {
+    @TLAName("Finish") @Action mutating func next() throws {
         try require(value == 2)
         value = 3
     }
 
-    @Invariant("Available") var available: Bool {
+    @TLAName("Available") @Invariant var available: Bool {
         canMove == (value != 3)
             && isEnabled(.action(.next)) == (value == 2)
             && isEnabled(.action(.raise(to: 2))) == (value == 0)
@@ -27,7 +27,7 @@ struct EnablednessCounter {
             && !isEnabled(.action(.raise(to: 3)))
     }
 
-    @Temporal("Progress") var progress: TemporalProperty {
+    @TLAName("Progress") @Temporal var progress: TemporalProperty {
         .always(isEnabled(.next) || value == 3)
     }
 }
@@ -38,12 +38,12 @@ struct EnablednessSignal {
 
     private(set) var gate = false
 
-    @Action("Accept") mutating func receive(from signal: Signal) throws {
+    @TLAName("Accept") @Action mutating func receive(from signal: Signal) throws {
         try require(signal == .ready && !gate)
         gate = true
     }
 
-    @Invariant("Matches") var matches: Bool {
+    @TLAName("Matches") @Invariant var matches: Bool {
         isEnabled(.action(.receive(from: .ready))) == !gate
             && !isEnabled(.action(.receive(from: .waiting)))
     }

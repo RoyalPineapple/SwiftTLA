@@ -13,13 +13,13 @@ struct AuthoredBranchWitnessTests {
         struct SameLine {
             var result: Int = 0
 
-            @Action("choose") mutating func choose(@In(1...2) value: Int) throws {
+            @Action mutating func choose(@In(1...2) value: Int) throws {
                 let arm = try oneOf(1...2)
                 try require(arm == value)
                 /* 🧪 */ if arm == 1 { result = 1 } else { result = 2 }
             }
 
-            @Invariant("Safe") var safe: Bool { result < 2 }
+            @TLAName("Safe") @Invariant var safe: Bool { result < 2 }
         }
 
         @main struct Client {
@@ -96,7 +96,7 @@ struct AuthoredBranchWitnessTests {
 
             func alternate() {}
 
-            @Invariant("Safe") var safe: Bool { value < 2 }
+            @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
         }
         @main struct Client {
             static func main() throws {
@@ -183,7 +183,7 @@ struct AuthoredBranchWitnessTests {
         let broken = clock.replacingOccurrences(of: reset, with: "hour += 1")
             .replacingOccurrences(of: "ClockModel", with: "BrokenClock")
             .replacingOccurrences(of: "ClockChecks", with: "BrokenClockChecks")
-        let rule = #"@Invariant("validTime")"#
+        let rule = #"@Invariant var validTime"#
         try #require(broken.components(separatedBy: rule).count == 2)
         let moved = broken.replacingOccurrences(of: "BrokenClock", with: "MovedClock")
             .replacingOccurrences(of: rule, with: "\n\n    " + rule)
@@ -197,7 +197,7 @@ struct AuthoredBranchWitnessTests {
                     let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome, witness.trace.count == 2,
                           let location = witness.invariantLocation(for: property) else { fatalError(report.description) }
-                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@Invariant("validTime")"#))
+                    precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@Invariant var validTime"#))
                     precondition(location.file == #filePath && location.fileID == #fileID)
                     precondition(report.description.contains(location.description) && !report.description.contains(#filePath))
                     let replayed = try machine.replay(witness)

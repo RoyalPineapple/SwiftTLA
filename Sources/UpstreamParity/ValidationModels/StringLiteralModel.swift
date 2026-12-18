@@ -6,17 +6,17 @@ import SwiftTLAMacros
 package struct StringLiteralModel {
     private(set) package var text: FormalString = "plain"
 
-    @Action("Escape") mutating func escape() throws {
+    @TLAName("Escape") @Action mutating func escape() throws {
         try require(text == "plain")
         text = "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
     }
 
-    @Action("Reset") mutating func reset() throws {
+    @TLAName("Reset") @Action mutating func reset() throws {
         try require(text != "plain")
         text = "plain"
     }
 
-    @Invariant("KnownText") var knownText: Bool {
+    @TLAName("KnownText") @Invariant var knownText: Bool {
         text == "plain" || text == "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
     }
 }

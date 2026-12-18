@@ -13,16 +13,16 @@ struct SelectedRecordAction {
 
     var admissiblePackets: Set<Packet> { Set([Packet(count: 1, ready: false)]) }
 
-    @Action("write") mutating func write(@In(\Self.admissiblePackets) packet: Packet) {
+    @Action mutating func write(@In(\Self.admissiblePackets) packet: Packet) {
         query = packet
     }
 
-    @Action("probe") mutating func probe() throws {
+    @Action mutating func probe() throws {
         try require(isEnabled(.action(.write(packet: query))))
         seen = true
     }
 
-    @Invariant("CanWrite") var canWrite: Bool { isEnabled(.action(.write(packet: query))) }
+    @TLAName("CanWrite") @Invariant var canWrite: Bool { isEnabled(.action(.write(packet: query))) }
 }
 
 @TLAModel
@@ -41,6 +41,6 @@ struct NestedSetActionDomain {
     var middle: Set<Int> { Set(2...2) }
     var domain: Set<Int> { union24.intersection(base).subtracting(low.subtracting(middle)) }
 
-    @Action("select") mutating func select(@In(\Self.domain) item: Int) { value = item }
-    @Action("reset") mutating func reset() { value = 0 }
+    @Action mutating func select(@In(\Self.domain) item: Int) { value = item }
+    @Action mutating func reset() { value = 0 }
 }

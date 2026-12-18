@@ -5,14 +5,14 @@ import Testing
 
 struct EnumDomainTests {
   private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> RenderedSpecification {
-    let invariant = withTypeInvariant ? #"@Invariant("TypeOK") var definedMode: Bool { mode == .idle || mode == .active }"# : ""
+    let invariant = withTypeInvariant ? #"@TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }"# : ""
     return try CompiledModel(source: """
       @TLAModel(named: "\(name)")
       struct IntegerToggle {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
         var mode: Mode = .idle
 
-        @Action("toggle") mutating func toggle() {
+        @Action mutating func toggle() {
           mode = mode == .idle ? .active : .idle
         }
         \(invariant)
@@ -35,7 +35,7 @@ struct EnumDomainTests {
         enum Status: String, CaseIterable { case on = "e\u{301}", off }
         var state: Status = .on
 
-        @Action("toggle") mutating func toggle() {
+        @Action mutating func toggle() {
           state = state == .on ? .off : .on
         }
       }
@@ -60,7 +60,7 @@ struct EnumDomainTests {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
         var phase: Mode = .idle
 
-        @Action("noop") mutating func noop() throws { try require(phase == .idle) }
+        @Action mutating func noop() throws { try require(phase == .idle) }
       }
       """, declarationNamed: "EnumStays").render().tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))

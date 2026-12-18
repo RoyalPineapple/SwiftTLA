@@ -91,7 +91,7 @@ package struct ValueNumbering {
             }
     }
 
-    @Action("admit") mutating func admit() throws {
+    @Action mutating func admit() throws {
         try require(pc == .admit)
         if admitted < roots.count {
             admitted += 1
@@ -110,12 +110,12 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("descend") mutating func descend() throws {
+    @Action mutating func descend() throws {
         try require(pc == .descend)
         if frames.count == 0 {
             pc = .admit
@@ -139,7 +139,7 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("number") mutating func numberNode() throws {
+    @TLAName("number") @Action mutating func numberNode() throws {
         try require(pc == .number)
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
@@ -163,7 +163,7 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("price") mutating func price() throws {
+    @Action mutating func price() throws {
         try require(pc == .price)
         if edge == offsets[node] {
             pc = .record
@@ -175,7 +175,7 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("record") mutating func record() throws {
+    @Action mutating func record() throws {
         try require(pc == .record)
         value[node - 1] = number
         counts[number - 1] += 1
@@ -184,11 +184,11 @@ package struct ValueNumbering {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() throws {
+    @Action mutating func Terminating() throws {
         try require(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         visited.count == count && value.count == count
             && frames.count == cursors.count && frames.count <= count
             && admitted >= 0 && admitted <= roots.count
@@ -202,7 +202,7 @@ package struct ValueNumbering {
 
     // The walk holds a path: each frame is a visited, unnumbered child of the frame before, the one
     // its cursor read last, and no node is on the path twice.
-    @Invariant("walkIsAPathOfOpenNodes") var walkIsAPathOfOpenNodes: Bool {
+    @Invariant var walkIsAPathOfOpenNodes: Bool {
         (0..<frames.count).allSatisfy { depth in
             visited[frames[depth] - 1] && value[frames[depth] - 1] == 0
                 && !order.contains(frames[depth])
@@ -215,7 +215,7 @@ package struct ValueNumbering {
 
     // Each numbered node is in `order` once, has a code, and has the class of its key; every
     // class has a numbered node, and two classes have different keys.
-    @Invariant("classesAreTheKeysOfNumberedNodes") var classesAreTheKeysOfNumberedNodes: Bool {
+    @Invariant var classesAreTheKeysOfNumberedNodes: Bool {
         (0..<order.count).allSatisfy { position in
             let member = order[position]
             return visited[member - 1] && code[member - 1] > 0
@@ -236,7 +236,7 @@ package struct ValueNumbering {
 
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
-    @Invariant("childrenAreNumberedFirst") var childrenAreNumberedFirst: Bool {
+    @Invariant var childrenAreNumberedFirst: Bool {
         (0..<order.count).allSatisfy { position in
             (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
                 (1..<(position + 1)).contains { earlier in
@@ -247,7 +247,7 @@ package struct ValueNumbering {
     }
 
     // A class's cost is zero without children, and otherwise at least one and at most four.
-    @Invariant("costsAreCapped") var costsAreCapped: Bool {
+    @Invariant var costsAreCapped: Bool {
         (0..<costs.count).allSatisfy { number in
             costs[number] >= 0 && costs[number] <= 4
         }
@@ -255,7 +255,7 @@ package struct ValueNumbering {
 
     // When the run ends, every node under a root is visited, and a node with a code whose
     // children all have classes has a class itself.
-    @Invariant("finishedRunNumbersEveryEligibleNode") var finishedRunNumbersEveryEligibleNode: Bool {
+    @Invariant var finishedRunNumbersEveryEligibleNode: Bool {
         pc != .done || (
             frames.count == 0
                 && (0..<roots.count).allSatisfy { position in
@@ -273,7 +273,7 @@ package struct ValueNumbering {
         )
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension ValueNumbering.Configuration {

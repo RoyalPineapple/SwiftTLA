@@ -15,21 +15,21 @@ package struct ConfiguredDictionaryValues: Sendable {
         contents = capacity
     }
 
-    @Action("fill") mutating func fill(@In(\Self.jugs) jug: String) {
+    @Action mutating func fill(@In(\Self.jugs) jug: String) {
         contents[jug] = capacity[jug]!
     }
 
-    @Invariant("total") var total: Bool {
+    @Invariant var total: Bool {
         Dictionary.all(from: jugs, to: Set([3, 5])).contains(contents)
     }
 
-    @Invariant("sameKey") var sameKey: Bool {
+    @Invariant var sameKey: Bool {
         jugs.allSatisfy { first in
             jugs.allSatisfy { second in first != second || contents[first]! == contents[second]! }
         }
     }
 
-    @Invariant("hasCapacity") var hasCapacity: Bool {
+    @Invariant var hasCapacity: Bool {
         jugs.contains { jug in Set([3, 5]).contains { amount in contents[jug]! == amount } } == !jugs.isEmpty
     }
 }

@@ -8,7 +8,7 @@ struct ScheduledWriteHistoryMatrix {
     private(set) var unread: Bool = false
     private(set) var result: Int = 0
 
-    @Action("literalUnique") mutating func literalUnique() throws {
+    @Action mutating func literalUnique() throws {
         x = 7
         unread = true
         y = x
@@ -17,7 +17,7 @@ struct ScheduledWriteHistoryMatrix {
         try require(false)
     }
 
-    @Action("parameterUnique") mutating func parameterUnique(@In(7...8) delta: Int) throws {
+    @Action mutating func parameterUnique(@In(7...8) delta: Int) throws {
         x = 7
         unread = true
         y = x
@@ -26,7 +26,7 @@ struct ScheduledWriteHistoryMatrix {
         try require(false)
     }
 
-    @Action("literalRepeated") mutating func literalRepeated() throws {
+    @Action mutating func literalRepeated() throws {
         x = 5
         x = 7
         unread = true
@@ -36,7 +36,7 @@ struct ScheduledWriteHistoryMatrix {
         try require(false)
     }
 
-    @Action("parameterRepeated") mutating func parameterRepeated(@In(7...8) delta: Int) throws {
+    @Action mutating func parameterRepeated(@In(7...8) delta: Int) throws {
         x = 5
         x = 7
         unread = true
@@ -46,7 +46,7 @@ struct ScheduledWriteHistoryMatrix {
         try require(false)
     }
 
-    @Action("nested") mutating func nested() throws {
+    @Action mutating func nested() throws {
         try require(!unread)
         x = 4
         unread = true

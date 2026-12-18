@@ -22,10 +22,10 @@ package struct ScopedReachabilityClaims {
         visited[member] = true
     }
 
-    @Reachable("AllOwn") var allOwn: Bool { members.allSatisfy { member in owner == member } }
-    @Reachable("AllVisited") var allVisited: Bool { members.allSatisfy { member in visited[member]! } }
-    @Reachable("EitherOwns") var eitherOwns: Bool { owner == 0 || owner == 1 }
-    @Reachable("Initial") var initial: Bool { true }
+    @TLAName("AllOwn") @Reachable var allOwn: Bool { members.allSatisfy { member in owner == member } }
+    @TLAName("AllVisited") @Reachable var allVisited: Bool { members.allSatisfy { member in visited[member]! } }
+    @TLAName("EitherOwns") @Reachable var eitherOwns: Bool { owner == 0 || owner == 1 }
+    @TLAName("Initial") @Reachable var initial: Bool { true }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)

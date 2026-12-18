@@ -8,12 +8,12 @@ struct UpdateTypeTurnstile {
     private(set) var fare = 3
     @Control private(set) var gate = 0
 
-    @Action("Pay") mutating func pay() throws {
+    @TLAName("Pay") @Action mutating func pay() throws {
         try require(gate == 0 && passes < 2)
         gate = 1
     }
 
-    @Action("Pass") mutating func pass() throws {
+    @TLAName("Pass") @Action mutating func pass() throws {
         try require(gate == 1)
         gate = 0
         passes += 1
@@ -27,12 +27,12 @@ struct UpdateTypeDispenser {
     private(set) var served = 0
     private(set) var serial = 40
 
-    @Action("Restock") mutating func restock() throws {
+    @TLAName("Restock") @Action mutating func restock() throws {
         try require(stock == 0)
         stock = 2
     }
 
-    @Action("Serve") mutating func serve() throws {
+    @TLAName("Serve") @Action mutating func serve() throws {
         let amount = try oneOf(1...2)
         try require(amount <= stock)
         stock -= amount

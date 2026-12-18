@@ -7,7 +7,7 @@ struct QualifiedChoiceBindingModel {
 
     private func oneOf(named value: Int) -> Int { value }
 
-    @Action("choose")
+    @Action
     mutating func choose() throws {
         let selected = try SwiftTLA.oneOf([2, 4])
         if try SwiftTLA.oneOf([false, true]) {

@@ -12,11 +12,11 @@ package struct ConstantStateClaims {
 
     @TLAName("stay") private func stay() {}
 
-    @Invariant("trueInvariant") var trueInvariant: Bool { true }
-    @Invariant("falseInvariant") var falseInvariant: Bool { false }
-    @Reachable("initialWitness") var initialWitness: Bool { true }
-    @Reachable("absentWitness") var absentWitness: Bool { false }
-    @Reachable("configuredWitness") var configuredWitness: Bool { enabled }
+    @Invariant var trueInvariant: Bool { true }
+    @Invariant var falseInvariant: Bool { false }
+    @Reachable var initialWitness: Bool { true }
+    @Reachable var absentWitness: Bool { false }
+    @Reachable var configuredWitness: Bool { enabled }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)

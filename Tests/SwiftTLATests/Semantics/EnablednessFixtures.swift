@@ -7,22 +7,22 @@ import SwiftTLAMacros
 struct GuardedEnabledness {
     private(set) var count: Int = 0
 
-    @Action("divide") mutating func divide() { count = 1 / count }
-    @Action("stay") mutating func stay() throws { try require(true) }
-    @Action("guardedStay") mutating func guardedStay() throws { try require(count == 0 || isEnabled(.action(.divide))) }
-    @Action("blocked") mutating func blocked() throws { try require(count > 0 && isEnabled(.action(.divide))) }
+    @Action mutating func divide() { count = 1 / count }
+    @Action mutating func stay() throws { try require(true) }
+    @Action mutating func guardedStay() throws { try require(count == 0 || isEnabled(.action(.divide))) }
+    @Action mutating func blocked() throws { try require(count > 0 && isEnabled(.action(.divide))) }
 
     @Constraint var admissibleCount: Bool { count == 0 || isEnabled(.action(.divide)) }
-    @Invariant("guardedInvariant") var guardedInvariant: Bool { count == 0 || isEnabled(.action(.divide)) }
-    @Invariant("demandedInvariant") var demandedInvariant: Bool { isEnabled(.action(.divide)) }
-    @Reachable("guardedReachable") var guardedReachable: Bool { count == 0 || isEnabled(.action(.divide)) }
-    @Reachable("demandedReachable") var demandedReachable: Bool { isEnabled(.action(.divide)) }
+    @Invariant var guardedInvariant: Bool { count == 0 || isEnabled(.action(.divide)) }
+    @Invariant var demandedInvariant: Bool { isEnabled(.action(.divide)) }
+    @Reachable var guardedReachable: Bool { count == 0 || isEnabled(.action(.divide)) }
+    @Reachable var demandedReachable: Bool { isEnabled(.action(.divide)) }
 
-    @Temporal("stutter") var stutter: TemporalProperty { .alwaysStep(on: count) { before, after in isEnabled(.action(.divide)) } }
-    @Temporal("guarded") var guarded: TemporalProperty { .always(count == 0 || isEnabled(.action(.divide))) }
-    @Temporal("alternative") var alternative: TemporalProperty { .always(isEnabled(.action(.stay)) || isEnabled(.action(.divide))) }
-    @Temporal("demanded") var demanded: TemporalProperty { .always(isEnabled(.action(.divide))) }
-    @Temporal("transitive") var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
+    @Temporal var stutter: TemporalProperty { .alwaysStep(on: count) { before, after in isEnabled(.action(.divide)) } }
+    @Temporal var guarded: TemporalProperty { .always(count == 0 || isEnabled(.action(.divide))) }
+    @Temporal var alternative: TemporalProperty { .always(isEnabled(.action(.stay)) || isEnabled(.action(.divide))) }
+    @Temporal var demanded: TemporalProperty { .always(isEnabled(.action(.divide))) }
+    @Temporal var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
 }
 
 /// `advance` adds a configured amount while the count is below 2, with weak fairness over all its amounts; `finish`
@@ -33,21 +33,21 @@ struct BoundStepEnabledness {
 
     private(set) var count: Int = 0
 
-    @Fair @Action("advance") mutating func advance(@In(\Self.choices) amount: Int) throws {
+    @Fair @Action mutating func advance(@In(\Self.choices) amount: Int) throws {
         try require(count < 2)
         count += amount
     }
 
-    @Fair(.strong) @Action("finish") mutating func finish() throws {
+    @Fair(.strong) @Action mutating func finish() throws {
         try require(count >= 2)
     }
 
-    @Invariant("Enabled") var enabledMatchesGuards: Bool {
+    @TLAName("Enabled") @Invariant var enabledMatchesGuards: Bool {
         choices.contains { amount in isEnabled(.action(.advance(amount: amount))) } == (!choices.isEmpty && count < 2)
             && isEnabled(.action(.finish)) == (count >= 2)
     }
 
-    @Temporal("Finished") var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
+    @TLAName("Finished") @Temporal var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("choicesValidation", label: "Choices", configuration: try .init(choices: [1, 2]),

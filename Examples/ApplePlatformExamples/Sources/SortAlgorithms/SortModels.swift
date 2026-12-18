@@ -50,27 +50,27 @@ public struct BubbleSort {
         cursor += 1
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         unsettled >= 0 && unsettled <= items.count && cursor >= 1 && (cursor <= unsettled || cursor == 1)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("settledSuffixIsSorted") var settledSuffixIsSorted: Bool {
+    @Invariant var settledSuffixIsSorted: Bool {
         (0..<items.count).allSatisfy { index in
             index < unsettled || index + 1 == items.count || items[index] <= items[index + 1]
         }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
+    @Invariant var finishedItemsAreSorted: Bool {
         position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Insertion sort. The value at `next` slides left until it reaches its position.
@@ -115,27 +115,27 @@ public struct InsertionSort {
         cursor -= 1
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         next >= 2 && cursor >= 1 && cursor <= next && (next <= items.count + 1 || next == 2)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("prefixIsSortedApartFromTheSlidingValue") var prefixIsSortedApartFromTheSlidingValue: Bool {
+    @Invariant var prefixIsSortedApartFromTheSlidingValue: Bool {
         (0..<(next - 1)).allSatisfy { index in
             index + 1 >= items.count || index + 2 == cursor || items[index] <= items[index + 1]
         }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
+    @Invariant var finishedItemsAreSorted: Bool {
         position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Selection sort. Each pass finds the smallest value from `start` and places it there.
@@ -185,26 +185,26 @@ public struct SelectionSort {
         start += 1
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         start >= 1 && smallest >= start && smallest < cursor
             && (cursor <= items.count + 1 || cursor == start + 1)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("settledPrefixIsSorted") var settledPrefixIsSorted: Bool {
+    @Invariant var settledPrefixIsSorted: Bool {
         (0..<items.count).allSatisfy { index in index + 2 >= start || items[index] <= items[index + 1] }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
+    @Invariant var finishedItemsAreSorted: Bool {
         position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Bottom-up merge sort. Merge two neighbouring runs, copy the output back, then double the run width after each pass.
@@ -318,26 +318,26 @@ public struct MergeSort {
         copied += 1
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         low >= 1 && low <= left && left <= middle && middle <= right && right <= high
             && high <= items.count + 1 && copied >= low && output.count == (left - low) + (right - middle)
     }
 
-    @Invariant("itemsArePermutationOfInputOutsideTheCopyBack") var itemsArePermutationOfInputOutsideTheCopyBack: Bool {
+    @Invariant var itemsArePermutationOfInputOutsideTheCopyBack: Bool {
         items.count == input.count && ((copied > low && copied < high) || input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         })
     }
 
-    @Invariant("outputIsSorted") var outputIsSorted: Bool {
+    @Invariant var outputIsSorted: Bool {
         (0..<output.count).allSatisfy { index in index + 1 == output.count || output[index] <= output[index + 1] }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
+    @Invariant var finishedItemsAreSorted: Bool {
         position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension BubbleSort.Configuration {

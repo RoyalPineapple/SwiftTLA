@@ -32,9 +32,9 @@ package struct ConfiguredCounter {
         }
     }
 
-    @Invariant("OrderedCopy") var orderedCopy: Bool { copied == value }
-    @Invariant("Bounded") var bounded: Bool { value <= limit }
-    @Reachable("AtLimit") var atLimit: Bool { value == limit }
+    @TLAName("OrderedCopy") @Invariant var orderedCopy: Bool { copied == value }
+    @TLAName("Bounded") @Invariant var bounded: Bool { value <= limit }
+    @TLAName("AtLimit") @Reachable var atLimit: Bool { value == limit }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)

@@ -21,7 +21,7 @@ public struct GeneratedTypedSurface: Sendable {
     Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
   ])
 
-  @Action("advance") mutating func advance() throws {
+  @Action mutating func advance() throws {
     try require(value < 1)
     value = packet.count + 1
     packet.count += 1
@@ -29,7 +29,7 @@ public struct GeneratedTypedSurface: Sendable {
     archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
   }
 
-  @Invariant("ConsistentCount") var consistentCount: Bool { packet.count == value && archive.count == 2 }
+  @TLAName("ConsistentCount") @Invariant var consistentCount: Bool { packet.count == value && archive.count == 2 }
 }
 
 private func requireSendable<Value: Sendable>(_: Value.Type) {}
@@ -91,8 +91,8 @@ struct SparseDictionarySurface {
 
   static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 
-  @Action("update") mutating func update() { values[2] = value }
-  @Action("copyFlag") mutating func copyFlag() { flags[2] = flags[0]! }
+  @Action mutating func update() { values[2] = value }
+  @Action mutating func copyFlag() { flags[2] = flags[0]! }
 }
 
 private func checkSparseDictionarySurface() throws {

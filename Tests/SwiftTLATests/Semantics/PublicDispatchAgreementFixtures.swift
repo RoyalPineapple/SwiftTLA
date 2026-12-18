@@ -7,12 +7,12 @@ struct DispatchChoiceMatrix {
     private(set) var receipt = 0
     private(set) var unchanged = 17
 
-    @Action("choose") mutating func choose() throws {
+    @Action mutating func choose() throws {
         let branch = try oneOf(1...2)
         try record(branch)
     }
 
-    @Action("chooseExplicitly") mutating func chooseExplicitly(@In(1...2) branch: Int) throws {
+    @Action mutating func chooseExplicitly(@In(1...2) branch: Int) throws {
         try record(branch)
     }
 
@@ -33,13 +33,13 @@ struct DispatchWithFrozenSearch {
     private(set) var bins: [String: Int] = ["only": 0]
     private(set) var unchanged = 17
 
-    @Action("recordGoal") mutating func recordGoal() throws {
+    @Action mutating func recordGoal() throws {
         try require(stage == 0)
         bins.updateValue(1, forKey: "only")
         stage = 1
     }
 
-    @Action("changeAfterGoal") mutating func changeAfterGoal() throws {
+    @Action mutating func changeAfterGoal() throws {
         try require(stage == 1)
         bins.updateValue(2, forKey: "only")
         stage = 2

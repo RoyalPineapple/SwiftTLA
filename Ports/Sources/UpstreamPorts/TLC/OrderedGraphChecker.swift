@@ -40,7 +40,7 @@ package struct OrderedGraphChecker {
         })
     }
 
-    @Action("init") mutating func scan() throws {
+    @TLAName("init") @Action mutating func scan() throws {
         try require(pc == "init")
         if i <= s.count {
             let node = s[i - 1]
@@ -57,13 +57,13 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("initPost") mutating func finishScan() throws {
+    @TLAName("initPost") @Action mutating func finishScan() throws {
         try require(pc == "initPost")
         assert(c == Set(s))
         pc = "scsr"
     }
 
-    @Action("scsr") mutating func dequeue() throws {
+    @TLAName("scsr") @Action mutating func dequeue() throws {
         try require(pc == "scsr")
         if s.isEmpty {
             assert(s.isEmpty)
@@ -86,7 +86,7 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("each") mutating func visit() throws {
+    @TLAName("each") @Action mutating func visit() throws {
         try require(pc == "each")
         if successors.isEmpty {
             pc = "scsr"
@@ -105,7 +105,7 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("trc") mutating func trace() throws {
+    @TLAName("trc") @Action mutating func trace() throws {
         try require(pc == "trc")
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
@@ -116,11 +116,11 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("Terminating") mutating func stop() throws { try require(pc == "Done") }
+    @TLAName("Terminating") @Action mutating func stop() throws { try require(pc == "Done") }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(pc == "Done") }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == "Done") }
 
-    @Temporal("Live") var live: TemporalProperty {
+    @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(witnesses.contains(counterexample)
             && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })), else: .always(true))
     }
@@ -140,7 +140,7 @@ package struct OrderedGraphChecker {
         Set(tree).union(Set(successors.map { node in Pair(first: state.secondValue!, second: node) }))
     }
 
-    @Refinement("Refinement")
+    @TLAName("Refinement") @Refinement
     var abstract: (configuration: AbstractGraphChecker.Configuration, state: AbstractGraphChecker.State) {
         (configuration: .init(initials: initials, violations: violations, graph: graph),
          state: .init(s: SwiftTLA.formalProjection(frontier), c: c, successors: SwiftTLA.formalProjection(pending),

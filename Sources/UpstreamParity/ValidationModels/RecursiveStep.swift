@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct RecursiveStep {
     private(set) package var total: Int = 0
 
-    @Action("compute") mutating func compute() throws {
+    @Action mutating func compute() throws {
         try require(total == 0)
         total = Self.sumTo(4)
     }
@@ -14,7 +14,7 @@ package struct RecursiveStep {
         number == 0 ? 0 : number + Self.sumTo(number - 1)
     }
 
-    @Reachable("computed") var computed: Bool { total == 10 }
+    @Reachable var computed: Bool { total == 10 }
 }
 
 extension RecursiveStep {

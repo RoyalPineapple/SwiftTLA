@@ -41,14 +41,14 @@ package struct GermanCMPWithMutexModel {
     @Assumption var validNodes: Bool { !nodes.contains(noNode) }
     @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
 
-    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendReq") @Action mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
         try require(requestChannel[node]! == .empty)
         let command = try oneOf(Self.requests)
         try require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
         requestChannel[node] = command
     }
 
-    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvReq") @Action mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
         try require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
         currentCommand = requestChannel[node]!
         requester = node
@@ -56,28 +56,28 @@ package struct GermanCMPWithMutexModel {
         awaitingInvalidation = sharers
     }
 
-    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendInv") @Action mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
         try require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
         try require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node] = .invalidate
         awaitingInvalidation.remove(node)
     }
 
-    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendInvAck") @Action mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
         try require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
         responseChannel[node] = .empty
         acknowledgementChannel[node] = .acknowledge
         cache[node] = .invalid
     }
 
-    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvInvAck") @Action mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
         try require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node] = .empty
         sharers.remove(node)
         exclusiveGranted = false
     }
 
-    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendGnt") @Action mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
         try require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
         try require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
@@ -87,13 +87,13 @@ package struct GermanCMPWithMutexModel {
         requester = noNode
     }
 
-    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvGnt") @Action mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
         try require(Self.grants.contains(responseChannel[node]!))
         cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
         responseChannel[node] = .empty
     }
 
-    @Action("ABS_RecvReq") mutating func receiveAbstractRequest() throws {
+    @TLAName("ABS_RecvReq") @Action mutating func receiveAbstractRequest() throws {
         try require(currentCommand == .empty)
         let command = try oneOf(Self.requests)
         currentCommand = command
@@ -101,7 +101,7 @@ package struct GermanCMPWithMutexModel {
         awaitingInvalidation = sharers
     }
 
-    @Action("ABS_SendGnt") mutating func grantAbstractRequest() throws {
+    @TLAName("ABS_SendGnt") @Action mutating func grantAbstractRequest() throws {
         try require(Self.requests.contains(currentCommand) && requester == other && !exclusiveGranted)
         try require(currentCommand != .requestExclusive || sharers.isEmpty)
         exclusiveGranted = currentCommand == .requestExclusive
@@ -109,7 +109,7 @@ package struct GermanCMPWithMutexModel {
         requester = noNode
     }
 
-    @Action("ABS_RecvInvAck") mutating func receiveAbstractAcknowledgement() throws {
+    @TLAName("ABS_RecvInvAck") @Action mutating func receiveAbstractAcknowledgement() throws {
         try require(currentCommand != .empty && exclusiveGranted)
         try require(nodes.allSatisfy { peer in
             cache[peer]! != .exclusive && responseChannel[peer]! != .grantExclusive && acknowledgementChannel[peer]! != .acknowledge
@@ -117,7 +117,7 @@ package struct GermanCMPWithMutexModel {
         exclusiveGranted = false
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: CacheState.allCases).contains(cache)
             && Dictionary.all(from: nodes, to: [Command.empty, .requestShared, .requestExclusive]).contains(requestChannel)
             && Dictionary.all(from: nodes, to: [Command.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel)
@@ -127,14 +127,14 @@ package struct GermanCMPWithMutexModel {
             && (nodes.contains(requester) || requester == noNode || requester == other)
     }
 
-    @Invariant("Coherence") var coherence: Bool {
+    @TLAName("Coherence") @Invariant var coherence: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             node == peer || ((cache[node]! != .exclusive || cache[peer]! == .invalid)
                 && (cache[node]! != .shared || cache[peer]! == .invalid || cache[peer]! == .shared))
         } }
     }
 
-    @Invariant("Lemma_1") var lemma: Bool {
+    @TLAName("Lemma_1") @Invariant var lemma: Bool {
         nodes.allSatisfy { node in
             acknowledgementChannel[node]! != .acknowledge || currentCommand == .empty || !exclusiveGranted
                 || nodes.allSatisfy { peer in
@@ -144,7 +144,7 @@ package struct GermanCMPWithMutexModel {
         }
     }
 
-    @Symmetry("nodeSymmetry") var nodeSymmetry: Set<Node> { nodes }
+    @Symmetry var nodeSymmetry: Set<Node> { nodes }
 }
 
 package enum GermanCMPWithMutexChecks {

@@ -8,7 +8,7 @@ struct PolicyGate {
     var locked: Bool = anyOf([false, true])
     var admitted = false
 
-    @Action("evaluateAdmission") mutating func evaluateAdmission() {
+    @Action mutating func evaluateAdmission() {
         admitted = AdmissionPolicy.permits(ready, locked)
     }
 }

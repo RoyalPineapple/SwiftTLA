@@ -15,7 +15,7 @@ struct SubmissionModel {
         Set<Request>([Request(kind: .read, attempt: 7), Request(kind: .write, attempt: 7)])
     }
 
-    @Action("Submit") mutating func submit(@In(\Self.requests) request: Request) {
+    @TLAName("Submit") @Action mutating func submit(@In(\Self.requests) request: Request) {
         lastAttempt = request.attempt
     }
 }

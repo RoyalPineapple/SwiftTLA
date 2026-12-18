@@ -19,7 +19,7 @@ import SwiftTLAMacros
 struct IndependentCounter {
     private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value < 5)
         value += 1
     }
@@ -106,7 +106,7 @@ public struct ClockModel {
         }
     }
 
-    @Invariant("validTime") var validTime: Bool {
+    @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }

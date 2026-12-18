@@ -66,7 +66,7 @@ Deadlock checking is off because a sold seat can legitimately be terminal.
 
 Read the first report from the starting snapshot to the violation. Both buyers
 start before the first approval. Follow the printed source location to
-`@Invariant("oneSeat")` in your copy of `TicketOffice.swift`. The client replays
+`@Invariant var oneSeat` in your copy of `TicketOffice.swift`. The client replays
 the recorded actions through public `send`, comparing complete snapshots with
 the witness. It then sends the same actions to a fresh purchase actor. A second
 exercise lets Bob complete his purchase while Alice's authorization awaits a

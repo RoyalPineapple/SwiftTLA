@@ -85,11 +85,11 @@ package struct TuringPaxosModel {
             .map { m in m.secondValue!.secondValue! })
     }
 
-    @Action("Phase1a") mutating func prepare(@In(\Self.ballots) b: Int) {
+    @TLAName("Phase1a") @Action mutating func prepare(@In(\Self.ballots) b: Int) {
         msgs.insert(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b))))
     }
 
-    @Action("Phase1b") mutating func promise(@In(\Self.acceptors) a: Atom) throws {
+    @TLAName("Phase1b") @Action mutating func promise(@In(\Self.acceptors) a: Atom) throws {
         let b = try oneOf(ballots)
         try require(msgs.contains(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b)))))
         try require(b > maxBal[a]!)
@@ -97,7 +97,7 @@ package struct TuringPaxosModel {
         maxBal[a] = b
     }
 
-    @Action("Phase2a") mutating func propose(@In(\Self.ballots) b: Int, @In(\Self.values) v: Atom) throws {
+    @TLAName("Phase2a") @Action mutating func propose(@In(\Self.ballots) b: Int, @In(\Self.values) v: Atom) throws {
         try require(!proposals.contains { m in m.bal == b })
         let quorum = try oneOf(quorums)
         let replies = promises.filter { m in m.bal == b && quorum.contains(m.acc) }
@@ -107,7 +107,7 @@ package struct TuringPaxosModel {
         msgs.insert(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v))))
     }
 
-    @Action("Phase2b") mutating func accept(@In(\Self.acceptors) a: Atom) throws {
+    @TLAName("Phase2b") @Action mutating func accept(@In(\Self.acceptors) a: Atom) throws {
         let b = try oneOf(ballots)
         let v = try oneOf(values)
         try require(msgs.contains(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v)))))
@@ -206,22 +206,22 @@ package struct TuringPaxosModel {
             && accepts.allSatisfy { m in m.type == "2b" && ballots.contains(m.bal) && acceptors.contains(m.acc) && values.contains(m.val) }
     }
 
-    @Invariant("Inv1") var typeOK: Bool { wellTyped }
+    @TLAName("Inv1") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("Inv2") var publishedMax: Bool {
+    @TLAName("Inv2") @Invariant var publishedMax: Bool {
         acceptors.allSatisfy { a in
             maxVBal[a]! == -1 ? maxVal[a]! == none : votes[a]!.contains(Pair(first: maxVBal[a]!, second: maxVal[a]!))
         }
     }
 
-    @Invariant("Inv3") var validProposals: Bool { validPromises && safeProposals && consistentProposals }
-    @Invariant("Inv4") var validVotes: Bool { votingTypes && votesSafe && oneValuePerBallot }
+    @TLAName("Inv3") @Invariant var validProposals: Bool { validPromises && safeProposals && consistentProposals }
+    @TLAName("Inv4") @Invariant var validVotes: Bool { votingTypes && votesSafe && oneValuePerBallot }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals
     }
 
-    @Refinement("prop_1560336937635612000")
+    @TLAName("prop_1560336937635612000") @Refinement
     var votingSpec: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
         get throws {
             (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
@@ -230,7 +230,7 @@ package struct TuringPaxosModel {
         }
     }
 
-    @Refinement("VotingSpecBar", behavior: .initialAndNext)
+    @TLAName("VotingSpecBar") @Refinement(behavior: .initialAndNext)
     var votingSpecBar: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
         get throws {
             (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
@@ -239,7 +239,7 @@ package struct TuringPaxosModel {
         }
     }
 
-    @Symmetry("memberSymmetry") var memberSymmetry: (Set<Atom>, Set<Atom>) { (acceptors, values) }
+    @Symmetry var memberSymmetry: (Set<Atom>, Set<Atom>) { (acceptors, values) }
 }
 
 package enum TuringPaxosChecks {

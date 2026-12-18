@@ -9,19 +9,19 @@ struct ScheduledBranchHistoryMatrix {
     private(set) var result: Int = 0
     private(set) var zero: Int = 0
 
-    @Action("pick") mutating func pick() {
+    @Action mutating func pick() {
         prefix()
         branches()
     }
 
-    @Action("pickTree") mutating func pickTree() throws {
+    @Action mutating func pickTree() throws {
         prefix()
         let candidate = try oneOf(0...1)
         try require(candidate == 0)
         branches()
     }
 
-    @Action("plain") mutating func plain() {
+    @Action mutating func plain() {
         prefix()
     }
 

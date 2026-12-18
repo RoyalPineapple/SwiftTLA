@@ -8,14 +8,14 @@ struct ViewIdentityCounter {
     private(set) var phase: Int = 0
     private(set) var history: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(history < 2)
         phase = phase == 0 ? 1 : 0
         history += 1
     }
 
-    @StateView("quotient") var quotient: Int { phase }
-    @StateView("levelSensitive") var levelSensitive: Pair<Int, Int> { Pair(first: phase, second: Checking.level) }
+    @StateView var quotient: Int { phase }
+    @StateView var levelSensitive: Pair<Int, Int> { Pair(first: phase, second: Checking.level) }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [

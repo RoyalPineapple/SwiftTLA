@@ -15,18 +15,18 @@ struct DecisiveCounter {
         value = start
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(unbounded || value < 2)
         value += 1
     }
 
-    @Action("jump") mutating func jump() throws {
+    @Action mutating func jump() throws {
         try require(value == 0)
         value = 2
     }
 
-    @Invariant("belowThree") var belowThree: Bool { value < 3 }
-    @Temporal("nonnegative") var nonnegative: TemporalProperty { .always(value >= 0) }
+    @Invariant var belowThree: Bool { value < 3 }
+    @Temporal var nonnegative: TemporalProperty { .always(value >= 0) }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
@@ -48,13 +48,13 @@ struct DecisiveCounter {
 struct DecisiveConstraintCounter {
     private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() {
+    @Action mutating func advance() {
         value += 1
     }
 
     @Constraint var withinBoundary: Bool { value < 2 }
 
-    @Invariant("belowTwo") var belowTwo: Bool { value < 2 }
+    @Invariant var belowTwo: Bool { value < 2 }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("boundary", label: "Boundary", checking: Set(Machine.Property.allCases), expectingViolations: [.belowTwo])]

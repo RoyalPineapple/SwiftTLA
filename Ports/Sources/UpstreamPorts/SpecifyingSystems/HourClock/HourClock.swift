@@ -19,7 +19,7 @@ package struct HourClockModel {
         hr = hr == 12 ? 1 : hr + 1
     }
 
-    @Invariant("HCini") var validHour: Bool { (1...12).contains(hr) }
+    @TLAName("HCini") @Invariant var validHour: Bool { (1...12).contains(hr) }
 }
 
 package enum HourClockChecks {

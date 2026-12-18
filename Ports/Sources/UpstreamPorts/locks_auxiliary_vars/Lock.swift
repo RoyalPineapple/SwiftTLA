@@ -25,39 +25,39 @@ package struct LockModel {
 
     static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
 
-    @Action("l0") mutating func waitOutside(process: Process) throws {
+    @TLAName("l0") @Action mutating func waitOutside(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .outside)
         pc[number] = .waiting
     }
 
-    @Action("l1") mutating func acquireLock(process: Process) throws {
+    @TLAName("l1") @Action mutating func acquireLock(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .waiting && lock == 1)
         lock = 0
         pc[number] = .critical
     }
 
-    @Action("cs") mutating func useCriticalSection(process: Process) throws {
+    @TLAName("cs") @Action mutating func useCriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .critical)
         pc[number] = .releasing
     }
 
-    @Action("l2") mutating func releaseLock(process: Process) throws {
+    @TLAName("l2") @Action mutating func releaseLock(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .releasing)
         lock = 1
         pc[number] = .outside
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && Dictionary.all(from: 1...2, to: Location.allCases).contains(pc)
     }
 
     var holders: Set<Int> { Set(1...2).filter { number in pc[number]! == .critical || pc[number]! == .releasing } }
 
-    @Invariant("LockInv") var lockInvariant: Bool {
+    @TLAName("LockInv") @Invariant var lockInvariant: Bool {
         holders.count <= 1 && (holders.isEmpty || lock == 0)
     }
 }

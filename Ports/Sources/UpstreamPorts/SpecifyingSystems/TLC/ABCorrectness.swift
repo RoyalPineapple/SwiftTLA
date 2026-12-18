@@ -27,25 +27,25 @@ package struct ABCorrectnessModel {
         receivedValue = anyOf(dataValues)
     }
 
-    @Action("CSndNewValue") mutating func send(value: Datum) throws {
+    @TLAName("CSndNewValue") @Action mutating func send(value: Datum) throws {
         try require(dataValues.contains(value))
         try require(acknowledgedBit == senderBit)
         sent = value
         senderBit = 1 - senderBit
     }
 
-    @Fair @Action("CRcvMsg") mutating func receive() throws {
+    @Fair @TLAName("CRcvMsg") @Action mutating func receive() throws {
         try require(receiverBit != senderBit)
         receiverBit = senderBit
         receivedValue = sent
     }
 
-    @Fair @Action("CRcvAck") mutating func acknowledge() throws {
+    @Fair @TLAName("CRcvAck") @Action mutating func acknowledge() throws {
         try require(receiverBit != acknowledgedBit)
         acknowledgedBit = receiverBit
     }
 
-    @Invariant("TypeInv") var typeInvariant: Bool {
+    @TLAName("TypeInv") @Invariant var typeInvariant: Bool {
         (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }

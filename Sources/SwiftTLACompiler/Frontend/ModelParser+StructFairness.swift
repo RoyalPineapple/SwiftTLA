@@ -143,7 +143,7 @@ extension ParserSession {
         }
         let mark = "@Fair" + (options.isEmpty ? "" : "(" + options.joined(separator: ", ") + ")")
         throw SourceParseDiagnostic(message: "Write the fairness of one action as a mark on the action: "
-            + "`\(mark) @Action(\(String(reflecting: action.formalName)))`.", source: source)
+            + "`\(mark) @Action mutating func \(action.swiftName)`.", source: source)
     }
 
     /// The existing process-group rule quantifies the first argument and existentially

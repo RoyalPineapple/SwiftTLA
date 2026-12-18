@@ -8,7 +8,7 @@ struct SwiftOperandFailureOrderModel: Sendable {
     private(set) var divisor: Int = 0
     private(set) var quotient: Int = 0
 
-    @Action("compute")
+    @Action
     mutating func compute() { quotient = (numerator + 1) / (1 / divisor) }
 }
 
@@ -20,7 +20,7 @@ struct SwiftSignedMatrixModel: Sendable {
     private(set) var remainder: Int = 0
     private(set) var computed: Bool = false
 
-    @Action("compute")
+    @Action
     mutating func compute() throws {
         try require(!computed)
         quotient = dividend / divisor
@@ -28,7 +28,7 @@ struct SwiftSignedMatrixModel: Sendable {
         computed = true
     }
 
-    @Invariant("ExpectedSignedValues")
+    @TLAName("ExpectedSignedValues") @Invariant
     var expectedSignedValues: Bool {
         !computed || (quotient == (dividend == -1 ? 0 : (dividend < 0) == (divisor < 0) ? 2 : -2)
             && remainder == (dividend < 0 ? -1 : 1))
@@ -45,7 +45,7 @@ struct SwiftHelperDivisionFailureModel: Sendable {
         numerator / denominator
     }
 
-    @Action("compute")
+    @Action
     mutating func compute() { result = Self.quotient(dividend, by: divisor) }
 }
 

@@ -13,7 +13,7 @@ The native checker explores the same generated machine your app runs. When a rul
 While the [Ticket Office actor](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketPurchaseSession.swift) waits for Alice’s payment, Bob starts a purchase. Can they both get a ticket?
 
 ```swift
-@Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
+@Invariant var oneSeat: Bool { booked.count <= 1 }
 ```
 
 With reservations disabled, the checker finds a double booking in four steps.
@@ -61,7 +61,7 @@ mutating func accumulate() -> Progress<Void> {
     }
 }
 
-@Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
+@TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 ```
 
 `@TLAName("a")` keeps the published TLA+ action label. The model struct is marked `@Fair` (weak fairness of the whole next step). This mark supplies the scheduling assumption for the termination check.
@@ -79,7 +79,7 @@ A camera can enter the discarding phase and still ask to save the clip. The `can
 Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
 
 ```swift
-@Invariant("MutualExclusion") var mutualExclusion: Bool {
+@TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
     processes.allSatisfy { first in
         processes.allSatisfy { second in
             first == second || !(position[first] == .critical && position[second] == .critical)

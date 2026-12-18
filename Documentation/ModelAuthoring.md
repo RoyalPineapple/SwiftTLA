@@ -304,7 +304,7 @@ In the [Ticket Office](../Examples/ApplePlatformExamples/Sources/TicketBooking/T
 `@In(Self.buyers)` gives the argument its finite domain.
 
 ```swift
-@Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) throws {
+@Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
     try require(booked.isEmpty)
     try require(!pending.contains(buyer))
     try require(!reserveFirst || pending.isEmpty)
@@ -322,8 +322,9 @@ Put `@Action` and `@Process` on their respective model methods. A marker on a st
 the property as state and move the marker to the method that defines its
 behavior.
 
-Swift names identify methods and fields. `@Action("begin")` and a process
-turn's `@TLAName("a")` give the formal action name. Use `@TLAModel(named:)`
+Swift names identify methods and fields. An `@Action` method or a claim is
+named by its method or property. `@TLAName("a")` on an action, a process turn
+or a claim gives another formal name. Use `@TLAModel(named:)`
 when retaining the upstream module name. A display label customizes the
 report without changing the action, property or field identity.
 
@@ -449,7 +450,7 @@ actions. Strong fairness concerns actions enabled infinitely often.
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the
   whole next step weakly fair, like TLA+ `WF_vars(Next)`. `@Fair(.strong)`
   makes it strongly fair.
-- One action: `@Fair @Action("Receive")` or `@Fair(.strong) @Action("Receive")`.
+- One action: `@Fair @Action` or `@Fair(.strong) @Action` on its method.
   Add `on: \Self.value`, as in `@Fair(on: \Self.value)`, to count only steps
   that change that property. `@Fair(.each)` and `@Fair(.strong, .each)` make
   the action fair for each choice of its arguments. Use `.each` only on an

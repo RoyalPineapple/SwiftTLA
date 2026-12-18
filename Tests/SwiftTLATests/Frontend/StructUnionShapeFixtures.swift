@@ -10,7 +10,7 @@ struct AliasedUnionActionDomain {
     var tokens: Set<Entry> { Set(Set(Token.allCases).map { token in Entry.first(token) }) }
     var candidates: Set<Entry> { Set(tokens.map { entry in entry }) }
 
-    @Action("Insert") mutating func insert(@In(\Self.candidates) entry: Entry) {
+    @TLAName("Insert") @Action mutating func insert(@In(\Self.candidates) entry: Entry) {
         pending.insert(entry)
     }
 }
@@ -40,7 +40,7 @@ struct UnionResultInitialization {
         Set(Set([useString]).map { choice in Participant(tag: tag(choice)) })
     }
 
-    @Action("Stay") mutating func stay() throws {
+    @TLAName("Stay") @Action mutating func stay() throws {
         try require(true)
     }
 }
@@ -53,7 +53,7 @@ struct NestedUnionSequenceAssignment {
 
     private(set) var arguments: Arguments = Arguments.second(Token.reference)
 
-    @Action("Insert") mutating func insert(@In(1...2) key: Int, token: Token) {
+    @TLAName("Insert") @Action mutating func insert(@In(1...2) key: Int, token: Token) {
         arguments = Arguments.first([Entry.first(key), Entry.second(token)])
     }
 }
@@ -72,12 +72,12 @@ struct NestedUnionPresence {
         value.firstValue != nil && value.firstValue!.value > 0
     }
 
-    @Action("Read") mutating func read() throws {
+    @TLAName("Read") @Action mutating func read() throws {
         try require(Self.canRead(entry))
         entry = Entry.second(Empty(missing: true))
     }
 
-    @Action("Reset") mutating func reset() throws {
+    @TLAName("Reset") @Action mutating func reset() throws {
         try require(entry.secondValue != nil && entry.firstValue == nil)
         entry = Entry.first(Number(value: 3))
     }
@@ -91,7 +91,7 @@ struct AnnotatedVertexSet {
 
     private(set) var vertices: Set<Vertex> = []
 
-    @Action("Insert") mutating func insert(member: Member) {
+    @TLAName("Insert") @Action mutating func insert(member: Member) {
         let vertex: Vertex = [Coordinate.first(member), Coordinate.second(1)]
         vertices.insert(vertex)
     }

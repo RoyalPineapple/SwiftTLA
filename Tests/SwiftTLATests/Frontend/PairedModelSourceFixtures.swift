@@ -10,14 +10,14 @@ enum PairedModelSourceFixture {
             var pending: Int = 0
             var answers: Int = 0
 
-            @Action("ask") mutating func ask() throws {
+            @Action mutating func ask() throws {
                 try require(pending == 0)
                 pending = 1
                 effects.request()
                 effects.log()
             }
 
-            @Action("answered") mutating func answered() throws {
+            @Action mutating func answered() throws {
                 try require(pending == 1)
                 pending = 0
                 answers += 1
@@ -30,7 +30,7 @@ enum PairedModelSourceFixture {
         struct Helper {
             var served: Int = 0
 
-            @Action("serve") mutating func serve() throws {
+            @Action mutating func serve() throws {
                 try require(served < 2)
                 served += 1
                 effects.reply()
@@ -50,13 +50,13 @@ enum PairedModelSourceFixture {
 
             var phase: Phase = .idle
 
-            @Action("ask") mutating func ask() throws {
+            @Action mutating func ask() throws {
                 try require(phase == .idle)
                 phase = .waiting
                 effects.request()
             }
 
-            @Action("answered") mutating func answered() throws {
+            @Action mutating func answered() throws {
                 try require(phase == .waiting)
                 phase = .idle
             }
@@ -74,12 +74,12 @@ enum PairedModelSourceFixture {
 
             var phase: Phase = .free
 
-            @Action("serve") mutating func serve() throws {
+            @Action mutating func serve() throws {
                 try require(phase == .free)
                 phase = .busy
             }
 
-            @Action("finish") mutating func finish() throws {
+            @Action mutating func finish() throws {
                 try require(phase == .busy)
                 phase = .free
                 effects.reply()
@@ -93,7 +93,7 @@ enum PairedModelSourceFixture {
         struct Asker {
             var sent: Int = 0
 
-            @Action("send") mutating func send() throws {
+            @Action mutating func send() throws {
                 try require(sent < 2)
                 sent += 1
                 effects.note(count: sent)

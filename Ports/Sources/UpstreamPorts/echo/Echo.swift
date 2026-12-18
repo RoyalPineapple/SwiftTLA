@@ -142,7 +142,7 @@ package struct EchoModel {
         })
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(inbox.keys) == nodes && nodes.allSatisfy { node in
             let source = parent[node]!
             return (source == Parent.second(NoNode.value) || nodes.contains { candidate in source == Parent.first(candidate) })
@@ -156,7 +156,7 @@ package struct EchoModel {
         }
     }
 
-    @Invariant("AncestorProperties") var ancestorProperties: Bool {
+    @TLAName("AncestorProperties") @Invariant var ancestorProperties: Bool {
         !nodes.allSatisfy { node in position[node] == .finished } || nodes.allSatisfy { node in
             (node == initiator || Self.isAncestor(initiator, of: node, in: parent, nodes: nodes, remaining: nodes.count))
                 && !Self.isAncestor(node, of: node, in: parent, nodes: nodes, remaining: nodes.count)

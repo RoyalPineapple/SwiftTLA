@@ -28,13 +28,13 @@ struct SharedDeclarationTests {
             var phase: SharedPhase = SharedPhase.idle
             var tickets: Set<SharedTicket> = []
 
-            @Action("start") mutating func start() throws {
+            @Action mutating func start() throws {
                 try require(phase == SharedPhase.idle)
                 phase = SharedPhase.busy
                 tickets.insert(SharedTicket(owner: SharedPhase.busy, count: 1))
             }
 
-            @Action("stop") mutating func stop() throws {
+            @Action mutating func stop() throws {
                 try require(phase == SharedPhase.busy)
                 phase = SharedPhase.idle
             }
@@ -145,7 +145,7 @@ struct SharedDeclarationTests {
                     }
                 }
 
-                @Action("measure") mutating func measure() throws {
+                @Action mutating func measure() throws {
                     try require(Self.limit(reading) == 0)
                     reading = SharedReading.level(amount: 1, limit: 3)
                 }
@@ -176,7 +176,7 @@ struct SharedDeclarationTests {
         let source = """
             @TLAModel struct Counter {
                 var count = 0
-                @Action("tick") mutating func tick() { count += 1 }
+                @Action mutating func tick() { count += 1 }
             }
             """
         let linked = try CompiledModel(fixtureSource: source, declarationNamed: "Counter", linked: Self.linked)
@@ -191,7 +191,7 @@ struct SharedDeclarationTests {
         let source = """
             @TLAModel struct BoundedCounter {
                 var count = 0
-                @Action("tick") mutating func tick() throws {
+                @Action mutating func tick() throws {
                     let SharedPhase = 0...2
                     try require(SharedPhase.contains(count + 1))
                     count += 1

@@ -29,7 +29,7 @@ package struct MajorityModel {
 
     @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }
 
-    @Action("Next") mutating func next() throws {
+    @TLAName("Next") @Action mutating func next() throws {
         try require(nextVote <= votes.count)
         let vote = votes[nextVote - 1]
         if balance == 0 {
@@ -43,18 +43,18 @@ package struct MajorityModel {
         nextVote += 1
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         votes.count <= maximumLength && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0
             && choices.contains(candidate) && votes.allSatisfy { vote in choices.contains(vote) }
     }
 
-    @Invariant("Correct") var correct: Bool {
+    @TLAName("Correct") @Invariant var correct: Bool {
         nextVote <= votes.count || choices.allSatisfy { value in
             2 * votes.filter { $0 == value }.count <= votes.count || value == candidate
         }
     }
 
-    @Invariant("Inv") var inductiveInvariant: Bool {
+    @TLAName("Inv") @Invariant var inductiveInvariant: Bool {
         let positions = 0..<(nextVote - 1)
         let candidateOccurrences = positions.filter { votes[$0] == candidate }.count
         return balance <= candidateOccurrences

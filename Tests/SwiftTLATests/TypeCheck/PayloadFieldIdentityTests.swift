@@ -220,7 +220,7 @@ private enum PayloadIdentityFixture {
             var witness: Int = 2
             var observed: Int = 0
 
-            @Action("Raise") mutating func raise(@In(1...2) to target: Int) throws {
+            @TLAName("Raise") @Action mutating func raise(@In(1...2) to target: Int) throws {
                 try require(value == 0 && target > 1)
                 observed = witness
                 value = target

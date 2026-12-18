@@ -6,18 +6,18 @@ struct ViewedHistoryReport {
     private(set) var phase = 0
     private(set) var history = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(history < 2)
         phase = 1 - phase
         history += 1
     }
 
     @ActionConstraint(on: \Self.history) func boundsHistory(_ before: Int, _ after: Int) -> Bool { after <= 2 }
-    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
-    @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
-    @Reachable("historyAtOne") var historyAtOne: Bool { history == 1 }
-    @Reachable("historyAtTwo") var historyAtTwo: Bool { history == 2 }
-    @StateView("phaseKey") var phaseIdentity: Int { phase }
+    @Invariant var historyBelowTwo: Bool { history < 2 }
+    @Invariant var historyAtZero: Bool { history == 0 }
+    @Reachable var historyAtOne: Bool { history == 1 }
+    @Reachable var historyAtTwo: Bool { history == 2 }
+    @TLAName("phaseKey") @StateView var phaseIdentity: Int { phase }
 }
 
 extension ViewedHistoryReport {
@@ -29,12 +29,12 @@ extension ViewedHistoryReport {
 struct ConstraintReport {
     private(set) var value: Int = anyOf(0...1)
 
-    @Action("stateExcluded") mutating func stateExcluded() throws {
+    @Action mutating func stateExcluded() throws {
         try require(value == 0)
         value = 2
     }
 
-    @Action("actionExcluded") mutating func actionExcluded() throws {
+    @Action mutating func actionExcluded() throws {
         try require(value == 0)
         value = 3
     }
@@ -49,14 +49,14 @@ struct BrokenMidnightReport {
     private(set) var minute: Int = 59
     private(set) var second: Int = 59
 
-    @Action("tick") mutating func tick() throws {
+    @Action mutating func tick() throws {
         try require(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0
     }
 
-    @Invariant("validTime") var validTime: Bool {
+    @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }

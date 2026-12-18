@@ -112,6 +112,6 @@ struct NominalSequenceMachine {
         row = anyOf(Array.all(of: members, counts: 0...limit))
     }
 
-    @Action("stay") mutating func stay() throws { try require(true) }
-    @Invariant("Bounded") var bounded: Bool { row.count <= limit }
+    @Action mutating func stay() throws { try require(true) }
+    @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }
 }

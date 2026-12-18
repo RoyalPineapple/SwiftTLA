@@ -10,20 +10,20 @@ package struct SplitCounter {
     private(set) package var counter = 0
     @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
 
-    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) throws {
+    @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "start")
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
-    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) throws {
+    @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "inc")
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.
-    @Refinement("Refinement") var atomic: AtomicCounter.State {
+    @TLAName("Refinement") @Refinement var atomic: AtomicCounter.State {
         .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 }

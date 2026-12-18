@@ -44,7 +44,7 @@ package struct EWD840AnimationModel {
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
-    @Action("AnimInitiateProbe") mutating func animInitiateProbe() throws {
+    @TLAName("AnimInitiateProbe") @Action mutating func animInitiateProbe() throws {
         try require(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
@@ -52,7 +52,7 @@ package struct EWD840AnimationModel {
         history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .initiateProbe)
     }
 
-    @Action("AnimPassToken") mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
+    @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
         try require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
@@ -62,7 +62,7 @@ package struct EWD840AnimationModel {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
-    @Action("AnimSendMsg") mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
+    @TLAName("AnimSendMsg") @Action mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
         try require(active[i]!)
         let recipient = try oneOf(nodes)
         try require(recipient != i)
@@ -71,14 +71,14 @@ package struct EWD840AnimationModel {
         history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
     }
 
-    @Action("AnimDeactivate") mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
+    @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
         try require(active[i]!)
         active[i] = false
         history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
     }
 
     var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
-    @Invariant("AnimInv") var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
+    @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
 }
 
 package enum EWD840AnimationChecks {

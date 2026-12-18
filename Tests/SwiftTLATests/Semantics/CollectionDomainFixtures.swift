@@ -15,16 +15,16 @@ struct CollectionDomainModel {
         row = anyOf(Array.all(of: alphabet, counts: lengths))
     }
 
-    @Action("Choose") mutating func choose() throws {
+    @TLAName("Choose") @Action mutating func choose() throws {
         let selection = try oneOf(Set.all(subsetsOf: row))
         chosen = selection
     }
 
-    @Action("Corrupt") mutating func corrupt() {
+    @TLAName("Corrupt") @Action mutating func corrupt() {
         row = [9]
     }
 
-    @Invariant("Members") var members: Bool {
+    @TLAName("Members") @Invariant var members: Bool {
         Array.all(of: alphabet).contains(row) && Set.all(subsetsOf: alphabet).contains(chosen)
     }
 }

@@ -27,7 +27,7 @@ package struct QueensModel {
 
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
-    @Action("PlaceQueen") mutating func placeQueen() throws {
+    @TLAName("PlaceQueen") @Action mutating func placeQueen() throws {
         let queens = try oneOf(pending)
         let nextRow = queens.count
         let freeColumns = Set(columns.filter { column in
@@ -45,7 +45,7 @@ package struct QueensModel {
         }
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         pending.allSatisfy { placement in
             placement.count < boardSize && Array.all(of: columns).contains(placement)
         } && solutions.allSatisfy { placement in
@@ -53,12 +53,12 @@ package struct QueensModel {
         }
     }
 
-    @Invariant("Invariant") var correctSolutions: Bool {
+    @TLAName("Invariant") @Invariant var correctSolutions: Bool {
         solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
     }
 
-    @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(pending.isEmpty) }
+    @TLAName("NoSolutions") @Invariant var noSolutions: Bool { solutions.isEmpty }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pending.isEmpty) }
 }
 
 package enum QueensChecks {

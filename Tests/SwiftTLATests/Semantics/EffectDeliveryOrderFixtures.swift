@@ -23,7 +23,7 @@ enum DeliveryCommand: Hashable, Sendable {
 struct ProtocolEffectDelivery {
     private(set) var stage: Int = 0
 
-    @Action("begin") mutating func begin() throws {
+    @Action mutating func begin() throws {
         try require(stage == 0)
         effects.open(channel: stage)
         stage = 1
@@ -31,13 +31,13 @@ struct ProtocolEffectDelivery {
         effects.close()
     }
 
-    @Action("reply") mutating func reply() throws {
+    @Action mutating func reply() throws {
         try require(stage == 1)
         stage = 2
         effects.close()
     }
 
-    @Action("split") mutating func split() throws {
+    @Action mutating func split() throws {
         let close = try oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
@@ -51,7 +51,7 @@ struct ProtocolEffectDelivery {
 struct EnumEffectDelivery {
     private(set) var stage: Int = 0
 
-    @Action("begin") mutating func begin() throws {
+    @Action mutating func begin() throws {
         try require(stage == 0)
         effects.open(channel: stage)
         stage = 1
@@ -59,13 +59,13 @@ struct EnumEffectDelivery {
         effects.close()
     }
 
-    @Action("reply") mutating func reply() throws {
+    @Action mutating func reply() throws {
         try require(stage == 1)
         stage = 2
         effects.close()
     }
 
-    @Action("split") mutating func split() throws {
+    @Action mutating func split() throws {
         let close = try oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
@@ -79,7 +79,7 @@ struct EnumEffectDelivery {
 struct AlternativeEffectCommit {
     private(set) var count: Int = 0
 
-    @Action("duplicate") mutating func duplicate() throws {
+    @Action mutating func duplicate() throws {
         try require(count == 0)
         let first = try oneOf(Set<Bool>([false, true]))
         if first {

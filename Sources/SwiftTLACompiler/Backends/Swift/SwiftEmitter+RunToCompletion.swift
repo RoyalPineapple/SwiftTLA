@@ -90,8 +90,6 @@ extension SwiftEmitter {
             let path: MachineExecutionReport.StepPath
             if let plan = model.fieldIdentityPlans[action.id] {
                 path = plan.deferredCollectionWrites.isEmpty ? .straightLine(commitsInPlace: true) : .inPlace
-            } else if model.processTransitionPlans[action.id] != nil {
-                path = .straightLine(commitsInPlace: true)
             } else {
                 switch stepPath(for: action) {
                 case .inPlace: path = .inPlace
@@ -101,9 +99,7 @@ extension SwiftEmitter {
             }
             var run: MachineExecutionReport.RunStep?
             if case .plan(let plan) = support, plan.steps.values.contains(where: { $0.compiledAction == action.id }) {
-                run = model.processTransitionPlans.isEmpty
-                    ? (inlineSteps(of: action).map { .inline(changesInPlace: !inPlaceSites(in: $0).isEmpty) } ?? .send)
-                    : .send
+                run = inlineSteps(of: action).map { .inline(changesInPlace: !inPlaceSites(in: $0).isEmpty) } ?? .send
             }
             let enumerated = action.bindings.filter(argumentCheckEnumeratesDomain).map(\.sourceName)
             return .init(name: actionName(action.id), path: path, run: run, argumentChecksEnumeratingDomain: enumerated)
@@ -219,8 +215,7 @@ extension SwiftEmitter {
     mutating func runToCompletionDeclarations(bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
         guard case .plan(let plan) = runToCompletionSupport() else { return [] }
         func body(_ action: GeneratedMachineAPI.Action) -> StepBody? {
-            // Process preparations commit through send, including its runtime freshness update.
-            model.processTransitionPlans.isEmpty ? bodies[action.compiledAction] : nil
+            bodies[action.compiledAction]
         }
         // With no step body, the state stays in `_execution`, where `send` changes it.
         let usesLocals = plan.steps.values.contains { body($0) != nil }

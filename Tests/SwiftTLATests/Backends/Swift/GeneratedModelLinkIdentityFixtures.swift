@@ -7,12 +7,12 @@ enum ValidationSliceFixture {
     struct Counter {
         private(set) var value: Int = 0
 
-        @Action("advance") mutating func advance() throws {
+        @Action mutating func advance() throws {
             try require(value == 0)
             value = 1
         }
 
-        @Invariant("bounded") var bounded: Bool { value <= 1 }
+        @Invariant var bounded: Bool { value <= 1 }
 
         static func scenarios() throws -> [Machine.ValidationScenario] {
             [.run("safety", checking: [.bounded])]
@@ -27,12 +27,12 @@ enum LongerValidationOwner {
         struct Counter {
             private(set) var value: Int = 0
 
-            @Action("advance") mutating func advance() throws {
+            @Action mutating func advance() throws {
                 try require(value == 0)
                 value = 1
             }
 
-            @Invariant("bounded") var bounded: Bool { value <= 1 }
+            @Invariant var bounded: Bool { value <= 1 }
 
             static func scenarios() throws -> [Machine.ValidationScenario] {
                 [.run("safety", checking: [.bounded])]

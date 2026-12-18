@@ -21,13 +21,13 @@ private func bufferModel(width: Int) -> String {
             var ready: Bool = true
             var limit: Int = 9_223_372_036_854_775_807
 
-            @Action("write") mutating func write() throws {
+            @Action mutating func write() throws {
                 try require(ready)
                 left[0] += 1
                 right[1] += 1
             }
 
-            @Action("refuse") mutating func refuse() throws {
+            @Action mutating func refuse() throws {
                 try require(!ready)
                 left[0] = limit + 1
                 right[1] = 1

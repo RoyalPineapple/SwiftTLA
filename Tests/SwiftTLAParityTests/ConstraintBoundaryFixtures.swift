@@ -11,7 +11,7 @@ struct ConstraintReachabilityCounter {
 
     @TLAName("advance") private mutating func advance() { count += 1 }
     @Constraint var admitted: Bool { count < 2 }
-    @Reachable("excluded") var excluded: Bool { count == 2 }
+    @Reachable var excluded: Bool { count == 2 }
 }
 
 @TLAModel
@@ -25,7 +25,7 @@ struct ConstraintBoundaryCounter {
 
     @TLAName("advance") private mutating func advance() { count += 1 }
     @Constraint var admitted: Bool { count < 2 }
-    @Invariant("Bounded") var bounded: Bool { count < safetyLimit }
+    @TLAName("Bounded") @Invariant var bounded: Bool { count < safetyLimit }
 }
 
 @TLAModel
@@ -38,5 +38,5 @@ struct ConstraintInitialCounter {
 
     @TLAName("stay") private mutating func stay() {}
     @Constraint var admitted: Bool { count < 2 }
-    @Invariant("Bounded") var bounded: Bool { count < 2 }
+    @TLAName("Bounded") @Invariant var bounded: Bool { count < 2 }
 }

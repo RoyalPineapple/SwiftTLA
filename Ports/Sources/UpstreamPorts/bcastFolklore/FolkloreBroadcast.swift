@@ -42,7 +42,7 @@ package struct FolkloreBroadcastModel {
         processCount > 0 && threshold >= faultLimit && faultLimit >= 0 && threshold <= (processCount - 1) / 2
     }
 
-    @Action("Step") mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
+    @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
         try require(correct.contains(process) && phases[process]! != .cr)
         let delivery = try oneOf(Set.all(subsetsOf: sent))
         try require(inboxes[process]!.isSubset(of: delivery))
@@ -69,24 +69,24 @@ package struct FolkloreBroadcastModel {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashes) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
             && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
             && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
     }
 
-    @Temporal("UnforgLtl") var unforgeability: TemporalProperty {
+    @TLAName("UnforgLtl") @Temporal var unforgeability: TemporalProperty {
         .conditional(correct.allSatisfy { process in phases[process]! == .v0 }, then: .always(!accepted), else: .always(true))
     }
 
-    @Temporal("CorrLtl") var correctness: TemporalProperty {
+    @TLAName("CorrLtl") @Temporal var correctness: TemporalProperty {
         .conditional(correct.allSatisfy { process in phases[process]! == .v1 }, then: .eventually(accepted), else: .always(true))
     }
 
-    @Temporal("RelayLtl") var relay: TemporalProperty { .leadsTo(accepted, allAccepted) }
+    @TLAName("RelayLtl") @Temporal var relay: TemporalProperty { .leadsTo(accepted, allAccepted) }
 
-    @Temporal("ReliableChan") var reliableChannel: TemporalProperty {
+    @TLAName("ReliableChan") @Temporal var reliableChannel: TemporalProperty {
         // An unsent ECHO witnesses the existential. After all sends, deliveries persist and correct only shrinks.
         .leadsTo(messages.isSubset(of: sent), messages.contains { message in
             correct.allSatisfy { process in inboxes[process]!.contains(message) }

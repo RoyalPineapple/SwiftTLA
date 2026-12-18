@@ -9,22 +9,22 @@ struct InPlaceSetSteps {
     private(set) var cursor: Int = anyOf(0...2)
     private(set) var stride: Int = anyOf(Set<Int>([1, 9223372036854775807]))
 
-    @Action("insert") mutating func insert() throws {
+    @Action mutating func insert() throws {
         try require(cursor < 6)
         members.insert(cursor)
         cursor = cursor + 1
     }
 
-    @Action("remove") mutating func remove() { members.remove(cursor) }
+    @Action mutating func remove() { members.remove(cursor) }
 
-    @Action("removePresent") mutating func removePresent() throws {
+    @Action mutating func removePresent() throws {
         try require(members.contains(cursor))
         members.remove(cursor)
     }
 
-    @Action("insertSum") mutating func insertSum() { members.insert(cursor + stride) }
+    @Action mutating func insertSum() { members.insert(cursor + stride) }
 
-    @Action("rewind") mutating func rewind() throws {
+    @Action mutating func rewind() throws {
         try require(cursor > 0)
         cursor = cursor - 1
     }

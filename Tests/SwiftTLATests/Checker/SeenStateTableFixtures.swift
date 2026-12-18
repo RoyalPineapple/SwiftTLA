@@ -8,12 +8,12 @@ struct SeenStateGrid {
     private(set) var x: Int = 0
     private(set) var y: Int = 0
 
-    @Action("right") mutating func right() throws {
+    @Action mutating func right() throws {
         try require(x < 149)
         x += 1
     }
 
-    @Action("up") mutating func up() throws {
+    @Action mutating func up() throws {
         try require(y < 149)
         y += 1
     }

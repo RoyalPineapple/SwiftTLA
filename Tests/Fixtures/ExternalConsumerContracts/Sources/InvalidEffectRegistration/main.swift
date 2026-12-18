@@ -10,7 +10,7 @@ typealias LeakedRequest = CommandsRequests.Request
 struct Mixed {
     private(set) var count: Int = 0
 
-    @Action("stop") mutating func stop() {
+    @Action mutating func stop() {
         count = 1
         effects.stop()
     }
@@ -20,7 +20,7 @@ struct Mixed {
 struct Plain {
     private(set) var count: Int = 0
 
-    @Action("stop") mutating func stop() {
+    @Action mutating func stop() {
         count = 1
     }
 }

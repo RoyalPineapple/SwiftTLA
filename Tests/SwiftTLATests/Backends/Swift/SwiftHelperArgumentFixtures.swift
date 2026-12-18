@@ -11,15 +11,15 @@ struct SwiftHelperArgumentsModel: Sendable {
 
     static func second(_ first: Int, _ second: Int) -> Int { second }
 
-    @Action("competingFailures") mutating func competingFailures() {
+    @Action mutating func competingFailures() {
         result = Self.second(largest + 1, 1 / divisor)
     }
 
-    @Action("skipped") mutating func skipped() {
+    @Action mutating func skipped() {
         result = divisor == 0 ? 7 : Self.second(largest + 1, 1 / divisor)
     }
 
-    @Action("success") mutating func success() {
+    @Action mutating func success() {
         result = Self.second(largest, 7)
     }
 }

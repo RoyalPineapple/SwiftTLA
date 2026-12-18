@@ -14,14 +14,14 @@ struct RootedVisit<Key: TLAKey> {
     private(set) var seen: Set<Key> = []
     private(set) var last: [Key] = []
 
-    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) throws {
+    @Action mutating func insert(@In(\Self.keys) key: Key) throws {
         try require(!seen.contains(key))
         try require(key == first || seen.contains(first))
         seen.insert(key)
         last.append(key)
     }
 
-    @Invariant("seenIsConfigured") var seenIsConfigured: Bool { seen.isSubset(of: keys) }
+    @Invariant var seenIsConfigured: Bool { seen.isSubset(of: keys) }
 }
 
 /// `KeyedVisit` with a temporal property. TLC cannot check a temporal property on a symmetry-reduced
@@ -32,13 +32,13 @@ struct SettlingKeyedVisit<Key: TLAKey> {
 
     private(set) var seen: Set<Key> = []
 
-    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) throws {
+    @Action mutating func insert(@In(\Self.keys) key: Key) throws {
         try require(!seen.contains(key))
         seen.insert(key)
     }
 
-    @Invariant("seenIsConfigured") var seenIsConfigured: Bool { seen.isSubset(of: keys) }
-    @Temporal("settles") var settles: TemporalProperty { .eventually(seen == keys) }
+    @Invariant var seenIsConfigured: Bool { seen.isSubset(of: keys) }
+    @Temporal var settles: TemporalProperty { .eventually(seen == keys) }
 }
 
 /// This file, which holds the source the compiler reads.

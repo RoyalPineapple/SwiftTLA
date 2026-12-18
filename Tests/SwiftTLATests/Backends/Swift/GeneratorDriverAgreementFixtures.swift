@@ -7,6 +7,6 @@ public struct PublicStateDefaults {
     private(set) public var count: Int = 1 + 1
     private(set) public var open: Bool = !false
 
-    @Action("grow") mutating func grow() { count += 1 }
+    @Action mutating func grow() { count += 1 }
     @Constraint var admitted: Bool { count < 4 }
 }

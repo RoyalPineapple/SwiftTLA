@@ -7,11 +7,11 @@ struct InitialSelectionCounter {
     private(set) var keepGoing: Bool = anyOf([false, true])
 
     @SwiftTLAMacros.Initial
-    @Invariant("Allowed") var allowed: Bool { count < 2 }
+    @TLAName("Allowed") @Invariant var allowed: Bool { count < 2 }
 
-    @Invariant("BeforeTwo") var beforeTwo: Bool { count < 2 || keepGoing }
+    @TLAName("BeforeTwo") @Invariant var beforeTwo: Bool { count < 2 || keepGoing }
 
-    @Action("Advance") mutating func advance() throws {
+    @TLAName("Advance") @Action mutating func advance() throws {
         try require(count < 2)
         count += 1
     }
@@ -24,7 +24,7 @@ struct PreferredSelectionFields {
 
     static var initial: State { .init(right: 1, left: 0) }
 
-    @Action("copyRight") mutating func copyRight() {
+    @Action mutating func copyRight() {
         left = right
     }
 }

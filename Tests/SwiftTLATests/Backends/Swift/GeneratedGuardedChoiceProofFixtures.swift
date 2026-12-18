@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct GeneratedGuardedChoiceProofModel {
     private(set) var selected: Int = 0
 
-    @Action("choose") mutating func choose() throws {
+    @Action mutating func choose() throws {
         try require(selected == 0)
         let value = try oneOf(1...2)
         selected = value

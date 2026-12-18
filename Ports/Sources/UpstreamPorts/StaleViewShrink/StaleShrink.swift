@@ -38,13 +38,13 @@ package struct StaleShrink {
     @Assumption var validBounds: Bool { minimumHolders >= 0 && maximumLag > 0 && waitTicks > 0 }
     @Assumption var validRule: Bool { isPatient || rule == "tb" }
 
-    @Action("Announce") mutating func announce(@In(\Self.nodes) node: Int) throws {
+    @TLAName("Announce") @Action mutating func announce(@In(\Self.nodes) node: Int) throws {
         try require(now < announcementWindow && holds.contains(node) && !announced.contains(node))
         intent[node] = now + waitTicks
         announced.insert(node)
     }
 
-    @Action("Recheck") mutating func recheck(@In(\Self.nodes) node: Int) throws {
+    @TLAName("Recheck") @Action mutating func recheck(@In(\Self.nodes) node: Int) throws {
         try require(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
         let age = try oneOf(1...maximumLag)
         let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
@@ -60,7 +60,7 @@ package struct StaleShrink {
         intent[node] = shouldWait ? now + 1 : 0
     }
 
-    @Action("AdvanceTime") mutating func advanceTime() throws {
+    @TLAName("AdvanceTime") @Action mutating func advanceTime() throws {
         try require(now < horizon)
         try require(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
         let announcers = nodes.filter { node in intent[node]! != 0 }
@@ -69,17 +69,17 @@ package struct StaleShrink {
         now += 1
     }
 
-    @Action("Done") mutating func done() throws { try require(now == horizon) }
+    @TLAName("Done") @Action mutating func done() throws { try require(now == horizon) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         now >= 0 && now <= horizon && holds.isSubset(of: nodes) && announced.isSubset(of: nodes)
             && Set(intent.keys) == nodes && nodes.allSatisfy { node in intent[node]! >= 0 && intent[node]! <= horizon + waitTicks }
             && snapshots.count <= maximumLag && snapshots.allSatisfy { view in
                 view.first.isSubset(of: nodes) && view.second.isSubset(of: nodes)
             }
     }
-    @Invariant("Safety") var safety: Bool { holds.count >= minimumHolders }
-    @Invariant("Progress") var progress: Bool {
+    @TLAName("Safety") @Invariant var safety: Bool { holds.count >= minimumHolders }
+    @TLAName("Progress") @Invariant var progress: Bool {
         now != horizon || announced.isEmpty || nodes.count <= minimumHolders || holds != nodes
     }
 }

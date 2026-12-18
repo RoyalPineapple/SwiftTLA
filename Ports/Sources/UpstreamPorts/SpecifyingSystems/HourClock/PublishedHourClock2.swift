@@ -8,11 +8,11 @@ import SwiftTLAMacros
 package struct PublishedHourClock2Model {
     private(set) package var hr: Int = anyOf(1...12)
 
-    @Action("HCnxt") mutating func tick() {
+    @TLAName("HCnxt") @Action mutating func tick() {
         hr = hr == 12 ? 1 : hr + 1
     }
 
-    @Refinement("HC2", behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
+    @TLAName("HC2") @Refinement(behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
         .init(hr: hr)
     }
 }

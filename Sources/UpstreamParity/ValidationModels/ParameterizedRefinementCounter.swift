@@ -11,7 +11,7 @@ package struct ParameterizedAbstractCounter {
         abstractValue = limit
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(abstractValue < limit + 1)
         abstractValue += 1
     }
@@ -27,12 +27,12 @@ package struct ParameterizedRefinementCounter {
         count = limit + 1
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(count < limit + 2)
         count += 1
     }
 
-    @Refinement("Refines") var target: (
+    @TLAName("Refines") @Refinement var target: (
         configuration: ParameterizedAbstractCounter.Configuration, state: ParameterizedAbstractCounter.State
     ) {
         (configuration: .init(limit: limit + 1), state: .init(abstractValue: count))

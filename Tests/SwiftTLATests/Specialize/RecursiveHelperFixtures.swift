@@ -34,20 +34,20 @@ struct RecursiveHelperLedger {
         number == 0 ? false : isEven(number - 1)
     }
 
-    @Action("post") mutating func post() throws {
+    @Action mutating func post() throws {
         try require(Self.total(entries) < 6)
         entries.append(1)
     }
 
-    @Action("settle") mutating func settle() {
+    @Action mutating func settle() {
         balance = Self.totalFrom(entries, 0)
     }
 
-    @Invariant("BalanceNeverExceedsTheEntries") var balanceNeverExceedsTheEntries: Bool {
+    @TLAName("BalanceNeverExceedsTheEntries") @Invariant var balanceNeverExceedsTheEntries: Bool {
         balance <= Self.total(entries) && Self.length(entries) >= 2
     }
 
-    @Invariant("ParityIsDecided") var parityIsDecided: Bool {
+    @TLAName("ParityIsDecided") @Invariant var parityIsDecided: Bool {
         Self.isEven(balance) != Self.isOdd(balance)
     }
 }
@@ -67,13 +67,13 @@ struct LexicographicOrderHelper {
                 : (lhs[index] > rhs[index] ? false : isLexLeq(lhs, rhs, index + 1)))
     }
 
-    @Action("compare") mutating func compare() {
+    @Action mutating func compare() {
         ordered = Self.isLexLeq(left, right, 0)
     }
 
     // An independent action's statements run in order: `left = right; right = left` would leave both equal, so the
     // step writes the exchanged arrays as values.
-    @Action("exchange") mutating func exchange() {
+    @Action mutating func exchange() {
         left = [1, 3, 0]
         right = [1, 2]
     }

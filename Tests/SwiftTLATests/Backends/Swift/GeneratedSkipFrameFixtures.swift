@@ -6,9 +6,9 @@ import SwiftTLAMacros
 struct GeneratedSkipFrameModel {
     private(set) var value: Int = 0
 
-    @Action("stay") mutating func stay() throws {
+    @Action mutating func stay() throws {
         try require(true)
     }
 
-    @Invariant("Preserved") var preserved: Bool { value == 0 }
+    @TLAName("Preserved") @Invariant var preserved: Bool { value == 0 }
 }

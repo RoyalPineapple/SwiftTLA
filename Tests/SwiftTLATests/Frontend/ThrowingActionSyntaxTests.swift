@@ -15,11 +15,11 @@ struct ThrowingActionSyntaxTests {
             var n: Int = 0
             var seen: Set<Int> = []
 
-            @Action("step") mutating func step()\(effects) {
+            @Action mutating func step()\(effects) {
         \(body)
             }
 
-            @Invariant("Small") var small: Bool { n < 9 }
+            @TLAName("Small") @Invariant var small: Bool { n < 9 }
         }
         """
     }

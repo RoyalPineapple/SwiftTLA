@@ -57,7 +57,7 @@ package struct BoscoModel {
     var decideAt: Int { (population + 3 * tolerance) / 2 + 1 }
     var proposeAt: Int { (population - tolerance) / 2 + 1 }
 
-    @Action("Step") mutating func receiveAndAdvance(@In(\Self.correct) process: Int) throws {
+    @TLAName("Step") @Action mutating func receiveAndAdvance(@In(\Self.correct) process: Int) throws {
         let inbox = try oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
         try require(received[process]!.isSubset(of: inbox))
         received[process] = inbox
@@ -99,7 +99,7 @@ package struct BoscoModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
             && Dictionary.all(from: correct, to: Phase.allCases).contains(phase)
             && Set(received.keys) == correct
@@ -109,12 +109,12 @@ package struct BoscoModel {
     var decidedZero: Bool { correct.contains { process in phase[process]! == .d0 } }
     var decidedOne: Bool { correct.contains { process in phase[process]! == .d1 } }
 
-    @Invariant("Lemma3_0") var lemma3Zero: Bool { !decidedZero || !decidedOne }
-    @Invariant("Lemma3_1") var lemma3One: Bool { !decidedOne || !decidedZero }
-    @Invariant("Lemma4_0") var lemma4Zero: Bool {
+    @TLAName("Lemma3_0") @Invariant var lemma3Zero: Bool { !decidedZero || !decidedOne }
+    @TLAName("Lemma3_1") @Invariant var lemma3One: Bool { !decidedOne || !decidedZero }
+    @TLAName("Lemma4_0") @Invariant var lemma4Zero: Bool {
         !decidedZero || !correct.contains { process in phase[process]! == .u1 }
     }
-    @Invariant("Lemma4_1") var lemma4One: Bool {
+    @TLAName("Lemma4_1") @Invariant var lemma4One: Bool {
         !decidedOne || !correct.contains { process in phase[process]! == .u0 }
     }
 }

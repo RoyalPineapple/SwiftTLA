@@ -21,34 +21,34 @@ package struct SyncTerminationDetectionModel {
 
     var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
 
-    @Action("Terminate") mutating func terminate(@In(\Self.nodes) node: Int) throws {
+    @TLAName("Terminate") @Action mutating func terminate(@In(\Self.nodes) node: Int) throws {
         try require(active[node]!)
         active[node] = false
         let detected = try oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
-    @Action("Wakeup") mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
+    @TLAName("Wakeup") @Action mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
         try require(active[node]!)
         active[destination] = true
     }
 
-    @Fair @Action("DetectTermination") mutating func detectTermination() throws {
+    @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
         try require(terminated)
         terminationDetected = true
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: [true, false]).contains(active)
     }
 
-    @Invariant("TDCorrect") var detectionIsCorrect: Bool { !terminationDetected || terminated }
+    @TLAName("TDCorrect") @Invariant var detectionIsCorrect: Bool { !terminationDetected || terminated }
 
-    @Temporal("Quiescence") var quiescence: TemporalProperty {
+    @TLAName("Quiescence") @Temporal var quiescence: TemporalProperty {
         .alwaysStep(on: terminated) { before, after in !before || after }
     }
 
-    @Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
 
 package enum SyncTerminationDetectionChecks {

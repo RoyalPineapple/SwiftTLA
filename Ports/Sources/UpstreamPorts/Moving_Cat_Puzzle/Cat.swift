@@ -29,7 +29,7 @@ package struct CatModel {
 
     @Assumption var enoughBoxes: Bool { boxCount >= 2 }
 
-    @Action("Next") mutating func next() throws {
+    @TLAName("Next") @Action mutating func next() throws {
         let destination = try oneOf(boxes)
         try require(destination == catBox + 1 || destination == catBox - 1)
         catBox = destination
@@ -45,12 +45,12 @@ package struct CatModel {
     // The observer's move is total, so projecting Next onto cat_box gives Move_Cat.
     @Fairness var moveCat: FairnessRule<Action> { .weak(.next, on: catBox) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         boxes.contains(catBox) && observedBoxes.contains(observedBox)
             && Direction.allCases.contains(direction)
     }
 
-    @Temporal("Victory") var victory: TemporalProperty { .eventually(observedBox == catBox) }
+    @TLAName("Victory") @Temporal var victory: TemporalProperty { .eventually(observedBox == catBox) }
 }
 
 package enum CatChecks {

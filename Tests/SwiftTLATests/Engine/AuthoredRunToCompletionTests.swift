@@ -37,13 +37,13 @@ struct AuthoredRunToCompletionTests {
                     var pc: Location = .start
                     var value: Int = 0
 
-                    @Action("Finish") mutating func finish() throws {
+                    @TLAName("Finish") @Action mutating func finish() throws {
                         try require(pc == .start)
                         value = 1
                         pc = .done
                     }
 
-                    @Action("Terminating") mutating func terminate() throws {
+                    @TLAName("Terminating") @Action mutating func terminate() throws {
                         try require(pc == .done)
                         \(terminalSuffix)
                     }

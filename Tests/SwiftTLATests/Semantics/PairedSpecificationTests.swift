@@ -118,7 +118,7 @@ struct PairedSpecificationTests {
             @TLAModel(effects: ReadingEffect.self) struct Meter {
                 fileprivate(set) var sent: Bool = false
 
-                @Action("tick") mutating func tick() throws {
+                @Action mutating func tick() throws {
                     try require(!sent)
                     sent = true
                     effects.reading(value: 1)
@@ -128,8 +128,8 @@ struct PairedSpecificationTests {
             @TLAModel struct Log {
                 fileprivate(set) var last: Int = 0
 
-                @Action("record") mutating func record(@In(1...2) value: Int) { last = value }
-                @Action("discard") mutating func discard(@In(1...2) value: Int) { last = value + 10 }
+                @Action mutating func record(@In(1...2) value: Int) { last = value }
+                @Action mutating func discard(@In(1...2) value: Int) { last = value + 10 }
             }
 
             @PairBuilder
@@ -142,7 +142,8 @@ struct PairedSpecificationTests {
     @Test("A formal action name reaches the generated label, native dispatch and formal export",
           arguments: ["@Action", "@SwiftTLAMacros.Action"])
     func payloadDeliveryPreservesFormalActionName(_ marker: String) throws {
-        let source = Self.typedDeliverySource.replacingOccurrences(of: #"@Action("record")"#, with: "\(marker)(\"StoreReading\")")
+        let source = Self.typedDeliverySource.replacingOccurrences(of: "@Action mutating func record(",
+            with: "@TLAName(\"StoreReading\") \(marker) mutating func record(")
         try #require(source != Self.typedDeliverySource)
         let compiled = try CompiledModel(source: source, declarationNamed: "TypedDeliveryPair")
         let expected = ["meter_tick", "log_StoreReading", "log_discard", "deliver_meter_reading"]
@@ -353,8 +354,8 @@ struct PairedSpecificationTests {
                 public typealias Index = Int
                 public private(set) var value: Int = 0
 
-                @Action("StoreIndexed") public mutating func record(@In(1...2) index: Index) { value = index }
-                @Action("reset") public mutating func reset() { value = 0 }
+                @TLAName("StoreIndexed") @Action public mutating func record(@In(1...2) index: Index) { value = index }
+                @Action public mutating func reset() { value = 0 }
             }
             """
         let client = """

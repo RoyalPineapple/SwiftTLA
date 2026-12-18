@@ -37,7 +37,7 @@ struct AuthoringRestrictionTests {
 
             init(start: Int) { self.start = start }
 
-            @Action("Increment") mutating func increment(@In(0...1) by step: Int) throws {
+            @TLAName("Increment") @Action mutating func increment(@In(0...1) by step: Int) throws {
                 try require(count < Self.limit)
                 bump(step)
                 let pick = randomElement(from: [1, 2])
@@ -61,7 +61,7 @@ struct AuthoringRestrictionTests {
         let source = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Action("A") mutating func a() { n += 1 }
+                @TLAName("A") @Action mutating func a() { n += 1 }
                 mutating func reset() { n = 0 }
                 public mutating func clear() { n = 0 }
             }
@@ -81,7 +81,7 @@ struct AuthoringRestrictionTests {
         ("var n: Int { get { 0 } set { } }", "private(set) var n: Int { get { 0 } set { } }")
     ])
     func settableState(written: String, fixedSpelling: String) throws {
-        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        let source = "@TLAModel struct M {\n    \(written)\n    @TLAName(\"A\") @Action mutating func a() {}\n}"
         #expect(try rules(source) == ["settable-state"])
         let result = try fixed(source)
         #expect(result.contains(fixedSpelling))
@@ -90,7 +90,7 @@ struct AuthoringRestrictionTests {
 
     @Test("A model nested in a pair gets fileprivate(set), so the pair's machine can still load its state")
     func nestedModelSetter() throws {
-        let source = "@TLAModel struct M {\n    var n = 0\n    @Action(\"A\") mutating func a() {}\n}"
+        let source = "@TLAModel struct M {\n    var n = 0\n    @TLAName(\"A\") @Action mutating func a() {}\n}"
         #expect(try fixed(source, nestedInModel: true).contains("fileprivate(set) var n = 0"))
     }
 
@@ -100,7 +100,7 @@ struct AuthoringRestrictionTests {
             @TLAModel struct M {
                 static var limit = 3
                 static var derived: Int { 3 }
-                @Action("A") mutating func a() {}
+                @TLAName("A") @Action mutating func a() {}
             }
             """
         #expect(try rules(source) == ["static-stored-var"])
@@ -116,7 +116,7 @@ struct AuthoringRestrictionTests {
         ("actor Box {}", "nested-reference-type")
     ])
     func referenceState(written: String, rule: String) throws {
-        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        let source = "@TLAModel struct M {\n    \(written)\n    @TLAName(\"A\") @Action mutating func a() {}\n}"
         #expect(try rules(source).contains(rule))
     }
 
@@ -127,7 +127,7 @@ struct AuthoringRestrictionTests {
                 final class Node {}
                 struct Entry { var node: Node }
                 private(set) var entry: Entry? = nil
-                @Action("A") mutating func a() {}
+                @TLAName("A") @Action mutating func a() {}
             }
             """
         #expect(try rules(source) == ["nested-reference-type", "reference-type-state"])
@@ -140,7 +140,7 @@ struct AuthoringRestrictionTests {
                 struct Entry { var id: Int }
                 enum Phase { case idle, busy(Entry) }
                 private(set) var phase = Phase.idle
-                @Action("A") mutating func a() {}
+                @TLAName("A") @Action mutating func a() {}
             }
             """
         #expect(try rules(source).isEmpty)
@@ -182,8 +182,8 @@ struct AuthoringRestrictionTests {
         let rejected = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Action("A") mutating func a() { n += 1 }
-                @Action("B") mutating func b() { a(); self.a() }
+                @TLAName("A") @Action mutating func a() { n += 1 }
+                @TLAName("B") @Action mutating func b() { a(); self.a() }
                 @Process("run") private static func run() async throws { try await step() }
                 private mutating func step() { a() }
             }
@@ -192,8 +192,8 @@ struct AuthoringRestrictionTests {
         let accepted = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Action("A") mutating func a() { bump() }
-                @Action("B") mutating func b() { bump() }
+                @TLAName("A") @Action mutating func a() { bump() }
+                @TLAName("B") @Action mutating func b() { bump() }
                 private mutating func bump() { n += 1 }
             }
             """
@@ -208,7 +208,7 @@ struct AuthoringRestrictionTests {
         "private func g() { let f = { [unowned box = Box()] in _ = box } }"
     ])
     func unsafeConstruct(written: String) throws {
-        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        let source = "@TLAModel struct M {\n    \(written)\n    @TLAName(\"A\") @Action mutating func a() {}\n}"
         #expect(try rules(source).contains("unsafe-construct"))
     }
 
@@ -227,7 +227,7 @@ struct AuthoringRestrictionTests {
         let source = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Action("A") mutating func a() { \(statement) }
+                @TLAName("A") @Action mutating func a() { \(statement) }
             }
             """
         #expect(try rules(source) == ["hidden-input"])
@@ -240,7 +240,7 @@ struct AuthoringRestrictionTests {
                 enum Task { case idle, random }
                 private(set) var time = 0
                 private(set) var task = Task.idle
-                @Action("A") mutating func a() {
+                @TLAName("A") @Action mutating func a() {
                     time += 1
                     task = .random
                     let next = Task.idle
@@ -268,7 +268,7 @@ struct AuthoringRestrictionTests {
                 let seen: Set<Int>
                 let table: [Int: Int]
                 let list: [Int]
-                @Action("A") mutating func a() { \(loop) }
+                @TLAName("A") @Action mutating func a() { \(loop) }
             }
             """
         #expect(try rules(source) == (rejected ? ["unordered-iteration"] : []))
@@ -281,9 +281,9 @@ struct AuthoringRestrictionTests {
                 @TLAModel struct Inner {
                     var n = 0
                     mutating func reset() { n = Int.random(in: 0...1) }
-                    @Action("A") mutating func a() {}
+                    @TLAName("A") @Action mutating func a() {}
                 }
-                @Action("A") mutating func a() {}
+                @TLAName("A") @Action mutating func a() {}
             }
             """
         #expect(try rules(source).isEmpty)

@@ -7,5 +7,5 @@ struct InvalidObservedModelState {
         didSet {}
     }
 
-    @Action("advance") mutating func advance() { count += 1 }
+    @Action mutating func advance() { count += 1 }
 }

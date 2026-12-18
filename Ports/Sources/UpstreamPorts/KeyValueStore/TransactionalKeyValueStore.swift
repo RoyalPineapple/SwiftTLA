@@ -44,16 +44,16 @@ package struct TransactionalKeyValueStoreModel {
     }
 
     @Assumption var valuesExcludeSentinel: Bool { !values.contains(.absent) }
-    @Symmetry("transactionSymmetry") var transactionSymmetry: Set<Transaction> { transactions }
+    @Symmetry var transactionSymmetry: Set<Transaction> { transactions }
 
-    @Action("OpenTx") mutating func open(@In(\Self.transactions) transaction: Transaction) throws {
+    @TLAName("OpenTx") @Action mutating func open(@In(\Self.transactions) transaction: Transaction) throws {
         try require(!openTransactions.contains(transaction))
         openTransactions.insert(transaction)
         snapshots[transaction] = store
     }
 
     // The published Next chooses an open transaction internally for every remaining operation.
-    @Action("Next") mutating func advanceOpenTransaction() throws {
+    @TLAName("Next") @Action mutating func advanceOpenTransaction() throws {
         let transaction = try oneOf(openTransactions)
         let operation = try oneOf(Operation.allCases)
         switch operation {
@@ -88,14 +88,14 @@ package struct TransactionalKeyValueStoreModel {
         }
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         stores.contains(store) && openTransactions.isSubset(of: transactions)
             && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in stores.contains(snapshots[transaction]!) }
             && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(written)
             && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(missed)
     }
 
-    @Invariant("TxLifecycle") var lifecycle: Bool {
+    @TLAName("TxLifecycle") @Invariant var lifecycle: Bool {
         openTransactions.allSatisfy { transaction in
             keys.allSatisfy { key in
                 store[key]! == snapshots[transaction]![key]!

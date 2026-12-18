@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct CheckingLevelRandomElementModel {
     private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(randomElement(from: Set(1...Checking.level)) == 1)
         value = value + 1
     }
@@ -17,7 +17,7 @@ struct AuthoredRandomElementModel {
     private(set) var chosen: Int = 0
     private(set) var drawn: Int = 0
 
-    @Action("draw") mutating func draw() throws {
+    @Action mutating func draw() throws {
         try require(chosen == 0)
         let choice = try oneOf(1...2)
         try require(printValue(choice))

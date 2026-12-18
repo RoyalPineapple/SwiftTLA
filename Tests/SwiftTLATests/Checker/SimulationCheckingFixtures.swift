@@ -24,12 +24,12 @@ enum RevisitedStateCheckingLevelModel {
 struct CandidateSafetySimulationModel {
     private(set) var value: Int = 2
 
-    @Action("choose") mutating func choose() throws {
+    @Action mutating func choose() throws {
         let selected = try oneOf(0...1)
         value = selected
     }
 
-    @Invariant("NonZero") var nonzero: Bool { value != 0 }
+    @TLAName("NonZero") @Invariant var nonzero: Bool { value != 0 }
 }
 
 struct LastCandidateGenerator: RandomNumberGenerator {

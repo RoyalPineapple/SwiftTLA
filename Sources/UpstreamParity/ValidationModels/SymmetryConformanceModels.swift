@@ -16,9 +16,9 @@ package struct SymmetryConformanceScope2: Sendable {
 
     private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) throws {
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try require(chosen[member]! == 0)
         chosen[member] = 1
     }
@@ -39,9 +39,9 @@ package struct SymmetryConformanceScope3: Sendable {
 
     private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) throws {
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try require(chosen[member]! == 0)
         chosen[member] = 1
     }
@@ -62,9 +62,9 @@ package struct SymmetryConformanceScope4: Sendable {
 
     private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) throws {
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try require(chosen[member]! == 0)
         chosen[member] = 1
     }
@@ -85,9 +85,9 @@ package struct SymmetryConformanceScope5: Sendable {
 
     private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) throws {
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try require(chosen[member]! == 0)
         chosen[member] = 1
     }

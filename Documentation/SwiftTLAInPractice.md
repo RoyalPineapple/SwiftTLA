@@ -32,7 +32,7 @@ While Alice’s payment is being authorized, the actor is free to handle Bob’s
 What must always be true, no matter who pays first?
 
 ```swift
-@Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
+@Invariant var oneSeat: Bool { booked.count <= 1 }
 ```
 
 At most one person can own the seat. That’s an *invariant*, a rule that must hold at the start and after every step.
@@ -99,7 +99,7 @@ The mistake was treating an unsold seat as an available seat. Alice needs to hol
 We can make that decision in the same actor step that starts the purchase. With `reserveFirst` enabled, the third guard turns Bob away while Alice’s payment is pending.
 
 ```swift
-@Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) throws {
+@Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
     try require(booked.isEmpty)
     try require(!pending.contains(buyer))
     try require(!reserveFirst || pending.isEmpty)
@@ -142,25 +142,25 @@ public struct TicketOffice {
 
     static let buyers = 1...2
 
-    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) throws {
+    @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
         try require(booked.isEmpty)
         try require(!pending.contains(buyer))
         try require(!reserveFirst || pending.isEmpty)
         pending.insert(buyer)
     }
 
-    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) throws {
+    @Action mutating func approve(@In(Self.buyers) buyer: Int) throws {
         try require(pending.contains(buyer))
         pending.remove(buyer)
         booked.insert(buyer)
     }
 
-    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) throws {
+    @Action mutating func decline(@In(Self.buyers) buyer: Int) throws {
         try require(pending.contains(buyer))
         pending.remove(buyer)
     }
 
-    @Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
+    @Invariant var oneSeat: Bool { booked.count <= 1 }
 }
 ```
 
@@ -306,7 +306,7 @@ flowchart TD
 The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L160-L173)
 
 ```swift
-@Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+@Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
 The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139)
@@ -319,7 +319,7 @@ The compiler derives the control location from the `@Process` method. `pick` ret
 <summary>Inspect the completion rule, fairness assumption and larger execution tests</summary>
 
 ```swift
-@Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
+@Invariant var finishedMergeHoldsEveryInputValue: Bool {
     position != .finished || (left.allSatisfy { value in merged.contains(value) }
         && right.allSatisfy { value in merged.contains(value) })
 }
@@ -342,7 +342,7 @@ The execution tests compare the generated result with `Set(left).union(right).so
 In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position[process]` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L166)
 
 ```swift
-@Invariant("MutualExclusion") var mutualExclusion: Bool {
+@TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
     processes.allSatisfy { first in
         processes.allSatisfy { second in
             first == second || !(position[first] == .critical && position[second] == .critical)
@@ -354,7 +354,7 @@ In Dijkstra’s mutual exclusion model, each process follows the same code. The 
 When a process is trying to enter, `DeadlockFreedom` requires that *some* process eventually reach the critical section. `anyoneCritical` checks whether any process is there.
 
 ```swift
-@Temporal("DeadlockFreedom") func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
+@TLAName("DeadlockFreedom") @Temporal func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
     .leadsTo(position[process] != .releaseClaim && position[process] != .withdrawIntent
         && position[process] != .nonCritical, anyoneCritical)
 }

@@ -88,15 +88,15 @@ package struct QuicksortModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("PCorrect") var resultCorrect: Bool {
+    @TLAName("PCorrect") @Invariant var resultCorrect: Bool {
         position != .finished || (permutation && currentIndices.allSatisfy { left in
             ((left + 1)...sequence.count).allSatisfy { right in sequence[left - 1] <= sequence[right - 1] }
         })
     }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && (position != .finished || pendingRanges.isEmpty) && permutation
             && Set(completedAndPendingRanges.flatMap { range in range }) == originalIndices
             && completedAndPendingRanges.allSatisfy { range in
@@ -109,7 +109,7 @@ package struct QuicksortModel {
             }
     }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum QuicksortChecks {

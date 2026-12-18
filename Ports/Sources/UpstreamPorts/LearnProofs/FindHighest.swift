@@ -39,21 +39,21 @@ package struct FindHighestModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         values.count <= maxNat && values.allSatisfy { value in value >= 0 && value <= maxNat }
             && nextIndex >= 1 && nextIndex <= values.count + 1 && nextIndex <= maxNat
             && highest >= -1 && highest <= maxNat
     }
 
-    @Invariant("InductiveInvariant") var examinedValuesAreBounded: Bool {
+    @TLAName("InductiveInvariant") @Invariant var examinedValuesAreBounded: Bool {
         values.prefix(length: nextIndex - 1).allSatisfy { value in value <= highest }
     }
 
-    @Invariant("DoneIndexValue") var finishedIndex: Bool {
+    @TLAName("DoneIndexValue") @Invariant var finishedIndex: Bool {
         position != .finished || nextIndex == values.count + 1
     }
 
-    @Invariant("Correctness") var correctness: Bool {
+    @TLAName("Correctness") @Invariant var correctness: Bool {
         position != .finished || !values.contains { value in value > highest }
     }
 }

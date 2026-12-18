@@ -28,7 +28,7 @@ struct PrimitiveChoiceProcessBindingTests {
         @TLAModel struct ShadowedChoice {
             var value: Int = 0
             private func oneOf(_ values: [\(element)]) -> \(element) { \(result) }
-            @Action("choose") mutating func choose() { \(body) }
+            @Action mutating func choose() { \(body) }
         }
         """
         try requiresRejection(source, model: "ShadowedChoice", token: "oneOf", reason: "'oneOf' is declared in this scope.")
@@ -41,7 +41,7 @@ struct PrimitiveChoiceProcessBindingTests {
         }
         @TLAModel struct LocalChoiceOwner {
             var value: Int = 0
-            @Action("choose") mutating func choose() throws {
+            @Action mutating func choose() throws {
                 let SwiftTLA = [0]
                 let choice = try SwiftTLA.oneOf([2, 4])
                 value = choice
@@ -59,7 +59,7 @@ struct PrimitiveChoiceProcessBindingTests {
             }
             typealias SwiftTLA = Other
             var value: Int = SwiftTLA.anyOf([0, 1])
-            @Action("choose") mutating func choose() { value = 2 }
+            @Action mutating func choose() { value = 2 }
         }
         """
         try requiresRejection(source, model: "InitialChoiceOwner", token: "SwiftTLA.anyOf", reason: "'SwiftTLA' is declared in this scope.")

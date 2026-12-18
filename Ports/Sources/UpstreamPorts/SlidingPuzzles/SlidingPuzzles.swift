@@ -37,7 +37,7 @@ package struct SlidingPuzzlesModel {
         Pair(first: -1, second: 0), Pair(first: 0, second: -1)
     ])
 
-    @Action("Next") mutating func slidePieceOneCell() throws {
+    @TLAName("Next") @Action mutating func slidePieceOneCell() throws {
         let empty = positions.subtracting(Set(board.flatMap { $0 }))
         let emptySquare = try oneOf(empty)
         let offsetToPiece = try oneOf(Self.directions)
@@ -59,11 +59,11 @@ package struct SlidingPuzzlesModel {
         board = others.union([movedPiece])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         board.allSatisfy { piece in piece.isSubset(of: positions) }
     }
 
-    @Invariant("KlotskiGoal") var klotskiGoal: Bool {
+    @TLAName("KlotskiGoal") @Invariant var klotskiGoal: Bool {
         let exit = positions.filter { square in (1...2).contains(square.first) && square.second >= 3 }
         return !board.contains(exit)
     }

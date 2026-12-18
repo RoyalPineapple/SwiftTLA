@@ -6,7 +6,7 @@ struct ActionHelperMachine {
     private(set) var input = 0
     private(set) var output = 0
 
-    @Action("Repeat") mutating func twice() throws {
+    @TLAName("Repeat") @Action mutating func twice() throws {
         input += 1
         let input = 10
         output = input
@@ -21,7 +21,7 @@ struct ActionHelperMachine {
         input += 1
     }
 
-    @Action("Sample") mutating func sample() throws {
+    @TLAName("Sample") @Action mutating func sample() throws {
         input += 1
         try chooseOutput()
     }
@@ -31,7 +31,7 @@ struct ActionHelperMachine {
         output = choice
     }
 
-    @Action("Relay") mutating func relay() {
+    @TLAName("Relay") @Action mutating func relay() {
         input += 1
         relayValues(input + 2, right: input + 9)
     }
@@ -57,7 +57,7 @@ struct ActionHelperUnionMachine {
     private(set) var block: Block = Block.first(Open(account: 0))
     private(set) var signer = 0
 
-    @Action("Sign") mutating func sign() {
+    @TLAName("Sign") @Action mutating func sign() {
         count += 1
         broadcast(Block.second(Send(amount: count)), signer: count + 4)
     }

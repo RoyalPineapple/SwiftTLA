@@ -60,7 +60,7 @@ struct StructModuleNameTests {
         \(attribute)
         struct StandardCounter {
             var count = 0
-            @Action("Advance") mutating func advance() { count += 1 }
+            @TLAName("Advance") @Action mutating func advance() { count += 1 }
         }
         """
     }

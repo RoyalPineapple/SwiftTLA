@@ -70,20 +70,20 @@ package struct APGermanDataModel {
     @Assumption var validNodes: Bool { !nodes.contains(noNode) }
     @Assumption var validData: Bool { !data.contains(noData) }
 
-    @Action("Store") mutating func writeData(@In(\Self.nodes) node: Node, @In(\Self.data) value: Payload) throws {
+    @TLAName("Store") @Action mutating func writeData(@In(\Self.nodes) node: Node, @In(\Self.data) value: Payload) throws {
         try require(cache[node]!.state == .exclusive)
         cache[node]!.data = value
         latestData = value
     }
 
-    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendReq") @Action mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
         try require(requestChannel[node]!.cmd == .empty)
         let command = try oneOf(Self.requests)
         try require(cache[node]!.state == .invalid || (command == .requestExclusive && cache[node]!.state == .shared))
         requestChannel[node]!.cmd = command
     }
 
-    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvReq") @Action mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
         try require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!.cmd))
         currentCommand = requestChannel[node]!.cmd
         requester = node
@@ -91,14 +91,14 @@ package struct APGermanDataModel {
         awaitingInvalidation = sharers
     }
 
-    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendInv") @Action mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
         try require(responseChannel[node]!.cmd == .empty && awaitingInvalidation.contains(node))
         try require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node]!.cmd = .invalidate
         awaitingInvalidation.remove(node)
     }
 
-    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendInvAck") @Action mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
         try require(responseChannel[node]!.cmd == .invalidate && acknowledgementChannel[node]!.cmd == .empty)
         responseChannel[node]!.cmd = .empty
         responseChannel[node]!.data = noData
@@ -109,7 +109,7 @@ package struct APGermanDataModel {
         cache[node]!.data = noData
     }
 
-    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvInvAck") @Action mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
         try require(acknowledgementChannel[node]!.cmd == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node]!.cmd = .empty
         sharers.remove(node)
@@ -120,7 +120,7 @@ package struct APGermanDataModel {
         }
     }
 
-    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
+    @TLAName("SendGnt") @Action mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
         try require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]!.cmd == .empty)
         try require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node]!.cmd = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
@@ -131,7 +131,7 @@ package struct APGermanDataModel {
         requester = noNode
     }
 
-    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
+    @TLAName("RecvGnt") @Action mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
         try require(Self.grants.contains(responseChannel[node]!.cmd))
         cache[node]!.state = responseChannel[node]!.cmd == .grantShared ? CacheState.shared : CacheState.exclusive
         cache[node]!.data = responseChannel[node]!.data
@@ -139,7 +139,7 @@ package struct APGermanDataModel {
         responseChannel[node]!.data = noData
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(cache.keys) == nodes && nodes.allSatisfy { node in
             CacheState.allCases.contains(cache[node]!.state) && payloads.contains(cache[node]!.data)
         }
@@ -161,36 +161,36 @@ package struct APGermanDataModel {
             && data.contains(memoryData) && data.contains(latestData)
     }
 
-    @Invariant("Coherence") var coherence: Bool {
+    @TLAName("Coherence") @Invariant var coherence: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             node == peer || ((cache[node]!.state != .exclusive || cache[peer]!.state == .invalid)
                 && (cache[node]!.state != .shared || cache[peer]!.state == .invalid || cache[peer]!.state == .shared))
         } }
     }
 
-    @Invariant("DataProp") var dataProperty: Bool {
+    @TLAName("DataProp") @Invariant var dataProperty: Bool {
         (exclusiveGranted || memoryData == latestData)
             && nodes.allSatisfy { node in cache[node]!.state == .invalid || cache[node]!.data == latestData }
     }
 
-    @Invariant("TransactionConsistency") var transactionConsistency: Bool {
+    @TLAName("TransactionConsistency") @Invariant var transactionConsistency: Bool {
         (currentCommand == .empty) == (requester == noNode)
     }
 
-    @Invariant("DirectoryAccurate") var directoryAccurate: Bool {
+    @TLAName("DirectoryAccurate") @Invariant var directoryAccurate: Bool {
         nodes.allSatisfy { node in
             (cache[node]!.state != .shared && cache[node]!.state != .exclusive) || sharers.contains(node)
         }
     }
 
-    @Invariant("ExclusiveIsolation") var exclusiveIsolation: Bool {
+    @TLAName("ExclusiveIsolation") @Invariant var exclusiveIsolation: Bool {
         nodes.allSatisfy { node in cache[node]!.state != .exclusive || (exclusiveGranted && nodes.allSatisfy { peer in
             node == peer || (cache[peer]!.state == .invalid && !Self.grants.contains(responseChannel[peer]!.cmd)
                 && acknowledgementChannel[peer]!.cmd != .acknowledge)
         }) }
     }
 
-    @Invariant("WritebackCarriesLatest") var writebackCarriesLatest: Bool {
+    @TLAName("WritebackCarriesLatest") @Invariant var writebackCarriesLatest: Bool {
         nodes.allSatisfy { node in
             acknowledgementChannel[node]!.cmd != .acknowledge || currentCommand == .empty || !exclusiveGranted
                 || (acknowledgementChannel[node]!.data == latestData && nodes.allSatisfy { peer in
@@ -200,7 +200,7 @@ package struct APGermanDataModel {
         }
     }
 
-    @Refinement("Refinement", behavior: .initialAndNext)
+    @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: APGermanControlModel.Configuration, state: APGermanControlModel.State) {
         get throws {
             (configuration: try .init(nodes: nodes, noNode: noNode, other: Node.other),
@@ -213,7 +213,7 @@ package struct APGermanDataModel {
         }
     }
 
-    @Symmetry("symmetry") var symmetry: (Set<Node>, Set<Payload>) { (nodes, data) }
+    @Symmetry var symmetry: (Set<Node>, Set<Payload>) { (nodes, data) }
 }
 
 package enum APGermanDataChecks {

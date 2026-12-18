@@ -67,7 +67,7 @@ public enum FairScope: Sendable {
     case each
 }
 
-/// A temporal property of a struct model: `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(a, b) }`.
+/// A temporal property of a struct model: `@TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(a, b) }`.
 /// The compiler reads the property's source; the value is never computed.
 public typealias TemporalProperty = TemporalCondition<Bool>
 

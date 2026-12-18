@@ -5,28 +5,28 @@ import SwiftTLAMacros
 struct SetStepMachine {
     private(set) var seen: Set<Int> = []
 
-    @Action("add") mutating func add() {
+    @Action mutating func add() {
         seen.insert(1)
     }
 
-    @Action("remove") mutating func remove() throws {
+    @Action mutating func remove() throws {
         try require(seen.contains(1))
         seen.remove(1)
     }
 
-    @Invariant("bounded") var bounded: Bool { seen.isEmpty || seen.contains(1) }
+    @Invariant var bounded: Bool { seen.isEmpty || seen.contains(1) }
 }
 
 @TLAModel
 struct ArrayStepMachine {
     private(set) var values: [Int] = []
 
-    @Action("append") mutating func append() throws {
+    @Action mutating func append() throws {
         try require(values.count < 2)
         values.append(1)
     }
 
-    @Invariant("bounded") var bounded: Bool { values.count <= 2 }
+    @Invariant var bounded: Bool { values.count <= 2 }
 }
 
 @TLAModel
@@ -34,12 +34,12 @@ struct SequenceConcatenationMachine {
     private(set) var front: [Int] = [1]
     private(set) var back: [Int] = [2, 2]
 
-    @Action("combine") mutating func combine() throws {
+    @Action mutating func combine() throws {
         try require(front.count == 1)
         front = front + back
     }
 
-    @Invariant("bounded") var bounded: Bool { front.count <= 3 && back.count == 2 }
+    @Invariant var bounded: Bool { front.count <= 3 && back.count == 2 }
 }
 
 @TLAModel
@@ -49,7 +49,7 @@ struct FallibleSequenceConcatenationMachine {
     private(set) var frontLength: Int = anyOf(1...2)
     private(set) var backLength: Int = anyOf(2...3)
 
-    @Action("combine") mutating func combine() {
+    @Action mutating func combine() {
         front = front.prefix(length: frontLength) + back.prefix(length: backLength)
     }
 }
@@ -60,7 +60,7 @@ struct FallibleSequenceAppendMachine {
     private(set) var values: [Int] = [1]
     private(set) var length: Int = anyOf(1...2)
 
-    @Action("append") mutating func append() {
+    @Action mutating func append() {
         values = values.prefix(length: length)
         values.append(3)
     }
@@ -72,7 +72,7 @@ struct FallibleSequenceLengthMachine {
     private(set) var length: Int = anyOf(1...2)
     private(set) var result: Int = 0
 
-    @Action("measure") mutating func measure() {
+    @Action mutating func measure() {
         result = values.prefix(length: length).count
     }
 }
@@ -89,7 +89,7 @@ struct FallibleSequenceHeadMachine {
         entries[0]
     }
 
-    @Action("readHead") mutating func readHead() {
+    @Action mutating func readHead() {
         result = Self.firstEntry(values.prefix(length: length))
     }
 }
@@ -98,10 +98,10 @@ struct FallibleSequenceHeadMachine {
 struct FiniteInitialStepMachine {
     private(set) var phase: Int = anyOf(Set<Int>([1, 2]))
 
-    @Action("prepare") mutating func prepare() throws {
+    @Action mutating func prepare() throws {
         try require(phase == 1)
         phase = 2
     }
 
-    @Invariant("knownPhase") var knownPhase: Bool { phase == 1 || phase == 2 }
+    @Invariant var knownPhase: Bool { phase == 1 || phase == 2 }
 }

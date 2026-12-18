@@ -35,7 +35,7 @@ package struct GlowingProductModel {
     var hybrids: Int { longHybrid + shortHybrid + tinyHybrid }
     var doubles: Int { longLongDouble + shortLongDouble + tinyShortDouble + product }
 
-    @Fair @Action("heat") mutating func heat() throws {
+    @Fair @Action mutating func heat() throws {
         try require(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
@@ -52,13 +52,13 @@ package struct GlowingProductModel {
         product = 0
     }
 
-    @Fair @Action("cool") mutating func cool() throws {
+    @Fair @Action mutating func cool() throws {
         try require(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Fair @Action("anneal") mutating func anneal() throws {
+    @Fair @Action mutating func anneal() throws {
         try require(tee == "Hot" && stage == "ready")
         let long = try oneOf(0...longTemplate)
         let short = try oneOf(0...shortTemplate)
@@ -76,7 +76,7 @@ package struct GlowingProductModel {
         tinyHybrid += tiny
     }
 
-    @Fair @Action("extend") mutating func extend() throws {
+    @Fair @Action mutating func extend() throws {
         try require(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
@@ -89,7 +89,7 @@ package struct GlowingProductModel {
         tinyHybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && cycle >= 0
             && longTemplate >= 0 && shortTemplate >= 0 && tinyTemplate >= 0
@@ -98,14 +98,14 @@ package struct GlowingProductModel {
             && Set(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
     }
 
-    @Invariant("thirdCycleProduct") var thirdCycleProduct: Bool { cycle >= 3 || product == 0 }
+    @Invariant var thirdCycleProduct: Bool { cycle >= 3 || product == 0 }
 
-    @Refinement("stagesSpec") var stages: (configuration: GlowingStagesModel.Configuration, state: GlowingStagesModel.State) {
+    @TLAName("stagesSpec") @Refinement var stages: (configuration: GlowingStagesModel.Configuration, state: GlowingStagesModel.State) {
         (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
          state: .init(tee: tee, primer: primer, dna: doubles, template: templates, hybrid: hybrids, stage: stage, cycle: cycle))
     }
 
-    @Temporal("primerDepleted") var primerDepleted: TemporalProperty { .eventually(primer == 0) }
+    @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }
 }
 
 package enum GlowingProductChecks {

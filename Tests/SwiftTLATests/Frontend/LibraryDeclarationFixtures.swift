@@ -11,14 +11,14 @@ private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type:
 struct LibraryCounterModel {
     private(set) var count = 0
 
-    @Action("advance") mutating func advance() { count = CounterLibrary.advance(count) }
+    @Action mutating func advance() { count = CounterLibrary.advance(count) }
 }
 
 @PortModel
 struct NestedLibraryModel {
     private(set) var flag = false
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(!flag)
         flag = NestedOuterLibrary.outer(flag)
     }
@@ -29,5 +29,5 @@ struct ConfiguredLibraryModel {
     let amount: Int
     private(set) var count = 0
 
-    @Action("advance") mutating func advance() { count = CounterLibrary.advance(amount) }
+    @Action mutating func advance() { count = CounterLibrary.advance(amount) }
 }

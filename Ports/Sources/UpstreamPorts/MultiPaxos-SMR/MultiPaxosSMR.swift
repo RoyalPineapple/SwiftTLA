@@ -103,7 +103,7 @@ package struct MultiPaxosSMRModel {
     @Assumption var validParameters: Bool { replicas.count >= 1 && writes.count >= 1 && maxBallot >= 2 }
 
     // Writes and Reads are singletons in Small, so their conditional permutation sets are empty.
-    @Symmetry("replicaSymmetry") var replicaSymmetry: Set<Atom> { replicas }
+    @Symmetry var replicaSymmetry: Set<Atom> { replicas }
 
     @Process("MultiPaxos")
     private static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
@@ -296,7 +296,7 @@ package struct MultiPaxosSMRModel {
         (1...count).map { index in index == slot ? replacement : insts[index - 1] }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         let goodNodes = replicas.allSatisfy { replica in
             Self.validNode(node[replica]!, leaders: validLeaders, values: validValues, commands: validCommands,
                 slotCount: slotCount, maxBallot: maxBallot)
@@ -363,7 +363,7 @@ package struct MultiPaxosSMRModel {
         message.type == "CommitNotice" && (1...slotCount).contains(message.upto)
     }
 
-    @Invariant("Linearizability") var linearizability: Bool {
+    @TLAName("Linearizability") @Invariant var linearizability: Bool {
         !terminated || Array.all(of: commands, counts: slotCount...slotCount).contains { order in
             Set(order) == commands
                 && slots.allSatisfy { position in

@@ -35,7 +35,7 @@ package struct BufferedRandomAccessFileModel {
     }
 
     @Assumption var validBounds: Bool { maxOffset >= 0 && bufferSize > 0 }
-    @Symmetry("symbolSymmetry") var symbolSymmetry: Set<Byte> { symbols }
+    @Symmetry var symbolSymmetry: Set<Byte> { symbols }
 
     var bytes: Set<Byte> { symbols.union([Byte.arbitrary]) }
     var offsets: ClosedRange<Int> { 0...maxOffset }
@@ -54,7 +54,7 @@ package struct BufferedRandomAccessFileModel {
     var logicalFile: FileArray { length > bufferStart ? overlaid : file }
     var bufferedOffsets: Range<Int> { bufferStart..<(flushEnd >= bufferStart ? flushEnd : bufferStart) }
 
-    @Action("FlushBuffer") mutating func flush() throws {
+    @TLAName("FlushBuffer") @Action mutating func flush() throws {
         try require(dirty)
         if length > bufferStart {
             file = overlaid
@@ -64,7 +64,7 @@ package struct BufferedRandomAccessFileModel {
         dirty = false
     }
 
-    @Action("Seek") mutating func seek(@In(\Self.offsets) offset: Int) throws {
+    @TLAName("Seek") @Action mutating func seek(@In(\Self.offsets) offset: Int) throws {
         if offset < bufferStart || offset >= bufferEnd {
             try require(!dirty)
             bufferStart = (offset / bufferSize) * bufferSize
@@ -77,7 +77,7 @@ package struct BufferedRandomAccessFileModel {
         cursor = offset
     }
 
-    @Action("SetLength") mutating func setLength(@In(\Self.offsets) newLength: Int) throws {
+    @TLAName("SetLength") @Action mutating func setLength(@In(\Self.offsets) newLength: Int) throws {
         let nextPointer = try oneOf(offsets)
         try require(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
         file = FileArray(elems: (0..<newLength).map { index in
@@ -92,13 +92,13 @@ package struct BufferedRandomAccessFileModel {
         })
     }
 
-    @Action("Read1") mutating func readByte(@In(\Self.bytes) byte: Byte) throws {
+    @TLAName("Read1") @Action mutating func readByte(@In(\Self.bytes) byte: Byte) throws {
         try require(inBuffer && cursor < length)
         try require(byte == buffer.elems[cursor - bufferStart])
         cursor += 1
     }
 
-    @Action("Write1") mutating func writeByte(@In(\Self.bytes) byte: Byte) throws {
+    @TLAName("Write1") @Action mutating func writeByte(@In(\Self.bytes) byte: Byte) throws {
         try require(inBuffer && cursor + 1 <= maxOffset)
         buffer = FileArray(elems: (0..<bufferSize).map { index in
             index == cursor - bufferStart ? byte : buffer.elems[index]
@@ -108,7 +108,7 @@ package struct BufferedRandomAccessFileModel {
         length = length > cursor ? length : cursor
     }
 
-    @Action("Read") mutating func read(@In(\Self.arguments) data: FileArray) throws {
+    @TLAName("Read") @Action mutating func read(@In(\Self.arguments) data: FileArray) throws {
         try require(inBuffer)
         try require(data.elems.count <= length - cursor && data.elems.count <= bufferEnd - cursor)
         try require((0..<data.elems.count).allSatisfy { index in
@@ -117,7 +117,7 @@ package struct BufferedRandomAccessFileModel {
         cursor += data.elems.count
     }
 
-    @Action("WriteAtMost") mutating func write(@In(\Self.arguments) data: FileArray) throws {
+    @TLAName("WriteAtMost") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
         try require(inBuffer)
         let room = bufferEnd - cursor
         let written = room < data.elems.count ? room : data.elems.count
@@ -131,27 +131,27 @@ package struct BufferedRandomAccessFileModel {
         length = length > cursor ? length : cursor
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         offsets.contains(length) && offsets.contains(cursor) && offsets.contains(bufferStart)
             && offsets.contains(diskPosition) && offsets.contains(pointer) && buffer.elems.count == bufferSize
             && file.elems.count <= maxOffset && Array.all(of: bytes).contains(file.elems) && Array.all(of: bytes).contains(buffer.elems)
     }
-    @Invariant("Inv1") var matchingOffsets: Bool { length == logicalFile.elems.count && diskPosition == pointer }
-    @Invariant("Inv3") var bufferedPrefix: Bool {
+    @TLAName("Inv1") @Invariant var matchingOffsets: Bool { length == logicalFile.elems.count && diskPosition == pointer }
+    @TLAName("Inv3") @Invariant var bufferedPrefix: Bool {
         bufferedOffsets.allSatisfy { index in logicalFile.elems[index] == buffer.elems[index - bufferStart] }
     }
-    @Invariant("Inv4") var unbufferedBytes: Bool {
+    @TLAName("Inv4") @Invariant var unbufferedBytes: Bool {
         (0..<length).allSatisfy { index in
             bufferedOffsets.contains(index) || logicalFile.elems[index] == (index < file.elems.count ? file.elems[index] : Byte.arbitrary)
         }
     }
-    @Invariant("Inv5") var cleanBuffer: Bool {
+    @TLAName("Inv5") @Invariant var cleanBuffer: Bool {
         dirty || bufferedOffsets.allSatisfy { index in
             buffer.elems[index - bufferStart] == (index < file.elems.count ? file.elems[index] : Byte.arbitrary)
         }
     }
 
-    @Refinement("Safety", behavior: .initialAndNext)
+    @TLAName("Safety") @Refinement(behavior: .initialAndNext)
     var randomAccess: (configuration: RandomAccessFileModel.Configuration, state: RandomAccessFileModel.State) {
         get throws {
             (configuration: try .init(maxOffset: maxOffset, symbols: SwiftTLA.formalProjection(symbols)),

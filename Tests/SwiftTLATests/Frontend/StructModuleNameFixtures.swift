@@ -11,5 +11,5 @@ struct NamedCounter {
         count = start - 1
     }
 
-    @Action("Advance") mutating func advance() { count += 1 }
+    @TLAName("Advance") @Action mutating func advance() { count += 1 }
 }

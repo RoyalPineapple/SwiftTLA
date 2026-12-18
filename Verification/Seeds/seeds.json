@@ -1872,36 +1872,6 @@
     "why": "The emitter and the validator read one selection, so both accept the unused type. Only the hand-written expectation for a machine with direct steps sees it."
   },
   {
-    "id": "process-turn-accepts-wrong-destination",
-    "construct": "control destination of a planned process turn",
-    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
-    "find": "                guard !commitsExit, matches(value, location: to) else {",
-    "replace": "                guard !commitsExit else {",
-    "expect_layer": "tests",
-    "expect_test": "ProcessTurnPlanTests/wrongDestination",
-    "why": "The plan is the only reader of the returned control write. Without this comparison a turn that skips the next authored call would be emitted with the authored destination."
-  },
-  {
-    "id": "process-turn-without-one-body-form-loses-its-steps",
-    "construct": "process turn that has no one-body form",
-    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
-    "find": "first.hasSameOccurrence(as: entry) else { return nil }",
-    "replace": "first.hasSameOccurrence(as: entry) else { return [] }",
-    "expect_layer": "tests",
-    "expect_test": "ProcessTurnPlanTests/payloadWithoutOneBodyForm",
-    "why": "A turn whose steps the plan cannot read is planned with no steps, so the machine advances the control and drops the turn's writes."
-  },
-  {
-    "id": "process-turn-accepts-enabledness",
-    "construct": "ENABLED operand in the payload of a process turn",
-    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
-    "find": "            if case .enabledAction = operand.operation { return true }",
-    "replace": "            if case .enabledAction = operand.operation { return false }",
-    "expect_layer": "tests",
-    "expect_test": "ProcessTurnPlanTests/payloadReadsEnabledness",
-    "why": "The plan is the only place that refuses this operand. Without it the turn reaches the one-body step, which receives fields and not the whole snapshot that ENABLED reads."
-  },
-  {
     "id": "sibling-scope-read-accepted-by-type-checker",
     "construct": "lexical scope: lowered program entering type checking",
     "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",

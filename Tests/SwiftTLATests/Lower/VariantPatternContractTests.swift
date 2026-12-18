@@ -102,7 +102,7 @@ struct VariantPatternContractTests {
                 struct Reply: Hashable, Sendable { let bal: Int; let val: Outcome }
                 var msgs: Set<Message> = []
                 static func probe(_ msgs: Set<Message>, _ m: Message, _ i: Manager) -> \(result) { \(body) }
-                @Action("keep") mutating func keep() throws {
+                @Action mutating func keep() throws {
                     try require(Self.probe(msgs, Message.commit, Manager.r1) == Self.probe(msgs, Message.commit, Manager.r1))
                 }
             }

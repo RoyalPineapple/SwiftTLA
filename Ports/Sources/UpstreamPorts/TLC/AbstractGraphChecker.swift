@@ -28,7 +28,7 @@ package struct AbstractGraphChecker {
         s = initials
     }
 
-    @Action("InitCheck") mutating func initial() throws {
+    @TLAName("InitCheck") @Action mutating func initial() throws {
         try require(!done && successors.isEmpty)
         let node = try oneOf(s.subtracting(c))
         c.insert(node)
@@ -37,7 +37,7 @@ package struct AbstractGraphChecker {
         if violations.contains(node) { counterexample = [node] }
     }
 
-    @Action("Explore") mutating func explore() throws {
+    @TLAName("Explore") @Action mutating func explore() throws {
         try require(!done && successors.isEmpty && s.isSubset(of: c))
         let node = try oneOf(s)
         // Node names remain one-based even though Swift arrays start at zero.
@@ -50,7 +50,7 @@ package struct AbstractGraphChecker {
         if neighbors.isEmpty { counterexample = [node] }
     }
 
-    @Action("Each") mutating func each() throws {
+    @TLAName("Each") @Action mutating func each() throws {
         try require(!done)
         let item = try oneOf(successors)
         let node = item.second
@@ -62,19 +62,19 @@ package struct AbstractGraphChecker {
         if violations.contains(node) { counterexample = [item.third, node] }
     }
 
-    @Action("Trc") mutating func trace() throws {
+    @TLAName("Trc") @Action mutating func trace() throws {
         try require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
         let parent = tree.first(where: { edge in edge.second == counterexample[0] })!
         counterexample = [parent.first] + counterexample
     }
 
-    @Action("Terminating") mutating func stop() throws { try require(done) }
+    @TLAName("Terminating") @Action mutating func stop() throws { try require(done) }
 
-    @Temporal("Termination") var termination: TemporalProperty {
+    @TLAName("Termination") @Temporal var termination: TemporalProperty {
         .eventually(done || (s.isEmpty && successors.isEmpty))
     }
 
-    @Temporal("Live") var live: TemporalProperty {
+    @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
             && violations.contains(counterexample[counterexample.count - 1]) && initials.contains(counterexample[0])), else: .always(true))
     }

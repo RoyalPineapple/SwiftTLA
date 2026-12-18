@@ -41,7 +41,7 @@ struct NativeCodeGenerationTests {
         @TLAModel struct Counter {
             var count = 0
 
-            @Action("tick") mutating func tick() { count += 1 }
+            @Action mutating func tick() { count += 1 }
         }
         @main struct App {
             static func main() throws {
@@ -609,7 +609,7 @@ struct NativeCodeGenerationTests {
         let source = Parser.parse(source: """
         struct NativeCounter {
             var count: Int = 0
-            @Action("advance") mutating func advance() throws {
+            @Action mutating func advance() throws {
                 try require(count < 3)
                 count += 1
             }
@@ -680,7 +680,7 @@ struct NativeCodeGenerationTests {
             }
             typealias Value = OneOf<Left, Right>
             var value: Value = OneOf<Left, Right>.first(Left.left)
-            @Action("advance") mutating func advance() {
+            @Action mutating func advance() {
                 value = OneOf<Left, Right>.second(Right.right)
             }
         }

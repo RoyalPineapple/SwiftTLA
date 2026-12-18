@@ -7,7 +7,7 @@ struct GeneratedAtomicCopyProofModel {
     private(set) var first: Int = 0
     private(set) var second: Int = 1
 
-    @Action("copy") mutating func copy() {
+    @Action mutating func copy() {
         first = second
         second = first
     }
@@ -19,7 +19,7 @@ struct RenamedAtomicCopyProofModel {
     private(set) var left: Int = 0
     private(set) var right: Int = 1
 
-    @Action("copy") mutating func copy() {
+    @Action mutating func copy() {
         left = right
         right = left
     }
@@ -30,7 +30,7 @@ struct GeneratedBooleanCaptureProofModel {
     private(set) var flag: Bool = false
     private(set) var mirror: Bool = true
 
-    @Action("copy") mutating func copy() {
+    @Action mutating func copy() {
         let captured = mirror
         flag = captured
     }
@@ -41,7 +41,7 @@ struct GeneratedBooleanEqualityProofModel {
     private(set) var flag: Bool = false
     private(set) var mirror: Bool = false
 
-    @Action("compare") mutating func compare() {
+    @Action mutating func compare() {
         let matches = mirror == flag
         flag = matches
     }
@@ -54,7 +54,7 @@ struct GeneratedCheckedEqualityProofModel {
     private(set) var right: Int = 3
     private(set) var matched: Bool = false
 
-    @Action("compare") mutating func compare() {
+    @Action mutating func compare() {
         let result = left + 1 == right
         matched = result
     }
@@ -66,7 +66,7 @@ struct GeneratedPredicateCaptureProofModel {
     private(set) var right: Int = 3
     private(set) var matched: Bool = false
 
-    @Action("compare") mutating func compare() {
+    @Action mutating func compare() {
         let result = !(left < right)
         matched = result
     }
@@ -78,7 +78,7 @@ struct GeneratedScalarGuardProofModel {
     private(set) var right: Int = 3
     private(set) var advanced: Bool = false
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(left < right)
         advanced = true
     }
@@ -90,7 +90,7 @@ struct GeneratedStringGuardProofModel {
     private(set) var right: String = "alpha"
     private(set) var advanced: Bool = false
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require((left == right) && (left == "alpha") && (left != "beta"))
         advanced = true
     }
@@ -103,7 +103,7 @@ struct GeneratedMixedPrefixOverflowModel {
     private(set) var flag: Bool = false
     private(set) var limit: Int = 9_223_372_036_854_775_807
 
-    @Action("choose") mutating func choose() {
+    @Action mutating func choose() {
         if count < limit {
             count = 7
             flag = true

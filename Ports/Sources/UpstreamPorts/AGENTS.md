@@ -44,14 +44,14 @@ struct Counter {
 
     @Assumption var validLimit: Bool { limit >= 0 }
 
-    @Fair @Action("Advance")
+    @Fair @TLAName("Advance") @Action
     mutating func advance() throws {
         try require(value < limit)
         value += 1
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { (0...limit).contains(value) }
-    @Temporal("ReachesLimit") var reachesLimit: TemporalProperty { .eventually(value == limit) }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { (0...limit).contains(value) }
+    @TLAName("ReachesLimit") @Temporal var reachesLimit: TemporalProperty { .eventually(value == limit) }
 }
 
 let bounded = Counter.Machine.ValidationScenario.run(
@@ -104,7 +104,7 @@ process migration and its parity checks visible.
 |---|---|
 | Shared or process-local state | Stored properties, with per-process values indexed by process ID and internal storage marked `@Control` |
 | Process or action argument | `@In(\Self.processes)` on the process or independent action parameter |
-| Labeled step | `@TLAName("Label")` on an awaited turn, or `@Action("Label")` on an independent step |
+| Labeled step | `@TLAName("Label")` on an awaited turn or on an independent `@Action` step |
 | PlusCal `await P` | `require(P)` inside a turn or action |
 | `x := e` | `x = e` or the appropriate Swift collection mutation |
 | `if` | Swift `if` or `switch` |
@@ -115,11 +115,11 @@ process migration and its parity checks visible.
 | Sequence index and length | Swift's zero-based subscript and `sequence.count` |
 | Control location queries | `position[id] == .turnName` for a process family, `position == .finished` for one process, or compare the explicit `@Control` location |
 | Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
-| Fairness per action argument | `@Fair(.each) @Action("Label")` or `@Fair(.strong, .each) @Action("Label")` |
+| Fairness per action argument | `@Fair(.each) @Action` or `@Fair(.strong, .each) @Action` |
 | Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |
 | Weak fairness per process | `@Fair @Process("Bakery")` for a process family; `@Unfair` on a turn where a member may stop forever |
 | TLA+ `ASSUME` / TLC `CONSTRAINT` | `@Assumption` / `@Constraint` Boolean properties |
-| Safety or liveness claim | `@Invariant("Name")` or `@Temporal("Name")` |
+| Safety or liveness claim | `@Invariant` or `@Temporal`, named by the property; `@TLAName("Name")` for another formal name |
 
 Keep branch choices and failures inside their original atomic action or turn.
 Match skip, loop and termination edges to the published translation. The
@@ -153,8 +153,9 @@ generated-TLC comparisons. See the [host safety rules](../../../AGENTS.md#host-s
 ## Names and source mapping
 
 - Prefer lower camel case for Swift bindings. Use `@TLAName` for upstream field
-  names, configuration names, and turn labels. Use `@Action("Next")` for an independent action label and
-  `@Invariant("TypeOK")` for an invariant name. Use `@TLAName(label: ...)` for
+  names, configuration names, turn labels, action names and claim names, as in
+  `@TLAName("Next") @Action` and `@TLAName("TypeOK") @Invariant`. An action or claim
+  without it is named by its method or property. Use `@TLAName(label: ...)` for
   display text.
 - Use `@TLAModel(named: "PublishedModule")` when the formal module name differs
   from the Swift type name.

@@ -28,7 +28,7 @@ struct PlainActionStatementTests {
             var point: Point = Point(x: 0, y: 0)
             var points: [Point] = [Point(x: 0, y: 0)]
 
-            @Action("step") mutating func step() {
+            @Action mutating func step() {
         \(body)
             }
         }
@@ -157,14 +157,14 @@ struct PlainActionStatementTests {
 
                 var event: Event = .none
 
-                @Action("start") mutating func start() throws {
+                @Action mutating func start() throws {
                     switch event {
                     case .none: event = .named(label: "go", count: 1)
                     case .named: try require(false)
                     }
                 }
 
-                @Action("repeatLast") mutating func repeatLast() throws {
+                @Action mutating func repeatLast() throws {
                     switch event {
                     case .none:
                         try require(false)

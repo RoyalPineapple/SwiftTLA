@@ -8,7 +8,7 @@ struct InvalidTypedDSLUnknownField {
 
     private(set) var cars: [CarID: Car] = [CarID.one: Car(floor: 0)]
 
-    @Action("advance") mutating func advance() {
+    @Action mutating func advance() {
         cars[.one]!.person = 2
     }
 }

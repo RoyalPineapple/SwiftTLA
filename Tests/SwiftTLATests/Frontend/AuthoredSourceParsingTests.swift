@@ -109,7 +109,7 @@ struct AuthoredSourceParsingTests {
         @TLAModel
         struct Counter {
             var spec: Int = 0
-            @Action("Tick") mutating func tick() { spec += 1 }
+            @TLAName("Tick") @Action mutating func tick() { spec += 1 }
         }
         """
         #expect(try CompiledModel(source: plain, declarationNamed: "Counter").render()

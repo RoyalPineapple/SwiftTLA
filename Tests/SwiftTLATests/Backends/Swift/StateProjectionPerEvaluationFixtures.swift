@@ -9,22 +9,22 @@ struct ProjectedStatePerEvaluationModel {
     private(set) var values: [String: Int] = ["a": 0, "b": 1]
     private(set) var rounds: Int = 0
 
-    @Action("shift") mutating func shift() throws {
+    @Action mutating func shift() throws {
         try require(rounds < 3 && values["a"]! <= values["b"]!)
         values["a"] = values["b"]! + 1
         rounds += 1
     }
 
-    @Action("reset") mutating func reset() throws {
+    @Action mutating func reset() throws {
         try require(values["a"]! == 2)
         values["a"] = values["b"]! - 1
     }
 
-    @Invariant("Bounded") var bounded: Bool {
+    @TLAName("Bounded") @Invariant var bounded: Bool {
         values["a"]! <= values["b"]! + 1 && values["b"]! == 1
     }
 
-    @Invariant("SecondFixed") var secondFixed: Bool { values["b"]! == 1 }
+    @TLAName("SecondFixed") @Invariant var secondFixed: Bool { values["b"]! == 1 }
 
     @ActionConstraint(on: \Self.values)
     func changesOnlyTheFirst(_ before: [String: Int], _ after: [String: Int]) -> Bool {

@@ -38,7 +38,7 @@ package struct RaynalAtomicCommitModel {
 
     @Assumption var validProcessCount: Bool { processCount >= 0 }
 
-    @Action("Step") mutating func advance(@In(\Self.processes) process: Int) throws {
+    @TLAName("Step") @Action mutating func advance(@In(\Self.processes) process: Int) throws {
         let phase = phases[process]!
         let previouslyReceived = inboxes[process]!
         let suspected = try oneOf([true, false])
@@ -77,7 +77,7 @@ package struct RaynalAtomicCommitModel {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next, on: phases, preserving: crashed) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
             && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
             && Dictionary.all(from: processes, to: Set.all(subsetsOf: messages)).contains(inboxes)

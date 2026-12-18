@@ -6,7 +6,7 @@ import SwiftTLAMacros
 public struct Recorder {
     private(set) public var attempt: Int = 7
 
-    @Action("cancel") public mutating func cancel() throws {
+    @Action public mutating func cancel() throws {
         try require(attempt == 7)
         effects.stopWriter(attempt: attempt)
         attempt = 8
@@ -14,12 +14,12 @@ public struct Recorder {
         effects.mark(name: "finished", enabled: true)
     }
 
-    @Action("finished") public mutating func finished() throws {
+    @Action public mutating func finished() throws {
         try require(attempt == 8)
         effects.flush()
     }
 
-    @Action("ambiguous") public mutating func ambiguous() throws {
+    @Action public mutating func ambiguous() throws {
         let flush = try oneOf(Set<Bool>([false, true]))
         if flush {
             effects.flush()
@@ -33,14 +33,14 @@ public struct Recorder {
 public struct CommandRecorder {
     private(set) public var attempt: Int = 7
 
-    @Action("cancel") public mutating func cancel() throws {
+    @Action public mutating func cancel() throws {
         try require(attempt == 7)
         effects.stopWriter(attempt: attempt)
         attempt = 8
         effects.mark(name: "finished", enabled: true)
     }
 
-    @Action("finished") public mutating func finished() throws {
+    @Action public mutating func finished() throws {
         try require(attempt == 8)
         effects.flush()
     }

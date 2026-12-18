@@ -48,7 +48,7 @@ package struct ReachableModel {
         }
     }
 
-    @Action("a") mutating func processFrontierOrFinish() throws {
+    @TLAName("a") @Action mutating func processFrontierOrFinish() throws {
         try require(location == .explore)
         if frontier.isEmpty {
             location = .done
@@ -63,7 +63,7 @@ package struct ReachableModel {
         }
     }
 
-    @Action("Terminating") mutating func terminating() throws {
+    @TLAName("Terminating") @Action mutating func terminating() throws {
         try require(location == .done)
     }
 
@@ -76,16 +76,16 @@ package struct ReachableModel {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes) && (location != .done || frontier.isEmpty)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
-    @Invariant("Inv1") var markedSuccessors: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
+    @TLAName("Inv1") @Invariant var markedSuccessors: Bool {
         wellTyped && marked.allSatisfy { node in successors[node]!.isSubset(of: discovered) }
     }
-    @Invariant("Inv2") var discoveredReachability: Bool {
+    @TLAName("Inv2") @Invariant var discoveredReachability: Bool {
         marked.union(remaining) == Self.reachableFrom(discovered, in: successors, nodes: nodes)
     }
-    @Invariant("Inv3") var rootReachability: Bool { reachable == marked.union(remaining) }
-    @Invariant("PartialCorrectness") var partialCorrectness: Bool { location != .done || marked == reachable }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(location == .done) }
+    @TLAName("Inv3") @Invariant var rootReachability: Bool { reachable == marked.union(remaining) }
+    @TLAName("PartialCorrectness") @Invariant var partialCorrectness: Bool { location != .done || marked == reachable }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(location == .done) }
 }
 
 package enum ReachableChecks {

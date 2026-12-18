@@ -9,17 +9,17 @@ struct FairProgressMatrix {
     @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
     @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
 
-    @Action("freeStep") mutating func freeStep() throws {
+    @Action mutating func freeStep() throws {
         try require(rule == 0 && position < 3)
         position += 1
     }
 
-    @Fair @Action("weakStep") mutating func weakStep() throws {
+    @Fair @Action mutating func weakStep() throws {
         try require(rule == 1 && position < 3)
         position += 1
     }
 
-    @Fair(.strong) @Action("strongStep") mutating func strongStep() throws {
+    @Fair(.strong) @Action mutating func strongStep() throws {
         try require(rule == 2 && position < 3)
         position += 1
     }
@@ -28,10 +28,10 @@ struct FairProgressMatrix {
     @ActionConstraint(on: \Self.position)
     func withinEdgeLimit(_ before: Int, _ after: Int) -> Bool { after <= edgeLimit }
 
-    @Invariant("avoidOne") var avoidOne: Bool { position != 1 }
-    @Temporal("alwaysAvoidOne") var alwaysAvoidOne: TemporalProperty { .always(position != 1) }
-    @Temporal("reachEnd") var reachEnd: TemporalProperty { .eventually(position == 3) }
-    @Temporal("startToEnd") var startToEnd: TemporalProperty { .leadsTo(position == 0, position == 3) }
-    @Temporal("returnToEnd") var returnToEnd: TemporalProperty { .alwaysEventually(position == 3) }
-    @Temporal("stayAtEnd") var stayAtEnd: TemporalProperty { .eventuallyAlways(position == 3) }
+    @Invariant var avoidOne: Bool { position != 1 }
+    @Temporal var alwaysAvoidOne: TemporalProperty { .always(position != 1) }
+    @Temporal var reachEnd: TemporalProperty { .eventually(position == 3) }
+    @Temporal var startToEnd: TemporalProperty { .leadsTo(position == 0, position == 3) }
+    @Temporal var returnToEnd: TemporalProperty { .alwaysEventually(position == 3) }
+    @Temporal var stayAtEnd: TemporalProperty { .eventuallyAlways(position == 3) }
 }

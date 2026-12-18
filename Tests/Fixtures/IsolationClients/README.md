@@ -44,7 +44,7 @@ legacy spelling is retained in the migration diagnostic controls.
 Deliver(meter.effects.reading, to: log, as: Log.Action.record)
 ```
 
-The standalone client declares `@Action("record")` on `Log.record(value:)`.
+The standalone client marks `Log.record(value:)` with `@Action`.
 That method supplies the generated `Log.Action` case and its typed delivery
 reference. [Client model](Sources/IsolationClient/MeterAndLog.swift)
 

@@ -15,9 +15,9 @@ struct NativePropertyIdentityModel {
         count = 1
     }
 
-    @Invariant("Safe") var safe: Bool { count == 0 }
-    @Reachable("AtOne") var atOne: Bool { count == 1 }
-    @Temporal("NeverOne") var neverOne: TemporalProperty { .always(count == 0) }
+    @TLAName("Safe") @Invariant var safe: Bool { count == 0 }
+    @TLAName("AtOne") @Reachable var atOne: Bool { count == 1 }
+    @TLAName("NeverOne") @Temporal var neverOne: TemporalProperty { .always(count == 0) }
 }
 
 @TLAModel(named: "NativePropertyless")

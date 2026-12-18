@@ -71,7 +71,7 @@ struct ParameterizedActorModel {
     private(set) var leader: Int = 1
     private(set) var turn: Int = 0
 
-    @Action("pass") mutating func pass(
+    @Action mutating func pass(
         @In(Set<Int>([1, 2])) from: Int, @In(Set<Int>([1, 2])) to: Int, @In(Set<Int>([1, 2, 3])) round: Int
     ) throws {
         try require(leader == from && to != from && turn + 1 == round)

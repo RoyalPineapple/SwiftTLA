@@ -24,7 +24,7 @@ struct TripleHistoryTests {
 struct TripleHistoryModel {
     private(set) var history: Triple<Int, Int, String> = Triple(first: 0, second: 0, third: "init")
 
-    @Action("record") mutating func record() {
+    @Action mutating func record() {
         history = Triple(first: history.first + 1, second: history.second, third: "recorded")
     }
 }

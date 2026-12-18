@@ -34,13 +34,13 @@ package struct SchedulingAllocatorModel {
         clients.filter { client in !unsat[client]!.isEmpty && !sched.contains(client) }
     }
 
-    @Action("Request")
+    @TLAName("Request") @Action
     mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) throws {
         try require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
         unsat[client] = requested
     }
 
-    @Action("Allocate")
+    @TLAName("Allocate") @Action
     mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
         try require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
         try require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
@@ -54,13 +54,13 @@ package struct SchedulingAllocatorModel {
         unsat[client] = unsat[client]!.subtracting(granted)
     }
 
-    @Action("Return")
+    @TLAName("Return") @Action
     mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) throws {
         try require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
         alloc[client] = alloc[client]!.subtracting(returned)
     }
 
-    @Fair @Action("Schedule")
+    @Fair @TLAName("Schedule") @Action
     mutating func schedule() throws {
         try require(!waiting.isEmpty)
         let order = try oneOf(Array.all(of: waiting, counts: waiting.count...waiting.count))
@@ -77,7 +77,7 @@ package struct SchedulingAllocatorModel {
         .weak(anyOf: [.allocate(client: client)])
     }
 
-    @Invariant("TypeInvariant") var typed: Bool {
+    @TLAName("TypeInvariant") @Invariant var typed: Bool {
         sched.allSatisfy { client in clients.contains(client) }
             && Set(unsat.keys) == clients && Set(alloc.keys) == clients
             && clients.allSatisfy { client in
@@ -85,13 +85,13 @@ package struct SchedulingAllocatorModel {
             }
     }
 
-    @Invariant("ResourceMutex") var resourceMutex: Bool {
+    @TLAName("ResourceMutex") @Invariant var resourceMutex: Bool {
         clients.allSatisfy { first in
             clients.allSatisfy { second in first == second || alloc[first]!.intersection(alloc[second]!).isEmpty }
         }
     }
 
-    @Invariant("AllocatorInvariant") var allocatorInvariant: Bool {
+    @TLAName("AllocatorInvariant") @Invariant var allocatorInvariant: Bool {
         sched.allSatisfy { client in !unsat[client]!.isEmpty }
             && waiting.allSatisfy { client in !unsat[client]!.isEmpty }
             && (0..<sched.count).allSatisfy { index in
@@ -108,22 +108,22 @@ package struct SchedulingAllocatorModel {
             }
     }
 
-    @Temporal("ClientsWillReturn") func clientsWillReturn(@In(\Self.clients) client: Client) -> TemporalProperty {
+    @TLAName("ClientsWillReturn") @Temporal func clientsWillReturn(@In(\Self.clients) client: Client) -> TemporalProperty {
         .leadsTo(unsat[client]!.isEmpty, alloc[client]!.isEmpty)
     }
 
-    @Temporal("ClientsWillObtain") func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
+    @TLAName("ClientsWillObtain") @Temporal func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
         .all([
             .leadsTo(unsat[client]!.contains(Resource.r1), alloc[client]!.contains(Resource.r1)),
             .leadsTo(unsat[client]!.contains(Resource.r2), alloc[client]!.contains(Resource.r2)),
         ])
     }
 
-    @Temporal("InfOftenSatisfied") func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {
+    @TLAName("InfOftenSatisfied") @Temporal func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {
         .alwaysEventually(unsat[client]!.isEmpty)
     }
 
-    @Refinement("SimpleAllocator")
+    @TLAName("SimpleAllocator") @Refinement
     var simple: (configuration: SimpleAllocatorModel.Configuration, state: SimpleAllocatorModel.State) {
         get throws {
             (configuration: try .init(clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources)),

@@ -6,17 +6,17 @@ import SwiftTLAMacros
 struct CyclingCounter {
     private(set) var value = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value < 2)
         value += 1
     }
 
-    @Action("reset") mutating func reset() throws {
+    @Action mutating func reset() throws {
         try require(value == 2)
         value = 0
     }
 
-    @Invariant("belowThree") var belowThree: Bool { value < 3 }
+    @Invariant var belowThree: Bool { value < 3 }
 }
 
 /// Counts one step too far: the invariant fails at three.
@@ -24,17 +24,17 @@ struct CyclingCounter {
 struct OvershootingCounter {
     private(set) var value = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value < 3)
         value += 1
     }
 
-    @Action("reset") mutating func reset() throws {
+    @Action mutating func reset() throws {
         try require(value == 3)
         value = 0
     }
 
-    @Invariant("belowThree") var belowThree: Bool { value < 3 }
+    @Invariant var belowThree: Bool { value < 3 }
 }
 
 /// The first step adds past `Int.max`, which traps in the author's own `+=`.
@@ -42,7 +42,7 @@ struct OvershootingCounter {
 struct OverflowingCounter {
     private(set) var count: Int = Int.max
 
-    @Action("increment") mutating func increment() throws {
+    @Action mutating func increment() throws {
         count += 1
     }
 }
@@ -52,7 +52,7 @@ struct OverflowingCounter {
 struct TicketOffice {
     private(set) var sold: [Int: Bool] = [1: false, 2: false]
 
-    @Action("sell") mutating func sell(@In(1...3) seat: Int) throws {
+    @Action mutating func sell(@In(1...3) seat: Int) throws {
         try require(!sold[seat]!)
         sold[seat] = true
     }

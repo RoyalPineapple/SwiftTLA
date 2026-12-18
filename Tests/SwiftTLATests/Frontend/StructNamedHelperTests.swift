@@ -12,7 +12,7 @@ struct NamedStateHelperCounter {
     @TLAName("ReadInput")
     private func readInput(_ delta: Int) -> Int { input + delta }
 
-    @Action("Run")
+    @TLAName("Run") @Action
     mutating func run() {
         toggled = true
         output = self.readInput(3)
@@ -41,7 +41,7 @@ struct StructNamedHelperTests {
         @TLAModel struct StaleCapture {
             var input = 2
             var output = 0
-            @Action("Run") mutating func run() throws {
+            @TLAName("Run") @Action mutating func run() throws {
                 if try oneOf([true, false]) { input = 7 }
                 output = self.relay(3)
             }

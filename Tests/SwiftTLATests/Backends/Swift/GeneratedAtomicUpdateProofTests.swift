@@ -243,9 +243,9 @@ struct GeneratedAtomicUpdateProofTests {
         let originalName = "GeneratedScalarConditionalProofModel"
         try #require(original.components(separatedBy: originalName).count == 2)
         var authored = original.replacingOccurrences(of: originalName, with: modelName)
-        let actionLabel = #"@Action("choose")"#
+        let actionLabel = "@Action mutating func choose()"
         try #require(original.components(separatedBy: actionLabel).count == 2)
-        let renamedLabelControl = original.replacingOccurrences(of: actionLabel, with: #"@Action("rawValue")"#)
+        let renamedLabelControl = original.replacingOccurrences(of: actionLabel, with: #"@TLAName("rawValue") @Action mutating func choose()"#)
         let selectedField = "var selected = false"
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """

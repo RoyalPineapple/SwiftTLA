@@ -272,7 +272,7 @@ package struct NanoBlockchainModel {
             : b.secondValue!.secondValue != nil && b.secondValue!.secondValue!.firstValue != nil
     }
 
-    @Action("Next")
+    @TLAName("Next") @Action
     package mutating func next() throws {
         if !freeHashes.isEmpty {
             let kind = try oneOf([0, 1, 2])
@@ -335,7 +335,7 @@ package struct NanoBlockchainModel {
             && received[node]!.allSatisfy { b in isSignedBlock(b) }
     }
 
-    @Invariant("TypeInvariant")
+    @TLAName("TypeInvariant") @Invariant
     var typeInvariant: Bool {
         Set(hashFunction.keys) == hash
             && hash.allSatisfy { h in validHashEntry(h) }
@@ -345,7 +345,7 @@ package struct NanoBlockchainModel {
             && Self.nodes.allSatisfy { node in validNodeContents(node) }
     }
 
-    @Invariant("SafetyInvariant")
+    @TLAName("SafetyInvariant") @Invariant
     var safetyInvariant: Bool {
         Self.nodes.allSatisfy { node in hash.allSatisfy { h in
             let ledger = distributedLedger[node]!
@@ -354,7 +354,7 @@ package struct NanoBlockchainModel {
         } }
     }
 
-    @StateView("ledgerAndMessages")
+    @StateView
     var ledgerAndMessages: Pair<[Atom: Ledger], [Atom: Set<SignedBlock>]> {
         Pair(first: distributedLedger, second: received)
     }

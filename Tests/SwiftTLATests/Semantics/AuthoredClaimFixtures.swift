@@ -7,14 +7,14 @@ import SwiftTLAMacros
 struct AuthoredClaimCounter {
     private(set) var count = 0
 
-    @Action("Bump") mutating func bump() throws {
+    @TLAName("Bump") @Action mutating func bump() throws {
         try require(count < 3)
         count += 1
     }
 
-    @Invariant("BelowThree") var belowThree: Bool { isBelow(3) }
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { isBelow(3) }
 
-    @Reachable("ReachesTwo") var reachesTwo: Bool { !isBelow(2) }
+    @TLAName("ReachesTwo") @Reachable var reachesTwo: Bool { !isBelow(2) }
 
     private func isBelow(_ limit: Int) -> Bool { count < limit }
 }
@@ -36,7 +36,7 @@ struct AuthoredClaimProcess {
         return more
     }
 
-    @Invariant("NeverFinished") var neverFinished: Bool { position != .finished }
+    @TLAName("NeverFinished") @Invariant var neverFinished: Bool { position != .finished }
 
-    @Reachable("Finished") var finished: Bool { position == .finished && count == 2 }
+    @TLAName("Finished") @Reachable var finished: Bool { position == .finished && count == 2 }
 }

@@ -17,5 +17,5 @@ struct ConditionalPhaseDomain {
         phases = anyOf(Dictionary.all(from: 1...2, to: restricted ? Set([Phase.idle]) : Set([Phase.idle, Phase.active])))
     }
 
-    @Action("Stay") mutating func stay() throws { try require(true) }
+    @TLAName("Stay") @Action mutating func stay() throws { try require(true) }
 }

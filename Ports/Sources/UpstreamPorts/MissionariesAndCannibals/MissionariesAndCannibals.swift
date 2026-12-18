@@ -37,7 +37,7 @@ package struct MissionariesAndCannibalsModel {
     }
 
     /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
-    @Action("Next") mutating func crossRiver() throws {
+    @TLAName("Next") @Action mutating func crossRiver() throws {
         let passengers = try oneOf(Set.all(subsetsOf: people[boat]!))
         try require((1...2).contains(passengers.count))
         let other: Bank = boat == .east ? .west : .east
@@ -52,12 +52,12 @@ package struct MissionariesAndCannibalsModel {
         boat = other
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set<Bank>([.east, .west]).contains(boat)
             && Dictionary.all(from: Bank.allCases, to: Set.all(subsetsOf: missionaries.union(cannibals))).contains(people)
     }
 
-    @Invariant("Solution") var solution: Bool { !people[.east]!.isEmpty }
+    @TLAName("Solution") @Invariant var solution: Bool { !people[.east]!.isEmpty }
 }
 
 package enum MissionariesAndCannibalsChecks {

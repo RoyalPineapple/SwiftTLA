@@ -14,7 +14,7 @@ enum ExecutableFieldIdentityFixtures {
             var ready: Bool = true
             var decoy: Bool = false
 
-            @Action("copyTwin") mutating func copyTwin() throws {
+            @Action mutating func copyTwin() throws {
                 try require(ready)
                 first += 1
                 second += 1
@@ -22,7 +22,7 @@ enum ExecutableFieldIdentityFixtures {
                 ready = false
             }
 
-            @Action("failure") mutating func failure() throws {
+            @Action mutating func failure() throws {
                 try require(ready)
                 unread = 19
                 first = 9_223_372_036_854_775_807
@@ -77,7 +77,7 @@ extension ExecutableFieldIdentityFixtures {
             var seen: Swift.Set<Int> = [0]
             var ready: Bool = true
 
-            @Action("tick") mutating func tick() throws {
+            @Action mutating func tick() throws {
                 try require(ready)
                 count += 1
                 seen.insert(count)
@@ -129,7 +129,7 @@ extension ExecutableFieldIdentityFixtures {
             var seen: Swift.Set<Int> = [0]
             var ready: Bool = true
 
-            @Action("tick") mutating func tick() throws {
+            @Action mutating func tick() throws {
                 try require(ready)
                 seen.insert(count)
                 count += spare
@@ -148,7 +148,7 @@ extension ExecutableFieldIdentityFixtures {
             var ready: Bool = true
             var decoy: Bool = false
 
-            @Action("tick") mutating func tick() throws {
+            @Action mutating func tick() throws {
                 try require(ready)
                 flags.insert(ready)
                 ready = decoy

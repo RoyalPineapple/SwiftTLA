@@ -70,7 +70,7 @@ struct StructCheckingClauseTests {
             var n = 0
             var empty: Bool { n == 0 }
             @Assumption var legal: Bool { empty }
-            @Action("Inc") mutating func inc() { n += 1 }
+            @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }
         """
         do {
@@ -94,7 +94,7 @@ struct StructCheckingClauseTests {
         @TLAModel struct Bad {
             var n = 0
             \(rule)
-            @Action("Inc") mutating func inc() { n += 1 }
+            @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {

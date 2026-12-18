@@ -75,14 +75,14 @@ package struct ChangRobertsModel {
         .weak(anyOf: [.sendIDIfInitiator(process: process), .processIncomingID(process: process)])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(messages.keys) == Set(nodes) && Set(initiators.keys) == Set(nodes) && Set(status.keys) == Set(nodes)
             && nodes.allSatisfy { node in
                 messages[node]!.allSatisfy { message in nodes.contains { owner in message == nodeIDs[owner - 1] } }
             }
     }
 
-    @Invariant("Correctness") var correctness: Bool {
+    @TLAName("Correctness") @Invariant var correctness: Bool {
         nodes.allSatisfy { node in
             status[node]! != .won || (initiators[node]! && nodes.allSatisfy { other in
                 other == node || (status[other]! == .lost && (!initiators[other]! || nodeIDs[other - 1] > nodeIDs[node - 1]))
@@ -92,7 +92,7 @@ package struct ChangRobertsModel {
 
     var hasCandidate: Bool { nodes.contains { node in status[node]! == .candidate } }
     var hasWinner: Bool { nodes.contains { node in status[node]! == .won } }
-    @Temporal("Liveness") var liveness: TemporalProperty {
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty {
         .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true))
     }
 }

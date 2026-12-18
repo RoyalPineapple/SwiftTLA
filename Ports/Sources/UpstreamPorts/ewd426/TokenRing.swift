@@ -24,19 +24,19 @@ package struct TokenRingModel {
         counters = anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
-    @Action("CreateToken") mutating func createToken() throws {
+    @TLAName("CreateToken") @Action mutating func createToken() throws {
         try require(counters[0]! == counters[nodeCount - 1]!)
         counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) i: Int) throws {
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) i: Int) throws {
         try require(counters[i]! != counters[i - 1]!)
         counters[i] = counters[i - 1]!
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: 0..<counterModulus).contains(counters)
     }
 
@@ -48,7 +48,7 @@ package struct TokenRingModel {
         }
     }
 
-    @Temporal("Stab") var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
+    @TLAName("Stab") @Temporal var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
 }
 
 package enum TokenRingChecks {

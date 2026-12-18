@@ -57,33 +57,33 @@ package struct PaxosCommitModel {
     ]
     private(set) package var msgs: Set<Message> = []
 
-    @Action("RMPrepare") mutating func prepare(manager: Manager) throws {
+    @TLAName("RMPrepare") @Action mutating func prepare(manager: Manager) throws {
         try require(rmState[manager] == .working)
         rmState[manager] = .prepared
         msgs.insert(.proposal(ins: manager, bal: 0, val: .prepared))
     }
 
-    @Action("RMChooseToAbort") mutating func abort(manager: Manager) throws {
+    @TLAName("RMChooseToAbort") @Action mutating func abort(manager: Manager) throws {
         try require(rmState[manager] == .working)
         rmState[manager] = .aborted
         msgs.insert(.proposal(ins: manager, bal: 0, val: .aborted))
     }
 
-    @Action("RMRcvCommitMsg") mutating func receiveCommit(manager: Manager) throws {
+    @TLAName("RMRcvCommitMsg") @Action mutating func receiveCommit(manager: Manager) throws {
         try require(msgs.contains(.commit))
         rmState[manager] = .committed
     }
 
-    @Action("RMRcvAbortMsg") mutating func receiveAbort(manager: Manager) throws {
+    @TLAName("RMRcvAbortMsg") @Action mutating func receiveAbort(manager: Manager) throws {
         try require(msgs.contains(.abort))
         rmState[manager] = .aborted
     }
 
-    @Action("Phase1a") mutating func requestPromise(@In(Self.laterBallots) ballot: Int, manager: Manager) {
+    @TLAName("Phase1a") @Action mutating func requestPromise(@In(Self.laterBallots) ballot: Int, manager: Manager) {
         msgs.insert(.prepare(ins: manager, bal: ballot))
     }
 
-    @Action("Phase1b") mutating func promise(acceptor: Acceptor) throws {
+    @TLAName("Phase1b") @Action mutating func promise(acceptor: Acceptor) throws {
         let manager = try oneOf(Manager.allCases)
         let ballot = try oneOf(Self.laterBallots)
         try require(msgs.contains(.prepare(ins: manager, bal: ballot)))
@@ -93,7 +93,7 @@ package struct PaxosCommitModel {
         aState[manager]![acceptor]!.mbal = ballot
     }
 
-    @Action("Phase2a") mutating func propose(@In(Self.laterBallots) ballot: Int, manager: Manager) throws {
+    @TLAName("Phase2a") @Action mutating func propose(@In(Self.laterBallots) ballot: Int, manager: Manager) throws {
         try require(!msgs.contains { m in
             if case .proposal(manager, ballot, _) = m { return true }
             return false
@@ -111,7 +111,7 @@ package struct PaxosCommitModel {
         msgs.insert(.proposal(ins: manager, bal: ballot, val: value))
     }
 
-    @Action("Phase2b") mutating func vote(acceptor: Acceptor) throws {
+    @TLAName("Phase2b") @Action mutating func vote(acceptor: Acceptor) throws {
         let manager = try oneOf(Manager.allCases)
         let ballot = try oneOf(Self.ballots)
         let value = try oneOf([Outcome.prepared, .aborted])
@@ -121,7 +121,7 @@ package struct PaxosCommitModel {
         msgs.insert(.vote(acc: acceptor, ins: manager, bal: ballot, val: value))
     }
 
-    @Action("Decide") mutating func decide() throws {
+    @TLAName("Decide") @Action mutating func decide() throws {
         let prepared = Manager.allCases.allSatisfy { manager in
             Self.ballots.contains { ballot in quorums.contains { quorum in quorum.allSatisfy { acceptor in
                 msgs.contains(.vote(acc: acceptor, ins: manager, bal: ballot, val: .prepared)) } } }
@@ -140,7 +140,7 @@ package struct PaxosCommitModel {
     }
 
     /// Upstream `PCTypeOK`: every resource manager and acceptor state, and every message, lies in its range.
-    @Invariant("PCTypeOK") var wellTyped: Bool {
+    @TLAName("PCTypeOK") @Invariant var wellTyped: Bool {
         Set(rmState.keys) == Set(Manager.allCases)
             && Set(aState.keys) == Set(Manager.allCases)
             && aState.values.allSatisfy { states in

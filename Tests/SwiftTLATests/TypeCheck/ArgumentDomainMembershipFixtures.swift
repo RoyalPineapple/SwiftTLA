@@ -27,12 +27,12 @@ struct RecordArgumentOverConfiguredRange {
         })
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(current < limit)
         current += 1
     }
 
-    @Action("complete") mutating func complete(@In(\Self.reports) report: Report) throws {
+    @Action mutating func complete(@In(\Self.reports) report: Report) throws {
         try require(report.attempt == current)
         if report.verdict == Verdict.accepted {
             accepted = report.attempt
@@ -68,7 +68,7 @@ struct RecordAlternativesOverConfiguredRange {
         })
     }
 
-    @Action("complete") mutating func complete(@In(\Self.reports) report: Report) {
+    @Action mutating func complete(@In(\Self.reports) report: Report) {
         last = report
     }
 }
@@ -130,23 +130,23 @@ struct ArgumentDomainShapes {
     var doubledDomain: Set<Int> { Set(attempts.map { value in value + value }) }
     var repeatedSpans: Set<Span> { Set(attempts.map { value in ArgumentDomainShapes.Span(first: value, second: value) }) }
 
-    @Action("inRange") mutating func inRange(@In(\Self.attempts) value: Int) { last = 1 }
-    @Action("inUnion") mutating func inUnion(@In(\Self.unionDomain) value: Int) { last = 2 }
+    @Action mutating func inRange(@In(\Self.attempts) value: Int) { last = 1 }
+    @Action mutating func inUnion(@In(\Self.unionDomain) value: Int) { last = 2 }
 
     // Asks whether the one recorded number is an argument of `inUnion`.
-    @Action("probeUnion") mutating func probeUnion() throws {
+    @Action mutating func probeUnion() throws {
         try require(isEnabled(.action(.inUnion(value: last))))
         last = 12
     }
 
-    @Action("inFailingUnion") mutating func inFailingUnion(@In(\Self.failingUnionDomain) value: Int) { last = 13 }
-    @Action("inConditional") mutating func inConditional(@In(\Self.conditionalDomain) value: Int) { last = 3 }
-    @Action("inFiltered") mutating func inFiltered(@In(\Self.filteredDomain) value: Int) { last = 4 }
-    @Action("inDifference") mutating func inDifference(@In(\Self.differenceDomain) value: Int) { last = 5 }
-    @Action("report") mutating func report(@In(\Self.reports) report: Report) { last = 6 }
-    @Action("acceptedReport") mutating func acceptedReport(@In(\Self.acceptedReports) report: Report) { last = 7 }
-    @Action("nestedReport") mutating func nestedReport(@In(\Self.nestedReports) report: Report) { last = 8 }
-    @Action("span") mutating func span(@In(\Self.spans) span: Span) { last = 9 }
-    @Action("doubled") mutating func doubled(@In(\Self.doubledDomain) value: Int) { last = 10 }
-    @Action("repeated") mutating func repeated(@In(\Self.repeatedSpans) span: Span) { last = 11 }
+    @Action mutating func inFailingUnion(@In(\Self.failingUnionDomain) value: Int) { last = 13 }
+    @Action mutating func inConditional(@In(\Self.conditionalDomain) value: Int) { last = 3 }
+    @Action mutating func inFiltered(@In(\Self.filteredDomain) value: Int) { last = 4 }
+    @Action mutating func inDifference(@In(\Self.differenceDomain) value: Int) { last = 5 }
+    @Action mutating func report(@In(\Self.reports) report: Report) { last = 6 }
+    @Action mutating func acceptedReport(@In(\Self.acceptedReports) report: Report) { last = 7 }
+    @Action mutating func nestedReport(@In(\Self.nestedReports) report: Report) { last = 8 }
+    @Action mutating func span(@In(\Self.spans) span: Span) { last = 9 }
+    @Action mutating func doubled(@In(\Self.doubledDomain) value: Int) { last = 10 }
+    @Action mutating func repeated(@In(\Self.repeatedSpans) span: Span) { last = 11 }
 }

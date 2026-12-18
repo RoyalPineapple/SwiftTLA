@@ -38,7 +38,7 @@ struct StructFairnessTests {
         let source = """
         @TLAModel struct Foreign {
             var n = 0
-            @Action("Inc") mutating func inc() { n += 1 }
+            @TLAName("Inc") @Action mutating func inc() { n += 1 }
             @Other.Fairness var progress: FairnessRule<Action> { .weak(.next) }
         }
         """
@@ -120,8 +120,8 @@ struct StructFairnessTests {
         let source = """
         @TLAModel struct Bad {
             var value = 0
-            @Action("Take") mutating func take(@In(1...2) seat: Int) { value = seat }
-            @Action("Drop") mutating func drop(@In(1...3) seat: Int) { value = seat }
+            @TLAName("Take") @Action mutating func take(@In(1...2) seat: Int) { value = seat }
+            @TLAName("Drop") @Action mutating func drop(@In(1...3) seat: Int) { value = seat }
             @Fairness func progress(@In(1...2) seat: Int) -> FairnessRule<Action> { \(rule) }
         }
         """
@@ -205,7 +205,7 @@ struct StructFairnessTests {
     @Test("@Unfair marks only a step of a fair family, and a step takes no @Fair", arguments: [
         ("", "@Unfair ", "", "@Unfair leaves a step out of its process's fairness, and this process is not fair."),
         ("@Fair ", "@Fair ", "", "Only @Unfair is accepted on a step."),
-        ("@Fair ", "", "@Unfair @Action(\"Reset\") mutating func reset() { value = 0 }", "Put @Unfair on a step of a @Fair process family"),
+        ("@Fair ", "", "@Unfair @TLAName(\"Reset\") @Action mutating func reset() { value = 0 }", "Put @Unfair on a step of a @Fair process family"),
         ("@Fair ", "", "@Fair var twice: Int { value * 2 }", "Put @Fair on an @Action method, the @Process function or the @TLAModel struct.")
     ])
     func rejectsMarkPlacement(mark: String, restMark: String, extra: String, message: String) {
@@ -260,7 +260,7 @@ struct StructFairnessTests {
             "\(reason ?? "accepted")")
     }
 
-    private static func oneAction(mark: String = "", attribute: String = "@Action(\"Inc\")", extra: String = "") -> String {
+    private static func oneAction(mark: String = "", attribute: String = "@TLAName(\"Inc\") @Action", extra: String = "") -> String {
         """
         @TLAModel struct OneAction {
             var n = 0
@@ -298,11 +298,12 @@ struct StructFairnessTests {
     }
 
     @Test("An action's old fairness arguments and a misused @Fair are rejected with the mark to write", arguments: [
-        ("", "@Action(\"Inc\", fairness: .weak)", "`@Fair @Action(\"Inc\")`"),
-        ("", "@Action(\"Inc\", fairness: .strongForEach)", "`@Fair(.strong, .each) @Action(\"Inc\")`"),
-        ("", "@Action(\"Inc\", fairness: .weak, on: \\Self.n)", "`@Fair(on: \\Self.n) @Action(\"Inc\")`"),
-        ("@Fair(.each, .each) ", "@Action(\"Inc\")", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`"),
-        ("@Fair(.weak) ", "@Action(\"Inc\")", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`")
+        ("", "@TLAName(\"Inc\") @Action(fairness: .weak)", "`@Fair @Action`"),
+        ("", "@TLAName(\"Inc\") @Action(fairness: .strongForEach)", "`@Fair(.strong, .each) @Action`"),
+        ("", "@TLAName(\"Inc\") @Action(fairness: .weak, on: \\Self.n)", "`@Fair(on: \\Self.n) @Action`"),
+        ("@Fair(.each, .each) ", "@TLAName(\"Inc\") @Action", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`"),
+        ("@Fair(.weak) ", "@TLAName(\"Inc\") @Action", "@Fair takes nothing, `.strong`, `.each` or `.strong, .each`"),
+        ("", "@Action(\"Inc\")", "Name the action by its method. Write `@TLAName(\"Inc\")` to give it another name in TLA+.")
     ])
     func rejectsActionFairness(mark: String, attribute: String, message: String) {
         let reason = rejection(Self.oneAction(mark: mark, attribute: attribute), model: "OneAction")
@@ -320,9 +321,9 @@ struct StructFairnessTests {
     @Test("@Fairness of the whole model or of one action is a mark on it", arguments: [
         (".weak(.next)", "Write fairness of the whole model as a mark on the model struct: `@Fair @TLAModel struct OneAction`."),
         (".strong(.next)", "`@Fair(.strong) @TLAModel struct OneAction`."),
-        (".weak(.inc)", "Write the fairness of one action as a mark on the action: `@Fair @Action(\"Inc\")`."),
-        (".strong(.inc)", "Write the fairness of one action as a mark on the action: `@Fair(.strong) @Action(\"Inc\")`."),
-        (".weak(.inc, on: n)", "Write the fairness of one action as a mark on the action: `@Fair(on: \\Self.n) @Action(\"Inc\")`.")
+        (".weak(.inc)", "Write the fairness of one action as a mark on the action: `@Fair @Action mutating func inc`."),
+        (".strong(.inc)", "Write the fairness of one action as a mark on the action: `@Fair(.strong) @Action mutating func inc`."),
+        (".weak(.inc, on: n)", "Write the fairness of one action as a mark on the action: `@Fair(on: \\Self.n) @Action mutating func inc`.")
     ])
     func rejectsFairnessOfOneDeclaration(rule: String, message: String) {
         let source = Self.oneAction(extra: "@Fairness var progress: FairnessRule<Action> { \(rule) }")
@@ -338,7 +339,7 @@ struct StructFairnessTests {
                 var value: Int
             }
             var counter: Counter = Counter(value: 0)
-            @Action("Inc") mutating func inc() throws {
+            @TLAName("Inc") @Action mutating func inc() throws {
                 try require(counter.value < 2)
                 counter.value += 1
             }

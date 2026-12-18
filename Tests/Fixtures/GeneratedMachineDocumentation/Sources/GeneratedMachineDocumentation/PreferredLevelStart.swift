@@ -8,7 +8,7 @@ public struct PreferredLevelStart {
 
     public static var initial: State { .init(level: 1, enabled: false) }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(level < 2)
         level = 2
     }

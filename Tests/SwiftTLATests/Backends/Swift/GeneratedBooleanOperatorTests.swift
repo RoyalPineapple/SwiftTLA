@@ -87,14 +87,14 @@ struct InvariantOperandFailureModel {
     private(set) var divisor: Int = anyOf(0...1)
 
     // The action changes nothing, so every start is its own successor.
-    @Action("stay") mutating func stay() throws {
+    @Action mutating func stay() throws {
         try require(true)
     }
 
-    @Invariant("GuardedDisjunction") var guardedDisjunction: Bool { divisor == 0 || 1 / divisor == 1 }
-    @Invariant("GuardedConjunction") var guardedConjunction: Bool { divisor != 0 && 1 / divisor == 1 }
-    @Invariant("LeftFailure") var leftFailure: Bool { 1 / divisor == 1 || divisor == 0 }
-    @Invariant("SelectedBranch") var selectedBranch: Bool { divisor == 0 ? divisor == 0 : 1 / divisor == 1 }
-    @Invariant("ConditionFailure") var conditionFailure: Bool { 1 / divisor == 1 ? divisor == 1 : divisor == 0 }
-    @Invariant("Negation") var negation: Bool { !(1 / divisor == 2) }
+    @TLAName("GuardedDisjunction") @Invariant var guardedDisjunction: Bool { divisor == 0 || 1 / divisor == 1 }
+    @TLAName("GuardedConjunction") @Invariant var guardedConjunction: Bool { divisor != 0 && 1 / divisor == 1 }
+    @TLAName("LeftFailure") @Invariant var leftFailure: Bool { 1 / divisor == 1 || divisor == 0 }
+    @TLAName("SelectedBranch") @Invariant var selectedBranch: Bool { divisor == 0 ? divisor == 0 : 1 / divisor == 1 }
+    @TLAName("ConditionFailure") @Invariant var conditionFailure: Bool { 1 / divisor == 1 ? divisor == 1 : divisor == 0 }
+    @TLAName("Negation") @Invariant var negation: Bool { !(1 / divisor == 2) }
 }

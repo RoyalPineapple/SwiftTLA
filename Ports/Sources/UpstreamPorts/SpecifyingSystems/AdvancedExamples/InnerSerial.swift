@@ -133,7 +133,7 @@ package struct InnerSerialModel {
         operationOrder = candidate
     }
 
-    @Action("IssueRequest")
+    @TLAName("IssueRequest") @Action
     mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) throws {
         try require(registerFile[proc]![reg]!.op == "Free")
         registerFile[proc]![reg] = req
@@ -141,7 +141,7 @@ package struct InnerSerialModel {
         try selectOrderExtension()
     }
 
-    @Action("RespondToWr")
+    @TLAName("RespondToWr") @Action
     mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let current = registerFile[proc]![reg]!
         try require(current.op == "Wr")
@@ -155,7 +155,7 @@ package struct InnerSerialModel {
         try selectOrderExtension()
     }
 
-    @Action("RespondToRd")
+    @TLAName("RespondToRd") @Action
     mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let req = registerFile[proc]![reg]!
         try require(req.op == "Rd")
@@ -175,14 +175,14 @@ package struct InnerSerialModel {
         try selectOrderExtension()
     }
 
-    @Fair @Action("Internal")
+    @Fair @TLAName("Internal") @Action
     mutating func extendOperationOrder() throws { try selectOrderExtension() }
 
     @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {
         .weak(anyOf: [.completeRead(proc: proc), .completeWrite(proc: proc)])
     }
 
-    @Invariant("DataInvariant") var dataInvariant: Bool {
+    @TLAName("DataInvariant") @Invariant var dataInvariant: Bool {
         let domainsMatch = Set(registerFile.keys) == processes && Set(operationQueues.keys) == processes
         let registersMatch = processes.allSatisfy { process in
             let keysMatch = Set(registerFile[process]!.keys) == registers
@@ -230,7 +230,7 @@ package struct InnerSerialModel {
 
     var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id]! == Atom.done } }
 
-    @Temporal("AlwaysResponds") func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
+    @TLAName("AlwaysResponds") @Temporal func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
         .conditional(subject.idx == -1,
             then: .leadsTo(registerFile[subject.proc]![subject.reg]!.op != "Free", registerFile[subject.proc]![subject.reg]!.op == "Free"),
             else: .leadsTo(operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),

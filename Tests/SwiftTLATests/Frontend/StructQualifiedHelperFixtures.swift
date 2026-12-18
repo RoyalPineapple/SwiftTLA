@@ -16,7 +16,7 @@ struct QualifiedHelperCounter {
     static func advanceValue(_ value: Int) -> Int { Self.increment(value) }
     static func increment(_ value: Int) -> Int { value + 1 }
 
-    @Action("Advance") mutating func advance() {
+    @TLAName("Advance") @Action mutating func advance() {
         let advanceValue = value
         value = Self.advanceValue(advanceValue)
     }

@@ -40,13 +40,13 @@ struct CompleteExplorationSafetyTests {
 struct CompleteExplorationSafetyModel {
     private(set) var value: Int = anyOf(Set<Int>([0, 10]))
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value >= 10 && value < 13)
         value += 1
     }
 
-    @Invariant("belowEleven") var belowEleven: Bool { value < 11 }
-    @Invariant("belowThirteen") var belowThirteen: Bool { value < 13 }
+    @Invariant var belowEleven: Bool { value < 11 }
+    @Invariant var belowThirteen: Bool { value < 13 }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("completeSafety", label: "Complete safety", checking: Set(Machine.Property.allCases))]

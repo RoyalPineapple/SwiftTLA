@@ -30,7 +30,7 @@ enum NestedFieldIdentityProbeFixtures {
             var either: Bool = false
             var both: Bool = true
 
-            @Action("combine") mutating func combine() throws {
+            @Action mutating func combine() throws {
                 try require(ready)
                 x = x - 1
                 sum = (x + delta) + (y + 1)
@@ -40,7 +40,7 @@ enum NestedFieldIdentityProbeFixtures {
                 ready = false
             }
 
-            @Action("compare") mutating func compare() throws {
+            @Action mutating func compare() throws {
                 try require(ready)
                 lt = (x + y) < (y + delta)
                 le = x <= (y + 1)
@@ -52,14 +52,14 @@ enum NestedFieldIdentityProbeFixtures {
                 ready = false
             }
 
-            @Action("lazy") mutating func lazy() throws {
+            @Action mutating func lazy() throws {
                 try require(ready)
                 either = ready || ((x / zero) > 0)
                 both = decoy && ((x / zero) > 0)
                 ready = false
             }
 
-            @Action("division") mutating func division() throws {
+            @Action mutating func division() throws {
                 try require(ready)
                 unread = 29
                 x = x + 1
@@ -84,21 +84,21 @@ enum NestedFieldIdentityProbeFixtures {
             var either: Bool = false
             var both: Bool = true
 
-            @Action("lazy") mutating func lazy() throws {
+            @Action mutating func lazy() throws {
                 try require(ready)
                 either = ready || ((maximum + 1) > 0)
                 both = decoy && ((maximum + 1) > 0)
                 ready = false
             }
 
-            @Action("overflow") mutating func overflow() throws {
+            @Action mutating func overflow() throws {
                 try require(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807
                 sum = (x + 1) + (x * y)
             }
 
-            @Action("lazyOverflow") mutating func lazyOverflow() throws {
+            @Action mutating func lazyOverflow() throws {
                 try require(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807

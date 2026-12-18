@@ -154,7 +154,7 @@ package struct BoulangerModel {
         processes.allSatisfy { id in numbers[id]! < maximumNatural }
     }
 
-    @Invariant("MutualExclusion") var mutualExclusion: Bool {
+    @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
         processes.allSatisfy { first in
             processes.allSatisfy { second in
                 first == second || !(position[first] == .criticalSection && position[second] == .criticalSection)
@@ -178,9 +178,9 @@ package struct BoulangerModel {
             }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { validState }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { validState }
 
-    @Invariant("Inv") var inductiveInvariant: Bool {
+    @TLAName("Inv") @Invariant var inductiveInvariant: Bool {
         validState && processes.allSatisfy { id in
             let waiting = position[id] == .selectPeer || position[id] == .waitForTicket
             let critical = position[id] == .criticalSection

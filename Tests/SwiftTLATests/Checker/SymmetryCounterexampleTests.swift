@@ -13,7 +13,7 @@ struct IdentitySensitiveSymmetryModel {
 
     private(set) var member: Member = .a
 
-    @Symmetry("members") var memberSymmetry: Set<Member> { Set(Member.allCases) }
+    @TLAName("members") @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
 
     @Process("algorithm")
     private static func run() async throws {
@@ -24,7 +24,7 @@ struct IdentitySensitiveSymmetryModel {
         member = .b
     }
 
-    @Invariant("staysA") var staysA: Bool { member == .a }
+    @Invariant var staysA: Bool { member == .a }
 }
 
 @Suite("symmetry must not hide counterexamples")

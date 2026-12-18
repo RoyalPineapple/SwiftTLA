@@ -44,46 +44,46 @@ package struct PetersonModel {
         location == .outside ? "l0" : (location == .critical ? "cs" : (location == .clearing ? "l2" : "l1"))
     }
 
-    @Action("a0") mutating func noncriticalSection(process: Process) throws {
+    @TLAName("a0") @Action mutating func noncriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .outside)
         pc[number] = .raising
     }
 
-    @Action("a1") mutating func raiseInterestFlag(process: Process) throws {
+    @TLAName("a1") @Action mutating func raiseInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .raising)
         interested[process] = true
         pc[number] = .yielding
     }
 
-    @Action("a2") mutating func giveOtherProcessPriority(process: Process) throws {
+    @TLAName("a2") @Action mutating func giveOtherProcessPriority(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .yielding)
         turn = Self.otherProcess(process)
         pc[number] = .waiting
     }
 
-    @Action("a3") mutating func awaitPermissionToEnter(process: Process) throws {
+    @TLAName("a3") @Action mutating func awaitPermissionToEnter(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
         pc[number] = .critical
     }
 
-    @Action("cs") mutating func criticalSection(process: Process) throws {
+    @TLAName("cs") @Action mutating func criticalSection(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .critical)
         pc[number] = .clearing
     }
 
-    @Action("a4") mutating func clearInterestFlag(process: Process) throws {
+    @TLAName("a4") @Action mutating func clearInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
         try require(pc[number]! == .clearing)
         interested[process] = false
         pc[number] = .outside
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Process.allCases.contains(turn)
             && Dictionary.all(from: Process.allCases, to: [true, false]).contains(interested)
             && Dictionary.all(from: 1...2, to: Location.allCases).contains(pc)
@@ -91,7 +91,7 @@ package struct PetersonModel {
 
     var holders: Set<Int> { Set(1...2).filter { number in Self.holdsLock(pc[number]!) } }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         Process.allCases.allSatisfy { process in
             interested[process]! == Self.hasRaisedFlag(pc[Self.processNumber(process)]!)
         } && Process.allCases.allSatisfy { process in
@@ -104,7 +104,7 @@ package struct PetersonModel {
         Dictionary(uniqueKeysWithValues: (1...2).map { number in (number, Self.lockLocation(pc[number]!)) })
     }
 
-    @Refinement("LSpec") var lockRefinement: LockModel.Machine.RefinementState {
+    @TLAName("LSpec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {
         .init(lock: holders.isEmpty ? 1 : 0, pc: lockPC)
     }
 }

@@ -66,7 +66,7 @@ package struct InternalMemoryModel {
         Set(values.union(Set([noValue])).map { v in Message.second(v) })
     }
 
-    @Action("Req") mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
+    @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
         try require(requestPhase[p]! == "rdy")
         let request = try oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
@@ -74,7 +74,7 @@ package struct InternalMemoryModel {
         requestPhase[p] = "busy"
     }
 
-    @Action("Do") mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
+    @TLAName("Do") @Action mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
         try require(requestPhase[p]! == "busy")
         let request = messageBuffer[p]!
         if writeMessages.contains(request) {
@@ -88,7 +88,7 @@ package struct InternalMemoryModel {
         requestPhase[p] = "done"
     }
 
-    @Action("Rsp") mutating func sendReply(@In(\Self.processes) p: Atom) throws {
+    @TLAName("Rsp") @Action mutating func sendReply(@In(\Self.processes) p: Atom) throws {
         try require(requestPhase[p]! == "done")
         memoryInterface = Pair(first: p, second: messageBuffer[p]!)
         requestPhase[p] = "rdy"
@@ -101,7 +101,7 @@ package struct InternalMemoryModel {
     // ISpec is the same action relation with no fairness clauses.
     @Fairness var ISpec: FairnessRule<Action> { .excluding([.serviceRequest, .sendReply]) }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]!) }
             && Set(requestPhase.keys) == processes && Set(messageBuffer.keys) == processes
             && processes.allSatisfy { p in
@@ -110,11 +110,11 @@ package struct InternalMemoryModel {
             }
     }
 
-    @Temporal("LivenessProperty") func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
+    @TLAName("LivenessProperty") @Temporal func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
         .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! == "rdy")
     }
 
-    @Temporal("Liveness") func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
+    @TLAName("Liveness") @Temporal func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
         .all([
             .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! != "busy"),
             .leadsTo(requestPhase[p]! == "done", requestPhase[p]! != "done")

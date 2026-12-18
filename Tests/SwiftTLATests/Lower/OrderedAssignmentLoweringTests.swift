@@ -72,7 +72,7 @@ struct OrderedAssignmentLoweringTests {
             var cursor = 0
             var result = 0
 
-            @Action("Copy") mutating func copy() throws {
+            @TLAName("Copy") @Action mutating func copy() throws {
                 try require(cursor < row.count)
                 if cursor == 0 {
                     let saved = row[cursor]
@@ -89,7 +89,7 @@ struct OrderedAssignmentLoweringTests {
         try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "IndexedInt")
         let mutations = [
             ("var result = 0", "var result = 1", "variables.authoredIntInitializers"),
-            ("@Action(\"Copy\")", "@Action(\"Moved\")", "actions.authoredLabels"),
+            ("@TLAName(\"Copy\")", "@TLAName(\"Moved\")", "actions.authoredLabels"),
             ("result = saved", "result = other", "actions.Copy.authoredSyntax"),
             ("result = row[0]", "result = row[1]", "actions.Copy.authoredSyntax"),
             ("result = saved\n            cursor += 1", "cursor += 1\n            result = saved", "actions.Copy.authoredSyntax"),
@@ -163,8 +163,9 @@ struct OrderedAssignmentLoweringTests {
             ("[7, 9]", "[9, 7]", "variables.authoredArrayInitializers"),
             ("limit = input.count", "limit = otherInput.count", "variables.authoredIntInitializers"),
             ("@Process(\"Order\") ", "", "algorithms.authoredProcess"),
-            ("{ await exchange() }", "{}", "algorithms.Order.authoredLabels"),
-            ("{ await exchange() }\n        await finish()", "{ await finish() }\n        await exchange()", "algorithms.Order.authoredLabels"),
+            ("{ try await exchange() }", "{}", "algorithms.Order.authoredLabels"),
+            ("{ try await exchange() }\n        try await finish()", "{ try await finish() }\n        try await exchange()",
+             "algorithms.Order.authoredLabels"),
             ("@TLAName(\"Exchange\")", "@TLAName(\"Moved\")", "algorithms.Order.authoredLabels"),
             ("cursor = limit - 1\n            limit -= 1", "limit -= 1\n            cursor = limit - 1", "actions.Read.authoredSyntax"),
             (".completed(true)", ".pending", "actions.Read.authoredSyntax"),
@@ -536,8 +537,8 @@ struct OrderedAssignmentLoweringTests {
 
                 mutating func step() { value += 1 }
 
-                @Invariant("selected") var selected: Bool { true }
-                @Invariant("omitted") var omitted: Bool { false }
+                @Invariant var selected: Bool { true }
+                @Invariant var omitted: Bool { false }
             }
             """, declarationNamed: "OrderedIntValidationOutput")
         let rendered = try model.render()

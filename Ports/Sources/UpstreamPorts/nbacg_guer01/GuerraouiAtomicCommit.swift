@@ -38,7 +38,7 @@ package struct GuerraouiAtomicCommitModel {
         suspectsFailure = anyOf(Dictionary.all(from: 1...processCount, to: [false, true]))
     }
 
-    @Action("Next") mutating func advanceOneProcess() throws {
+    @TLAName("Next") @Action mutating func advanceOneProcess() throws {
         let process = try oneOf(processes)
         let phase = phases[process]!
         let move = try oneOf(Move.allCases)
@@ -79,7 +79,7 @@ package struct GuerraouiAtomicCommitModel {
     // Exactly the crash branch adds a process to this set.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashed) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         let counts = 0...processCount
         return counts.contains(yesVotesSent) && counts.contains(noVotesSent)
             && counts.contains(faultyYesVotes) && counts.contains(faultyNoVotes)
@@ -89,19 +89,19 @@ package struct GuerraouiAtomicCommitModel {
             && Dictionary.all(from: processes, to: [false, true]).contains(suspectsFailure)
     }
 
-    @Temporal("AgrrLtl") var agreement: TemporalProperty { .always(!(committed && aborted)) }
+    @TLAName("AgrrLtl") @Temporal var agreement: TemporalProperty { .always(!(committed && aborted)) }
 
-    @Temporal("AbortValidityLtl") var abortValidity: TemporalProperty {
+    @TLAName("AbortValidityLtl") @Temporal var abortValidity: TemporalProperty {
         .conditional(processes.contains { process in phases[process]! == .no }, then: .always(!committed), else: .always(true))
     }
 
-    @Temporal("CommitValidityLtl") var commitValidity: TemporalProperty {
+    @TLAName("CommitValidityLtl") @Temporal var commitValidity: TemporalProperty {
         .conditional(processes.allSatisfy { process in phases[process]! == .yes && !suspectsFailure[process]! },
             then: .always(!aborted), else: .always(true))
     }
 
     // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
-    @Temporal("TerminationLtl") var termination: TemporalProperty {
+    @TLAName("TerminationLtl") @Temporal var termination: TemporalProperty {
         .eventually(processes.contains { process in phases[process]! == .byz || suspectsFailure[process]! }
             || processes.allSatisfy { process in phases[process]! == .commit || phases[process]! == .abort })
     }

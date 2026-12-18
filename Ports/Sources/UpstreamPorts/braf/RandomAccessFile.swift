@@ -26,11 +26,11 @@ package struct RandomAccessFileModel {
         Set(Array.all(of: bytes, counts: 1...maxOffset).map { FileArray(elems: $0) })
     }
 
-    @Action("Seek") mutating func seek(@In(\Self.offsets) offset: Int) {
+    @TLAName("Seek") @Action mutating func seek(@In(\Self.offsets) offset: Int) {
         pointer = offset
     }
 
-    @Action("SetLength") mutating func setLength(@In(\Self.offsets) length: Int) throws {
+    @TLAName("SetLength") @Action mutating func setLength(@In(\Self.offsets) length: Int) throws {
         // Truncating past the cursor fixes it at EOF. The published spec permits any offset otherwise.
         let nextPointer = try oneOf(offsets)
         try require(content.elems.count <= length || pointer <= length || nextPointer == length)
@@ -40,7 +40,7 @@ package struct RandomAccessFileModel {
         pointer = nextPointer
     }
 
-    @Action("Read") mutating func read(@In(\Self.arguments) data: FileArray) throws {
+    @TLAName("Read") @Action mutating func read(@In(\Self.arguments) data: FileArray) throws {
         try require(pointer + data.elems.count <= content.elems.count)
         try require((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == content.elems[pointer + index]
@@ -48,7 +48,7 @@ package struct RandomAccessFileModel {
         pointer = pointer + data.elems.count
     }
 
-    @Action("Write") mutating func write(@In(\Self.arguments) data: FileArray) throws {
+    @TLAName("Write") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
         try require(pointer + data.elems.count <= maxOffset)
         let end = pointer + data.elems.count
         let length = content.elems.count >= end ? content.elems.count : end
@@ -59,7 +59,7 @@ package struct RandomAccessFileModel {
         pointer = pointer + data.elems.count
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Array.all(of: bytes).contains(content.elems) && content.elems.count <= maxOffset && offsets.contains(pointer)
     }
 }

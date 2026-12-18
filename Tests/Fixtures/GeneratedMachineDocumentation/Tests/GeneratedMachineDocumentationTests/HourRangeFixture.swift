@@ -11,5 +11,5 @@ struct HourRangeFixture {
 
     private mutating func tick() { hour += 1 }
 
-    @Invariant("ValidHour") var validHour: Bool { (0...23).contains(hour) }
+    @TLAName("ValidHour") @Invariant var validHour: Bool { (0...23).contains(hour) }
 }

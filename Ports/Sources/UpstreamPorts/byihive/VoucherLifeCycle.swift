@@ -23,38 +23,38 @@ package struct VoucherLifeCycleModel {
         lifecyclePhase = Dictionary(uniqueKeysWithValues: vouchers.map { v in (v, Phase.initial) })
     }
 
-    @Action("Issue") mutating func issue(v: Voucher) throws {
+    @TLAName("Issue") @Action mutating func issue(v: Voucher) throws {
         try require(vouchers.contains(v))
         try require(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
         voucherStatus[v] = .valid
         lifecyclePhase[v] = .working
     }
 
-    @Action("Transfer") mutating func transfer(v: Voucher) throws {
+    @TLAName("Transfer") @Action mutating func transfer(v: Voucher) throws {
         try require(vouchers.contains(v))
         try require(voucherStatus[v]! == .valid)
     }
 
-    @Action("Redeem") mutating func redeem(v: Voucher) throws {
+    @TLAName("Redeem") @Action mutating func redeem(v: Voucher) throws {
         try require(vouchers.contains(v))
         try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .redeemed
         lifecyclePhase[v] = .done
     }
 
-    @Action("Cancel") mutating func cancel(v: Voucher) throws {
+    @TLAName("Cancel") @Action mutating func cancel(v: Voucher) throws {
         try require(vouchers.contains(v))
         try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .cancelled
         lifecyclePhase[v] = .done
     }
 
-    @Invariant("VTypeOK") var typeOK: Bool {
+    @TLAName("VTypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: vouchers, to: Set<Status>([.phantom, .valid, .redeemed, .cancelled])).contains(voucherStatus)
             && Dictionary.all(from: vouchers, to: Set<Phase>([.initial, .working, .done])).contains(lifecyclePhase)
     }
 
-    @Invariant("VConsistent") var consistent: Bool {
+    @TLAName("VConsistent") @Invariant var consistent: Bool {
         vouchers.allSatisfy { v in
             (lifecyclePhase[v]! == .done && (voucherStatus[v]! == .redeemed || voucherStatus[v]! == .cancelled))
                 || (lifecyclePhase[v]! == .initial && voucherStatus[v]! == .phantom)

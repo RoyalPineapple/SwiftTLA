@@ -9,23 +9,23 @@ struct CheckedViewInvariantMachine {
 
     private(set) var slot: Slot = OneOf<Int, Entry>.second(Entry(id: 1, limit: 2))
 
-    @Action("replace") mutating func replace() {
+    @Action mutating func replace() {
         slot = OneOf<Int, Entry>.first(0)
     }
 
-    @Action("zero") mutating func zero() {
+    @Action mutating func zero() {
         slot = OneOf<Int, Entry>.second(Entry(id: 0, limit: 2))
     }
 
-    @Invariant("WithinLimit") var withinLimit: Bool {
+    @TLAName("WithinLimit") @Invariant var withinLimit: Bool {
         slot.secondValue!.id == 1 && slot.secondValue!.limit == 2
     }
 
-    @Invariant("ShortCircuit") var shortCircuit: Bool {
+    @TLAName("ShortCircuit") @Invariant var shortCircuit: Bool {
         slot == OneOf<Int, Entry>.first(0) || slot.secondValue!.limit == 2
     }
 
-    @Invariant("EarlierFailure") var earlierFailure: Bool {
+    @TLAName("EarlierFailure") @Invariant var earlierFailure: Bool {
         5 / slot.secondValue!.id == 5 && slot.secondValue!.limit == 2
     }
 }

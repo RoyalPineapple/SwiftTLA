@@ -10,14 +10,14 @@ struct WideIntegerArithmeticModel {
     private(set) var difference: Int = 0
     private(set) var computed: Bool = false
 
-    @Action("compute") mutating func compute() throws {
+    @Action mutating func compute() throws {
         try require(!computed)
         product = input * input
         difference = negative - input
         computed = true
     }
 
-    @Invariant("ExpectedResult") var expectedResult: Bool {
+    @TLAName("ExpectedResult") @Invariant var expectedResult: Bool {
         !computed || (product == 4_294_836_225 && difference == -4_294_967_295)
     }
 }
@@ -30,7 +30,7 @@ struct WideIntegerOverflowModel {
     private(set) var minusOne: Int = -1
     private(set) var result: Int = 0
 
-    @Action("compute") mutating func compute() {
+    @Action mutating func compute() {
         result = operand - minusOne
         result = operand * minusOne
     }
@@ -46,13 +46,13 @@ struct WideProductLimitModel {
     private(set) var result: Int = 0
     private(set) var computed: Bool = false
 
-    @Action("multiply") mutating func multiply() throws {
+    @Action mutating func multiply() throws {
         try require(!computed)
         result = operand * 8
         computed = true
     }
 
-    @Invariant("ProductAtLimit") var productAtLimit: Bool {
+    @TLAName("ProductAtLimit") @Invariant var productAtLimit: Bool {
         !computed || result == (operand < 0 ? Int.min : Int.max - 7)
     }
 }

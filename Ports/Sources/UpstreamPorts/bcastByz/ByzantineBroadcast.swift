@@ -50,7 +50,7 @@ package struct ByzantineBroadcastModel {
         processCount > 0 && threshold >= faultLimit && faultLimit >= 0 && threshold <= (processCount - 1) / 3
     }
 
-    @Action("Next") mutating func deliverOrRelay() throws {
+    @TLAName("Next") @Action mutating func deliverOrRelay() throws {
         let move = try oneOf(Move.allCases)
         if move == .receive {
             let relayThreshold = processCount - 2 * threshold
@@ -81,7 +81,7 @@ package struct ByzantineBroadcastModel {
     // Delivery can come solely from correct senders exactly when it adds no faulty message.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: receivedFromFaulty) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
             && correct.isSubset(of: processes) && faulty.isSubset(of: processes) && sent.isSubset(of: messages)
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in
@@ -89,24 +89,24 @@ package struct ByzantineBroadcastModel {
             }
     }
 
-    @Invariant("FCConstraints") var faultConstraints: Bool {
+    @TLAName("FCConstraints") @Invariant var faultConstraints: Bool {
         correct.isSubset(of: processes) && faulty.isSubset(of: processes)
             && correct.union(faulty) == processes && faulty == processes.subtracting(correct)
             && correct.count >= processCount - threshold && faulty.count <= threshold
             && byzantineMessages.isSubset(of: messages) && byzantineMessages.count == faulty.count
     }
 
-    @Temporal("CorrLtl") var correctness: TemporalProperty {
+    @TLAName("CorrLtl") @Temporal var correctness: TemporalProperty {
         .conditional(correct.allSatisfy { process in phases[process]! == .v1 }, then: .eventually(allAccept), else: .always(true))
     }
 
-    @Temporal("RelayLtl") var relay: TemporalProperty { .leadsTo(someAccept, allAccept) }
+    @TLAName("RelayLtl") @Temporal var relay: TemporalProperty { .leadsTo(someAccept, allAccept) }
 
-    @Temporal("UnforgLtl") var unforgeability: TemporalProperty {
+    @TLAName("UnforgLtl") @Temporal var unforgeability: TemporalProperty {
         .conditional(correct.allSatisfy { process in phases[process]! == .v0 }, then: .always(!someAccept), else: .always(true))
     }
 
-    @Invariant("Unforg") var nobodyAccepts: Bool { !someAccept }
+    @TLAName("Unforg") @Invariant var nobodyAccepts: Bool { !someAccept }
 }
 
 package enum ByzantineBroadcastChecks {

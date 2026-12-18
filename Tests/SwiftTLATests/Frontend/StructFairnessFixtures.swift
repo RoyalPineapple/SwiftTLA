@@ -6,12 +6,12 @@ struct FairGroup {
     @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) let seats: Set<Int>
     private(set) var value = 0
 
-    @Action("Take")
+    @TLAName("Take") @Action
     mutating func take(@In(\Self.seats) seat: Int, active: Bool) {
         value = active ? seat : 0
     }
 
-    @Action("Drop")
+    @TLAName("Drop") @Action
     mutating func drop(@In(\Self.seats) seat: Int) throws {
         try require(value == seat)
         value = 0
@@ -32,8 +32,8 @@ struct FairProjection {
     private(set) var done: [Client: Bool] = [.left: false, .right: false]
     private(set) var crashed = false
 
-    @Action("Return") mutating func giveBack(client: Client) { done[client] = true }
-    @Action("Crash") mutating func crash() {
+    @TLAName("Return") @Action mutating func giveBack(client: Client) { done[client] = true }
+    @TLAName("Crash") @Action mutating func crash() {
         done[.right] = true
         crashed = true
     }

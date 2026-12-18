@@ -59,24 +59,24 @@ struct TailDroppingMerge {
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         leftTaken >= 0 && leftTaken <= left.count
             && rightTaken >= 0 && rightTaken <= right.count
             && merged.count <= leftTaken + rightTaken
     }
 
-    @Invariant("mergedIsStrictlyIncreasing") var mergedIsStrictlyIncreasing: Bool {
+    @Invariant var mergedIsStrictlyIncreasing: Bool {
         (0..<merged.count).allSatisfy { index in index == 0 || merged[index - 1] < merged[index] }
     }
 
-    @Invariant("mergedHoldsOnlyInputValues") var mergedHoldsOnlyInputValues: Bool {
+    @Invariant var mergedHoldsOnlyInputValues: Bool {
         merged.allSatisfy { value in left.contains(value) || right.contains(value) }
     }
 
-    @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
+    @Invariant var finishedMergeHoldsEveryInputValue: Bool {
         position != .finished || (left.allSatisfy { value in merged.contains(value) }
             && right.allSatisfy { value in merged.contains(value) })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }

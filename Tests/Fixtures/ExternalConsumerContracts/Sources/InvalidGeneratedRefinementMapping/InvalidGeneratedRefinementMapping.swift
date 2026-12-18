@@ -7,13 +7,13 @@ struct AbstractValueModel {
 
     init() { value = 0 }
 
-    @Action("stay") mutating func stay() {}
+    @Action mutating func stay() {}
 }
 
 @TLAModel
 struct InvalidGeneratedRefinementMapping {
     private(set) var count = 0
 
-    @Action("stay") mutating func stay() {}
-    @Refinement("Refines") var abstract: AbstractValueModel.State { .init() }
+    @Action mutating func stay() {}
+    @TLAName("Refines") @Refinement var abstract: AbstractValueModel.State { .init() }
 }

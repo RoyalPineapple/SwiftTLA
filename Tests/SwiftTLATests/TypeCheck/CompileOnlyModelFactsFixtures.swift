@@ -10,7 +10,7 @@ struct CompileOnlyModelFacts {
     private(set) var seen: Set<Int> = [0]
     private(set) var result: Int = 0
 
-    @Action("tick") mutating func tick() throws {
+    @Action mutating func tick() throws {
         try require(ready)
         count += 1
         seen.insert(count)
@@ -18,7 +18,7 @@ struct CompileOnlyModelFacts {
         ready = count < 3
     }
 
-    @Action("supplied") mutating func supplied() {
+    @Action mutating func supplied() {
         let count = 7
         seen.insert(count)
     }

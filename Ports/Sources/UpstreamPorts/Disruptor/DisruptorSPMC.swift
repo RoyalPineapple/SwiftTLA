@@ -67,7 +67,7 @@ package struct DisruptorSPMCModel {
 
     @Assumption var positiveBounds: Bool { bufferSize > 0 && maxPublished > 0 }
 
-    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
+    @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
         try require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
@@ -77,7 +77,7 @@ package struct DisruptorSPMCModel {
         buffer.slots[slotIndex] = Slot.first(sequence)
     }
 
-    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
+    @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
         try require(phase[writer]! == .access)
@@ -86,7 +86,7 @@ package struct DisruptorSPMCModel {
         published = sequence
     }
 
-    @Fair(.each) @Action("BeginRead") mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
         try require(phase[reader]! == .advance && published >= sequence)
@@ -95,7 +95,7 @@ package struct DisruptorSPMCModel {
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Fair(.each) @Action("EndRead") mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
         try require(phase[reader]! == .access)
@@ -106,13 +106,13 @@ package struct DisruptorSPMCModel {
 
     @Constraint var stateConstraint: Bool { published < maxPublished }
 
-    @Invariant("NoDataRaces") var noDataRaces: Bool {
+    @TLAName("NoDataRaces") @Invariant var noDataRaces: Bool {
         indices.allSatisfy { index in
             (buffer.readers[index]!.isEmpty || buffer.writers[index]!.isEmpty) && buffer.writers[index]!.count <= 1
         }
     }
 
-    @Invariant("TypeOk") var typeOK: Bool {
+    @TLAName("TypeOk") @Invariant var typeOK: Bool {
         Set(buffer.slots.keys) == Set(indices) && Set(buffer.readers.keys) == Set(indices) && Set(buffer.writers.keys) == Set(indices)
             && indices.allSatisfy { index in
                 let slot = buffer.slots[index]!
@@ -123,7 +123,7 @@ package struct DisruptorSPMCModel {
             && readers.allSatisfy { reader in consumed[reader]!.allSatisfy { sequence in sequence >= 0 } }
     }
 
-    @Temporal("Liveliness") func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
+    @TLAName("Liveliness") @Temporal func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
         .eventuallyAlways(position.sequence > published || (consumed[position.reader]!.count >= position.sequence + 1
             && consumed[position.reader]![position.sequence] == position.sequence))
     }

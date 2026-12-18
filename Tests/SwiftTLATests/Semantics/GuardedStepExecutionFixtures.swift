@@ -90,7 +90,7 @@ struct PrioritizedStep {
     private(set) var input: Int = anyOf(0...3)
     private(set) var value = 0
 
-    @Action("select") mutating func select() throws {
+    @Action mutating func select() throws {
         if input == 0 {
             value = 10
         } else if 6 / input >= 3 {

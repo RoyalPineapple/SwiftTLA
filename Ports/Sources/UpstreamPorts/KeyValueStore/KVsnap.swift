@@ -133,19 +133,19 @@ package struct KVsnapModel {
         }
     }
 
-    @Symmetry("TxId") var transactionSymmetry: Set<Transaction> { Set(Transaction.allCases) }
+    @TLAName("TxId") @Symmetry var transactionSymmetry: Set<Transaction> { Set(Transaction.allCases) }
 
-    @Invariant("SnapshotIsolation") var snapshotIsolation: Bool {
+    @TLAName("SnapshotIsolation") @Invariant var snapshotIsolation: Bool {
         cc.SnapshotIsolation(Self.initialState(Self.keys), FunctionOperators.range(ops))
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(store.keys) == Self.keys && Self.keys.allSatisfy { key in Self.values.contains(store[key]!) }
             && tx.isSubset(of: Self.transactionIDs) && Set(missed.keys) == Self.transactionIDs
             && Self.transactionIDs.allSatisfy { transaction in missed[transaction]!.isSubset(of: Self.keys) }
     }
 
-    @Temporal("Termination") var termination: TemporalProperty {
+    @TLAName("Termination") @Temporal var termination: TemporalProperty {
         .eventually(Self.transactionIDs.allSatisfy { id in position[id] == .finished })
     }
 }

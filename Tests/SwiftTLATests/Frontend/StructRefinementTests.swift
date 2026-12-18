@@ -59,7 +59,7 @@ struct StructRefinementTests {
         let source = """
         @TLAModel struct Bad {
             var n = 0
-            @Action("Advance") mutating func advance() { n += 1 }
+            @TLAName("Advance") @Action mutating func advance() { n += 1 }
             @Refinement var unit: UnitCounter.State { OtherCounter.State(count: n) }
         }
         """

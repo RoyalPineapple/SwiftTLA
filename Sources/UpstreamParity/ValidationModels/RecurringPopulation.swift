@@ -22,13 +22,13 @@ package struct RecurringPopulation {
         visited[member] = true
     }
 
-    @Temporal("EachRecurs") func eachRecurs(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("EachRecurs") @Temporal func eachRecurs(@In(\Self.members) member: Int) -> TemporalProperty {
         .alwaysEventually(value == member)
     }
-    @Temporal("EachVisits") func eachVisits(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("EachVisits") @Temporal func eachVisits(@In(\Self.members) member: Int) -> TemporalProperty {
         .eventually(visited[member]!)
     }
-    @Temporal("EachProgress") func eachProgress(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("EachProgress") @Temporal func eachProgress(@In(\Self.members) member: Int) -> TemporalProperty {
         .conditional(value == member,
             then: .alwaysStep(on: value) { before, after in before + after == 1 && member == 0 },
             else: .eventually(value == member))

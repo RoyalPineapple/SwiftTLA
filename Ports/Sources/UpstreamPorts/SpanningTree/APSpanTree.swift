@@ -28,7 +28,7 @@ package struct APSpanTreeModel {
     @Assumption var validRootAndBound: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
     @Assumption var validEdges: Bool { edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 } }
 
-    @Action("Next") mutating func relax() throws {
+    @TLAName("Next") @Action mutating func relax() throws {
         let node = try oneOf(nodes)
         let neighbor = try oneOf(nodes)
         try require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
@@ -37,7 +37,7 @@ package struct APSpanTreeModel {
         parent[node] = neighbor
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: nodes).contains(parent)
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
     }

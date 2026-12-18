@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct UnitCounter {
     private(set) var count = 0
 
-    @Fair @Action("Increment")
+    @Fair @TLAName("Increment") @Action
     mutating func increment() throws {
         try require(count < 2)
         count += 1
@@ -17,12 +17,12 @@ struct DelayedCounter {
     private(set) var count = 0
     private(set) var pending = false
 
-    @Action("Read") mutating func read() throws {
+    @TLAName("Read") @Action mutating func read() throws {
         try require(!pending && count < 2)
         pending = true
     }
 
-    @Action("Write") mutating func write() throws {
+    @TLAName("Write") @Action mutating func write() throws {
         try require(pending)
         count += 1
         pending = false
@@ -30,10 +30,10 @@ struct DelayedCounter {
 
     @Refinement var progress: UnitCounter.State { .init(count: count) }
 
-    @Refinement("Steps", behavior: .initialAndNext)
+    @TLAName("Steps") @Refinement(behavior: .initialAndNext)
     var steps: UnitCounter.State { UnitCounter.State(count: count) }
 
-    @Refinement("Wrong", behavior: .initialAndNext)
+    @TLAName("Wrong") @Refinement(behavior: .initialAndNext)
     var wrong: UnitCounter.State { .init(count: count * 2) }
 }
 
@@ -42,7 +42,7 @@ struct BoundedUnitCounter {
     let limit: Int
     private(set) var value = 0
 
-    @Action("Advance") mutating func advance() throws {
+    @TLAName("Advance") @Action mutating func advance() throws {
         try require(value < limit)
         value += 1
     }
@@ -53,12 +53,12 @@ struct ConfiguredProjection {
     let bound: Int
     private(set) var number = 0
 
-    @Action("Tick") mutating func tick() throws {
+    @TLAName("Tick") @Action mutating func tick() throws {
         try require(number < bound)
         number += 1
     }
 
-    @Refinement("Bound")
+    @TLAName("Bound") @Refinement
     var bounded: (configuration: BoundedUnitCounter.Configuration, state: BoundedUnitCounter.State) {
         (configuration: .init(limit: bound), state: .init(value: number))
     }
@@ -69,12 +69,12 @@ struct PhasedUnitCounter {
     private(set) var count = 0
     @Control private(set) var ready = false
 
-    @Action("Read") mutating func read() throws {
+    @TLAName("Read") @Action mutating func read() throws {
         try require(!ready && count < 2)
         ready = true
     }
 
-    @Action("Write") mutating func write() throws {
+    @TLAName("Write") @Action mutating func write() throws {
         try require(ready)
         ready = false
         count += 1
@@ -86,18 +86,18 @@ struct MixedProjectionCounter {
     private(set) var number = 0
     private(set) var pending = false
 
-    @Action("Tick") mutating func tick() throws {
+    @TLAName("Tick") @Action mutating func tick() throws {
         try require(number < 2)
         if pending { number += 1 }
         pending = !pending
     }
 
-    @Refinement("Plain", behavior: .initialAndNext)
+    @TLAName("Plain") @Refinement(behavior: .initialAndNext)
     var plain: UnitCounter.State { .init(count: number) }
 
-    @Refinement("Phased", behavior: .initialAndNext)
+    @TLAName("Phased") @Refinement(behavior: .initialAndNext)
     var phased: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: pending) }
 
-    @Refinement("OmittedRead", behavior: .initialAndNext)
+    @TLAName("OmittedRead") @Refinement(behavior: .initialAndNext)
     var omittedRead: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: false) }
 }

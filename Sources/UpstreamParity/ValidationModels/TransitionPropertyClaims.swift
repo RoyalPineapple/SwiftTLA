@@ -9,34 +9,34 @@ package struct TransitionPropertyClaims {
     @TLADomain(IntRange(2, through: 3)) package let limit: Int
     private(set) package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value.count < limit)
         value = Value(count: value.count + 1, marker: value.marker)
     }
 
-    @Action("stay") mutating func stay() throws {
+    @Action mutating func stay() throws {
         try require(value.count == limit)
     }
 
-    @Temporal("increases") var increases: TemporalProperty {
+    @Temporal var increases: TemporalProperty {
         .alwaysStep(on: value) { before, after in
             1 / (after.count - before.count) > 0 && after.count > before.count
         }
     }
 
-    @Temporal("preservesMarker") var preservesMarker: TemporalProperty {
+    @Temporal var preservesMarker: TemporalProperty {
         .alwaysStep(on: value) { before, after in before.marker == after.marker }
     }
 
-    @Temporal("preservesParity") var preservesParity: TemporalProperty {
+    @Temporal var preservesParity: TemporalProperty {
         .alwaysStep(on: value.count) { before, after in before % 2 == after % 2 }
     }
 
-    @Temporal("selectedStuttering") var selectedStuttering: TemporalProperty {
+    @Temporal var selectedStuttering: TemporalProperty {
         .alwaysStep(on: value.marker) { before, after in before != after }
     }
 
-    @Temporal("composed") var composed: TemporalProperty {
+    @Temporal var composed: TemporalProperty {
         .conditional(value.count == 0,
             then: .all([
                 .alwaysStep(on: value.count + 1) { before, after in after > before },

@@ -26,7 +26,7 @@ struct QuintupleValueTests {
 struct QuintupleValueModel {
     private(set) var value: Quintuple<Int, Bool, String, Int, Bool> = Quintuple(first: 0, second: false, third: "open", fourth: 1, fifth: true)
 
-    @Action("advance") mutating func advance() {
+    @Action mutating func advance() {
         value = Quintuple(first: value.first + 1, second: value.second, third: value.third,
             fourth: value.fourth + 1, fifth: value.fifth)
     }

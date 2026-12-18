@@ -26,20 +26,20 @@ package struct ReadersWritersModel {
     var actors: ClosedRange<Int> { 1...actorCount }
 
     // TryRead puts the actor in line. ReadOrWrite records when access begins.
-    @Fair(.each) @Action("TryRead") mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
+    @Fair(.each) @TLAName("TryRead") @Action mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.read, actor: actor)
         try require(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
-    @Fair(.each) @Action("TryWrite") mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
+    @Fair(.each) @TLAName("TryWrite") @Action mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.write, actor: actor)
         try require(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
-    @Fair @Action("ReadOrWrite") mutating func grantNextRequest() throws {
+    @Fair @TLAName("ReadOrWrite") @Action mutating func grantNextRequest() throws {
         try require(!requestQueue.isEmpty && writers.isEmpty)
         let request = requestQueue[0]
         if request.kind == .read {
@@ -51,24 +51,24 @@ package struct ReadersWritersModel {
         requestQueue = Array(requestQueue.dropFirst())
     }
 
-    @Fair @Action("Stop") mutating func releaseAnyActiveActor() throws {
+    @Fair @TLAName("Stop") @Action mutating func releaseAnyActiveActor() throws {
         try require(!exposeStoppingActor)
         let actor = try oneOf(readers.union(writers))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 
-    @Action("StopActivity") mutating func releaseActor(@In(\Self.actors) actor: Int) throws {
+    @TLAName("StopActivity") @Action mutating func releaseActor(@In(\Self.actors) actor: Int) throws {
         try require(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         readers.isSubset(of: Set(actors)) && writers.isSubset(of: Set(actors))
             && requestQueue.allSatisfy { request in actors.contains(request.actor) }
     }
-    @Invariant("Safety") var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
+    @TLAName("Safety") @Invariant var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
 
-    @Temporal("Liveness") func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
+    @TLAName("Liveness") @Temporal func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
         .all([
             .alwaysEventually(readers.contains(actor)), .alwaysEventually(writers.contains(actor)),
             .alwaysEventually(!readers.contains(actor)), .alwaysEventually(!writers.contains(actor))

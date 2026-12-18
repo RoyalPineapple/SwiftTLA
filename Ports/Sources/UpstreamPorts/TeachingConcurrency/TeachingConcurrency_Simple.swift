@@ -41,7 +41,7 @@ package struct TeachingSimpleModel {
 
     var correctOutcome: Bool { !everyoneFinished || someoneSawFlag }
 
-    @Invariant("PCorrect") var pCorrect: Bool { correctOutcome }
+    @TLAName("PCorrect") @Invariant var pCorrect: Bool { correctOutcome }
 
     var wellTyped: Bool {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
@@ -54,9 +54,9 @@ package struct TeachingSimpleModel {
             }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && processes.allSatisfy { process in position[process] == .raiseFlag || flags[process]! == 1 }
             && correctOutcome
     }

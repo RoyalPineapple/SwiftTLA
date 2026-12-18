@@ -50,7 +50,7 @@ private struct GrowthSample: Sendable {
         let branches = flags.map { "var \($0): Bool = anyOf(Set([false, true]))" }.joined(separator: "\n")
         let statements = (["require(ready)"] + body).joined(separator: "\n")
         let steps = actions.map { name in
-            let annotation = axis == .actions ? "" : "@Action(\"\(name)\") "
+            let annotation = axis == .actions ? "" : "@Action "
             return "\(annotation)mutating func \(name)() {\n\(statements)\n}"
         }.joined(separator: "\n")
         let process: String

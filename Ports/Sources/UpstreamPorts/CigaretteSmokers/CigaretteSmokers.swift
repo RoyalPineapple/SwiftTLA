@@ -38,7 +38,7 @@ package struct CigaretteSmokersModel {
         offered = anyOf(offers)
     }
 
-    @Action("startSmoking") mutating func startSmoking() throws {
+    @Action mutating func startSmoking() throws {
         try require(!offered.isEmpty)
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
             (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
@@ -46,7 +46,7 @@ package struct CigaretteSmokersModel {
         offered = []
     }
 
-    @Action("stopSmoking") mutating func stopSmoking() throws {
+    @Action mutating func stopSmoking() throws {
         try require(offered.isEmpty)
         let ingredient = ingredients.first(where: { ingredient in
             smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
@@ -56,12 +56,12 @@ package struct CigaretteSmokersModel {
         offered = offer
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: ingredients, to: [Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers)
             && (offers.contains(offered) || offered.isEmpty)
     }
 
-    @Invariant("AtMostOne") var atMostOne: Bool {
+    @TLAName("AtMostOne") @Invariant var atMostOne: Bool {
         ingredients.filter { ingredient in smokers[ingredient]!.smoking }.count <= 1
     }
 }

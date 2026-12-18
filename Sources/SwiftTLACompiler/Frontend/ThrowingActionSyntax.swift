@@ -3,7 +3,7 @@ import SwiftTLACompilerSupport
 
 /// An `@Action` may be written as a throwing method that marks `require` and `oneOf` with `try`:
 ///
-///     @Action("begin") mutating func begin() throws {
+///     @Action mutating func begin() throws {
 ///         try require(seats > 0)
 ///         let buyer = try oneOf(buyers)
 ///     }

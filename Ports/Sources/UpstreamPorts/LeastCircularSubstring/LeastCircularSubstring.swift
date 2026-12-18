@@ -86,7 +86,7 @@ package struct LeastCircularSubstringModel {
     @TLAName("LVR")
     private mutating func advanceCursor() { cursor += 1 }
 
-    @Invariant("TypeInvariant") var validState: Bool {
+    @TLAName("TypeInvariant") @Invariant var validState: Bool {
         let positions = 0...(length * 2)
         return ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength).contains(input)
             && length == input.count
@@ -97,7 +97,7 @@ package struct LeastCircularSubstringModel {
             && (bestStart == 0 || input.keys.contains(bestStart))
     }
 
-    @Invariant("Correctness") var foundLeastRotation: Bool {
+    @TLAName("Correctness") @Invariant var foundLeastRotation: Bool {
         // The configured corpus supplies the contiguous zero-based domain.
         let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, input[index]!) })
         let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)

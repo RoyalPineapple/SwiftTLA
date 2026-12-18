@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct UnqualifiedRequirementModel {
     private(set) var count: Int = 0
 
-    @Action("increment")
+    @Action
     mutating func increment() throws {
         try require(count == 0)
         count += 1
@@ -18,7 +18,7 @@ struct QualifiedRequirementModel {
 
     private func require(_ condition: Bool) {}
 
-    @Action("increment")
+    @Action
     mutating func increment() throws {
         try SwiftTLA.require(count == 0)
         count += 1
@@ -33,7 +33,7 @@ struct LabelledRequirementHelperModel {
         if !enabled { count = 7 }
     }
 
-    @Action("increment")
+    @Action
     mutating func increment() {
         require(enabled: false)
         count += 1

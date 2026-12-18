@@ -60,14 +60,14 @@ package struct TCPModel {
 
     @Assumption var twoPeers: Bool { peers.count == 2 }
 
-    @Action("PASSIVE_OPEN")
+    @TLAName("PASSIVE_OPEN") @Action
     mutating func passiveOpen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.closed)
         phase[local] = Phase.listening
         hasControlBlock[local] = true
     }
 
-    @Action("ACTIVE_OPEN")
+    @TLAName("ACTIVE_OPEN") @Action
     mutating func activeOpen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.closed)
         inbox[remote]!.append(Segment.syn)
@@ -75,49 +75,49 @@ package struct TCPModel {
         hasControlBlock[local] = true
     }
 
-    @Fair @Action("CLOSE_SYN_SENT")
+    @Fair @TLAName("CLOSE_SYN_SENT") @Action
     mutating func closeSynSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synSent)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
-    @Action("CLOSE_SYN_RECEIVED")
+    @TLAName("CLOSE_SYN_RECEIVED") @Action
     mutating func closeSynReceived(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synReceived)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.finWait1
     }
 
-    @Action("SEND")
+    @TLAName("SEND") @Action
     mutating func send(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.listening)
         inbox[remote]!.append(Segment.syn)
         phase[local] = Phase.synSent
     }
 
-    @Action("CLOSE_LISTEN")
+    @TLAName("CLOSE_LISTEN") @Action
     mutating func closeListen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.listening)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
-    @Action("CLOSE_ESTABLISHED")
+    @TLAName("CLOSE_ESTABLISHED") @Action
     mutating func closeEstablished(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.established)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.finWait1
     }
 
-    @Action("CLOSE_CLOSE_WAIT")
+    @TLAName("CLOSE_CLOSE_WAIT") @Action
     mutating func closeCloseWait(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.closeWait)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.lastAck
     }
 
-    @Action("SynSent")
+    @TLAName("SynSent") @Action
     mutating func synSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synSent && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
@@ -133,7 +133,7 @@ package struct TCPModel {
         }
     }
 
-    @Action("SynReceived")
+    @TLAName("SynReceived") @Action
     mutating func synReceived(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synReceived && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
@@ -147,7 +147,7 @@ package struct TCPModel {
         }
     }
 
-    @Action("Listen")
+    @TLAName("Listen") @Action
     mutating func listen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.listening && !inbox[local]!.isEmpty)
         try require(inbox[local]![0] == Segment.syn)
@@ -156,7 +156,7 @@ package struct TCPModel {
         phase[local] = Phase.synReceived
     }
 
-    @Action("Established")
+    @TLAName("Established") @Action
     mutating func established(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.established && !inbox[local]!.isEmpty)
         try require(inbox[local]![0] == Segment.fin)
@@ -165,7 +165,7 @@ package struct TCPModel {
         phase[local] = Phase.closeWait
     }
 
-    @Action("FinWait1")
+    @TLAName("FinWait1") @Action
     mutating func finWait1(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.finWait1 && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
@@ -180,7 +180,7 @@ package struct TCPModel {
         }
     }
 
-    @Action("FinWait2")
+    @TLAName("FinWait2") @Action
     mutating func finWait2(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.finWait2 && !inbox[local]!.isEmpty)
         try require(inbox[local]![0] == Segment.fin)
@@ -189,7 +189,7 @@ package struct TCPModel {
         phase[local] = Phase.timeWait
     }
 
-    @Action("Closing")
+    @TLAName("Closing") @Action
     mutating func closing(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.closing && !inbox[local]!.isEmpty)
         try require(inbox[local]![0] == Segment.ackOfFin)
@@ -197,7 +197,7 @@ package struct TCPModel {
         phase[local] = Phase.timeWait
     }
 
-    @Action("LastAck")
+    @TLAName("LastAck") @Action
     mutating func lastAck(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.lastAck && !inbox[local]!.isEmpty)
         try require(inbox[local]![0] == Segment.ackOfFin)
@@ -205,14 +205,14 @@ package struct TCPModel {
         phase[local] = Phase.closed
     }
 
-    @Action("TimeWait")
+    @TLAName("TimeWait") @Action
     mutating func timeWait(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.timeWait && hasControlBlock[local]!)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
-    @Action("Note2")
+    @TLAName("Note2") @Action
     mutating func note2(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.finWait1)
         try require(inbox[local]!.count >= 2 && inbox[local]![0] == Segment.fin && inbox[local]![1] == Segment.ackOfFin)
@@ -221,7 +221,7 @@ package struct TCPModel {
         phase[local] = Phase.timeWait
     }
 
-    @Action("Note3")
+    @TLAName("Note3") @Action
     mutating func note3(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote)
         // Both alternatives may be enabled for the same pair.
@@ -242,21 +242,21 @@ package struct TCPModel {
             .finWait2, .closing, .lastAck, .timeWait, .note2])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: peers, to: [true, false]).contains(hasControlBlock)
             && Dictionary.all(from: peers, to: Phase.allCases).contains(phase)
             && Set(inbox.keys) == peers
             && peers.allSatisfy { peer in Array<Segment>.all(of: Segment.allCases).contains(inbox[peer]!) }
     }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         peers.allSatisfy { peer in peers.allSatisfy { other in
             !inbox[peer]!.isEmpty || !inbox[other]!.isEmpty
                 || ((phase[peer]! == Phase.established) == (phase[other]! == Phase.established))
         } }
     }
 
-    @Temporal("Prop") func progress(@In(\Self.peers) peer: Peer) -> TemporalProperty {
+    @TLAName("Prop") @Temporal func progress(@In(\Self.peers) peer: Peer) -> TemporalProperty {
         .leadsTo(phase[peer]! == Phase.synSent, Set([Phase.established, Phase.listening, Phase.closed]).contains(phase[peer]!))
     }
 

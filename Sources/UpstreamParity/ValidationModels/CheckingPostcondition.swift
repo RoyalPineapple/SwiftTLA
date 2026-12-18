@@ -5,17 +5,17 @@ import SwiftTLAMacros
 package struct CheckingPostconditionModel: Sendable {
     private(set) package var count: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(count < 2)
         count += 1
     }
 
-    @Postcondition("ExpectedDiameter")
+    @TLAName("ExpectedDiameter") @Postcondition
     func expectedDiameter(_ summary: MachineValidationSummary<Machine.Property>) -> Bool {
         summary.maximumLevel == 3
     }
 
-    @Postcondition("RejectedDiameter")
+    @TLAName("RejectedDiameter") @Postcondition
     func rejectedDiameter(_ summary: MachineValidationSummary<Machine.Property>) -> Bool {
         summary.maximumLevel == 4
     }

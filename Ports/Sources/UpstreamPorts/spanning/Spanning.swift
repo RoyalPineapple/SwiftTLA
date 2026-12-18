@@ -45,7 +45,7 @@ package struct SpanningModel {
         processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
-    @Action("Next") mutating func takeSpanningTreeStep() throws {
+    @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
         let node = try oneOf(processes)
         let candidateParent = try oneOf(processes)
         let incoming = Pair(first: candidateParent, second: node)
@@ -69,7 +69,7 @@ package struct SpanningModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
             parent[node]! == missingParent || processes.contains { candidate in
                 parent[node]! == OneOf<Int, MissingParent>.first(candidate) && neighbors[node]!.contains(candidate)
@@ -79,7 +79,7 @@ package struct SpanningModel {
         && messages.isSubset(of: links)
     }
 
-    @Invariant("SntMsg") var sentByConnectedProcesses: Bool {
+    @TLAName("SntMsg") @Invariant var sentByConnectedProcesses: Bool {
         processes.allSatisfy { node in
             node == root || parent[node]! != missingParent || processes.allSatisfy { destination in
                 !messages.contains(Pair(first: node, second: destination))

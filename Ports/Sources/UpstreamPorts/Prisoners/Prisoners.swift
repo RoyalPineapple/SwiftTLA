@@ -32,7 +32,7 @@ package struct PrisonersModel {
 
     @Assumption var validPopulation: Bool { prisoners.contains(designatedCounter) && prisoners.count > 1 }
 
-    @Fair @Action("CounterStep") mutating func countSignalOrFlipSwitchB() {
+    @Fair @TLAName("CounterStep") @Action mutating func countSignalOrFlipSwitchB() {
         if switchAUp {
             switchAUp = false
             count += 1
@@ -41,7 +41,7 @@ package struct PrisonersModel {
         }
     }
 
-    @Fair(.each) @Action("NonCounterStep")
+    @Fair(.each) @TLAName("NonCounterStep") @Action
     mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
         if !switchAUp && timesSwitched[prisoner]! < 2 {
             switchAUp = true
@@ -51,7 +51,7 @@ package struct PrisonersModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: otherPrisoners, to: 0...2).contains(timesSwitched)
             && (0...(2 * prisoners.count - 1)).contains(count)
     }
@@ -65,17 +65,17 @@ package struct PrisonersModel {
         return total(members)
     }
 
-    @Invariant("CountInvariant") var countInvariant: Bool {
+    @TLAName("CountInvariant") @Invariant var countInvariant: Bool {
         let total = Self.sum(timesSwitched, otherPrisoners)
         let oneIfUp = switchAUp ? 1 : 0
         return Set([total - oneIfUp, total - oneIfUp + 1]).contains(count)
     }
 
-    @Temporal("Safety") var safety: TemporalProperty {
+    @TLAName("Safety") @Temporal var safety: TemporalProperty {
         .always(!done || otherPrisoners.allSatisfy { prisoner in timesSwitched[prisoner]! > 0 })
     }
 
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(done) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(done) }
 }
 
 package enum PrisonersChecks {

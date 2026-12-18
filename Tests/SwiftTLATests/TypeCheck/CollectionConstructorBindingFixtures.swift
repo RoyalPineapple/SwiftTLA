@@ -9,13 +9,13 @@ struct CollectionMemberBindingModel {
     private func Set(_ elements: [Int]) -> Swift.Set<Int> { Swift.Set([7]) }
     private func Array(_ elements: [Int]) -> [Int] { [8] }
 
-    @Action("members")
+    @Action
     mutating func members() {
         setResult = Set([2, 4])
         arrayResult = Array([2, 4])
     }
 
-    @Action("standard")
+    @Action
     mutating func standard() {
         setResult = Swift.Set([2, 4])
         arrayResult = Swift.Array([2, 4])

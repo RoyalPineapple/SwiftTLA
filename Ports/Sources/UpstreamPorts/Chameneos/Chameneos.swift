@@ -52,7 +52,7 @@ package struct ChameneosModel {
 
     @Assumption var validPopulation: Bool { meetingLimit > 0 && creatureCount > 0 }
 
-    @Action("Next") mutating func next() throws {
+    @TLAName("Next") @Action mutating func next() throws {
         let creature = try oneOf(creatureIDs)
         try require(chameneoses[creature]!.first != fadedColor)
         // A later Next must choose a different creature to complete the meeting.
@@ -77,7 +77,7 @@ package struct ChameneosModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(chameneoses.keys) == Set(creatureIDs)
             && creatureIDs.allSatisfy { id in
                 let color = chameneoses[id]!.first
@@ -89,7 +89,7 @@ package struct ChameneosModel {
     }
 
     // Each meeting increments two personal counts and one shared count.
-    @Invariant("SumMet") var sumMet: Bool {
+    @TLAName("SumMet") @Invariant var sumMet: Bool {
         let meetings = (1...creatureCount).map { id in chameneoses[id]!.second }
         let total = meetings.foldRight(0) { count, accumulated in count + accumulated }
         return numMeetings != meetingLimit || total == 2 * meetingLimit

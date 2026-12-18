@@ -28,7 +28,7 @@ package struct PublishedSpanTreeModel {
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n == root ? 0 : maxCardinality) })
     }
 
-    @Action("Next") mutating func relax() throws {
+    @TLAName("Next") @Action mutating func relax() throws {
         let n = try oneOf(nodes)
         let m = try oneOf(nodes)
         try require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
@@ -37,7 +37,7 @@ package struct PublishedSpanTreeModel {
         parent[n] = m
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: nodes).contains(parent)
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { n in distanceFromRoot[n]! >= 0 }
     }
@@ -54,8 +54,8 @@ package struct PublishedSpanTreeModel {
         }
     }
 
-    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
+    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
 }
 
 package enum PublishedSpanTreeChecks {

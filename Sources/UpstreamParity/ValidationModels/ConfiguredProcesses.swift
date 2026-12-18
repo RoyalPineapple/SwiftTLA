@@ -24,9 +24,9 @@ package struct ConfiguredProcessMachine {
         visited[member] = true
     }
 
-    @Invariant("Members") var members: Bool { selected.isSubset(of: nodes) }
-    @Reachable("Complete") var complete: Bool { selected == nodes }
-    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
+    @TLAName("Members") @Invariant var members: Bool { selected.isSubset(of: nodes) }
+    @TLAName("Complete") @Reachable var complete: Bool { selected == nodes }
+    @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
@@ -55,7 +55,7 @@ package struct WeaklyFairConfiguredProcessMachine {
 
     @TLAName("visit") private mutating func visit(_ member: Int) { selected.insert(member) }
 
-    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
+    @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         [
@@ -85,7 +85,7 @@ package struct StronglyFairConfiguredProcessMachine {
 
     @TLAName("visit") private mutating func visit(_ member: Int) { selected.insert(member) }
 
-    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
+    @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         [

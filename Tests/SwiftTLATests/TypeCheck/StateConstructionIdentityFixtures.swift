@@ -16,9 +16,9 @@ struct StateConstructionIdentityModel {
     @Control private(set) var otherControl = 19
     @Control private(set) var queue: [Int] = [3, 5]
 
-    @Initial @Invariant("ValidStart") var validStart: Bool { untouched == 8 }
+    @Initial @TLAName("ValidStart") @Invariant var validStart: Bool { untouched == 8 }
 
-    @Action("Choose") mutating func choose() throws {
+    @TLAName("Choose") @Action mutating func choose() throws {
         let picked = try oneOf(1...2)
         try require(picked == 2)
         changed = picked

@@ -13,7 +13,7 @@ struct GeneratedMachineDocumentationTests {
             @TLAModel
             struct IndependentWrite {
                 var value = 0
-                @Action("copy") mutating func copy() { value = 3 }
+                @Action mutating func copy() { value = 3 }
                 @Process("control") static func control() async throws { try await resetThenCopy() }
                 mutating func resetThenCopy() { value = 4 }
             }
@@ -43,11 +43,11 @@ struct GeneratedMachineDocumentationTests {
                 var x = 2
                 var y = 3
                 var z = 4
-                @Action("copy") mutating func copy() { y = x; x = z; z = y }
-                @Action("copyThenReset") mutating func copyThenReset() { x = 7; y = x; x = 0 }
-                @Action("resetThenCopy") mutating func resetThenCopy() { x = 7; x = 0; y = x }
-                @Action("accumulate") mutating func accumulate() { y = y + 3; x = x + y }
-                @Action("overflow") mutating func overflow() { x = 9_223_372_036_854_775_807; x = x + y }
+                @Action mutating func copy() { y = x; x = z; z = y }
+                @Action mutating func copyThenReset() { x = 7; y = x; x = 0 }
+                @Action mutating func resetThenCopy() { x = 7; x = 0; y = x }
+                @Action mutating func accumulate() { y = y + 3; x = x + y }
+                @Action mutating func overflow() { x = 9_223_372_036_854_775_807; x = x + y }
             }
             """#, declarationNamed: "OrderedFieldCopyModel").render().tlaBundle
         let emitted = try compiledModel("OrderedFieldCopyModel", in: "OrderedFieldCopyModel.swift").render().tlaBundle
@@ -182,7 +182,7 @@ struct GeneratedMachineDocumentationTests {
                 var hour: Int = -1
                 @Process("clock") static func clock() async throws { while true { try await tick() } }
                 mutating func tick() { hour = hour + 1 }
-                @Invariant("ValidHour") var validHour: Bool { hour >= 0 && hour <= 23 }
+                @TLAName("ValidHour") @Invariant var validHour: Bool { hour >= 0 && hour <= 23 }
             }
             """#, declarationNamed: "HourRangeFixture").render().tlaBundle
         let generated = try compiledModel("HourRangeFixture", in: "HourRangeFixture.swift").render().tlaBundle
@@ -215,7 +215,7 @@ struct GeneratedMachineDocumentationTests {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
         #expect(URL(fileURLWithPath: location.file).standardizedFileURL == source.standardizedFileURL)
         let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
-        let line = try #require(lines.firstIndex { $0.contains("Invariant(\"ValidHour\")") })
+        let line = try #require(lines.firstIndex { $0.contains("@TLAName(\"ValidHour\") @Invariant") })
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
 

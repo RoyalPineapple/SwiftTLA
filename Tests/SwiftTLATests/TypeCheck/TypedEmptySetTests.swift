@@ -12,8 +12,8 @@ struct TypedEmptySetTests {
 
             static func size<Element: Hashable>(_ members: Set<Element>) -> Int { members.count }
 
-            @Action("integers") mutating func integers() { count = Self.size(\(integerArgument)) }
-            @Action("flags") mutating func flags() { count = Self.size(Swift.Set<Bool>()) }
+            @Action mutating func integers() { count = Self.size(\(integerArgument)) }
+            @Action mutating func flags() { count = Self.size(Swift.Set<Bool>()) }
         }
         """
     }

@@ -40,7 +40,7 @@ package struct APSpanningModel {
         processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
-    @Action("Next") mutating func takeSpanningTreeStep() throws {
+    @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
         let node = try oneOf(processes)
         let candidateParent = try oneOf(processes)
         let incoming = Pair(first: candidateParent, second: node)
@@ -64,7 +64,7 @@ package struct APSpanningModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
             parent[node]! == missingParent || neighbors[node]!.contains(parent[node]!)
         }

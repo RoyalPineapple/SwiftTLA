@@ -14,12 +14,12 @@ package struct NonEmptySubsetSelectionModel: Sendable {
         selectedKeys = anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
     }
 
-    @Action("keep") mutating func keep() throws {
+    @Action mutating func keep() throws {
         try require(pc == .keep)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() throws {
+    @TLAName("Terminating") @Action mutating func terminating() throws {
         try require(pc == .done)
     }
 

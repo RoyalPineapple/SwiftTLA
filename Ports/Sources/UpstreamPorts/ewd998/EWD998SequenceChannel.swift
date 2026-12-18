@@ -39,7 +39,7 @@ package struct EWD998SequenceChannel {
     var passers: Range<Int> { 1..<n }
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiate() throws {
+    @TLAName("InitiateProbe") @Action mutating func initiate() throws {
         let index = try oneOf(0..<inbox[0]!.count)
         let message = inbox[0]![index]
         try require(message.secondValue != nil)
@@ -50,7 +50,7 @@ package struct EWD998SequenceChannel {
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func pass(@In(\Self.passers) i: Int) throws {
+    @TLAName("PassToken") @Action mutating func pass(@In(\Self.passers) i: Int) throws {
         try require(!active[i]!)
         let index = try oneOf(0..<inbox[i]!.count)
         let message = inbox[i]![index]
@@ -64,14 +64,14 @@ package struct EWD998SequenceChannel {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiate, .pass]) }
 
-    @Action("SendMsg") mutating func send(@In(\Self.nodes) i: Int) throws {
+    @TLAName("SendMsg") @Action mutating func send(@In(\Self.nodes) i: Int) throws {
         try require(active[i]!)
         let recipient = try oneOf(nodes.filter { $0 != i })
         counter[i] = counter[i]! + 1
         inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
     }
 
-    @Action("RecvMsg") mutating func receive(@In(\Self.nodes) i: Int) throws {
+    @TLAName("RecvMsg") @Action mutating func receive(@In(\Self.nodes) i: Int) throws {
         let index = try oneOf(0..<inbox[i]!.count)
         try require(inbox[i]![index].firstValue != nil)
         counter[i] = counter[i]! - 1
@@ -80,7 +80,7 @@ package struct EWD998SequenceChannel {
         inbox[i]!.remove(at: index)
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) throws {
+    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
         try require(active[i]!)
         active[i] = false
     }
@@ -109,7 +109,7 @@ package struct EWD998SequenceChannel {
             : message.firstValue!.type == "pl"
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(counter.keys) == Set(nodes)
             && Set(color.keys) == Set(nodes) && Set(inbox.keys) == Set(nodes)
             && tokenPositions.count == 1 && nodes.allSatisfy { node in
@@ -121,7 +121,7 @@ package struct EWD998SequenceChannel {
     var token: Token { inbox[tokenPosition.first]![tokenPosition.second].secondValue! }
     var projectedToken: RingToken { RingToken(pos: tokenPosition.first, q: token.q, color: token.color) }
 
-    @Refinement("EWD998Spec") var abstract: (
+    @TLAName("EWD998Spec") @Refinement var abstract: (
         configuration: SafraTerminationDetectionModel.Configuration, state: SafraTerminationDetectionModel.State
     ) {
         (configuration: .init(n: n),

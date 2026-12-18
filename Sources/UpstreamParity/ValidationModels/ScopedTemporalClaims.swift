@@ -22,15 +22,15 @@ package struct ScopedTemporalClaims {
         visited[member] = true
     }
 
-    @Temporal("Recurs") func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("Recurs") @Temporal func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
         .alwaysEventually(value == member)
     }
-    @Temporal("Settles") func settles(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("Settles") @Temporal func settles(@In(\Self.members) member: Int) -> TemporalProperty {
         .eventuallyAlways(visited[member]!)
     }
-    @Temporal("Bounded") var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
-    @Temporal("Responds") var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
-    @Temporal("Started") var started: TemporalProperty { .eventually(value == 1) }
+    @TLAName("Bounded") @Temporal var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
+    @TLAName("Responds") @Temporal var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
+    @TLAName("Started") @Temporal var started: TemporalProperty { .eventually(value == 1) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         [.run("All", configuration: try .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]

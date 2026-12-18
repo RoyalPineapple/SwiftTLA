@@ -12,12 +12,12 @@ struct SharedIdentityStateModel {
         Key.first: FormalSet<Key>([]), Key.second: FormalSet<Key>([Key.first]),
     ]
 
-    @Action("shift") mutating func shift() throws {
+    @Action mutating func shift() throws {
         try require(values[.first]! <= values[.second]!)
         values[.first] = values[.second]! + 1
         members[.first] = members[.second]!
     }
 
-    @Invariant("Bounded") var bounded: Bool { values[.first]! <= values[.second]! + 1 }
-    @Invariant("MembersKnown") var membersKnown: Bool { members[.second]!.contains(Key.first) }
+    @TLAName("Bounded") @Invariant var bounded: Bool { values[.first]! <= values[.second]! + 1 }
+    @TLAName("MembersKnown") @Invariant var membersKnown: Bool { members[.second]!.contains(Key.first) }
 }

@@ -15,14 +15,14 @@ enum CollectionFieldIdentityFixtures {
             var maximum: Int = 9_223_372_036_854_775_807
             var ready: Bool = true
 
-            @Action("removeMember") mutating func removeMember() throws {
+            @Action mutating func removeMember() throws {
                 try require(ready)
                 members.remove(cursor)
                 observed = spare
                 ready = false
             }
 
-            @Action("appendValue") mutating func appendValue() throws {
+            @Action mutating func appendValue() throws {
                 try require(ready)
                 cursor = cursor + 1
                 values.append(cursor)
@@ -30,13 +30,13 @@ enum CollectionFieldIdentityFixtures {
                 ready = false
             }
 
-            @Action("removeThenFail") mutating func removeThenFail() throws {
+            @Action mutating func removeThenFail() throws {
                 try require(ready)
                 members.remove(cursor)
                 maximum = maximum + 1
             }
 
-            @Action("appendThenFail") mutating func appendThenFail() throws {
+            @Action mutating func appendThenFail() throws {
                 try require(ready)
                 values.append(cursor)
                 maximum = maximum + 1

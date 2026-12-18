@@ -38,13 +38,13 @@ package struct SafraTerminationDetectionModel {
 
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiateProbe() throws {
+    @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
         try require(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
         token = Token(pos: n - 1, q: 0, color: .white)
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) node: Int) throws {
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
         try require(!active[node]! && token.pos == node)
         token = Token(pos: node - 1, q: token.q + counter[node]!, color: color[node]! == .black ? .black : token.color)
         color[node] = .white
@@ -52,7 +52,7 @@ package struct SafraTerminationDetectionModel {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
         try require(active[sender]!)
         let recipient = try oneOf(nodes)
         try require(recipient != sender)
@@ -60,7 +60,7 @@ package struct SafraTerminationDetectionModel {
         pending[recipient] = pending[recipient]! + 1
     }
 
-    @Action("RecvMsg") mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
+    @TLAName("RecvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
         try require(pending[recipient]! > 0)
         pending[recipient] = pending[recipient]! - 1
         counter[recipient] = counter[recipient]! - 1
@@ -68,7 +68,7 @@ package struct SafraTerminationDetectionModel {
         active[recipient] = true
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) node: Int) throws {
+    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) node: Int) throws {
         try require(active[node]!)
         active[node] = false
     }
@@ -76,7 +76,7 @@ package struct SafraTerminationDetectionModel {
     @Constraint var boundedMessages: Bool {
         token.q <= 9 && nodes.allSatisfy { node in counter[node]! <= 3 && pending[node]! <= 3 }
     }
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: nodes, to: [true, false]).contains(active)
             && Dictionary.all(from: nodes, to: Color.allCases).contains(color)
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
@@ -91,10 +91,10 @@ package struct SafraTerminationDetectionModel {
     var passed: Range<Int> { (token.pos + 1)..<n }
     var remaining: ClosedRange<Int> { 0...token.pos }
 
-    @Invariant("TerminationDetection") var detectsOnlyTermination: Bool {
+    @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool {
         !detected || (inFlight == 0 && nodes.allSatisfy { node in !active[node]! })
     }
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         inFlight == sum(counter, over: Set(nodes))
             && ((passed.allSatisfy { node in !active[node]! }
                     && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed))))

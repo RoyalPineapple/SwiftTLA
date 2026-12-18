@@ -36,54 +36,54 @@ public struct BluetoothLink {
 
         fileprivate(set) public var phase: Phase = Phase.unknown
 
-        @Action("unknown") mutating func unknown() throws {
+        @Action mutating func unknown() throws {
             try require(phase != .unknown)
             phase = .unknown
             effects.connectionsLost()
         }
 
-        @Action("poweredOn") mutating func poweredOn() throws {
+        @Action mutating func poweredOn() throws {
             try require(phase != .poweredOn && phase != .scanning)
             phase = .poweredOn
         }
 
-        @Action("poweredOff") mutating func poweredOff() throws {
+        @Action mutating func poweredOff() throws {
             try require(phase != .poweredOff)
             phase = .poweredOff
             effects.connectionsLost()
         }
 
-        @Action("resetting") mutating func resetting() throws {
+        @Action mutating func resetting() throws {
             try require(phase != .resetting)
             phase = .resetting
             effects.connectionsLost()
         }
 
-        @Action("unsupported") mutating func unsupported() throws {
+        @Action mutating func unsupported() throws {
             try require(phase != .unsupported)
             phase = .unsupported
             effects.connectionsLost()
         }
 
-        @Action("unauthorized") mutating func unauthorized() throws {
+        @Action mutating func unauthorized() throws {
             try require(phase != .unauthorized)
             phase = .unauthorized
             effects.connectionsLost()
         }
 
-        @Action("startScan") mutating func startScan() throws {
+        @Action mutating func startScan() throws {
             try require(phase == .poweredOn)
             phase = .scanning
             effects.startScanning()
         }
 
-        @Action("stopScan") mutating func stopScan() throws {
+        @Action mutating func stopScan() throws {
             try require(phase == .scanning)
             phase = .poweredOn
             effects.stopScanning()
         }
 
-        @Action("linkRequested") mutating func linkRequested() {
+        @Action mutating func linkRequested() {
             if phase == .poweredOn || phase == .scanning {
                 effects.openConnection()
             } else {
@@ -91,7 +91,7 @@ public struct BluetoothLink {
             }
         }
 
-        @Reachable("canScan") var canScan: Bool { phase == .scanning }
+        @Reachable var canScan: Bool { phase == .scanning }
     }
 
     @TLAModel(effects: DeviceEffects.self)
@@ -104,45 +104,45 @@ public struct BluetoothLink {
 
         fileprivate(set) public var phase: Phase = Phase.disconnected
 
-        @Action("connect") mutating func connect() throws {
+        @Action mutating func connect() throws {
             try require(phase == .disconnected)
             phase = .connecting
             effects.requestLink()
         }
 
-        @Action("connected") mutating func connected() throws {
+        @Action mutating func connected() throws {
             try require(phase == .connecting)
             phase = .connected
         }
 
-        @Action("beginDiscovery") mutating func beginDiscovery() throws {
+        @Action mutating func beginDiscovery() throws {
             try require(phase == .connected)
             phase = .discovering
             effects.discoverServices()
         }
 
-        @Action("finishDiscovery") mutating func finishDiscovery() throws {
+        @Action mutating func finishDiscovery() throws {
             try require(phase == .discovering)
             phase = .ready
         }
 
-        @Action("discoveryFailed") mutating func discoveryFailed() throws {
+        @Action mutating func discoveryFailed() throws {
             try require(phase == .discovering)
             phase = .connected
         }
 
-        @Action("cancelConnection") mutating func cancelConnection() throws {
+        @Action mutating func cancelConnection() throws {
             try require(phase != .disconnected && phase != .disconnecting)
             phase = .disconnecting
             effects.closeConnection()
         }
 
-        @Action("disconnect") mutating func disconnect() throws {
+        @Action mutating func disconnect() throws {
             try require(phase != .disconnected)
             phase = .disconnected
         }
 
-        @Reachable("canBrowseServices") var canBrowseServices: Bool { phase == .ready }
+        @Reachable var canBrowseServices: Bool { phase == .ready }
     }
 
     @PairBuilder

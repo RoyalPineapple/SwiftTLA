@@ -133,7 +133,7 @@ package struct VisibleSymbols {
             }
     }
 
-    @Action("nextModule") mutating func nextModule() throws {
+    @Action mutating func nextModule() throws {
         try require(pc == .nextModule)
         if module < moduleCount {
             module += 1
@@ -147,13 +147,13 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         start[moduleCount] = members.count
         pc = .done
     }
 
-    @Action("nextLocal") mutating func nextLocal() throws {
+    @Action mutating func nextLocal() throws {
         try require(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
@@ -169,7 +169,7 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("nextEdge") mutating func nextEdge() throws {
+    @Action mutating func nextEdge() throws {
         try require(pc == .nextEdge)
         if edge < edgeOffsets[module] {
             edge += 1
@@ -180,7 +180,7 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("nextMember") mutating func nextMember() throws {
+    @Action mutating func nextMember() throws {
         try require(pc == .nextMember)
         if member < start[edgeTargets[edge - 1]] {
             member += 1
@@ -193,7 +193,7 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("qualify") mutating func qualify() throws {
+    @Action mutating func qualify() throws {
         try require(pc == .qualify)
         if position < low {
             pc = .insert
@@ -203,7 +203,7 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("intern") mutating func intern() throws {
+    @Action mutating func intern() throws {
         try require(pc == .intern)
         if probe == pairAtoms.count {
             pairAtoms.append(chainAtoms[position - 1])
@@ -222,7 +222,7 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("insert") mutating func insert() throws {
+    @Action mutating func insert() throws {
         try require(pc == .insert)
         if (start[module - 1]..<members.count).contains(where: { position in
             members[position] == value
@@ -239,11 +239,11 @@ package struct VisibleSymbols {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() throws {
+    @Action mutating func Terminating() throws {
         try require(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         start.count == moduleCount + 1
             && module >= 0 && module <= moduleCount
             && pairAtoms.count == pairSymbols.count
@@ -259,7 +259,7 @@ package struct VisibleSymbols {
     }
 
     // Each pair is in the table once; it joins an atom to a symbol made before it.
-    @Invariant("internTableHoldsEachPairOnce") var internTableHoldsEachPairOnce: Bool {
+    @Invariant var internTableHoldsEachPairOnce: Bool {
         (0..<pairAtoms.count).allSatisfy { entry in
             pairAtoms[entry] >= 1 && pairAtoms[entry] <= atomCount
                 && pairSymbols[entry] >= 1 && pairSymbols[entry] < atomCount + (entry + 1)
@@ -271,7 +271,7 @@ package struct VisibleSymbols {
     }
 
     // A module shows each symbol once, and every symbol it shows is a known one.
-    @Invariant("eachModuleShowsEachSymbolOnce") var eachModuleShowsEachSymbolOnce: Bool {
+    @Invariant var eachModuleShowsEachSymbolOnce: Bool {
         (0..<members.count).allSatisfy { position in
             members[position] >= 1 && members[position] <= atomCount + pairAtoms.count
         }
@@ -292,7 +292,7 @@ package struct VisibleSymbols {
 
     // A folded module shows at least one symbol for each local symbol; it shows every one-atom local
     // symbol, and every symbol of a module it imports.
-    @Invariant("aFoldedModuleShowsWhatItDeclaresAndImports") var foldedModuleShowsLocalsAndImports: Bool {
+    @TLAName("aFoldedModuleShowsWhatItDeclaresAndImports") @Invariant var foldedModuleShowsLocalsAndImports: Bool {
         (1..<(1 < module ? module : 1)).allSatisfy { module in
             start[module] - start[module - 1]
                 >= localOffsets[module] - localOffsets[module - 1]
@@ -320,7 +320,7 @@ package struct VisibleSymbols {
     }
 
     // A finished run folded every module, or stopped at a symbol the module already showed.
-    @Invariant("finishedRunHasTheSymbolsOrTheFirstClash") var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
+    @Invariant var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
         pc != .done
             || (clash == 0 && module == moduleCount
                 && start[moduleCount] == members.count)
@@ -330,7 +330,7 @@ package struct VisibleSymbols {
                 })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension VisibleSymbols.Configuration {

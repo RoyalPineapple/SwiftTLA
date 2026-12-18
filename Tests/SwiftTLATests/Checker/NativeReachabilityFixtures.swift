@@ -18,7 +18,7 @@ struct BranchingControl {
         value = selection
     }
 
-    @Invariant("AtMostOne") var atMostOne: Bool { value <= 1 }
+    @TLAName("AtMostOne") @Invariant var atMostOne: Bool { value <= 1 }
 }
 
 @TLAModel

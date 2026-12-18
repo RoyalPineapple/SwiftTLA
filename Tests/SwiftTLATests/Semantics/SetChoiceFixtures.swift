@@ -6,7 +6,7 @@ struct SetChoiceMachine {
     @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
     private(set) var selected: Int = 0
 
-    @Action("pick") mutating func pick() throws {
+    @Action mutating func pick() throws {
         let member = try oneOf(members)
         selected = member
     }

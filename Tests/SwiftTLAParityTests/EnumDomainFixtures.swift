@@ -21,7 +21,7 @@ struct IntEnumToggleModel {
         mode = mode == .idle ? .active : .idle
     }
 
-    @Invariant("TypeOK") var definedMode: Bool { mode == .idle || mode == .active }
+    @TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }
 }
 
 @TLAModel(named: "StringEnumToggle")
@@ -43,7 +43,7 @@ struct StringEnumToggleModel {
         status = status == .on ? .off : .on
     }
 
-    @Invariant("TypeOK") var definedStatus: Bool {
+    @TLAName("TypeOK") @Invariant var definedStatus: Bool {
         (status == .on || status == .off) && (status.rawValue == "é" || status.rawValue == "off")
     }
 }

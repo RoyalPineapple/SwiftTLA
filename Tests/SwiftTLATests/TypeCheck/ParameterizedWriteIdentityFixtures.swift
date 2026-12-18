@@ -7,28 +7,28 @@ struct ParameterizedWrites {
     private(set) var y: Int = 0
     private(set) var z: Int = 0
 
-    @Action("advance") mutating func advance(@In(1...1) delta: Int) {
+    @Action mutating func advance(@In(1...1) delta: Int) {
         x = 1
         x = 1
         y = x
         x = y + delta
     }
 
-    @Action("distinct") mutating func distinct(@In(1...1) delta: Int) {
+    @Action mutating func distinct(@In(1...1) delta: Int) {
         x = 0
         x = 1
         y = x
         x = y + delta
     }
 
-    @Action("overflow") mutating func overflow(@In(9223372036854775807...9223372036854775807) delta: Int) {
+    @Action mutating func overflow(@In(9223372036854775807...9223372036854775807) delta: Int) {
         x = 1
         x = 1
         y = x
         x = y + delta
     }
 
-    @Action("disabled") mutating func disabled(@In(9223372036854775806...9223372036854775807) delta: Int) throws {
+    @Action mutating func disabled(@In(9223372036854775806...9223372036854775807) delta: Int) throws {
         x = 1
         x = 1
         y = x
@@ -37,7 +37,7 @@ struct ParameterizedWrites {
         x = 99
     }
 
-    @Action("branch") mutating func branch(@In(1...2) delta: Int) {
+    @Action mutating func branch(@In(1...2) delta: Int) {
         if delta == 1 {
             x = 1
         } else {

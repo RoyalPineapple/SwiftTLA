@@ -18,7 +18,7 @@ package struct DuplicateUnionSuccessorModel {
     private(set) package var marks: FormalDictionary<Int, Slot> = [:]
 
     // A choice over a range runs its values in order, so the arms run first to fifth.
-    @Action("pick") mutating func pick() throws {
+    @Action mutating func pick() throws {
         let arm = try oneOf(1...5)
         if arm == 1 {
             slot = OneOf<Mark, Tag>.first(Mark(label: "a", weight: 1))

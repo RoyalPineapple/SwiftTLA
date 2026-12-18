@@ -85,14 +85,14 @@ package struct YoYoNoPruningModel {
         })
     }
 
-    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
+    @TLAName("DownSource") @Action mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
         try require(phases[node]! == .down)
         try require(incoming[node]!.isEmpty)
         mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
+    @TLAName("DownOther") @Action mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
         try require(phases[node]! == .down)
         try require(!incoming[node]!.isEmpty)
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
@@ -102,7 +102,7 @@ package struct YoYoNoPruningModel {
         phases[node] = .up
     }
 
-    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
+    @TLAName("UpSource") @Action mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
         try require(phases[node]! == .up)
         try require(incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
@@ -114,7 +114,7 @@ package struct YoYoNoPruningModel {
         phases[node] = .down
     }
 
-    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
+    @TLAName("UpOther") @Action mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
         try require(phases[node]! == .up)
         try require(!incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
@@ -140,7 +140,7 @@ package struct YoYoNoPruningModel {
         phases[node] = .down
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(phases.keys) == nodes && Set(incoming.keys) == nodes
             && Set(outgoing.keys) == nodes && Set(mailbox.keys) == nodes && nodes.allSatisfy { node in
                 incoming[node]!.union(outgoing[node]!).allSatisfy { peer in edges.contains(Set([node, peer])) }
@@ -162,7 +162,7 @@ package struct YoYoNoPruningModel {
             }
     }
 
-    @Invariant("NeighborInv") var neighborInvariant: Bool {
+    @TLAName("NeighborInv") @Invariant var neighborInvariant: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             outgoing[node]!.contains(peer) == (incoming[peer]!.contains(node)
                 || (outgoing[peer]!.contains(node)
@@ -181,10 +181,10 @@ package struct YoYoNoPruningModel {
         }
     }
 
-    @Temporal("NoNewSource") var noNewSource: TemporalProperty {
+    @TLAName("NoNewSource") @Temporal var noNewSource: TemporalProperty {
         .alwaysStep(on: sources) { before, after in after.isSubset(of: before) }
     }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventuallyAlways(stable) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventuallyAlways(stable) }
 }
 
 package enum YoYoNoPruningChecks {

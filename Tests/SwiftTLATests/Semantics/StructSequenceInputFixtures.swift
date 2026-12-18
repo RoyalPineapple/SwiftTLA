@@ -13,12 +13,12 @@ struct SortedSequenceInput {
         row = anyOf(Array.allSorted(of: alphabet, counts: [2]))
     }
 
-    @Action("Fold") mutating func fold() {
+    @TLAName("Fold") @Action mutating func fold() {
         difference = row.foldRight(0) { number, suffix in number - suffix }
         repeatedProduct = Array(repeating: 2, count: row.count).foldRight(1) { factor, suffix in factor * suffix }
     }
 
-    @Invariant("Prefix") var oneElement: Bool { row.prefix(length: 1).count == 1 }
+    @TLAName("Prefix") @Invariant var oneElement: Bool { row.prefix(length: 1).count == 1 }
 }
 
 @TLAModel
@@ -31,5 +31,5 @@ struct UnboundedSequenceInput {
         row = anyOf(Array.all(of: alphabet))
     }
 
-    @Action("Keep") mutating func keep() throws { try require(true) }
+    @TLAName("Keep") @Action mutating func keep() throws { try require(true) }
 }

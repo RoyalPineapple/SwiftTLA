@@ -45,12 +45,12 @@ package struct SumSequenceModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && sum == Self.sequenceSum(seq.prefix(length: n - 1)) && (position != .finished || n == seq.count + 1)
     }
 
-    @Invariant("PCorrect") var correctness: Bool { position != .finished || sum == Self.sequenceSum(seq) }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
+    @TLAName("PCorrect") @Invariant var correctness: Bool { position != .finished || sum == Self.sequenceSum(seq) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }

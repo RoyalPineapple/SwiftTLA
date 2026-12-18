@@ -12,7 +12,7 @@ struct CounterWithDefault {
 
     static var initial: State { .init(count: 2 + 1) }
 
-    @Action("stay") mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try require(true) }
 }
 
 /// One fixed start; `initial` names the same state, so it changes neither the starts nor the export.
@@ -22,7 +22,7 @@ struct CounterWithFixedStart {
 
     static var initial: State { .init(count: 4) }
 
-    @Action("stay") mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try require(true) }
 }
 
 struct DefaultStartTests {

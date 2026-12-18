@@ -24,7 +24,7 @@ package struct GlowingStagesModel {
         dna = initialDNA
     }
 
-    @Fair @Action("heat") mutating func heat() throws {
+    @Fair @Action mutating func heat() throws {
         try require(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
@@ -34,13 +34,13 @@ package struct GlowingStagesModel {
         hybrid = 0
     }
 
-    @Fair @Action("cool") mutating func cool() throws {
+    @Fair @Action mutating func cool() throws {
         try require(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Fair @Action("anneal") mutating func anneal() throws {
+    @Fair @Action mutating func anneal() throws {
         try require(tee == "Hot" && stage == "ready")
         let count = try oneOf(1...(primer < template ? primer : template))
         tee = "Warm"
@@ -50,7 +50,7 @@ package struct GlowingStagesModel {
         hybrid += count
     }
 
-    @Fair @Action("extend") mutating func extend() throws {
+    @Fair @Action mutating func extend() throws {
         try require(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
@@ -59,18 +59,18 @@ package struct GlowingStagesModel {
         hybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
             && Set(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
     }
 
-    @Refinement("cleanSpec") var clean: (configuration: GlowingCleanModel.Configuration, state: GlowingCleanModel.State) {
+    @TLAName("cleanSpec") @Refinement var clean: (configuration: GlowingCleanModel.Configuration, state: GlowingCleanModel.State) {
         (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
          state: .init(tee: tee, primer: primer, dna: dna, template: template, hybrid: hybrid))
     }
 
-    @Temporal("primerDepleted") var primerDepleted: TemporalProperty { .eventually(primer == 0) }
+    @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }
 }
 
 package enum GlowingStagesChecks {

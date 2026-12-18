@@ -82,7 +82,7 @@ package struct DiningPhilosophersModel {
         })
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat]!.holder) }
             && Set(philosopher.keys) == Set(seats)
             && seats.allSatisfy { seat in
@@ -90,14 +90,14 @@ package struct DiningPhilosophersModel {
             }
     }
 
-    @Invariant("ExclusiveAccess") var exclusiveAccess: Bool {
+    @TLAName("ExclusiveAccess") @Invariant var exclusiveAccess: Bool {
         seats.allSatisfy { seat in
             let right = seat == tableSize ? 1 : seat + 1
             return seat == right || !(position[seat] == .eat && position[right] == .eat)
         }
     }
 
-    @Temporal("NobodyStarves") func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
+    @TLAName("NobodyStarves") @Temporal func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
         .alwaysEventually(!philosopher[seat]!.hungry)
     }
 }

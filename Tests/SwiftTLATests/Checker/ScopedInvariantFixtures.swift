@@ -23,9 +23,9 @@ struct ScopedInvariantMachine {
         visited[member] = true
     }
 
-    @Invariant("top") var top: Bool { true }
-    @Invariant("stable") var stable: Bool { value == 0 }
-    @Invariant("unvisited") var unvisited: Bool { nodes.allSatisfy { member in !visited[member]! } }
+    @Invariant var top: Bool { true }
+    @Invariant var stable: Bool { value == 0 }
+    @Invariant var unvisited: Bool { nodes.allSatisfy { member in !visited[member]! } }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [

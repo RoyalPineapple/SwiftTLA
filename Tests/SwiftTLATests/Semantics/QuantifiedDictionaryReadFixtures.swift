@@ -10,13 +10,13 @@ struct QuantifiedDictionaryReadModel {
 
     var keys: ClosedRange<Int> { 0...1 }
 
-    @Action("stay") mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try require(true) }
 
-    @Invariant("guarded") var guarded: Bool {
+    @Invariant var guarded: Bool {
         (0...2).allSatisfy { k in k == 2 || (values[k]! >= 0 && values[k]! == k) }
     }
 
-    @Invariant("cells") var cells: Bool {
+    @Invariant var cells: Bool {
         keys.allSatisfy { row in keys.allSatisfy { column in
             grid[row]![column]! == row * 10 + column && grid[column]![row]! == column * 10 + row
                 && grid[row]![column]! >= 0 && grid[column]![row]! >= 0
@@ -29,9 +29,9 @@ struct QuantifiedDictionaryReadModel {
 struct QualifiedFieldRead {
     private(set) var value: Int = 2
 
-    @Action("stay") mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try require(true) }
 
-    @Invariant("separateBindings") var separateBindings: Bool {
+    @Invariant var separateBindings: Bool {
         Set<Int>([1]).contains { value in self.value > value }
             && Set(Set<Int>([1]).map { value in value + self.value }).contains(3)
     }

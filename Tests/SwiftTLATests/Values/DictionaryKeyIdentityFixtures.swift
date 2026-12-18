@@ -9,7 +9,7 @@ struct AuthoredDictionaryKeyIdentityModel {
     private(set) var values: Values = [.first: 1, .second: 2]
     private(set) var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]
 
-    @Action("update") mutating func update() {
+    @Action mutating func update() {
         values[.first] = values[.second]!
         formal[.first] = formal[.second]!
     }
@@ -36,7 +36,7 @@ struct DictionarySnapshotIdentityModel {
     ]))
 
     // Every state steps to itself, so the graph has one self-loop per start.
-    @Action("stay") mutating func stay() throws {
+    @Action mutating func stay() throws {
         try require(true)
     }
 }
@@ -49,20 +49,20 @@ struct AuthoredStringDictionaryModel {
     private(set) var values: Values = ["é": 1, "spare": 9]
     private(set) var marked = false
 
-    @Action("update") mutating func update() {
+    @Action mutating func update() {
         values["é"] = 2
     }
 
-    @Action("mark") mutating func mark() {
+    @Action mutating func mark() {
         marked = true
     }
 
     // The decomposed spelling is canonically equal to "é", so this replaces the existing entry.
-    @Action("updateDecomposed") mutating func updateDecomposed() {
+    @Action mutating func updateDecomposed() {
         values.updateValue(7, forKey: "e\u{301}")
     }
 
-    @Action("discardComposed") mutating func discardComposed() {
+    @Action mutating func discardComposed() {
         values.removeValue(forKey: "é")
     }
 }

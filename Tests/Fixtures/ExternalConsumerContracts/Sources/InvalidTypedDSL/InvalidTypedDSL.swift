@@ -10,7 +10,7 @@ _ = (dynamicArray, emptyArray, duplicateArray)
 struct InvalidActionDomainShape {
     private(set) var selected = 0
 
-    @Action("select") mutating func select(@In(Set(["alice"])) person: Int) {
+    @Action mutating func select(@In(Set(["alice"])) person: Int) {
         selected = person
     }
 }
@@ -19,7 +19,7 @@ struct InvalidActionDomainShape {
 struct UnboundedActionDomain {
     private(set) var selected = 0
 
-    @Action("select") mutating func select(person: Int) {
+    @Action mutating func select(person: Int) {
         selected = person
     }
 }

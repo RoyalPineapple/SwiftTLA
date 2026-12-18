@@ -9,13 +9,13 @@ struct ReachabilityCounter {
 
     private(set) var count: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(count < 2)
         count += 1
     }
 
     @Constraint var explored: Bool { count <= exploredThrough }
 
-    @Invariant("Bounded") var bounded: Bool { count <= 2 }
-    @Reachable("Target") var reachesTarget: Bool { count == target }
+    @TLAName("Bounded") @Invariant var bounded: Bool { count <= 2 }
+    @TLAName("Target") @Reachable var reachesTarget: Bool { count == target }
 }

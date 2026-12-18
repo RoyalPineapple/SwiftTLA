@@ -41,7 +41,7 @@ struct ProcessTurnContractTests {
         @TLAModel struct AwaitedAction {
             var value = 0
             @Process("Once") static func once() async throws { try await increment() }
-            @Action("Increment") mutating func increment() { value += 1 }
+            @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
         do {

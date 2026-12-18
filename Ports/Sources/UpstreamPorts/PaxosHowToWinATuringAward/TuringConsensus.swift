@@ -14,13 +14,13 @@ package struct TuringConsensusModel {
 
     private(set) package var chosen: Set<Choice> = []
 
-    @Action("Next") mutating func choose() throws {
+    @TLAName("Next") @Action mutating func choose() throws {
         try require(chosen.isEmpty)
         let value = try oneOf(choices)
         chosen.insert(value)
     }
 
-    @Invariant("Inv") var inv: Bool {
+    @TLAName("Inv") @Invariant var inv: Bool {
         chosen.isSubset(of: choices) && chosen.count <= 1
     }
 }

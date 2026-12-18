@@ -19,8 +19,8 @@ struct SetConfiguredMachine {
         selected = nodes
     }
 
-    @Invariant("Members") var members: Bool { selected.isSubset(of: nodes) }
-    @Reachable("Quorum") var quorumReached: Bool { selected.count >= quorum }
+    @TLAName("Members") @Invariant var members: Bool { selected.isSubset(of: nodes) }
+    @TLAName("Quorum") @Reachable var quorumReached: Bool { selected.count >= quorum }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)

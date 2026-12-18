@@ -10,7 +10,7 @@ struct ConfigurationDomainLoweringTests {
                 struct Membership {
                     \(attribute) let groups: Set<Set<Int>>
                     var count = 0
-                    @Action("stay") mutating func stay() throws { try require(true) }
+                    @Action mutating func stay() throws { try require(true) }
                 }
                 """, declarationNamed: "Membership")
             return try model.render(configuration: projection([("groups", .set([.set([.int(1), .int(2)])]))])).tlaBundle.tla

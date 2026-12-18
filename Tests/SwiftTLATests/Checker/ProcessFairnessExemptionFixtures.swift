@@ -20,7 +20,7 @@ struct ProcessFairnessExemptionModel {
         entered = member == 0
     }
 
-    @Temporal("Entered") var eventuallyEntered: TemporalProperty { .eventually(entered) }
+    @TLAName("Entered") @Temporal var eventuallyEntered: TemporalProperty { .eventually(entered) }
 }
 
 /// One weakly fair process with two turns that count up forever: one obligation covers both turns.
@@ -65,7 +65,7 @@ struct ScenarioFairnessSelectionModel {
         entered = true
     }
 
-    @Temporal("Entered") var eventuallyEntered: TemporalProperty { .eventually(entered) }
+    @TLAName("Entered") @Temporal var eventuallyEntered: TemporalProperty { .eventually(entered) }
 
     @Fairness var mayWait: FairnessRule<Action> { .excluding([.ncs]) }
     @Fairness var noTurns: FairnessRule<Action> { .excluding([.ncs, .cs]) }
@@ -96,7 +96,7 @@ struct WaitingLockModel {
         bobOwns = true
     }
 
-    @Temporal("eventuallyOwns") var eventuallyOwns: TemporalProperty { .eventually(bobOwns) }
+    @Temporal var eventuallyOwns: TemporalProperty { .eventually(bobOwns) }
 
     @Fairness var noGrantAssumption: FairnessRule<Action> { .excluding([.grantBob]) }
 

@@ -29,7 +29,7 @@ package struct MixedStepComposition {
         advanced[process] = true
     }
 
-    @Action("reset") mutating func reset() throws {
+    @Action mutating func reset() throws {
         try require(value == 1)
         value = 0
     }

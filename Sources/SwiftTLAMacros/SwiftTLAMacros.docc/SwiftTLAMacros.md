@@ -36,7 +36,7 @@ struct Counter {
         count += 1
     }
 
-    @Invariant("Bounded")
+    @TLAName("Bounded") @Invariant
     var bounded: Bool { count <= 1 }
 }
 

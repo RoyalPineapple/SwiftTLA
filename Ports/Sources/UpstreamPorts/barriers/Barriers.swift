@@ -39,79 +39,79 @@ package struct BarriersModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Action("a0") mutating func startBarrierRound(@In(\Self.processes) process: Int) throws {
+    @TLAName("a0") @Action mutating func startBarrierRound(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .startBarrierRound)
         locations[process] = .lockForArrival
     }
 
-    @Action("a1") mutating func lockForArrival(@In(\Self.processes) process: Int) throws {
+    @TLAName("a1") @Action mutating func lockForArrival(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .lockForArrival)
         try require(lock == 1)
         lock = 0
         locations[process] = .countArrival
     }
 
-    @Action("a2") mutating func countArrival(@In(\Self.processes) process: Int) throws {
+    @TLAName("a2") @Action mutating func countArrival(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .countArrival)
         arrivalCount += 1
         locations[process] = .checkForLastArrival
     }
 
-    @Action("a3") mutating func checkForLastArrival(@In(\Self.processes) process: Int) throws {
+    @TLAName("a3") @Action mutating func checkForLastArrival(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .checkForLastArrival)
         locations[process] = arrivalCount == processCount ? Location.openFirstGate : Location.unlockAfterArrival
     }
 
-    @Action("a4") mutating func openFirstGate(@In(\Self.processes) process: Int) throws {
+    @TLAName("a4") @Action mutating func openFirstGate(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .openFirstGate)
         firstGatePermits += processCount
         locations[process] = .unlockAfterArrival
     }
 
-    @Action("a5") mutating func unlockAfterArrival(@In(\Self.processes) process: Int) throws {
+    @TLAName("a5") @Action mutating func unlockAfterArrival(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .unlockAfterArrival)
         lock = 1
         locations[process] = .passFirstGate
     }
 
-    @Action("a6") mutating func passFirstGate(@In(\Self.processes) process: Int) throws {
+    @TLAName("a6") @Action mutating func passFirstGate(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .passFirstGate)
         try require(firstGatePermits > 0)
         firstGatePermits -= 1
         locations[process] = .lockForDeparture
     }
 
-    @Action("a7") mutating func lockForDeparture(@In(\Self.processes) process: Int) throws {
+    @TLAName("a7") @Action mutating func lockForDeparture(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .lockForDeparture)
         try require(lock == 1)
         lock = 0
         locations[process] = .countDeparture
     }
 
-    @Action("a8") mutating func countDeparture(@In(\Self.processes) process: Int) throws {
+    @TLAName("a8") @Action mutating func countDeparture(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .countDeparture)
         arrivalCount -= 1
         locations[process] = .checkForLastDeparture
     }
 
-    @Action("a9") mutating func checkForLastDeparture(@In(\Self.processes) process: Int) throws {
+    @TLAName("a9") @Action mutating func checkForLastDeparture(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .checkForLastDeparture)
         locations[process] = arrivalCount == 0 ? Location.openSecondGate : Location.unlockAfterDeparture
     }
 
-    @Action("a10") mutating func openSecondGate(@In(\Self.processes) process: Int) throws {
+    @TLAName("a10") @Action mutating func openSecondGate(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .openSecondGate)
         secondGatePermits += processCount
         locations[process] = .unlockAfterDeparture
     }
 
-    @Action("a11") mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) throws {
+    @TLAName("a11") @Action mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .unlockAfterDeparture)
         lock = 1
         locations[process] = .passSecondGate
     }
 
-    @Action("a12") mutating func passSecondGate(@In(\Self.processes) process: Int) throws {
+    @TLAName("a12") @Action mutating func passSecondGate(@In(\Self.processes) process: Int) throws {
         try require(locations[process]! == .passSecondGate)
         try require(secondGatePermits > 0)
         secondGatePermits -= 1
@@ -141,16 +141,16 @@ package struct BarriersModel {
     var enteringSecond: Bool { processes.contains { process in Self.secondEntrance.contains(locations[process]!) } }
     var arrivedProcesses: Set<Int> { Set(processes.filter { process in Self.arrivedStations.contains(locations[process]!) }) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && firstGatePermits >= 0 && secondGatePermits >= 0
             && Dictionary.all(from: processes, to: Location.allCases).contains(locations)
     }
 
-    @Invariant("LockInv") var lockInvariant: Bool {
+    @TLAName("LockInv") @Invariant var lockInvariant: Bool {
         lockHolders.count <= 1 && (lockHolders.isEmpty || lock == 0)
     }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         (0...processCount).contains(firstGatePermits) && (0...processCount).contains(secondGatePermits)
             && arrivalCount == arrivedProcesses.count
             && (firstGatePermits <= 0 || processes.contains { process in Self.firstGateStations.contains(locations[process]!) })
@@ -170,7 +170,7 @@ package struct BarriersModel {
             }
     }
 
-    @Invariant("FlushInv") var flushInvariant: Bool {
+    @TLAName("FlushInv") @Invariant var flushInvariant: Bool {
         (firstGatePermits <= 0 || firstGatePermits == firstChamber.count)
             && (secondGatePermits <= 0 || secondGatePermits == secondChamber.count)
     }
@@ -182,7 +182,7 @@ package struct BarriersModel {
         })
     }
 
-    @Refinement("BSpec") var barrier: (configuration: BarrierModel.Configuration, state: BarrierModel.State) {
+    @TLAName("BSpec") @Refinement var barrier: (configuration: BarrierModel.Configuration, state: BarrierModel.State) {
         (configuration: .init(processCount: processCount), state: .init(locations: SwiftTLA.formalProjection(translatedLocations)))
     }
 }

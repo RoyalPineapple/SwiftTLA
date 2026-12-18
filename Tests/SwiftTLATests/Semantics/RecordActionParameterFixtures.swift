@@ -15,25 +15,25 @@ struct RecordActionParameterModel {
 
     var inputs: Set<Packet> { Set([Packet(count: 1, ready: false), Packet(count: 2, ready: false)]) }
 
-    @Action("conflicting") mutating func conflicting() throws {
+    @Action mutating func conflicting() throws {
         let first = Packet(count: 1, ready: false)
         let second = Packet(count: 2, ready: false)
         try require(first == second)
         packet = first
     }
 
-    @Action("matching") mutating func matching() throws {
+    @Action mutating func matching() throws {
         let first = Packet(count: 1, ready: false)
         let second = Packet(count: 1, ready: false)
         try require(first == second)
         packet = first
     }
 
-    @Action("construct") mutating func construct(@In(\Self.inputs) input: Packet) {
+    @Action mutating func construct(@In(\Self.inputs) input: Packet) {
         packet = Packet(count: input.count, ready: false)
     }
 
-    @Action("update") mutating func update(@In(\Self.inputs) input: Packet) {
+    @Action mutating func update(@In(\Self.inputs) input: Packet) {
         packet = Packet(count: input.count, ready: packet.ready)
     }
 }
@@ -55,6 +55,6 @@ struct BoundedPacketActionModel {
     var sequences: Set<[Symbol]> { Array.all(of: Symbol.allCases, counts: lengths) }
     var packets: Set<Packet> { Set(sequences.map { elements in Packet(elements: elements) }) }
 
-    @Action("write") mutating func write(@In(\Self.packets) packet: Packet) { size = packet.elements.count }
-    @Action("reset") mutating func reset() { size = 0 }
+    @Action mutating func write(@In(\Self.packets) packet: Packet) { size = packet.elements.count }
+    @Action mutating func reset() { size = 0 }
 }

@@ -26,8 +26,8 @@ struct StructQuantifiedTemporalTests {
         let source = """
         @TLAModel struct Bad {
             var value = 0
-            @Action("Stay") mutating func stay() { value = 0 }
-            @Temporal("EveryMember") func everyMember(member: Int) -> TemporalProperty {
+            @TLAName("Stay") @Action mutating func stay() { value = 0 }
+            @TLAName("EveryMember") @Temporal func everyMember(member: Int) -> TemporalProperty {
                 .alwaysEventually(value == member)
             }
         }

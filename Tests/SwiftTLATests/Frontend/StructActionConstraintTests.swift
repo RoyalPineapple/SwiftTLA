@@ -36,7 +36,7 @@ struct StructActionConstraintTests {
         let source = """
         @TLAModel struct InvalidTransitionConstraint {
             var count = 0
-            @Action("Advance") mutating func advance() { count += 1 }
+            @TLAName("Advance") @Action mutating func advance() { count += 1 }
             \(member)
         }
         """

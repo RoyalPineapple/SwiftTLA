@@ -204,26 +204,26 @@ struct RefinementViewWalk {
         history = anyOf(includeTerminalStart ? Set<Int>([0, 2]) : Set<Int>([0]))
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(history < limit)
         phase = 1 - phase
         history += 1
     }
 
-    @Refinement("History", behavior: .initialAndNext)
+    @TLAName("History") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws {
             (configuration: try .init(N: 1), state: .init(value: history))
         }
     }
 
-    @Refinement("ScaledHistory", behavior: .initialAndNext)
+    @TLAName("ScaledHistory") @Refinement(behavior: .initialAndNext)
     var scaled: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws {
             (configuration: try .init(N: 1), state: .init(value: 2 * history))
         }
     }
 
-    @StateView("phaseOnly") var phaseOnly: Int { phase }
-    @StateView("byHistory") var byHistory: Int { history }
+    @StateView var phaseOnly: Int { phase }
+    @StateView var byHistory: Int { history }
 }

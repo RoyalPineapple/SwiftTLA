@@ -101,7 +101,7 @@ package struct SailfishConsensus {
         return walk(root)
     }
 
-    @Action("correctNode") mutating func correctNode(@In(\Self.correct) node: Member) throws {
+    @Action mutating func correctNode(@In(\Self.correct) node: Member) throws {
         if round[node]! == 0 {
             let vertex: Vertex = [Coordinate.first(node), Coordinate.second(1)]
             vs.insert(vertex)
@@ -130,7 +130,7 @@ package struct SailfishConsensus {
         }
     }
 
-    @Action("byzantineNode") mutating func byzantineNode() throws {
+    @Action mutating func byzantineNode() throws {
         let node = Member.n1
         let nextRound = try oneOf(Self.rounds)
         let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
@@ -149,7 +149,7 @@ package struct SailfishConsensus {
         }
     }
 
-    @Action("Terminate") mutating func terminate() throws {
+    @TLAName("Terminate") @Action mutating func terminate() throws {
         try require(correct.allSatisfy { node in round[node]! == 5 })
     }
 
@@ -157,7 +157,7 @@ package struct SailfishConsensus {
         correct.allSatisfy { node in (0...5).contains(round[node]!) }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         vs.subtracting(Set([Self.genesisVertex()])).allSatisfy { vertex in
             nodes.contains(vertex[0].firstValue!) && Self.vertexRound(vertex) > 0
                 && Self.children(vertex, es).allSatisfy { child in Self.vertexRound(child) == Self.vertexRound(vertex) - 1 }
@@ -165,7 +165,7 @@ package struct SailfishConsensus {
             && correct.allSatisfy { node in round[node]! >= 0 }
     }
 
-    @Invariant("Agreement") var agreement: Bool {
+    @TLAName("Agreement") @Invariant var agreement: Bool {
         correct.allSatisfy { a in
             correct.allSatisfy { b in
                 (0..<log[a]!.count).allSatisfy { index in index >= log[b]!.count || log[a]![index] == log[b]![index] }
@@ -173,7 +173,7 @@ package struct SailfishConsensus {
         }
     }
 
-    @Invariant("Liveness") var liveness: Bool {
+    @TLAName("Liveness") @Invariant var liveness: Bool {
         Self.rounds.allSatisfy { r in
             r < gst || schedule[(r - 1) % schedule.count] == Member.n1 || correct.allSatisfy { node in
                 round[node]! < r + 2 || log[node]!.contains(Self.leaderVertex(r, schedule))

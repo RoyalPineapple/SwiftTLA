@@ -14,14 +14,14 @@ struct ReachabilityExportModel {
         value += 1
     }
 
-    @Reachable("Positive") var positive: Bool { value > 0 }
-    @Reachable("BeyondLimit") var beyondLimit: Bool { value > 2 }
-    @StateView("levelKey") var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
+    @TLAName("Positive") @Reachable var positive: Bool { value > 0 }
+    @TLAName("BeyondLimit") @Reachable var beyondLimit: Bool { value > 2 }
+    @StateView var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
 
-    @Postcondition("TraceAccepted")
+    @TLAName("TraceAccepted") @Postcondition
     func traceAccepted(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 3 }
 
-    @Postcondition("TooDeep")
+    @TLAName("TooDeep") @Postcondition
     func tooDeep(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 4 }
 
     static func scenarios() -> [Machine.ValidationScenario] {
@@ -36,14 +36,14 @@ struct ReachabilityExportModel {
 struct FailingExportModel {
     private(set) var value: Int = anyOf(0...1)
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value == 1)
         value = 2
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
-    @Invariant("BelowThree") var belowThree: Bool { value < 3 }
-    @Temporal("ReachesThree") var reachesThree: TemporalProperty { .eventually(value == 3) }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { value < 3 }
+    @TLAName("ReachesThree") @Temporal var reachesThree: TemporalProperty { .eventually(value == 3) }
 }
 
 @Fair
@@ -51,8 +51,8 @@ struct FailingExportModel {
 struct CyclicExportModel {
     private(set) var value = 0
 
-    @Action("advance") mutating func advance() { value = 1 - value }
-    @Temporal("ReachesTwo") var reachesTwo: TemporalProperty { .eventually(value == 2) }
+    @Action mutating func advance() { value = 1 - value }
+    @TLAName("ReachesTwo") @Temporal var reachesTwo: TemporalProperty { .eventually(value == 2) }
 }
 
 struct CollidingExportSnapshot: Hashable, Sendable {

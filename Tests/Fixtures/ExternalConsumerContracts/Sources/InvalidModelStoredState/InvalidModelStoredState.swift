@@ -8,5 +8,5 @@ struct InvalidModelStoredState {
     private(set) var reference: MutableReferenceState = .init()
     private(set) var count = 0
 
-    @Action("step") mutating func step() { count += 1 }
+    @Action mutating func step() { count += 1 }
 }

@@ -6,7 +6,7 @@ struct StandardFoldLibraryModel {
     private(set) var elements: Set<Int> = Set<Int>([1, 2, 3])
     private(set) var total: Int = 0
 
-    @Action("fold") mutating func fold() {
+    @Action mutating func fold() {
         total = FoldOperators.mapThenFoldSet(
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in item * item },
@@ -15,14 +15,14 @@ struct StandardFoldLibraryModel {
             }, over: elements)
     }
 
-    @Action("empty") mutating func empty() {
+    @Action mutating func empty() {
         total = FoldOperators.mapThenFoldSet(
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in item * item },
             choose: { remaining in remaining.first(where: { _ in true })! }, over: Set<Int>())
     }
 
-    @Action("overflow") mutating func overflow() {
+    @Action mutating func overflow() {
         total = FoldOperators.mapThenFoldSet(
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in Int.max + item },
@@ -49,5 +49,5 @@ struct LocalFoldShadowModel {
         return iter(value)
     }
 
-    @Action("fold") mutating func fold() { total = Self.fold(input) }
+    @Action mutating func fold() { total = Self.fold(input) }
 }

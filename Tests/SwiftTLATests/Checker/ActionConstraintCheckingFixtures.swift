@@ -83,7 +83,7 @@ struct FirstStepBoundary {
 
     private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value == 0)
         value = 1
     }
@@ -91,6 +91,6 @@ struct FirstStepBoundary {
     @Constraint var remainsZero: Bool { value == 0 }
     @ActionConstraint(on: \Self.value)
     func permitted(_ before: Int, _ after: Int) -> Bool { !excludeAction || after == 0 }
-    @StateView("byValue") var byValue: Int { value }
-    @Invariant("AtZero") var atZero: Bool { value == 0 }
+    @StateView var byValue: Int { value }
+    @TLAName("AtZero") @Invariant var atZero: Bool { value == 0 }
 }

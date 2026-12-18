@@ -83,7 +83,7 @@ package struct DependencyOrder {
             }
     }
 
-    @Action("scan") mutating func scan() throws {
+    @Action mutating func scan() throws {
         try require(pc == .scan)
         if order.count < count {
             candidate = lowest
@@ -93,12 +93,12 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("check") mutating func check() throws {
+    @Action mutating func check() throws {
         try require(pc == .check)
         if candidate > count {
             pc = .startCycle
@@ -112,14 +112,14 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("place") mutating func place() throws {
+    @Action mutating func place() throws {
         try require(pc == .place)
         rank[candidate - 1] = order.count + 1
         order.append(candidate)
         pc = .advance
     }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(pc == .advance)
         if lowest <= count && rank[lowest - 1] > 0 {
             lowest += 1
@@ -129,13 +129,13 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("startCycle") mutating func startCycle() throws {
+    @Action mutating func startCycle() throws {
         try require(pc == .startCycle)
         candidate = lowest
         pc = .enterPath
     }
 
-    @Action("enterPath") mutating func enterPath() throws {
+    @Action mutating func enterPath() throws {
         try require(pc == .enterPath)
         if onPath[candidate - 1] > 0 {
             cursor = onPath[candidate - 1]
@@ -148,7 +148,7 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("follow") mutating func follow() throws {
+    @Action mutating func follow() throws {
         try require(pc == .follow)
         if rank[targets[edge] - 1] > 0 {
             edge += 1
@@ -159,7 +159,7 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("copy") mutating func copy() throws {
+    @Action mutating func copy() throws {
         try require(pc == .copy)
         if cursor <= path.count {
             cycle.append(path[cursor - 1])
@@ -172,11 +172,11 @@ package struct DependencyOrder {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() throws {
+    @Action mutating func Terminating() throws {
         try require(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         rank.count == count && onPath.count == count
             && lowest >= 1 && lowest <= count + 1
             && candidate >= 0 && candidate <= count + 1
@@ -185,7 +185,7 @@ package struct DependencyOrder {
     }
 
     // Each placed declaration is in the order once, at its rank.
-    @Invariant("orderHoldsEachPlacedDeclarationOnce") var orderHoldsEachPlacedDeclarationOnce: Bool {
+    @Invariant var orderHoldsEachPlacedDeclarationOnce: Bool {
         (0..<order.count).allSatisfy { position in
             rank[order[position] - 1] == (position + 1)
         }
@@ -195,7 +195,7 @@ package struct DependencyOrder {
     }
 
     // Everything a declaration depends on comes before it.
-    @Invariant("everyDependencyComesFirst") var everyDependencyComesFirst: Bool {
+    @Invariant var everyDependencyComesFirst: Bool {
         (0..<order.count).allSatisfy { position in
             (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
                 rank[targets[edge] - 1] > 0 && rank[targets[edge] - 1] < (position + 1)
@@ -204,7 +204,7 @@ package struct DependencyOrder {
     }
 
     // The tie-break: no earlier declaration was ready when a later one was placed.
-    @Invariant("eachPlacedDeclarationIsTheFirstReadyOne") var eachPlacedDeclarationIsTheFirstReadyOne: Bool {
+    @Invariant var eachPlacedDeclarationIsTheFirstReadyOne: Bool {
         (0..<order.count).allSatisfy { index in
             let placed = order[index]
             return (0..<placed - 1).allSatisfy { earlier in
@@ -220,13 +220,13 @@ package struct DependencyOrder {
 
     // Every declaration before `lowest` is placed. `place` can place `lowest` itself; `advance`
     // then moves past it before the next `scan` reads it.
-    @Invariant("everyDeclarationBeforeLowestIsPlaced") var everyDeclarationBeforeLowestIsPlaced: Bool {
+    @Invariant var everyDeclarationBeforeLowestIsPlaced: Bool {
         (1..<lowest).allSatisfy { number in rank[number - 1] > 0 }
     }
 
     // The walk starts at the first unplaced declaration and each next declaration is the first
     // unplaced dependency of the one before. It only starts when no declaration is ready.
-    @Invariant("pathFollowsTheFirstUnplacedDependency") var pathFollowsTheFirstUnplacedDependency: Bool {
+    @Invariant var pathFollowsTheFirstUnplacedDependency: Bool {
         path.count == 0 || (
             path[0] == lowest
                 && (0..<count).allSatisfy { number in
@@ -249,7 +249,7 @@ package struct DependencyOrder {
 
     // A finished run placed every declaration, or found a cycle of unplaced declarations: it
     // starts and ends at the same one, and each next one is a dependency of the one before.
-    @Invariant("finishedRunHasAnOrderOrACycle") var finishedRunHasAnOrderOrACycle: Bool {
+    @Invariant var finishedRunHasAnOrderOrACycle: Bool {
         pc != .done || (cycle.count == 0 && order.count == count)
             || (cycle.count >= 2 && order.count < count
                 && cycle[0] == cycle[cycle.count - 1]
@@ -263,7 +263,7 @@ package struct DependencyOrder {
                 })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension DependencyOrder.Configuration {

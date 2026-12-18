@@ -515,18 +515,15 @@ package struct StructModelSyntax {
             throw SourceParseDiagnostic(message: "An @Action is a mutating method with no result, async, thrown type or generics.",
                 source: function.signature)
         }
-        guard let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),
-              let first = arguments.first, first.label == nil,
-              let formalName = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !formalName.isEmpty else {
-            throw SourceParseDiagnostic(message: "Name the action's TLA+ operator first: @Action(\"Name\").", source: attribute)
-        }
-        if let extra = arguments.dropFirst().first {
+        if let leftover = writtenName(in: attribute, owner: "action", by: "method") { throw leftover }
+        if let extra = attribute.arguments?.as(LabeledExprListSyntax.self)?.first {
             if ["fairness", "on"].contains(extra.label?.text) {
                 throw oldFairnessArgument(in: attribute, kind: "Action", what: "the action")
             }
-            throw SourceParseDiagnostic(message: "After its name an @Action takes nothing; write a parameter's domain on the "
-                + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action(\"Name\")`.", source: extra)
+            throw SourceParseDiagnostic(message: "An @Action takes nothing; write a parameter's domain on the "
+                + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)
         }
+        let formalName = try Self.formalName(in: function.attributes, swiftName: function.name.sourceIdentifierName)
         let parameters = try parameters(of: function)
         var fairness: String?
         var fairnessProjection: ExprSyntax?
@@ -673,27 +670,26 @@ package struct StructModelSyntax {
                 parameters = []
             }
             let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) ?? []
-            let name: String
+            var name = identifier.sourceIdentifierName
             var projection: ExprSyntax?
             switch role {
             case .invariant, .reachable, .temporal, .stateView, .symmetry, .postcondition:
-                guard arguments.count == 1, let first = arguments.first, first.label == nil,
-                      let label = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !label.isEmpty else {
-                    throw SourceParseDiagnostic(message: "Name the property as @\(kind)(\"Name\").", source: attribute)
+                // A claim is named by its property. `@TLAName("Name")` gives it another name in TLA+.
+                if let leftover = writtenName(in: attribute, owner: "claim", by: "property") { throw leftover }
+                guard arguments.isEmpty else {
+                    throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }
-                name = label
+                name = try Self.formalName(in: attributes, swiftName: name)
             case .assumption, .constraint, .fairness:
                 guard arguments.isEmpty else {
                     throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }
-                name = identifier.sourceIdentifierName
             case .actionConstraint:
                 guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "on",
                       Set(parameters.map(\.name)).count == 2, parameters.allSatisfy({ $0.domain == nil }) else {
                     throw SourceParseDiagnostic(message: "Use @ActionConstraint(on: \\Self.value) with distinct before and after parameters.",
                         source: attribute)
                 }
-                name = identifier.sourceIdentifierName
                 projection = argument.expression
             }
             let displayLabel = [.invariant, .reachable, .temporal].contains(role)
@@ -705,6 +701,31 @@ package struct StructModelSyntax {
             throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
         }
         return property
+    }
+
+    /// The formal name of a claim or an action: the one `@TLAName("Name")` gives, or else its Swift name.
+    /// `@TLAName(label:)` is a report label, not a name, so it is not read here.
+    static func formalName(in attributes: AttributeListSyntax, swiftName: String) throws(SourceParseDiagnostic) -> String {
+        let names = attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { name in
+            SourceDeclarationTypes.attributeName(name) == "TLAName"
+                && name.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil
+        }
+        guard let name = names.first else { return swiftName }
+        guard names.count == 1, let arguments = name.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
+              let text = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+              !text.isEmpty else {
+            throw SourceParseDiagnostic(message: "Give one formal name with one @TLAName(\"Name\").", source: name)
+        }
+        return text
+    }
+
+    /// A name written in the mark, as in `@Invariant("Safe")`, is the old spelling. The message shows the new one.
+    static func writtenName(in attribute: AttributeSyntax, owner: String, by declaration: String) -> SourceParseDiagnostic? {
+        guard let first = attribute.arguments?.as(LabeledExprListSyntax.self)?.first, first.label == nil,
+              let literal = first.expression.as(StringLiteralExprSyntax.self) else { return nil }
+        let written = String(reflecting: literal.representedLiteralValue ?? "X")
+        return SourceParseDiagnostic(message: "Name the \(owner) by its \(declaration). Write `@TLAName(\(written))` to give it "
+            + "another name in TLA+.", source: attribute)
     }
 
     static func propertyDisplayLabel(in attributes: AttributeListSyntax) throws(SourceParseDiagnostic) -> String? {

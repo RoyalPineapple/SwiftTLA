@@ -40,13 +40,13 @@ package struct TransactionCommitModel {
         !resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed }
     }
 
-    @Action("Prepare") mutating func prepare(manager: Manager) throws {
+    @TLAName("Prepare") @Action mutating func prepare(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         try require(resourceManagerStates[manager]! == .working)
         resourceManagerStates[manager] = .prepared
     }
 
-    @Action("Decide") mutating func commitOrAbort(manager: Manager) throws {
+    @TLAName("Decide") @Action mutating func commitOrAbort(manager: Manager) throws {
         try require(resourceManagers.contains(manager))
         if try oneOf([true, false]) {
             try require(resourceManagerStates[manager]! == .prepared && canCommit)
@@ -58,11 +58,11 @@ package struct TransactionCommitModel {
         }
     }
 
-    @Invariant("TCTypeOK") var typeOK: Bool {
+    @TLAName("TCTypeOK") @Invariant var typeOK: Bool {
         Dictionary.all(from: resourceManagers, to: Set<Phase>([.working, .prepared, .committed, .aborted])).contains(resourceManagerStates)
     }
 
-    @Invariant("TCConsistent") var consistent: Bool {
+    @TLAName("TCConsistent") @Invariant var consistent: Bool {
         noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager]! == .aborted }
     }
 }

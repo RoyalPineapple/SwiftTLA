@@ -40,7 +40,7 @@ package struct APParallelReachabilityModel {
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
     @Assumption var validSuccessors: Bool { nodes.allSatisfy { node in successors[node]!.isSubset(of: nodes) } }
 
-    @Action("a") mutating func claimFrontierNode(@In(\Self.workers) process: String) throws {
+    @TLAName("a") @Action mutating func claimFrontierNode(@In(\Self.workers) process: String) throws {
         try require(locations[process]! == .claim)
         if frontier.isEmpty {
             locations[process] = .done
@@ -52,7 +52,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @Action("b") mutating func markOrRemoveNode(@In(\Self.workers) process: String) throws {
+    @TLAName("b") @Action mutating func markOrRemoveNode(@In(\Self.workers) process: String) throws {
         try require(locations[process]! == .mark)
         let node = current[process]!
         if marked.contains(node) {
@@ -65,7 +65,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @Action("c") mutating func publishNextSuccessor(@In(\Self.workers) process: String) throws {
+    @TLAName("c") @Action mutating func publishNextSuccessor(@In(\Self.workers) process: String) throws {
         try require(locations[process]! == .publish)
         let outstanding = pending[process]!
         if outstanding.isEmpty {
@@ -77,7 +77,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @Action("Terminating") mutating func terminated() throws {
+    @TLAName("Terminating") @Action mutating func terminated() throws {
         try require(allFinished)
     }
 
@@ -85,7 +85,7 @@ package struct APParallelReachabilityModel {
         .weak(anyOf: [.claimFrontierNode(process: worker), .markOrRemoveNode(process: worker), .publishNextSuccessor(process: worker)])
     }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
             && Dictionary.all(from: workers, to: nodes).contains(current) && Set(pending.keys) == workers
             && workers.allSatisfy { worker in

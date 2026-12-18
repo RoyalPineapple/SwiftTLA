@@ -32,8 +32,8 @@ struct EffectDeliveryOrderTests {
         context.startRecordingBranchYields()
         let alternatives = try start.successors(for: .split, checking: &context)
         let yields = context.finishRecordingBranchYields()
+        // The machine runs the author's method, which records no branch number.
         #expect(yields.map(\.retained) == [true, true])
-        #expect(Set(yields.compactMap(\.arm)).count == 2)
         try #require(alternatives.count == 2)
         #expect(alternatives.allSatisfy { $0.state == start.state })
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
@@ -68,14 +68,8 @@ struct EffectDeliveryOrderTests {
         context.startRecordingBranchYields()
         let duplicate = try start.successors(for: .duplicate, checking: &context)
         let yields = context.finishRecordingBranchYields()
+        // The machine runs the author's method, which records no branch number.
         #expect(yields.map(\.retained) == [true, false])
-        #expect(Set(yields.compactMap(\.arm)).count == 2)
-        let locations = try yields.map { yield in
-            let arm = try #require(yield.arm)
-            return try #require(Model.Machine.authoredBranchLocations[arm])
-        }
-        #expect(Set(locations.map(\.line)).count == 2)
-        #expect(locations.allSatisfy { $0.fileID.hasSuffix("EffectDeliveryOrderFixtures.swift") })
         try #require(duplicate.count == 1)
         let destination = duplicate[0].snapshot
         #expect(duplicate[0].state.count == 7)

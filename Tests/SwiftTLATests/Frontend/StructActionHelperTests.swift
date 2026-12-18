@@ -46,7 +46,7 @@ struct StructActionHelperTests {
         let source = """
         @TLAModel struct InvalidActionHelper {
             var input = 0
-            @Action("Run") mutating func run() {
+            @TLAName("Run") @Action mutating func run() {
                 \(call)
             }
             \(helpers)

@@ -25,7 +25,7 @@ struct PrimitiveTypeOwnershipTests {
                 var flag: Swift.Bool = false
                 var text: Swift.String = "begin"
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     nominalNumber = Int.max
                     nominalFlag = Bool.after
                     nominalText = String.after
@@ -81,7 +81,7 @@ struct PrimitiveTypeOwnershipTests {
                 var text: Bool = "begin"
                 var number: String = 7
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     flag = !flag
                     text = "end"
                     number += 1
@@ -148,13 +148,13 @@ struct PrimitiveTypeOwnershipTests {
                 typealias Swift = PrimitiveLookalikes
                 var payload: \(type) = \(target.initial)
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     payload = \(target.successor)
                 }
             }
             """
         let plainSource = source.replacingOccurrences(of: "@TLAModel\n", with: "")
-            .replacingOccurrences(of: #"@Action("advance") "#, with: "")
+            .replacingOccurrences(of: "@Action ", with: "")
         let plainClient = """
             @main struct Probe {
                 static func main() {

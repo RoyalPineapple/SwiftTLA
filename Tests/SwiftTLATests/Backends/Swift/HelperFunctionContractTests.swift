@@ -75,7 +75,7 @@ struct HelperFunctionContractTests {
         struct Shelf {
             var level: Int = 0
             \(helper)
-            @Action("fill") mutating func fill() { level = Self.twice(level) }
+            @Action mutating func fill() { level = Self.twice(level) }
         }
         """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))

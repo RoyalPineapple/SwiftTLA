@@ -14,7 +14,7 @@ struct CrossFileMachineConformanceTests {
         struct CrossFileChoice {
             var value = 0
 
-            @Action("choose") mutating func choose(@In(Set([1, 2])) branch: Int) throws {
+            @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
                 let selected = try oneOf(1...3)
                 value = selected
             }
@@ -27,7 +27,7 @@ struct CrossFileMachineConformanceTests {
             @TLADomain(IntRange(1, through: 3)) let limit: Int
             var value = 0
 
-            @Action("choose") mutating func choose(@In(Set([1, 2])) branch: Int) throws {
+            @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
                 let selected = try oneOf(1...3)
                 value = selected
             }

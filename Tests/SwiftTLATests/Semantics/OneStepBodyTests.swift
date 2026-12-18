@@ -186,20 +186,11 @@ private struct MachineFunctions {
                 let expected = typed ? 0 : 1
                 if nested != expected { problems.append("\(step) declares \(nested) evaluations, expected \(expected)") }
             }
-            let prepare = "_prepareTurn\(ordinal)"
-            let entry: String
-            if functions[prepare] != nil {
-                let callers = functions.compactMap { Self.calls($0.value, step) ? $0.key : nil }
-                if callers != [prepare] { problems.append("\(step) callers: \(callers.sorted())") }
-                entry = prepare
-            } else {
-                entry = step
+            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, step) {
+                problems.append("_visitSuccessors\(ordinal) does not call \(step)")
             }
-            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, entry) {
-                problems.append("_visitSuccessors\(ordinal) does not call \(entry)")
-            }
-            if let commit = functions["_commitSelected"], !Self.calls(commit, entry) {
-                problems.append("_commitSelected does not call \(entry)")
+            if let commit = functions["_commitSelected"], !Self.calls(commit, step) {
+                problems.append("_commitSelected does not call \(step)")
             }
         }
         // No commit outside the step bodies, and no update text written out in any other function.
@@ -214,14 +205,12 @@ private struct MachineFunctions {
 /// A step with one outcome at most has one body in the generated machine, which the checker, `send` and the run
 /// call; no other function holds its update text.
 struct OneStepBodyTests {
-    @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true], [false, true])
-    func sharedBodiesAsActionsGrow(adds: Bool, preparesTurns: Bool) throws {
+    @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
+    func sharedBodiesAsActionsGrow(adds: Bool) throws {
         var depths: [Int] = []
         for count in [1, 4, 16] {
             let names = (0..<count).map { "advance\($0)" }
             let operation = adds ? "+" : "-"
-            // A String field is outside the typed Unit process slice. Both variants run the same scalar steps.
-            let extraField = preparesTurns ? "" : "var marker: String = \"\""
             // Keep the single-write control separate from the benchmark with a preceding Boolean write.
             let steps = names.map { "mutating func \($0)() { value = value \(operation) 1 }" }
             let turns = names.map { "await \($0)()" }.joined(separator: "\n")
@@ -229,7 +218,7 @@ struct OneStepBodyTests {
                 @TLAModel
                 struct Counter {
                     var value: Int = 0
-                    \(extraField)
+                    var marker: String = ""
 
                     @Process("counter") mutating func run() async {
                         \(turns)
@@ -250,11 +239,6 @@ struct OneStepBodyTests {
             let report = model.executionReport
             let commit = try #require(machine.functions["_commitSelected"])
             #expect(MachineFunctions.calls(send, "_commitSelected", on: nil, firstArgument: ["action"]))
-            if preparesTurns {
-                let runStep = try #require(machine.functions["_runStep"])
-                #expect(MachineFunctions.calls(runStep, "send", on: nil, firstArgument: ["action"]))
-                #expect(send.trimmedDescription.contains("_processFreshness = SwiftTLA._NativeProcessFreshness()"))
-            }
             for action in actions {
                 let ordinal = action.id.ordinal
                 let step = "_step\(ordinal)"
@@ -266,26 +250,10 @@ struct OneStepBodyTests {
                 #expect(MachineFunctions.calls(body, "_nativeWriteHistoryCheckpoint", on: "SwiftTLA", firstArgument: ["context"]))
                 #expect(body.trimmedDescription.contains("defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }"))
                 #expect(MachineFunctions.calls(body, "_nativeRecordReachedWriteFailure", on: "SwiftTLA"))
-                let prepare = "_prepareTurn\(ordinal)"
-                if preparesTurns {
-                    let preparation = try #require(machine.functions[prepare])
-                    #expect(route.run == .send)
-                    #expect(MachineFunctions.calls(preparation, step))
-                    #expect(MachineFunctions.calls(visitor, prepare))
-                    #expect(MachineFunctions.calls(visitor, "successor", on: "turn"))
-                    #expect(visitor.trimmedDescription.contains("return [failure]"))
-                    #expect(!MachineFunctions.calls(run, prepare))
-                    #expect(MachineFunctions.calls(commit, prepare))
-                    #expect(MachineFunctions.calls(commit, "successor", on: "turn"))
-                    #expect(MachineFunctions.calls(run, "_runStep", on: nil, firstArgument: [".", action.declaration.name]))
-                    #expect(![visitor, commit, run].contains { MachineFunctions.calls($0, step) })
-                } else {
-                    #expect(machine.functions[prepare] == nil)
-                    #expect(route.run == .inline(changesInPlace: false))
-                    #expect(MachineFunctions.calls(visitor, step))
-                    #expect(MachineFunctions.calls(commit, step))
-                    #expect(MachineFunctions.calls(run, step))
-                }
+                #expect(route.run == .inline(changesInPlace: false))
+                #expect(MachineFunctions.calls(visitor, step))
+                #expect(MachineFunctions.calls(commit, step))
+                #expect(MachineFunctions.calls(run, step))
             }
             var depth = 0, maximum = 0
             for token in declaration.tokens(viewMode: .sourceAccurate) {
@@ -295,8 +263,7 @@ struct OneStepBodyTests {
             }
             depths.append(maximum)
             let text = declaration.trimmedDescription
-            let route = preparesTurns ? "prepared" : "inline"
-            print("machine-growth op=\(operation) route=\(route) actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
+            print("machine-growth op=\(operation) route=inline actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
     }

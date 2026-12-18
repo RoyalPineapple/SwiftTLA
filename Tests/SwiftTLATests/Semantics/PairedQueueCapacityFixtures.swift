@@ -12,7 +12,7 @@ struct CapacityOne {
     struct Sender {
         fileprivate(set) var pushes: Int = 0
 
-        @Action("push") mutating func push() throws {
+        @Action mutating func push() throws {
             try require(pushes < 3)
             pushes += 1
             effects.message()
@@ -23,7 +23,7 @@ struct CapacityOne {
     struct Receiver {
         fileprivate(set) var deliveries: Int = 0
 
-        @Action("receive") mutating func receive() throws {
+        @Action mutating func receive() throws {
             try require(deliveries < 3)
             deliveries += 1
         }
@@ -44,7 +44,7 @@ struct CapacityTwo {
     struct Sender {
         fileprivate(set) var pushes: Int = 0
 
-        @Action("push") mutating func push() throws {
+        @Action mutating func push() throws {
             try require(pushes < 3)
             pushes += 1
             effects.message()
@@ -55,7 +55,7 @@ struct CapacityTwo {
     struct Receiver {
         fileprivate(set) var deliveries: Int = 0
 
-        @Action("receive") mutating func receive() throws {
+        @Action mutating func receive() throws {
             try require(deliveries < 3)
             deliveries += 1
         }
@@ -76,7 +76,7 @@ struct CapacityThree {
     struct Sender {
         fileprivate(set) var pushes: Int = 0
 
-        @Action("push") mutating func push() throws {
+        @Action mutating func push() throws {
             try require(pushes < 3)
             pushes += 1
             effects.message()
@@ -87,7 +87,7 @@ struct CapacityThree {
     struct Receiver {
         fileprivate(set) var deliveries: Int = 0
 
-        @Action("receive") mutating func receive() throws {
+        @Action mutating func receive() throws {
             try require(deliveries < 3)
             deliveries += 1
         }

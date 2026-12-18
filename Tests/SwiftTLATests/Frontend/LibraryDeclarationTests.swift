@@ -213,7 +213,7 @@ struct LibraryDeclarationTests {
             @TLAModel struct ReadingClient {
                 \(declaration)
                 var count: Int = 0
-                @Action("advance") mutating func advance() { count = ReadingLibrary.advance(count) }
+                @Action mutating func advance() { count = ReadingLibrary.advance(count) }
             }
             """
         do {

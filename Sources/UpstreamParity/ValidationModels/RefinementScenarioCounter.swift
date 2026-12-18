@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct RefinementUnitCounter {
     private(set) package var value = 0
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value < 2)
         value += 1
     }
@@ -25,9 +25,9 @@ package struct RefinementScenarioCounter {
         count += stride
     }
 
-    @Invariant("bounded") var bounded: Bool { count <= 3 }
+    @Invariant var bounded: Bool { count <= 3 }
 
-    @Refinement("UnitSteps") @TLAName(label: "Unit-step behavior")
+    @TLAName("UnitSteps") @Refinement @TLAName(label: "Unit-step behavior")
     var unitSteps: RefinementUnitCounter.State { .init(value: count) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {

@@ -121,17 +121,17 @@ struct ConstantProjectionRefinementTests {
 struct ConstantProjectionRefinement {
     private(set) var stage: Int = 0
 
-    @Fair @Action("advance") mutating func advance() throws {
+    @Fair @Action mutating func advance() throws {
         try require(stage == 0)
         stage = 1
     }
 
-    @Refinement("Step", behavior: .initialAndNext)
+    @TLAName("Step") @Refinement(behavior: .initialAndNext)
     var step: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws { (configuration: try .init(N: 1), state: .init(value: 0)) }
     }
 
-    @Refinement("Progress")
+    @TLAName("Progress") @Refinement
     var progress: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws { (configuration: try .init(N: 1), state: .init(value: 0)) }
     }

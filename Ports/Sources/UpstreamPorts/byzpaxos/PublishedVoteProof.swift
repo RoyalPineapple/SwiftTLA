@@ -80,14 +80,14 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(votes.keys) == voters && Set(maxBal.keys) == voters && voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { vote in ballots.contains(vote.first) && proposals.contains(vote.second) }
                 && (maxBal[voter]! == -1 || ballots.contains(maxBal[voter]!))
         }
     }
 
-    @Invariant("VInv1") var oneVotePerBallot: Bool {
+    @TLAName("VInv1") @Invariant var oneVotePerBallot: Bool {
         voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { first in
                 votes[voter]!.allSatisfy { second in first.first != second.first || first.second == second.second }
@@ -95,13 +95,13 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("VInv2") var safeVotes: Bool {
+    @TLAName("VInv2") @Invariant var safeVotes: Bool {
         voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { vote in Self.safeAt(vote.first, vote.second, quorums, proposals, votes, maxBal) }
         }
     }
 
-    @Invariant("VInv3") var consistentVotes: Bool {
+    @TLAName("VInv3") @Invariant var consistentVotes: Bool {
         voters.allSatisfy { voter in
             voters.allSatisfy { peer in
                 votes[voter]!.allSatisfy { first in
@@ -111,7 +111,7 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("VInv4") var votesWithinPromise: Bool {
+    @TLAName("VInv4") @Invariant var votesWithinPromise: Bool {
         voters.allSatisfy { voter in
             ballots.allSatisfy { round in
                 maxBal[voter]! >= round || proposals.allSatisfy { proposal in
@@ -121,7 +121,7 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Action("acceptor") mutating func acceptor(@In(\Self.voters) acceptor: Voter) throws {
+    @Action mutating func acceptor(@In(\Self.voters) acceptor: Voter) throws {
         let round = try oneOf(ballots)
         if try oneOf([true, false]) {
             try require(round > maxBal[acceptor]!)
@@ -144,7 +144,7 @@ package struct PublishedVoteProofModel {
     }
 
     // Raising a ballot or casting a vote short of a quorum can leave Consensus's view unchanged.
-    @Refinement("Refines", behavior: .initialAndNext)
+    @TLAName("Refines") @Refinement(behavior: .initialAndNext)
     var consensus: (configuration: ConsensusModel.Configuration, state: ConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(proposals)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }

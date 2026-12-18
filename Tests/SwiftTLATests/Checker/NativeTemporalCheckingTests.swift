@@ -34,9 +34,9 @@ struct NativeTemporalCheckingTests {
 struct UnreachableCounter {
     private(set) var count: Int = 0
 
-    @Fair @Action("advance") mutating func advance() {
+    @Fair @Action mutating func advance() {
         count = 1 - count
     }
 
-    @Temporal("ReachesTwo") var reachesTwo: TemporalProperty { .eventually(count == 2) }
+    @TLAName("ReachesTwo") @Temporal var reachesTwo: TemporalProperty { .eventually(count == 2) }
 }

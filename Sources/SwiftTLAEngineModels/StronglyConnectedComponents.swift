@@ -114,7 +114,7 @@ package struct StronglyConnectedComponents {
             }
     }
 
-    @Action("nextRoot") mutating func nextRoot() throws {
+    @Action mutating func nextRoot() throws {
         try require(pc == .nextRoot)
         if root < count {
             root += 1
@@ -127,12 +127,12 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("finish") mutating func finish() throws {
+    @Action mutating func finish() throws {
         try require(pc == .finish)
         pc = .done
     }
 
-    @Action("discover") mutating func discover() throws {
+    @Action mutating func discover() throws {
         try require(pc == .discover)
         discovered += 1
         index[candidate - 1] = discovered
@@ -145,7 +145,7 @@ package struct StronglyConnectedComponents {
         pc = .scan
     }
 
-    @Action("scan") mutating func scan() throws {
+    @Action mutating func scan() throws {
         try require(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if lowlink[current - 1] == index[current - 1] {
@@ -170,7 +170,7 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("pop") mutating func pop() throws {
+    @Action mutating func pop() throws {
         try require(pc == .pop)
         candidate = stack[top - 1]
         if candidate == current {
@@ -185,7 +185,7 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("leave") mutating func leave() throws {
+    @Action mutating func leave() throws {
         try require(pc == .leave)
         if parent[current - 1] == 0 {
             current = 0
@@ -202,11 +202,11 @@ package struct StronglyConnectedComponents {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() throws {
+    @Action mutating func Terminating() throws {
         try require(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         index.count == count && lowlink.count == count
             && component.count == count && parent.count == count
             && cursor.count == count && stack.count == count
@@ -223,7 +223,7 @@ package struct StronglyConnectedComponents {
     }
 
     // Each discovered state has its own index, and the indices are one through `discovered`.
-    @Invariant("indicesNumberTheDiscoveredStates") var indicesNumberTheDiscoveredStates: Bool {
+    @Invariant var indicesNumberTheDiscoveredStates: Bool {
         (1..<count + 1).filter { number in index[number - 1] > 0 }.count
             == discovered
             && (0..<count).allSatisfy { number in
@@ -236,12 +236,12 @@ package struct StronglyConnectedComponents {
     }
 
     // Every state before the root is discovered: a search starts at the first state not discovered.
-    @Invariant("statesBeforeTheRootAreDiscovered") var statesBeforeTheRootAreDiscovered: Bool {
+    @Invariant var statesBeforeTheRootAreDiscovered: Bool {
         (1..<(1 < root ? root : 1)).allSatisfy { number in index[number - 1] > 0 }
     }
 
     // The stack holds exactly the open states, each once, in the order of their indices.
-    @Invariant("stackHoldsExactlyTheOpenStates") var stackHoldsExactlyTheOpenStates: Bool {
+    @Invariant var stackHoldsExactlyTheOpenStates: Bool {
         (0..<top).allSatisfy { position in
             stack[position] >= 1 && stack[position] <= count
                 && index[stack[position] - 1] > 0 && component[stack[position] - 1] == 0
@@ -257,7 +257,7 @@ package struct StronglyConnectedComponents {
     // A lowlink is at most the state's own index and is the index of a state of the same component:
     // a state of a finished component names one of that component, and an open state or one being
     // popped names an open state or one being popped.
-    @Invariant("lowlinkNamesAStateOfTheSameComponent") var lowlinkNamesAStateOfTheSameComponent: Bool {
+    @Invariant var lowlinkNamesAStateOfTheSameComponent: Bool {
         (0..<count).allSatisfy { number in
             (index[number] == 0 && lowlink[number] == 0)
                 || (lowlink[number] >= 1 && lowlink[number] <= index[number]
@@ -274,7 +274,7 @@ package struct StronglyConnectedComponents {
 
     // The search path: `current` is discovered, and each state's parent was discovered before it and has
     // read the edge it was discovered by. Between two searches no state is open.
-    @Invariant("searchPathFollowsReadEdges") var searchPathFollowsReadEdges: Bool {
+    @Invariant var searchPathFollowsReadEdges: Bool {
         ((current == 0 && top == 0) || (current > 0 && index[current - 1] > 0))
         && (0..<count).allSatisfy { number in
             parent[number] == 0
@@ -289,7 +289,7 @@ package struct StronglyConnectedComponents {
     // Every edge read leads to a discovered state, except the one just read to a state about to be
     // discovered, and to an open one only if the reading state's
     // lowlink is at most the target's index.
-    @Invariant("readEdgesBoundTheLowlink") var readEdgesBoundTheLowlink: Bool {
+    @Invariant var readEdgesBoundTheLowlink: Bool {
         (0..<count).allSatisfy { number in
             index[number] == 0
                 || (offsets[number]..<cursor[number]).allSatisfy { edge in
@@ -305,7 +305,7 @@ package struct StronglyConnectedComponents {
 
     // Components are numbered from one in the order they finish, and each has a state. States being
     // popped carry the number of the component they finish, one more than `components`.
-    @Invariant("componentNumbersAreDense") var componentNumbersAreDense: Bool {
+    @Invariant var componentNumbersAreDense: Bool {
         (0..<count).allSatisfy { number in
             component[number] >= 0 && component[number] <= components + 1
                 && (component[number] == 0 || index[number] > 0)
@@ -318,7 +318,7 @@ package struct StronglyConnectedComponents {
     // Reverse topological order, and with it maximality: every edge that leaves a finished component
     // leads to a component finished before it. So no state outside a finished component can be
     // reached from it and also reach it.
-    @Invariant("edgesLeaveAFinishedComponentOnlyForEarlierOnes") var finishedEdgesLeadToEarlierComponents: Bool {
+    @TLAName("edgesLeaveAFinishedComponentOnlyForEarlierOnes") @Invariant var finishedEdgesLeadToEarlierComponents: Bool {
         (0..<count).allSatisfy { number in
             component[number] == 0 || component[number] > components
                 || (offsets[number]..<offsets[(number + 1)]).allSatisfy { edge in
@@ -331,7 +331,7 @@ package struct StronglyConnectedComponents {
     // A finished component is strongly connected: every nonempty part of it that is not all of it has
     // an edge to the rest of it. Otherwise the part would be closed and its states could not reach
     // the others.
-    @Invariant("finishedComponentsAreStronglyConnected") var finishedComponentsAreStronglyConnected: Bool {
+    @Invariant var finishedComponentsAreStronglyConnected: Bool {
         (0..<components).allSatisfy { number in
             Set<Int>.all(subsetsOf: (1..<count + 1).filter { member in
                 component[member - 1] == (number + 1)
@@ -350,14 +350,14 @@ package struct StronglyConnectedComponents {
     }
 
     // When the run ends every state is in a component and the stack is empty.
-    @Invariant("finishedRunPutsEveryStateInAComponent") var finishedRunPutsEveryStateInAComponent: Bool {
+    @Invariant var finishedRunPutsEveryStateInAComponent: Bool {
         pc != .done || (
             top == 0 && current == 0
                 && (0..<count).allSatisfy { number in component[number] > 0 }
         )
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension StronglyConnectedComponents.Configuration {

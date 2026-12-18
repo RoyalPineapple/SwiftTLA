@@ -31,12 +31,12 @@ package struct TuringVotingModel {
         maxBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
     }
 
-    @Action("IncreaseMaxBal") mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) throws {
+    @TLAName("IncreaseMaxBal") @Action mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) throws {
         try require(b > maxBal[a]!)
         maxBal[a] = b
     }
 
-    @Action("VoteFor") mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) throws {
+    @TLAName("VoteFor") @Action mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) throws {
         try require(maxBal[a]! <= b)
         try require(!votes[a]!.contains { vote in vote.first == b })
         try require(acceptors.allSatisfy { other in
@@ -75,7 +75,7 @@ package struct TuringVotingModel {
         }.count <= 1 }
     }
 
-    @Invariant("Inv") var invariant: Bool { typeOK && votesSafe && oneValuePerBallot }
+    @TLAName("Inv") @Invariant var invariant: Bool { typeOK && votesSafe && oneValuePerBallot }
 
     var chosen: Set<Choice> {
         values.filter { v in ballots.contains { b in quorums.contains { quorum in quorum.allSatisfy { a in
@@ -83,17 +83,17 @@ package struct TuringVotingModel {
         } } } }
     }
 
-    @Refinement("prop_156180051387248000")
+    @TLAName("prop_156180051387248000") @Refinement
     var consensus: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 
-    @Refinement("ConsensusSpecBar", behavior: .initialAndNext)
+    @TLAName("ConsensusSpecBar") @Refinement(behavior: .initialAndNext)
     var consensusSteps: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 
-    @Symmetry("ballotSymmetry") var ballotSymmetry: (Set<Member>, Set<Choice>) { (acceptors, values) }
+    @Symmetry var ballotSymmetry: (Set<Member>, Set<Choice>) { (acceptors, values) }
 }
 
 package enum TuringVotingChecks {

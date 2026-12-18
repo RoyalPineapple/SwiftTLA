@@ -6,5 +6,5 @@ struct InvalidParameterDisplayLabel {
     @TLAName(label: "") let count: Int
     private(set) var value = 0
 
-    @Action("step") mutating func step() { value = count }
+    @Action mutating func step() { value = count }
 }

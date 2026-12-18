@@ -34,7 +34,7 @@ package struct AlternatingBitModel {
         receivedValue = anyOf(dataValues)
     }
 
-    @Action("SndNewValue") mutating func send(@In(\Self.dataValues) value: Datum) throws {
+    @TLAName("SndNewValue") @Action mutating func send(@In(\Self.dataValues) value: Datum) throws {
         try require(acknowledgedBit == senderBit)
         let nextBit = 1 - senderBit
         messageQueue.append(Pair(first: nextBit, second: value))
@@ -42,12 +42,12 @@ package struct AlternatingBitModel {
         senderBit = nextBit
     }
 
-    @Fair @Action("ReSndMsg") mutating func resend() throws {
+    @Fair @TLAName("ReSndMsg") @Action mutating func resend() throws {
         try require(acknowledgedBit != senderBit)
         messageQueue.append(Pair(first: senderBit, second: sent))
     }
 
-    @Fair(.strong) @Action("RcvMsg") mutating func receive() throws {
+    @Fair(.strong) @TLAName("RcvMsg") @Action mutating func receive() throws {
         try require(!messageQueue.isEmpty)
         let message = messageQueue[0]
         receiverBit = message.first
@@ -55,22 +55,22 @@ package struct AlternatingBitModel {
         messageQueue = Array(messageQueue.dropFirst())
     }
 
-    @Fair @Action("SndAck") mutating func sendAck() {
+    @Fair @TLAName("SndAck") @Action mutating func sendAck() {
         acknowledgementQueue.append(receiverBit)
     }
 
-    @Fair(.strong) @Action("RcvAck") mutating func receiveAck() throws {
+    @Fair(.strong) @TLAName("RcvAck") @Action mutating func receiveAck() throws {
         try require(!acknowledgementQueue.isEmpty)
         acknowledgedBit = acknowledgementQueue[0]
         acknowledgementQueue = Array(acknowledgementQueue.dropFirst())
     }
 
-    @Action("LoseMsg") mutating func loseMsg() throws {
+    @TLAName("LoseMsg") @Action mutating func loseMsg() throws {
         let index = try oneOf(0..<messageQueue.count)
         messageQueue.remove(at: index)
     }
 
-    @Action("LoseAck") mutating func loseAck() throws {
+    @TLAName("LoseAck") @Action mutating func loseAck() throws {
         let index = try oneOf(0..<acknowledgementQueue.count)
         acknowledgementQueue.remove(at: index)
     }
@@ -83,19 +83,19 @@ package struct AlternatingBitModel {
         Set(dataValues.flatMap { value in [Pair(first: 0, second: value), Pair(first: 1, second: value)] })
     }
 
-    @Invariant("ABTypeInv") var typeInvariant: Bool {
+    @TLAName("ABTypeInv") @Invariant var typeInvariant: Bool {
         Array.all(of: messages).contains(messageQueue) && Array.all(of: [0, 1]).contains(acknowledgementQueue)
             && (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }
 
-    @Refinement("ABCSpec") var abstract: (configuration: ABCorrectnessModel.Configuration, state: ABCorrectnessModel.State) {
+    @TLAName("ABCSpec") @Refinement var abstract: (configuration: ABCorrectnessModel.Configuration, state: ABCorrectnessModel.State) {
         (configuration: .init(dataValues: SwiftTLA.formalProjection(dataValues)),
          state: .init(senderBit: senderBit, acknowledgedBit: acknowledgedBit, receiverBit: receiverBit,
                       sent: SwiftTLA.formalProjection(sent), receivedValue: SwiftTLA.formalProjection(receivedValue)))
     }
 
-    @Temporal("SentLeadsToRcvd") func sentLeadsToReceived(@In(\Self.dataValues) value: Datum) -> TemporalProperty {
+    @TLAName("SentLeadsToRcvd") @Temporal func sentLeadsToReceived(@In(\Self.dataValues) value: Datum) -> TemporalProperty {
         .leadsTo(sent == value && senderBit != acknowledgedBit, receivedValue == value)
     }
 }

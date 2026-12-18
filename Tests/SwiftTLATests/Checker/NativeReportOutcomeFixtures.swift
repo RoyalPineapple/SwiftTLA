@@ -10,14 +10,14 @@ struct NativeReportOutcomeModel {
 
     @Assumption var validRun: Bool { allowsRun }
 
-    @Action("advance") mutating func advance() throws {
+    @Action mutating func advance() throws {
         try require(value == 0)
         value = 1
     }
 
-    @Invariant("WithinLimit") var withinLimit: Bool { value <= safeThrough }
-    @Invariant("Nonnegative") var nonnegative: Bool { value >= 0 }
-    @Invariant("StillAtStart") var isAtStart: Bool { value == 0 }
+    @TLAName("WithinLimit") @Invariant var withinLimit: Bool { value <= safeThrough }
+    @TLAName("Nonnegative") @Invariant var nonnegative: Bool { value >= 0 }
+    @TLAName("StillAtStart") @Invariant var isAtStart: Bool { value == 0 }
 }
 
 struct NativeReportOutcomeScenario: ModelValidationScenario {

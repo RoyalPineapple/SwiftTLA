@@ -50,7 +50,7 @@ package struct DijkstraScholtenModel {
         }
     }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.processes) process: Node) throws {
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.processes) process: Node) throws {
         try require(active[process]!)
         let peer = try oneOf(processes)
         let edge = [process, peer]
@@ -59,7 +59,7 @@ package struct DijkstraScholtenModel {
         messages[edge] = messages[edge]! + 1
     }
 
-    @Action("SendAck") mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
+    @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
         let peer = try oneOf(processes)
         let edge = [peer, process]
         try require(edges.contains(edge))
@@ -75,7 +75,7 @@ package struct DijkstraScholtenModel {
         acknowledgments[edge] = acknowledgments[edge]! + 1
     }
 
-    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
+    @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
         let peer = try oneOf(processes)
         let edge = [peer, process]
         try require(edges.contains(edge))
@@ -89,7 +89,7 @@ package struct DijkstraScholtenModel {
         active[process] = true
     }
 
-    @Action("RcvAck") mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) throws {
+    @TLAName("RcvAck") @Action mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) throws {
         let peer = try oneOf(processes)
         let edge = [process, peer]
         try require(edges.contains(edge))
@@ -98,7 +98,7 @@ package struct DijkstraScholtenModel {
         awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
     }
 
-    @Action("Idle") mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
+    @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
         try require(active[process]!)
         active[process] = false
     }
@@ -114,7 +114,7 @@ package struct DijkstraScholtenModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == processes && Set(parentEdge.keys) == others && Set(messages.keys) == edges
             && Set(acknowledgments.keys) == edges && Set(awaitingAcknowledgment.keys) == edges && Set(awaitingReply.keys) == edges
             && edges.allSatisfy { edge in
@@ -125,7 +125,7 @@ package struct DijkstraScholtenModel {
             }
     }
 
-    @Invariant("CountersConsistent") var countersConsistent: Bool {
+    @TLAName("CountersConsistent") @Invariant var countersConsistent: Bool {
         edges.allSatisfy { edge in awaitingAcknowledgment[edge]! == awaitingReply[edge]! + acknowledgments[edge]! + messages[edge]! }
     }
 
@@ -137,7 +137,7 @@ package struct DijkstraScholtenModel {
         processes.allSatisfy { node in !active[node]! } && edges.allSatisfy { edge in messages[edge]! == 0 }
     }
 
-    @Invariant("TreeWithRoot") var treeWithRoot: Bool {
+    @TLAName("TreeWithRoot") @Invariant var treeWithRoot: Bool {
         attached.allSatisfy { node in
             !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
                 && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
@@ -147,12 +147,12 @@ package struct DijkstraScholtenModel {
             subset.isEmpty || subset.contains { node in !subset.contains(parentEdge[node]![0]) }
         }
     }
-    @Invariant("DT1Inv") var dt1: Bool {
+    @TLAName("DT1Inv") @Invariant var dt1: Bool {
         !rootIdle || others.allSatisfy { node in
             Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
         }
     }
-    @Temporal("DT2") var dt2: TemporalProperty { .leadsTo(terminated, rootIdle) }
+    @TLAName("DT2") @Temporal var dt2: TemporalProperty { .leadsTo(terminated, rootIdle) }
 }
 
 package enum DijkstraScholtenChecks {
