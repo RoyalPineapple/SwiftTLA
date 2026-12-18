@@ -576,7 +576,7 @@ package struct StructModelSyntax {
         let conformance = hasFairness ? ", SwiftTLA.FairnessAction" : ""
         let selectors = hasFairness ? fairnessTargets(access: access) : ""
         if !allActions.isEmpty && allActions.allSatisfy(\.parameters.isEmpty) {
-            source += "\(access)enum \(Self.actionTypeName): SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable\(conformance) {\n"
+            source += "\(access)enum \(Self.actionTypeName): String, CaseIterable, Sendable\(conformance) {\n"
                 + allActions.map { "    case \($0.swiftName) = \(String(reflecting: $0.formalName))" }.joined(separator: "\n")
                 + "\n\(selectors)}\n"
         } else if hasMachine {
