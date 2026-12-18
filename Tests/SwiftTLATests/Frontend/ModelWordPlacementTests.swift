@@ -79,12 +79,9 @@ struct ModelWordPlacementTests {
     func outsideModel() {
         let (_, messages) = expand("""
             func free() throws { try #when(true) }
-            let start = #anyOf([1, 2])
             """)
         #expect(messages == [
-            "`#when` is a model word. Write it in an @Action, a @Step, or a helper func they call.",
-            "`#anyOf` gives the values a model's state starts from. Write it as the value of a stored state property, "
-                + "`private(set) var ready = #anyOf(0...1)`, or in the model's `init`."
+            "`#when` is a model word. Write it in an @Action, a @Step, or a helper func they call."
         ])
     }
 

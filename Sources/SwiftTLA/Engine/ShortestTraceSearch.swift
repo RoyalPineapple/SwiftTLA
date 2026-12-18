@@ -184,7 +184,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func admit() throws {
-        try require(pc == .admit)
+        try SwiftTLA._when(pc == .admit)
         if admitted < initial.count {
             admitted += 1
             candidate = initial[admitted - 1]
@@ -198,7 +198,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func take() throws {
-        try require(pc == .take)
+        try SwiftTLA._when(pc == .take)
         if head < queue.count && !found {
             head += 1
             current = queue[head - 1]
@@ -210,7 +210,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func endSearch() throws {
-        try require(pc == .endSearch)
+        try SwiftTLA._when(pc == .endSearch)
         if found {
             pc = .startTrace
         } else {
@@ -219,12 +219,12 @@ package struct ShortestTraceSearch {
     }
 
     mutating func finish() throws {
-        try require(pc == .finish)
+        try SwiftTLA._when(pc == .finish)
         pc = .done
     }
 
     mutating func admitState() throws {
-        try require(pc == .admitState)
+        try SwiftTLA._when(pc == .admitState)
         level[candidate - 1] = 1
         queue.append(candidate)
         found = found || candidate == goal
@@ -232,7 +232,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func scan() throws {
-        try require(pc == .scan)
+        try SwiftTLA._when(pc == .scan)
         if found || edge == offsets[current] {
             pc = .take
         } else {
@@ -247,7 +247,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func discover() throws {
-        try require(pc == .discover)
+        try SwiftTLA._when(pc == .discover)
         level[candidate - 1] = level[current - 1] + 1
         parent[candidate - 1] = current
         parentEdge[candidate - 1] = edge + 1
@@ -258,7 +258,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func startTrace() throws {
-        try require(pc == .startTrace)
+        try SwiftTLA._when(pc == .startTrace)
         trace = Array(repeating: 0, count: level[goal - 1])
         traceEdges = Array(repeating: 0, count: level[goal - 1])
         walker = goal
@@ -266,7 +266,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func walk() throws {
-        try require(pc == .walk)
+        try SwiftTLA._when(pc == .walk)
         if walker == 0 {
             pc = .finish
         } else {
@@ -275,7 +275,7 @@ package struct ShortestTraceSearch {
     }
 
     mutating func extendTrace() throws {
-        try require(pc == .extendTrace)
+        try SwiftTLA._when(pc == .extendTrace)
         trace[level[walker - 1] - 1] = walker
         traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
         walker = parent[walker - 1]
@@ -284,7 +284,7 @@ package struct ShortestTraceSearch {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try require(pc == .done)
+        try SwiftTLA._when(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

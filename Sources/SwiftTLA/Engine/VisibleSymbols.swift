@@ -185,7 +185,7 @@ package struct VisibleSymbols {
     }
 
     mutating func nextModule() throws {
-        try require(pc == .nextModule)
+        try SwiftTLA._when(pc == .nextModule)
         if module < moduleCount {
             module += 1
             start[module - 1] = members.count
@@ -199,13 +199,13 @@ package struct VisibleSymbols {
     }
 
     mutating func finish() throws {
-        try require(pc == .finish)
+        try SwiftTLA._when(pc == .finish)
         start[moduleCount] = members.count
         pc = .done
     }
 
     mutating func nextLocal() throws {
-        try require(pc == .nextLocal)
+        try SwiftTLA._when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
             // A step assigns each variable once, as a PlusCal label does.
@@ -221,7 +221,7 @@ package struct VisibleSymbols {
     }
 
     mutating func nextEdge() throws {
-        try require(pc == .nextEdge)
+        try SwiftTLA._when(pc == .nextEdge)
         if edge < edgeOffsets[module] {
             edge += 1
             member = start[edgeTargets[edge - 1] - 1]
@@ -232,7 +232,7 @@ package struct VisibleSymbols {
     }
 
     mutating func nextMember() throws {
-        try require(pc == .nextMember)
+        try SwiftTLA._when(pc == .nextMember)
         if member < start[edgeTargets[edge - 1]] {
             member += 1
             value = members[member - 1]
@@ -245,7 +245,7 @@ package struct VisibleSymbols {
     }
 
     mutating func qualify() throws {
-        try require(pc == .qualify)
+        try SwiftTLA._when(pc == .qualify)
         if position < low {
             pc = .insert
         } else {
@@ -255,7 +255,7 @@ package struct VisibleSymbols {
     }
 
     mutating func intern() throws {
-        try require(pc == .intern)
+        try SwiftTLA._when(pc == .intern)
         if probe == pairAtoms.count {
             pairAtoms.append(chainAtoms[position - 1])
             pairSymbols.append(value)
@@ -274,7 +274,7 @@ package struct VisibleSymbols {
     }
 
     mutating func insert() throws {
-        try require(pc == .insert)
+        try SwiftTLA._when(pc == .insert)
         if (start[module - 1]..<members.count).contains(where: { position in
             members[position] == value
         }) {
@@ -291,7 +291,7 @@ package struct VisibleSymbols {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try require(pc == .done)
+        try SwiftTLA._when(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

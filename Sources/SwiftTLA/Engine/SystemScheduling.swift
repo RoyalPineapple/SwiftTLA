@@ -365,41 +365,41 @@ struct SystemScheduling {
     /// An outside input of `box`. Its step requests a message on wire `first`, then on wire `second` (zero: none).
     mutating func input(@In(\Self.boxNumbers) box: Int, @In(\Self.wireOrNothing) first: Int,
                                 @In(\Self.wireOrNothing) second: Int) throws {
-        try require(first == 0 || senders[first - 1] == box)
-        try require(second == 0 || senders[second - 1] == box)
+        try SwiftTLA._when(first == 0 || senders[first - 1] == box)
+        try SwiftTLA._when(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try require(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
+        try SwiftTLA._when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
         length = Self.plus(length, added)
         sent = Self.counted(sent, added, capacities: capacities)
     }
 
     mutating func accept(@In(\Self.wireNumbers) wire: Int) throws {
-        try require(!accepting.contains(wire))
+        try SwiftTLA._when(!accepting.contains(wire))
         accepting.insert(wire)
     }
 
     mutating func refuse(@In(\Self.wireNumbers) wire: Int) throws {
-        try require(accepting.contains(wire))
+        try SwiftTLA._when(accepting.contains(wire))
         accepting.remove(wire)
     }
 
     /// Inside step `step` sends on wire `sending` (zero: on none). For a delivery, that is the receiver's step when it
     /// takes the front message, and it sends only on a wire of the receiver. A process step may send on any wire.
     mutating func answer(@In(\Self.insideSteps) step: Int, @In(\Self.wireOrNothing) sending: Int) throws {
-        try require(replies[step - 1] != sending)
-        try require(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1])
+        try SwiftTLA._when(replies[step - 1] != sending)
+        try SwiftTLA._when(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1])
         replies[step - 1] = sending
     }
 
     mutating func enable(@In(\Self.insideSteps) step: Int) throws {
-        try require(step > senders.count)
-        try require(!ready.contains(step))
+        try SwiftTLA._when(step > senders.count)
+        try SwiftTLA._when(!ready.contains(step))
         ready.insert(step)
     }
 
     mutating func disable(@In(\Self.insideSteps) step: Int) throws {
-        try require(step > senders.count)
-        try require(ready.contains(step))
+        try SwiftTLA._when(step > senders.count)
+        try SwiftTLA._when(ready.contains(step))
         ready.remove(step)
     }
 
@@ -409,7 +409,7 @@ struct SystemScheduling {
     mutating func pick() throws {
         let enabled = enabledNow
         let chosen = nextStep
-        try require(chosen != 0)
+        try SwiftTLA._when(chosen != 0)
         let wires = senders.count
         let decision = chosen > wires ? Delivery.wait
             : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen),

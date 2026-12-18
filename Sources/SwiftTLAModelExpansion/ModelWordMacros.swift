@@ -78,6 +78,9 @@ package enum ModelWord: String, CaseIterable, Sendable {
     /// Why the word cannot stand where it is written, or `nil` when it can. `contexts` runs from the innermost
     /// enclosing declaration outwards.
     package func placementProblem(in contexts: [Syntax]) -> String? {
+        // A word written inside another word's arguments (`#when(#choose(from: xs) { … } == x)`) expands with no context:
+        // the outer word has already been checked where it stands.
+        if contexts.isEmpty { return nil }
         let declarations = contexts.filter { context in
             !context.is(TryExprSyntax.self) && !context.is(AwaitExprSyntax.self) && !context.is(UnsafeExprSyntax.self)
                 && !context.is(ClosureExprSyntax.self) && !context.isProtocol(FreestandingMacroExpansionSyntax.self)

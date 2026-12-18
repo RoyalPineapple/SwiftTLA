@@ -149,7 +149,7 @@ package struct InitializationCertificate {
     }
 
     mutating func admit() throws {
-        try require(pc == .admit)
+        try SwiftTLA._when(pc == .admit)
         if admitted == entries.count {
             pc = .cover
         } else if complete[admitted] {
@@ -170,7 +170,7 @@ package struct InitializationCertificate {
     }
 
     mutating func cover() throws {
-        try require(pc == .cover)
+        try SwiftTLA._when(pc == .cover)
         if entries.count == declared && (0..<declared).allSatisfy({ number in position[number] > 0 }) {
             cursor = 1
             pc = .certify
@@ -181,7 +181,7 @@ package struct InitializationCertificate {
     }
 
     mutating func certify() throws {
-        try require(pc == .certify)
+        try SwiftTLA._when(pc == .certify)
         if cursor > entries.count {
             pc = .finish
         } else {
@@ -191,7 +191,7 @@ package struct InitializationCertificate {
     }
 
     mutating func compare() throws {
-        try require(pc == .compare)
+        try SwiftTLA._when(pc == .compare)
         if candidate == entries[cursor - 1] {
             cursor += 1
             pc = .certify
@@ -210,13 +210,13 @@ package struct InitializationCertificate {
     }
 
     mutating func finish() throws {
-        try require(pc == .finish)
+        try SwiftTLA._when(pc == .finish)
         pc = .done
     }
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try require(pc == .done)
+        try SwiftTLA._when(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

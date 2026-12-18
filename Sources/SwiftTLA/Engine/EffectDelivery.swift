@@ -160,8 +160,8 @@ struct EffectDelivery {
     var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
 
     mutating func begin() throws {
-        try require(phase == .idle || (outerIssued.count < maximumNesting
-            && (phase == .stepping || (phase == .delivering && delivered > 0))))
+        try SwiftTLA._when(phase == .idle || (outerIssued.count < maximumNesting
+                    && (phase == .stepping || (phase == .delivering && delivered > 0))))
         if phase != .idle {
             outerIssued.append(issued)
             outerDelivered.append(delivered)
@@ -172,12 +172,12 @@ struct EffectDelivery {
     }
 
     mutating func issue() throws {
-        try require(phase == .stepping && issued < maximumRequests)
+        try SwiftTLA._when(phase == .stepping && issued < maximumRequests)
         issued += 1
     }
 
     mutating func rejectStep() throws {
-        try require(phase == .stepping)
+        try SwiftTLA._when(phase == .stepping)
         outcome = .rejected
         lastIssued = issued
         lastDelivered = delivered
@@ -199,17 +199,17 @@ struct EffectDelivery {
     }
 
     mutating func commit() throws {
-        try require(phase == .stepping)
+        try SwiftTLA._when(phase == .stepping)
         phase = .delivering
     }
 
     mutating func deliver() throws {
-        try require(phase == .delivering && delivered < issued)
+        try SwiftTLA._when(phase == .delivering && delivered < issued)
         delivered += 1
     }
 
     mutating func finish() throws {
-        try require(phase == .delivering && delivered == issued)
+        try SwiftTLA._when(phase == .delivering && delivered == issued)
         outcome = .delivered
         lastIssued = issued
         lastDelivered = delivered
@@ -238,7 +238,7 @@ struct EffectDelivery {
     }
 
     mutating func release() throws {
-        try require(phase == .idle)
+        try SwiftTLA._when(phase == .idle)
         phase = .released
     }
 

@@ -137,7 +137,7 @@ package struct DependencyOrder {
     }
 
     mutating func scan() throws {
-        try require(pc == .scan)
+        try SwiftTLA._when(pc == .scan)
         if order.count < count {
             candidate = lowest
             pc = .check
@@ -147,12 +147,12 @@ package struct DependencyOrder {
     }
 
     mutating func finish() throws {
-        try require(pc == .finish)
+        try SwiftTLA._when(pc == .finish)
         pc = .done
     }
 
     mutating func check() throws {
-        try require(pc == .check)
+        try SwiftTLA._when(pc == .check)
         if candidate > count {
             pc = .startCycle
         } else if rank[candidate - 1] == 0
@@ -166,14 +166,14 @@ package struct DependencyOrder {
     }
 
     mutating func place() throws {
-        try require(pc == .place)
+        try SwiftTLA._when(pc == .place)
         rank[candidate - 1] = order.count + 1
         order.append(candidate)
         pc = .advance
     }
 
     mutating func advance() throws {
-        try require(pc == .advance)
+        try SwiftTLA._when(pc == .advance)
         if lowest <= count && rank[lowest - 1] > 0 {
             lowest += 1
             pc = .advance
@@ -183,13 +183,13 @@ package struct DependencyOrder {
     }
 
     mutating func startCycle() throws {
-        try require(pc == .startCycle)
+        try SwiftTLA._when(pc == .startCycle)
         candidate = lowest
         pc = .enterPath
     }
 
     mutating func enterPath() throws {
-        try require(pc == .enterPath)
+        try SwiftTLA._when(pc == .enterPath)
         if onPath[candidate - 1] > 0 {
             cursor = onPath[candidate - 1]
             pc = .copy
@@ -202,7 +202,7 @@ package struct DependencyOrder {
     }
 
     mutating func follow() throws {
-        try require(pc == .follow)
+        try SwiftTLA._when(pc == .follow)
         if rank[targets[edge] - 1] > 0 {
             edge += 1
             pc = .follow
@@ -213,7 +213,7 @@ package struct DependencyOrder {
     }
 
     mutating func copy() throws {
-        try require(pc == .copy)
+        try SwiftTLA._when(pc == .copy)
         if cursor <= path.count {
             cycle.append(path[cursor - 1])
             cursor += 1
@@ -226,7 +226,7 @@ package struct DependencyOrder {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try require(pc == .done)
+        try SwiftTLA._when(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

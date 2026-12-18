@@ -162,7 +162,7 @@ package struct StronglyConnectedComponents {
     }
 
     mutating func nextRoot() throws {
-        try require(pc == .nextRoot)
+        try SwiftTLA._when(pc == .nextRoot)
         if root < count {
             root += 1
             if index[root - 1] == 0 {
@@ -175,12 +175,12 @@ package struct StronglyConnectedComponents {
     }
 
     mutating func finish() throws {
-        try require(pc == .finish)
+        try SwiftTLA._when(pc == .finish)
         pc = .done
     }
 
     mutating func discover() throws {
-        try require(pc == .discover)
+        try SwiftTLA._when(pc == .discover)
         discovered += 1
         index[candidate - 1] = discovered
         lowlink[candidate - 1] = discovered
@@ -193,7 +193,7 @@ package struct StronglyConnectedComponents {
     }
 
     mutating func scan() throws {
-        try require(pc == .scan)
+        try SwiftTLA._when(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if lowlink[current - 1] == index[current - 1] {
                 pc = .pop
@@ -218,7 +218,7 @@ package struct StronglyConnectedComponents {
     }
 
     mutating func pop() throws {
-        try require(pc == .pop)
+        try SwiftTLA._when(pc == .pop)
         candidate = stack[top - 1]
         if candidate == current {
             component[candidate - 1] = components + 1
@@ -233,7 +233,7 @@ package struct StronglyConnectedComponents {
     }
 
     mutating func leave() throws {
-        try require(pc == .leave)
+        try SwiftTLA._when(pc == .leave)
         if parent[current - 1] == 0 {
             current = 0
             pc = .nextRoot
@@ -250,7 +250,7 @@ package struct StronglyConnectedComponents {
 
     // swiftlint:disable:next identifier_name
     mutating func Terminating() throws {
-        try require(pc == .done)
+        try SwiftTLA._when(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

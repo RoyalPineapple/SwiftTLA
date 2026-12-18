@@ -125,111 +125,111 @@ struct ExplorationControl {
     var positiveBudget: Bool { budget > 0 }
 
     mutating func admitInitial() throws {
-        try require(phase == .admitting && discovered < budget)
+        try SwiftTLA._when(phase == .admitting && discovered < budget)
         discovered += 1
     }
 
     mutating func initialOverBudget() throws {
-        try require(phase == .admitting && discovered == budget)
+        try SwiftTLA._when(phase == .admitting && discovered == budget)
         phase = .done
         outcome = .stateLimit
     }
 
     mutating func initialViolation() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         phase = .done
         outcome = .violation
     }
 
     mutating func initialReachability() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         phase = .done
         outcome = .reachability
     }
 
     mutating func initialEvaluationFailure() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         phase = .done
         outcome = .evaluationFailure
     }
 
     mutating func finishAdmission() throws {
-        try require(phase == .admitting && discovered > 0)
+        try SwiftTLA._when(phase == .admitting && discovered > 0)
         phase = .expanding
     }
 
     mutating func noInitialStates() throws {
-        try require(phase == .admitting && discovered == 0)
+        try SwiftTLA._when(phase == .admitting && discovered == 0)
         phase = .done
         outcome = .noInitialStates
     }
 
     mutating func startLayer() throws {
-        try require(phase == .expanding && !visiting
-            && head == layerEnd && head < discovered)
+        try SwiftTLA._when(phase == .expanding && !visiting
+                    && head == layerEnd && head < discovered)
         level += 1
         layerEnd = discovered
     }
 
     mutating func takeSource() throws {
-        try require(phase == .expanding && !visiting && head < layerEnd)
+        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd)
         head += 1
         visiting = true
     }
 
     mutating func discoverSuccessor() throws {
-        try require(phase == .expanding && visiting && discovered < budget)
+        try SwiftTLA._when(phase == .expanding && visiting && discovered < budget)
         discovered += 1
     }
 
     mutating func successorOverBudget() throws {
-        try require(phase == .expanding && visiting && discovered == budget)
+        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget)
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
     mutating func successorViolation() throws {
-        try require(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting)
         phase = .done
         outcome = .violation
         visiting = false
     }
 
     mutating func successorReachability() throws {
-        try require(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting)
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
     mutating func successorEvaluationFailure() throws {
-        try require(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting)
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
     mutating func recordEvaluationFailure() throws {
-        try require(phase != .done && !failureRecorded)
+        try SwiftTLA._when(phase != .done && !failureRecorded)
         failureRecorded = true
     }
 
     mutating func finishSource() throws {
-        try require(phase == .expanding && visiting)
+        try SwiftTLA._when(phase == .expanding && visiting)
         visiting = false
     }
 
     mutating func exhaust() throws {
-        try require(phase == .expanding && !visiting && head == discovered
-            && !failureRecorded)
+        try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
+                    && !failureRecorded)
         phase = .done
         outcome = .exhausted
     }
 
     mutating func exhaustAfterFailure() throws {
-        try require(phase == .expanding && !visiting
-            && head == discovered && failureRecorded)
+        try SwiftTLA._when(phase == .expanding && !visiting
+                    && head == discovered && failureRecorded)
         phase = .done
         outcome = .evaluationFailure
     }

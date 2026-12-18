@@ -179,111 +179,111 @@ struct SimulationControl {
     var positiveMaximumDepth: Bool { maximumDepth > 0 }
 
     mutating func admitInitial() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         eligible = true
     }
 
     mutating func initialViolation() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         phase = .reporting
         result = .violation
     }
 
     mutating func initialFailure() throws {
-        try require(phase == .admitting)
+        try SwiftTLA._when(phase == .admitting)
         phase = .done
         outcome = .failed
     }
 
     mutating func finishAdmission() throws {
-        try require(phase == .admitting && eligible)
+        try SwiftTLA._when(phase == .admitting && eligible)
         phase = .ready
     }
 
     mutating func noInitialStates() throws {
-        try require(phase == .admitting && !eligible)
+        try SwiftTLA._when(phase == .admitting && !eligible)
         phase = .done
         outcome = .noInitialStates
     }
 
     mutating func startTrace() throws {
-        try require(phase == .ready)
+        try SwiftTLA._when(phase == .ready)
         phase = .walking
         result = .none
         depth = 0
     }
 
     mutating func step() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth < maximumDepth)
         depth += 1
     }
 
     mutating func successorViolation() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .violation
         tracesDone += 1
     }
 
     mutating func deadlock() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .deadlock
         tracesDone += 1
     }
 
     mutating func deadEnd() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth < maximumDepth)
         phase = .finishing
         result = .deadEnd
     }
 
     mutating func reachMaximumDepth() throws {
-        try require(phase == .walking && depth == maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth == maximumDepth)
         phase = .finishing
         result = .maximumDepth
     }
 
     mutating func walkFailure() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try SwiftTLA._when(phase == .walking && depth < maximumDepth)
         phase = .done
         outcome = .failed
     }
 
     mutating func finishInconclusive() throws {
-        try require(phase == .finishing)
+        try SwiftTLA._when(phase == .finishing)
         phase = .reporting
         tracesDone += 1
     }
 
     mutating func temporalViolation() throws {
-        try require(phase == .finishing)
+        try SwiftTLA._when(phase == .finishing)
         phase = .reporting
         result = .temporalViolation
         tracesDone += 1
     }
 
     mutating func finishFailure() throws {
-        try require(phase == .finishing)
+        try SwiftTLA._when(phase == .finishing)
         phase = .done
         outcome = .failed
     }
 
     mutating func reportFailure() throws {
-        try require(phase == .reporting)
+        try SwiftTLA._when(phase == .reporting)
         phase = .done
         outcome = .failed
     }
 
     mutating func continueRun() throws {
-        try require(phase == .reporting && tracesDone < traceCount
-            && (result == .maximumDepth || result == .deadEnd))
+        try SwiftTLA._when(phase == .reporting && tracesDone < traceCount
+                    && (result == .maximumDepth || result == .deadEnd))
         phase = .ready
     }
 
     mutating func returnResult() throws {
-        try require(phase == .reporting && (tracesDone == traceCount
-            || (result != .maximumDepth && result != .deadEnd)))
+        try SwiftTLA._when(phase == .reporting && (tracesDone == traceCount
+                    || (result != .maximumDepth && result != .deadEnd)))
         phase = .done
         outcome = .returned
     }
