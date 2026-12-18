@@ -25,13 +25,13 @@ import Testing
 /// or no child could run, there is no report and `#check` throws `CheckReportUnavailable` after recording the issue.
 /// Child processes exist only on macOS and Linux. On other platforms the test records an issue and checks nothing.
 /// The default `maximumStates` is the same as `checkStateLimit`, which the child uses when the argument is left out.
-@freestanding(expression)
+@discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(_ model: Model.Type, maximumStates: Int = 1_000_000) -> CheckReport =
     #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
 /// may use types and literals but not the test's local values.
-@freestanding(expression)
+@discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")

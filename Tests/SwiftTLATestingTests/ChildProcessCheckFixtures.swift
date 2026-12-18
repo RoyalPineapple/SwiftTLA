@@ -76,8 +76,7 @@ struct ConstrainedCyclingCounter {
 
     @Constraint var belowFive: Bool { value < 5 }
 
-    @ActionConstraint(on: \Self.value)
-    func changes(_ before: Int, _ after: Int) -> Bool { before != after }
+    @ActionConstraint func changes(next: Self) -> Bool { next.value != value }
 
     @Invariant var belowThree: Bool { value < 3 }
 }
