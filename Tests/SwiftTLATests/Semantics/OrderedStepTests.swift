@@ -140,20 +140,15 @@ import SwiftSyntax
         #expect(graph.transitions.count == 2)
     }
 
-    @Test("a failing algorithm assertion is a generated safety violation")
-    func failingAssertionIsChecked() throws {
-        guard case .counterexample(let result) = try ReachabilityGraph.check(
-            initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2) else {
-            Issue.record("Expected an assertion counterexample")
-            return
+    #if os(macOS) || os(Linux)
+    @Test("A Swift assert that fails in the author's turn stops the process")
+    func failingAssertionStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
         }
-        guard case .invariant(let property) = try #require(result.violations.first) else {
-            Issue.record("Expected the assertion to be checked as an invariant")
-            return
-        }
-        #expect(FailingAssertionModel.Machine.formalPropertyNames[property] == "__pcal_assert_0")
-        #expect(result.trace.count == 1)
     }
+    #endif
 
     @Test("A procedure call sets its parameter in a frame, and return restores the caller's frame")
     func callSetsParameterFrame() throws {

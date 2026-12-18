@@ -1,13 +1,15 @@
 import SwiftTLACompilerSupport
+import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 
-/// Reads the members, the wires and the claims of a system: a `@TLAModel` struct with one `@Wiring` property.
+/// Reads the members, the wiring and the claims of a system: a `@TLAModel` struct with one `@Wiring` property.
 ///
 /// A system has no state and no actions of its own. Its stored properties are its members: models declared anywhere,
-/// named by their types. The reader reads only the system's own syntax. What a member declares (its effects, its
-/// actions, their arguments) reaches the system through the member's generated types, and Swift checks each wire
-/// against them. Its claims read the members' state.
+/// named by their types. Its wiring has three words: `Wire`, `Passthrough` and `Ignored`. The reader reads only the
+/// system's own syntax. What a member declares (its effects, its actions, their arguments) reaches the system through
+/// the member's generated types, and Swift checks each line against them: whether a passthrough names an action or an
+/// effect, and whether the wiring names every effect of every member. Its claims read the members' state.
 package enum WiredSystemSyntax {
     package struct System {
         package struct Member {
@@ -31,6 +33,8 @@ package enum WiredSystemSyntax {
 
         package let members: [Member]
         package let wires: [Wire]
+        package let passthroughs: [Passthrough]
+        package let ignored: [Ignored]
         package let claims: [Claim]
         /// The `@Wiring` property.
         package let source: Syntax
@@ -47,6 +51,24 @@ package enum WiredSystemSyntax {
         package let actionOwner: PairedSpecificationSyntax.Delivery.ActionOwner?
         package let actionExpression: MemberAccessExprSyntax
         package let unaccepted: PairedMachines.Unaccepted
+        package let call: FunctionCallExprSyntax
+    }
+
+    /// One `Passthrough(\.member, .name)` or `Passthrough(\.member, .name, as: "publicName")` statement. Only Swift
+    /// knows whether `name` is an action or an effect of the member.
+    package struct Passthrough {
+        package let memberHandle: String
+        /// The member's action or effect.
+        package let name: String
+        /// The name of the system's action or effect: `name`, or the `as:` string.
+        package let publicName: String
+        package let call: FunctionCallExprSyntax
+    }
+
+    /// One `Ignored(\.member, .a, .b)` statement: effects of the member that the system drops.
+    package struct Ignored {
+        package let memberHandle: String
+        package let effects: [String]
         package let call: FunctionCallExprSyntax
     }
 
@@ -123,12 +145,23 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Declare one @Wiring property in a system.", source: wirings[1])
         }
         guard let binding = wiring.bindings.first, case .getter(let statements)? = binding.accessorBlock?.accessors else {
-            throw SourceParseDiagnostic(message: "Write the wires as the body of `@Wiring var wires: Wires<Self> { ... }`.",
+            throw SourceParseDiagnostic(message: "Write the wiring as the body of `@Wiring var wires: Wires<Self> { ... }`.",
                 source: wiring)
         }
         let handles = Set(members.map(\.handle))
         let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
-        let wires = try statements.map { try wire($0, handles: handles, qualifiers: qualifiers) }
+        var wires: [Wire] = [], passthroughs: [Passthrough] = [], ignored: [Ignored] = []
+        for statement in statements {
+            guard case .expr(let expression) = statement.item, let call = expression.as(FunctionCallExprSyntax.self) else {
+                throw SourceParseDiagnostic(message: lineMessage, source: statement)
+            }
+            switch call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
+            case "Wire": wires.append(try wire(call, handles: handles, qualifiers: qualifiers))
+            case "Passthrough": passthroughs.append(try passthrough(call, handles: handles, qualifiers: qualifiers))
+            case "Ignored": ignored.append(try ignoredEffects(call, handles: handles, qualifiers: qualifiers))
+            default: throw SourceParseDiagnostic(message: lineMessage, source: statement)
+            }
+        }
         if let wire = wires.first(where: { $0.actionOwner.map { generatedNames.contains($0.model) } == true }),
            let owner = wire.actionOwner {
             throw SourceParseDiagnostic(message: "Rename the model '\(owner.model)': a system declares its own '\(owner.model)'.",
@@ -139,8 +172,42 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "An effect has at most one wire: '\(wire.senderHandle).\(wire.effect)' "
                 + "is already wired.", source: wire.call)
         }
-        return System(members: members, wires: wires, claims: claims, source: Syntax(wiring))
+        // Every effect is named in exactly one line. A passthrough may name an action; naming it twice is an error too.
+        var named = wired
+        for line in passthroughs where !named.insert(line.memberHandle + "." + line.name).inserted {
+            throw SourceParseDiagnostic(message: "'\(line.memberHandle).\(line.name)' is already named in the wiring. "
+                + "Name each effect in one Wire, Passthrough or Ignored line, and pass each action through once.",
+                source: line.call)
+        }
+        for line in ignored {
+            for effect in line.effects where !named.insert(line.memberHandle + "." + effect).inserted {
+                throw SourceParseDiagnostic(message: "'\(line.memberHandle).\(effect)' is already named in the wiring. "
+                    + "Name each effect in one Wire, Passthrough or Ignored line.", source: line.call)
+            }
+        }
+        // The public names share the system's `Action` with the deliveries.
+        var publicNames = Set(wires.flatMap { wire in
+            [PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)]
+                + (wire.unaccepted == .discard ? [PairedMachines.discardStepName(from: wire.senderHandle, effect: wire.effect)] : [])
+        })
+        publicNames.insert(inputCaseName)
+        publicNames.formUnion(members.map { insideCaseName($0.handle) })
+        for line in passthroughs where !publicNames.insert(line.publicName).inserted {
+            throw SourceParseDiagnostic(message: "The name '\(line.publicName)' is used twice in '\(system.name.text)'. "
+                + "Give the passthrough another name with as: \"name\".", source: line.call)
+        }
+        return System(members: members, wires: wires, passthroughs: passthroughs, ignored: ignored, claims: claims,
+            source: Syntax(wiring))
     }
+
+    /// The case of a system's `Action` that holds a passed-through action, by the number of its passthrough line.
+    package static let inputCaseName = "_input"
+
+    /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.
+    package static func insideCaseName(_ handle: String) -> String { "_inside_" + handle }
+
+    private static let lineMessage = "Write each line of a wiring as Wire(\\.sender, .effect, to: \\.receiver, .action), "
+        + "Passthrough(\\.member, .name) or Ignored(\\.member, .effect, ...)."
 
     /// The expression of a getter that is one expression, with or without `return`.
     private static func singleExpression(_ binding: PatternBindingSyntax) -> ExprSyntax? {
@@ -198,12 +265,9 @@ package enum WiredSystemSyntax {
                 + "only the system's checked steps change a member.", source: variable)
         }
         // A model declared inside the system is visible here. Swift rejects the same members declared elsewhere,
-        // because their machines are not `SystemMemberMachine`s.
+        // because they are not `SystemMemberModel`s. A wired model is a member like any other.
         if let model = system.memberBlock.members.lazy.compactMap({ $0.decl.as(StructDeclSyntax.self) })
-            .first(where: { $0.name.sourceIdentifierName == typeName }) {
-            if recognizes(model) {
-                throw SourceParseDiagnostic(message: "A system as a member of a system is not supported yet.", source: variable)
-            }
+            .first(where: { $0.name.sourceIdentifierName == typeName }), !recognizes(model) {
             let hasProcess = model.memberBlock.members.contains { item in
                 item.decl.as(FunctionDeclSyntax.self).map {
                     StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil
@@ -239,12 +303,70 @@ package enum WiredSystemSyntax {
         return property.declName.baseName.sourceIdentifierName
     }
 
-    private static func wire(_ item: CodeBlockItemSyntax, handles: Set<String>, qualifiers: Set<String>) throws -> Wire {
-        let form = "Wire(\\.sender, .effect, to: \\.receiver, .action)"
-        guard case .expr(let expression) = item.item, let call = expression.as(FunctionCallExprSyntax.self),
-              call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Wire" else {
-            throw SourceParseDiagnostic(message: "Write each wire of a system as \(form).", source: item)
+    /// `.name`: a member's action or effect, without arguments.
+    private static func memberName(_ argument: LabeledExprSyntax) -> String? {
+        guard argument.label == nil, let reference = argument.expression.as(MemberAccessExprSyntax.self),
+              reference.base == nil, reference.declName.argumentNames == nil else { return nil }
+        return reference.declName.baseName.sourceIdentifierName
+    }
+
+    /// Whether `name` is one plain Swift identifier: no keyword, no backticks, no `$`.
+    private static func isIdentifier(_ name: String) -> Bool {
+        let tokens = Parser.parse(source: name).tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }
+        guard tokens.count == 1, let token = tokens.first, token.text == name, name != "_" else { return false }
+        return token.tokenKind == .identifier(name)
+    }
+
+    private static func passthrough(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws
+        -> Passthrough {
+        let form = "Passthrough(\\.member, .name) or Passthrough(\\.member, .name, as: \"publicName\")"
+        let arguments = Array(call.arguments)
+        guard arguments.count == 2 || (arguments.count == 3 && arguments[2].label?.text == "as"),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, arguments[0].label == nil else {
+            throw SourceParseDiagnostic(message: "Write a passthrough as \(form).", source: call)
         }
+        guard let member = keyPathMember(arguments[0].expression, qualifiers: qualifiers), handles.contains(member) else {
+            throw SourceParseDiagnostic(message: "Name the member with a key path to it: \\.member.", source: arguments[0])
+        }
+        guard let name = memberName(arguments[1]) else {
+            throw SourceParseDiagnostic(message: "Name the action or effect of '\(member)' as .name.", source: arguments[1])
+        }
+        var publicName = name
+        if arguments.count == 3 {
+            guard let literal = arguments[2].expression.as(StringLiteralExprSyntax.self),
+                  let value = literal.representedLiteralValue else {
+                throw SourceParseDiagnostic(message: "Give the new name as a string literal: as: \"name\".", source: arguments[2])
+            }
+            guard isIdentifier(value) else {
+                throw SourceParseDiagnostic(message: "'\(value)' is not a valid Swift identifier. "
+                    + "Give the passthrough a name that Swift accepts as an action or effect name.", source: arguments[2])
+            }
+            publicName = value
+        }
+        return Passthrough(memberHandle: member, name: name, publicName: publicName, call: call)
+    }
+
+    private static func ignoredEffects(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws
+        -> Ignored {
+        let arguments = Array(call.arguments)
+        guard arguments.count >= 2, arguments[0].label == nil, call.trailingClosure == nil,
+              call.additionalTrailingClosures.isEmpty else {
+            throw SourceParseDiagnostic(message: "Write the dropped effects as Ignored(\\.member, .effect, ...).", source: call)
+        }
+        guard let member = keyPathMember(arguments[0].expression, qualifiers: qualifiers), handles.contains(member) else {
+            throw SourceParseDiagnostic(message: "Name the member with a key path to it: \\.member.", source: arguments[0])
+        }
+        let effects = try arguments.dropFirst().map { argument in
+            guard let effect = memberName(argument) else {
+                throw SourceParseDiagnostic(message: "Name each effect of '\(member)' as .name.", source: argument)
+            }
+            return effect
+        }
+        return Ignored(memberHandle: member, effects: effects, call: call)
+    }
+
+    private static func wire(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws -> Wire {
+        let form = "Wire(\\.sender, .effect, to: \\.receiver, .action)"
         let arguments = Array(call.arguments)
         if let lossy = arguments.first(where: { $0.label?.text == "lossy" }) {
             throw SourceParseDiagnostic(message: "Lossy wires are not supported yet: a wire delivers every message.",

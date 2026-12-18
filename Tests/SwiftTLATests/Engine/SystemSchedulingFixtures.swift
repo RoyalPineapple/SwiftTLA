@@ -19,7 +19,7 @@ struct Splitter {
         effects.right()
     }
 
-    /// The second acknowledgement sends `bothBack`, which no wire carries: an output of the system.
+    /// The second acknowledgement sends `bothBack`, which the system passes through: an output of the system.
     @Action mutating func acknowledge() {
         acknowledged += 1
         if acknowledged == 2 {
@@ -49,5 +49,7 @@ struct SplitAndEcho {
         Wire(\.splitter, .right, to: \.right, .hear)
         Wire(\.left, .back, to: \.splitter, .acknowledge)
         Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Passthrough(\.splitter, .split)
+        Passthrough(\.splitter, .bothBack)
     }
 }

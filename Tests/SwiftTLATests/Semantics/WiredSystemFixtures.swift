@@ -4,7 +4,9 @@ import SwiftTLAMacros
 /// The phone, device and server of the wiring proposal, as three models and six wires. `PairingByHand` writes the
 /// same system by hand as one model, so the two must reach the same states.
 ///
-/// The three models are ordinary models declared in another file. The system names each one by its type.
+/// The three models are ordinary models declared in another file. The system names each one by its type. Its outside
+/// inputs are the two actions `PairingByHand` takes from outside: the phone's `tapPair` and the server's `block`. Every
+/// effect is wired, so nothing leaves the system.
 @TLAModel
 struct Pairing {
     private(set) var phone = Phone()
@@ -18,6 +20,8 @@ struct Pairing {
         Wire(\.server, .denied, to: \.device, .denied)
         Wire(\.device, .accepted, to: \.phone, .paired)
         Wire(\.device, .refused, to: \.phone, .rejected)
+        Passthrough(\.phone, .tapPair)
+        Passthrough(\.server, .block)
     }
 
     @Invariant var pairedMeansBound: Bool { phone.state != .paired || device.state == .bound }
@@ -33,6 +37,7 @@ struct MeteredLog {
 
     @Wiring var wires: Wires<Self> {
         Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record)
+        Passthrough(\.meter, .tick)
     }
 
     @Reachable var bothRecorded: Bool { log.last == 2 && log.total == 3 }
@@ -47,20 +52,22 @@ struct BellAndLamp {
 
     @Wiring var wires: Wires<Self> {
         Wire(\.bell, .ring, to: \.lamp, .light, unaccepted: .discard)
+        Passthrough(\.bell, .press)
     }
 }
 
 @Effects enum TickerOut: Hashable, Sendable { case tick }
 
 /// A member's own invariant is checked on every state of the system and reported under the member's role.
-/// Its members are declared inside it: a nested model is a member like any other.
+/// Its members are declared inside it: a nested model is a member like any other. The ticker's action is not named
+/// `tick` like its effect: `Passthrough(\.ticker, .tick)` would name both.
 @TLAModel
 struct TickCounting {
     @TLAModel(effects: TickerOut.self)
     struct Ticker {
         fileprivate(set) var ticks = 0
 
-        @Action mutating func tick() throws {
+        @Action mutating func advance() throws {
             try require(ticks < 2)
             ticks += 1
             effects.tick()
@@ -84,6 +91,41 @@ struct TickCounting {
 
     @Wiring var wires: Wires<Self> {
         Wire(\.ticker, .tick, to: \.counter, .increment)
+        Passthrough(\.ticker, .advance)
+    }
+}
+
+/// `as:` gives a passed-through action and a passed-through effect a public name of the system's own.
+@TLAModel
+struct RenamedSplit {
+    private(set) var splitter = Splitter()
+    private(set) var left = Echo()
+    private(set) var right = Echo()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.splitter, .left, to: \.left, .hear)
+        Wire(\.splitter, .right, to: \.right, .hear)
+        Wire(\.left, .back, to: \.splitter, .acknowledge)
+        Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Passthrough(\.splitter, .split, as: "start")
+        Passthrough(\.splitter, .bothBack, as: "done")
+    }
+}
+
+/// An effect the system drops on purpose: the splitter's `bothBack` leaves no output.
+@TLAModel
+struct QuietSplit {
+    private(set) var splitter = Splitter()
+    private(set) var left = Echo()
+    private(set) var right = Echo()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.splitter, .left, to: \.left, .hear)
+        Wire(\.splitter, .right, to: \.right, .hear)
+        Wire(\.left, .back, to: \.splitter, .acknowledge)
+        Wire(\.right, .back, to: \.splitter, .acknowledge)
+        Passthrough(\.splitter, .split)
+        Ignored(\.splitter, .bothBack)
     }
 }
 
@@ -133,6 +175,7 @@ enum WiredSystemSourceFixture {
     static let wires = """
         Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
         Wire(\\.device, .accepted, to: \\.phone, .paired)
+        Passthrough(\\.phone, .tapPair)
         """
 
     /// `models` are declared inside the system, `outside` beside it.

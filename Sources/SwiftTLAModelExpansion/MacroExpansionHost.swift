@@ -18,7 +18,9 @@ import SwiftTLA
 /// SwiftSyntax's `expand(macroSpecs:)` reparses generated members at its default nesting limit. The bounded
 /// engine generator delegates the other roles to SwiftSyntax and writes the model's formatted members directly.
 package enum MacroExpansionHost {
-    fileprivate static let modelConformances: [TypeSyntax] = ["ModelDefinition", "StateMachine", "ConfiguredGeneratedModel"]
+    fileprivate static let modelConformances: [TypeSyntax] = [
+        "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel"
+    ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
     package struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {

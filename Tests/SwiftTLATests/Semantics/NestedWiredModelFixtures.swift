@@ -1,0 +1,86 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+// Wired models held by a wired model. A press of the button crosses the remote's wall, waits once on the house's one
+// wire, then crosses the room's wall to the bulb. `FlatHouse` wires the same two leaf models directly: the two must
+// reach the same states by the same steps.
+
+@Effects enum ButtonOut: Hashable, Sendable { case pressed }
+
+@TLAModel(effects: ButtonOut.self)
+struct Button {
+    fileprivate(set) var presses = 0
+
+    @Action mutating func tap() throws {
+        try require(presses < 2)
+        presses += 1
+        effects.pressed()
+    }
+}
+
+@TLAModel
+struct Bulb {
+    fileprivate(set) var lit = 0
+
+    @Action mutating func switchOn() {
+        lit += 1
+    }
+}
+
+/// A wired model without a wire: its button's action is its input, its button's effect its output.
+@TLAModel
+struct Remote {
+    private(set) var button = Button()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.button, .tap)
+        Passthrough(\.button, .pressed)
+    }
+}
+
+/// A wired model without a wire: its bulb's action is its input.
+@TLAModel
+struct Room {
+    private(set) var bulb = Bulb()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.bulb, .switchOn)
+    }
+
+    @Invariant var litAtMostTwice: Bool { bulb.lit <= 2 }
+}
+
+/// Two wired models and the one wire between them.
+@TLAModel
+struct House {
+    private(set) var remote = Remote()
+    private(set) var room = Room()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.remote, .pressed, to: \.room, .switchOn)
+        Passthrough(\.remote, .tap)
+    }
+}
+
+/// The two leaf models of `House`, wired directly.
+@TLAModel
+struct FlatHouse {
+    private(set) var button = Button()
+    private(set) var bulb = Bulb()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.button, .pressed, to: \.bulb, .switchOn)
+        Passthrough(\.button, .tap)
+    }
+}
+
+/// A wired model with a wire of its own, held by another: the inner delivery is an inside step of the outer model, and
+/// the counter's claim is checked and reported as `counting.counter.belowTwo`.
+@TLAModel
+struct TickBox {
+    private(set) var counting = TickCounting()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.counting, .advance)
+    }
+}

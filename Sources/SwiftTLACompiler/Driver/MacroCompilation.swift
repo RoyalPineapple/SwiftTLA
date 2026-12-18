@@ -187,7 +187,7 @@ package final class MacroCompilation: Sendable {
     /// Whether the machine can run as a member of a system: a struct model of independent `@Action` methods with no
     /// Configuration and no process, whose snapshot holds nothing outside State but the requests of its last step.
     /// A system has no search level to give a member, so a model that reads `Checking.level` is none.
-    var isSystemMember: Bool {
+    package var isSystemMember: Bool {
         guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
               surface.authoredStruct?.process == nil, surface.authoredStruct?.readsCheckingLevel == false,
               !isParameterlessRefinementTarget else { return false }

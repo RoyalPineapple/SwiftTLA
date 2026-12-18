@@ -152,12 +152,97 @@ One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of
 
 A system is a `@TLAModel` struct that holds one or more member models, one `@Wiring` property and its own claims.
 
-- **Members are ordinary models, declared anywhere** (`private(set) var device = Device()`, with `Device` at file scope, in another file, or nested). The macro reads only the system's own syntax: the roles, the member types as written, the wires and the claims. Everything a member declares reaches the system through the member's types: `Device.Action`, `Device.Machine.SystemEffects` and `Device.Machine`.
-- **The system runs its members' own generated machines.** `@TLAModel` gives every parameterless, process-free model of `@Action` steps a `SystemMemberMachine` conformance. The system's generated `Interleaving` is `SwiftTLA.SystemMachine<_SwiftTLASystem>`: a member's step is a step of the member's generated machine, the same body the member runs alone. No pass combines a system into one formal model, so the TLA+ export of a system reports "not supported yet".
-- **A wire** is `Wire(\.phone, .pairRequest, to: \.device, .pairRequested)`. The effect is a generated `PhoneOutRequests.Effect` member. The receiving action is a case of the receiver's `Action`, or `Log.Action.Delivery.record` for a wire with a payload. Swift cannot name an unapplied mutating method, so `Device.pairRequested` is not a spelling.
-- **Swift checks each wire.** The key paths name members; the effect is one of the sender's effects; the action is one of the receiver's actions; both members are `SystemMemberMachine`s. A wire with a payload passes the effect's generated `_Payload` function beside the receiver's `DeliveryAction`, so Swift checks that both take the same values. The macro still checks the rules that are about the system's own syntax: at most one wire for each effect, no state or actions of its own, no members in a collection, no lossy wire, no claim named after a built-in check, and a nested member that is a system or has a `@Process`.
+```swift
+@TLAModel
+struct Pairing {
+    private(set) var phone = Phone()
+    private(set) var device = Device()
+    private(set) var server = Server()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
+        Wire(\.device, .check, to: \.server, .check)
+        Wire(\.server, .allowed, to: \.device, .allowed)
+        Wire(\.server, .denied, to: \.device, .denied)
+        Wire(\.device, .accepted, to: \.phone, .paired)
+        Wire(\.device, .refused, to: \.phone, .rejected)
+        Passthrough(\.phone, .tapPair)
+        Passthrough(\.server, .block)
+    }
+}
+```
+
+### Three words
+
+A wiring has three words, and one rule of cost: **the wait is owned by the receiving action; a passthrough never waits.**
+
+| Word | Meaning | Queue |
+|---|---|---|
+| `Wire(\.a, .effect, to: \.b, .action)` | An effect of `a` arrives as an action of `b`. | Yes. One FIFO queue per wire; delivery is a step of its own. |
+| `Passthrough(\.member, .x)` | The member's action `x` is an action of the system, or its effect `x` is an effect of the system, with the same name and values. | No. The same step. |
+| `Passthrough(\.member, .x, as: "name")` | The same, under the public name `name`. | No. |
+| `Ignored(\.member, .a, .b, ...)` | These effects of the member are dropped on purpose. | No. |
+
+- **Outputs are exhaustive.** Every effect of every member appears in exactly one `Wire` (as its source), `Passthrough` or `Ignored`. Swift reports an effect that the wiring leaves out, and names it, also when the member is declared in another file or package. There is no "ignore all".
+- **Inputs are not exhaustive.** A member's action that no line names is never called. A member's action is an outside input only through a `Passthrough`. The system's `Action` has one member for each passed-through action, under its public name (`.tapPair`, or the `as:` name), and the deliveries and discards of the wires (`.deliver_phone_pairRequest`, `.discard_bell_ring`). `Pairing.Interleaving.send(.paired)` does not compile.
+- **Outputs leave under their public name.** A passed-through effect leaves the system in the step that made it, with its values: `run(_:)` returns it, and a checked step carries it. An ignored effect leaves no trace.
+- **Members stay readable, never drivable**: `private(set) var phone = Phone()`. Claims read them.
+- **The macro checks the lines' syntax**: the key paths name members; an `as:` name is a string literal and a valid Swift identifier; a public name is used once in a system; a member's effect is named in one line only (two words, or one word twice, is an error).
+
+### How Swift checks what the macro cannot see
+
+The macro reads the system's own syntax only, so it cannot tell whether `.x` in a `Passthrough` is an action or an effect.
+Swift decides:
+
+- The system's `Action` declares `public static let x = _systemInput(Self._input(line), Phone.self, .x)`. One overload of `_systemInput` takes the member's `Action` and returns the system's `Action`; the other takes the member's effect and returns `SystemEffectName`, which is no `Action`. So only a passed-through action can be sent.
+- The tables use the same overloads: `SystemPassthrough(member:_:_:written:name:input:)` is an outside input for an action and an output for an effect.
+- `@Effects` declares a protocol `_EveryEffect` in its `Requests` type with one requirement for each effect. The system declares, for each member, a private type of that protocol with one member for each name its wiring gives the member. A forgotten effect is a missing requirement: Swift's error names it. A passed-through action is one more member, which the protocol does not ask for. A switch over the effects would reject the action names, which the macro cannot leave out.
+
+A member whose action and effect have the same name cannot pass either through: `.x` names both, and Swift reports it as ambiguous. Rename one.
+
+### The rest, as before
+
+- **Members are models, declared anywhere** (`private(set) var device = Device()`, with `Device` at file scope, in another file, or nested): a model of `@Action` steps or a wired model (see "Nesting"). Everything a member declares reaches the system through the member's types: `Device.Machine.Action`, `Device.Machine.SystemEffects` and `Device.Machine`.
+- **The system runs its members' own generated machines.** `@TLAModel` gives every parameterless, process-free model of `@Action` steps, and every wired model, a `SystemMemberModel` conformance, whose `Machine` is a `SystemMemberMachine`. The system's generated `Interleaving` is `SwiftTLA.SystemMachine<_SwiftTLASystem>`: a member's step is a step of the member's generated machine, the same body the member runs alone. No pass combines a system into one formal model, so the TLA+ export of a system reports "not supported yet".
+- **A wire with a payload** passes the effect's generated `_Payload()` function beside the receiver's `DeliveryAction` (`Log.Action.Delivery.record`), so Swift checks that both take the same values. `_Payload` gives `SystemNoPayload` for any other name, so that a wired model can write a payload line for each `Passthrough` without knowing whether it names an effect.
 - **One queue per wire**, FIFO, at most two messages, delivered in its own weakly fair step. A refused message waits; `unaccepted: .discard` drops it instead.
-- **Every decision of the system is the engine model `SystemScheduling`** (`Sources/SwiftTLAEngineModels/SystemScheduling.swift`), checked alone with boxes and wires as numbers: which delivery is enabled, what it does to the queues, which steps the capacity admits, and, when the system runs, which enabled delivery runs next (round robin). `SystemMachine` keeps only the members' states and the queues, and carries out the model's answers. `run(_:)` takes an outside input and then the deliveries the model picks until it answers that the system is quiet; every such run is one of the checked orders.
-- **A wired receiving action is not a system input.** Only the wire takes it. An unwired effect is a system output, and an unwired action is a system input.
-- **Member claims** are checked in the system and reported as `device.neverBoundTwice`. A system's own claims are the author's properties, read from the system struct built from the members' structs.
-- **Not built:** the TLA+ export of a system, members in a collection, a system as a member, lossy wires, members with a `@Process` or a Configuration, and running a system in an app beyond `Interleaving.run(_:)` (`System.Machine` only names the checked machine's `Action`, `Property` and `ValidationScenario`).
+- **Every decision of the system is the engine model `SystemScheduling`** (`Sources/SwiftTLAEngineModels/SystemScheduling.swift`), checked alone with boxes and wires as numbers. `SystemMachine` keeps only the members' states and the queues, and carries out the model's answers. `run(_:)` takes an outside input and then the deliveries the model picks until it answers that the system is quiet.
+- **Member claims** are checked in the system and reported as `device.neverBoundTwice`, and a claim two walls in as `home.device.neverBoundTwice`. A system's own claims are the author's properties, read from the system struct built from the members' structs.
+- **Not built:** passing through an action that takes arguments (the system's `Action` would need the member's argument types, which only Swift knows; `Passthrough(\.log, .record)` does not type-check), a payload `Wire` into a wired model (it has no `Action.Delivery`), the TLA+ export of a system, members in a collection, lossy wires, members with a `@Process` or a Configuration, a system with state or `@Action` methods of its own next to its members, a `Wire` whose end is the system's own action or effect, and running a system in an app beyond `Interleaving.run(_:)`.
+
+### Nesting
+
+There is one kind of thing, a model. A wired model is a member of another model like any other, to any depth: a city holds homes, a home holds a phone.
+
+```swift
+@TLAModel
+struct Remote {
+    private(set) var button = Button()
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.button, .tap)
+        Passthrough(\.button, .pressed)
+    }
+}
+
+@TLAModel
+struct House {
+    private(set) var remote = Remote()
+    private(set) var room = Room()          // passes its bulb's `switchOn` through
+    @Wiring var wires: Wires<Self> {
+        Wire(\.remote, .pressed, to: \.room, .switchOn)
+        Passthrough(\.remote, .tap)
+    }
+}
+```
+
+A member is three things: its **inputs** (its actions), its **effects** (its requests), and its **inside steps**, the steps it takes with no outside input. A model of `@Action` steps has no inside step. A wired model's inputs are its passed-through actions, its effects its passed-through effects, and its inside steps the deliveries and discards on its wires, then the inside steps of its own members. A member's `@Process` turns will be inside steps too (`SystemMemberMachine._systemInsideSteps`).
+
+- **One wait.** A message crosses any number of walls in the step that made it, waits exactly once on the one `Wire`, then crosses any number of walls in the step that delivers it. In `House`, `tap` takes the button's step and queues `pressed` on the house's wire; the delivery takes the room's `switchOn`, which is the bulb's. Wiring the button to the bulb directly (`FlatHouse`) gives the same states and steps (`NestedWiredModelTests`).
+- **Inside steps are numbered** for `SystemScheduling`: first the system's own wires, `1...wires`, then each member's inside steps, member by member. A member's inside steps are, to the model, process steps (`wires + 1 ... wires + processes`): `processes` is the number of the members' inside steps. A running system therefore schedules each wire at every depth round robin, as one step of the top model.
+- **Generated names.** The system's `Machine` is its `Interleaving`. The system's `Action` has a case `_inside_role(Member.Machine.Action)` for the inside steps of each member, shown in a trace as `role_deliver_...`. Its `SystemEffects` declare an `Effect` member for each passed-through effect: `_systemOutput` has one overload for an effect and one for an action, so only an effect is an `Effect` that a model holding it can name.
+- **Fairness.** Every delivery is weakly fair at every depth: an inner wire's condition is `role.deliver_sender_effect`.
+- **Reports.** A state is shown as `remote.button: ... · room.bulb: ... · remote.pressed waits: pressed()`; a field of a member of a member is projected as `remoteButtonPresses`, an inner queue as `home_queue_phone_pairRequest`.
+
+**Open: Swift does not check that every passed-through effect of a wired member is named.** For a model of `@Action` steps, `@Effects` knows its effects and writes one `_EveryEffect` requirement for each. A wired model's macro sees `Passthrough(\.device, .lowBattery)` and cannot tell an effect from an action, and a protocol cannot hold a requirement only when an overload picks the effect. So a wired model's `_EveryEffect` is empty, and an effect it passes out that the outer model does not name is dropped, as if `Ignored`. Choices for the owner: (a) a word, or label, that says a passthrough is an effect, so that the macro can write the requirement; (b) a type-level construction from associated-type inference, which is clever and fragile; (c) a check when the system is built, at run time.
+
+**Needed in `SystemScheduling`.** The model's process steps do not send: `pick` adds a reply only for a delivery. An inner inside step can send on an outer wire (an inner delivery whose receiver's effect is passed out to an outer `Wire`). The model needs, for each process step, the wire its turn sends on (zero: none), set by the environment like `replies` (with `answer` extended to process steps whose box is the wire's sender), and `enabledSteps` and `pick` to apply `admits` and append that reply for a process step as for a delivery. `SystemMachine` already applies `admits` to every inside step's requests.

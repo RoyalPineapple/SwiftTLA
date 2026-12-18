@@ -1,34 +1,86 @@
 // The plumbing that lets one `SystemMachine` hold members of different types: each member's generated machine behind
-// an existential, the wires between them, the system's claims, and what `@TLAModel` writes for a system. Nothing here
-// decides a step of the system; `SystemMachine.swift` takes the steps as the engine model `SystemScheduling` decides.
+// an existential, the wires between them, its passthroughs, the system's claims, and what `@TLAModel` writes for a
+// system. Nothing here decides a step of the system; `SystemMachine.swift` takes the steps as the engine model
+// `SystemScheduling` decides.
 //
 // See Documentation/Proposals/CheckingMachinesTogether.md.
 
-/// A generated machine that a system can run as one of its members: a model of independent `@Action` steps with no
-/// Configuration and no process. `@TLAModel` gives the conformance to every such model.
+/// A model that a system can hold as a member: a model of independent `@Action` steps, or a wired model. `@TLAModel`
+/// gives the conformance to every such model. A wiring line names a member's actions and effects through it.
+public protocol SystemMemberModel {
+    associatedtype Machine: SystemMemberMachine where Machine.SystemModel == Self
+}
+
+/// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires
+/// to), effects (its requests, which the system wires, passes through or ignores) and inside steps: the steps it takes
+/// with no outside input. A model of `@Action` steps has no inside step; `@TLAModel` gives it the conformance and the
+/// defaults below give it the rest. A wired model (`SystemMachine`) has its deliveries and its members' inside steps.
+/// A member's `@Process` turns will be inside steps too.
 public protocol SystemMemberMachine: StateMachine {
     /// The author's model struct.
     associatedtype SystemModel
-    /// The model's effect family, as `@Effects` writes it, or `NoWiredEffects`. A wire names its effects here.
+    /// The model's effect family, as `@Effects` writes it, `NoWiredEffects`, or a wired model's passed-through
+    /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
     static func initialMachines() throws -> [Self]
+    /// The number of the member's inside steps, numbered from 1.
+    @_documentation(visibility: internal)
+    static var _systemInsideStepCount: Int { get }
     /// The machine after a step without the requests the step made, and those requests, in order.
     @_documentation(visibility: internal)
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
+    /// The member's steps for its input `action`: each the member after it and the requests it made, in order.
+    @_documentation(visibility: internal)
+    func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])]
+    /// The member's steps for its inside step `number`: each with its action, the member after it and its requests.
+    @_documentation(visibility: internal)
+    func _systemInsideSteps(_ number: Int) throws
+        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])]
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
+    /// The member's state for a report, each part under its path from the top model: `home.phone: ...`.
+    @_documentation(visibility: internal)
+    func _systemDescription(at path: String) throws -> [String]
 }
 
-/// What `@TLAModel` writes for a system: its members, its wires and its claims, in the order written.
+/// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
+extension SystemMemberMachine {
+    public static var _systemInsideStepCount: Int { 0 }
+
+    public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
+        var context = CheckingContext(registers: try initialCheckingRegisters())
+        var steps: [(member: Self, requests: [TransitionEffectObservation])] = []
+        _ = try visitSuccessors(for: action, checking: &context) { next in
+            steps.append(try next._systemStep())
+            return true
+        }
+        return steps
+    }
+
+    public func _systemInsideSteps(_: Int) throws
+        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] { [] }
+
+    public func _systemDescription(at path: String) throws -> [String] {
+        [path + ": " + (try describeForReport(snapshot))]
+    }
+}
+
+/// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
     associatedtype Model
+    /// The system's effects: one for each passed-through effect. A model holding the system wires them.
+    associatedtype SystemEffects: WiredEffects
+    /// The system's actions: one for each passed-through action, the deliveries and discards of its wires, and the
+    /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
     associatedtype Property: Hashable & CaseIterable & Sendable
     static var name: String { get }
     static var members: [SystemMember<Self>] { get }
     static var wires: [SystemWire<Self>] { get }
+    /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
+    static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
     /// The built-in check that no queue holds more than its capacity, when the system has a wire.
     static var queueOverfill: Property? { get }
@@ -42,24 +94,34 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
-    /// The steps of the member at `box` that no wire delivers to: the outside inputs of the system.
-    static func inputs(of box: Int, at state: SystemMemberState) throws
-        -> [(action: Action, step: SystemMemberStep)] {
-        try members[box].inputs(state, wires.filter { $0.receiver == box })
+    /// The outside inputs of the system at `states`: each step of each passed-through action, with the box it steps.
+    static func inputs(at states: [SystemMemberState]) throws
+        -> [(action: Action, box: Int, step: SystemMemberStep)] {
+        var result: [(action: Action, box: Int, step: SystemMemberStep)] = []
+        for passthrough in passthroughs {
+            guard let input = passthrough.input else { continue }
+            for step in try input.steps(states[passthrough.member]) {
+                result.append((action: input.action, box: passthrough.member, step: step))
+            }
+        }
+        return result
     }
 
     /// `queues` with each of `requests`, made by a step of the member at `box`, at the end of its wire's queue, and
-    /// the requests no wire carries, marked with the member's role.
+    /// the passed-through requests, under their public names, as the step's outputs. A request no line carries is an
+    /// ignored effect, and is dropped: Swift checks that the wiring names every effect of a model of `@Action` steps.
+    /// It does not yet for a wired member's passed-through effects (see CheckingMachinesTogether.md, "Nesting").
     static func route(_ requests: [TransitionEffectObservation], from box: Int,
                       onto queues: [[TransitionEffectObservation]])
         -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         for request in requests {
-            if let wire = wires.firstIndex(where: { $0.sender == box && $0.effect == request.baseName }) {
+            let effect = String(request.baseName)
+            if let wire = wires.firstIndex(where: { $0.sender == box && $0.effect == effect }) {
                 queues[wire].append(request)
-            } else {
+            } else if let passthrough = passthroughs.first(where: { $0.member == box && $0.effect == effect }) {
                 outputs.append(TransitionEffectObservation(
-                    signature: PairedMachines.unwiredSignature(role: members[box].role, signature: request.signature),
+                    signature: passthrough.name + request.signature.dropFirst(request.baseName.count),
                     arguments: request.arguments))
             }
         }
@@ -110,8 +172,7 @@ public struct SystemModels: Sendable {
     let members: [SystemMemberState]
 
     /// The author's struct of the member at `index`.
-    public func model<Model: ModelDefinition>(_ index: Int, as _: Model.Type) throws -> Model
-    where Model.Machine: SystemMemberMachine, Model.Machine.SystemModel == Model {
+    public func model<Model: SystemMemberModel>(_ index: Int, as _: Model.Type) throws -> Model {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         return try members[index].machine(as: Model.Machine.self)._systemModel()
     }
@@ -123,17 +184,12 @@ struct SystemMemberStep: Sendable {
     let requests: [TransitionEffectObservation]
 }
 
-/// The steps of `machine` for `action`, each through the member's own generated step.
+/// The steps of `machine` for its input `action`.
 private func memberSteps<Machine: SystemMemberMachine>(of machine: Machine, for action: Machine.Action) throws
     -> [SystemMemberStep] {
-    var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-    var steps: [SystemMemberStep] = []
-    _ = try machine.visitSuccessors(for: action, checking: &context) { next in
-        let step = try next._systemStep()
-        steps.append(SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests))
-        return true
+    try machine._systemSteps(for: action).map {
+        SystemMemberStep(member: SystemMemberState($0.member), requests: $0.requests)
     }
-    return steps
 }
 
 private extension TransitionEffectObservation.Argument {
@@ -176,11 +232,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let formalPropertyNames: [Spec.Property: String]
     let propertyDisplayNames: [Spec.Property: String]
     let initial: @Sendable () throws -> [SystemMemberState]
-    /// The member's own steps, except the actions a wire delivers to.
-    let inputs: @Sendable (SystemMemberState, [SystemWire<Spec>]) throws
-        -> [(action: Spec.Action, step: SystemMemberStep)]
-    let candidates: @Sendable (SystemMemberState, [SystemWire<Spec>]) throws -> [Spec.Action]
-    let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
@@ -188,19 +239,31 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         -> [Spec.Property: TemporalCondition<TemporalPredicate>]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
     let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
-    let describe: @Sendable (SystemMemberState) throws -> String
+    /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
+    let describe: @Sendable (SystemMemberState, String) throws -> [String]
+    /// The number of the member's inside steps: the steps it takes with no outside input.
+    let insideStepCount: Int
+    /// The member's steps for its inside step `number`, each with the system's action for it.
+    let inside: @Sendable (SystemMemberState, Int) throws -> [(action: Spec.Action, step: SystemMemberStep)]
+    /// The system's actions for the member's actions that may be inside steps. None for a member without inside steps.
+    let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
+    /// The call of the system's action that is an inside step of the member: the member's call under its role.
+    let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
 
-    /// The member `role` of type `Model`. `action` and `memberAction` name the member's actions in the system and take
-    /// them back; `property` names the member's claims in the system (the case of the system's `Property`).
-    public init<Model: ModelDefinition>(
+    /// The member `role` of type `Model`. `action` and `memberAction` name the member's inside steps in the system
+    /// (the case of the system's `Action`) and take them back; `property` names the member's claims in the system (the
+    /// case of the system's `Property`). The member's actions are inputs of the system only through its `Passthrough`
+    /// lines.
+    public init<Model: SystemMemberModel>(
         _: Model.Type, role: String,
-        action: @escaping @Sendable (Model.Action) -> Spec.Action,
-        memberAction: @escaping @Sendable (Spec.Action) -> Model.Action?,
+        action: @escaping @Sendable (Model.Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Model.Machine.Action?,
         property: @escaping @Sendable (Model.Machine.Property) -> Spec.Property
-    ) where Model.Machine: SystemMemberMachine {
+    ) {
         typealias Machine = Model.Machine
         self.role = role
         checksDeadlock = Machine.checksDeadlock
+        insideStepCount = Machine._systemInsideStepCount
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)
         reachabilityProperties = Machine.reachabilityProperties.map(property)
@@ -220,34 +283,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         initial = {
             try Machine.initialMachines().map { SystemMemberState(try $0._systemStep().member) }
-        }
-        inputs = { state, incoming in
-            let machine = try state.machine(as: Machine.self)
-            var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-            var result: [(action: Spec.Action, step: SystemMemberStep)] = []
-            _ = try machine.visitSuccessors(checking: &context) { candidate, next in
-                if try !incoming.contains(where: { try $0.receives(state, candidate) }) {
-                    let step = try next._systemStep()
-                    result.append((action: action(candidate),
-                        step: SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests)))
-                }
-                return true
-            }
-            return result
-        }
-        candidates = { state, incoming in
-            let machine = try state.machine(as: Machine.self)
-            var result: [Spec.Action] = []
-            for candidate in try machine.actionCandidates() {
-                guard try !incoming.contains(where: { try $0.receives(state, candidate) }) else { continue }
-                result.append(action(candidate))
-            }
-            return result
-        }
-        formalCall = { state, selected in
-            guard let candidate = memberAction(selected) else { return nil }
-            let call = try state.machine(as: Machine.self).formalCall(for: candidate)
-            return FormalActionCall(name: PairedMachines.stepName(role: role, label: call.name), arguments: call.arguments)
         }
         violated = { state, checking, level in
             let selected = own(checking)
@@ -279,6 +314,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         fairness = { state, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
+            /// The member's action that the system's action takes: one of the member's inside steps, or the action
+            /// the system's action passes through.
+            @Sendable func memberStep(_ selected: Spec.Action) -> Machine.Action? {
+                if let inside = memberAction(selected) { return inside }
+                return Spec.passthroughs.first { $0.member == index && $0.input?.action == selected }?.input?
+                    .memberAction as? Machine.Action
+            }
             return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
                 let matches = condition.matches
                 let changes: TemporalPredicate
@@ -291,7 +333,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     changes = { current, next in current.members[index] != next.members[index] }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
-                    matches: { memberAction($0).map(matches) ?? false }, changes: changes)
+                    matches: { memberStep($0).map(matches) ?? false }, changes: changes)
             }
         }
         projection = { state in
@@ -304,9 +346,23 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 return TLAStateProjection.Entry(token: token, value: entry.value)
             }
         }
-        describe = { state in
-            let machine = try state.machine(as: Machine.self)
-            return role + ": " + (try machine.describeForReport(machine.snapshot))
+        describe = { state, prefix in
+            try state.machine(as: Machine.self)._systemDescription(at: prefix + role)
+        }
+        inside = { state, number in
+            try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in
+                (action: action(step.action),
+                 step: SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests))
+            }
+        }
+        candidates = { state in
+            guard Machine._systemInsideStepCount > 0 else { return [] }
+            return try state.machine(as: Machine.self).actionCandidates().map(action)
+        }
+        formalCall = { state, selected in
+            guard let candidate = memberAction(selected) else { return nil }
+            let call = try state.machine(as: Machine.self).formalCall(for: candidate)
+            return FormalActionCall(name: PairedMachines.stepName(role: role, label: call.name), arguments: call.arguments)
         }
     }
 }
@@ -323,8 +379,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let delivery: Spec.Action
     /// The step that drops a refused message, for a wire that `discards`.
     let discard: Spec.Action?
-    /// Whether the receiver's action is the one this wire delivers to. It is then no input of the system.
-    let receives: @Sendable (SystemMemberState, any Hashable & Sendable) throws -> Bool
     /// The receiver's steps that take `message`. None when the receiver does not accept it.
     let deliver: @Sendable (SystemMemberState, TransitionEffectObservation) throws -> [SystemMemberStep]
 
@@ -341,11 +395,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     }
 
     /// A wire to an action without arguments. `payload` is the effect's `_Payload` function: it carries no values.
-    public init<Sender: ModelDefinition, Receiver: ModelDefinition>(
+    public init<Sender: SystemMemberModel, Receiver: SystemMemberModel>(
         from sender: Int, _: Sender.Type, effect: String, payload _: () -> Void,
-        to receiver: Int, _: Receiver.Type, action: Receiver.Action,
+        to receiver: Int, _: Receiver.Type, action: Receiver.Machine.Action,
         unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
-    ) where Sender.Machine: SystemMemberMachine, Receiver.Machine: SystemMemberMachine {
+    ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
@@ -353,7 +407,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         fails = unaccepted == .fail
         self.delivery = delivery
         self.discard = discard
-        receives = { _, candidate in (candidate as? Receiver.Action) == action }
         deliver = { state, message in
             guard message.arguments.isEmpty else { return [] }
             return try memberSteps(of: state.machine(as: Receiver.Machine.self), for: action)
@@ -362,11 +415,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 
     /// A wire whose effect carries values to an action with the same arguments in the same order. `payload` is the
     /// effect's `_Payload` function: Swift checks that it takes the values `action` takes.
-    public init<Sender: ModelDefinition, Receiver: ModelDefinition, each Value>(
+    public init<Sender: SystemMemberModel, Receiver: SystemMemberModel, each Value>(
         from sender: Int, _: Sender.Type, effect: String, payload _: (repeat each Value) -> Void,
-        to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Action, repeat each Value>,
+        to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
         unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
-    ) where Sender.Machine: SystemMemberMachine, Receiver.Machine: SystemMemberMachine {
+    ) {
         self.sender = sender
         self.effect = effect
         self.receiver = receiver
@@ -375,10 +428,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         self.discard = discard
         let label = action.formalLabel
-        receives = { state, candidate in
-            guard let candidate = candidate as? Receiver.Action else { return false }
-            return try state.machine(as: Receiver.Machine.self).formalCall(for: candidate).name == label
-        }
         deliver = { state, message in
             let machine = try state.machine(as: Receiver.Machine.self)
             let call = FormalActionCall(name: label, arguments: message.arguments.map(\.formalValue))
@@ -389,6 +438,48 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             }
             return steps
         }
+    }
+}
+
+/// One `Passthrough` line of a system: an action of a member that is an outside input of the system, or an effect of
+/// a member that leaves the system. Neither waits in a queue.
+public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
+    /// A passed-through action: the system's action, the member's action, and the member's steps for it.
+    struct Input: Sendable {
+        let action: Spec.Action
+        let memberAction: any Hashable & Sendable
+        let steps: @Sendable (SystemMemberState) throws -> [SystemMemberStep]
+    }
+
+    let member: Int
+    /// The name of the system's action or effect.
+    let name: String
+    /// The member's effect, by its base name, or nil for an action.
+    let effect: String?
+    /// The outside input, or nil for an effect.
+    let input: Input?
+
+    /// Passes the action `action` of the member at `member` through as the system's action `input`.
+    public init<Model: SystemMemberModel>(
+        member: Int, _: Model.Type, _ action: Model.Machine.Action, written _: String, name: String, input: Spec.Action
+    ) {
+        self.member = member
+        self.name = name
+        effect = nil
+        self.input = Input(action: input, memberAction: action, steps: { state in
+            try memberSteps(of: state.machine(as: Model.Machine.self), for: action)
+        })
+    }
+
+    /// Passes the effect written `written` of the member at `member` through as the system's effect `name`.
+    public init<Model: SystemMemberModel>(
+        member: Int, _: Model.Type, _: Model.Machine.SystemEffects.Effect, written: String, name: String,
+        input _: Spec.Action
+    ) {
+        self.member = member
+        self.name = name
+        effect = written
+        input = nil
     }
 }
 

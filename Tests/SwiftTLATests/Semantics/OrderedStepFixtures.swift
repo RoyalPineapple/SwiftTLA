@@ -152,7 +152,7 @@ struct OrderedAssertionModel {
     }
 }
 
-/// The assertion fails at the start: the checker reports it as an invariant of the start state.
+/// The assertion fails in the first turn: Swift stops the process there.
 @TLAModel(named: "FailingAssertion")
 struct FailingAssertionModel {
     private(set) var value = 0

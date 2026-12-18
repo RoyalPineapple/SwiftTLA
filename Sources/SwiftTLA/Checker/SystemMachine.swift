@@ -6,6 +6,10 @@
 // pops the front of a queue. A check takes every step from every state; a running system takes an outside input, then
 // the inside steps the model picks until it answers that the system is quiet. Both take the same steps.
 //
+// A system is a member of other systems, to any depth. Its inside steps are numbered: first one for each wire, then
+// each member's own inside steps, member by member. A member's inside step is a step of the system too: the requests
+// it makes cross the member's wall in the same step, and are queued or passed through like any step's requests.
+//
 // SystemMembers.swift holds the plumbing that lets one machine hold boxes of different types;
 // SystemMachine+Checking.swift gives the checker its view (claims, fairness, reports).
 
@@ -37,7 +41,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         snapshot = SystemSnapshot(members: members, queues: queues)
     }
 
-    /// One step of the system: its action, the system after it, and the requests of the step that no wire carries.
+    /// One step of the system: its action, the system after it, and the passed-through requests of the step.
     struct Step {
         let action: Action
         let machine: SystemMachine
@@ -46,18 +50,36 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     // MARK: The steps
 
-    /// Every step from this state: each outside input of each box, then each delivery the model enables.
+    /// Every step from this state: each outside input (each passed-through action), then each inside step.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         var steps: [Step] = []
-        for box in Spec.members.indices {
-            for input in try Spec.inputs(of: box, at: snapshot.members[box]) {
-                steps += sending(input.step, of: box, onto: snapshot.queues, as: input.action, checking: &context)
-            }
+        for input in try Spec.inputs(at: snapshot.members) {
+            steps += sending(input.step, of: input.box, onto: snapshot.queues, as: input.action, checking: &context)
         }
-        for wire in Spec.wires.indices {
-            steps += try delivery(on: wire, checking: &context)
+        for number in 1..<Self._systemInsideStepCount + 1 {
+            steps += try insideStep(number, checking: &context)
         }
         return steps
+    }
+
+    /// The inside steps of the system, numbered from 1: one delivery for each wire, then each member's inside steps.
+    public static var _systemInsideStepCount: Int {
+        Spec.members.reduce(Spec.wires.count) { $0 + $1.insideStepCount }
+    }
+
+    /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
+    func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        guard number > Spec.wires.count else { return try delivery(on: number - 1, checking: &context) }
+        var rest = number - Spec.wires.count
+        for (box, member) in Spec.members.enumerated() {
+            guard rest > member.insideStepCount else {
+                return try member.inside(snapshot.members[box], rest).flatMap { inside in
+                    sending(inside.step, of: box, onto: snapshot.queues, as: inside.action, checking: &context)
+                }
+            }
+            rest -= member.insideStepCount
+        }
+        return []
     }
 
     /// The delivery on the wire at `index`, as the model decides it from the queue, the receiver's answer and the wire.
@@ -77,8 +99,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    /// The system after `step` of the box at `box`, from `queues`: each request at the end of its wire's queue, or out
-    /// of the system. No step when the model does not admit the queues it would leave.
+    /// The system after `step` of the box at `box`, from `queues`: each request at the end of its wire's queue, out of
+    /// the system when it is passed through, or dropped when it is ignored. No step when the model does not admit the
+    /// queues it would leave.
     func sending(_ step: SystemMemberStep, of box: Int, onto queues: [[TransitionEffectObservation]], as action: Action,
                  checking context: inout CheckingContext<CheckingRegisters>) -> [Step] {
         let routed = Spec.route(step.requests, from: box, onto: queues)
@@ -96,11 +119,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     // MARK: Running
 
     /// Takes the outside input `action`, then the inside steps the model picks, one at a time, until the model answers
-    /// that the system is quiet. Returns the requests no wire carries, in the order the steps made them.
+    /// that the system is quiet. Returns the passed-through requests, in the order the steps made them.
     public mutating func run(_ action: Action) throws -> [TransitionEffectObservation] {
         var context = CheckingContext(registers: CheckingRegisters())
         var outputs = try take(steps(checking: &context).filter { $0.action == action })
-        var order = SystemScheduling.firstOrder(count: Spec.wires.count)
+        var order = SystemScheduling.firstOrder(count: Self._systemInsideStepCount)
         while try runNext(order: &order, outputs: &outputs) != 0 {}
         return outputs
     }
@@ -109,7 +132,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// quiet. `order` is the scheduler's: every inside step once, the one that ran longest ago first.
     mutating func runNext(order: inout [Int], outputs: inout [TransitionEffectObservation]) throws -> Int {
         var context = CheckingContext(registers: CheckingRegisters())
-        let inside = try Spec.wires.indices.map { try delivery(on: $0, checking: &context) }
+        let inside = try (1..<Self._systemInsideStepCount + 1).map { try insideStep($0, checking: &context) }
         let next = SystemScheduling.nextToRun(order: order, enabled: Self.numbers(of: inside), oldestFirst: false)
         switch next {
         case 0:

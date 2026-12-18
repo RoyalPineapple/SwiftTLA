@@ -128,18 +128,18 @@ struct SystemFollowsSchedulingModelTests {
     @Test("A running system picks the model's step at every turn, round robin, until it is quiet")
     func runningSystemPicksTheModelsSteps() throws {
         let split = try runSideBySide(SplitAndEcho._SwiftTLASystem.self,
-                                      [(0, .splitter(.split)), (0, .splitter(.split))])
+                                      [(0, .split), (0, .split)])
         // Both echoes, then both answers, in the order of the wires: round robin from wire 1.
         #expect(split.picks == [[1, 2, 3, 4], [1, 2, 3, 4]])
-        // The second answer of the first round sends `bothBack`, which no wire carries.
+        // The second answer of the first round sends `bothBack`, which the system passes through.
         #expect(split.outputs.map(\.count) == [1, 0])
 
         let pairing = try runSideBySide(Pairing._SwiftTLASystem.self,
-                                        [(2, .server(.block)), (0, .phone(.tapPair)), (0, .phone(.tapPair))])
+                                        [(2, .block), (0, .tapPair), (0, .tapPair)])
         // Request, check, denial, refusal: the phone is idle again and may ask again.
         #expect(pairing.picks == [[], [1, 2, 4, 6], [1, 2, 4, 6]])
 
-        let bell = try runSideBySide(BellAndLamp._SwiftTLASystem.self, [(0, .bell(.press)), (0, .bell(.press))])
+        let bell = try runSideBySide(BellAndLamp._SwiftTLASystem.self, [(0, .press), (0, .press)])
         // The lamp takes the first ring and refuses the second, which the wire drops.
         #expect(bell.picks == [[1], [1]])
     }
@@ -147,10 +147,10 @@ struct SystemFollowsSchedulingModelTests {
     @Test("run(_:) takes the input and then the picked steps until the system is quiet")
     func runEndsQuiet() throws {
         var system = try SplitAndEcho.Interleaving.makeMachine()
-        let outputs = try system.run(.splitter(.split))
-        #expect(outputs.count == 1)
+        let outputs = try system.run(.split)
+        #expect(outputs.map(\.signature) == ["bothBack()"])
         #expect(system.snapshot.queues.allSatisfy { $0.isEmpty })
         #expect(try !system.isEnabled(.deliver_splitter_left))
-        #expect(try system.isEnabled(.splitter(.split)))
+        #expect(try system.isEnabled(.split))
     }
 }

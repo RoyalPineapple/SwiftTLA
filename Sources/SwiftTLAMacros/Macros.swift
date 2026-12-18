@@ -10,7 +10,7 @@ import SwiftTLA
 /// A struct with independent actions can declare its `@Effects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -122,9 +122,11 @@ public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks the wires of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
-/// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested) }`.
-/// Each wire takes one effect of a member to one `@Action` of a member, through a queue of its own.
+/// Marks the wiring of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
+/// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested); Passthrough(\.phone, .tapPair) }`.
+/// A `Wire` takes one effect of a member to one `@Action` of a member, through a queue of its own. A `Passthrough`
+/// makes a member's action or effect the system's own, without a queue. `Ignored` drops effects. Every effect of
+/// every member is named exactly once; only passed-through actions are actions of the system.
 @attached(peer)
 public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 

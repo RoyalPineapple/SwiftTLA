@@ -46,8 +46,8 @@ struct WiredSystemTests {
         let initial = try MeteredLog.Interleaving.makeMachine()
         var path = initial
         try #require(try !path.isEnabled(.deliver_meter_reading))
-        try path.send(.meter(.tick))
-        try path.send(.meter(.tick))
+        try path.send(.tick)
+        try path.send(.tick)
         try path.send(.deliver_meter_reading)
         try path.send(.deliver_meter_reading)
         #expect(try !path.isEnabled(.deliver_meter_reading))
@@ -62,13 +62,12 @@ struct WiredSystemTests {
     @Test("A wire with unaccepted: .discard drops a message its receiver refuses")
     func discardingWire() throws {
         var path = try BellAndLamp.Interleaving.makeMachine()
-        try path.send(.bell(.press))
+        try path.send(.press)
         #expect(try !path.isEnabled(.discard_bell_ring))
         try path.send(.deliver_bell_ring)
-        try path.send(.bell(.press))
+        try path.send(.press)
         #expect(try !path.isEnabled(.deliver_bell_ring))
         #expect(try path.isEnabled(.discard_bell_ring))
-        #expect(try !path.isEnabled(.lamp(.light)))
         try path.send(.discard_bell_ring)
         #expect(try !path.isEnabled(.discard_bell_ring))
     }
@@ -83,6 +82,32 @@ struct WiredSystemTests {
             return
         }
         #expect(report.description.contains("counter.belowTwo"))
+    }
+
+    @Test("as: gives a passed-through action and a passed-through effect the system's own names")
+    func renamedPassthroughs() throws {
+        var system = try RenamedSplit.Interleaving.makeMachine()
+        #expect(try system.isEnabled(.start))
+        let outputs = try system.run(.start)
+        #expect(outputs.map(\.signature) == ["done()"])
+        #expect(try system.formalCall(for: .start).name == "start")
+    }
+
+    @Test("An ignored effect is dropped, and a passed-through effect leaves the system in the same step")
+    func ignoredEffectLeavesNoOutput() throws {
+        var quiet = try QuietSplit.Interleaving.makeMachine()
+        #expect(try quiet.run(.split).isEmpty)
+        #expect(quiet.snapshot.queues.allSatisfy { $0.isEmpty })
+
+        // The splitter's second acknowledgement is the step that sends `bothBack`: the output is that step's.
+        var loud = try SplitAndEcho.Interleaving.makeMachine()
+        try loud.send(.split)
+        try loud.send(.deliver_splitter_left)
+        try loud.send(.deliver_splitter_right)
+        try loud.send(.deliver_left_back)
+        var context = CheckingContext(registers: SplitAndEcho.Interleaving.CheckingRegisters())
+        let last = try loud.steps(checking: &context).filter { $0.action == .deliver_right_back }
+        #expect(last.map { $0.outputs.map(\.signature) } == [["bothBack()"]])
     }
 
     // MARK: - Diagnostics
@@ -195,7 +220,7 @@ struct WiredSystemTests {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()"))
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("SystemMemberMachine"), "\(result.output)")
+        #expect(result.output.contains("SystemMemberModel"), "\(result.output)")
     }
 
     private static let worker = """
@@ -208,6 +233,123 @@ struct WiredSystemTests {
             }
         }
         """
+
+    /// The members of the default system in a file of their own, so that the system cannot read them.
+    private static let membersFile = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
+        @Effects enum DeviceOut: Hashable, Sendable { case accepted }
+
+        \(WiredSystemSourceFixture.phone)
+
+        \(WiredSystemSourceFixture.device)
+        """
+
+    /// A system of the members in `membersFile`, with `wires`, and a client that uses it with `client`.
+    private func typeCheckAcrossFiles(wires: String, client: String = "") throws -> (status: Int32, output: String) {
+        let system = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Linked {
+                \(WiredSystemSourceFixture.stored)
+
+                @Wiring var wires: Wires<Self> {
+                    \(wires)
+                }
+            }
+            """
+        let main = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() throws {
+                    \(client)
+                }
+            }
+            """
+        return try runExternalGeneratedConsumer(files: [("Members.swift", Self.membersFile), ("System.swift", system),
+            ("Client.swift", main)], run: false)
+    }
+
+    @Test("Checked by Swift: a wiring names every effect of every member, also of a member declared in another file")
+    func forgottenEffect() throws {
+        let result = try typeCheckAcrossFiles(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Passthrough(\\.phone, .tapPair)
+            """)
+        #expect(result.status != 0, "\(result.output)")
+        #expect(result.output.contains("error:") && result.output.contains("_EveryEffect")
+            && result.output.contains("'accepted'"), "\(result.output)")
+    }
+
+    @Test("Checked by Swift: an action that no Passthrough names cannot be sent from outside")
+    func actionNotPassedThrough() throws {
+        let passed = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
+            var system = try Linked.Interleaving.makeMachine()
+            try system.send(.tapPair)
+            """)
+        #expect(passed.status == 0, "\(passed.output)")
+        let result = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
+            var system = try Linked.Interleaving.makeMachine()
+            try system.send(.paired)
+            """)
+        #expect(result.status != 0, "\(result.output)")
+        #expect(result.output.contains("error:") && result.output.contains("paired"), "\(result.output)")
+    }
+
+    @Test("Checked by Swift: a passed-through effect is no action of the system")
+    func effectIsNoAction() throws {
+        let result = try typeCheckAcrossFiles(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Passthrough(\\.device, .accepted, as: "linked")
+            Passthrough(\\.phone, .tapPair)
+            """, client: """
+            var system = try Linked.Interleaving.makeMachine()
+            try system.send(.linked)
+            """)
+        #expect(result.status != 0, "\(result.output)")
+        #expect(result.output.contains("error:"), "\(result.output)")
+    }
+
+    @Test("A public name is used once in a system")
+    func duplicatePublicName() {
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: WiredSystemSourceFixture.wires + """
+
+            Passthrough(\\.phone, .paired, as: "tapPair")
+            """), "is used twice")
+    }
+
+    @Test("The name given with as: is a Swift identifier")
+    func invalidPublicName() {
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Wire(\\.device, .accepted, to: \\.phone, .paired)
+            Passthrough(\\.phone, .tapPair, as: "tap pair")
+            """), "is not a valid Swift identifier")
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Wire(\\.device, .accepted, to: \\.phone, .paired)
+            Passthrough(\\.phone, .tapPair, as: "default")
+            """), "is not a valid Swift identifier")
+    }
+
+    @Test("An effect is named in one line of the wiring")
+    func effectNamedInTwoWords() {
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: WiredSystemSourceFixture.wires + """
+
+            Ignored(\\.device, .accepted)
+            """), "is already named in the wiring")
+        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
+            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
+            Passthrough(\\.device, .accepted)
+            Ignored(\\.device, .accepted)
+            Passthrough(\\.phone, .tapPair)
+            """), "is already named in the wiring")
+    }
 
     @Test("Rule 2: an effect has at most one wire")
     func effectWiredTwice() {
@@ -235,25 +377,6 @@ struct WiredSystemTests {
         expectDiagnostic(WiredSystemSourceFixture.source(
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var phones: [Int: Phone] = [:]"),
             "Members stored in a collection")
-    }
-
-    @Test("A system as a member of a system is not supported yet")
-    func nestedSystem() {
-        let inner = """
-            @TLAModel
-            struct Inner {
-                \(WiredSystemSourceFixture.phone)
-                \(WiredSystemSourceFixture.device)
-                \(WiredSystemSourceFixture.stored)
-                @Wiring var wires: Wires<Self> {
-                    \(WiredSystemSourceFixture.wires)
-                }
-            }
-            """
-        expectDiagnostic(WiredSystemSourceFixture.source(
-            models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, inner],
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var inner = Inner()"),
-            "A system as a member of a system is not supported yet")
     }
 
     @Test("Lossy wires are not supported yet")

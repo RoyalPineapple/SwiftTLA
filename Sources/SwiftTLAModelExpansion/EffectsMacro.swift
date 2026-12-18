@@ -129,8 +129,9 @@ extension EffectsExpansion {
         for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
         // The types an effect carries, as a function that a system's generated wire passes beside the receiving action,
         // so that Swift checks that the two take the same values. An ambiguous base name has none, and its wire fails.
+        // Any other name, such as an action that a wired model passes through, has `SystemNoPayload`.
         let payloads = payloadTypes.filter { entry in payloadTypes.filter { $0.name == entry.name }.count == 1 }.map { entry in
-            "\(access)static func `\(entry.name)`(\(entry.types.map { "_: " + $0 }.joined(separator: ", "))) {}"
+            "\(access)func `\(entry.name)`(\(entry.types.map { "_: " + $0 }.joined(separator: ", "))) {}"
         }
         let receiver = isProtocol ? "any \(name)" : "(\(name)) -> Void"
         let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
@@ -154,9 +155,17 @@ extension EffectsExpansion {
                 private init() {}
                 \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
             }
+            /// Every effect of the family, one requirement each. A system declares a type of this protocol for each
+            /// member, with a member for each effect its wiring names, so Swift names an effect the wiring leaves out.
+            \(access)protocol _EveryEffect {
+                \(wireNames.map { "static var `\($0)`: Swift.Void { get }" }.joined(separator: "\n"))
+            }
             /// The values each effect carries, in order, for the wires of a system.
-            \(access)enum _Payload {
+            @dynamicMemberLookup
+            \(access)struct _Payload {
+                \(access)init() {}
                 \(payloads.joined(separator: "\n"))
+                \(access)subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
             }
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)

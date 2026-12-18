@@ -63,6 +63,8 @@ private struct DeclarationFacts {
     let terminalActionName: String?
     /// The machine builds the author's struct with `init(_swiftTLALoading:)` for each step and claim.
     let loadsAuthoredState: Bool
+    /// The model can be a member of a system (`SystemMemberModel`).
+    let isSystemMember: Bool
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
@@ -82,6 +84,7 @@ private struct DeclarationFacts {
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
         loadsAuthoredState = model.loadsAuthoredState
+        isSystemMember = model.isSystemMember
     }
 }
 
@@ -540,15 +543,23 @@ extension ModelExpansion {
     ) throws -> [ExtensionDeclSyntax] {
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty)
+        let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty,
+            systemMember: systemMember)
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
-    /// machine loads a state into the author's struct with.
+    /// machine loads a state into the author's struct with. `systemMember` says that the macro declares the conformance
+    /// `SystemMemberModel`, which a model that a system can hold then gets: a macro of a plugin that does not declare
+    /// it gives none.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
-        conforming: Bool = true
+        conforming: Bool = true, systemMember: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
+        // A wired model is a member of other models: its machine is its `Interleaving`.
+        if WiredSystemSyntax.recognizes(declaration) {
+            return systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
+        }
         guard let facts = declarationFacts(declaration) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
         // The loading initializer goes in an extension: one in the struct's body would take away its memberwise initializer.
@@ -557,7 +568,8 @@ extension ModelExpansion {
         }
         guard conforming else { return extensions }
         if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
-            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")] + extensions
+            let member = systemMember && facts.isSystemMember ? ", SwiftTLA.SystemMemberModel" : ""
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
         }
         guard declaration.is(StructDeclSyntax.self), facts.hasState else { return extensions }
         if !facts.configured {

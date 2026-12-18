@@ -4,9 +4,13 @@ import SwiftTLACompilerSupport
 
 /// The members `@TLAModel` writes in a system: the specification that `SystemMachine` runs.
 ///
-/// The system's own syntax gives the roles, the wires and the claims. Everything a member declares is named through
-/// the member's type (`Phone.Action`, `Phone.Machine.SystemEffects`, `Phone.Machine.Property`), so Swift resolves it wherever
-/// the member is declared and checks each wire against it. Nothing here reads a member's declaration.
+/// The system's own syntax gives the roles, the wiring and the claims. Everything a member declares is named through
+/// the member's type (`Phone.Machine.Action`, `Phone.Machine.SystemEffects`, `Phone.Machine.Property`), so Swift resolves
+/// it wherever the member is declared and checks each line against it. Nothing here reads a member's declaration: Swift
+/// tells a passed-through action from a passed-through effect, and names an effect the wiring leaves out.
+///
+/// The system is a member of other systems: its `Machine` is its `Interleaving`, whose `SystemEffects` are the effects
+/// its `Passthrough` lines pass out.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
@@ -27,7 +31,7 @@ extension SwiftBackend {
         let index = Dictionary(uniqueKeysWithValues: system.members.enumerated().map { ($0.element.handle, $0.offset) })
         let typeOf = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0.typeName) })
 
-        var actionCases = system.members.map { "case \(name($0.handle))(\($0.typeName).Action)" }
+        var actionCases: [String] = []
         var wires: [String] = []
         for wire in system.wires {
             let delivery = PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)
@@ -47,10 +51,56 @@ extension SwiftBackend {
             let receiver = typeOf[wire.receiverHandle] ?? wire.receiverHandle
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[wire.senderHandle] ?? 0), \(sender).self, effect: \(String(reflecting: wire.effect)),
-                payload: \(sender).Machine.SystemEffects._Payload.\(name(wire.effect)),
+                payload: \(sender).Machine.SystemEffects._Payload().\(name(wire.effect)),
                 to: \(index[wire.receiverHandle] ?? 0), \(receiver).self, action: \(wire.actionExpression.trimmedDescription),
                 unaccepted: \(policy), delivery: .\(name(delivery)), discard: \(discard))
             """)
+        }
+
+        // A passthrough line is the system's action `_input(line)` when it names an action. Swift picks the overload of
+        // `_systemInput` and of `SystemPassthrough.init`: for an effect, the static is no `Action`.
+        let input = WiredSystemSyntax.inputCaseName
+        actionCases.append("case \(input)(Swift.Int)")
+        // The inside steps of a member, under its role. A member of `@Action` steps has none.
+        for member in system.members {
+            actionCases.append("case \(name(WiredSystemSyntax.insideCaseName(member.handle)))(\(member.typeName).Machine.Action)")
+        }
+        var passthroughs: [String] = []
+        // The system's own effect family, from the same lines: Swift picks the overload of `_systemOutput`, so only a
+        // passed-through effect is an `Effect`, and `_Payload` gives its values only for an effect.
+        var effects: [String] = [], payloads: [String] = []
+        for (line, passthrough) in system.passthroughs.enumerated() {
+            let member = typeOf[passthrough.memberHandle] ?? passthrough.memberHandle
+            actionCases.append("""
+            public static let \(name(passthrough.publicName)) = SwiftTLA._systemInput(Self.\(input)(\(line)), \(member).self,
+                .\(name(passthrough.name)))
+            """)
+            passthroughs.append("""
+            SwiftTLA.SystemPassthrough(member: \(index[passthrough.memberHandle] ?? 0), \(member).self, .\(name(passthrough.name)),
+                written: \(String(reflecting: passthrough.name)), name: \(String(reflecting: passthrough.publicName)),
+                input: .\(input)(\(line)))
+            """)
+            effects.append("""
+            public static let \(name(passthrough.publicName)) = SwiftTLA._systemOutput(Effect(), \(member).self,
+                .\(name(passthrough.name)))
+            """)
+            payloads.append("""
+            public let \(name(passthrough.publicName)) = \(member).Machine.SystemEffects._Payload().\(name(passthrough.name))
+            """)
+        }
+        // Every effect of every member is named once: a type of the member's `_EveryEffect` protocol with a member for
+        // each name the wiring gives the member. Swift names an effect that it leaves out. A passed-through action is
+        // one more member, which the protocol does not ask for.
+        let everyEffect = system.members.map { member in
+            let names = system.wires.filter { $0.senderHandle == member.handle }.map(\.effect)
+                + system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
+                + system.ignored.filter { $0.memberHandle == member.handle }.flatMap(\.effects)
+            return """
+            /// Every effect of `\(member.handle)` is wired, passed through or ignored.
+            private enum \(name("_EveryEffectOf_" + member.handle)): \(member.typeName).Machine.SystemEffects._EveryEffect {
+                \(names.map { "static var \(name($0)): Swift.Void { () }" }.joined(separator: "\n"))
+            }
+            """
         }
 
         var ownProperties = system.claims.map(\.name)
@@ -62,13 +112,13 @@ extension SwiftBackend {
             + system.members.map { "case \(name($0.handle))(\($0.typeName).Machine.Property)" }
 
         let members = system.members.map { member in
-            let role = name(member.handle)
+            let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
             SwiftTLA.SystemMember(\(member.typeName).self, role: \(String(reflecting: member.handle)),
-                action: { .\(role)($0) },
+                action: Action.\(inside),
                 memberAction: { action in
-                    guard case .\(role)(let value) = action else { return nil }
-                    return value
+                    guard case .\(inside)(let memberAction) = action else { return nil }
+                    return memberAction
                 },
                 property: Property.\(role))
             """
@@ -91,17 +141,36 @@ extension SwiftBackend {
         /// run, the order the engine model `SystemScheduling` picks.
         public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
 
-        /// How the system is checked. The checked machine is `\(checked)`.
-        public enum Machine {
-            public typealias Action = \(checked).Action
-            public typealias Property = \(checked).Property
-            public typealias ValidationScenario = \(checked).ValidationScenario
-        }
+        /// The machine of the system, as a model holding it names it.
+        public typealias Machine = \(checked)
 
-        /// The system as `SystemMachine` runs it: its members, its wires and its claims, in the order written.
+        /// The system as `SystemMachine` runs it: its members, its wiring and its claims, in the order written.
         public enum \(specification): SwiftTLA.SystemSpecification {
             public typealias Model = \(typeName)
 
+            /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
+            /// effects, by their public names.
+            public enum SystemEffects: SwiftTLA.WiredEffects {
+                public struct Effect: Swift.Sendable {
+                    private init() {}
+                    \(effects.joined(separator: "\n"))
+                }
+
+                /// Every effect of the system, for the check that a model holding it names each one. Swift alone knows
+                /// which lines are effects, so it holds none: see Documentation/Proposals/CheckingMachinesTogether.md.
+                public protocol _EveryEffect {}
+
+                /// The values each passed-through effect carries, as the member's own family gives them.
+                @dynamicMemberLookup
+                public struct _Payload {
+                    public init() {}
+                    \(payloads.joined(separator: "\n"))
+                    public subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
+                }
+            }
+
+            /// One action for each passed-through action, by its public name, the deliveries and discards of the wires,
+            /// and the inside steps of each member. A member's other actions are not the system's.
             public enum Action: Hashable, Sendable {
                 \(actionCases.joined(separator: "\n"))
             }
@@ -121,6 +190,10 @@ extension SwiftBackend {
             ]
 
             public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]
+
+            public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
+
+            \(everyEffect.joined(separator: "\n\n"))
 
             public static let claims: [SwiftTLA.SystemClaim<\(specification)>] = [\(list(claims))]
 

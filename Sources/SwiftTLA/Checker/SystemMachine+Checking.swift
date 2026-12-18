@@ -70,16 +70,15 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
-    /// Each box's actions that no wire delivers to, then each delivery and discard.
+    /// Each passed-through action, then each delivery and discard, then the actions of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        let wires = Spec.wires
-        var result: [Action] = []
-        for (index, member) in Spec.members.enumerated() {
-            result += try member.candidates(snapshot.members[index], wires.filter { $0.receiver == index })
-        }
-        for wire in wires {
+        var result = Spec.passthroughs.compactMap { $0.input?.action }
+        for wire in Spec.wires {
             result.append(wire.delivery)
             if let discard = wire.discard { result.append(discard) }
+        }
+        for (index, member) in Spec.members.enumerated() {
+            result += try member.candidates(snapshot.members[index])
         }
         return result
     }
@@ -94,6 +93,9 @@ extension SystemMachine {
             if action == wire.discard {
                 return FormalActionCall(name: PairedMachines.discardStepName(from: sender, effect: wire.effect))
             }
+        }
+        if let passthrough = Spec.passthroughs.first(where: { $0.input?.action == action }) {
+            return FormalActionCall(name: passthrough.name)
         }
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(snapshot.members[index], action) { return call }
@@ -133,7 +135,7 @@ extension SystemMachine {
         return names
     }
 
-    /// A box's claim is shown as `role.name`.
+    /// A box's claim is shown as `role.name`, and a claim of a box of a box as `role.role.name`.
     public static var propertyDisplayNames: [Property: String] {
         var names = formalPropertyNames
         for member in Spec.members { names.merge(member.propertyDisplayNames) { _, display in display } }
@@ -229,7 +231,7 @@ extension SystemMachine {
     }
 
     /// Each wire is weakly fair: a message its receiver can take is delivered, or dropped when the wire discards.
-    /// Each box keeps its own fairness.
+    /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
         let members = Spec.members
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = Spec.wires.map { wire in
@@ -278,12 +280,49 @@ extension SystemMachine {
     }
 
     public func describeForReport(_ snapshot: SystemSnapshot) throws -> String {
+        try Self.describe(snapshot, prefix: "").joined(separator: " · ")
+    }
+
+    /// Each box's state and each waiting queue, under its path from the top model: `prefix` is the path of this
+    /// system, with its dot.
+    static func describe(_ snapshot: SystemSnapshot, prefix: String) throws -> [String] {
         let members = Spec.members
-        var parts = try members.indices.map { try members[$0].describe(snapshot.members[$0]) }
+        var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
         for (position, wire) in Spec.wires.enumerated() where !snapshot.queues[position].isEmpty {
-            parts.append(members[wire.sender].role + "." + wire.effect + " waits: "
+            parts.append(prefix + members[wire.sender].role + "." + wire.effect + " waits: "
                 + snapshot.queues[position].map(\.signature).joined(separator: ", "))
         }
-        return parts.joined(separator: " · ")
+        return parts
+    }
+}
+
+/// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
+/// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
+extension SystemMachine: SystemMemberMachine {
+    public typealias SystemModel = Spec.Model
+    public typealias SystemEffects = Spec.SystemEffects
+
+    /// A system's state holds no requests: the requests of its steps are their outputs.
+    public func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation]) {
+        (member: self, requests: [])
+    }
+
+    public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try steps(checking: &context).filter { $0.action == action }.map { (member: $0.machine, requests: $0.outputs) }
+    }
+
+    public func _systemInsideSteps(_ number: Int) throws
+        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try insideStep(number, checking: &context).map { (action: $0.action, member: $0.machine, requests: $0.outputs) }
+    }
+
+    public func _systemModel() throws -> Spec.Model {
+        try Self.model(at: snapshot)
+    }
+
+    public func _systemDescription(at path: String) throws -> [String] {
+        try Self.describe(snapshot, prefix: path + ".")
     }
 }
