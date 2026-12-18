@@ -134,6 +134,12 @@ package enum SourceDeclarationTypes {
     /// Qualified spellings must name the module that owns the recognized type.
     package static func inheritedTypeNames(in clause: InheritanceClauseSyntax?) -> Set<String> {
         Set(clause?.inheritedTypes.compactMap { inherited -> String? in
+            // Generated code names the standard types through the library, so a model's own `Swift` or `String` cannot hide them.
+            switch inherited.type.trimmedDescription {
+            case "SwiftTLA.TLAValue.StringLiteralType": return "String"
+            case "SwiftTLA.TLAValue.IntegerLiteralType": return "Int"
+            default: break
+            }
             if let type = inherited.type.as(IdentifierTypeSyntax.self), type.genericArgumentClause == nil {
                 return type.name.sourceIdentifierName
             }

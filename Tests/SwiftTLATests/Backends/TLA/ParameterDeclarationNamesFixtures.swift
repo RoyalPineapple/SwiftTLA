@@ -68,8 +68,8 @@ struct ParameterAndModelValueNames {
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [
-            .run("Same", configuration: .init(leader: .leader), checking: Set(Machine.Property.allCases)),
-            .run("Different", configuration: .init(leader: .other), checking: Set(Machine.Property.allCases))
+            .run("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
+            .run("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
         ]
     }
 }

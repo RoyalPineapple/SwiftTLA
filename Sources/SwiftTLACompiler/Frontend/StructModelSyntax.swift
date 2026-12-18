@@ -104,6 +104,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
             actions: Dictionary(methods) { first, _ in first }, process: processFacts,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.isGeneric = model.genericParameterClause != nil
         facts.constraints = claimNames(.constraint).map(\.swiftName)
         facts.actionConstraints = claimNames(.actionConstraint).map(\.swiftName)
         facts.stateConstraintNames = properties.filter { $0.role == .constraint }.map(\.name)
@@ -576,7 +577,7 @@ package struct StructModelSyntax {
         let conformance = hasFairness ? ", SwiftTLA.FairnessAction" : ""
         let selectors = hasFairness ? fairnessTargets(access: access) : ""
         if !allActions.isEmpty && allActions.allSatisfy(\.parameters.isEmpty) {
-            source += "\(access)enum \(Self.actionTypeName): String, CaseIterable, Sendable\(conformance) {\n"
+            source += "\(access)enum \(Self.actionTypeName): SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable\(conformance) {\n"
                 + allActions.map { "    case \($0.swiftName) = \(String(reflecting: $0.formalName))" }.joined(separator: "\n")
                 + "\n\(selectors)}\n"
         } else if hasMachine {

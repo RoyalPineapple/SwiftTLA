@@ -63,6 +63,8 @@ package struct GeneratedSurface: Sendable {
         /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
         /// the struct, the loading one too, so the machine gives it a value to choose.
         package var defaultsChoose = false
+        /// The struct has generic parameters, where Swift allows no static stored property.
+        package var isGeneric = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
         /// The model writes `Checking`, so the machine binds the search level around the author's code.

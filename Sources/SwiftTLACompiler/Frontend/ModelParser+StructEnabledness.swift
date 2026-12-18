@@ -10,10 +10,10 @@ extension StructModelSyntax {
     /// state the step started in: whether the argument is in the action's domain and some run of the action's own method
     /// completes there, as an `ENABLED` in a TLA+ action reads the state before the step.
     static let enablednessDeclarations = """
-    private enum _EnabledStep: Swift.Sendable {
+    private enum _EnabledStep: Sendable {
         case action(Action)
     }
-    private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action): return SwiftTLA._authoredIsEnabled(action)
         }

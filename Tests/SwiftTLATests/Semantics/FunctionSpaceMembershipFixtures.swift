@@ -69,12 +69,11 @@ struct FunctionSpaceMembershipModel {
     private(set) var zero = 0
 
     @Action mutating func accepted() {
-        result = Dictionary.all(from: Key.allCases, to: Set([0, 1]))
-            .contains(Dictionary(uniqueKeysWithValues: Key.allCases.map { key in (key, 0) }))
+        result = Dictionary.all(from: Key.allCases, to: Set([0, 1])).contains([Key.first: 0, Key.second: 0, Key.third: 0])
     }
 
     @Action mutating func candidateFailure() {
         result = Dictionary.all(from: Key.allCases, to: Set<Int>())
-            .contains(Dictionary(uniqueKeysWithValues: Key.allCases.map { key in (key, 1 / zero) }))
+            .contains([Key.first: 1 / zero, Key.second: 1 / zero, Key.third: 1 / zero])
     }
 }

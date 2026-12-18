@@ -15,7 +15,7 @@ extension StructModelSyntax {
                 declarations.append("\(access)static func `\(name)`(\(argument)) -> Self { Self() }")
             }
         }
-        return "\(access)struct FairnessTarget: Swift.Sendable {\n\(declarations.joined(separator: "\n"))\n}\n"
+        return "\(access)struct FairnessTarget: Sendable {\n\(declarations.joined(separator: "\n"))\n}\n"
     }
 }
 

@@ -27,7 +27,7 @@ struct JobWorker {
     @Step private mutating func take() throws {
         try #when(!inbox.isEmpty)
         current = inbox[0]
-        inbox.removeFirst()
+        inbox = Array(inbox.dropFirst())
     }
 
     @Step private mutating func finish() {

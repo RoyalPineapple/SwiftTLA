@@ -1844,8 +1844,13 @@ extension SwiftEmitter {
         if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
             arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
         }
+        // Swift allows no static stored property in a generic type, so a generic model builds its control on each use.
+        let control = "SwiftTLA._AuthoredProcessControl(turns: [\(results)])"
+        let controlDeclaration = model.surface.authoredStruct?.isGeneric == true
+            ? "private static var _processControl: SwiftTLA._AuthoredProcessControl { \(control) }"
+            : "private static let _processControl = \(control)"
         return """
-        private static let _processControl = SwiftTLA._AuthoredProcessControl(turns: [\(results)])
+        \(controlDeclaration)
         private static func _turnLocation(_ turn: SwiftTLA.TLAValue.IntegerLiteralType) throws -> _ControlLocation {
             switch turn {
             \(cases)

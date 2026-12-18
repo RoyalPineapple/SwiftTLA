@@ -99,7 +99,7 @@ extension StructModelSyntax {
                 }
                 let clause = handedInputs.isEmpty ? "" : "<" + handedInputs.map { "Handed\($0)" }.joined(separator: ", ") + ">"
                 let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
-                let handed = returned.map { "(" + $0 + ")" } ?? "Swift.Void"
+                let handed = returned.map { "(" + $0 + ")" } ?? "Void"
                 source += """
                 private static func \(head) async throws\(result) {
                     try await SwiftTLA._awaitedTurn(\(index), returning: \(handed).self)
@@ -116,7 +116,7 @@ extension StructModelSyntax {
             // `finished` is the last case: the process function has returned.
             let cases = (positions.map { "case " + $0.function.name.trimmedDescription } + ["case finished"]).joined(separator: "\n")
             source += """
-            enum Position: Swift.Hashable, Swift.Sendable, Swift.CaseIterable {
+            enum Position: Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 
