@@ -21,49 +21,49 @@ extension SystemScheduling {
 }
 
 extension BipartiteMatching.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension DependencyOrder.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension EffectDelivery.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension ExplorationControl.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension InitializationCertificate.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension PostOrderClosure.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension ShortestTraceSearch.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension SimulationControl.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension StronglyConnectedComponents.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension SystemScheduling.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension ValueNumbering.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension VisibleSymbols.Machine {
-    public mutating func step(_ action: Action) throws { try send(action) }
+    mutating func step(_ action: Action) throws { try send(action) }
 }
