@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects protocol Commands: Sendable { func stop() }
-@TLAEffects enum Message: Sendable { case stop }
+@Effects protocol Commands: Sendable { func stop() }
+@Effects enum Message: Sendable { case stop }
 
 typealias LeakedRequest = CommandsRequests.Request
 

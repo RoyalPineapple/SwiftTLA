@@ -7,7 +7,7 @@ import SwiftTLA
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
 /// Supply `named:` to use a different formal module name while keeping the Swift type name.
-/// A struct with independent actions can declare its `@TLAEffects` family with `effects:`.
+/// A struct with independent actions can declare its `@Effects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
@@ -167,7 +167,7 @@ public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String]
 
 /// Declares one family of transition effects using protocol methods or enum cases.
 @attached(peer, names: suffixed(Requests))
-public macro TLAEffects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
+public macro Effects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
 
 /// A computed projection into another model's State, named by its property. Include its Configuration as
 /// the first element of a (configuration: ..., state: ...) tuple for a configured model.

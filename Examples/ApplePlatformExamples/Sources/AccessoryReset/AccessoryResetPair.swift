@@ -7,12 +7,12 @@ import SwiftTLAMacros
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
 macro AccessoryModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
-@TLAEffects
+@Effects
 enum ResetHubEffect: Sendable {
     case linkLost
 }
 
-@TLAEffects
+@Effects
 enum ResetAccessoryEffect: Sendable {
     case requestLink
 }

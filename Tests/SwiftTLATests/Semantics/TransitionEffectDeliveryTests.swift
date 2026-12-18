@@ -34,7 +34,7 @@ struct TransitionEffectDeliveryTests {
             _ = try CompiledModel(contentsOf: fixture, declarationNamed: "Mixed")
             Issue.record("Expected rejection of the second effects declaration")
         } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "Register one @TLAEffects declaration.")
+            #expect(diagnostic.message == "Register one @Effects declaration.")
         }
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
@@ -88,10 +88,10 @@ struct TransitionEffectDeliveryTests {
             "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
         source += try "\n" + String(contentsOf: project.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
         if receiver == "enum" {
-            let start = try #require(source.range(of: "@TLAEffects")).lowerBound
+            let start = try #require(source.range(of: "@Effects")).lowerBound
             let end = try #require(source.range(of: "@TLAModel", range: start..<source.endIndex)).lowerBound
             source.replaceSubrange(start..<end, with: """
-            @TLAEffects
+            @Effects
             public enum CameraEffects: Sendable {
                 case startCapture, capturePhoto, dismissPreview
                 case showPreview(item: Int)

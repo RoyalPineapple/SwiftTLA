@@ -4,7 +4,7 @@ import SwiftSyntaxMacros
 
 private struct InvalidRequirement: Error, CustomStringConvertible {
     let description: String
-    init(_ text: String) { description = "@TLAEffects: " + text }
+    init(_ text: String) { description = "@Effects: " + text }
 }
 
 public protocol EffectsExpansion: PeerMacro {}

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 public enum CentralEffect: Sendable {
     case startScanning, stopScanning
     /// Opens the connection that a device asked for. `connect` is a call on the central manager.
@@ -10,7 +10,7 @@ public enum CentralEffect: Sendable {
     case connectionsLost
 }
 
-@TLAEffects
+@Effects
 @MainActor
 public protocol DeviceEffects: Sendable {
     /// Asks the central to open a connection. Wired to the central.

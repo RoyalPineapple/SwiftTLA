@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 public enum DraftSaveRequest: Hashable, Sendable {
     case write(request: Int, revision: Int)
 }

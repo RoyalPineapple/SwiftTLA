@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 enum LampCommand: Hashable, Sendable {
     case light(level: Int)
 }

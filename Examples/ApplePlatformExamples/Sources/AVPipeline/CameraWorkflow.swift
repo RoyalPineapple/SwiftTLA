@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 @MainActor
 public protocol CameraEffects: Sendable {
     func startCapture()

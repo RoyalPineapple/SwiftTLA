@@ -112,7 +112,7 @@ struct PairedSpecificationTests {
         import SwiftTLA
         import SwiftTLAMacros
 
-        @TLAEffects enum ReadingEffect: Hashable, Sendable { case reading(value: Int) }
+        @Effects enum ReadingEffect: Hashable, Sendable { case reading(value: Int) }
 
         @TLAModel struct TypedDeliveryPair {
             @TLAModel(effects: ReadingEffect.self) struct Meter {

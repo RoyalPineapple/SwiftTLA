@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 enum CapacityEffect: Hashable, Sendable { case message }
 
 @TLAModel

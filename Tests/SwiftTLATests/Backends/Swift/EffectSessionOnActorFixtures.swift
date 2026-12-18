@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A receiver protocol with no actor of its own. A session calls it on the session's actor.
-@TLAEffects
+@Effects
 protocol SignalEffects: Sendable {
     func raise(level: Int)
 }

@@ -126,7 +126,8 @@ package struct StructModelSyntax {
         let asksNext = tokens.indices.contains { index in
             tokens[index] == "isEnabled" && Array(tokens[(index + 1)...].prefix(3)) == ["(", ".", "next"]
         }
-        guard !asksNext, !tokens.contains("Checking"), !importsFormalModule else { return [:] }
+        // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
+        guard !asksNext, !tokens.contains("Checking"), !tokens.contains("wasOnlyRequest"), !importsFormalModule else { return [:] }
         let names = properties.filter { $0.role == role }.compactMap { property -> (String, String)? in
             guard let variable = property.declaration.as(VariableDeclSyntax.self),
                   let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
@@ -339,11 +340,11 @@ package struct StructModelSyntax {
         let effects = arguments?.filter { $0.label?.text == "effects" } ?? []
         guard let argument = effects.first else { return nil }
         guard effects.count == 1 else {
-            throw SourceParseDiagnostic(message: "Register one @TLAEffects declaration.", source: argument)
+            throw SourceParseDiagnostic(message: "Register one @Effects declaration.", source: argument)
         }
         if argument.expression.is(NilLiteralExprSyntax.self) { return nil }
         guard let name = SpecTypeHeader.metatype(argument.expression) else {
-            throw SourceParseDiagnostic(message: "Use an explicit @TLAEffects declaration metatype, as in effects: CameraEffects.self.",
+            throw SourceParseDiagnostic(message: "Use an explicit @Effects declaration metatype, as in effects: CameraEffects.self.",
                 source: argument)
         }
         return (name, argument)

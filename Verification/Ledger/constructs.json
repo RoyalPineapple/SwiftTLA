@@ -3616,7 +3616,7 @@
       {
         "id": "L05",
         "family": "Linkage",
-        "placement": "@TLAEffects and effectful independent @Action",
+        "placement": "@Effects and effectful independent @Action",
         "entryDisposition": "supported",
         "entryRule": "Requests are staged with an actual transition and delivered from a successful committed path. Process and procedure statements do not gain an effect route; refused sends deliver zero requests.",
         "sources": [
@@ -3950,7 +3950,7 @@
       {
         "file": "Sources/SwiftTLAMacros/Macros.swift",
         "line": 142,
-        "signature": "public macro TLAEffects() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"EffectsMacro\")",
+        "signature": "public macro Effects() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"EffectsMacro\")",
         "cases": [
           "L05"
         ]

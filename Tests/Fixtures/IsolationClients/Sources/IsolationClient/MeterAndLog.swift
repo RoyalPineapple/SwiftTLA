@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 enum MeterEffect: Hashable, Sendable {
     case reading(value: Int)
 }

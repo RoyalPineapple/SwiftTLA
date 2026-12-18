@@ -1,6 +1,6 @@
 import Observation
 
-/// The builder namespace for one protocol or enum declared with @TLAEffects.
+/// The builder namespace for one protocol or enum declared with @Effects.
 public protocol TransitionEffects: Sendable {
     associatedtype Declaration = Self
     init()

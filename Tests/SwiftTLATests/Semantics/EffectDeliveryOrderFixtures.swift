@@ -3,14 +3,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @MainActor
-@TLAEffects
+@Effects
 protocol DeliveryEffects: Sendable {
     func open(channel: Int)
     func label(name: String, urgent: Bool)
     func close()
 }
 
-@TLAEffects
+@Effects
 enum DeliveryCommand: Hashable, Sendable {
     case open(channel: Int)
     case label(name: String, urgent: Bool)

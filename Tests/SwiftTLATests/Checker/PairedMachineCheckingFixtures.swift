@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 enum DeskEffect: Hashable, Sendable {
     /// Hands the book over. Not wired: the application does it.
     case lend
@@ -12,7 +12,7 @@ enum DeskEffect: Hashable, Sendable {
 }
 
 @MainActor
-@TLAEffects
+@Effects
 protocol BorrowerEffects: Sendable {
     /// Asks the desk for the book. Wired to the desk.
     func request()
@@ -263,7 +263,7 @@ struct LendingDeskReportingUnaccepted {
     }
 }
 
-@TLAEffects
+@Effects
 enum MeterEffect: Hashable, Sendable {
     case reading(value: Int)
 }
@@ -342,13 +342,13 @@ extension MisleadingMeterAndLog.Log.Action: CustomStringConvertible {
     var description: String { "DiscardReading(value: 0)" }
 }
 
-@TLAEffects
+@Effects
 enum PrioritySenderEffect: Hashable, Sendable {
     case reading(value: Int)
     case observedAcknowledgment
 }
 
-@TLAEffects
+@Effects
 enum PriorityReceiverEffect: Hashable, Sendable {
     case acknowledge
     case observedReading(value: Int)
@@ -400,7 +400,7 @@ struct QueuePriorityPair {
     }
 }
 
-@TLAEffects
+@Effects
 enum RallyEffect: Hashable, Sendable {
     case ball
 }
