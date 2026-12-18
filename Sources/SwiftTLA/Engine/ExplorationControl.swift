@@ -1673,7 +1673,8 @@ struct ExplorationControl {
             }
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            SwiftTLA._nativeGreater(configuration.`budget`, 0)
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`positiveBudget`
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try Self._assumptionsHold(in: _execution, configuration: configuration)

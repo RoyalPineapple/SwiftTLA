@@ -1814,18 +1814,8 @@ struct SimulationControl {
             }
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate0() && _predicate1()
-                    }
-                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater(configuration.`traceCount`, 0)
-                    }
-                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater(configuration.`maximumDepth`, 0)
-                    }
-                    return try _predicate2()
-                }())
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`positiveTraceCount` && _model.`positiveMaximumDepth`
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try Self._assumptionsHold(in: _execution, configuration: configuration)

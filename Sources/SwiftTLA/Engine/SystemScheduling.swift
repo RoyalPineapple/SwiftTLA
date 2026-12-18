@@ -2080,177 +2080,8 @@ struct SystemScheduling {
             }
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate4() && _predicate5()
-                    }
-                    func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate7() && _predicate8()
-                    }
-                    func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate9() && _predicate10()
-                    }
-                    func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate11() && _predicate12()
-                    }
-                    func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate13() && _predicate14()
-                    }
-                    func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate15() && _predicate16()
-                    }
-                    func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate17() && _predicate18()
-                    }
-                    func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate19() && _predicate20()
-                    }
-                    func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater(configuration.`boxes`, 0)
-                    }
-                    func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater(configuration.`capacity`, 0)
-                    }
-                    func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreaterOrEqual(configuration.`processes`, 0)
-                    }
-                    func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                        return _arithmetic2
-                                }()), 0)
-                    }
-                    func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(configuration.`receivers`), SwiftTLA._nativeCount(configuration.`senders`)))
-                    }
-                    func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try (configuration.`senders`).allSatisfy { (_box_166: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate21() && _predicate22()
-                                        }
-                                        func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeGreaterOrEqual(_box_166, 1)
-                                        }
-                                        func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeLessOrEqual(_box_166, configuration.`boxes`)
-                                        }
-                                        return try _predicate23()
-                                    }())
-                            })
-                    }
-                    func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try (configuration.`receivers`).allSatisfy { (_box_169: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate24() && _predicate25()
-                                        }
-                                        func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeGreaterOrEqual(_box_169, 1)
-                                        }
-                                        func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeLessOrEqual(_box_169, configuration.`boxes`)
-                                        }
-                                        return try _predicate26()
-                                    }())
-                            })
-                    }
-                    func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try SwiftTLA._nativeAllSatisfy(configuration.`discarding`) { (_wire_170: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate27() && _predicate28()
-                                        }
-                                        func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeSetContains(SwiftTLA._nativeSet(try SwiftTLA._nativeMap((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                                var ___rangeStart_172Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                                func ___rangeStart_172() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                    if let value = ___rangeStart_172Value {
-                                                                        return value
-                                                                    }
-                                                                    let value = 1
-                                                                    ___rangeStart_172Value = value
-                                                                    return value
-                                                                }
-                                                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                                        var ___rangeEnd_173Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                                        func ___rangeEnd_173() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                            if let value = ___rangeEnd_173Value {
-                                                                                return value
-                                                                            }
-                                                                            let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                            return _arithmetic2
-                                                                                }())
-                                                                            ___rangeEnd_173Value = value
-                                                                            return value
-                                                                        }
-                                                                        return (SwiftTLA._nativeLess((try ___rangeStart_172()), (try ___rangeEnd_173())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_172()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_173())
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            return _arithmetic2
-                                                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                                    }())
-                                                            }())) { (___binder_4_1_11_0_3_0_2_1_0_0_2_0_0_2_2_0_0_e0_171: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        ___binder_4_1_11_0_3_0_2_1_0_0_2_0_0_2_2_0_0_e0_171
-                                                    }, as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self), _wire_170)
-                                        }
-                                        func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try !_predicate30()
-                                        }
-                                        func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return SwiftTLA._nativeSetContains(configuration.`failing`, _wire_170)
-                                        }
-                                        return try _predicate29()
-                                    }())
-                            })
-                    }
-                    func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try SwiftTLA._nativeAllSatisfy(configuration.`failing`) { (_wire_174: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                SwiftTLA._nativeSetContains(SwiftTLA._nativeSet(try SwiftTLA._nativeMap((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_176Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_176() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_176Value {
-                                                            return value
-                                                        }
-                                                        let value = 1
-                                                        ___rangeStart_176Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_177Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_177() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_177Value {
-                                                                    return value
-                                                                }
-                                                                let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                    }())
-                                                                ___rangeEnd_177Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_176()), (try ___rangeEnd_177())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_176()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_177())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (___binder_4_1_11_0_3_0_2_1_0_0_2_0_0_2_2_0_0_e0_175: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            ___binder_4_1_11_0_3_0_2_1_0_0_2_0_0_2_2_0_0_e0_175
-                                        }, as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self), _wire_174)
-                            })
-                    }
-                    return try _predicate6()
-                }())
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`wellFormed`
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try Self._assumptionsHold(in: _execution, configuration: configuration)
@@ -2568,13 +2399,13 @@ struct SystemScheduling {
                                 }())
                         }())) { (_wire_107: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return try _predicate40() || _predicate41()
+                            func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                return try _predicate13() || _predicate14()
                             }
-                            func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return try _predicate43() || _predicate44()
+                            func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                return try _predicate16() || _predicate17()
                             }
-                            func _predicate43() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _after_105
                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -2595,7 +2426,7 @@ struct SystemScheduling {
                                 return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                         }()))
                             }
-                            func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _before_104
                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -2607,7 +2438,7 @@ struct SystemScheduling {
                                 return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                             }()), 0))
                             }
-                            func _predicate41() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _after_105
                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -2619,7 +2450,7 @@ struct SystemScheduling {
                                 return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                         }()), _capacity_1_106)
                             }
-                            return try _predicate42()
+                            return try _predicate15()
                         }())
                 })
         }
@@ -2696,16 +2527,16 @@ struct SystemScheduling {
                                 }())
                         }())) { (_step_131) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return try _predicate31() ? _predicate32() : _predicate33()
+                            func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                return try _predicate4() ? _predicate5() : _predicate6()
                             }
-                            func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return SwiftTLA._nativeGreater(_step_131, SwiftTLA._nativeCount(_length_1_124))
                             }
-                            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return SwiftTLA._nativeSetContains(_ready_1_128, _step_131)
                             }
-                            func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                            func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                 return (try SystemScheduling.Machine._nativeOperatorBody5({
                                             _step_131
                                         }, {
@@ -2731,7 +2562,7 @@ struct SystemScheduling {
                                             _capacity_1_130
                                         }, _nativeDepth))
                             }
-                            return try _predicate34()
+                            return try _predicate7()
                         }())
                 })
         }
@@ -2782,10 +2613,10 @@ struct SystemScheduling {
                                     }, _nativeDepth))
                             _ = _rest_123
                             return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                        return try _predicate35() || _predicate36()
+                                    func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        return try _predicate8() || _predicate9()
                                     }
-                                    func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         let _recordLeft: Delivery = _decision_122
                                         let _recordRight: Delivery = Delivery.`discard`
@@ -2795,10 +2626,10 @@ struct SystemScheduling {
                                         return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                             }())
                                     }
-                                    func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                        return try _predicate38() && _predicate39()
+                                    func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        return try _predicate11() && _predicate12()
                                     }
-                                    func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         let _recordLeft: Delivery = _decision_122
                                         let _recordRight: Delivery = Delivery.`deliver`
@@ -2808,7 +2639,7 @@ struct SystemScheduling {
                                         return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                             }())
                                     }
-                                    func _predicate39() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                         return (try SystemScheduling.Machine._nativeOperatorBody2({
                                                     _rest_123
                                                 }, {
@@ -2825,7 +2656,7 @@ struct SystemScheduling {
                                                     _capacity_1_121
                                                 }, _nativeDepth))
                                     }
-                                    return try _predicate37()
+                                    return try _predicate10()
                                 }())
                         }())
                 }())

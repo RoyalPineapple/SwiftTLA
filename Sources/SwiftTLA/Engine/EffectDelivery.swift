@@ -1356,18 +1356,8 @@ struct EffectDelivery {
             }
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate0() && _predicate1()
-                    }
-                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreater(configuration.`maximumRequests`, 0)
-                    }
-                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return SwiftTLA._nativeGreaterOrEqual(configuration.`maximumNesting`, 0)
-                    }
-                    return try _predicate2()
-                }())
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`positiveMaximumRequests` && _model.`nonnegativeMaximumNesting`
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try Self._assumptionsHold(in: _execution, configuration: configuration)
