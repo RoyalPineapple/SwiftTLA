@@ -104,25 +104,6 @@ struct CheckReportTests {
         #expect(limited.context.traversal?.distinctStates == 1)
     }
 
-    @Test("A simulation selection reports actual sampled starts even when invoking graph traversal")
-    func selectedInitialSampling() throws {
-        typealias Machine = FiniteRandomSubsetInitialModel.Machine
-        let sample = Machine.ValidationScenario.run("sample", checking: [], deadlock: nil,
-            checkingMode: .simulation(traces: 1, maximumDepth: 1))
-        let full = Machine.ValidationScenario.run("full", checking: [], deadlock: nil)
-        let sampledReport = try sample.checkReport(maximumStates: 8)
-        let fullReport = try full.checkReport(maximumStates: 8)
-        #expect(sampledReport.context.startingSelection == .sampledCandidates)
-        #expect(Set(sampledReport.startingSnapshots.map(\.state.chosen)).count == 2)
-        #expect(fullReport.context.startingSelection == .configuredCandidates)
-        #expect(Set(fullReport.startingSnapshots.map(\.state.chosen)) == [1, 2, 3])
-        var generator = SystemRandomNumberGenerator()
-        let simulation = try sample.simulationReport(using: &generator)
-        #expect(simulation.startingSelection == .sampledCandidates)
-        #expect(Set(simulation.startingSnapshots.map(\.state.chosen)).count == 2)
-        #expect(simulation.completedTraces == 1)
-    }
-
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
     func goalIntent() throws {
         typealias Machine = ReachabilityCounter.Machine

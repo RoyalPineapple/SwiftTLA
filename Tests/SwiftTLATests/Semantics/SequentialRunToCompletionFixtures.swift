@@ -209,46 +209,44 @@ enum ConditionalCollectionWrites {
 
 /// `pick` has two arms, of which one can run, so the run sends it. The steps around it append to and
 /// write `items` in its own buffer, before and after the machine's state takes the run's locals.
-@TLAModel(.fixture)
-enum SequentialSendBetweenInlineSteps {
-    @_FixtureState struct State {
-        var items: [Int] = [Int]()
-        var rounds: Int = 0
+@TLAModel
+struct SequentialSendBetweenInlineSteps {
+    private(set) var items: [Int] = []
+    private(set) var rounds = 0
+
+    @Process("SequentialSendBetweenInlineSteps", label: "SequentialSendBetweenInlineSteps")
+    private static func run() async throws {
+        while try await grow() {
+            try await pick()
+            try await mark()
+        }
+        try await finish()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case grow
-        case finish
-        case pick
-        case mark
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialSendBetweenInlineSteps") { state in
-            Algorithm("SequentialSendBetweenInlineSteps", fairness: .weak) {
-                While(Action.grow, state.rounds < 4) {
-                    state.items.append(state.rounds)
-                    Goto(Action.pick)
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.pick) {
-                    Either {
-                        Guard(state.rounds % 2 == 0)
-                        state.items.append(10)
-                    } or: {
-                        Guard(state.rounds % 2 == 1)
-                        Assign(state.items, to: state.items.appending(20))
-                    }
-                }
-                Do(Action.mark) {
-                    state.items[1].set(state.rounds)
-                    state.rounds += 1
-                    Goto(Action.grow)
-                }
-            }
+    private mutating func grow() -> Bool {
+        if rounds < 4 {
+            items.append(rounds)
+            return true
+        } else {
+            return false
         }
     }
+
+    private mutating func pick() throws {
+        let arm = try oneOf(1...2)
+        if arm == 1 {
+            try require(rounds % 2 == 0)
+            items.append(10)
+        } else {
+            try require(rounds % 2 == 1)
+            items = items + [20]
+        }
+    }
+
+    private mutating func mark() {
+        items[0] = rounds
+        rounds += 1
+    }
+
+    private func finish() {}
 }

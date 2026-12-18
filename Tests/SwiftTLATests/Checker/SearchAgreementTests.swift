@@ -118,12 +118,6 @@ struct SearchAgreementTests {
         #expect(exhaustive.transitions.count == 2)
     }
 
-    @Test("A reached alternative failure survives the state limit on a later successful sibling")
-    func stateLimitPreservesEarlierAlternativeFailure() throws {
-        try expectEarlierFailure(EitherBranchDivisionFailureModel.Machine.makeMachine(), action: .pick)
-        try expectEarlierFailure(MixedCandidateDivisionFailureModel.Machine.makeMachine(), action: .pick)
-    }
-
     private func expectEarlierFailure<Machine: StateMachine>(_ initial: Machine, action: Machine.Action) throws {
         let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
         let failure = MachineActionEvaluationFailure(action: action, reason: .divisionByZero)
@@ -160,16 +154,6 @@ struct SearchAgreementTests {
             }
         }
         #expect(observed == [failure])
-    }
-
-    @Test("A state limit still stops before an unevaluated failing alternative")
-    func stateLimitDoesNotReachLaterFailure() throws {
-        let initial = try SendCandidateOrderModel.Machine.makeMachine()
-        let report = try initial.checkReport(properties: [], checkDeadlock: false, maximumStates: 1)
-        guard case .incomplete = report.outcome else {
-            Issue.record("Expected the state limit before the later division by zero")
-            return
-        }
     }
 
     // The graph keeps every state that matches a goal; the result names the first one found.

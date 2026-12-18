@@ -133,29 +133,6 @@ import SwiftTLAMacros
         }
     }
 
-    @Test("process steps reject separate fairness declarations inside Each")
-    func processStepFairnessRequiresEachPolicy() throws {
-        let parsed = parseAlgorithm(try sourceClosure("""
-        {
-            let algorithm = Algorithm {
-                Each(Set<Int>([0]), fairness: .weak) { _ in
-                    Do(TestControlLabel.advance) { Goto(TestControlLabel.advance) }
-                    WeakFairness(TestControlLabel.advance)
-                }
-            }
-            algorithm
-        }
-        """))
-        #expect(parsed.diagnostics.isEmpty)
-        do {
-            _ = try compile(parsed, named: "InvalidProcessStepFairness")
-            Issue.record("A process step must not acquire a separate fairness declaration.")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .invalidAlgorithmFairnessPlacement)
-            #expect(diagnostic.path == "algorithm.components[0].components[1]")
-        }
-    }
-
     @Test("process and procedure state declarations require named bindings")
     func rejectsAnonymousLocalStateDeclaration() throws {
         for body in [
@@ -1797,55 +1774,7 @@ import SwiftTLAMacros
         #expect(action.bindings.map(\.sourceName).contains("process"))
     }
 
-    @Test("Do, While, and Goto use their declared label raw values")
-    func parsesDeclaredAlgorithmLabels() throws {
-        let source = """
-        {
-            let RawLabel = Algorithm {
-                Do(Step.start) { Goto(Step.finish) }
-                While(Step.loop, true) { Goto(Step.finish) }
-                Do(Step.finish) { Stop() }
-            }
-            RawLabel
-        }
-        """
-        enum Step: String, CaseIterable {
-            case start = "Begin"
-            case loop = "Repeat"
-            case finish = "\u{46}inish"
-        }
-        let declaration = try #require(Parser.parse(source: #"""
-        struct RawControlLabels {
-            enum Step: String, CaseIterable {
-                case start = "Begin"
-                case loop = "Repeat"
-                case finish = "\u{46}inish"
-            }
-        }
-        """#).statements.first?.item.as(StructDeclSyntax.self))
-        let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-        let closure = try sourceClosure(source)
-        let parsed = parseAlgorithm(named: "Parsed", closure, sourceTypes: .init(enums: enums))
-
-        #expect(enums.first?.value(named: "finish") == .string("Finish"))
-        #expect(parsed.diagnostics.isEmpty)
-        let algorithm = try #require(parsed.sourceAlgorithms.first?.model)
-        #expect(algorithm.sequentialSteps.map(\.label.name).map { Array($0.utf8) }
-            == Step.allCases.map { Array($0.rawValue.utf8) })
-        #expect(algorithm.sequentialSteps[0].statements == [.goto(.init(name: Step.finish.rawValue))])
-        #expect(algorithm.sequentialSteps[1].statements == [.goto(.init(name: Step.finish.rawValue))])
-        let rendered = try parsed.compile().productExport()
-        let built = try TLASpec("Parsed") {
-            Algorithm("RawLabel") {
-                Do(Step.start) { Goto(Step.finish) }
-                While(Step.loop, true) { Goto(Step.finish) }
-                Do(Step.finish) { Stop() }
-            }
-        }.compile().productExport()
-        #expect(rendered.tlaBundle.root.tla.utf8.elementsEqual(built.tlaBundle.root.tla.utf8))
-    }
-
-    @Test("Do, While, and Goto reject labels outside a registered enum")
+    @Test("Do and While reject labels outside a registered enum")
     func rejectsUnboundAlgorithmLabels() throws {
         let invalidLabels = [
             #""label""#,
@@ -1853,14 +1782,9 @@ import SwiftTLAMacros
             "Unknown.advance",
             "TestControlLabel.missing"
         ]
-        for construct in ["Do", "While", "Goto"] {
+        for construct in ["Do", "While"] {
             for label in invalidLabels {
-                let statement: String
-                switch construct {
-                case "Do": statement = "Do(\(label)) { Stop() }"
-                case "While": statement = "While(\(label), true) { Stop() }"
-                default: statement = "Do(TestControlLabel.advance) { Goto(\(label)) }"
-                }
+                let statement = construct == "Do" ? "Do(\(label)) { Stop() }" : "While(\(label), true) { Stop() }"
                 let parsed = parseAlgorithm(try sourceClosure("""
                 {
                     let InvalidLabel = Algorithm {

@@ -112,7 +112,7 @@ struct CounterexampleReplayTests {
     }
 
     @Test("public replay carries checked yields after the action constraint rejects an earlier probe")
-    func replaysAfterStatefulActionConstraint() throws {
+    func replaysAfterActionConstraint() throws {
         typealias Constrained = ConstrainedReplayCounter.Machine
         let start = try Constrained.makeMachine()
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
@@ -122,9 +122,10 @@ struct CounterexampleReplayTests {
         #expect(witness.violations == [.invariant(.Safe)])
 
         var checking = CheckingContext(registers: try start.initialCheckingRegisters())
-        let first = try #require(try start.successors(for: .advance, checking: &checking).first)
-        #expect(try !start.satisfiesActionConstraint(to: first, checking: &checking))
-        #expect(checking.registers.inspections == 1)
+        let probe = try #require(try start.successors(for: .probe, checking: &checking).first)
+        #expect(try !start.satisfiesActionConstraint(to: probe, checking: &checking))
+        let advance = try #require(try start.successors(for: .advance, checking: &checking).first)
+        #expect(try start.satisfiesActionConstraint(to: advance, checking: &checking))
 
         var sent: [Constrained.Action] = []
         let replay = try witness.replay(from: start) { machine, action in
@@ -250,36 +251,41 @@ struct CounterexampleReplayTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum PublicReplayCounter {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Int>([0, 1, 2])) let route: Int
-    }
+/// Control starts at `enter`, which changes no field, then loops at `advance`. `advance` has two arms at
+/// distinct source locations that add one to `value`. Route 1 refuses the second arm. Route 2 sends the
+/// second arm to `alternate`, which returns to `advance`, so the two arms reach distinct hidden positions.
+@TLAModel
+struct PublicReplayCounter {
+    @TLADomain(Set<Int>([0, 1, 2])) let route: Int
 
-    @_FixtureState struct State { var value: Int }
-    enum Action: String, CaseIterable, Sendable { case enter, advance, alternate }
+    private(set) var value = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope, value: .value(0))
-            Algorithm("advanceValue") {
-                Do(Action.enter) { Goto(Action.advance) }
-                Do(Action.advance) {
-                    Either {
-                        When(state.value < 2) {
-                            state.value += 1
-                            Goto(Action.advance)
-                        }
-                        When(state.value < 2) {
-                            Guard(config.route != 1)
-                            state.value += 1
-                            If(config.route == 2) { Goto(Action.alternate) } else: { Goto(Action.advance) }
-                        }
-                    }
-                }
-                Do(Action.alternate) { Goto(Action.advance) }
+    @Process("advanceValue") static func process() async throws {
+        try await enter()
+        while true {
+            if try await advance() {
+                try await alternate()
             }
-            Invariant("Safe") { state.value < 2 }
         }
     }
+
+    func enter() {}
+
+    /// Returns whether control goes to `alternate`.
+    mutating func advance() throws -> Bool {
+        try require(value < 2)
+        let arm = try oneOf(1...2)
+        if arm == 1 {
+            value += 1
+            return false
+        } else {
+            try require(route != 1)
+            value += 1
+            return route == 2
+        }
+    }
+
+    func alternate() {}
+
+    @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
 }

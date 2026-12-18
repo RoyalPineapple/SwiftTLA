@@ -324,7 +324,7 @@ struct IndependentAtomicStepTests {
     }
 
     @Test("independent steps reject algorithm control transfers at their source", arguments: [
-        "Goto(Step.next)", "Stop()", "Return()",
+        "Stop()", "Return()",
         "If(true) { Stop() }", "With(IntRange(0, through: 1)) { item in Stop() }"
     ])
     func rejectsControlTransfer(_ body: String) throws {

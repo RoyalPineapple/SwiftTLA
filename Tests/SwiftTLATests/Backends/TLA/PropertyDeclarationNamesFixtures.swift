@@ -18,7 +18,6 @@ enum QualifiedPropertyClaims {
             Algorithm("loop", label: "Loop") {
                 Do(Action.stay) {
                     Assign(state.value, to: state.value)
-                    Goto(Action.stay)
                 }
                 Invariant("safe") { state.value == 0 }
                 Reachable("reachable") { state.value == 0 }

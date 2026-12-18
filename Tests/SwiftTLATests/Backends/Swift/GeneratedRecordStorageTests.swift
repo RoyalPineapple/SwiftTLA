@@ -9,7 +9,7 @@ import Testing
 struct GeneratedRecordStorageTests {
     /// The fixtures whose models once declared generated `NativeRecordN` structs, and the authored-storage fixture.
     private static let fixtures = [
-        "AuthoredStorageFixtures.swift", "AuthoredStringFixtures.swift", "GuardedStepExecutionFixtures.swift", "ImportedModuleConfigurationFixtures.swift",
+        "AuthoredStorageFixtures.swift", "AuthoredStringFixtures.swift", "GuardedStepExecutionFixtures.swift",
         "CheckedViewKindMismatchFixtures.swift",
     ]
 

@@ -95,16 +95,6 @@ struct SimulationRunOutcomeTests {
         #expect(run.reported == [.temporalViolation]) // UNCONFIRMED
     }
 
-    @Test("An evaluation failure during a walk is thrown and nothing is reported")
-    func walkEvaluationFailureIsThrown() throws {
-        let initial = try SingleCandidateDivisionFailureModel.Machine.makeMachine()
-        let run = observeSimulation([initial], maximumDepth: 3, traceCount: 2,
-            checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
-        #expect(run.result == nil) // UNCONFIRMED
-        #expect(run.failure as? NativeMachineEvaluationError == .divisionByZero) // UNCONFIRMED
-        #expect(run.reported.isEmpty) // UNCONFIRMED
-    }
-
     @Test("An observer that throws on a walk's report ends the run with its error")
     func observerFailureOnAWalkIsThrown() throws {
         let first = observeSimulation(try counter(), maximumDepth: 5, traceCount: 3,

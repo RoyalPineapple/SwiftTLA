@@ -36,27 +36,6 @@ struct InitialBranchFailureTests {
         #expect(generated.firstFailure == .divisionByZero)
     }
 
-    @Test("An earlier branch's invariant failure precedes a later initializer failure")
-    func preservesFirstFailureOrderAcrossBranches() throws {
-        let generated = try InitialFailureOrderModel.Machine.initialOutcomes()
-        #expect(generated.states.isEmpty)
-        #expect(generated.firstFailure == .negativeModuloDivisor(-1))
-
-        func prefix(_ entries: [(String, TLAValue)]) throws -> TLAStateProjection {
-            try TLAStateProjection(validating: entries.map { name, value in
-                .init(token: try #require(TLAStateProjection.Token(validating: name)), value: value)
-            })
-        }
-        let beforeInvariant = try prefix([("pc", .string("stay")), ("divisor", .int(0)), ("quotient", .int(1))])
-        let beforeInitializer = try prefix([("divisor", .int(1))])
-        let failures = generated.failures
-        try #require(failures.count == 2)
-        #expect(failures.map(\.failure) == [.negativeModuloDivisor(-1), .divisionByZero])
-        #expect(failures.map(\.site) == [.selectedInvariant, .initializer(1)])
-        #expect(try failures[0].formalBindingsBeforeFailure() == beforeInvariant)
-        #expect(try failures[1].formalBindingsBeforeFailure() == beforeInitializer)
-    }
-
     @Test("An out-of-domain function read retains the valid initial branch")
     func preservesValidFunctionReadSibling() throws {
         let generated = try DependentFunctionReadInitialModel.Machine.initialOutcomes()

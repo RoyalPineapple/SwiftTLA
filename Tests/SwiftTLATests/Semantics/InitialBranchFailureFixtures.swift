@@ -3,9 +3,10 @@ import CompilerFixtures
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
+// These shadow library names in this module. Generated code must name the library's own declarations.
 private extension SwiftTLA.TLAStateProjection.Token {
     init?(validating identifier: Swift.String) {
-        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
+        let compiled = try! DependentDivisionInitialModel.Machine.initialOutcomes()
         self = try! compiled.failures[0].formalBindingsBeforeFailure().entries[0].token
     }
 }
@@ -16,7 +17,7 @@ private extension SwiftTLA.TLAValue {
 
 private extension SwiftTLA.TLAStateProjection.Entry {
     init(token: TLAStateProjection.Token, value: TLAValue) {
-        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
+        let compiled = try! DependentDivisionInitialModel.Machine.initialOutcomes()
         self = try! compiled.failures[0].formalBindingsBeforeFailure().entries[0]
     }
 }
@@ -24,7 +25,7 @@ private extension SwiftTLA.TLAStateProjection.Entry {
 private extension SwiftTLA.InitialEvaluationFailure {
     init(site: Site, failure: NativeMachineEvaluationError,
          projectingBefore: @escaping @Sendable () throws -> TLAStateProjection) {
-        let compiled = try! InitialFailureOrderModel.Machine.initialOutcomes()
+        let compiled = try! DependentDivisionInitialModel.Machine.initialOutcomes()
         self = compiled.failures[0]
     }
 }
@@ -84,34 +85,6 @@ enum SelectedInitialInvariantFailureModel {
             Algorithm("algorithm", label: "SelectedInitialInvariantFailure") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
                 let Allowed = Invariant { state.quotient == 1 / state.divisor }
-                InitialStates(satisfying: Allowed)
-            }
-
-        }
-    }
-}
-
-@TLAModel(.fixture)
-enum InitialFailureOrderModel {
-    @_FixtureState struct State {
-        var divisor: Int
-        var quotient: Int
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                divisor: .oneOf(SetExpr<Int>.literal(0, 1)),
-                quotient: .value(1 / (1 - State.initial(\.divisor))))
-
-            Algorithm("algorithm", label: "InitialFailureOrder") {
-                Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
-                let Allowed = Invariant { state.quotient == 1.modulo(state.divisor - 1) }
                 InitialStates(satisfying: Allowed)
             }
 

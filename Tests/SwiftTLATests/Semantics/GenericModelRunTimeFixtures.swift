@@ -6,7 +6,10 @@ import SwiftTLAMacros
 /// `ReachableClosure`, kept here as the array baseline of the generic-model run-time benchmark.
 ///
 /// Nodes are numbered from one. The edges that leave node `n` are positions `offsets[n] + 1` through
-/// `offsets[n + 1]` of `targets`.
+/// `offsets[n + 1]` of `targets`. `admit` reads one seed at each step and visits it if it is new. `scan`
+/// then reads one edge of the node at position `head + 1` of `queue` at each step, where `edge` counts the
+/// edges of that node already read, and visits a new target. When the node has no edge left, `scan` moves
+/// to the next node in the queue.
 @TLAModel(.fixture)
 enum NumberedClosure {
     @_FixtureConfiguration struct Configuration: Sendable {
@@ -26,11 +29,8 @@ enum NumberedClosure {
 
     enum Action: String, CaseIterable, Sendable {
         case admit
-        case take
-        case finish
-        case admitSeed
         case scan
-        case discover
+        case finish
         // The compiler names the action that ends an algorithm.
         // swiftlint:disable:next identifier_name
         case Terminating
@@ -46,37 +46,25 @@ enum NumberedClosure {
                 While(Action.admit, state.admitted < config.seeds.count) {
                     state.admitted += 1
                     If(!state.reached[config.seeds[state.admitted]]) {
-                        Goto(Action.admitSeed)
+                        state.reached[config.seeds[state.admitted]].set(true)
+                        state.queue.append(config.seeds[state.admitted])
                     }
                 }
-                While(Action.take, state.head < state.queue.count) {
-                    state.head += 1
-                    state.edge.set(config.offsets[state.queue[state.head]])
-                    Goto(Action.scan)
+                While(Action.scan, state.head < state.queue.count) {
+                    If(state.edge < config.offsets[state.queue[state.head + 1] + 1]
+                        - config.offsets[state.queue[state.head + 1]]) {
+                        If(!state.reached[config.targets[config.offsets[state.queue[state.head + 1]] + state.edge + 1]]) {
+                            state.reached[config.targets[config.offsets[state.queue[state.head + 1]] + state.edge + 1]].set(true)
+                            state.queue.append(config.targets[config.offsets[state.queue[state.head + 1]] + state.edge + 1])
+                        }
+                        state.edge += 1
+                    } else: {
+                        state.head += 1
+                        state.edge.set(0)
+                    }
                 }
                 Do(Action.finish) {
                     Stop()
-                }
-                Do(Action.admitSeed) {
-                    state.reached[config.seeds[state.admitted]].set(true)
-                    state.queue.append(config.seeds[state.admitted])
-                    Goto(Action.admit)
-                }
-                Do(Action.scan) {
-                    If(state.edge == config.offsets[state.queue[state.head] + 1]) {
-                        Goto(Action.take)
-                    }.ElseIf(!state.reached[config.targets[state.edge + 1]]) {
-                        Goto(Action.discover)
-                    } else: {
-                        state.edge += 1
-                        Goto(Action.scan)
-                    }
-                }
-                Do(Action.discover) {
-                    state.reached[config.targets[state.edge + 1]].set(true)
-                    state.queue.append(config.targets[state.edge + 1])
-                    state.edge += 1
-                    Goto(Action.scan)
                 }
             }
         }
@@ -102,11 +90,8 @@ enum KeyedClosure<Key: TLAKey> {
 
     enum Action: String, CaseIterable, Sendable {
         case admit
-        case take
-        case finish
-        case admitSeed
         case scan
-        case discover
+        case finish
         // The compiler names the action that ends an algorithm.
         // swiftlint:disable:next identifier_name
         case Terminating
@@ -119,37 +104,24 @@ enum KeyedClosure<Key: TLAKey> {
                 While(Action.admit, state.admitted < config.seeds.count) {
                     state.admitted += 1
                     If(!state.reached.contains(config.seeds[state.admitted])) {
-                        Goto(Action.admitSeed)
+                        state.reached.insert(config.seeds[state.admitted])
+                        state.queue.append(config.seeds[state.admitted])
                     }
                 }
-                While(Action.take, state.head < state.queue.count) {
-                    state.head += 1
-                    state.edge.set(0)
-                    Goto(Action.scan)
+                While(Action.scan, state.head < state.queue.count) {
+                    If(state.edge < config.successors[state.queue[state.head + 1]].count) {
+                        If(!state.reached.contains(config.successors[state.queue[state.head + 1]][state.edge + 1])) {
+                            state.reached.insert(config.successors[state.queue[state.head + 1]][state.edge + 1])
+                            state.queue.append(config.successors[state.queue[state.head + 1]][state.edge + 1])
+                        }
+                        state.edge += 1
+                    } else: {
+                        state.head += 1
+                        state.edge.set(0)
+                    }
                 }
                 Do(Action.finish) {
                     Stop()
-                }
-                Do(Action.admitSeed) {
-                    state.reached.insert(config.seeds[state.admitted])
-                    state.queue.append(config.seeds[state.admitted])
-                    Goto(Action.admit)
-                }
-                Do(Action.scan) {
-                    If(state.edge == config.successors[state.queue[state.head]].count) {
-                        Goto(Action.take)
-                    }.ElseIf(!state.reached.contains(config.successors[state.queue[state.head]][state.edge + 1])) {
-                        Goto(Action.discover)
-                    } else: {
-                        state.edge += 1
-                        Goto(Action.scan)
-                    }
-                }
-                Do(Action.discover) {
-                    state.reached.insert(config.successors[state.queue[state.head]][state.edge + 1])
-                    state.queue.append(config.successors[state.queue[state.head]][state.edge + 1])
-                    state.edge += 1
-                    Goto(Action.scan)
                 }
             }
         }

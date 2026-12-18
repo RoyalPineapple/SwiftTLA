@@ -76,50 +76,6 @@ struct CheckingContextProbe: GeneratedModelMachine {
 }
 
 @TLAModel(.fixture)
-enum TraversalSiblingOrder {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Bool>([false, true])) package let rightFirst: Bool
-        @TLADomain(Set<Bool>([false, true])) package let pathLocal: Bool
-        @TLADomain(Set<Bool>([false, true])) package let recordInspection: Bool
-    }
-
-    @_FixtureState struct State {
-        var phase: Int
-        var localReady: Bool
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case first, second, inspectRight, finish
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (checking: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: checking, phase: .value(0), localReady: .value(false))
-            let sawRight = checking.checkingRegister(as: Bool.self, initial: false)
-            Do(Action.first, when: state.phase == 0) {
-                state.phase.set(If(config.rightFirst, then: 2, else: 1))
-                state.localReady.set(config.pathLocal && !config.rightFirst)
-            }
-            Do(Action.second, when: state.phase == 0) {
-                state.phase.set(If(config.rightFirst, then: 1, else: 2))
-                state.localReady.set(config.pathLocal && config.rightFirst)
-            }
-            Do(Action.inspectRight, when: state.phase == 2) { state.phase.set(4) }
-            Do(Action.finish, when: state.phase == 1) {
-                Guard((config.pathLocal && state.localReady) || (!config.pathLocal && sawRight))
-                state.phase.set(3)
-            }
-            ActionConstraint(on: state.phase) { _, after in
-                !config.recordInspection || after != 4 || sawRight.set(true)
-            }
-            Reachable("Finished") { state.phase == 3 }
-            Invariant("Nonnegative") { state.phase >= 0 }
-            Eventually("Progress", state.phase >= 0)
-        }
-    }
-}
-
-@TLAModel(.fixture)
 enum TraversalDepthRead {
     @_FixtureState struct State { var phase: Int = 0 }
     enum Action: String, CaseIterable, Sendable { case advance }

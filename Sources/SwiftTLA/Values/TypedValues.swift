@@ -400,13 +400,6 @@ public protocol FormalSetValue: TLAValueType {
 }
 extension SetExpr: FormalSetValue {}
 
-/// Draws up to `count` distinct members of a finite formal domain.
-public func RandomSubset<Element: TLAValueType>(
-  upTo count: some TypedExpression<Int>, from domain: some TypedExpression<SetExpr<Element>>
-) -> Expr<SetExpr<Element>> {
-  Expr(.randomSubset(count.stateExpr, domain.stateExpr))
-}
-
 /// Draws one member of a nonempty finite domain on each evaluation.
 public func RandomElement<Domain: FormalSetValue>(
   from domain: some TypedExpression<Domain>
@@ -1635,18 +1628,6 @@ extension TypedExpression where ExpressionValue: FormalZeroBasedSequenceValue {
   /// The formal number of elements in a zero-based sequence.
   public var count: Expr<Int> {
     Expr<Int>(.cardinality(.domain(stateExpr)))
-  }
-}
-
-extension TypedExpression where ExpressionValue == Int {
-  /// TLA+ integer division, rounded toward negative infinity.
-  public func integerDivided(by divisor: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.integerDivide(stateExpr, divisor.stateExpr))
-  }
-
-  /// TLA+ modulo, with a nonnegative result and a strictly positive divisor.
-  public func modulo(_ divisor: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.modulo(stateExpr, divisor.stateExpr))
   }
 }
 

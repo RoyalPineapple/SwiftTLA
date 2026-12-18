@@ -10,8 +10,8 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (54 closed, 55 open, 12 retired)
-- Rows naming at least one test: 58
+- Rows: 121 (52 closed, 55 open, 14 retired)
+- Rows naming at least one test: 56
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -28,6 +28,8 @@ These IDs are retained for historical reference.
 
 - `I3` The independent finite scalar action-call reader was removed in f183fef. Current dispatch tests do not exercise that reader or its expansion ordering.
 - `I4` The independent configured output check for corrupt fairness-free Spec bodies was removed in f183fef. I5q links a current renderer test for the Init, Next and frame behavior.
+- `I5j` The guarding tests (agreesWithEnumeration) authored `Import` of the standard `ZSequences` module in builder test fixtures. The owner decided on 2026-12-18 to remove that builder authoring word, and the tests were removed with it. Former scope: The literal and fill branches use the state and configuration names that collide with generated sequence binders. Concrete entries and membership are checked independently, and rendered binder text must not shadow the parameter.
+- `I5n` The guarding tests (eitherFailureOrder, eitherMixedFailureOrder) authored `integerDivided(by:)` and `modulo(_:)`. The owner decided on 2026-12-18 to remove that builder authoring word, and the tests were removed with it. Former scope: The validation callback must deliver both different failures in order, honor early stop and propagate a callback error. The mixed-branch case checks that a successful sibling does not suppress failures.
 - `I5u` The independent configured output check was removed in f183fef. Current renderer and fairness-outcome tests cover selected clauses, while the historical row concerned rejection of mutations to the complete action list, strength and frame.
 - `M0d` The complete initial-output reader and its corrupted zero-variable initial function control were removed in f183fef. Current assumption-only tests check state-free export.
 - `M0.3` The exact pilot-domain statement was part of LanguageProofPlan.md, removed in f183fef. The historical pilot is distinct from the current accepted-constructor inventory.
@@ -57,11 +59,11 @@ These IDs are retained for historical reference.
 | `I5g` | Route expression-form integer configuration values through existing definitions. | closed | 2/2 | ledger-tests | Pinned evaluator capacity and general integer correspondence remain separate open obligations. |
 | `I5h` | Share definition-backed final binding for closed constants and runtime parameters. | closed | 2/2 | ledger-tests | General formal imports, module replacements, integer representation and implementation correspondence remain open. |
 | `I5i` | Keep generated nested-link allocation independent of runtime parameter values. | closed | 1/1 | ledger-tests | General namespace/source correspondence, formal imports and module-operator forwarding remain open. |
-| `I5j` | Preserve captured state reads in zero-based sequence literals and fills. | closed | 1/1 | ledger-tests | General binder/source correspondence remains open. |
+| `I5j` | Preserve captured state reads in zero-based sequence literals and fills. | retired | 0/0 |  | General binder/source correspondence remains open. |
 | `I5k` | Bind authored procedure parameters and their backing state to the same allocated formal name. | closed | 1/1 | ledger-tests | The row names no remaining obligation. |
 | `I5l` | Reserve `Terminating` for actual generated or authored termination contexts, preserving a free formal-core action name. | closed | 1/1 | ledger-tests | General namespace/control correspondence remains open. |
 | `I5m` | Reserve imported standard operator names during variable and action allocation. | closed | 1/1 | ledger-tests | Other declaration and import namespaces remain open. |
-| `I5n` | Retain every reached native action failure through the existing validation callback. | closed | 2/2 | ledger-tests | Complete action event sites, before-prefix values and TLA event correspondence remain open. |
+| `I5n` | Retain every reached native action failure through the existing validation callback. | retired | 0/0 |  | Complete action event sites, before-prefix values and TLA event correspondence remain open. |
 | `I5o` | Prevent lexical binders from capturing selected standard-module operators. | closed | 1/1 | ledger-tests | Other declaration namespaces, opaque imports and general binding correspondence remain open. |
 | `I5p` | Keep source property identities and labels while allocating distinct formal property names. | closed | 2/2 | ledger-tests | Other declarations, opaque imports and general binding correspondence remain open. |
 | `I5q` | Check Init, stuttering Next and the complete frame for emitted base and fairness-profile specifications. | closed | 1/1 | ledger-tests | Projected, bound and mixed unsupported fairness tails, checker soundness and reconstructed export-metadata correspondence remain open. |
@@ -74,11 +76,11 @@ These IDs are retained for historical reference.
 | `I5x` | Preserve accepted model-parameter keyword names while allocating legal formal constants. | closed | 1/1 | ledger-tests | Arbitrary value encoding, explicit contracts and general name correspondence remain open. |
 | `I5y` | Reserve predefined TLA names during physical declaration and binder allocation. | closed | 1/1 | ledger-tests | Constants/model values and explicit module contracts retain separate encoding obligations. |
 | `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | closed | 1/1 | ledger-tests | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
-| `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | closed | 2/2 | ledger-tests | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
+| `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | closed | 1/1 | ledger-tests | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
 | `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | closed | 1/1 | ledger-tests | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
 | `I5ac` | Preserve literal constructors in source keys and compilation fingerprints. | closed | 1/1 | ledger-tests | General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open. |
 | `I5ad` | Preserve closed-constant source names and values through legal output symbols. | closed | 1/1 | ledger-tests | Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations. |
-| `I5ae` | Keep operational action errors out of completed model-failure observations. | closed | 4/4 | ledger-tests | Full error/source correspondence, complete event sites and prefixes, TLA observations and checker/kernel soundness remain open. |
+| `I5ae` | Keep operational action errors out of completed model-failure observations. | closed | 3/3 | ledger-tests | Full error/source correspondence, complete event sites and prefixes, TLA observations and checker/kernel soundness remain open. |
 | `I5af` | Omit bounded loop bodies for literal or lexically known false Boolean filters. | closed | 1/1 | ledger-tests | Generic filtering/effects, binding/type interpretation, full assembly and Swift/TLA correspondence remain open. |
 | `I5ag` | Preserve known per-index primitive predicates during bounded builder-loop assembly. | closed | 1/1 | ledger-tests | Unhandled scalar spellings, contextual types, operator binding, effects, traps and full source/IR/backend correspondence remain open. |
 | `I5ah` | Reconcile custom record witnesses with structural formal identity. | open | 0/0 |  | Whole row is open: Reconcile custom record witnesses with structural formal identity. |

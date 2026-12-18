@@ -276,7 +276,7 @@ private enum DivisionArgumentOrder {
             let result = Var<Int>("result")
             Variable(result, 0)
             FormalDefinition("Divide", parameters: [.value("left"), .value("right")],
-                body: StateExpr.variable("left").integerDivided(by: StateExpr.variable("right")))
+                body: .integerDivide(StateExpr.variable("left"), StateExpr.variable("right")))
             SwiftTLA.Action("divide") {
                 result.becomes(FormalCall("Divide", Expr<Int>(9_223_372_036_854_775_807) + 1, Expr<Int>(1) / 0))
             }

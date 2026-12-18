@@ -737,11 +737,10 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
-    @Test("Parameter and checking-register type errors point to their declarations")
+    @Test("Parameter type errors point to their declarations")
     func typedInputErrorsPointToDeclarations() throws {
         for (input, name, path) in [
-            ("let enabled = scope.parameter(as: Bool.self, in: Set<Int>([1]))", "enabled", "parameters.enabled"),
-            ("let freeze = scope.checkingRegister(as: Int.self, initial: false)", "freeze", "checkingRegisters.freeze")
+            ("let enabled = scope.parameter(as: Bool.self, in: Set<Int>([1]))", "enabled", "parameters.enabled")
         ] {
             let source = Parser.parse(source: """
         struct InvalidModel {
@@ -943,7 +942,7 @@ struct CompilerBoundaryDiagnosticTests {
                 #spec { scope in
                     let algorithm = Algorithm(scoped: { scope in
                         Each(Set<Int>([0]), fairness: .weak) { _ in
-                            Do(Step.ncs) { Goto(Step.ncs) }
+                            Do(Step.ncs) { Skip() }
                         }
                     })
                     let profile = FairnessProfile(excluding: [Step.ncs])
@@ -976,7 +975,7 @@ struct CompilerBoundaryDiagnosticTests {
                 #spec {
                     let algorithm = Algorithm(scoped: { scope in
                         Each(Set<Int>([0]), fairness: .weak) { _ in
-                            Do(Step.ncs) { Goto(Step.ncs) }
+                            Do(Step.ncs) { Skip() }
                         }
                     })
                     let profile = FairnessProfile(excluding: [Step.other])

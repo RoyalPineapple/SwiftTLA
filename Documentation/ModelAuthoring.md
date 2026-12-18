@@ -404,14 +404,14 @@ run meets its expectation. The deadlock still appears in the outcome.
 
 ### Integer arithmetic
 
-Swift `Int` division truncates toward zero and remainder keeps the dividend's
-sign. An action runs ordinary Swift arithmetic. A turn that evaluates
-`count += 1` at `Int.max - 1` can commit `Int.max`. At `Int.max` the addition
-overflows and Swift stops the program. Division by zero stops it too. A false
-earlier guard suppresses that evaluation. A short-circuited
-right operand of `&&` or `||` is also skipped. Use `integerDivided(by:)`
-and `modulo(_:)` when the original formal operation uses TLA+'s floor
-division and nonnegative remainder.
+The `/` and `%` operators have their Swift meaning. Division rounds toward
+zero. The remainder keeps the sign of the dividend. An action runs ordinary
+Swift arithmetic. A turn that evaluates `count += 1` at `Int.max - 1` can
+commit `Int.max`. At `Int.max` the addition overflows and Swift stops the
+program. Division by zero stops the program in the same way. A false earlier
+guard suppresses that evaluation. A short-circuited right operand of `&&` or
+`||` is also skipped. The TLA+ export writes the form of `/` and `%` that
+gives the same result as Swift.
 
 Ordinary TLC uses signed 32-bit integers. Values and evaluated intermediates
 must fit that representation. Eligible modules can export a configured

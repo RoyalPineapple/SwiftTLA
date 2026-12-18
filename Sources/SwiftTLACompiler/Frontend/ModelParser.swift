@@ -1386,15 +1386,6 @@ package final class ParserSession {
         if let functions = decodeBoundedFunctionDomain(expression, scope: scope) {
             return functions
         }
-        if compilerGrammarName(in: call.calledExpression) == "RandomSubset",
-           call.arguments.map({ $0.label?.text }) == ["upTo", "from"],
-           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-           let countArgument = call.arguments.first,
-           let domainArgument = call.arguments.dropFirst().first,
-           let count = decodeTypedFacadeValue(countArgument.expression, scope: scope),
-           let domain = decodeTypedFacadeValue(domainArgument.expression, scope: scope) {
-            return .randomSubset(count, domain)
-        }
         if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "randomElement" : "RandomElement"),
            call.arguments.count == 1,
            call.arguments.first?.label?.text == "from",
@@ -1798,14 +1789,6 @@ package final class ParserSession {
         let baseType = typedFacadeValueType(baseSyntax, scope: scope)
         let elementEnumType = baseType?.selectedElement?.enumerationType
         switch access.declName.baseName.sourceIdentifierName {
-        case "integerDivided", "modulo":
-            let isDivision = access.declName.baseName.sourceIdentifierName == "integerDivided"
-            guard call.arguments.map({ $0.label?.text }) == [isDivision ? "by" : nil],
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  let divisorSyntax = call.arguments.first?.expression,
-                  let divisor = decodeTypedFacadeValue(divisorSyntax, scope: scope)
-            else { return nil }
-            return isDivision ? .integerDivide(base, divisor) : .modulo(base, divisor)
         case "contains":
             guard let memberSyntax = call.arguments.first?.expression,
                   let member = decodeTypedFacadeValue(memberSyntax, scope: scope, expectedEnumType: elementEnumType)
@@ -2895,10 +2878,6 @@ package final class ParserSession {
         }
         if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "printValue" : "PrintT") { return .bool }
         if compilerGrammarName(in: call.calledExpression) == "IntRange" { return .set(.int) }
-        if compilerGrammarName(in: call.calledExpression) == "RandomSubset",
-           let domain = call.arguments.first(where: { $0.label?.text == "from" })?.expression {
-            return typedFacadeValueType(domain, scope: scope)
-        }
         if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "randomElement" : "RandomElement"),
            let domain = call.arguments.first(where: { $0.label?.text == "from" })?.expression {
             return typedFacadeValueType(domain, scope: scope)?.selectedElement
@@ -2919,7 +2898,7 @@ package final class ParserSession {
             return typedFacadeValueType(candidates, scope: scope)
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           ["integerDivided", "modulo", "count"].contains(member.declName.baseName.sourceIdentifierName),
+           member.declName.baseName.sourceIdentifierName == "count",
            decodeTypedFacadeValue(ExprSyntax(call), scope: scope) != nil {
             return .int
         }
@@ -3563,14 +3542,6 @@ package final class ParserSession {
             case "prepending": return .tupleConcatenate(.tupleLiteral([argExpr]), selfExpr)
             default: return .tupleConcatenate(selfExpr, argExpr)
             }
-        case "integerDivided", "modulo":
-            let isDivision = methodName == "integerDivided"
-            guard let selfExpr,
-                  args.map({ $0.label?.text }) == [isDivision ? "by" : nil],
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  let argument = args.first, let divisor = decodeStateExpr(argument.expression)
-            else { return nil }
-            return isDivision ? .integerDivide(selfExpr, divisor) : .modulo(selfExpr, divisor)
         case "updated":
             guard let selfExpr, args.count >= 2,
                   let key = decodeStateExpr(args[0].expression),

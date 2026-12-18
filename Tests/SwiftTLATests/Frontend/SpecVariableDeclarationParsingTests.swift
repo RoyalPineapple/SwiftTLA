@@ -20,23 +20,6 @@ import SwiftTLAMacros
         #expect(value.utf8.elementsEqual("\u{00E9}".utf8))
     }
 
-    @Test("sequence types survive formal initializer merging")
-    func retainsDeclaredSequenceType() throws {
-        let parsed = ModelParser.parseSpecClosure(named: "SequenceInitializer", try parseSpecTestClosure("""
-        {
-            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 0))
-            let values = Var<[Int]>("values")
-            Variable(values, ZSequences.oneBased(from: ZSequences.zeroBased(from: Array<Int>([]))))
-        }
-        """))
-        try #require(parsed.diagnostics.isEmpty)
-        #expect(parsed.variables.count == 1)
-        let compilation = try parsed.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let variable = try #require(program.layout.variables.first)
-        #expect(program.variableTypes[variable.id] == .array(.int))
-    }
-
     @Test("Malformed variable declarations cannot replace an existing initializer", arguments: [
         "Variable(computed: value) { 1; unsupported() }",
         "Variable(computed: value) { 1 }",

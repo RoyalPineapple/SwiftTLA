@@ -34,7 +34,7 @@ enum EncodedEnumDomain {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EncodedEnumDomain") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
-                chosen: .oneOf(RandomSubset(upTo: 1, from: SetExpr<Int>.literal(7))),
+                chosen: .oneOf(SetExpr<Int>.literal(7)),
                 value: .oneOf(Datum.all),
                 rawText: .value(Expr(Datum.text).assuming(String.self)),
                 texts: .value(SetExpr<String>.literal(Expr(Datum.text).assuming(String.self), Expr<String>("é")).assuming(Set<String>.self)))

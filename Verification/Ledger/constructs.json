@@ -249,19 +249,11 @@
     {
       "id": "I5j",
       "title": "Preserve captured state reads in zero-based sequence literals and fills.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Semantics/SequenceMembershipTests.swift",
-          "suite": "SequenceMembershipTests",
-          "test": "agreesWithEnumeration"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "General binder/source correspondence remains open.",
-      "note": "The literal and fill branches use the state and configuration names that collide with generated sequence binders. Concrete entries and membership are checked independently, and rendered binder text must not shadow the parameter."
+      "note": "The guarding tests (agreesWithEnumeration) authored `Import` of the standard `ZSequences` module in builder test fixtures. The owner decided on 2026-12-18 to remove that builder authoring word, and the tests were removed with it. Former scope: The literal and fill branches use the state and configuration names that collide with generated sequence binders. Concrete entries and membership are checked independently, and rendered binder text must not shadow the parameter."
     },
     {
       "id": "I5k",
@@ -314,24 +306,11 @@
     {
       "id": "I5n",
       "title": "Retain every reached native action failure through the existing validation callback.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift",
-          "suite": "ChoiceEvaluationFailureTests",
-          "test": "eitherFailureOrder"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift",
-          "suite": "ChoiceEvaluationFailureTests",
-          "test": "eitherMixedFailureOrder"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Complete action event sites, before-prefix values and TLA event correspondence remain open.",
-      "note": "The validation callback must deliver both different failures in order, honor early stop and propagate a callback error. The mixed-branch case checks that a successful sibling does not suppress failures."
+      "note": "The guarding tests (eitherFailureOrder, eitherMixedFailureOrder) authored `integerDivided(by:)` and `modulo(_:)`. The owner decided on 2026-12-18 to remove that builder authoring word, and the tests were removed with it. Former scope: The validation callback must deliver both different failures in order, honor early stop and propagate a callback error. The mixed-branch case checks that a successful sibling does not suppress failures."
     },
     {
       "id": "I5o",
@@ -555,11 +534,6 @@
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
           "suite": "TLAModuleBundleTests",
-          "test": "compiledSpecRetainsImportedModule"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
-          "suite": "TLAModuleBundleTests",
           "test": "importedOperatorIsBundledAndExecutable"
         }
       ],
@@ -632,11 +606,6 @@
           "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "executionLimitWithholdsUnfinishedAlternative"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
-          "suite": "AlternativeTraversalTests",
-          "test": "consumerErrorIsNotAModelFailure"
         },
         {
           "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
@@ -2401,9 +2370,7 @@
           "M7.2"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Backends/Swift/GeneratedBooleanOperatorTests.swift",
-          "Tests/SwiftTLATests/Semantics/ShortCircuitFailureProofTests.swift",
-          "Tests/SwiftTLATests/Semantics/ExpressionConditionalFailureProofTests.swift"
+          "Tests/SwiftTLATests/Backends/Swift/GeneratedBooleanOperatorTests.swift"
         ],
         "remaining": "Use a reached failure on one arm and an unreachable error on the other. Compare diagnostics and unchanged snapshots with generated TLA probes."
       },
@@ -2450,12 +2417,11 @@
       {
         "id": "E03",
         "family": "Expression",
-        "placement": "Swift /, %, integerDivided(by:) and modulo(_:)",
+        "placement": "Swift / and %",
         "entryDisposition": "supported",
-        "entryRule": "The ordinary Swift operators use truncation and signed remainder. Explicit formal division and modulo use their own rule; zero divisors and bound overflow are failures where represented.",
+        "entryRule": "The ordinary Swift operators use truncation and signed remainder; zero divisors and bound overflow are failures where represented. The builder words integerDivided(by:) and modulo(_:) were withdrawn on 2026-12-18 by the owner's decision.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#integerDivided"
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp"
         ],
         "relatedConstructs": [
           "M7.2"
@@ -2635,7 +2601,6 @@
           "M7.3"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Semantics/RandomSubsetExpressionTests.swift",
           "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift"
         ],
         "remaining": "Verify target-specific PrintT dependency discovery in assumptions and calls. Document which random observations are available to sampled checking and to public execution."

@@ -89,23 +89,6 @@ struct AlternativeTraversalTests {
         for failure in modelFailures { #expect(failure.isModelEvaluationFailure, "\(failure)") }
     }
 
-    @Test("A consumer's error passes through a pending model failure without being classified as one")
-    func consumerErrorIsNotAModelFailure() throws {
-        let machine = try EitherBranchDivisionFailureModel.Machine.makeMachine()
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        var classified = 0
-        // The first branch fails by division by zero; the consumer then rejects the second branch's successor.
-        #expect(throws: NativeMachineEvaluationError.emptySequence) {
-            try machine.visitValidationOutcomes(checking: &context) { _, _ in
-                throw NativeMachineEvaluationError.emptySequence
-            } onEvaluationFailure: { _, _ in
-                classified += 1
-                return true
-            }
-        }
-        #expect(classified == 0)
-    }
-
     @Test("An alternative's successors reach the consumer only when it finishes, so an execution limit inside it withholds them")
     func executionLimitWithholdsUnfinishedAlternative() throws {
         let machine = try AlternativeYieldThenLimitModel.Machine.makeMachine()

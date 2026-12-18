@@ -61,10 +61,6 @@ import Testing
             try machine.send(action)
             #expect(machine.state.quotient == expected, "\(action)")
         }
-
-        var formal = try SignedDivisionOutputModel.Machine.makeMachine()
-        try formal.send(.integerDivide)
-        #expect(formal.state.quotient == -3)
     }
 
     @Test("Swift remainder has the dividend's sign and accepts either divisor sign")
@@ -103,9 +99,6 @@ import Testing
                 #expect(try compiledValue((lhs % divisor).raw) == .int(dividend % divisor))
             }
         }
-        let lhs = Expr<Int>(5)
-        #expect(try compiledValue(lhs.integerDivided(by: -2).raw) == .int(-3))
-        #expect(try compiledValue((-lhs).modulo(3).raw) == .int(1))
     }
 
     @Test("Swift division failure in the emitted action follows the left-to-right check")
@@ -167,6 +160,16 @@ import Testing
         })
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("A division by zero in the author's action stops the process")
+    func divisionByZeroStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? SwiftHelperDivisionFailureModel.Machine.makeMachine().successors(for: .compute)
+        }
+    }
+    #endif
+
     @Test("Pinned TLC observes the evaluation guard when a called helper divides by zero",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredHelperFailure() throws {
@@ -175,32 +178,6 @@ import Testing
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "swift-helper-division-by-zero")
         #expect(outcome == .safetyViolation, "\(output)")
         #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
-    }
-
-    @Test("Mixed quotient and remainder placements retain their values inside a typed action domain")
-    func mixedArithmeticDomain() throws {
-        let start = try SwiftArithmeticPlacementModel.Machine.makeMachine()
-        let outcomes = try start.successors(for: .choose)
-        let allComputed = outcomes.allSatisfy(\.state.computed)
-        #expect(allComputed)
-        #expect(outcomes.count == 9)
-        let input = start.state.dividend
-        let divisor = start.state.divisor
-        let values = [input % divisor, input % divisor, input / divisor, input / divisor,
-                      input / divisor, input % divisor, -3, 2, (input + 2) / -1]
-        let expected = Set(values.enumerated().map { 10 * $0.element + $0.offset + 1 })
-        #expect(Set(outcomes.map(\.state.result)) == expected)
-    }
-
-    @Test("Pinned TLC exhausts the mixed Swift and formal arithmetic action domain",
-          .enabled(if: pinnedTLCIsInstalled))
-    func configuredMixedArithmeticDomain() throws {
-        typealias Machine = SwiftArithmeticPlacementModel.Machine
-        let scenario = Machine.ValidationScenario.run("ArithmeticPlacement", checking: Set(Machine.Property.allCases), deadlock: nil)
-        let rendered = try compiledFixture(SwiftArithmeticPlacementModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
-            .render(validation: scenario)
-        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "arithmetic-placement-domain")
-        #expect(distinct == 10, "\(output)")
     }
 
 }

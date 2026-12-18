@@ -27,32 +27,6 @@ enum ActionConstrainedCounter {
 }
 
 @TLAModel(.fixture)
-enum ActionConstrainedRegisterCounter {
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ActionConstrainedRegisterCounter") { state, checkingScope in
-            let inspections = checkingScope.checkingRegister(as: Int.self, initial: 0)
-            Algorithm("counter", label: "ActionConstrainedRegisterCounter") {
-                While(Action.advance, true) {
-                    Guard(state.count < 3)
-                    Assign(state.count, to: state.count + 1)
-                }
-                ActionConstraint(on: state.count) { before, after in
-                    (before < after) && inspections.set(inspections + 1) && after <= 1
-                }
-            }
-        }
-    }
-}
-
-@TLAModel(.fixture)
 enum ActionConstrainedMixedOutcomeModel {
     @_FixtureState struct State {
         var divisor: Int = 0

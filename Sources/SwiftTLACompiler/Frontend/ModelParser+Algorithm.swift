@@ -34,7 +34,6 @@ private enum AlgorithmSourceConstruct: Equatable {
     case whenCondition
     case assert
     case assign
-    case goto
     case call
     case `return`
     case stop
@@ -119,7 +118,6 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "Guard": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
-        case "Goto": self = .goto
         case "Call": self = .call
         case "Return": self = .return
         case "Stop": self = .stop
@@ -2001,9 +1999,6 @@ extension ParserSession {
             }
             guard let targetSyntax, let valueSyntax else { return nil }
             return parseValueAssignment(targetSyntax, valueSyntax, scope: scope)
-        case .goto:
-            guard let label = algorithmLabel(call.arguments.first?.expression) else { return nil }
-            return .goto(.init(name: label))
         case .call:
             guard let target = procedureName(call.arguments.first?.expression, construct: "Call") else { return nil }
             let arguments = call.arguments.dropFirst().compactMap { argument in

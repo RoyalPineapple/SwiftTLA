@@ -1,6 +1,6 @@
 # Upstream arithmetic migration
 
-Swift's `/` and `%` now use truncating quotient and signed remainder. The 17 ports below name the original formal operators explicitly with `integerDivided(by:)` and `modulo(_:)`. Each migration is intended to preserve the existing formula, guards, arithmetic failure order, native transitions and configured verification scope. In Token Ring, the predecessor of zero remains `M - 1` under formal modulo. A Swift remainder there would be `-1` when `M > 1`.
+Swift's `/` and `%` now use truncating quotient and signed remainder. The 17 ports below were changed so that each keeps the result of the original formal operator. Each migration is intended to preserve the existing formula, guards, arithmetic failure order, native transitions and configured verification scope. In Token Ring, the predecessor of zero remains `M - 1` under formal modulo. A Swift remainder there would be `-1` when `M > 1`.
 
 | Swift port | Authored expression that retains formal semantics | Published case IDs | Other affected scenarios |
 | --- | --- | --- | --- |

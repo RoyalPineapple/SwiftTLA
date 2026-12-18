@@ -194,9 +194,9 @@ extension SequenceFoldExportTests {
         }
     }
 
-    @Test("Stock TLC and Swift agree on which modulo fold reaches a zero accumulator",
+    @Test("Stock TLC and Swift agree on which remainder fold reaches a zero accumulator",
           .enabled(if: pinnedTLCIsInstalled))
-    func reversingModuloFoldExchangesCommitAndRefusal() throws {
+    func reversingRemainderFoldExchangesCommitAndRefusal() throws {
         typealias Model = SequenceModuloDirectionMachine
         let cases: [(Model.Action, Model.Action, Model.Action)] = [
             (.prepareForward, .foldLeft, .foldRight), (.prepareBackward, .foldRight, .foldLeft)
@@ -298,7 +298,7 @@ extension SequenceFoldExportTests {
     @Test("Fallible fold assignments and lexical bindings use one returned cell")
     func checkedFoldUsesOneCell() throws {
         let lambda = FormalLambda(parameters: ["item", "accumulated"],
-            body: .modulo(.variable("item"), .variable("accumulated")))
+            body: .swiftRemainder(.variable("item"), .variable("accumulated")))
         let fold = StateExpr.foldFunction(lambda, initial: .int(3), sequence: .variable("values"))
         let rawAssignment = try canonicalTestSpec(
             variables: [("values", .value(.tuple([.int(11), .int(8)]))), ("result", .value(.int(0)))],
@@ -332,7 +332,7 @@ extension SequenceFoldExportTests {
         #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<base, 1>>"))
     }
 
-    @Test("The intrinsic fold commits its right-to-left result or reports its reached modulo error",
+    @Test("The intrinsic fold commits its right-to-left result or reports its reached remainder error",
           .enabled(if: pinnedTLCIsInstalled))
     func checkedFoldSuccessAndFailure() throws {
         for action in [CheckedSequenceFoldMachine.Action.direct, .captured] {

@@ -49,26 +49,6 @@ struct ActionConstraintCheckingTests {
         #expect(trace.map { $0.state.state.count } == [0, 1])
     }
 
-    @Test("Action constraints share the checker run context without affecting application execution")
-    func preservesRunOwnedCheckingEffects() throws {
-        let initial = try ActionConstrainedRegisterCounter.Machine.makeMachine()
-        var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-        try context.advanceLevel()
-        let first = try #require(initial.successors(checking: &context).first?.machine)
-        #expect(try initial.satisfiesActionConstraint(to: first, checking: &context))
-        #expect(context.registers.inspections == 1)
-        let second = try #require(first.successors(checking: &context).first?.machine)
-        #expect(try !first.satisfiesActionConstraint(to: second, checking: &context))
-        #expect(context.registers.inspections == 2)
-
-        var application = initial
-        try application.send(.advance)
-        #expect(application.state.count == 1)
-        let bundle = try compiledFixture(ActionConstrainedRegisterCounter.self, in: "ActionConstraintCheckingFixtures.swift").render().plusCalBundle()
-        #expect(bundle.root.tla.contains("TLCSet"))
-        #expect(bundle.cfg.contains("ACTION_CONSTRAINT ActionConstraint"))
-    }
-
     @Test("An excluded transition still reports the invariant failure at its complete boundary state")
     func checksExcludedBoundaryState() throws {
         let initial = try ActionConstrainedCounter.Machine.makeMachine()

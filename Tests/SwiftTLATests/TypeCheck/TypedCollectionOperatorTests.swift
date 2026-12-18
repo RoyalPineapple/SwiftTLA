@@ -150,10 +150,10 @@ private enum TypedQuantifierGeneratedModel {
                         && state.divisors.count(where: { $0 == 1 }) == 2)
                 }
                 Do(Action.falseBeforeError) {
-                    state.result.set(state.divisors.allSatisfy { divisor in 1.modulo(divisor.expr) != 0 })
+                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr != 0 })
                 }
                 Do(Action.firstError) {
-                    state.result.set(state.divisors.allSatisfy { divisor in 1.modulo(divisor.expr) == 0 })
+                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr == 0 })
                 }
             }
         }
@@ -239,13 +239,10 @@ private enum FoldGeneratedModel {
     @_FixtureState struct State {
         var values: [Int]
         var total: Int = 0
-        var function: [Int: Int]
-        var functionTotal: Int = 0
     }
 
     enum Action: String, CaseIterable, Sendable {
         case fold
-        case sumFunction
         case maskedFailure
         case Terminating
     }
@@ -253,17 +250,12 @@ private enum FoldGeneratedModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "FoldGeneratedModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
-                values: .value([1, 2, 2, 3]),
-                function: .value([0: 2, 1: -3, 2: 4]))
-            Import(FunctionsModule.module)
+                values: .value([1, 2, 2, 3]))
             Algorithm("foldGeneratedModel", label: "FoldGeneratedModel") {
                 Do(Action.fold) {
                     Assign(state.total, to: Fold(state.values.expr, startingWith: 4) { element, accumulated in
                         element - accumulated
                     })
-                }
-                Do(Action.sumFunction) {
-                    Assign(state.functionTotal, to: Sum(state.function, over: IntRange(0, through: 2)))
                 }
                 Do(Action.maskedFailure) {
                     Assign(state.total, to: Fold(TupleExpr<Int>.literal(1, 0), startingWith: 4) { element, accumulated in
@@ -720,9 +712,7 @@ private enum FoldGeneratedModel {
         let declaration = try #require(plusCal.range(of: "LOCAL FoldRight("))
         #expect(declaration.lowerBound < use.lowerBound)
         #expect(plusCal.components(separatedBy: "LOCAL FoldRight(").count == 2)
-        #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
 
-        try machine.send(.sumFunction)
         let before = try machine.formalProjection(of: machine.snapshot)
         do {
             try machine.send(.maskedFailure)
@@ -754,18 +744,6 @@ private enum FoldGeneratedModel {
             }
         }
     }
-
-    @Test("generated integer-function sums agree with the imported formal operator")
-    func generatedMachineSumsFunctionValues() throws {
-        var machine = try FoldGeneratedModel.Machine.makeMachine()
-        let bundle = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle
-        #expect(bundle.tla.contains("SumFunctionOnSet("))
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
-        try machine.send(.fold)
-        try machine.send(.sumFunction)
-        #expect(machine.state.functionTotal == 3)
-    }
-
 
     @Test("bounded sequence domains and terminal predicates parse as formal expressions")
     func boundedSequencesAndFinishedParse() throws {

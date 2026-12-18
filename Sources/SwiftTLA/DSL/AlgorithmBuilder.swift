@@ -451,7 +451,6 @@ package struct FieldInitialValue<Value: TLAValueType>: Sendable {
 package final class SpecificationScope {
     package var declarations: [VarDecl] = []
     package var parameters: [ModelParameterDeclaration] = []
-    package var checkingRegisters: [CheckingRegisterDeclaration] = []
 
     package init() {}
 
@@ -925,7 +924,7 @@ private func process<Domain: FormalSetValue>(
 ///
 /// Statements read earlier updates in source order and produce one atomic
 /// transition. No intermediate state is visible to another process.
-/// Inside an algorithm, the label is the program-counter destination for `Goto`.
+/// Inside an algorithm, the label is a program-counter location.
 package func Do<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     @DoBuilder _ body: () -> [StepStatement]
@@ -1767,10 +1766,6 @@ package func Choose(
         domain: .integerRange(.int(firstDomain.lowerBound), .int(firstDomain.upperBound)),
         [.choose(variable: secondName, domain: .integerRange(.int(secondDomain.lowerBound), .int(secondDomain.upperBound)), body(first, second).map(\.model))]
     ))
-}
-
-package func Goto<Label: CaseIterable & RawRepresentable & Sendable>(_ label: Label) -> StepStatement where Label.RawValue == String {
-    StepStatement(model: .goto(AlgorithmLabelModel(name: label.rawValue)))
 }
 
 package func Stop() -> StepStatement {

@@ -26,7 +26,7 @@ enum SwiftHelperLocalsModel: Sendable {
         #spec(State.self, actions: Action.self) { state in
             FormalDefinition("FormalSelect", parameters: [.value("lhs"), .value("rhs")],
                 body: StateExpr.letValue("quotient",
-                    StateExpr.variable("lhs").integerDivided(by: StateExpr.variable("rhs")),
+                    StateExpr.variable("lhs") / StateExpr.variable("rhs"),
                     StateExpr.if(StateExpr.variable("lhs") == 5, then: 7, else: StateExpr.variable("quotient"))))
             Do(Action.eager) {
                 Assign(state.result, to: select(state.dividend, by: state.divisor))

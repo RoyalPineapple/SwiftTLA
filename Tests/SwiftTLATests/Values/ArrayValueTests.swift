@@ -9,24 +9,24 @@ import SwiftSyntax
 struct ArrayValueTests {
     @Test("array search stops at the first matching element or reached predicate error")
     func searchesInOrder() throws {
-        for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true)] {
+        // `1 % -1` is zero too, so -1 matches and the search stops before the zero divisor after it.
+        for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true), ([2, -1, 0, 1], true)] {
             var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             try machine.send(.search)
             #expect(machine.state.found == expected)
-            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
+            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
             #expect(try compiledValue(predicate.stateExpr) == .bool(expected))
         }
 
         let failures: [([Int], NativeMachineEvaluationError, EvalError)] = [
-            ([2, 0, -1, 1], .divisionByZero, .divisionByZero),
-            ([2, -1, 0, 1], .negativeModuloDivisor(-1), .negativeModuloDivisor(-1))
+            ([2, 0, -1, 1], .divisionByZero, .divisionByZero)
         ]
         for (input, nativeError, formalError) in failures {
             var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             let before = machine.snapshot
             #expect(throws: nativeError) { try machine.send(.search) }
             #expect(machine.snapshot == before)
-            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
+            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
             #expect(throws: formalError) { try compiledValue(predicate.stateExpr) }
         }
     }
@@ -42,12 +42,10 @@ struct ArrayValueTests {
             try machine.send(.map)
             #expect(machine.state.kept == kept)
             #expect(machine.state.matches == flags)
-            let mapped = input.expr.filter { $0 != 2 }.map { 1.modulo($0) == 0 }
+            let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
             #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
         }
-        for (input, error): ([Int], NativeMachineEvaluationError) in [
-            ([1, 0, -1], .divisionByZero), ([1, -1, 0], .negativeModuloDivisor(-1))
-        ] {
+        for (input, error): ([Int], NativeMachineEvaluationError) in [([1, 0, -1], .divisionByZero)] {
             var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             let before = machine.snapshot
             #expect(throws: error) { try machine.send(.filter) }

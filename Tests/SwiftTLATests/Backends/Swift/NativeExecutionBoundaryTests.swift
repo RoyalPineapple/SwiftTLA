@@ -115,18 +115,17 @@ private enum HiddenControlAlternatives {
     enum Action: String, CaseIterable, Sendable {
         case select
         case left
-        case right
         case Terminating
     }
 
+    // `select` either goes on to `left` or stops, so its two successors differ only in their control position.
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "HiddenControlAlternatives") { state in
             Algorithm("hiddenControlAlternatives", label: "HiddenControlAlternatives") {
                 Do(Action.select) {
-                    Either { Goto(Action.left) } or: { Goto(Action.right) }
+                    Either { Skip() } or: { Stop() }
                 }
                 Do(Action.left) { Assign(state.count, to: 1) }
-                Do(Action.right) { Assign(state.count, to: 2) }
             }
         }
     }

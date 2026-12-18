@@ -14,9 +14,6 @@ enum SignedModuloOutputModel: Sendable {
         case literalModulo
         case negativeModulo
         case zeroModulo
-        case formalModulo
-        case formalLiteralModulo
-        case formalNegativeModulo
         case overflowRemainder
     }
 
@@ -30,15 +27,6 @@ enum SignedModuloOutputModel: Sendable {
             }
             Do(Action.negativeModulo) {
                 Assign(state.remainder, to: Expr<Int>(3) % -2)
-            }
-            Do(Action.formalModulo) {
-                Assign(state.remainder, to: state.dividend.modulo(2))
-            }
-            Do(Action.formalLiteralModulo) {
-                Assign(state.remainder, to: Expr<Int>(-5).modulo(2))
-            }
-            Do(Action.formalNegativeModulo) {
-                Assign(state.remainder, to: Expr<Int>(3).modulo(-2))
             }
             Do(Action.overflowRemainder) {
                 Assign(state.remainder, to: Expr<Int>(Int.min) % -1)

@@ -13,8 +13,7 @@ import UpstreamParity
     arguments: [
       ("+", 3, "(x + 3)"),
       ("-", 1, "(x - 1)"),
-      ("*", 2, "(x * 2)"),
-      ("modulo", 5, "(x % 5)")
+      ("*", 2, "(x * 2)")
     ])
   func arithmetic(_ op: String, _ val: Int, _ expected: String) throws {
     let x = Var<Int>("x")
@@ -23,7 +22,6 @@ import UpstreamParity
     case "+": expression = (x + val).raw
     case "-": expression = (x - val).raw
     case "*": expression = (x * val).raw
-    case "modulo": expression = x.modulo(val).raw
     default: expression = .int(0)
     }
     #expect(try renderedStateExpression(expression).contains("Rendered == \(expected)"))

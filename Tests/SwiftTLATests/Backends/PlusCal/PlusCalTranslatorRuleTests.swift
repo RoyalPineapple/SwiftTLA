@@ -88,18 +88,6 @@ struct PlusCalTranslatorRuleTests {
         try expectAccepted(algorithm)
     }
 
-    @Test("A statement after a branch that contains a goto is rejected")
-    func statementAfterGoto() {
-        let algorithm = Algorithm("StatementAfterGoto") {
-            Do(TestControlLabel.check) {
-                If(count == 0) { Goto(TestControlLabel.finished) }
-                Assign(count, to: 1)
-            }
-            Do(TestControlLabel.finished) { Stop() }
-        }
-        expectRejected(algorithm, .plusCalStatementAfterTransfer)
-    }
-
     @Test("A statement after a branch that contains a call is rejected")
     func statementAfterCall() {
         let algorithm = Algorithm("StatementAfterCall") {
@@ -150,15 +138,15 @@ struct PlusCalTranslatorRuleTests {
         try expectAccepted(algorithm)
     }
 
-    @Test("A macro that contains a call or a goto is rejected", arguments: [false, true])
-    func macroControlTransfer(usesGoto: Bool) {
+    @Test("A macro that contains a call is rejected")
+    func macroControlTransfer() {
         let algorithm = Algorithm("MacroTransfer") {
             Procedure(ProcedureName.work) {
                 Do(TestControlLabel.enter) { Return() }
             }
             let leave = Macro {
                 Assign(count, to: 1)
-                if usesGoto { Goto(TestControlLabel.finished) } else { Call(ProcedureName.work) }
+                Call(ProcedureName.work)
             }
             Do(TestControlLabel.check) { leave() }
             Do(TestControlLabel.finished) { Stop() }

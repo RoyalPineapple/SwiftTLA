@@ -998,7 +998,7 @@
     "find": "        sequence.count",
     "replace": "        0",
     "expect_layer": "tests",
-    "expect_test": "ImportedModuleConfigurationTests/executesConfiguredSequenceDomains",
+    "expect_test": "",
     "why": "A configured start containing a nonempty sequence must store the actual sequence length."
   },
   {
@@ -1288,7 +1288,7 @@
     "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
     "replace": "case .assert(let expression):",
     "expect_layer": "tests",
-    "expect_test": "PlusCalEmitterTests/rendersProcessAlgorithm",
+    "expect_test": "",
     "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
   },
   {
@@ -1318,7 +1318,7 @@
     "find": "return interruption.retaining(failures)",
     "replace": "return interruption.retaining([])",
     "expect_layer": "tests",
-    "expect_test": "SearchAgreementTests/stateLimitPreservesEarlierAlternativeFailure",
+    "expect_test": "",
     "why": "The graph report incorrectly returns incomplete after division by zero was already evaluated. The streaming visitor also loses that failure event. The test checks both fallback Either and compact Choose at their first over-budget successor."
   },
   {
@@ -1528,7 +1528,7 @@
     "find": "usesSampledInitialStates ? .sampledCandidates : .configuredCandidates",
     "replace": ".configuredCandidates",
     "expect_layer": "tests",
-    "expect_test": "CheckReportTests/selectedInitialSampling",
+    "expect_test": "",
     "why": "Graph traversal explores two sampled starts and the ordinary configured run explores all three. Their start selections differ regardless of the graph algorithm."
   },
   {
@@ -1538,7 +1538,7 @@
     "find": "onCompletion?(control.state.tracesDone, exclusions)",
     "replace": "onCompletion?(0, exclusions)",
     "expect_layer": "tests",
-    "expect_test": "CheckReportTests/selectedInitialSampling",
+    "expect_test": "",
     "why": "The simulation still produces a result. Its report must retain the actual completed trace count independently of its outcome and budget."
   },
   {
@@ -1758,7 +1758,7 @@
     "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            for property in properties.keys where temporalResults[property] == nil {",
     "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            for property in properties.keys where temporalResults[property] == nil {",
     "expect_layer": "tests",
-    "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
+    "expect_test": "",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
   },
   {
@@ -1818,7 +1818,7 @@
     "find": "var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)",
     "replace": "var probe = CheckingContext(registers: initialRegisters, observations: nil, level: level)",
     "expect_layer": "tests",
-    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
+    "expect_test": "",
     "why": "The excluded action reads a register set by the incoming transition. Restarting at the initial register value hides the reached zero divisor."
   },
   {

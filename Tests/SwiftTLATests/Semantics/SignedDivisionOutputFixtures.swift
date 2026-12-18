@@ -13,7 +13,6 @@ enum SignedDivisionOutputModel: Sendable {
     enum Action: String, CaseIterable, Sendable {
         case divide
         case formalDivide
-        case integerDivide
         case formalLocal
         case rawLocal
         case zeroDivide
@@ -33,9 +32,6 @@ enum SignedDivisionOutputModel: Sendable {
             }
             Do(Action.formalDivide) {
                 Assign(state.quotient, to: Expr<Int>(5) / -2)
-            }
-            Do(Action.integerDivide) {
-                Assign(state.quotient, to: Expr<Int>(5).integerDivided(by: -2))
             }
             Do(Action.formalLocal) {
                 let value: Expr<Int> = 5 / -2

@@ -828,68 +828,6 @@ struct AlgorithmBuilderTests {
         }
     }
 
-    @Test("typed first-slice builders preserve ordered process steps")
-    func buildsBoundedAlgorithm() throws {
-        let selected = Var<Node>("selected")
-        let algorithm = Algorithm("OrderedProcessSteps") {
-            Each(Node.all, scoped: { node, scope in
-                let inbox = scope.localVar(_name: "inbox", initial: 0)
-                Do(AlgorithmLabel.receive, when: inbox > 0) {
-                    Choose(Node.all) { candidate in
-                        If(candidate != node) {
-                            Assign(selected, to: candidate)
-                            Goto(AlgorithmLabel.forward)
-                        } else: {
-                            Goto(AlgorithmLabel.receive)
-                        }
-                    }
-                }
-                Do(AlgorithmLabel.forward) {
-                    Either {
-                        Assign(selected, to: node)
-                        Goto(AlgorithmLabel.receive)
-                    } or: {
-                        Goto(AlgorithmLabel.done)
-                    }
-                }
-                Do(AlgorithmLabel.done) {
-                    Stop()
-                }
-            })
-        }
-
-        #expect(algorithm.validate().isEmpty)
-        #expect(algorithm.model.components.count == 1)
-        #expect(algorithm.model.processes.count == 1)
-        #expect(algorithm.model.processes[0].steps.map(\.label.name) == ["receive", "forward", "done"])
-    }
-
-    @Test("algorithm-level properties lower with the executable process")
-    func lowersAlgorithmProperties() throws {
-        let value = Var<Int>("value")
-        let algorithm = Algorithm("Properties") {
-            Each(Node.all) { _ in
-                Do(AlgorithmLabel.receive) {
-                    Assign(value, to: value + 1)
-                    Goto(AlgorithmLabel.receive)
-                }
-            }
-            Invariant("NonNegative") { value >= 0 }
-            LeadsTo("EventuallyPositive", value == 0, value > 0)
-            StateConstraint(value < 3)
-        }
-
-        #expect(algorithm.validate().isEmpty)
-        let spec = try TLASpec(algorithm.model.name) {
-            Variable(value, 0)
-            algorithm
-        }.loweredSourceModel()
-        #expect(spec.invariants.map(\.name) == ["NonNegative"])
-        #expect(spec.temporalProperties.map(\.name) == ["EventuallyPositive"])
-        #expect(spec.fairness.isEmpty)
-        #expect(spec.constraints.map(\.expression) == [.lessThan(.variable("value"), .value(.int(3)))])
-    }
-
     @Test("a process-local invariant lowers over its process family")
     func lowersProcessLocalInvariant() throws {
         let algorithm = Algorithm("LocalProperty") {
@@ -963,33 +901,6 @@ struct AlgorithmBuilderTests {
             #expect(diagnostic.code == .duplicateInvariant)
         } catch {
             Issue.record("Expected compilation diagnostic, got \(error)")
-        }
-    }
-
-    @Test("validation fails closed for invalid bounded algorithms")
-    func rejectsInvalidAlgorithms() {
-        let value = Var<Int>("value")
-        let invalid = Algorithm("__pcal_invalid") {
-            Each(EmptyNode.all) { _ in
-                Do(AlgorithmLabel.receive) {
-                    Assign(value, to: 1)
-                    Assign(value, to: 2)
-                    Goto(AlgorithmLabel.forward)
-                }
-                Do(AlgorithmLabel.receive) {
-                    Stop()
-                }
-            }
-            Invariant("outside") { value >= 0 }
-        }
-
-        let codes = Set(invalid.validate().map(\.code))
-        #expect(codes.contains(.reservedName))
-        #expect(codes.contains(.emptyDomain))
-        #expect(codes.contains(.duplicateLabel))
-        #expect(codes.contains(.invalidTarget))
-        #expect(throws: CompilationDiagnostic.self) {
-            try invalid.requireValid()
         }
     }
 
@@ -1077,33 +988,6 @@ struct AlgorithmBuilderTests {
             .productExport().plusCalBundle()
             .root.tla
         #expect(rendered.contains("first := __atomic_0 || second := __atomic_1;"))
-    }
-
-    @Test("atomic paths reject competing transfers and accept exclusive transfers")
-    func atomicPathsRequireOneControlTransfer() {
-        let competing = Algorithm("CompetingTransfers") {
-            Do(TestControlLabel.advance) {
-                Goto(TestControlLabel.done)
-                Stop()
-            }
-            Do(TestControlLabel.done) { Stop() }
-        }
-        let exclusive = Algorithm("ExclusiveTransfers") {
-            Do(TestControlLabel.advance) {
-                Either {
-                    Goto(TestControlLabel.done)
-                } or: {
-                    Stop()
-                }
-            }
-            Do(TestControlLabel.done) { Stop() }
-        }
-
-        #expect(competing.validate().map(\.code).contains(.invalidAtomicControlFlow))
-        #expect(throws: CompilationDiagnostic.self) {
-            try TLASpec("CompetingTransfers") { competing }.compile()
-        }
-        #expect(exclusive.validate().map(\.code).contains(.invalidAtomicControlFlow) == false)
     }
 
     @Test("mutually exclusive nested update paths remain representable")
@@ -1213,35 +1097,6 @@ struct AlgorithmBuilderTests {
         }
     }
 
-    @Test("lowering initializes pc and binds every atomic action to a process")
-    func lowersControlStateAndActionBindings() throws {
-        let valueField = Var<Int>("value")
-        let algorithm = Algorithm("BoundedCounter") {
-            Each(Node.all) { _ in
-                Do(AlgorithmLabel.receive) {
-                    Assign(valueField, to: valueField + 1)
-                    Goto(AlgorithmLabel.done)
-                }
-                Do(AlgorithmLabel.done) {
-                    Stop()
-                }
-            }
-        }
-
-        let spec = try TLASpec(algorithm.model.name) {
-            Variable(valueField, 0)
-            algorithm
-        }.loweredSourceModel()
-
-        #expect(spec.variables.map(\.name) == ["value", "pc"])
-        #expect(spec.actions.map(\.name) == ["receive", "done", "Terminating"])
-        for action in spec.actions where action.name != "Terminating" {
-            #expect(action.bindings == [ActionParameter("process", values: Node.finiteValues).actionBinding])
-        }
-
-        _ = try spec.compile()
-    }
-
     @Test("an unconditional single-loop process does not invent a program counter")
     func elidesRedundantProgramCounter() throws {
         let valueField = Var<Int>("value")
@@ -1304,26 +1159,6 @@ struct AlgorithmBuilderTests {
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["node"])
         _ = try spec.compile()
-    }
-
-    @Test("closed labels compile into process control locations")
-    func compilesClosedLabels() throws {
-        let value = Var<Int>("value")
-        let algorithm = Algorithm("ClosedLabels") {
-            Each(Node.all) { _ in
-                Do(AlgorithmLabel.forward) {
-                    Assign(value, to: value + 1)
-                    Goto(AlgorithmLabel.done)
-                }
-                Do(AlgorithmLabel.done) { Stop() }
-            }
-        }
-
-        #expect(algorithm.validate().isEmpty)
-        #expect(try TLASpec(algorithm.model.name) {
-            Variable(value, 0)
-            algorithm
-        }.loweredSourceModel().actions.map(\.name).contains("forward"))
     }
 
     @Test("TLASpec accepts an algorithm component and lowers it before checking")
@@ -1495,14 +1330,6 @@ private enum Node: String, FiniteTLAValueDomain, CaseIterable {
 
     static var defaultValue: Self { .first }
     static let finiteValues: [Node] = [.first, .second]
-
-}
-
-private enum EmptyNode: String, FiniteTLAValueDomain {
-    case none
-
-    static var defaultValue: Self { .none }
-    static let finiteValues: [EmptyNode] = []
 
 }
 
