@@ -17,24 +17,24 @@ package struct DijkstraScholtenModel {
     package let edges: Set<[Node]>
     @TLAName("MaxCounter") package let counterLimit: Int
 
-    private(set) package var active: [Node: Bool]
-    @TLAName("msgs") private(set) package var messages: [[Node]: Int]
-    @TLAName("acks") private(set) package var acknowledgments: [[Node]: Int]
-    @TLAName("sentUnacked") private(set) package var awaitingAcknowledgment: [[Node]: Int]
-    @TLAName("rcvdUnacked") private(set) package var awaitingReply: [[Node]: Int]
-    @TLAName("upEdge") private(set) package var parentEdge: [Node: [Node]]
+    private(set) package var active: TotalMap<Node, Bool>
+    @TLAName("msgs") private(set) package var messages: TotalMap<[Node], Int>
+    @TLAName("acks") private(set) package var acknowledgments: TotalMap<[Node], Int>
+    @TLAName("sentUnacked") private(set) package var awaitingAcknowledgment: TotalMap<[Node], Int>
+    @TLAName("rcvdUnacked") private(set) package var awaitingReply: TotalMap<[Node], Int>
+    @TLAName("upEdge") private(set) package var parentEdge: TotalMap<Node, [Node]>
 
     init(processes: Set<Node>, leader: Node, edges: Set<[Node]>, counterLimit: Int) {
         self.processes = processes
         self.leader = leader
         self.edges = edges
         self.counterLimit = counterLimit
-        active = Dictionary(uniqueKeysWithValues: processes.map { node in (node, node == leader) })
-        messages = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        acknowledgments = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        awaitingAcknowledgment = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        awaitingReply = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting([leader]).map { node in (node, [Node]()) })
+        active = TotalMap(keys: processes) { node in node == leader }
+        messages = TotalMap(keys: edges, repeating: 0)
+        acknowledgments = TotalMap(keys: edges, repeating: 0)
+        awaitingAcknowledgment = TotalMap(keys: edges, repeating: 0)
+        awaitingReply = TotalMap(keys: edges, repeating: 0)
+        parentEdge = TotalMap(keys: processes.subtracting([leader]), repeating: [Node]())
     }
 
     var others: Set<Node> { processes.subtracting([leader]) }
@@ -43,49 +43,49 @@ package struct DijkstraScholtenModel {
         edges.allSatisfy { edge in processes.contains(edge[0]) && others.contains(edge[1]) && edge[0] != edge[1] }
     }
 
-    static func neutral(_ node: Node, active: [Node: Bool], edges: Set<[Node]>,
-                        awaitingReply: [[Node]: Int], awaitingAcknowledgment: [[Node]: Int]) -> Bool {
-        !active[node]! && edges.allSatisfy { edge in
-            (edge[1] != node || awaitingReply[edge]! == 0) && (edge[0] != node || awaitingAcknowledgment[edge]! == 0)
+    static func neutral(_ node: Node, active: TotalMap<Node, Bool>, edges: Set<[Node]>,
+                        awaitingReply: TotalMap<[Node], Int>, awaitingAcknowledgment: TotalMap<[Node], Int>) -> Bool {
+        !active[node] && edges.allSatisfy { edge in
+            (edge[1] != node || awaitingReply[edge] == 0) && (edge[0] != node || awaitingAcknowledgment[edge] == 0)
         }
     }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.processes) process: Node) throws {
-        try #when(active[process]!)
+        try #when(active[process])
         let peer = try #oneOf(processes)
         let edge = [process, peer]
         try #when(edges.contains(edge))
-        awaitingAcknowledgment[edge]! += 1
-        messages[edge]! += 1
+        awaitingAcknowledgment[edge] += 1
+        messages[edge] += 1
     }
 
     @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
         let peer = try #oneOf(processes)
         let edge = [peer, process]
         try #when(edges.contains(edge))
-        try #when(awaitingReply[edge]! > 0)
+        try #when(awaitingReply[edge] > 0)
         // Test neutrality after the acknowledgment using the pre-step counters.
-        let neutralAfterAck = awaitingReply[edge]! == 1 && !active[process]! && edges.allSatisfy { other in
-            (other[1] != process || other == edge || awaitingReply[other]! == 0)
-                && (other[0] != process || awaitingAcknowledgment[other]! == 0)
+        let neutralAfterAck = awaitingReply[edge] == 1 && !active[process] && edges.allSatisfy { other in
+            (other[1] != process || other == edge || awaitingReply[other] == 0)
+                && (other[0] != process || awaitingAcknowledgment[other] == 0)
         }
-        try #when(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
+        try #when(edge != parentEdge[process] || awaitingReply[edge] > 1 || neutralAfterAck)
         if neutralAfterAck { parentEdge[process] = [Node]() }
-        awaitingReply[edge]! -= 1
-        acknowledgments[edge]! += 1
+        awaitingReply[edge] -= 1
+        acknowledgments[edge] += 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
         let peer = try #oneOf(processes)
         let edge = [peer, process]
         try #when(edges.contains(edge))
-        try #when(messages[edge]! > 0)
+        try #when(messages[edge] > 0)
         if Self.neutral(process, active: active, edges: edges,
                         awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
             parentEdge[process] = edge
         }
-        messages[edge]! -= 1
-        awaitingReply[edge]! += 1
+        messages[edge] -= 1
+        awaitingReply[edge] += 1
         active[process] = true
     }
 
@@ -93,13 +93,13 @@ package struct DijkstraScholtenModel {
         let peer = try #oneOf(processes)
         let edge = [process, peer]
         try #when(edges.contains(edge))
-        try #when(acknowledgments[edge]! > 0)
-        acknowledgments[edge]! -= 1
-        awaitingAcknowledgment[edge]! -= 1
+        try #when(acknowledgments[edge] > 0)
+        acknowledgments[edge] -= 1
+        awaitingAcknowledgment[edge] -= 1
     }
 
     @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
-        try #when(active[process]!)
+        try #when(active[process])
         active[process] = false
     }
 
@@ -109,8 +109,8 @@ package struct DijkstraScholtenModel {
 
     @Constraint var boundedCounters: Bool {
         edges.allSatisfy { edge in
-            messages[edge]! < counterLimit && acknowledgments[edge]! < counterLimit
-                && awaitingAcknowledgment[edge]! < counterLimit && awaitingReply[edge]! < counterLimit
+            messages[edge] < counterLimit && acknowledgments[edge] < counterLimit
+                && awaitingAcknowledgment[edge] < counterLimit && awaitingReply[edge] < counterLimit
         }
     }
 
@@ -118,29 +118,29 @@ package struct DijkstraScholtenModel {
         Set(active.keys) == processes && Set(parentEdge.keys) == others && Set(messages.keys) == edges
             && Set(acknowledgments.keys) == edges && Set(awaitingAcknowledgment.keys) == edges && Set(awaitingReply.keys) == edges
             && edges.allSatisfy { edge in
-                messages[edge]! >= 0 && acknowledgments[edge]! >= 0 && awaitingAcknowledgment[edge]! >= 0 && awaitingReply[edge]! >= 0
+                messages[edge] >= 0 && acknowledgments[edge] >= 0 && awaitingAcknowledgment[edge] >= 0 && awaitingReply[edge] >= 0
             }
             && others.allSatisfy { node in
-                parentEdge[node]!.isEmpty || (edges.contains(parentEdge[node]!) && parentEdge[node]![1] == node)
+                parentEdge[node].isEmpty || (edges.contains(parentEdge[node]) && parentEdge[node][1] == node)
             }
     }
 
     @TLAName("CountersConsistent") @Invariant var countersConsistent: Bool {
-        edges.allSatisfy { edge in awaitingAcknowledgment[edge]! == awaitingReply[edge]! + acknowledgments[edge]! + messages[edge]! }
+        edges.allSatisfy { edge in awaitingAcknowledgment[edge] == awaitingReply[edge] + acknowledgments[edge] + messages[edge] }
     }
 
-    var attached: Set<Node> { others.filter { node in !parentEdge[node]!.isEmpty } }
+    var attached: Set<Node> { others.filter { node in !parentEdge[node].isEmpty } }
     var rootIdle: Bool {
         Self.neutral(leader, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
     }
     var terminated: Bool {
-        processes.allSatisfy { node in !active[node]! } && edges.allSatisfy { edge in messages[edge]! == 0 }
+        processes.allSatisfy { node in !active[node] } && edges.allSatisfy { edge in messages[edge] == 0 }
     }
 
     @TLAName("TreeWithRoot") @Invariant var treeWithRoot: Bool {
         attached.allSatisfy { node in
             !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
-                && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
+                && (parentEdge[node][0] == leader || attached.contains(parentEdge[node][0]))
         }
         // Every nonempty subset of attached nodes needs a parent outside it: following parents reaches the root.
         && Self.rooted(Set<Node>(), attached: attached, parentEdge: parentEdge, leader: leader, remaining: attached.count) == attached
@@ -150,10 +150,10 @@ package struct DijkstraScholtenModel {
     /// that reaches the leader at all does so in `attached.count` steps; one that never does stays in a subset of
     /// attached nodes whose parents are all inside it.
     static func rooted(
-        _ reached: Set<Node>, attached: Set<Node>, parentEdge: [Node: [Node]], leader: Node, remaining: Int
+        _ reached: Set<Node>, attached: Set<Node>, parentEdge: TotalMap<Node, [Node]>, leader: Node, remaining: Int
     ) -> Set<Node> {
         remaining == 0 ? reached : Self.rooted(attached.filter { node in
-            parentEdge[node]![0] == leader || reached.contains(parentEdge[node]![0])
+            parentEdge[node][0] == leader || reached.contains(parentEdge[node][0])
         }, attached: attached, parentEdge: parentEdge, leader: leader, remaining: remaining - 1)
     }
 

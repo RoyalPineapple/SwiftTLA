@@ -12,20 +12,20 @@ package struct BakeryModel {
     @TLAName("N") package let processCount: Int
     @TLAName("MaxNat") package let maximumNatural: Int
 
-    @TLAName("num") private(set) package var numbers: [Int: Int]
-    @TLAName("flag") private(set) package var choosing: [Int: Bool]
-    private(set) var unchecked: [Int: Set<Int>]
-    @TLAName("max") private(set) var maxima: [Int: Int]
-    @TLAName("nxt") private(set) var nextMembers: [Int: Int]
+    @TLAName("num") private(set) package var numbers: TotalMap<Int, Int>
+    @TLAName("flag") private(set) package var choosing: TotalMap<Int, Bool>
+    private(set) var unchecked: TotalMap<Int, Set<Int>>
+    @TLAName("max") private(set) var maxima: TotalMap<Int, Int>
+    @TLAName("nxt") private(set) var nextMembers: TotalMap<Int, Int>
 
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
         self.maximumNatural = maximumNatural
-        numbers = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 0) })
-        choosing = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, false) })
-        unchecked = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, Set<Int>()) })
-        maxima = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 0) })
-        nextMembers = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 1) })
+        numbers = TotalMap(keys: 1..<processCount + 1, repeating: 0)
+        choosing = TotalMap(keys: 1..<processCount + 1, repeating: false)
+        unchecked = TotalMap(keys: 1..<processCount + 1, repeating: Set<Int>())
+        maxima = TotalMap(keys: 1..<processCount + 1, repeating: 0)
+        nextMembers = TotalMap(keys: 1..<processCount + 1, repeating: 1)
     }
 
     var processes: Range<Int> { 1..<processCount + 1 }
@@ -57,7 +57,7 @@ package struct BakeryModel {
     @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
         let retry = try #oneOf(Set([false, true]))
         if retry {
-            choosing[id] = !choosing[id]!
+            choosing[id] = !choosing[id]
             return .pending
         } else {
             choosing[id] = true
@@ -69,13 +69,13 @@ package struct BakeryModel {
 
     @TLAName("e2")
     @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
-        if unchecked[id]!.isEmpty {
-            return .completed(maxima[id]!)
+        if unchecked[id].isEmpty {
+            return .completed(maxima[id])
         } else {
-            let other = try #oneOf(unchecked[id]!)
-            unchecked[id]!.remove(other)
-            if numbers[other]! > maxima[id]! {
-                maxima[id] = numbers[other]!
+            let other = try #oneOf(unchecked[id])
+            unchecked[id].remove(other)
+            if numbers[other] > maxima[id] {
+                maxima[id] = numbers[other]
             }
             return .pending
         }
@@ -99,7 +99,7 @@ package struct BakeryModel {
     @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
         let retry = try #oneOf(Set([false, true]))
         if retry {
-            choosing[id] = !choosing[id]!
+            choosing[id] = !choosing[id]
             return .pending
         } else {
             choosing[id] = false
@@ -110,22 +110,22 @@ package struct BakeryModel {
 
     @TLAName("w1")
     @Step private mutating func selectPeer(_ id: Int) throws -> Int? {
-        if unchecked[id]!.isEmpty {
+        if unchecked[id].isEmpty {
             return nil
         } else {
-            let other = try #oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id])
             nextMembers[id] = other
-            try #when(!choosing[other]!)
-            return nextMembers[id]!
+            try #when(!choosing[other])
+            return nextMembers[id]
         }
     }
 
     @TLAName("w2")
     @Step private mutating func waitForTicket(_ id: Int, peer other: Int) throws {
-        let mine = numbers[id]!
-        let theirs = numbers[other]!
+        let mine = numbers[id]
+        let theirs = numbers[other]
         try #when(theirs == 0 || mine < theirs || (mine == theirs && id < other))
-        unchecked[id]!.remove(other)
+        unchecked[id].remove(other)
     }
 
     @TLAName("cs")
@@ -158,9 +158,9 @@ package struct BakeryModel {
         Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
             && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes)
             && processes.allSatisfy { id in
-                tickets.contains(numbers[id]!)
-                    && unchecked[id]!.isSubset(of: Set(processes)) && tickets.contains(maxima[id]!)
-                    && processes.contains(nextMembers[id]!)
+                tickets.contains(numbers[id])
+                    && unchecked[id].isSubset(of: Set(processes)) && tickets.contains(maxima[id])
+                    && processes.contains(nextMembers[id])
             }
             && processes.allSatisfy { id in
                 position[id] == .outside || position[id] == .beginChoosing
@@ -177,28 +177,28 @@ package struct BakeryModel {
         validState && processes.allSatisfy { id in
             let waiting = position[id] == .selectPeer || position[id] == .waitForTicket
             let critical = position[id] == .criticalSection
-            let activeTicket = !(position[id] == .finishChoosing || waiting || critical) || numbers[id]! != 0
-            let choosingFlag = !(position[id] == .findMaximum || position[id] == .chooseTicket) || choosing[id]!
-            let next = nextMembers[id]!
+            let activeTicket = !(position[id] == .finishChoosing || waiting || critical) || numbers[id] != 0
+            let choosingFlag = !(position[id] == .findMaximum || position[id] == .chooseTicket) || choosing[id]
+            let next = nextMembers[id]
             let distinctNext = position[id] != .waitForTicket || next != id
-            let excludesSelf = !waiting || !unchecked[id]!.contains(id)
-            let peerObserved = (position[next] == .findMaximum && !unchecked[next]!.contains(id))
+            let excludesSelf = !waiting || !unchecked[id].contains(id)
+            let peerObserved = (position[next] == .findMaximum && !unchecked[next].contains(id))
                 || position[next] == .chooseTicket
-            let observedMaximum = !(position[id] == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
+            let observedMaximum = !(position[id] == .waitForTicket && peerObserved) || maxima[next] >= numbers[id]
             return activeTicket && choosingFlag && distinctNext && excludesSelf && observedMaximum
                 && processes.allSatisfy { other in
-                    let passed = waiting && !unchecked[id]!.contains(other)
-                    let mine = numbers[id]!
-                    let theirs = numbers[other]!
+                    let passed = waiting && !unchecked[id].contains(other)
+                    let mine = numbers[id]
+                    let theirs = numbers[other]
                     let idle = position[other] == .outside || position[other] == .beginChoosing
                         || position[other] == .releaseTicket
                     let scanning = position[other] == .findMaximum
-                        && (unchecked[other]!.contains(id) || maxima[other]! >= mine)
-                    let selecting = position[other] == .chooseTicket && maxima[other]! >= mine
+                        && (unchecked[other].contains(id) || maxima[other] >= mine)
+                    let selecting = position[other] == .chooseTicket && maxima[other] >= mine
                     let peerWaiting = position[other] == .selectPeer || position[other] == .waitForTicket
                     let laterTicket = mine < theirs || (mine == theirs && id < other)
                     let competing = (position[other] == .finishChoosing || peerWaiting) && laterTicket
-                        && (!peerWaiting || unchecked[other]!.contains(id))
+                        && (!peerWaiting || unchecked[other].contains(id))
                     let before = mine > 0 && (idle || scanning || selecting || competing)
                     return !(other != id && (critical || passed)) || before
                 }

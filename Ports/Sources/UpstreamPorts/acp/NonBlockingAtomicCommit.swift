@@ -24,14 +24,14 @@ package struct NonBlockingAtomicCommitModel {
         package var alive: Bool
         package var decision: Decision
         package var faulty: Bool
-        package var forward: [Member: Decision]
+        package var forward: TotalMap<Member, Decision>
         package var voteSent: Bool
     }
 
     package struct Coordinator: Hashable, Sendable {
-        package var request: [Member: Bool]
-        package var vote: [Member: Vote]
-        package var broadcast: [Member: Decision]
+        package var request: TotalMap<Member, Bool>
+        package var vote: TotalMap<Member, Vote>
+        package var broadcast: TotalMap<Member, Decision>
         package var decision: Decision
         package var alive: Bool
         package var faulty: Bool
@@ -40,24 +40,24 @@ package struct NonBlockingAtomicCommitModel {
     package let participants: Set<Member>
     package let decideBeforeForwarding: Bool
 
-    private(set) package var participant: [Member: Participant]
+    private(set) package var participant: TotalMap<Member, Participant>
     private(set) package var coordinator: Coordinator
 
     var collecting: Bool { coordinator.alive && coordinator.decision == .undecided }
-    var allRequested: Bool { participants.allSatisfy { member in coordinator.request[member]! } }
-    var anyCommit: Bool { participants.contains { member in participant[member]!.decision == .commit } }
-    var anyAbort: Bool { participants.contains { member in participant[member]!.decision == .abort } }
-    var anyFault: Bool { coordinator.faulty || participants.contains { member in participant[member]!.faulty } }
+    var allRequested: Bool { participants.allSatisfy { member in coordinator.request[member] } }
+    var anyCommit: Bool { participants.contains { member in participant[member].decision == .commit } }
+    var anyAbort: Bool { participants.contains { member in participant[member].decision == .abort } }
+    var anyFault: Bool { coordinator.faulty || participants.contains { member in participant[member].faulty } }
 
     init(participants: Set<Member>, decideBeforeForwarding: Bool) {
         self.participants = participants
         self.decideBeforeForwarding = decideBeforeForwarding
-        participant = #anyOf(Dictionary.all(from: participants, to: Self.initialParticipants(participants)))
+        participant = #anyOf(TotalMap.all(from: participants, to: Self.initialParticipants(participants)))
         coordinator = Self.initialCoordinator(participants)
     }
 
-    static func unsent(_ participants: Set<Member>) -> [Member: Decision] {
-        Dictionary(uniqueKeysWithValues: participants.map { member in (member, Decision.notsent) })
+    static func unsent(_ participants: Set<Member>) -> TotalMap<Member, Decision> {
+        TotalMap(keys: participants, repeating: Decision.notsent)
     }
 
     static func initialParticipants(_ participants: Set<Member>) -> Set<Participant> {
@@ -67,28 +67,28 @@ package struct NonBlockingAtomicCommitModel {
     }
 
     static func initialCoordinator(_ participants: Set<Member>) -> Coordinator {
-        Coordinator(request: Dictionary(uniqueKeysWithValues: participants.map { member in (member, false) }),
-            vote: Dictionary(uniqueKeysWithValues: participants.map { member in (member, Vote.waiting) }),
+        Coordinator(request: TotalMap(keys: participants, repeating: false),
+            vote: TotalMap(keys: participants, repeating: Vote.waiting),
             broadcast: unsent(participants), decision: .undecided, alive: true, faulty: false)
     }
 
     @TLAName("request") @Action mutating func requestVote(@In(\Self.participants) member: Member) throws {
-        try #when(coordinator.alive && !coordinator.request[member]!)
+        try #when(coordinator.alive && !coordinator.request[member])
         coordinator.request[member] = true
     }
     @TLAName("getVote") @Action mutating func recordVote(@In(\Self.participants) member: Member) throws {
-        try #when(collecting && allRequested && coordinator.vote[member]! == .waiting && participant[member]!.voteSent)
-        coordinator.vote[member] = participant[member]!.vote
+        try #when(collecting && allRequested && coordinator.vote[member] == .waiting && participant[member].voteSent)
+        coordinator.vote[member] = participant[member].vote
     }
     @TLAName("detectFault") @Action mutating func abortOnMissingVote(@In(\Self.participants) member: Member) throws {
-        try #when(collecting && allRequested && coordinator.vote[member]! == .waiting)
-        try #when(!participant[member]!.alive && !participant[member]!.voteSent)
+        try #when(collecting && allRequested && coordinator.vote[member] == .waiting)
+        try #when(!participant[member].alive && !participant[member].voteSent)
         coordinator.decision = Decision.abort
     }
     @TLAName("makeDecision") @Action mutating func decideFromVotes() throws {
         try #when(collecting)
-        try #when(participants.allSatisfy { member in coordinator.vote[member]! != .waiting })
-        if participants.allSatisfy({ member in coordinator.vote[member]! == .yes }) {
+        try #when(participants.allSatisfy { member in coordinator.vote[member] != .waiting })
+        if participants.allSatisfy({ member in coordinator.vote[member] == .yes }) {
             coordinator.decision = Decision.commit
         } else {
             coordinator.decision = Decision.abort
@@ -96,7 +96,7 @@ package struct NonBlockingAtomicCommitModel {
     }
     @TLAName("coordBroadcast") @Action mutating func sendDecision(@In(\Self.participants) member: Member) throws {
         try #when(coordinator.alive && coordinator.decision != .undecided)
-        try #when(coordinator.broadcast[member]! == .notsent)
+        try #when(coordinator.broadcast[member] == .notsent)
         coordinator.broadcast[member] = coordinator.decision
     }
     @TLAName("coordDie") @Action mutating func failCoordinator() throws {
@@ -106,71 +106,71 @@ package struct NonBlockingAtomicCommitModel {
     }
 
     @Action mutating func sendVote(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && coordinator.request[member]!)
-        participant[member]!.voteSent = true
+        try #when(participant[member].alive && coordinator.request[member])
+        participant[member].voteSent = true
     }
     @TLAName("abortOnVote") @Action mutating func abortAfterNoVote(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == .undecided)
-        try #when(participant[member]!.voteSent && participant[member]!.vote == .no)
-        participant[member]!.decision = .abort
+        try #when(participant[member].alive && participant[member].decision == .undecided)
+        try #when(participant[member].voteSent && participant[member].vote == .no)
+        participant[member].decision = .abort
     }
     @TLAName("abortOnTimeoutRequest") @Action mutating func abortBeforeVoteRequest(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == .undecided)
-        try #when(!coordinator.alive && !coordinator.request[member]!)
-        participant[member]!.decision = .abort
+        try #when(participant[member].alive && participant[member].decision == .undecided)
+        try #when(!coordinator.alive && !coordinator.request[member])
+        participant[member].decision = .abort
     }
     @TLAName("forward") @Action mutating func forwardDecision(@In(\Self.participants) sender: Member, @In(\Self.participants) receiver: Member) throws {
-        try #when(sender != receiver && participant[sender]!.alive)
-        let message = decideBeforeForwarding ? participant[sender]!.decision : participant[sender]!.forward[sender]!
+        try #when(sender != receiver && participant[sender].alive)
+        let message = decideBeforeForwarding ? participant[sender].decision : participant[sender].forward[sender]
         try #when(message != .notsent)
-        try #when(participant[sender]!.forward[receiver]! == .notsent)
-        participant[sender]!.forward[receiver] = message
+        try #when(participant[sender].forward[receiver] == .notsent)
+        participant[sender].forward[receiver] = message
     }
     @TLAName("preDecideOnForward") @Action mutating func stageForwardedDecision(@In(\Self.participants) receiver: Member, @In(\Self.participants) sender: Member) throws {
         try #when(!decideBeforeForwarding)
-        try #when(receiver != sender && participant[receiver]!.alive)
-        try #when(participant[receiver]!.forward[receiver]! == .notsent)
-        try #when(participant[sender]!.forward[receiver]! != .notsent)
-        participant[receiver]!.forward[receiver] = participant[sender]!.forward[receiver]!
+        try #when(receiver != sender && participant[receiver].alive)
+        try #when(participant[receiver].forward[receiver] == .notsent)
+        try #when(participant[sender].forward[receiver] != .notsent)
+        participant[receiver].forward[receiver] = participant[sender].forward[receiver]
     }
     @TLAName("preDecide") @Action mutating func stageCoordinatorDecision(@In(\Self.participants) member: Member) throws {
         try #when(!decideBeforeForwarding)
-        try #when(participant[member]!.alive && participant[member]!.forward[member]! == .notsent)
-        try #when(coordinator.broadcast[member]! != .notsent)
-        participant[member]!.forward[member] = coordinator.broadcast[member]!
+        try #when(participant[member].alive && participant[member].forward[member] == .notsent)
+        try #when(coordinator.broadcast[member] != .notsent)
+        participant[member].forward[member] = coordinator.broadcast[member]
     }
     @TLAName("decideNB") @Action mutating func decideAfterForwarding(@In(\Self.participants) member: Member) throws {
         try #when(!decideBeforeForwarding)
-        try #when(participant[member]!.alive)
-        try #when(participants.allSatisfy { peer in participant[member]!.forward[peer]! != .notsent })
-        participant[member]!.decision = participant[member]!.forward[member]!
+        try #when(participant[member].alive)
+        try #when(participants.allSatisfy { peer in participant[member].forward[peer] != .notsent })
+        participant[member].decision = participant[member].forward[member]
     }
     @TLAName("decide") @Action mutating func acceptCoordinatorDecision(@In(\Self.participants) member: Member) throws {
-        try #when(decideBeforeForwarding && participant[member]!.alive && participant[member]!.decision == .undecided)
-        try #when(coordinator.broadcast[member]! != .notsent)
-        participant[member]!.decision = coordinator.broadcast[member]!
+        try #when(decideBeforeForwarding && participant[member].alive && participant[member].decision == .undecided)
+        try #when(coordinator.broadcast[member] != .notsent)
+        participant[member].decision = coordinator.broadcast[member]
     }
     @TLAName("decideOnForward") @Action mutating func acceptForwardedDecision(@In(\Self.participants) receiver: Member, @In(\Self.participants) sender: Member) throws {
-        try #when(decideBeforeForwarding && receiver != sender && participant[receiver]!.alive)
-        try #when(participant[receiver]!.decision == .undecided && participant[sender]!.forward[receiver]! != .notsent)
-        participant[receiver]!.decision = participant[sender]!.forward[receiver]!
+        try #when(decideBeforeForwarding && receiver != sender && participant[receiver].alive)
+        try #when(participant[receiver].decision == .undecided && participant[sender].forward[receiver] != .notsent)
+        participant[receiver].decision = participant[sender].forward[receiver]
     }
     @Action mutating func abortOnTimeout(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == .undecided && !coordinator.alive)
+        try #when(participant[member].alive && participant[member].decision == .undecided && !coordinator.alive)
         try #when(participants.allSatisfy { live in
-            !participant[live]!.alive || coordinator.broadcast[live]! == .notsent
+            !participant[live].alive || coordinator.broadcast[live] == .notsent
         })
         try #when(participants.allSatisfy { sender in
-            participant[sender]!.alive || participants.allSatisfy { receiver in
-                !participant[receiver]!.alive || participant[sender]!.forward[receiver]! == .notsent
+            participant[sender].alive || participants.allSatisfy { receiver in
+                !participant[receiver].alive || participant[sender].forward[receiver] == .notsent
             }
         })
-        participant[member]!.decision = .abort
+        participant[member].decision = .abort
     }
     @TLAName("parDie") @Action mutating func failParticipant(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive)
-        participant[member]!.alive = false
-        participant[member]!.faulty = true
+        try #when(participant[member].alive)
+        participant[member].alive = false
+        participant[member].faulty = true
     }
 
     @Fairness func participantProgress(@In(\Self.participants) member: Member) -> FairnessRule<Action> {
@@ -186,27 +186,27 @@ package struct NonBlockingAtomicCommitModel {
 
     @TLAName("AC1") @Temporal var agreement: TemporalProperty { .always(!anyCommit || !anyAbort) }
     @TLAName("AC2") @Temporal var commitValidity: TemporalProperty {
-        .always(!anyCommit || participants.allSatisfy { member in participant[member]!.vote == .yes })
+        .always(!anyCommit || participants.allSatisfy { member in participant[member].vote == .yes })
     }
     @TLAName("AC3_1") @Temporal var abortValidity: TemporalProperty {
-        .always(!anyAbort || anyFault || participants.contains { member in participant[member]!.vote == .no })
+        .always(!anyAbort || anyFault || participants.contains { member in participant[member].vote == .no })
     }
     @TLAName("AC4_alt") @Temporal var stableDecisions: TemporalProperty {
         .alwaysStep(on: participant) { before, after in
             participants.allSatisfy { member in
-                (before[member]!.decision != Decision.commit || after[member]!.decision == Decision.commit)
-                    && (before[member]!.decision != Decision.abort || after[member]!.decision == Decision.abort)
+                (before[member].decision != Decision.commit || after[member].decision == Decision.commit)
+                    && (before[member].decision != Decision.abort || after[member].decision == Decision.abort)
             }
         }
     }
     @TLAName("AC3_2") @Temporal var eventualDecisionOrFault: TemporalProperty {
         .eventually(anyFault || participants.allSatisfy { member in
-            participant[member]!.decision == .commit || participant[member]!.decision == .abort
+            participant[member].decision == .commit || participant[member].decision == .abort
         })
     }
     @TLAName("AC5") @Temporal var eventualDecision: TemporalProperty {
         .eventually(participants.allSatisfy { member in
-            participant[member]!.decision == .commit || participant[member]!.decision == .abort || participant[member]!.faulty
+            participant[member].decision == .commit || participant[member].decision == .abort || participant[member].faulty
         })
     }
 }

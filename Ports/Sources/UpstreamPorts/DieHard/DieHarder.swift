@@ -9,24 +9,24 @@ import SwiftTLAMacros
 package struct DieHarderModel {
     @TLAName("Jug") package let jugs: Set<String>
     @TLAName("Capacity")
-    package let capacities: [String: Int]
+    package let capacities: TotalMap<String, Int>
     @TLAName("Goal") package let goal: Int
 
-    private(set) package var contents: [String: Int]
+    private(set) package var contents: TotalMap<String, Int>
 
-    init(jugs: Set<String>, capacities: [String: Int], goal: Int) {
+    init(jugs: Set<String>, capacities: TotalMap<String, Int>, goal: Int) {
         self.jugs = jugs
         self.capacities = capacities
         self.goal = goal
-        contents = Dictionary(uniqueKeysWithValues: jugs.map { jug in (jug, 0) })
+        contents = TotalMap(keys: jugs, repeating: 0)
     }
 
     @Assumption var validCapacityAndGoal: Bool {
-        Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug]! > 0 }
+        Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug] > 0 }
     }
 
     @TLAName("FillJug") @Action mutating func fillJug(@In(\Self.jugs) j: String) {
-        contents[j] = capacities[j]!
+        contents[j] = capacities[j]
     }
 
     @TLAName("EmptyJug") @Action mutating func emptyJug(@In(\Self.jugs) j: String) {
@@ -35,22 +35,22 @@ package struct DieHarderModel {
 
     @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
         try #when(j != k)
-        if contents[j]! < capacities[k]! - contents[k]! {
-            let amountPoured = contents[j]!
+        if contents[j] < capacities[k] - contents[k] {
+            let amountPoured = contents[j]
             contents[j] = 0
-            contents[k]! += amountPoured
+            contents[k] += amountPoured
         } else {
-            let amountPoured = capacities[k]! - contents[k]!
-            contents[j]! -= amountPoured
-            contents[k] = capacities[k]!
+            let amountPoured = capacities[k] - contents[k]
+            contents[j] -= amountPoured
+            contents[k] = capacities[k]
         }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(contents.keys) == jugs && jugs.allSatisfy { jug in contents[jug]! >= 0 }
+        Set(contents.keys) == jugs && jugs.allSatisfy { jug in contents[jug] >= 0 }
     }
 
-    @TLAName("NotSolved") @Invariant var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
+    @TLAName("NotSolved") @Invariant var notSolved: Bool { jugs.allSatisfy { jug in contents[jug] != goal } }
 }
 
 package enum DieHarderChecks {
@@ -59,7 +59,7 @@ package enum DieHarderChecks {
     package static var mcDieHarder: Run {
         get throws {
             .run("MCDieHarder",
-                     configuration: .init(jugs: ["j1", "j2"], capacities: ["j1": 3, "j2": 5], goal: 4),
+                     configuration: .init(jugs: ["j1", "j2"], capacities: TotalMap(["j1": 3, "j2": 5]), goal: 4),
                      checking: [.TypeOK],
                      expectingViolations: [.NotSolved])
         }
@@ -68,7 +68,7 @@ package enum DieHarderChecks {
     package static var apDieHarder: Run {
         get throws {
             .run("APDieHarder",
-                     configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: ["small_OF_JUG": 3, "big_OF_JUG": 5], goal: 4),
+                     configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: TotalMap(["small_OF_JUG": 3, "big_OF_JUG": 5]), goal: 4),
                      checking: [.TypeOK])
         }
     }
@@ -76,7 +76,7 @@ package enum DieHarderChecks {
     package static var threeJugs: Run {
         get throws {
             .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
-                     capacities: ["cup": 1, "flask": 2, "pot": 3], goal: 1), checking: [.TypeOK])
+                     capacities: TotalMap(["cup": 1, "flask": 2, "pot": 3]), goal: 1), checking: [.TypeOK])
         }
     }
     package static var scenarios: [Run] { get throws { try [mcDieHarder, apDieHarder, threeJugs] } }

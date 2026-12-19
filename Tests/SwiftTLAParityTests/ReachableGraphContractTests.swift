@@ -28,10 +28,14 @@ import UpstreamParity
     #expect(throws: GeneratedMachineError.ambiguousInitialState) {
       try ChameneosModel.Machine.makeMachine(configuration: configuration)
     }
-    let native = try ChameneosModel.Machine.makeMachine(.init(chameneoses: [
-      1: .init(first: .first(.blue), second: 0), 2: .init(first: .first(.red), second: 0),
-      3: .init(first: .first(.yellow), second: 0), 4: .init(first: .first(.blue), second: 0)
-    ], meetingPlace: .second(.empty), numMeetings: 0), configuration: configuration)
+    // A creature state is built only inside the ports module, so take the blue, red, yellow, blue colors from a starting state.
+    let colors: [ChameneosModel.Color] = [.colored(.blue), .colored(.red), .colored(.yellow), .colored(.blue)]
+    let start = try #require(try scenario.initialMachines().first { machine in
+      (1...4).map { machine.state.chameneoses[$0].color } == colors
+        && (1...4).allSatisfy { machine.state.chameneoses[$0].meetings == 0 }
+    })
+    let native = try ChameneosModel.Machine.makeMachine(.init(chameneoses: start.state.chameneoses,
+      meetingPlace: .vacant, numMeetings: 0), configuration: configuration)
     #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
     #expect(try native.enabledActions().count == 1)
     #expect(try native.successors().count == 4)

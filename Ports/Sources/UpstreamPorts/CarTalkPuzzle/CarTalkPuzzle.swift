@@ -10,13 +10,25 @@ package struct CarTalkPuzzleModel {
     @TLAName("P") package let pieceCount: Int
     package let findSolutions: Bool
 
-    static func isSorted(_ pieces: [Int: Int], _ pieceCount: Int) -> Bool {
+    /// The printed solutions, after upstream's marker.
+    struct SolutionsPrintout: Hashable {
+        let marker: String
+        let solutions: Set<[Int]>
+    }
+
+    /// The printed arithmetic check, after upstream's marker.
+    struct ArithmeticPrintout: Hashable {
+        let marker: String
+        let weights: [Int]
+    }
+
+    static func isSorted(_ pieces: TotalMap<Int, Int>, _ pieceCount: Int) -> Bool {
         (1...pieceCount).allSatisfy { i in
-            ((i + 1)...pieceCount).allSatisfy { j in pieces[i]! <= pieces[j]! }
+            ((i + 1)...pieceCount).allSatisfy { j in pieces[i] <= pieces[j] }
         }
     }
 
-    static func weighsEveryAmount(_ pieces: [Int: Int], _ totalWeight: Int, _ pieceCount: Int) -> Bool {
+    static func weighsEveryAmount(_ pieces: TotalMap<Int, Int>, _ totalWeight: Int, _ pieceCount: Int) -> Bool {
         let pans = Set.all(subsetsOf: 1...pieceCount)
         return (1...totalWeight).allSatisfy { weight in
             pans.contains { left in
@@ -29,19 +41,19 @@ package struct CarTalkPuzzleModel {
 
     static func allSolutions(_ totalWeight: Int, _ pieceCount: Int) -> Set<[Int]> {
         let indices = 1...pieceCount
-        let breaks = Dictionary.all(from: indices, to: 1...totalWeight).filter { pieces in
+        let breaks = TotalMap.all(from: indices, to: 1...totalWeight).filter { pieces in
             sum(pieces, over: Set(indices)) == totalWeight && isSorted(pieces, pieceCount)
         }
         return Set(breaks.filter { pieces in
             weighsEveryAmount(pieces, totalWeight, pieceCount)
-        }.map { pieces in (1...pieceCount).map { index in pieces[index]! } })
+        }.map { pieces in (1...pieceCount).map { index in pieces[index] } })
     }
 
     @Assumption var printedSolution: Bool {
         let marker = "$!@$!@$!@$!@$!"
         let threeToTheFourth = 3 * 3 * 3 * 3
-        return findSolutions ? printValue(Pair(first: marker, second: Self.allSolutions(totalWeight, pieceCount)))
-            : printValue(Pair(first: marker, second: Pair(first: threeToTheFourth * 3 - 1, second: 40 + threeToTheFourth)))
+        return findSolutions ? printValue(SolutionsPrintout(marker: marker, solutions: Self.allSolutions(totalWeight, pieceCount)))
+            : printValue(ArithmeticPrintout(marker: marker, weights: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
     }
 }
 

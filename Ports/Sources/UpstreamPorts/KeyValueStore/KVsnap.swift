@@ -16,15 +16,15 @@ package struct KVsnapModel {
         case t1, t2, t3
     }
 
-    package enum NoValue: CaseIterable, Sendable {
-        @TLAName("NoVal") case noVal
-    }
-
     package enum OperationKind: String, CaseIterable, Sendable {
         case read, write
     }
 
-    package typealias Value = OneOf<Transaction, NoValue>
+    /// A stored value: upstream's `NoVal`, or the transaction that wrote it.
+    package enum Value: Hashable, Sendable {
+        @TLAName("NoVal") case noValue
+        case transaction(Transaction)
+    }
 
     /// ClientCentric's `Operation`: a read or write of a key and value.
     package struct Operation: Hashable, Sendable {
@@ -35,46 +35,46 @@ package struct KVsnapModel {
 
     /// ClientCentric's `ExecutionElem`: a transaction and the state it reads from.
     package struct ExecutionElement: Hashable, Sendable {
-        package let parentState: [Key: Value]
+        package let parentState: TotalMap<Key, Value>
         package let transaction: [Operation]
     }
 
     /// The accumulator ClientCentric's `executions` folds each ordering into.
     package struct ExecutionAccumulator: Hashable, Sendable {
         package let execution: [ExecutionElement]
-        package let nextState: [Key: Value]
+        package let nextState: TotalMap<Key, Value>
     }
 
     private static let keys = Set<Key>([.k1, .k2])
     private static let transactionIDs = Set<Transaction>([.t1, .t2, .t3])
 
-    private(set) package var store: [Key: Value]
+    private(set) package var store: TotalMap<Key, Value>
     private(set) package var tx: Set<Transaction>
-    private(set) package var missed: [Transaction: Set<Key>]
+    private(set) package var missed: TotalMap<Transaction, Set<Key>>
 
-    private(set) var snapshotStore: [Transaction: [Key: Value]]
-    @TLAName("read_keys") private(set) var readKeys: [Transaction: Set<Key>]
-    @TLAName("write_keys") private(set) var writeKeys: [Transaction: Set<Key>]
-    private(set) var ops: [Transaction: [Operation]]
+    private(set) var snapshotStore: TotalMap<Transaction, TotalMap<Key, Value>>
+    @TLAName("read_keys") private(set) var readKeys: TotalMap<Transaction, Set<Key>>
+    @TLAName("write_keys") private(set) var writeKeys: TotalMap<Transaction, Set<Key>>
+    private(set) var ops: TotalMap<Transaction, [Operation]>
 
     init() {
         store = Self.initialState(Self.keys)
         tx = Set<Transaction>()
-        missed = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
-        snapshotStore = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Self.initialState(Self.keys)) })
-        readKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
-        writeKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
-        ops = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, [Operation]()) })
+        missed = TotalMap(keys: Self.transactionIDs, repeating: Set<Key>())
+        snapshotStore = TotalMap(keys: Self.transactionIDs, repeating: Self.initialState(Self.keys))
+        readKeys = TotalMap(keys: Self.transactionIDs, repeating: Set<Key>())
+        writeKeys = TotalMap(keys: Self.transactionIDs, repeating: Set<Key>())
+        ops = TotalMap(keys: Self.transactionIDs, repeating: [Operation]())
     }
 
     private var transactions: Set<Transaction> { Self.transactionIDs }
 
     @TLAName("InitialState")
-    private static func initialState(_ keys: Set<Key>) -> [Key: Value] {
-        Dictionary(uniqueKeysWithValues: keys.map { key in (key, Value.second(NoValue.noVal)) })
+    private static func initialState(_ keys: Set<Key>) -> TotalMap<Key, Value> {
+        TotalMap(keys: keys, repeating: Value.noValue)
     }
 
-    private static func transactionValue(_ id: Transaction) -> Value { Value.first(id) }
+    private static func transactionValue(_ id: Transaction) -> Value { Value.transaction(id) }
 
     /// `CHOOSE f \in [1..Cardinality(S) -> S] : Range(f) = S` picks the least such function: the least member
     /// first, then the least ordering of the rest.
@@ -125,11 +125,11 @@ package struct KVsnapModel {
 
     // MARK: - ClientCentric
 
-    private static func executionStates(_ execution: [ExecutionElement]) -> [[Key: Value]] {
+    private static func executionStates(_ execution: [ExecutionElement]) -> [TotalMap<Key, Value>] {
         execution.map { element in element.parentState }
     }
 
-    private static func parentState(_ execution: [ExecutionElement], _ transaction: [Operation]) -> [Key: Value] {
+    private static func parentState(_ execution: [ExecutionElement], _ transaction: [Operation]) -> TotalMap<Key, Value> {
         let position = #choose(from: 0..<execution.count) { index in execution[index].transaction == transaction }
         return execution[position].parentState
     }
@@ -139,7 +139,7 @@ package struct KVsnapModel {
     }
 
     private static func beforeOrEqualInExecution(
-        _ execution: [ExecutionElement], _ first: [Key: Value], _ second: [Key: Value]
+        _ execution: [ExecutionElement], _ first: TotalMap<Key, Value>, _ second: TotalMap<Key, Value>
     ) -> Bool {
         let states = executionStates(execution)
         return index(states, first) <= index(states, second)
@@ -148,11 +148,11 @@ package struct KVsnapModel {
     @TLAName("ReadStates")
     private static func readStates(
         _ execution: [ExecutionElement], _ operation: Operation, _ transaction: [Operation]
-    ) -> Set<[Key: Value]> {
+    ) -> Set<TotalMap<Key, Value>> {
         let parent = parentState(execution, transaction)
         return Set(executionStates(execution)).filter { state in
             beforeOrEqualInExecution(execution, state, parent)
-                && (state[operation.key]! == operation.value
+                && (state[operation.key] == operation.value
                     || transaction.contains { write in
                         write.op == .write && write.key == operation.key && write.value == operation.value
                             && earlierInTransaction(transaction, write, operation)
@@ -162,7 +162,7 @@ package struct KVsnapModel {
     }
 
     @TLAName("Complete")
-    private static func complete(_ execution: [ExecutionElement], _ transaction: [Operation], _ state: [Key: Value]) -> Bool {
+    private static func complete(_ execution: [ExecutionElement], _ transaction: [Operation], _ state: TotalMap<Key, Value>) -> Bool {
         let operationReadStates = Set(transaction.map { operation in readStates(execution, operation, transaction) })
         let parent = parentState(execution, transaction)
         let emptyTransactionReadStates = Set(executionStates(execution)).filter { earlier in
@@ -177,24 +177,22 @@ package struct KVsnapModel {
     }
 
     @TLAName("NoConf")
-    private static func noConflict(_ execution: [ExecutionElement], _ transaction: [Operation], _ state: [Key: Value]) -> Bool {
+    private static func noConflict(_ execution: [ExecutionElement], _ transaction: [Operation], _ state: TotalMap<Key, Value>) -> Bool {
         let parent = parentState(execution, transaction)
-        let delta = Set(parent.keys).filter { key in parent[key]! != state[key]! }
+        let delta = Set(parent.keys).filter { key in parent[key] != state[key] }
         return delta.intersection(writeSet(transaction)).isEmpty
     }
 
     /// ClientCentric's `effects`: the state after the transaction's writes.
-    private static func stateAfter(_ state: [Key: Value], _ transaction: [Operation]) -> [Key: Value] {
+    private static func stateAfter(_ state: TotalMap<Key, Value>, _ transaction: [Operation]) -> TotalMap<Key, Value> {
         reduceSequence({ operation, newState in
             operation.op == .write
-                ? Dictionary(uniqueKeysWithValues: newState.keys.map { key in
-                    (key, key == operation.key ? operation.value : newState[key]!)
-                })
+                ? TotalMap(keys: newState.keys) { key in key == operation.key ? operation.value : newState[key] }
                 : newState
         }, transaction, state)
     }
 
-    private static func executions(_ initialState: [Key: Value], _ transactions: Set<[Operation]>) -> Set<[ExecutionElement]> {
+    private static func executions(_ initialState: TotalMap<Key, Value>, _ transactions: Set<[Operation]>) -> Set<[ExecutionElement]> {
         let accumulator = ExecutionAccumulator(execution: [], nextState: initialState)
         return Set(permutations(transactions).map { ordering in
             reduceSequence({ transaction, accumulated in
@@ -207,7 +205,7 @@ package struct KVsnapModel {
     }
 
     private static func satisfyIsolationLevel(
-        _ initialState: [Key: Value], _ transactions: Set<[Operation]>,
+        _ initialState: TotalMap<Key, Value>, _ transactions: Set<[Operation]>,
         _ commitTest: ([Operation], [ExecutionElement]) -> Bool
     ) -> Bool {
         executions(initialState, transactions).contains { execution in
@@ -223,7 +221,7 @@ package struct KVsnapModel {
     }
 
     /// ClientCentric's `SnapshotIsolation`.
-    private static func satisfiesSnapshotIsolation(_ initialState: [Key: Value], _ transactions: Set<[Operation]>) -> Bool {
+    private static func satisfiesSnapshotIsolation(_ initialState: TotalMap<Key, Value>, _ transactions: Set<[Operation]>) -> Bool {
         satisfyIsolationLevel(initialState, transactions, snapshotIsolationCommitTest)
     }
 
@@ -249,35 +247,31 @@ package struct KVsnapModel {
 
     @TLAName("READ")
     @Step private mutating func read(_ id: Transaction) {
-        let reads = Set(readKeys[id]!.map { key in Operation(op: .read, key: key, value: snapshotStore[id]![key]!) })
-        ops[id]!.append(contentsOf: Self.sequence(of: reads))
+        let reads = Set(readKeys[id].map { key in Operation(op: .read, key: key, value: snapshotStore[id][key]) })
+        ops[id].append(contentsOf: Self.sequence(of: reads))
     }
 
     @TLAName("UPDATE")
     @Step private mutating func update(_ id: Transaction) {
-        let writes = writeKeys[id]!
-        let previous = snapshotStore[id]!
+        let writes = writeKeys[id]
+        let previous = snapshotStore[id]
         let value = Self.transactionValue(id)
-        snapshotStore[id] = Dictionary(uniqueKeysWithValues: Self.keys.map { key in
-            (key, writes.contains(key) ? value : previous[key]!)
-        })
+        snapshotStore[id] = TotalMap(keys: Self.keys) { key in writes.contains(key) ? value : previous[key] }
     }
 
     @TLAName("COMMIT")
     @Step private mutating func commit(_ id: Transaction) {
-        let writes = writeKeys[id]!
-        if missed[id]!.intersection(writes).isEmpty {
+        let writes = writeKeys[id]
+        if missed[id].intersection(writes).isEmpty {
             tx.remove(id)
-            missed = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { other in
-                (other, tx.contains(other) ? missed[other]!.union(writes) : missed[other]!)
-            })
-            let snapshot = snapshotStore[id]!
-            store = Dictionary(uniqueKeysWithValues: Self.keys.map { key in
-                (key, writes.contains(key) ? snapshot[key]! : store[key]!)
-            })
+            missed = TotalMap(keys: Self.transactionIDs) { other in
+                tx.contains(other) ? missed[other].union(writes) : missed[other]
+            }
+            let snapshot = snapshotStore[id]
+            store = TotalMap(keys: Self.keys) { key in writes.contains(key) ? snapshot[key] : store[key] }
             let value = Self.transactionValue(id)
             let changes = Set(writes.map { key in Operation(op: .write, key: key, value: value) })
-            ops[id]!.append(contentsOf: Self.sequence(of: changes))
+            ops[id].append(contentsOf: Self.sequence(of: changes))
         }
     }
 

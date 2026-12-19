@@ -18,7 +18,9 @@ struct EchoCorpusStateGraphTests {
         let lastAssumption = try #require(assumptions.components(separatedBy: "ASSUME").last)
         #expect(lastAssumption.contains("reachable("))
         #expect(lastAssumption.contains("\\in Node"))
-        #expect(exported.cfg.contains("CONSTANT NoNode = NoNode"))
+        // The parent sentinel is the payload-free case `Parent.noNode`, tagged "NoNode": a record, not a model value.
+        #expect(!exported.cfg.contains("NoNode"))
+        #expect(exported.root.tla.contains("\"NoNode\""))
         #expect(exported.cfg.contains("INVARIANT TypeOK"))
         #expect(exported.cfg.contains("INVARIANT AncestorProperties"))
         #expect(exported.cfg.contains("CHECK_DEADLOCK TRUE"))
@@ -30,8 +32,8 @@ struct EchoCorpusStateGraphTests {
         #expect(scenario.name == "MCEcho")
         #expect(scenario.configuration.nodes == [.a, .b, .c])
         #expect(scenario.configuration.initiator == .a)
-        #expect(scenario.configuration.edges.contains(Pair(first: .a, second: .b)))
-        #expect(!scenario.configuration.edges.contains(Pair(first: .a, second: .a)))
+        #expect(scenario.configuration.edges.contains(EchoModel.Edge(from: .a, to: .b)))
+        #expect(!scenario.configuration.edges.contains(EchoModel.Edge(from: .a, to: .a)))
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)
@@ -49,7 +51,7 @@ struct EchoCorpusStateGraphTests {
         )
         #expect(alternate.safetyViolations.isEmpty)
         #expect(try CanonicalGraph(alternate) != configuredGraph)
-        let chain: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a), Pair(first: .b, second: .c), Pair(first: .c, second: .b)]
+        let chain: Set<EchoModel.Edge> = [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a), EchoModel.Edge(from: .b, to: .c), EchoModel.Edge(from: .c, to: .b)]
         let alternateRelation = try ReachabilityGraph(
             initialMachines: EchoModel.Machine.initialMachines(configuration: .init(
                 nodes: scenario.configuration.nodes, initiator: .a, edges: chain)),
@@ -62,7 +64,7 @@ struct EchoCorpusStateGraphTests {
     @Test("Echo advances the last receive and completion on separate labeled turns")
     func receiveAndCompletionTurns() throws {
         let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
-            edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
+            edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
         var machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         try machine.step(.startBroadcast(process: .b))
@@ -72,7 +74,7 @@ struct EchoCorpusStateGraphTests {
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let received = try machine.formalProjection(of: machine.snapshot)
         #expect(received.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n1")]))
-        #expect(machine.state.inbox[.b]?.isEmpty == true)
+        #expect(machine.state.inbox[.b].isEmpty)
         let inboxAfterReceive = machine.state.inbox
 
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
@@ -103,9 +105,9 @@ struct EchoCorpusStateGraphTests {
         let rcvd = try #require(TLAStateProjection.Token(validating: "rcvd"))
         let nbrs = try #require(TLAStateProjection.Token(validating: "nbrs"))
         #expect(state.value(for: parent) == .function([
-            .string("a"): .constant("NoNode"),
-            .string("b"): .constant("NoNode"),
-            .string("c"): .constant("NoNode")
+            .string("a"): .record(["tag": .string("NoNode")]),
+            .string("b"): .record(["tag": .string("NoNode")]),
+            .string("c"): .record(["tag": .string("NoNode")])
         ]))
         #expect(state.value(for: rcvd) == .function([
             .string("a"): .int(0), .string("b"): .int(0), .string("c"): .int(0)
@@ -119,7 +121,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo node membership controls its process and communication domains")
     func configuredNodeDomain() throws {
-        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -138,10 +140,10 @@ struct EchoCorpusStateGraphTests {
     func rejectsInvalidRelations() throws {
         let scenario = try EchoChecks.mcEcho
         var selfLoop = scenario.configuration.edges
-        selfLoop.insert(.init(first: .a, second: .a))
+        selfLoop.insert(.init(from: .a, to: .a))
         var asymmetric = scenario.configuration.edges
-        asymmetric.remove(.init(first: .b, second: .a))
-        let disconnected: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a)]
+        asymmetric.remove(.init(from: .b, to: .a))
+        let disconnected: Set<EchoModel.Edge> = [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)]
         for edges in [selfLoop, asymmetric, disconnected] {
             let configuration = EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
             #expect(throws: ExplorationError.assumptionViolated) {

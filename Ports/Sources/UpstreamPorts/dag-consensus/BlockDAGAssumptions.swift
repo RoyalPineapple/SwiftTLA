@@ -6,7 +6,11 @@ import SwiftTLAMacros
 @TLAName("BlockDagTest") @TLAModel
 package struct BlockDAGAssumptions {
     package typealias Vertex = [Int]
-    package typealias Edge = Pair<Vertex, Vertex>
+    /// A DAG edge from a vertex to one of the vertices it references.
+    package struct Edge: Hashable, Sendable {
+        package let source: Vertex
+        package let target: Vertex
+    }
 
     static let genesis = [Int]()
     static let a: Vertex = [1, 1]
@@ -17,9 +21,9 @@ package struct BlockDAGAssumptions {
     static let f: Vertex = [2, 3]
     static let vertices: Set<Vertex> = Set([genesis, a, b, c, d, e, f])
     static let edges: Set<Edge> = Set([
-        Pair(first: a, second: genesis), Pair(first: b, second: genesis), Pair(first: c, second: b),
-        Pair(first: d, second: a), Pair(first: e, second: d), Pair(first: e, second: b),
-        Pair(first: e, second: c), Pair(first: f, second: d),
+        Edge(source: a, target: genesis), Edge(source: b, target: genesis), Edge(source: c, target: b),
+        Edge(source: d, target: a), Edge(source: e, target: d), Edge(source: e, target: b),
+        Edge(source: e, target: c), Edge(source: f, target: d),
     ])
     static let nodes: Set<Int> = Set([1, 2])
     static let rounds = 1...3
@@ -46,7 +50,7 @@ package struct BlockDAGAssumptions {
         func ancestors(_ depth: Int) -> Set<Vertex> {
             guard depth != 0 else { return Set([root]) }
             let previous = ancestors(depth - 1)
-            return previous.union(Set(edges.filter { edge in previous.contains(edge.first) }.map { edge in edge.second }))
+            return previous.union(Set(edges.filter { edge in previous.contains(edge.source) }.map { edge in edge.target }))
         }
         return ancestors(3)
     }
@@ -56,7 +60,7 @@ package struct BlockDAGAssumptions {
     }
 
     @TLAName("Latest") static func latest(_ earlier: Set<Int>) -> Int {
-        earlier.max()!
+        #choose(from: earlier) { candidate in earlier.allSatisfy { candidate >= $0 } }
     }
 
     @TLAName("PreviousLeader") static func previousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {

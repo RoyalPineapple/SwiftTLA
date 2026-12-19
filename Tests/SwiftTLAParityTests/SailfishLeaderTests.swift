@@ -1,7 +1,7 @@
 import PortTestScope
 import SwiftTLA
 import Testing
-import UpstreamPorts
+@testable import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct SailfishLeaderTests {
@@ -9,7 +9,7 @@ struct SailfishLeaderTests {
     func leaderVote() throws {
         typealias Node = SailfishConsensus.Member
         typealias Vertex = SailfishConsensus.Vertex
-        func vertex(_ node: Node, _ round: Int) -> Vertex { [.first(node), .second(round)] }
+        func vertex(_ node: Node, _ round: Int) -> Vertex { .block(node: node, round: round) }
 
         // Reach four complete rounds through the machine, delivering every available predecessor.
         let scenario = try SailfishConsensusChecks.fourNodes
@@ -29,7 +29,7 @@ struct SailfishLeaderTests {
         // The schedule rotates back to n1. Omitting n4 still supplies three vertices,
         // so the ordinary delivery quorum alone cannot distinguish these choices.
         func citesPreviousLeader(_ node: Node, _ successor: SailfishConsensus.Machine) -> Bool {
-            successor.state.es.contains(.init(first: vertex(node, 5), second: vertex(.n4, 4)))
+            successor.state.es.contains(.init(source: vertex(node, 5), target: vertex(.n4, 4)))
         }
         let first = try machine.successors(for: .byzantineNode)
         #expect(first.contains { citesPreviousLeader(.n1, $0) })

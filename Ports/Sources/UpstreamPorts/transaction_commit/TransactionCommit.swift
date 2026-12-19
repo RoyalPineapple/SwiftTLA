@@ -23,36 +23,36 @@ package struct TransactionCommitModel {
 
     @TLAName("RM") package let resourceManagers: Set<Manager>
 
-    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
+    @TLAName("rmState") private(set) package var resourceManagerStates: TotalMap<Manager, Phase>
 
     init(resourceManagers: Set<Manager>) {
         self.resourceManagers = resourceManagers
-        resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
+        resourceManagerStates = TotalMap(keys: resourceManagers, repeating: Phase.working)
     }
 
     var canCommit: Bool {
         resourceManagers.allSatisfy { manager in
-            resourceManagerStates[manager]! == .prepared || resourceManagerStates[manager]! == .committed
+            resourceManagerStates[manager] == .prepared || resourceManagerStates[manager] == .committed
         }
     }
 
     var noManagerHasCommitted: Bool {
-        !resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed }
+        !resourceManagers.contains { manager in resourceManagerStates[manager] == .committed }
     }
 
     @TLAName("Prepare") @Action mutating func prepare(manager: Manager) throws {
         try #when(resourceManagers.contains(manager))
-        try #when(resourceManagerStates[manager]! == .working)
+        try #when(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .prepared
     }
 
     @TLAName("Decide") @Action mutating func commitOrAbort(manager: Manager) throws {
         try #when(resourceManagers.contains(manager))
         if try #oneOf([true, false]) {
-            try #when(resourceManagerStates[manager]! == .prepared && canCommit)
+            try #when(resourceManagerStates[manager] == .prepared && canCommit)
             resourceManagerStates[manager] = .committed
         } else {
-            try #when((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
+            try #when((resourceManagerStates[manager] == .working || resourceManagerStates[manager] == .prepared)
                 && noManagerHasCommitted)
             resourceManagerStates[manager] = .aborted
         }
@@ -63,7 +63,7 @@ package struct TransactionCommitModel {
     }
 
     @TLAName("TCConsistent") @Invariant var consistent: Bool {
-        noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager]! == .aborted }
+        noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == .aborted }
     }
 }
 

@@ -16,16 +16,16 @@ package struct AllGraphSpanTreesModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
 
     @TLAName("Edges") private(set) package var edges: Set<Set<Node>>
-    @TLAName("mom") private(set) package var parent: [Node: Node]
-    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
+    @TLAName("mom") private(set) package var parent: TotalMap<Node, Node>
+    @TLAName("dist") private(set) package var distanceFromRoot: TotalMap<Node, Int>
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int) {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
         edges = #anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
-        parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
-        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
+        parent = TotalMap(keys: nodes) { node in node }
+        distanceFromRoot = TotalMap(keys: nodes) { node in node == root ? 0 : maxCardinality }
     }
 
     @Assumption var validGraphInputs: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
@@ -33,10 +33,10 @@ package struct AllGraphSpanTreesModel {
     @TLAName("Next") @Action mutating func relax() throws {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
-        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor] < 1 + distanceFromRoot[node])
         // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[neighbor]! + 1
-        let upper = distanceFromRoot[node]! - 1
+        let lower = distanceFromRoot[neighbor] + 1
+        let upper = distanceFromRoot[node] - 1
         try #when(lower <= upper)
         let distance = try #oneOf(lower...upper)
         distanceFromRoot[node] = distance
@@ -44,21 +44,21 @@ package struct AllGraphSpanTreesModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]) }
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
             && edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 }
     }
 
     var postCondition: Bool {
         nodes.allSatisfy { node in
-            let distance = distanceFromRoot[node]!
-            let predecessor = parent[node]!
+            let distance = distanceFromRoot[node]
+            let predecessor = parent[node]
             let rootIsCorrect = node == root && distance == 0 && predecessor == node
             let unreachable = distance == maxCardinality && predecessor == node && nodes.allSatisfy { neighbor in
-                !edges.contains(Set([node, neighbor])) || distanceFromRoot[neighbor]! == maxCardinality
+                !edges.contains(Set([node, neighbor])) || distanceFromRoot[neighbor] == maxCardinality
             }
             let linked = distance >= 1 && distance < maxCardinality
-                && edges.contains(Set([node, predecessor])) && distance == distanceFromRoot[predecessor]! + 1
+                && edges.contains(Set([node, predecessor])) && distance == distanceFromRoot[predecessor] + 1
             return rootIsCorrect || unreachable || linked
         }
     }

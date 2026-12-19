@@ -34,7 +34,7 @@ struct ChangRobertsCorpusContractTests {
         typealias Machine = ChangRobertsModel.Machine
         let configuration = ChangRobertsModel.Configuration(nodeCount: 2, nodeIDs: [1, 2])
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
-            $0.state.initiators == [1: true, 2: false]
+            $0.state.initiators == TotalMap([1: true, 2: false])
         })
         let token = try #require(TLAStateProjection.Token(validating: "pc"))
         let start = try ring.formalProjection(of: ring.snapshot)
@@ -43,7 +43,7 @@ struct ChangRobertsCorpusContractTests {
         #expect(try ring.formalCall(for: .sendIDIfInitiator(process: 1)) == .init(name: "n0", arguments: [.int(1)]))
         #expect(try ring.formalCall(for: .processIncomingID(process: 2)) == .init(name: "n1", arguments: [.int(2)]))
         try ring.step(.sendIDIfInitiator(process: 1))
-        #expect(ring.state.messages == [1: [], 2: [1]])
+        #expect(ring.state.messages == TotalMap([1: [], 2: [1]]))
         let oneStarted = try ring.formalProjection(of: ring.snapshot)
         #expect(oneStarted.value(for: token) == .function([.int(1): .string("n1"), .int(2): .string("n0")]))
         let beforeBlocked = ring.snapshot
@@ -52,14 +52,14 @@ struct ChangRobertsCorpusContractTests {
 
         try ring.step(.sendIDIfInitiator(process: 2))
         try ring.step(.processIncomingID(process: 2))
-        #expect(ring.state.messages == [1: [1], 2: []])
-        #expect(ring.state.status == [1: .candidate, 2: .lost])
+        #expect(ring.state.messages == TotalMap([1: [1], 2: []]))
+        #expect(ring.state.status == TotalMap([1: .candidate, 2: .lost]))
         let relayed = try ring.formalProjection(of: ring.snapshot)
         #expect(relayed.value(for: token) == .function([.int(1): .string("n1"), .int(2): .string("n1")]))
 
         try ring.step(.processIncomingID(process: 1))
-        #expect(ring.state.messages == [1: [], 2: []])
-        #expect(ring.state.status == [1: .won, 2: .lost])
+        #expect(ring.state.messages == TotalMap([1: [], 2: []]))
+        #expect(ring.state.status == TotalMap([1: .won, 2: .lost]))
         #expect(try ring.enabledActions().isEmpty)
     }
 
@@ -68,13 +68,13 @@ struct ChangRobertsCorpusContractTests {
         typealias Machine = ChangRobertsModel.Machine
         let configuration = ChangRobertsModel.Configuration(nodeCount: 1, nodeIDs: [7])
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
-            $0.state.initiators == [1: true]
+            $0.state.initiators == TotalMap([1: true])
         })
         try ring.step(.sendIDIfInitiator(process: 1))
-        #expect(ring.state.messages == [1: [7]])
+        #expect(ring.state.messages == TotalMap([1: [7]]))
         try ring.step(.processIncomingID(process: 1))
-        #expect(ring.state.messages == [1: []])
-        #expect(ring.state.status == [1: .won])
+        #expect(ring.state.messages == TotalMap([1: []]))
+        #expect(ring.state.status == TotalMap([1: .won]))
         #expect(try ring.enabledActions().isEmpty)
     }
 }

@@ -136,9 +136,9 @@ struct PublishedPortCompilerTests {
         ) throws -> Target {
             try _NativeMachineOperations.checkedProjection(source)
         }
-        let source: [SchedulingAllocatorModel.Client: Set<SchedulingAllocatorModel.Resource>] = [
+        let source: TotalMap<SchedulingAllocatorModel.Client, Set<SchedulingAllocatorModel.Resource>> = TotalMap([
             .c1: [.r1, .r2], .c2: []
-        ]
+        ])
         let mapped = try project(source, into: \.alloc)
         #expect(mapped.count == 2)
         #expect(mapped[.c1] == [.r1, .r2])

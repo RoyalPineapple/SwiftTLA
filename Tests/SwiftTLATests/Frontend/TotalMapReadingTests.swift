@@ -73,7 +73,7 @@ struct TotalMapReadingTests {
         var machine = try Model.Machine.makeMachine()
         #expect(machine.state.marks.keys == [.top, .bottom])
         #expect(machine.state.marks.values.allSatisfy { $0.tlaValue == columns.tlaValue })
-        #expect(machine.state.filled.values.allSatisfy(\.isEmpty))
+        #expect(machine.state.filled.values.allSatisfy { $0.isEmpty })
 
         try machine.send(.mark(row: .top, column: 2))
         #expect(machine.state.marks[.top].tlaValue == [1: 0, 2: 1].tlaValue)

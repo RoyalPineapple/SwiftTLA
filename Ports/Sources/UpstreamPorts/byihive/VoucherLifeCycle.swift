@@ -14,37 +14,37 @@ package struct VoucherLifeCycleModel {
     package enum Phase: String, CaseIterable { case initial = "init", working, done }
     @TLAName("V") package let vouchers: Set<Voucher>
 
-    @TLAName("vState") private(set) package var voucherStatus: [Voucher: Status]
-    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: Phase]
+    @TLAName("vState") private(set) package var voucherStatus: TotalMap<Voucher, Status>
+    @TLAName("vlcState") private(set) package var lifecyclePhase: TotalMap<Voucher, Phase>
 
     init(vouchers: Set<Voucher>) {
         self.vouchers = vouchers
-        voucherStatus = Dictionary(uniqueKeysWithValues: vouchers.map { v in (v, Status.phantom) })
-        lifecyclePhase = Dictionary(uniqueKeysWithValues: vouchers.map { v in (v, Phase.initial) })
+        voucherStatus = TotalMap(keys: vouchers, repeating: Status.phantom)
+        lifecyclePhase = TotalMap(keys: vouchers, repeating: Phase.initial)
     }
 
     @TLAName("Issue") @Action mutating func issue(v: Voucher) throws {
         try #when(vouchers.contains(v))
-        try #when(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
+        try #when(voucherStatus[v] == .phantom && lifecyclePhase[v] == .initial)
         voucherStatus[v] = .valid
         lifecyclePhase[v] = .working
     }
 
     @TLAName("Transfer") @Action mutating func transfer(v: Voucher) throws {
         try #when(vouchers.contains(v))
-        try #when(voucherStatus[v]! == .valid)
+        try #when(voucherStatus[v] == .valid)
     }
 
     @TLAName("Redeem") @Action mutating func redeem(v: Voucher) throws {
         try #when(vouchers.contains(v))
-        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+        try #when(voucherStatus[v] == .valid && lifecyclePhase[v] == .working)
         voucherStatus[v] = .redeemed
         lifecyclePhase[v] = .done
     }
 
     @TLAName("Cancel") @Action mutating func cancel(v: Voucher) throws {
         try #when(vouchers.contains(v))
-        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+        try #when(voucherStatus[v] == .valid && lifecyclePhase[v] == .working)
         voucherStatus[v] = .cancelled
         lifecyclePhase[v] = .done
     }
@@ -55,9 +55,9 @@ package struct VoucherLifeCycleModel {
 
     @TLAName("VConsistent") @Invariant var consistent: Bool {
         vouchers.allSatisfy { v in
-            (lifecyclePhase[v]! == .done && (voucherStatus[v]! == .redeemed || voucherStatus[v]! == .cancelled))
-                || (lifecyclePhase[v]! == .initial && voucherStatus[v]! == .phantom)
-                || (lifecyclePhase[v]! == .working && voucherStatus[v]! == .valid)
+            (lifecyclePhase[v] == .done && (voucherStatus[v] == .redeemed || voucherStatus[v] == .cancelled))
+                || (lifecyclePhase[v] == .initial && voucherStatus[v] == .phantom)
+                || (lifecyclePhase[v] == .working && voucherStatus[v] == .valid)
         }
     }
 }

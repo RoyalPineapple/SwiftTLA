@@ -13,16 +13,16 @@ package struct APSpanTreeModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
     @TLAName("Edges") package let edges: Set<Set<String>>
 
-    @TLAName("mom") private(set) package var parent: [String: String]
-    @TLAName("dist") private(set) package var distanceFromRoot: [String: Int]
+    @TLAName("mom") private(set) package var parent: TotalMap<String, String>
+    @TLAName("dist") private(set) package var distanceFromRoot: TotalMap<String, Int>
 
     init(nodes: Set<String>, root: String, maxCardinality: Int, edges: Set<Set<String>>) {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
         self.edges = edges
-        parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
-        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
+        parent = TotalMap(keys: nodes) { node in node }
+        distanceFromRoot = TotalMap(keys: nodes) { node in node == root ? 0 : maxCardinality }
     }
 
     @Assumption var validRootAndBound: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
@@ -31,10 +31,10 @@ package struct APSpanTreeModel {
     @TLAName("Next") @Action mutating func relax() throws {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
-        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor] < 1 + distanceFromRoot[node])
         // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[neighbor]! + 1
-        let upper = distanceFromRoot[node]! - 1
+        let lower = distanceFromRoot[neighbor] + 1
+        let upper = distanceFromRoot[node] - 1
         try #when(lower <= upper)
         let distance = try #oneOf(lower...upper)
         distanceFromRoot[node] = distance
@@ -42,8 +42,8 @@ package struct APSpanTreeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]) }
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
     }
 }
 

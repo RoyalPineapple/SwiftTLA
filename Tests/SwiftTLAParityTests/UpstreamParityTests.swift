@@ -182,7 +182,7 @@ struct UpstreamParityTests {
             let flags = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.bool(true)) }))
             let controls = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.string("Li0")) }))
             let initialTemporary = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map {
-                ($0, TLAValue.constant("defaultInitValue"))
+                ($0, TLAValue.record(["tag": .string("defaultInitValue")]))
             }))
             #expect(initial.count == population.count)
             for machine in initial {

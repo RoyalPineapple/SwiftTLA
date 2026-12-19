@@ -6,7 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct StaleShrink {
-    package typealias PastView = Pair<Set<Int>, Set<Int>>
+    /// What a node saw at a past tick: who held the resource and who had announced.
+    package struct PastView: Hashable, Sendable {
+        let holders: Set<Int>
+        let announcers: Set<Int>
+    }
 
     /// Which announcers a node discounts on a recheck.
     package enum Rule: String, CaseIterable, Sendable {
@@ -22,7 +26,7 @@ package struct StaleShrink {
 
     private(set) package var now = 0
     private(set) package var holds: Set<Int>
-    private(set) package var intent: [Int: Int]
+    private(set) package var intent: TotalMap<Int, Int>
     private(set) package var announced: Set<Int> = []
     private(set) package var snapshots: [PastView] = []
 
@@ -33,7 +37,7 @@ package struct StaleShrink {
         self.waitTicks = waitTicks
         self.rule = rule
         holds = nodes
-        intent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, 0) })
+        intent = TotalMap(keys: nodes, repeating: 0)
     }
 
     var isPatient: Bool { rule == .patient }
@@ -51,11 +55,11 @@ package struct StaleShrink {
     }
 
     @TLAName("Recheck") @Action mutating func recheck(@In(\Self.nodes) node: Int) throws {
-        try #when(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
+        try #when(holds.contains(node) && intent[node] == now && intent[node] != 0)
         let age = try #oneOf(1...maximumLag)
-        let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
-        let holders = view.first.subtracting([node])
-        let announcers = view.second
+        let view = now >= age ? snapshots[snapshots.count - age] : PastView(holders: nodes, announcers: Set<Int>())
+        let holders = view.holders.subtracting([node])
+        let announcers = view.announcers
         let lowerIDs = announcers.filter { $0 < node }
         let higherIDs = announcers.filter { $0 > node }
         // V3 discounts lower IDs only. V6 discounts every other announcer.
@@ -68,9 +72,9 @@ package struct StaleShrink {
 
     @TLAName("AdvanceTime") @Action mutating func advanceTime() throws {
         try #when(now < horizon)
-        try #when(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
-        let announcers = nodes.filter { node in intent[node]! != 0 }
-        snapshots.append(Pair(first: holds, second: announcers))
+        try #when(holds.allSatisfy { node in intent[node] != now || intent[node] == 0 })
+        let announcers = nodes.filter { node in intent[node] != 0 }
+        snapshots.append(PastView(holders: holds, announcers: announcers))
         if snapshots.count > maximumLag { snapshots.remove(at: 0) }
         now += 1
     }
@@ -79,9 +83,9 @@ package struct StaleShrink {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         now >= 0 && now <= horizon && holds.isSubset(of: nodes) && announced.isSubset(of: nodes)
-            && Set(intent.keys) == nodes && nodes.allSatisfy { node in intent[node]! >= 0 && intent[node]! <= horizon + waitTicks }
+            && Set(intent.keys) == nodes && nodes.allSatisfy { node in intent[node] >= 0 && intent[node] <= horizon + waitTicks }
             && snapshots.count <= maximumLag && snapshots.allSatisfy { view in
-                view.first.isSubset(of: nodes) && view.second.isSubset(of: nodes)
+                view.holders.isSubset(of: nodes) && view.announcers.isSubset(of: nodes)
             }
     }
     @TLAName("Safety") @Invariant var safety: Bool { holds.count >= minimumHolders }

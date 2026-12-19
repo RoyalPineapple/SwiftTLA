@@ -22,7 +22,12 @@ package struct KeyValueStoreModel {
     }
 
     package enum Phase: String, CaseIterable { case ready, working }
-    package typealias Arguments = OneOf<Atom, [Atom]>
+    /// Upstream `args`: NIL before the first request, then `<<key>>` or `<<key, value>>`.
+    package enum Arguments: Hashable, Sendable {
+        case unset
+        case key(Atom)
+        case entry(key: Atom, value: Atom)
+    }
 
     @TLAName("Keys") package let keys: Set<Atom>
     @TLAName("Vals") package let values: Set<Atom>
@@ -32,7 +37,7 @@ package struct KeyValueStoreModel {
     @TLAName("op") private(set) package var operation: Atom
     @TLAName("args") private(set) package var arguments: Arguments
     @TLAName("ret") private(set) package var result: Atom
-    @TLAName("dict") private(set) package var entries: [Atom: Atom]
+    @TLAName("dict") private(set) package var entries: TotalMap<Atom, Atom>
     @TLAName("state") private(set) package var phase: Phase = .ready
 
     static let operations = Set([Atom.get, Atom.insert, Atom.delete, Atom.update])
@@ -43,9 +48,9 @@ package struct KeyValueStoreModel {
         self.noResult = noResult
         self.missingValue = missingValue
         operation = noResult
-        arguments = Arguments.first(noResult)
+        arguments = .unset
         result = noResult
-        entries = Dictionary(uniqueKeysWithValues: keys.map { key in (key, missingValue) })
+        entries = TotalMap(keys: keys, repeating: missingValue)
     }
 
     @Assumption var missingIsDistinct: Bool { !values.contains(missingValue) }
@@ -56,32 +61,40 @@ package struct KeyValueStoreModel {
     @TLAName("GetReq") @Action mutating func getRequest(@In(\Self.keys) key: Atom) throws {
         try #when(phase == .ready)
         operation = .get
-        arguments = Arguments.second([key])
+        arguments = .key(key)
         result = noResult
         phase = .working
     }
 
     @TLAName("GetResp") @Action mutating func getResponse() throws {
         try #when(operation == .get)
-        result = entries[arguments.secondValue![0]]!
+        // `GetReq` stored the key with the operation.
+        switch arguments {
+        case .key(let key): result = entries[key]
+        default: break
+        }
         phase = .ready
     }
 
     @TLAName("InsertReq") @Action mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
         try #when(phase == .ready)
         operation = .insert
-        arguments = Arguments.second([key, value])
+        arguments = .entry(key: key, value: value)
         result = noResult
         phase = .working
     }
 
     @TLAName("InsertResp") @Action mutating func insertResponse() throws {
         try #when(operation == .insert && phase == .working)
-        let args = arguments.secondValue!
-        let absent = entries[args[0]]! == missingValue
-        result = absent ? Atom.ok : Atom.error
-        if absent {
-            entries[args[0]] = args[1]
+        // `InsertReq` stored the key and the value with the operation.
+        switch arguments {
+        case .entry(let key, let value):
+            let absent = entries[key] == missingValue
+            result = absent ? Atom.ok : Atom.error
+            if absent {
+                entries[key] = value
+            }
+        default: break
         }
         phase = .ready
     }
@@ -89,18 +102,22 @@ package struct KeyValueStoreModel {
     @TLAName("UpdateReq") @Action mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
         try #when(phase == .ready)
         operation = .update
-        arguments = Arguments.second([key, value])
+        arguments = .entry(key: key, value: value)
         result = noResult
         phase = .working
     }
 
     @TLAName("UpdateResp") @Action mutating func updateResponse() throws {
         try #when(operation == .update)
-        let args = arguments.secondValue!
-        let present = values.contains(entries[args[0]]!)
-        result = present ? Atom.ok : Atom.error
-        if present {
-            entries[args[0]] = args[1]
+        // `UpdateReq` stored the key and the value with the operation.
+        switch arguments {
+        case .entry(let key, let value):
+            let present = values.contains(entries[key])
+            result = present ? Atom.ok : Atom.error
+            if present {
+                entries[key] = value
+            }
+        default: break
         }
         phase = .ready
     }
@@ -108,7 +125,7 @@ package struct KeyValueStoreModel {
     @Fair(on: \Self.operation) @TLAName("DeleteReq") @Action mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
         try #when(phase == .ready)
         operation = .delete
-        arguments = Arguments.second([key])
+        arguments = .key(key)
         result = noResult
         phase = .working
     }
@@ -117,14 +134,18 @@ package struct KeyValueStoreModel {
         try #when(operation == .delete)
         result = .ok
         phase = .ready
-        entries[arguments.secondValue![0]] = missingValue
+        // `DeleteReq` stored the key with the operation.
+        switch arguments {
+        case .key(let key): entries[key] = missingValue
+        default: break
+        }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        (arguments == Arguments.first(noResult) || keys.contains { key in
-            arguments == Arguments.second([key]) || values.contains { value in arguments == Arguments.second([key, value]) }
+        (arguments == .unset || keys.contains { key in
+            arguments == .key(key) || values.contains { value in arguments == .entry(key: key, value: value) }
         }) && Set(entries.keys) == keys
-            && keys.allSatisfy { key in values.contains(entries[key]!) || entries[key]! == missingValue }
+            && keys.allSatisfy { key in values.contains(entries[key]) || entries[key] == missingValue }
             && (Self.operations.contains(operation) || operation == noResult)
             && (values.contains(result) || result == .ok || result == .error || result == missingValue || result == noResult)
     }

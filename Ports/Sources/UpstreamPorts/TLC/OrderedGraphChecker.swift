@@ -6,17 +6,22 @@ import SwiftTLAMacros
 @Fair
 @TLAName("TestGraphs") @TLAModel
 package struct OrderedGraphChecker {
-    package enum Null: CaseIterable {
-        case null
-    }
-
     /// The PlusCal labels; each raw value is the upstream `pc` string.
     package enum Label: String, CaseIterable, Sendable {
         case scan = "init", finishScan = "initPost", dequeue = "scsr", visit = "each", trace = "trc", done = "Done"
     }
 
-    package typealias Current = OneOf<Null, Int>
-    package typealias Edge = Pair<Int, Int>
+    /// Upstream `state`: `null` before the first node, then the node being scanned or expanded.
+    package enum Current: Hashable, Sendable {
+        case null
+        case node(Int)
+    }
+
+    /// A tree edge from the node that discovered `target`; the field names are those of the abstract checker's edge.
+    package struct Edge: Hashable, Sendable {
+        package let source: Int
+        package let target: Int
+    }
 
     package let initials: Set<Int>
     package let violations: Set<Int>
@@ -27,7 +32,7 @@ package struct OrderedGraphChecker {
     private(set) package var pc: Label = .scan
     @TLAName("S") private(set) package var s: [Int]
     @TLAName("C") private(set) package var c: Set<Int> = []
-    private(set) package var state: Current = Current.first(Null.null)
+    private(set) package var state: Current = .null
     private(set) package var successors: Set<Int> = []
     private(set) package var i: Int = 1
     private(set) package var counterexample: [Int] = []
@@ -49,7 +54,7 @@ package struct OrderedGraphChecker {
         try #when(pc == .scan)
         if i <= s.count {
             let node = s[i - 1]
-            state = Current.second(node)
+            state = .node(node)
             c.insert(node)
             levels.updateValue(0, forKey: node)
             i += 1
@@ -79,7 +84,7 @@ package struct OrderedGraphChecker {
             let index = position - 1
             let node = s[index]
             let neighbors = graph[node - 1].subtracting([node])
-            state = Current.second(node)
+            state = .node(node)
             s.remove(at: index)
             successors = neighbors.subtracting(c)
             if neighbors.isEmpty {
@@ -97,15 +102,19 @@ package struct OrderedGraphChecker {
             pc = .dequeue
         } else {
             let node = try #oneOf(successors)
-            let parent = state.secondValue!
-            successors.remove(node)
-            c.insert(node)
-            s.append(node)
-            tree.append(Pair(first: parent, second: node))
-            levels.updateValue(levels[parent]! + 1, forKey: node)
-            if violations.contains(node) {
-                counterexample = [parent, node]
-                pc = .trace
+            // `scsr` stored the node whose successors these are.
+            switch state {
+            case .node(let parent):
+                successors.remove(node)
+                c.insert(node)
+                s.append(node)
+                tree.append(Edge(source: parent, target: node))
+                levels.updateValue(Self.level(of: parent, in: levels) + 1, forKey: node)
+                if violations.contains(node) {
+                    counterexample = [parent, node]
+                    pc = .trace
+                }
+            default: break
             }
         }
     }
@@ -116,8 +125,8 @@ package struct OrderedGraphChecker {
             assert(!counterexample.isEmpty)
             pc = .done
         } else {
-            let incoming = tree.filter { edge in edge.second == counterexample[0] }
-            counterexample = [incoming[0].first] + counterexample
+            let incoming = tree.filter { edge in edge.target == counterexample[0] }
+            counterexample = [incoming[0].source] + counterexample
         }
     }
 
@@ -132,17 +141,32 @@ package struct OrderedGraphChecker {
 
     var frontier: Set<Int> { Set(s) }
 
-    var pendingLevel: Int {
-        pc == .scan || pc == .finishScan || (pc == .dequeue && successors.isEmpty && c == frontier)
-            ? 0 : levels[state.secondValue!]! + 1
+    /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
+    /// a run: `L` stays a dictionary, and its one value at `node` is read as that value among its values.
+    static func level(of node: Int, in levels: [Int: Int]) -> Int {
+        #choose(from: Set(levels.values)) { level in levels[node] == level }
     }
 
+    var startsAtLevelZero: Bool {
+        pc == .scan || pc == .finishScan || (pc == .dequeue && successors.isEmpty && c == frontier)
+    }
+
+    /// The successors still to visit, with the node that found them. `successors` is empty until `scsr` stores a node.
     var pending: Set<AbstractGraphChecker.Pending> {
-        Set(successors.map { node in Triple(first: pendingLevel, second: node, third: state.secondValue!) })
+        switch state {
+        case .null: Set<AbstractGraphChecker.Pending>()
+        case .node(let current):
+            Set(successors.map { node in
+                Triple(first: startsAtLevelZero ? 0 : Self.level(of: current, in: levels) + 1, second: node, third: current)
+            })
+        }
     }
 
     var predecessors: Set<Edge> {
-        Set(tree).union(Set(successors.map { node in Pair(first: state.secondValue!, second: node) }))
+        switch state {
+        case .null: Set(tree)
+        case .node(let current): Set(tree).union(Set(successors.map { node in Edge(source: current, target: node) }))
+        }
     }
 
     @TLAName("Refinement") @Refinement

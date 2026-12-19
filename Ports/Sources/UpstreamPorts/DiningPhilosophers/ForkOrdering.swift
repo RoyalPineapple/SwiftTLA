@@ -18,35 +18,35 @@ package struct ForkOrdering {
         Set(seats.map { seat in seat % seatCount + 1 }) == Set(seats)
     }
 
-    @TLAName("philosophers") private(set) package var held: [Int: Set<Int>]
+    @TLAName("philosophers") private(set) package var held: TotalMap<Int, Set<Int>>
     @TLAName("forks") private(set) package var available: Set<Int>
 
     init(seatCount: Int) {
         self.seatCount = seatCount
-        held = Dictionary(uniqueKeysWithValues: (1...seatCount).map { seat in (seat, Set<Int>()) })
+        held = TotalMap(keys: 1...seatCount, repeating: Set<Int>())
         available = Set(1...seatCount)
     }
 
     // A seat's number is also the number of its left fork.
     @TLAName("TakeLeft") @Action mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        try #when(seat % 2 != 0 || held[seat]! == Set([right]))
+        try #when(seat % 2 != 0 || held[seat] == Set([right]))
         try #when(available.contains(seat))
         available.remove(seat)
-        held[seat]!.insert(seat)
+        held[seat].insert(seat)
     }
 
     @TLAName("TakeRight") @Action mutating func takeRight(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        try #when(seat % 2 != 1 || held[seat]! == Set([seat]))
+        try #when(seat % 2 != 1 || held[seat] == Set([seat]))
         try #when(available.contains(right))
         available.remove(right)
-        held[seat]!.insert(right)
+        held[seat].insert(right)
     }
 
     @TLAName("Release") @Action mutating func release(@In(\Self.seats) seat: Int) throws {
         let both = Set([seat, seat % seatCount + 1])
-        try #when(held[seat]! == both)
+        try #when(held[seat] == both)
         available.formUnion(both)
         held[seat] = Set<Int>()
     }
@@ -56,7 +56,7 @@ package struct ForkOrdering {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(held.keys) == Set(seats) && seats.allSatisfy { seat in held[seat]!.isSubset(of: seats) }
+        Set(held.keys) == Set(seats) && seats.allSatisfy { seat in held[seat].isSubset(of: seats) }
             && available.isSubset(of: seats)
     }
 
@@ -68,11 +68,11 @@ package struct ForkOrdering {
     }
 
     @TLAName("NoLivelock") @Temporal var noLivelock: TemporalProperty {
-        .alwaysEventually(seats.contains { seat in held[seat]!.count == 2 })
+        .alwaysEventually(seats.contains { seat in held[seat].count == 2 })
     }
 
     @TLAName("NoStarvation") @Temporal func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
-        .alwaysEventually(held[seat]!.count == 2)
+        .alwaysEventually(held[seat].count == 2)
     }
 }
 

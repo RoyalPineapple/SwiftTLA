@@ -103,8 +103,8 @@ struct DieHardestCorpusCheckingTests {
         func data(_ states: [DieHardestParallelModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [
-                    "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key, $0.value) }),
-                    "c2": Dictionary(uniqueKeysWithValues: state.c2.map { ($0.key, $0.value) }),
+                    "c1": Dictionary(uniqueKeysWithValues: state.c1.keys.map { ($0, state.c1[$0]) }),
+                    "c2": Dictionary(uniqueKeysWithValues: state.c2.keys.map { ($0, state.c2[$0]) }),
                     "s1": state.s1, "s2": state.s2
                 ] as [String: Any]]
             }
@@ -125,7 +125,7 @@ struct DieHardestCorpusCheckingTests {
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
             DieHardestParallelModel.Machine.State(c1: state.c1,
-                c2: ["j1": fastCopy[index][0], "j2": fastCopy[index][1]], s1: state.s1, s2: state.s2)
+                c2: TotalMap(["j1": fastCopy[index][0], "j2": fastCopy[index][1]]), s1: state.s1, s2: state.s2)
         }
         let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel)
         let unrestricted = try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,

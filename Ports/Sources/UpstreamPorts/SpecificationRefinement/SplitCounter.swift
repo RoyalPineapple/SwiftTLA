@@ -6,20 +6,20 @@ import SwiftTLAMacros
 
 @TLAName("bad") @TLAModel
 package struct SplitCounter {
-    @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
+    @TLAName("pc") private(set) package var phase: TotalMap<Int, String> = TotalMap(keys: 1...2, repeating: "start")
     private(set) package var counter = 0
-    @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
+    @TLAName("tmp") private(set) package var savedCounter: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
 
     @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
-        try #when(phase[thread]! == "start")
+        try #when(phase[thread] == "start")
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
     @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
-        try #when(phase[thread]! == "inc")
+        try #when(phase[thread] == "inc")
         phase[thread] = "done"
-        counter = savedCounter[thread]! + 1
+        counter = savedCounter[thread] + 1
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.

@@ -1,5 +1,5 @@
 import PortTestScope
-import UpstreamPorts
+@testable import UpstreamPorts
 import Testing
 import SwiftTLA
 @testable import UpstreamParity
@@ -27,16 +27,16 @@ struct GameOfLifeCorpusConfigurationTests {
     func blinkerTransition() throws {
         typealias Position = GameOfLifeModel.Position
         let positions = (1...4).flatMap { column in
-            (1...4).map { row in Position(first: column, second: row) }
+            (1...4).map { row in Position(column: column, row: row) }
         }
         let vertical: Set<Position> = [
-            .init(first: 2, second: 2), .init(first: 2, second: 3), .init(first: 2, second: 4),
+            .init(column: 2, row: 2), .init(column: 2, row: 3), .init(column: 2, row: 4),
         ]
         let horizontal: Set<Position> = [
-            .init(first: 1, second: 3), .init(first: 2, second: 3), .init(first: 3, second: 3),
+            .init(column: 1, row: 3), .init(column: 2, row: 3), .init(column: 3, row: 3),
         ]
-        func grid(_ alive: Set<Position>) -> [Position: Bool] {
-            Dictionary(uniqueKeysWithValues: positions.map { ($0, alive.contains($0)) })
+        func grid(_ alive: Set<Position>) -> TotalMap<Position, Bool> {
+            TotalMap(keys: positions) { alive.contains($0) }
         }
         let scenario = GameOfLifeChecks.gameOfLife
         var machine = try GameOfLifeModel.Machine.makeMachine(

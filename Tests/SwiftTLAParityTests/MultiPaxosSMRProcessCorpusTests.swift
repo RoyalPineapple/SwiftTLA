@@ -25,19 +25,19 @@ struct MultiPaxosSMRProcessCorpusTests {
         #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous.send(.rloop(process: .s1)) }
         #expect(ambiguous.snapshot == machine.snapshot)
 
-        try advance(&machine, .s1) { $0.node[.s1]?.leader == .second(.s1) && $0.node[.s1]?.balMaxKnown == 1 }
-        try advance(&machine, .s2) { $0.node[.s2]?.leader == .second(.s1) && $0.node[.s2]?.balMaxKnown == 1 }
-        try advance(&machine, .s1) { $0.node[.s1]?.balPrepared == 1 }
-        try advance(&machine, .s1) { $0.node[.s1]?.insts[0].cmd == .second(.w1) }
-        try advance(&machine, .s2) { $0.node[.s2]?.insts[0].cmd == .second(.w1) }
-        try advance(&machine, .s1) { $0.node[.s1]?.commitUpTo == 1 }
-        try advance(&machine, .s1) { $0.node[.s1]?.insts[1].cmd == .second(.r1) }
-        try advance(&machine, .s2) { $0.node[.s2]?.insts[1].cmd == .second(.r1) }
-        try advance(&machine, .s1) { $0.node[.s1]?.commitUpTo == 2 }
+        try advance(&machine, .s1) { $0.node[.s1].leader == .atom(.s1) && $0.node[.s1].balMaxKnown == 1 }
+        try advance(&machine, .s2) { $0.node[.s2].leader == .atom(.s1) && $0.node[.s2].balMaxKnown == 1 }
+        try advance(&machine, .s1) { $0.node[.s1].balPrepared == 1 }
+        try advance(&machine, .s1) { $0.node[.s1].insts[0].cmd == .atom(.w1) }
+        try advance(&machine, .s2) { $0.node[.s2].insts[0].cmd == .atom(.w1) }
+        try advance(&machine, .s1) { $0.node[.s1].commitUpTo == 1 }
+        try advance(&machine, .s1) { $0.node[.s1].insts[1].cmd == .atom(.r1) }
+        try advance(&machine, .s2) { $0.node[.s2].insts[1].cmd == .atom(.r1) }
+        try advance(&machine, .s1) { $0.node[.s1].commitUpTo == 2 }
         #expect(machine.state.pending.isEmpty)
         #expect(machine.state.observed == [
-            .first(.init(type: "Req", cmd: .w1)), .second(.init(type: "Ack", cmd: .w1, val: .first("nil"))),
-            .first(.init(type: "Req", cmd: .r1)), .second(.init(type: "Ack", cmd: .r1, val: .second(.w1)))
+            .request(cmd: .w1), .ack(cmd: .w1, val: .noValue),
+            .request(cmd: .r1), .ack(cmd: .r1, val: .atom(.w1))
         ])
 
         let committed = machine.state

@@ -11,7 +11,7 @@ package struct LeastCircularSubstringModel {
 
     @TLAName("b") private(set) package var input: [Int: Int]
     @TLAName("n") private(set) package var length: Int
-    @TLAName("f") private(set) package var failureLinks: [Int: Int]
+    @TLAName("f") private(set) package var failureLinks: TotalMap<Int, Int>
     @TLAName("i") private(set) package var matched = -1
     @TLAName("j") private(set) package var cursor = 1
     @TLAName("k") private(set) package var bestStart = 0
@@ -21,7 +21,7 @@ package struct LeastCircularSubstringModel {
         self.maximumLength = maximumLength
         input = #anyOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
         length = input.count
-        failureLinks = Dictionary(uniqueKeysWithValues: (0...(length * 2)).map { ($0, -1) })
+        failureLinks = TotalMap(keys: 0...(length * 2), repeating: -1)
     }
 
     @TLAName("LeastCircularSubstring") @Process
@@ -47,14 +47,21 @@ package struct LeastCircularSubstringModel {
     }
 
     // An empty input exits at L3 before either comparison evaluates an index.
-    private var currentCharacter: Int { input[cursor % length]! }
-    private var candidateCharacter: Int { input[(bestStart + matched + 1) % length]! }
+    private var currentCharacter: Int { Self.character(at: cursor % length, of: input) }
+    private var candidateCharacter: Int { Self.character(at: (bestStart + matched + 1) % length, of: input) }
+
+    /// `b[index]` for an index of the word `b`. The word comes from the corpus `ZSequences.words`, whose words are
+    /// dictionaries over `0..<n`, so `b` stays a dictionary and its value at `index` is read as the one value among
+    /// its values that `b[index]` equals.
+    static func character(at index: Int, of input: [Int: Int]) -> Int {
+        #choose(from: Set(input.values)) { value in input[index] == value }
+    }
 
     @TLAName("L3")
     @Step private func checkCursor() -> Bool { cursor < length * 2 }
 
     @TLAName("L5")
-    @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
+    @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1] }
 
     @TLAName("L6")
     @Step private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
@@ -66,7 +73,7 @@ package struct LeastCircularSubstringModel {
     @Step private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
 
     @TLAName("L9")
-    @Step private mutating func followFailureLink() { matched = failureLinks[matched]! }
+    @Step private mutating func followFailureLink() { matched = failureLinks[matched] }
 
     @TLAName("L10")
     @Step private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
@@ -102,7 +109,7 @@ package struct LeastCircularSubstringModel {
 
     @TLAName("Correctness") @Invariant var foundLeastRotation: Bool {
         // The configured corpus supplies the contiguous zero-based domain.
-        let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, input[index]!) })
+        let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, Self.character(at: index, of: input)) })
         let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)
         return position != .finished || input.keys.allSatisfy { shift in
             let other = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: shift)

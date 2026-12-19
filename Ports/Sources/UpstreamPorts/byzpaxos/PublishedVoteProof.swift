@@ -15,21 +15,24 @@ package struct PublishedVoteProofModel {
         case a1, a2, a3
     }
 
+    /// A vote cast by an acceptor: upstream's `<<b, v>>` pair of ballot and value.
+    package struct Vote: Hashable { package let ballot: Int; package let value: Proposal }
+
     @TLAName("Value") package let proposals: Set<Proposal>
     @TLAName("Acceptor") package let voters: Set<Voter>
     @TLAName("Ballot") package let ballots: Set<Int>
     @TLAName("Quorum") package let quorums: Set<Set<Voter>>
 
-    private(set) package var votes: [Voter: Set<Pair<Int, Proposal>>]
-    private(set) package var maxBal: [Voter: Int]
+    private(set) package var votes: TotalMap<Voter, Set<Vote>>
+    private(set) package var maxBal: TotalMap<Voter, Int>
 
     init(proposals: Set<Proposal>, voters: Set<Voter>, ballots: Set<Int>, quorums: Set<Set<Voter>>) {
         self.proposals = proposals
         self.voters = voters
         self.ballots = ballots
         self.quorums = quorums
-        votes = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
-        maxBal = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, -1) })
+        votes = TotalMap(keys: voters, repeating: Set<Vote>())
+        maxBal = TotalMap(keys: voters, repeating: -1)
     }
 
     @Assumption var votersExist: Bool { !voters.isEmpty }
@@ -41,19 +44,19 @@ package struct PublishedVoteProofModel {
 
     static func safeAt(
         _ ballot: Int, _ proposal: Proposal, _ quorums: Set<Set<Voter>>, _ proposals: Set<Proposal>,
-        _ votes: [Voter: Set<Pair<Int, Proposal>>], _ maxBal: [Voter: Int]
+        _ votes: TotalMap<Voter, Set<Vote>>, _ maxBal: TotalMap<Voter, Int>
     ) -> Bool {
         func safe(_ current: Int) -> Bool {
             current == 0 || quorums.contains { group in
-                group.allSatisfy { voter in maxBal[voter]! >= current }
+                group.allSatisfy { voter in maxBal[voter] >= current }
                     && (-1..<current).contains { prior in
                         (prior == -1 || (safe(prior) && group.allSatisfy { voter in
                             proposals.allSatisfy { candidate in
-                                !votes[voter]!.contains(Pair(first: prior, second: candidate)) || candidate == proposal
+                                !votes[voter].contains(Vote(ballot: prior, value: candidate)) || candidate == proposal
                             }
                         })) && ((prior + 1)..<current).allSatisfy { later in
                             group.allSatisfy { voter in proposals.allSatisfy { candidate in
-                                !votes[voter]!.contains(Pair(first: later, second: candidate))
+                                !votes[voter].contains(Vote(ballot: later, value: candidate))
                             } }
                         }
                     }
@@ -67,7 +70,7 @@ package struct PublishedVoteProofModel {
         proposals.filter { proposal in
             ballots.contains { round in
                 quorums.contains { group in
-                    group.allSatisfy { voter in votes[voter]!.contains(Pair(first: round, second: proposal)) }
+                    group.allSatisfy { voter in votes[voter].contains(Vote(ballot: round, value: proposal)) }
                 }
             }
         }
@@ -75,30 +78,30 @@ package struct PublishedVoteProofModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(votes.keys) == voters && Set(maxBal.keys) == voters && voters.allSatisfy { voter in
-            votes[voter]!.allSatisfy { vote in ballots.contains(vote.first) && proposals.contains(vote.second) }
-                && (maxBal[voter]! == -1 || ballots.contains(maxBal[voter]!))
+            votes[voter].allSatisfy { vote in ballots.contains(vote.ballot) && proposals.contains(vote.value) }
+                && (maxBal[voter] == -1 || ballots.contains(maxBal[voter]))
         }
     }
 
     @TLAName("VInv1") @Invariant var oneVotePerBallot: Bool {
         voters.allSatisfy { voter in
-            votes[voter]!.allSatisfy { first in
-                votes[voter]!.allSatisfy { second in first.first != second.first || first.second == second.second }
+            votes[voter].allSatisfy { first in
+                votes[voter].allSatisfy { second in first.ballot != second.ballot || first.value == second.value }
             }
         }
     }
 
     @TLAName("VInv2") @Invariant var safeVotes: Bool {
         voters.allSatisfy { voter in
-            votes[voter]!.allSatisfy { vote in Self.safeAt(vote.first, vote.second, quorums, proposals, votes, maxBal) }
+            votes[voter].allSatisfy { vote in Self.safeAt(vote.ballot, vote.value, quorums, proposals, votes, maxBal) }
         }
     }
 
     @TLAName("VInv3") @Invariant var consistentVotes: Bool {
         voters.allSatisfy { voter in
             voters.allSatisfy { peer in
-                votes[voter]!.allSatisfy { first in
-                    votes[peer]!.allSatisfy { second in first.first != second.first || first.second == second.second }
+                votes[voter].allSatisfy { first in
+                    votes[peer].allSatisfy { second in first.ballot != second.ballot || first.value == second.value }
                 }
             }
         }
@@ -107,8 +110,8 @@ package struct PublishedVoteProofModel {
     @TLAName("VInv4") @Invariant var votesWithinPromise: Bool {
         voters.allSatisfy { voter in
             ballots.allSatisfy { round in
-                maxBal[voter]! >= round || proposals.allSatisfy { proposal in
-                    !votes[voter]!.contains(Pair(first: round, second: proposal))
+                maxBal[voter] >= round || proposals.allSatisfy { proposal in
+                    !votes[voter].contains(Vote(ballot: round, value: proposal))
                 }
             }
         }
@@ -117,21 +120,21 @@ package struct PublishedVoteProofModel {
     @Action mutating func acceptor(@In(\Self.voters) acceptor: Voter) throws {
         let round = try #oneOf(ballots)
         if try #oneOf([true, false]) {
-            try #when(round > maxBal[acceptor]!)
+            try #when(round > maxBal[acceptor])
             maxBal[acceptor] = round
         } else {
             let proposal = try #oneOf(proposals)
-            try #when(maxBal[acceptor]! <= round)
+            try #when(maxBal[acceptor] <= round)
             try #when(proposals.allSatisfy { candidate in
-                !votes[acceptor]!.contains(Pair(first: round, second: candidate))
+                !votes[acceptor].contains(Vote(ballot: round, value: candidate))
             })
             try #when(voters.subtracting([acceptor]).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
-                    !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
+                    !votes[peer].contains(Vote(ballot: round, value: candidate)) || candidate == proposal
                 }
             })
             try #when(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
-            votes[acceptor]!.insert(Pair(first: round, second: proposal))
+            votes[acceptor].insert(Vote(ballot: round, value: proposal))
             maxBal[acceptor] = round
         }
     }

@@ -12,23 +12,15 @@ package struct VoucherTransferModel {
     package enum Participant: CaseIterable {
         case src1, src2, src3, dst1, dst2, dst3
     }
-    package enum MessageKind: String, CaseIterable, Sendable {
-        case abort = "Abort"
-        case prepared = "Prepared"
-        case transfer = "Transfer"
+    // Upstream messages are records with a `type` field. The two prepared messages share the
+    // type "Prepared" upstream; here each kind of sender has its own tag so the cases stay distinct.
+    @TLATag("type")
+    package enum Message: Hashable, Sendable {
+        @TLAName("SourcePrepared") case sourcePrepared(vsh: Participant)
+        @TLAName("DestinationPrepared") case destinationPrepared(vdh: Participant)
+        @TLAName("Transfer") case transfer
+        @TLAName("Abort") case abort
     }
-
-    package struct SourcePrepared: Hashable, Sendable {
-        package let type: MessageKind
-        package let vsh: Participant
-    }
-    package struct DestinationPrepared: Hashable, Sendable {
-        package let type: MessageKind
-        package let vdh: Participant
-    }
-    package struct Broadcast: Hashable, Sendable { package let type: MessageKind }
-    package typealias OtherMessage = OneOf<DestinationPrepared, Broadcast>
-    package typealias Message = OneOf<SourcePrepared, OtherMessage>
     package enum VoucherStatus: String, CaseIterable {
         case valid
     }
@@ -50,10 +42,10 @@ package struct VoucherTransferModel {
     @TLAName("SH") package let sourceHolders: Set<Participant>
     @TLAName("DH") package let destinationHolders: Set<Participant>
 
-    @TLAName("vState") private(set) package var voucherStatus: [Voucher: VoucherStatus]
-    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
-    @TLAName("shState") private(set) package var sourceHolderState: [Participant: ParticipantPhase]
-    @TLAName("dhState") private(set) package var destinationHolderState: [Participant: ParticipantPhase]
+    @TLAName("vState") private(set) package var voucherStatus: TotalMap<Voucher, VoucherStatus>
+    @TLAName("vlcState") private(set) package var lifecyclePhase: TotalMap<Voucher, LifecyclePhase>
+    @TLAName("shState") private(set) package var sourceHolderState: TotalMap<Participant, ParticipantPhase>
+    @TLAName("dhState") private(set) package var destinationHolderState: TotalMap<Participant, ParticipantPhase>
     @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = .initial
     @TLAName("vtpTPrepared") private(set) package var preparedParticipants: Set<Participant> = []
     @TLAName("msgs") private(set) package var messages: Set<Message> = []
@@ -62,23 +54,15 @@ package struct VoucherTransferModel {
         self.vouchers = vouchers
         self.sourceHolders = sourceHolders
         self.destinationHolders = destinationHolders
-        voucherStatus = Dictionary(uniqueKeysWithValues: vouchers.map { member in
-            (member, VoucherStatus.valid)
-        })
-        lifecyclePhase = Dictionary(uniqueKeysWithValues: vouchers.map { member in
-            (member, LifecyclePhase.working)
-        })
-        sourceHolderState = Dictionary(uniqueKeysWithValues: sourceHolders.map { member in
-            (member, ParticipantPhase.holding)
-        })
-        destinationHolderState = Dictionary(uniqueKeysWithValues: destinationHolders.map { member in
-            (member, ParticipantPhase.waiting)
-        })
+        voucherStatus = TotalMap(keys: vouchers, repeating: VoucherStatus.valid)
+        lifecyclePhase = TotalMap(keys: vouchers, repeating: LifecyclePhase.working)
+        sourceHolderState = TotalMap(keys: sourceHolders, repeating: ParticipantPhase.holding)
+        destinationHolderState = TotalMap(keys: destinationHolders, repeating: ParticipantPhase.waiting)
     }
 
     var participants: Set<Participant> { sourceHolders.union(destinationHolders) }
-    var transferMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.transfer))) }
-    var abortMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort))) }
+    var transferMessage: Message { Message.transfer }
+    var abortMessage: Message { Message.abort }
 
     var allVouchersAreValid: Bool {
         Set(voucherStatus.keys) == vouchers
@@ -93,15 +77,15 @@ package struct VoucherTransferModel {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
         try #when(transactionProviderState == .initial)
-        try #when(messages.contains(Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder))))
-        try #when(messages.contains(Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder)))))
+        try #when(messages.contains(Message.sourcePrepared(vsh: sourceHolder)))
+        try #when(messages.contains(Message.destinationPrepared(vdh: destinationHolder)))
         preparedParticipants.insert(sourceHolder)
         preparedParticipants.insert(destinationHolder)
     }
 
     @TLAName("VTPTransfer") @Action mutating func providerTransfer(@In(\Self.vouchers) voucher: Voucher) throws {
-        try #when(voucherStatus[voucher]! == .valid)
-        try #when(lifecyclePhase[voucher]! == .working)
+        try #when(voucherStatus[voucher] == .valid)
+        try #when(lifecyclePhase[voucher] == .working)
         try #when(transactionProviderState == .initial)
         try #when(preparedParticipants == participants)
         transactionProviderState = .done
@@ -109,8 +93,8 @@ package struct VoucherTransferModel {
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
-        try #when(voucherStatus[voucher]! == .valid)
-        try #when(lifecyclePhase[voucher]! == .working)
+        try #when(voucherStatus[voucher] == .valid)
+        try #when(lifecyclePhase[voucher] == .working)
         try #when(transactionProviderState == .initial)
         transactionProviderState = .done
         messages.insert(abortMessage)
@@ -119,22 +103,22 @@ package struct VoucherTransferModel {
     @TLAName("SHPrepare") @Action mutating func sourcePrepare(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(sourceHolderState[sourceHolder]! == .holding)
+        try #when(sourceHolderState[sourceHolder] == .holding)
         sourceHolderState[sourceHolder] = .prepared
-        messages.insert(Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder)))
+        messages.insert(Message.sourcePrepared(vsh: sourceHolder))
     }
 
     @TLAName("SHChooseToAbort") @Action mutating func sourceChooseToAbort(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(sourceHolderState[sourceHolder]! == .holding)
+        try #when(sourceHolderState[sourceHolder] == .holding)
         sourceHolderState[sourceHolder] = .aborted
     }
 
     @TLAName("SHRcvTransferMsg") @Action mutating func sourceReceivesTransfer(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(sourceHolderState[sourceHolder]! == .holding)
+        try #when(sourceHolderState[sourceHolder] == .holding)
         try #when(messages.contains(transferMessage))
         sourceHolderState[sourceHolder] = .transferred
     }
@@ -142,7 +126,7 @@ package struct VoucherTransferModel {
     @TLAName("SHRcvAbortMsg") @Action mutating func sourceReceivesAbort(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(sourceHolderState[sourceHolder]! == .holding)
+        try #when(sourceHolderState[sourceHolder] == .holding)
         try #when(messages.contains(abortMessage))
         sourceHolderState[sourceHolder] = .aborted
     }
@@ -150,22 +134,22 @@ package struct VoucherTransferModel {
     @TLAName("DHPrepare") @Action mutating func destinationPrepare(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(destinationHolderState[destinationHolder]! == .waiting)
+        try #when(destinationHolderState[destinationHolder] == .waiting)
         destinationHolderState[destinationHolder] = .prepared
-        messages.insert(Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder))))
+        messages.insert(Message.destinationPrepared(vdh: destinationHolder))
     }
 
     @TLAName("DHChooseToAbort") @Action mutating func destinationChooseToAbort(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(destinationHolderState[destinationHolder]! == .waiting)
+        try #when(destinationHolderState[destinationHolder] == .waiting)
         destinationHolderState[destinationHolder] = .aborted
     }
 
     @TLAName("DHRcvTransferMsg") @Action mutating func destinationReceivesTransfer(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(destinationHolderState[destinationHolder]! == .waiting)
+        try #when(destinationHolderState[destinationHolder] == .waiting)
         try #when(messages.contains(transferMessage))
         destinationHolderState[destinationHolder] = .holding
     }
@@ -173,7 +157,7 @@ package struct VoucherTransferModel {
     @TLAName("DHRcvAbortMsg") @Action mutating func destinationReceivesAbort(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(destinationHolderState[destinationHolder]! == .waiting)
+        try #when(destinationHolderState[destinationHolder] == .waiting)
         try #when(messages.contains(abortMessage))
         destinationHolderState[destinationHolder] = .aborted
     }
@@ -182,24 +166,24 @@ package struct VoucherTransferModel {
         Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(sourceHolderState.keys) == sourceHolders
             && Set(destinationHolderState.keys) == destinationHolders
             && sourceHolders.allSatisfy { holder in
-                Set<ParticipantPhase>([.holding, .prepared, .transferred, .aborted]).contains(sourceHolderState[holder]!)
+                Set<ParticipantPhase>([.holding, .prepared, .transferred, .aborted]).contains(sourceHolderState[holder])
             }
             && destinationHolders.allSatisfy { holder in
-                Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted]).contains(destinationHolderState[holder]!)
+                Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted]).contains(destinationHolderState[holder])
             }
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in
                 message == transferMessage || message == abortMessage
-                    || sourceHolders.contains { sourceHolder in message == Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder)) }
-                    || destinationHolders.contains { destinationHolder in message == Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder))) }
+                    || sourceHolders.contains { sourceHolder in message == Message.sourcePrepared(vsh: sourceHolder) }
+                    || destinationHolders.contains { destinationHolder in message == Message.destinationPrepared(vdh: destinationHolder) }
             }
     }
 
     @TLAName("VTPConsistent") @Invariant var consistent: Bool {
         sourceHolders.allSatisfy { sh in
             destinationHolders.allSatisfy { dh in
-                !(sourceHolderState[sh]! == .transferred && destinationHolderState[dh]! == .aborted)
-                    && !(sourceHolderState[sh]! == .aborted && destinationHolderState[dh]! == .holding)
+                !(sourceHolderState[sh] == .transferred && destinationHolderState[dh] == .aborted)
+                    && !(sourceHolderState[sh] == .aborted && destinationHolderState[dh] == .holding)
             }
         }
     }

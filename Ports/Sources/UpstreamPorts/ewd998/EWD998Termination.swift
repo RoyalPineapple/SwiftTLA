@@ -9,39 +9,39 @@ import SwiftTLAMacros
 package struct EWD998TerminationModel {
     @TLAName("N") package let nodeCount: Int
 
-    private(set) package var active: [Int: Bool]
-    @TLAName("pending") private(set) package var pendingMessages: [Int: Int]
+    private(set) package var active: TotalMap<Int, Bool>
+    @TLAName("pending") private(set) package var pendingMessages: TotalMap<Int, Int>
     private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        pendingMessages = Dictionary(uniqueKeysWithValues: (0..<nodeCount).map { node in (node, 0) })
+        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
+        pendingMessages = TotalMap(keys: 0..<nodeCount, repeating: 0)
         terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
-    var terminated: Bool { nodes.allSatisfy { node in !active[node]! && pendingMessages[node]! == 0 } }
+    var terminated: Bool { nodes.allSatisfy { node in !active[node] && pendingMessages[node] == 0 } }
 
     @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
-    @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node]! <= 3 } }
+    @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node] <= 3 } }
 
     @TLAName("Terminate") @Action mutating func deactivateNode(@In(\Self.nodes) node: Int) throws {
-        try #when(active[node]!)
+        try #when(active[node])
         active[node] = false
         let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) throws {
-        try #when(active[sender]!)
-        pendingMessages[receiver]! += 1
+        try #when(active[sender])
+        pendingMessages[receiver] += 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) node: Int) throws {
-        try #when(pendingMessages[node]! > 0)
+        try #when(pendingMessages[node] > 0)
         active[node] = true
-        pendingMessages[node]! -= 1
+        pendingMessages[node] -= 1
     }
 
     @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
@@ -50,7 +50,7 @@ package struct EWD998TerminationModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
+        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in pendingMessages[node] >= 0 }
     }
 
     @TLAName("Safe") @Invariant var safe: Bool { !terminationDetected || terminated }

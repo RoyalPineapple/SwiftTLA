@@ -10,87 +10,88 @@ package struct InternalMemoryModel {
         case p1, p2, a1, a2, a3, v1, v2
         @TLAName("NoVal") case noVal
     }
-    package enum OperationKind: String, CaseIterable {
-        case read = "Rd", write = "Wr"
+    /// A memory request, upstream's `[op |-> "Rd", adr |-> a]` or `[op |-> "Wr", adr |-> a, val |-> v]`.
+    @TLATag("op")
+    package enum Request: Hashable, Sendable {
+        @TLAName("Rd") case read(adr: Atom)
+        @TLAName("Wr") case write(adr: Atom, val: Atom)
     }
-
-    package struct Read: Hashable, Sendable {
-        package let op: OperationKind
-        package let adr: Atom
+    /// What a buffer or the interface holds: a request, or the value returned in reply.
+    package enum Message: Hashable, Sendable {
+        case request(Request)
+        case reply(Atom)
     }
-    package struct Write: Hashable, Sendable {
-        package let op: OperationKind
-        package let adr: Atom
-        package let val: Atom
+    /// The memory interface: the process that last sent or received, and what it sent or received.
+    package struct Interface: Hashable, Sendable {
+        package let process: Atom
+        package let message: Message
     }
-    package typealias Request = OneOf<Read, Write>
-    package typealias Message = OneOf<Request, Atom>
     @TLAName("Proc") package let processes: Set<Atom>
     @TLAName("Adr") package let addresses: Set<Atom>
     @TLAName("Val") package let values: Set<Atom>
     @TLAName("NoVal_1") package let noValue: Atom
 
-    @TLAName("mem") private(set) package var memory: [Atom: Atom]
-    @TLAName("ctl") private(set) package var requestPhase: [Atom: String]
-    @TLAName("buf") private(set) package var messageBuffer: [Atom: Message]
-    @TLAName("memInt") private(set) package var memoryInterface: Pair<Atom, Message>
+    @TLAName("mem") private(set) package var memory: TotalMap<Atom, Atom>
+    @TLAName("ctl") private(set) package var requestPhase: TotalMap<Atom, String>
+    @TLAName("buf") private(set) package var messageBuffer: TotalMap<Atom, Message>
+    @TLAName("memInt") private(set) package var memoryInterface: Interface
 
     init(processes: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, noValue: Atom) {
         self.processes = processes
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = #anyOf(Dictionary.all(from: addresses, to: values))
-        requestPhase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
-        messageBuffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
-        memoryInterface = Pair(first: #choose(from: processes) { _ in true }, second: Message.second(noValue))
+        memory = #anyOf(TotalMap.all(from: addresses, to: values))
+        requestPhase = TotalMap(keys: processes) { p in "rdy" }
+        messageBuffer = TotalMap(keys: processes) { p in Message.reply(noValue) }
+        memoryInterface = Interface(process: #choose(from: processes) { _ in true }, message: Message.reply(noValue))
     }
 
     var reads: Set<Request> {
-        Set(addresses.map { a in Request.first(Read(op: OperationKind.read, adr: a)) })
+        Set(addresses.map { a in Request.read(adr: a) })
     }
 
     var writes: Set<Request> {
-        Set(addresses.flatMap { a in values.map { v in Request.second(Write(op: OperationKind.write, adr: a, val: v)) } })
+        Set(addresses.flatMap { a in values.map { v in Request.write(adr: a, val: v) } })
     }
 
     var requestMessages: Set<Message> {
-        Set(reads.union(writes).map { request in Message.first(request) })
-    }
-
-    var writeMessages: Set<Message> {
-        Set(writes.map { request in Message.first(request) })
+        Set(reads.union(writes).map { request in Message.request(request) })
     }
 
     var replyValues: Set<Message> {
-        Set(values.union([noValue]).map { v in Message.second(v) })
+        Set(values.union([noValue]).map { v in Message.reply(v) })
     }
 
     @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p]! == "rdy")
+        try #when(requestPhase[p] == "rdy")
         let request = try #oneOf(requestMessages)
-        memoryInterface = Pair(first: p, second: request)
+        memoryInterface = Interface(process: p, message: request)
         messageBuffer[p] = request
         requestPhase[p] = "busy"
     }
 
     @TLAName("Do") @Action mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p]! == "busy")
-        let request = messageBuffer[p]!
-        if writeMessages.contains(request) {
-            let write = request.firstValue!.secondValue!
-            memory[write.adr] = write.val
-            messageBuffer[p] = Message.second(noValue)
-        } else {
-            let read = request.firstValue!.firstValue!
-            messageBuffer[p] = Message.second(memory[read.adr]!)
+        try #when(requestPhase[p] == "busy")
+        // A busy buffer holds the request that `Req` took, so its `reply` arm is never taken.
+        switch messageBuffer[p] {
+        case .request(let request):
+            switch request {
+            case .write(let adr, let val):
+                memory[adr] = val
+                messageBuffer[p] = Message.reply(noValue)
+            case .read(let adr):
+                messageBuffer[p] = Message.reply(memory[adr])
+            }
+        case .reply:
+            break
         }
         requestPhase[p] = "done"
     }
 
     @TLAName("Rsp") @Action mutating func sendReply(@In(\Self.processes) p: Atom) throws {
-        try #when(requestPhase[p]! == "done")
-        memoryInterface = Pair(first: p, second: messageBuffer[p]!)
+        try #when(requestPhase[p] == "done")
+        memoryInterface = Interface(process: p, message: messageBuffer[p])
         requestPhase[p] = "rdy"
     }
 
@@ -102,22 +103,22 @@ package struct InternalMemoryModel {
     @Fairness var ISpec: FairnessRule<Action> { .excluding([.serviceRequest, .sendReply]) }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]!) }
+        Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
             && Set(requestPhase.keys) == processes && Set(messageBuffer.keys) == processes
             && processes.allSatisfy { p in
-                Set(["rdy", "busy", "done"]).contains(requestPhase[p]!)
-                    && requestMessages.union(replyValues).contains(messageBuffer[p]!)
+                Set(["rdy", "busy", "done"]).contains(requestPhase[p])
+                    && requestMessages.union(replyValues).contains(messageBuffer[p])
             }
     }
 
     @TLAName("LivenessProperty") @Temporal func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
-        .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! == "rdy")
+        .leadsTo(requestPhase[p] == "busy", requestPhase[p] == "rdy")
     }
 
     @TLAName("Liveness") @Temporal func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
         .all([
-            .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! != "busy"),
-            .leadsTo(requestPhase[p]! == "done", requestPhase[p]! != "done")
+            .leadsTo(requestPhase[p] == "busy", requestPhase[p] != "busy"),
+            .leadsTo(requestPhase[p] == "done", requestPhase[p] != "done")
         ])
     }
 }

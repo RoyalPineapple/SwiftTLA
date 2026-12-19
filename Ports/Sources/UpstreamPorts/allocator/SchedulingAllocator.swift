@@ -17,47 +17,47 @@ package struct SchedulingAllocatorModel {
     @TLAName("Clients") package let clients: Set<Client>
     @TLAName("Resources") package let resources: Set<Resource>
 
-    private(set) package var unsat: [Client: Set<Resource>]
-    private(set) package var alloc: [Client: Set<Resource>]
+    private(set) package var unsat: TotalMap<Client, Set<Resource>>
+    private(set) package var alloc: TotalMap<Client, Set<Resource>>
     private(set) package var sched: [Client] = [Client]()
 
     init(clients: Set<Client>, resources: Set<Resource>) {
         self.clients = clients
         self.resources = resources
-        unsat = Dictionary(uniqueKeysWithValues: clients.map { client in (client, Set<Resource>()) })
-        alloc = Dictionary(uniqueKeysWithValues: clients.map { client in (client, Set<Resource>()) })
+        unsat = TotalMap(keys: clients, repeating: Set<Resource>())
+        alloc = TotalMap(keys: clients, repeating: Set<Resource>())
     }
 
     var choices: Set<Set<Resource>> { Set.all(subsetsOf: resources) }
 
     var waiting: Set<Client> {
-        clients.filter { client in !unsat[client]!.isEmpty && !sched.contains(client) }
+        clients.filter { client in !unsat[client].isEmpty && !sched.contains(client) }
     }
 
     @TLAName("Request") @Action
     mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) throws {
-        try #when(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
+        try #when(unsat[client].isEmpty && alloc[client].isEmpty && !requested.isEmpty)
         unsat[client] = requested
     }
 
     @TLAName("Allocate") @Action
     mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
-        try #when(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
-        try #when(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
+        try #when(!granted.isEmpty && granted.isSubset(of: unsat[client]))
+        try #when(clients.allSatisfy { other in alloc[other].intersection(granted).isEmpty })
         let index = try #oneOf(0..<sched.count)
         try #when(sched[index] == client)
-        try #when((0..<index).allSatisfy { prior in unsat[sched[prior]]!.intersection(granted).isEmpty })
-        if granted == unsat[client]! {
+        try #when((0..<index).allSatisfy { prior in unsat[sched[prior]].intersection(granted).isEmpty })
+        if granted == unsat[client] {
             sched.remove(at: index)
         }
-        alloc[client]!.formUnion(granted)
-        unsat[client] = unsat[client]!.subtracting(granted)
+        alloc[client].formUnion(granted)
+        unsat[client] = unsat[client].subtracting(granted)
     }
 
     @TLAName("Return") @Action
     mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) throws {
-        try #when(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
-        alloc[client] = alloc[client]!.subtracting(returned)
+        try #when(!returned.isEmpty && returned.isSubset(of: alloc[client]))
+        alloc[client] = alloc[client].subtracting(returned)
     }
 
     @Fair @TLAName("Schedule") @Action
@@ -70,7 +70,7 @@ package struct SchedulingAllocatorModel {
 
     // Only a full return with no outstanding request changes this client's flag.
     @Fairness func fullReturn(client: Client) -> FairnessRule<Action> {
-        .weak(.giveBack, on: unsat[client]!.isEmpty && alloc[client]!.isEmpty)
+        .weak(.giveBack, on: unsat[client].isEmpty && alloc[client].isEmpty)
     }
 
     @Fairness func allocation(@In(\Self.clients) client: Client) -> FairnessRule<Action> {
@@ -81,46 +81,46 @@ package struct SchedulingAllocatorModel {
         sched.allSatisfy { client in clients.contains(client) }
             && Set(unsat.keys) == clients && Set(alloc.keys) == clients
             && clients.allSatisfy { client in
-                unsat[client]!.isSubset(of: resources) && alloc[client]!.isSubset(of: resources)
+                unsat[client].isSubset(of: resources) && alloc[client].isSubset(of: resources)
             }
     }
 
     @TLAName("ResourceMutex") @Invariant var resourceMutex: Bool {
         clients.allSatisfy { first in
-            clients.allSatisfy { second in first == second || alloc[first]!.intersection(alloc[second]!).isEmpty }
+            clients.allSatisfy { second in first == second || alloc[first].intersection(alloc[second]).isEmpty }
         }
     }
 
     @TLAName("AllocatorInvariant") @Invariant var allocatorInvariant: Bool {
-        sched.allSatisfy { client in !unsat[client]!.isEmpty }
-            && waiting.allSatisfy { client in !unsat[client]!.isEmpty }
+        sched.allSatisfy { client in !unsat[client].isEmpty }
+            && waiting.allSatisfy { client in !unsat[client].isEmpty }
             && (0..<sched.count).allSatisfy { index in
-                (0..<index).allSatisfy { prior in alloc[sched[index]]!.intersection(unsat[sched[prior]]!).isEmpty }
+                (0..<index).allSatisfy { prior in alloc[sched[index]].intersection(unsat[sched[prior]]).isEmpty }
             }
             && (0..<sched.count).allSatisfy { index in
-                unsat[sched[index]]!.allSatisfy { resource in
-                    clients.allSatisfy { client in !alloc[client]!.contains(resource) }
+                unsat[sched[index]].allSatisfy { resource in
+                    clients.allSatisfy { client in !alloc[client].contains(resource) }
                         || (0..<index).contains { prior in
-                            unsat[sched[prior]]!.contains(resource) || alloc[sched[prior]]!.contains(resource)
+                            unsat[sched[prior]].contains(resource) || alloc[sched[prior]].contains(resource)
                         }
-                        || clients.contains { client in !sched.contains(client) && alloc[client]!.contains(resource) }
+                        || clients.contains { client in !sched.contains(client) && alloc[client].contains(resource) }
                 }
             }
     }
 
     @TLAName("ClientsWillReturn") @Temporal func clientsWillReturn(@In(\Self.clients) client: Client) -> TemporalProperty {
-        .leadsTo(unsat[client]!.isEmpty, alloc[client]!.isEmpty)
+        .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty)
     }
 
     @TLAName("ClientsWillObtain") @Temporal func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
         .all([
-            .leadsTo(unsat[client]!.contains(Resource.r1), alloc[client]!.contains(Resource.r1)),
-            .leadsTo(unsat[client]!.contains(Resource.r2), alloc[client]!.contains(Resource.r2)),
+            .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
+            .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
         ])
     }
 
     @TLAName("InfOftenSatisfied") @Temporal func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {
-        .alwaysEventually(unsat[client]!.isEmpty)
+        .alwaysEventually(unsat[client].isEmpty)
     }
 
     @TLAName("SimpleAllocator") @Refinement

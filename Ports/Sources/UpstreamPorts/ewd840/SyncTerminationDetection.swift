@@ -10,26 +10,26 @@ package struct SyncTerminationDetectionModel {
     @TLAName("N") package let nodeCount: Int
     var nodes: Range<Int> { 0..<nodeCount }
 
-    private(set) package var active: [Int: Bool]
+    private(set) package var active: TotalMap<Int, Bool>
     private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
         terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
-    var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
+    var terminated: Bool { nodes.allSatisfy { !active[$0] } }
 
     @TLAName("Terminate") @Action mutating func terminate(@In(\Self.nodes) node: Int) throws {
-        try #when(active[node]!)
+        try #when(active[node])
         active[node] = false
         let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
     @TLAName("Wakeup") @Action mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
-        try #when(active[node]!)
+        try #when(active[node])
         active[destination] = true
     }
 

@@ -121,3 +121,18 @@ public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>)
 public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value> {
     TotalMap(storage: source)
 }
+
+/// Sums a total map over a finite domain, as `sum` does for a dictionary.
+public func sum<Key: Hashable>(_ function: TotalMap<Key, Int>, over domain: Set<Key>) -> Int {
+    sum(function.storage, over: domain)
+}
+
+/// Applies one generated refinement mapping to a function whose abstract field is a total map.
+@inlinable
+public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Key: Hashable, Value>(
+    _ function: Source, key: (SourceKey) throws -> Key, value: (SourceValue) throws -> Value
+) rethrows -> TotalMap<Key, Value> where Source.Element == (key: SourceKey, value: SourceValue) {
+    var entries: [Key: Value] = [:]
+    for entry in function { entries[try key(entry.key)] = try value(entry.value) }
+    return TotalMap(entries)
+}

@@ -6,7 +6,11 @@ import SwiftTLAMacros
 
 @TLAName("SlidingPuzzles") @TLAModel
 package struct SlidingPuzzlesModel {
-    package typealias Position = Pair<Int, Int>
+    /// A board square: column `x` from the left, row `y` from the top.
+    package struct Position: Hashable, Sendable {
+        package let x: Int
+        package let y: Int
+    }
     package typealias Piece = Set<Position>
 
     // Starting board, top row first. Each letter is one piece. Dots are empty.
@@ -16,35 +20,32 @@ package struct SlidingPuzzlesModel {
     // D G H F
     // I . . J
     private(set) package var board: Set<Piece> = Set<Piece>([
-        [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
-        [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
-        [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],
-        [Pair(first: 0, second: 2), Pair(first: 0, second: 3)],
-        [Pair(first: 1, second: 2), Pair(first: 2, second: 2)],
-        [Pair(first: 3, second: 2), Pair(first: 3, second: 3)],
-        [Pair(first: 1, second: 3)],
-        [Pair(first: 2, second: 3)],
-        [Pair(first: 0, second: 4)],
-        [Pair(first: 3, second: 4)]
+        [Position(x: 0, y: 0), Position(x: 0, y: 1)],
+        [Position(x: 1, y: 0), Position(x: 2, y: 0), Position(x: 1, y: 1), Position(x: 2, y: 1)],
+        [Position(x: 3, y: 0), Position(x: 3, y: 1)],
+        [Position(x: 0, y: 2), Position(x: 0, y: 3)],
+        [Position(x: 1, y: 2), Position(x: 2, y: 2)],
+        [Position(x: 3, y: 2), Position(x: 3, y: 3)],
+        [Position(x: 1, y: 3)],
+        [Position(x: 2, y: 3)],
+        [Position(x: 0, y: 4)],
+        [Position(x: 3, y: 4)]
     ])
 
     var positions: Set<Position> {
-        Set((0...3).flatMap { x in (0...4).map { y in Pair(first: x, second: y) } })
+        Set((0...3).flatMap { x in (0...4).map { y in Position(x: x, y: y) } })
     }
 
     static let directions = Set<Position>([
-        Pair(first: 1, second: 0), Pair(first: 0, second: 1),
-        Pair(first: -1, second: 0), Pair(first: 0, second: -1)
+        Position(x: 1, y: 0), Position(x: 0, y: 1),
+        Position(x: -1, y: 0), Position(x: 0, y: -1)
     ])
 
     @TLAName("Next") @Action mutating func slidePieceOneCell() throws {
         let empty = positions.subtracting(Set(board.flatMap { $0 }))
         let emptySquare = try #oneOf(empty)
         let offsetToPiece = try #oneOf(Self.directions)
-        let occupiedSquare = Pair(
-            first: emptySquare.first + offsetToPiece.first,
-            second: emptySquare.second + offsetToPiece.second
-        )
+        let occupiedSquare = Position(x: emptySquare.x + offsetToPiece.x, y: emptySquare.y + offsetToPiece.y)
         try #when(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
         let piece = #choose(from: board) { candidate in
             candidate.contains(occupiedSquare) && board.allSatisfy { other in
@@ -52,7 +53,7 @@ package struct SlidingPuzzlesModel {
             }
         }
         let movedPiece = Set(piece.map { point in
-            Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
+            Position(x: point.x - offsetToPiece.x, y: point.y - offsetToPiece.y)
         })
         let others = board.subtracting([piece])
         try #when(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
@@ -64,7 +65,7 @@ package struct SlidingPuzzlesModel {
     }
 
     @TLAName("KlotskiGoal") @Invariant var klotskiGoal: Bool {
-        let exit = positions.filter { square in (1...2).contains(square.first) && square.second >= 3 }
+        let exit = positions.filter { square in (1...2).contains(square.x) && square.y >= 3 }
         return !board.contains(exit)
     }
 }

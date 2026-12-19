@@ -11,11 +11,17 @@ package struct AlternatingBitModel {
         case d1, d2
     }
 
+    /// A data message: the alternating bit and the value it carries.
+    package struct Message: Hashable, Sendable {
+        package let bit: Int
+        package let value: Datum
+    }
+
     @TLAName("Data") package let dataValues: Set<Datum>
     @TLAName("msgQLen") package let messageQueueLimit: Int
     @TLAName("ackQLen") package let acknowledgementQueueLimit: Int
 
-    @TLAName("msgQ") private(set) package var messageQueue: [Pair<Int, Datum>] = []
+    @TLAName("msgQ") private(set) package var messageQueue: [Message] = []
     @TLAName("ackQ") private(set) package var acknowledgementQueue: [Int] = []
     @TLAName("sBit") private(set) package var senderBit: Int
     @TLAName("sAck") private(set) package var acknowledgedBit: Int
@@ -37,21 +43,21 @@ package struct AlternatingBitModel {
     @TLAName("SndNewValue") @Action mutating func send(@In(\Self.dataValues) value: Datum) throws {
         try #when(acknowledgedBit == senderBit)
         let nextBit = 1 - senderBit
-        messageQueue.append(Pair(first: nextBit, second: value))
+        messageQueue.append(Message(bit: nextBit, value: value))
         sent = value
         senderBit = nextBit
     }
 
     @Fair @TLAName("ReSndMsg") @Action mutating func resend() throws {
         try #when(acknowledgedBit != senderBit)
-        messageQueue.append(Pair(first: senderBit, second: sent))
+        messageQueue.append(Message(bit: senderBit, value: sent))
     }
 
     @Fair(.strong) @TLAName("RcvMsg") @Action mutating func receive() throws {
         try #when(!messageQueue.isEmpty)
         let message = messageQueue[0]
-        receiverBit = message.first
-        receivedValue = message.second
+        receiverBit = message.bit
+        receivedValue = message.value
         messageQueue.remove(at: 0)
     }
 
@@ -79,8 +85,8 @@ package struct AlternatingBitModel {
         messageQueue.count <= messageQueueLimit && acknowledgementQueue.count <= acknowledgementQueueLimit
     }
 
-    var messages: Set<Pair<Int, Datum>> {
-        Set(dataValues.flatMap { value in [Pair(first: 0, second: value), Pair(first: 1, second: value)] })
+    var messages: Set<Message> {
+        Set(dataValues.flatMap { value in [Message(bit: 0, value: value), Message(bit: 1, value: value)] })
     }
 
     @TLAName("ABTypeInv") @Invariant var typeInvariant: Bool {

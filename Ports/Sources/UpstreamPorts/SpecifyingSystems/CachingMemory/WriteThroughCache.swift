@@ -10,33 +10,40 @@ package struct WriteThroughCacheModel {
         case p1, p2, a1, a2, a3, v1, v2
         @TLAName("NoVal") case noVal
     }
-    package enum OperationKind: String, CaseIterable {
-        case read = "Rd", write = "Wr"
+    /// A memory request, upstream's `[op |-> "Rd", adr |-> a]` or `[op |-> "Wr", adr |-> a, val |-> v]`.
+    @TLATag("op")
+    package enum Request: Hashable, Sendable {
+        @TLAName("Rd") case read(adr: Atom)
+        @TLAName("Wr") case write(adr: Atom, val: Atom)
     }
-
-    package struct Read: Hashable, Sendable {
-        package let op: OperationKind
-        package let adr: Atom
+    /// What a buffer or the interface holds: a request, or the value returned in reply.
+    /// It has the shape of `InternalMemoryModel.Message`, which the refinement maps it to.
+    package enum Message: Hashable, Sendable {
+        case request(Request)
+        case reply(Atom)
     }
-    package struct Write: Hashable, Sendable {
-        package let op: OperationKind
-        package let adr: Atom
-        package let val: Atom
+    /// The memory interface, with the shape of `InternalMemoryModel.Interface`.
+    package struct Interface: Hashable, Sendable {
+        package let process: Atom
+        package let message: Message
     }
-    package typealias Request = OneOf<Read, Write>
-    package typealias Message = OneOf<Request, Atom>
+    /// A request waiting in the memory queue, and the process that sent it.
+    package struct QueuedRequest: Hashable, Sendable {
+        package let process: Atom
+        package let request: Request
+    }
     @TLAName("QLen") package let queueLimit: Int
     @TLAName("Proc") package let processes: Set<Atom>
     @TLAName("Adr") package let addresses: Set<Atom>
     @TLAName("Val") package let values: Set<Atom>
     @TLAName("NoVal_1") package let noValue: Atom
 
-    @TLAName("wmem") private(set) package var memory: [Atom: Atom]
-    @TLAName("ctl") private(set) package var phase: [Atom: String]
-    @TLAName("buf") private(set) package var buffer: [Atom: Message]
-    private(set) package var cache: [Atom: [Atom: Atom]]
-    @TLAName("memQ") private(set) package var queue: [Pair<Atom, Request>]
-    @TLAName("memInt") private(set) package var memoryInterface: Pair<Atom, Message>
+    @TLAName("wmem") private(set) package var memory: TotalMap<Atom, Atom>
+    @TLAName("ctl") private(set) package var phase: TotalMap<Atom, String>
+    @TLAName("buf") private(set) package var buffer: TotalMap<Atom, Message>
+    private(set) package var cache: TotalMap<Atom, TotalMap<Atom, Atom>>
+    @TLAName("memQ") private(set) package var queue: [QueuedRequest]
+    @TLAName("memInt") private(set) package var memoryInterface: Interface
 
     init(queueLimit: Int, processes: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, noValue: Atom) {
         self.queueLimit = queueLimit
@@ -44,154 +51,178 @@ package struct WriteThroughCacheModel {
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = #anyOf(Dictionary.all(from: addresses, to: values))
-        phase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
-        buffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
-        cache = Dictionary(uniqueKeysWithValues: processes.map { p in
-            (p, Dictionary(uniqueKeysWithValues: addresses.map { a in (a, noValue) }))
-        })
+        memory = #anyOf(TotalMap.all(from: addresses, to: values))
+        phase = TotalMap(keys: processes) { p in "rdy" }
+        buffer = TotalMap(keys: processes) { p in Message.reply(noValue) }
+        cache = TotalMap(keys: processes) { p in TotalMap(keys: addresses) { a in noValue } }
         queue = []
-        memoryInterface = Pair(first: #choose(from: processes) { _ in true }, second: Message.second(noValue))
+        memoryInterface = Interface(process: #choose(from: processes) { _ in true }, message: Message.reply(noValue))
     }
 
     var reads: Set<Request> {
-        Set(addresses.map { a in Request.first(Read(op: OperationKind.read, adr: a)) })
+        Set(addresses.map { a in Request.read(adr: a) })
     }
 
     var writes: Set<Request> {
-        Set(addresses.flatMap { a in values.map { v in Request.second(Write(op: OperationKind.write, adr: a, val: v)) } })
+        Set(addresses.flatMap { a in values.map { v in Request.write(adr: a, val: v) } })
     }
 
     var requestMessages: Set<Message> {
-        Set(reads.union(writes).map { request in Message.first(request) })
+        Set(reads.union(writes).map { request in Message.request(request) })
     }
 
     var writeMessages: Set<Message> {
-        Set(writes.map { request in Message.first(request) })
+        Set(writes.map { request in Message.request(request) })
     }
 
     var replyValues: Set<Message> {
-        Set(values.union([noValue]).map { v in Message.second(v) })
+        Set(values.union([noValue]).map { v in Message.reply(v) })
+    }
+
+    /// The address a request names.
+    static func requestAddress(_ request: Request) -> Atom {
+        switch request {
+        case .read(let adr): adr
+        case .write(let adr, _): adr
+        }
+    }
+
+    /// The value at a request's address after it is applied to `current`: a write's value; a read changes nothing.
+    static func storedValue(_ request: Request, over current: Atom) -> Atom {
+        switch request {
+        case .read: current
+        case .write(_, let val): val
+        }
     }
 
     static func latestValue(
-        _ address: Atom, _ queue: [Pair<Atom, Request>], _ written: Set<Request>, _ memory: [Atom: Atom]
+        _ address: Atom, _ queue: [QueuedRequest], _ written: Set<Request>, _ memory: TotalMap<Atom, Atom>
     ) -> Atom {
         let writesToAddress = Set((0..<queue.count).filter { index in
-            written.contains(queue[index].second) && queue[index].second.secondValue!.adr == address
+            written.contains(queue[index].request) && Self.requestAddress(queue[index].request) == address
         })
-        return writesToAddress.isEmpty ? memory[address]! : queue[#choose(from: writesToAddress) { index in
+        return writesToAddress.isEmpty ? memory[address] : Self.storedValue(queue[#choose(from: writesToAddress) { index in
             writesToAddress.allSatisfy { other in other <= index }
-        }].second.secondValue!.val
+        }].request, over: memory[address])
     }
 
     // Applying the queued writes in order leaves the last write at each address.
     static func projectedMemory(
-        _ addresses: Set<Atom>, _ queue: [Pair<Atom, Request>], _ writes: Set<Request>, _ memory: [Atom: Atom]
-    ) -> [Atom: Atom] {
-        Dictionary(uniqueKeysWithValues: addresses.map { a in (a, latestValue(a, queue, writes, memory)) })
+        _ addresses: Set<Atom>, _ queue: [QueuedRequest], _ writes: Set<Request>, _ memory: TotalMap<Atom, Atom>
+    ) -> TotalMap<Atom, Atom> {
+        TotalMap(keys: addresses) { a in latestValue(a, queue, writes, memory) }
     }
 
-    static func projectedPhase(_ processes: Set<Atom>, _ phase: [Atom: String]) -> [Atom: String] {
-        Dictionary(uniqueKeysWithValues: processes.map { p in (p, phase[p]! == "waiting" ? "busy" : phase[p]!) })
+    static func projectedPhase(_ processes: Set<Atom>, _ phase: TotalMap<Atom, String>) -> TotalMap<Atom, String> {
+        TotalMap(keys: processes) { p in phase[p] == "waiting" ? "busy" : phase[p] }
     }
 
-    var omem: [Atom: Atom] { Self.projectedMemory(addresses, queue, writes, memory) }
-    var octl: [Atom: String] { Self.projectedPhase(processes, phase) }
+    var omem: TotalMap<Atom, Atom> { Self.projectedMemory(addresses, queue, writes, memory) }
+    var octl: TotalMap<Atom, String> { Self.projectedPhase(processes, phase) }
 
     @TLAName("Req") @Action mutating func request(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p]! == "rdy")
+        try #when(phase[p] == "rdy")
         let request = try #oneOf(requestMessages)
-        memoryInterface = Pair(first: p, second: request)
+        memoryInterface = Interface(process: p, message: request)
         buffer[p] = request
         phase[p] = "busy"
     }
 
     @TLAName("RdMiss") @Action mutating func miss(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p]! == "busy" && !writeMessages.contains(buffer[p]!))
-        let request = buffer[p]!.firstValue!
-        let address = request.firstValue!.adr
-        try #when(cache[p]![address]! == noValue && queue.count < queueLimit)
-        queue.append(Pair(first: p, second: request))
+        try #when(phase[p] == "busy" && !writeMessages.contains(buffer[p]))
+        // A busy buffer that holds no write holds a read.
+        let request = #choose(from: reads) { read in buffer[p] == Message.request(read) }
+        let address = Self.requestAddress(request)
+        try #when(cache[p][address] == noValue && queue.count < queueLimit)
+        queue.append(QueuedRequest(process: p, request: request))
         phase[p] = "waiting"
     }
 
     @TLAName("DoRd") @Action mutating func read(@In(\Self.processes) p: Atom) throws {
-        try #when((phase[p]! == "busy" || phase[p]! == "waiting") && !writeMessages.contains(buffer[p]!))
-        let cached = cache[p]![buffer[p]!.firstValue!.firstValue!.adr]!
+        try #when((phase[p] == "busy" || phase[p] == "waiting") && !writeMessages.contains(buffer[p]))
+        let request = #choose(from: reads) { read in buffer[p] == Message.request(read) }
+        let cached = cache[p][Self.requestAddress(request)]
         try #when(cached != noValue)
-        buffer[p] = Message.second(cached)
+        buffer[p] = Message.reply(cached)
         phase[p] = "done"
     }
 
-    static func updatedCache(_ entries: [Atom: Atom], _ address: Atom, _ value: Atom) -> [Atom: Atom] {
-        Dictionary(uniqueKeysWithValues: entries.keys.map { a in (a, a == address ? value : entries[a]!) })
+    static func updatedCache(_ entries: TotalMap<Atom, Atom>, _ address: Atom, _ value: Atom) -> TotalMap<Atom, Atom> {
+        TotalMap(keys: entries.keys) { a in a == address ? value : entries[a] }
     }
 
     @TLAName("DoWr") @Action mutating func write(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p]! == "busy" && writeMessages.contains(buffer[p]!) && queue.count < queueLimit)
-        let request = buffer[p]!.firstValue!
-        let write = request.secondValue!
-        cache = Dictionary(uniqueKeysWithValues: processes.map { q in
-            (q, p == q || cache[q]![write.adr]! != noValue
-                ? Self.updatedCache(cache[q]!, write.adr, write.val) : cache[q]!)
-        })
-        queue.append(Pair(first: p, second: request))
-        buffer[p] = Message.second(noValue)
+        try #when(phase[p] == "busy" && writeMessages.contains(buffer[p]) && queue.count < queueLimit)
+        let request = #choose(from: writes) { write in buffer[p] == Message.request(write) }
+        switch request {
+        case .write(let adr, let val):
+            cache = TotalMap(keys: processes) { q in
+                p == q || cache[q][adr] != noValue ? Self.updatedCache(cache[q], adr, val) : cache[q]
+            }
+        case .read:
+            break
+        }
+        queue.append(QueuedRequest(process: p, request: request))
+        buffer[p] = Message.reply(noValue)
         phase[p] = "done"
     }
 
     @TLAName("MemQWr") @Action mutating func flush() throws {
-        try #when(!queue.isEmpty && writes.contains(queue[0].second))
-        let write = queue[0].second.secondValue!
-        memory[write.adr] = write.val
+        try #when(!queue.isEmpty && writes.contains(queue[0].request))
+        switch queue[0].request {
+        case .write(let adr, let val):
+            memory[adr] = val
+        case .read:
+            break
+        }
         queue.remove(at: 0)
     }
 
     @TLAName("MemQRd") @Action mutating func fill() throws {
-        try #when(!queue.isEmpty && !writes.contains(queue[0].second))
-        let p = queue[0].first
-        let a = queue[0].second.firstValue!.adr
-        cache[p]![a] = omem[a]!
+        try #when(!queue.isEmpty && !writes.contains(queue[0].request))
+        let p = queue[0].process
+        let a = Self.requestAddress(queue[0].request)
+        cache[p][a] = omem[a]
         queue.remove(at: 0)
     }
 
     @TLAName("Evict") @Action mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) throws {
-        try #when(phase[p]! != "waiting" || buffer[p]!.firstValue!.firstValue!.adr != a)
-        cache[p]![a] = noValue
+        // A waiting buffer holds a read, so its address is `a` exactly when it holds the read of `a`.
+        try #when(phase[p] != "waiting" || buffer[p] != Message.request(Request.read(adr: a)))
+        cache[p][a] = noValue
     }
 
     @TLAName("Rsp") @Action mutating func respond(@In(\Self.processes) p: Atom) throws {
-        try #when(phase[p]! == "done")
-        memoryInterface = Pair(first: p, second: buffer[p]!)
+        try #when(phase[p] == "done")
+        memoryInterface = Interface(process: p, message: buffer[p])
         phase[p] = "rdy"
     }
 
     var bufferOK: Bool {
-        Set(buffer.keys) == processes && processes.allSatisfy { p in requestMessages.union(replyValues).contains(buffer[p]!) }
+        Set(buffer.keys) == processes && processes.allSatisfy { p in requestMessages.union(replyValues).contains(buffer[p]) }
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]!) }
+        Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]) }
             && Set(phase.keys) == processes && Set(cache.keys) == processes && bufferOK
             && processes.allSatisfy { p in
-                Set(["rdy", "busy", "waiting", "done"]).contains(phase[p]!)
-                    && Set(cache[p]!.keys) == addresses
-                    && addresses.allSatisfy { a in values.union([noValue]).contains(cache[p]![a]!) }
+                Set(["rdy", "busy", "waiting", "done"]).contains(phase[p])
+                    && Set(cache[p].keys) == addresses
+                    && addresses.allSatisfy { a in values.union([noValue]).contains(cache[p][a]) }
             }
-            && (0..<queue.count).allSatisfy { i in processes.contains(queue[i].first) && reads.union(writes).contains(queue[i].second) }
+            && (0..<queue.count).allSatisfy { i in processes.contains(queue[i].process) && reads.union(writes).contains(queue[i].request) }
     }
 
     @TLAName("Coherence") @Invariant var coherence: Bool {
         processes.allSatisfy { p in processes.allSatisfy { q in addresses.allSatisfy { a in
-            cache[p]![a]! == noValue || cache[q]![a]! == noValue || cache[p]![a]! == cache[q]![a]!
+            cache[p][a] == noValue || cache[q][a] == noValue || cache[p][a] == cache[q][a]
         } } }
     }
 
     @TLAName("LM_Inner_TypeInvariant") @Invariant var innerTypeInvariant: Bool {
-        Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]!) }
+        Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]) }
             && Set(octl.keys) == processes && bufferOK
-            && processes.allSatisfy { p in Set(["rdy", "busy", "done"]).contains(octl[p]!) }
+            && processes.allSatisfy { p in Set(["rdy", "busy", "done"]).contains(octl[p]) }
     }
 
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)

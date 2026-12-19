@@ -12,40 +12,46 @@ package struct TuringPaxosModel {
         @TLAName("None") case none
         package static var defaultValue: Self { .none }
     }
+    /// The four message kinds. Each exports as the upstream record, whose `type` field is the case's name.
+    @TLATag("type")
+    package enum Message: Hashable, Sendable {
+        @TLAName("1a") case prepare(bal: Int)
+        @TLAName("1b") case promise(acc: Atom, bal: Int, mbal: Int, mval: Atom)
+        @TLAName("2a") case propose(bal: Int, val: Atom)
+        @TLAName("2b") case accept(acc: Atom, bal: Int, val: Atom)
+    }
     package struct Prepare: Hashable, Sendable {
-        package let type: String
         package let bal: Int
     }
     package struct Promise: Hashable, Sendable {
-        package let type: String
         package let acc: Atom
         package let bal: Int
         package let mbal: Int
         package let mval: Atom
     }
     package struct Propose: Hashable, Sendable {
-        package let type: String
         package let bal: Int
         package let val: Atom
     }
     package struct Accept: Hashable, Sendable {
-        package let type: String
         package let acc: Atom
         package let bal: Int
         package let val: Atom
     }
-    package typealias PhaseOne = OneOf<Prepare, Promise>
-    package typealias PhaseTwo = OneOf<Propose, Accept>
-    package typealias Message = OneOf<PhaseOne, PhaseTwo>
+    /// Upstream `<<b, v>>`: a vote for `value` in ballot `ballot`.
+    package struct Vote: Hashable, Sendable {
+        package let ballot: Int
+        package let value: Atom
+    }
     @TLAName("MaxBallot") package let maxBallot: Int
     package let values: Set<Atom>
     package let acceptors: Set<Atom>
     package let quorums: Set<Set<Atom>>
     @TLAName("None") package let none: Atom
 
-    private(set) package var maxBal: [Atom: Int]
-    private(set) package var maxVBal: [Atom: Int]
-    private(set) package var maxVal: [Atom: Atom]
+    private(set) package var maxBal: TotalMap<Atom, Int>
+    private(set) package var maxVBal: TotalMap<Atom, Int>
+    private(set) package var maxVal: TotalMap<Atom, Atom>
     private(set) package var msgs: Set<Message> = []
 
     init(maxBallot: Int, values: Set<Atom>, acceptors: Set<Atom>, quorums: Set<Set<Atom>>, none: Atom) {
@@ -54,9 +60,9 @@ package struct TuringPaxosModel {
         self.acceptors = acceptors
         self.quorums = quorums
         self.none = none
-        maxBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
-        maxVBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
-        maxVal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, none) })
+        maxBal = TotalMap(keys: acceptors, repeating: -1)
+        maxVBal = TotalMap(keys: acceptors, repeating: -1)
+        maxVal = TotalMap(keys: acceptors, repeating: none)
     }
 
     var ballots: ClosedRange<Int> { 0...maxBallot }
@@ -64,34 +70,42 @@ package struct TuringPaxosModel {
     var previousValues: Set<Atom> { values.union([none]) }
 
     var prepares: Set<Prepare> {
-        Set(msgs.filter { m in (m.firstValue != nil) && (m.firstValue!.firstValue != nil) }
-            .map { m in m.firstValue!.firstValue! })
+        Set(msgs.compactMap { m -> Prepare? in
+            if case let .prepare(bal) = m { return Prepare(bal: bal) }
+            return nil
+        })
     }
 
     var promises: Set<Promise> {
-        Set(msgs.filter { m in (m.firstValue != nil) && (m.firstValue!.secondValue != nil) }
-            .map { m in m.firstValue!.secondValue! })
+        Set(msgs.compactMap { m -> Promise? in
+            if case let .promise(acc, bal, mbal, mval) = m { return Promise(acc: acc, bal: bal, mbal: mbal, mval: mval) }
+            return nil
+        })
     }
 
     var proposals: Set<Propose> {
-        Set(msgs.filter { m in (m.secondValue != nil) && (m.secondValue!.firstValue != nil) }
-            .map { m in m.secondValue!.firstValue! })
+        Set(msgs.compactMap { m -> Propose? in
+            if case let .propose(bal, val) = m { return Propose(bal: bal, val: val) }
+            return nil
+        })
     }
 
     var accepts: Set<Accept> {
-        Set(msgs.filter { m in (m.secondValue != nil) && (m.secondValue!.secondValue != nil) }
-            .map { m in m.secondValue!.secondValue! })
+        Set(msgs.compactMap { m -> Accept? in
+            if case let .accept(acc, bal, val) = m { return Accept(acc: acc, bal: bal, val: val) }
+            return nil
+        })
     }
 
     @TLAName("Phase1a") @Action mutating func prepare(@In(\Self.ballots) b: Int) {
-        msgs.insert(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b))))
+        msgs.insert(.prepare(bal: b))
     }
 
     @TLAName("Phase1b") @Action mutating func promise(@In(\Self.acceptors) a: Atom) throws {
         let b = try #oneOf(ballots)
-        try #when(msgs.contains(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b)))))
-        try #when(b > maxBal[a]!)
-        msgs.insert(Message.first(PhaseOne.second(Promise(type: "1b", acc: a, bal: b, mbal: maxVBal[a]!, mval: maxVal[a]!))))
+        try #when(msgs.contains(.prepare(bal: b)))
+        try #when(b > maxBal[a])
+        msgs.insert(.promise(acc: a, bal: b, mbal: maxVBal[a], mval: maxVal[a]))
         maxBal[a] = b
     }
 
@@ -102,49 +116,49 @@ package struct TuringPaxosModel {
         let voted = replies.filter { m in m.mbal >= 0 }
         try #when(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
         try #when(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
-        msgs.insert(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v))))
+        msgs.insert(.propose(bal: b, val: v))
     }
 
     @TLAName("Phase2b") @Action mutating func accept(@In(\Self.acceptors) a: Atom) throws {
         let b = try #oneOf(ballots)
         let v = try #oneOf(values)
-        try #when(msgs.contains(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v)))))
-        try #when(b >= maxBal[a]!)
+        try #when(msgs.contains(.propose(bal: b, val: v)))
+        try #when(b >= maxBal[a])
         maxBal[a] = b
         maxVBal[a] = b
         maxVal[a] = v
-        msgs.insert(Message.second(PhaseTwo.second(Accept(type: "2b", acc: a, bal: b, val: v))))
+        msgs.insert(.accept(acc: a, bal: b, val: v))
     }
 
-    static func votingRecords(_ acceptors: Set<Atom>, _ accepts: Set<Accept>) -> [Atom: Set<Pair<Int, Atom>>] {
-        Dictionary(uniqueKeysWithValues: acceptors.map { a in
-            (a, Set(accepts.filter { m in m.acc == a }.map { m in Pair(first: m.bal, second: m.val) }))
-        })
+    static func votingRecords(_ acceptors: Set<Atom>, _ accepts: Set<Accept>) -> TotalMap<Atom, Set<Vote>> {
+        TotalMap(keys: acceptors) { a in
+            Set(accepts.filter { m in m.acc == a }.map { m in Vote(ballot: m.bal, value: m.val) })
+        }
     }
 
-    var votes: [Atom: Set<Pair<Int, Atom>>] { Self.votingRecords(acceptors, accepts) }
+    var votes: TotalMap<Atom, Set<Vote>> { Self.votingRecords(acceptors, accepts) }
 
     var consistentMax: Bool {
         acceptors.allSatisfy { a in
-            maxBal[a]! >= maxVBal[a]! && (maxVBal[a]! == -1 ? maxVal[a]! == none
-                : votes[a]!.contains(Pair(first: maxVBal[a]!, second: maxVal[a]!)))
+            maxBal[a] >= maxVBal[a] && (maxVBal[a] == -1 ? maxVal[a] == none
+                : votes[a].contains(Vote(ballot: maxVBal[a], value: maxVal[a])))
         }
     }
 
     var validPromises: Bool {
         promises.allSatisfy { m in
-            maxBal[m.acc]! >= m.bal && (m.mbal < 0 || votes[m.acc]!.contains(Pair(first: m.mbal, second: m.mval)))
+            maxBal[m.acc] >= m.bal && (m.mbal < 0 || votes[m.acc].contains(Vote(ballot: m.mbal, value: m.mval)))
         }
     }
 
     var safeProposals: Bool {
         proposals.allSatisfy { m in
             quorums.contains { quorum in
-                quorum.allSatisfy { a in maxBal[a]! >= m.bal }
+                quorum.allSatisfy { a in maxBal[a] >= m.bal }
                     && (-1..<m.bal).contains { c in
-                        (c == -1 || quorum.contains { a in votes[a]!.contains(Pair(first: c, second: m.val)) })
+                        (c == -1 || quorum.contains { a in votes[a].contains(Vote(ballot: c, value: m.val)) })
                             && quorum.allSatisfy { a in
-                                !votes[a]!.contains { vote in c < vote.first && vote.first < m.bal }
+                                !votes[a].contains { vote in c < vote.ballot && vote.ballot < m.bal }
                             }
                     }
             }
@@ -157,25 +171,25 @@ package struct TuringPaxosModel {
 
     var acceptedProposals: Bool {
         accepts.allSatisfy { m in
-            maxVBal[m.acc]! >= m.bal && proposals.contains { proposal in proposal.bal == m.bal && proposal.val == m.val }
+            maxVBal[m.acc] >= m.bal && proposals.contains { proposal in proposal.bal == m.bal && proposal.val == m.val }
         }
     }
 
     var votingTypes: Bool {
         Set(votes.keys) == acceptors && Set(maxBal.keys) == acceptors && acceptors.allSatisfy { a in
-            previousBallots.contains(maxBal[a]!)
-                && votes[a]!.allSatisfy { vote in ballots.contains(vote.first) && values.contains(vote.second) }
+            previousBallots.contains(maxBal[a])
+                && votes[a].allSatisfy { vote in ballots.contains(vote.ballot) && values.contains(vote.value) }
         }
     }
 
     var votesSafe: Bool {
         acceptors.allSatisfy { a in
-            votes[a]!.allSatisfy { vote in
-                (0..<vote.first).allSatisfy { c in
+            votes[a].allSatisfy { vote in
+                (0..<vote.ballot).allSatisfy { c in
                     quorums.contains { quorum in
                         quorum.allSatisfy { member in
-                            votes[member]!.contains(Pair(first: c, second: vote.second))
-                                || (maxBal[member]! > c && !votes[member]!.contains { prior in prior.first == c })
+                            votes[member].contains(Vote(ballot: c, value: vote.value))
+                                || (maxBal[member] > c && !votes[member].contains { prior in prior.ballot == c })
                         }
                     }
                 }
@@ -185,30 +199,30 @@ package struct TuringPaxosModel {
 
     var oneValuePerBallot: Bool {
         ballots.allSatisfy { b in
-            values.filter { v in acceptors.contains { a in votes[a]!.contains(Pair(first: b, second: v)) } }.count <= 1
+            values.filter { v in acceptors.contains { a in votes[a].contains(Vote(ballot: b, value: v)) } }.count <= 1
         }
     }
 
     var wellTyped: Bool {
         Set(maxBal.keys) == acceptors && Set(maxVBal.keys) == acceptors && Set(maxVal.keys) == acceptors
             && acceptors.allSatisfy { a in
-                previousBallots.contains(maxBal[a]!) && previousBallots.contains(maxVBal[a]!) && previousValues.contains(maxVal[a]!)
+                previousBallots.contains(maxBal[a]) && previousBallots.contains(maxVBal[a]) && previousValues.contains(maxVal[a])
             }
             && prepares.count + promises.count + proposals.count + accepts.count == msgs.count
-            && prepares.allSatisfy { m in m.type == "1a" && ballots.contains(m.bal) }
+            && prepares.allSatisfy { m in ballots.contains(m.bal) }
             && promises.allSatisfy { m in
-                m.type == "1b" && ballots.contains(m.bal) && acceptors.contains(m.acc)
+                ballots.contains(m.bal) && acceptors.contains(m.acc)
                     && previousBallots.contains(m.mbal) && previousValues.contains(m.mval)
             }
-            && proposals.allSatisfy { m in m.type == "2a" && ballots.contains(m.bal) && values.contains(m.val) }
-            && accepts.allSatisfy { m in m.type == "2b" && ballots.contains(m.bal) && acceptors.contains(m.acc) && values.contains(m.val) }
+            && proposals.allSatisfy { m in ballots.contains(m.bal) && values.contains(m.val) }
+            && accepts.allSatisfy { m in ballots.contains(m.bal) && acceptors.contains(m.acc) && values.contains(m.val) }
     }
 
     @TLAName("Inv1") @Invariant var typeOK: Bool { wellTyped }
 
     @TLAName("Inv2") @Invariant var publishedMax: Bool {
         acceptors.allSatisfy { a in
-            maxVBal[a]! == -1 ? maxVal[a]! == none : votes[a]!.contains(Pair(first: maxVBal[a]!, second: maxVal[a]!))
+            maxVBal[a] == -1 ? maxVal[a] == none : votes[a].contains(Vote(ballot: maxVBal[a], value: maxVal[a]))
         }
     }
 

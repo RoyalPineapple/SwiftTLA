@@ -13,8 +13,8 @@ struct BoulangerCorpusExecutionTests {
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)
-        #expect(machine.state.numbers == [1: 0, 2: 0, 3: 0])
-        #expect(machine.state.choosing == [1: false, 2: false, 3: false])
+        #expect(machine.state.numbers == TotalMap([1: 0, 2: 0, 3: 0]))
+        #expect(machine.state.choosing == TotalMap([1: false, 2: false, 3: false]))
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(Set(BoulangerModel.Machine.Property.allCases) == [.TypeOK, .Inv, .MutualExclusion])
         #expect(try Set(machine.enabledActions()) == [

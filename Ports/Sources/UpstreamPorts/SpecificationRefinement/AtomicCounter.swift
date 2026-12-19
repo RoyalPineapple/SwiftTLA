@@ -6,11 +6,11 @@ import SwiftTLAMacros
 
 @TLAName("abstract") @TLAModel
 package struct AtomicCounter {
-    @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
+    @TLAName("pc") private(set) package var phase: TotalMap<Int, String> = TotalMap(keys: 1...2, repeating: "start")
     private(set) package var counter = 0
 
     @TLAName("Next") @Action mutating func increment(@In(1...2) thread: Int) throws {
-        try #when(phase[thread]! == "start")
+        try #when(phase[thread] == "start")
         phase[thread] = "done"
         counter += 1
     }

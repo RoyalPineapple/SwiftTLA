@@ -16,19 +16,15 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("NP") package let tableSize: Int
-    private(set) package var forks: [Int: Fork]
-    private(set) package var philosopher: [Int: PhilosopherState]
+    private(set) package var forks: TotalMap<Int, Fork>
+    private(set) package var philosopher: TotalMap<Int, PhilosopherState>
 
     var seats: ClosedRange<Int> { 1...tableSize }
 
     init(tableSize: Int) {
         self.tableSize = tableSize
-        forks = Dictionary(uniqueKeysWithValues: (1...tableSize).map { seat in
-            (seat, Fork(holder: seat == 2 ? 1 : seat, clean: false))
-        })
-        philosopher = Dictionary(uniqueKeysWithValues: (1...tableSize).map { seat in
-            (seat, PhilosopherState(hungry: true))
-        })
+        forks = TotalMap(keys: 1...tableSize) { seat in Fork(holder: seat == 2 ? 1 : seat, clean: false) }
+        philosopher = TotalMap(keys: 1...tableSize, repeating: PhilosopherState(hungry: true))
     }
 
     @Assumption var validTableSize: Bool { tableSize > 0 }
@@ -48,8 +44,8 @@ package struct DiningPhilosophersModel {
     @Step private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
         let left = process == 1 ? tableSize : process - 1
         let right = process == tableSize ? 1 : process + 1
-        let leftFork = forks[process]!
-        let rightFork = forks[right]!
+        let leftFork = forks[process]
+        let rightFork = forks[right]
         let canEatAtStart = leftFork.holder == process && rightFork.holder == process && leftFork.clean && rightFork.clean
 
         // The left dirty fork takes priority when both could be offered.
@@ -59,7 +55,7 @@ package struct DiningPhilosophersModel {
             forks[right] = Fork(holder: right, clean: true)
         }
 
-        if !philosopher[process]!.hungry {
+        if !philosopher[process].hungry {
             return .completed(true)
         } else if canEatAtStart {
             return .completed(false)
@@ -77,13 +73,13 @@ package struct DiningPhilosophersModel {
     @Step private mutating func eat(_ process: Int) {
         let right = process == tableSize ? 1 : process + 1
         philosopher[process] = PhilosopherState(hungry: false)
-        forks = Dictionary(uniqueKeysWithValues: seats.map { seat in
-            (seat, seat == process || seat == right ? Fork(holder: forks[seat]!.holder, clean: false) : forks[seat]!)
-        })
+        forks = TotalMap(keys: seats) { seat in
+            seat == process || seat == right ? Fork(holder: forks[seat].holder, clean: false) : forks[seat]
+        }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat]!.holder) }
+        Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat].holder) }
             && Set(philosopher.keys) == Set(seats)
             && seats.allSatisfy { seat in
                 position[seat] == .takeTurn || position[seat] == .think || position[seat] == .eat
@@ -98,7 +94,7 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("NobodyStarves") @Temporal func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
-        .alwaysEventually(!philosopher[seat]!.hungry)
+        .alwaysEventually(!philosopher[seat].hungry)
     }
 }
 

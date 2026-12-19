@@ -37,32 +37,52 @@ package struct SimplifiedPaxosModel {
         package let acceptor: Replica
         package let value: Value
     }
-    package typealias PhaseOne = OneOf<Prepare, Promise>
-    package typealias PhaseTwo = OneOf<Proposal, Vote>
-    package typealias Message = OneOf<PhaseOne, PhaseTwo>
+    @TLATag("type")
+    package enum Message: Hashable, Sendable {
+        @TLAName("P1a") case prepare(ballot: Int)
+        @TLAName("P1b") case promise(ballot: Int, acceptor: Replica, maxVBallot: Int, maxValue: Value)
+        @TLAName("P2a") case proposal(ballot: Int, value: Value)
+        @TLAName("P2b") case vote(ballot: Int, acceptor: Replica, value: Value)
+    }
     package let replicas: Set<Replica>
     package let values: Set<Value>
     package let quorums: Set<Set<Replica>>
 
     private(set) package var messages: Set<Message> = []
     private(set) package var decision: Value = .none
-    private(set) package var maxBallot: [Replica: Int]
-    @TLAName("maxVBallot") private(set) package var lastVoteBallot: [Replica: Int]
-    @TLAName("maxValue") private(set) package var lastVoteValue: [Replica: Value]
+    private(set) package var maxBallot: TotalMap<Replica, Int>
+    @TLAName("maxVBallot") private(set) package var lastVoteBallot: TotalMap<Replica, Int>
+    @TLAName("maxValue") private(set) package var lastVoteValue: TotalMap<Replica, Value>
 
     static let ballots = 0...2
-    var prepares: Set<Prepare> { Set(messages.filter { message in
-        (message.firstValue != nil) && (message.firstValue!.firstValue != nil)
-    }.map { message in message.firstValue!.firstValue! }) }
-    var promises: Set<Promise> { Set(messages.filter { message in
-        (message.firstValue != nil) && (message.firstValue!.secondValue != nil)
-    }.map { message in message.firstValue!.secondValue! }) }
-    var proposals: Set<Proposal> { Set(messages.filter { message in
-        (message.secondValue != nil) && (message.secondValue!.firstValue != nil)
-    }.map { message in message.secondValue!.firstValue! }) }
-    var votes: Set<Vote> { Set(messages.filter { message in
-        (message.secondValue != nil) && (message.secondValue!.secondValue != nil)
-    }.map { message in message.secondValue!.secondValue! }) }
+    var prepares: Set<Prepare> {
+        Set(messages.compactMap { message -> Prepare? in
+            if case let .prepare(ballot) = message { return Prepare(type: .prepare, ballot: ballot) }
+            return nil
+        })
+    }
+    var promises: Set<Promise> {
+        Set(messages.compactMap { message -> Promise? in
+            if case let .promise(ballot, acceptor, maxVBallot, maxValue) = message {
+                return Promise(type: .promise, ballot: ballot, acceptor: acceptor, maxVBallot: maxVBallot, maxValue: maxValue)
+            }
+            return nil
+        })
+    }
+    var proposals: Set<Proposal> {
+        Set(messages.compactMap { message -> Proposal? in
+            if case let .proposal(ballot, value) = message { return Proposal(type: .proposal, ballot: ballot, value: value) }
+            return nil
+        })
+    }
+    var votes: Set<Vote> {
+        Set(messages.compactMap { message -> Vote? in
+            if case let .vote(ballot, acceptor, value) = message {
+                return Vote(type: .vote, ballot: ballot, acceptor: acceptor, value: value)
+            }
+            return nil
+        })
+    }
     var undecidedOrValue: Set<Value> { values.union([Value.none]) }
     var anyOrValue: Set<Value> { values.union([Value.any]) }
 
@@ -70,9 +90,9 @@ package struct SimplifiedPaxosModel {
         self.replicas = replicas
         self.values = values
         self.quorums = quorums
-        maxBallot = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, 0) })
-        lastVoteBallot = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, 0) })
-        lastVoteValue = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, Value.none) })
+        maxBallot = TotalMap(keys: replicas, repeating: 0)
+        lastVoteBallot = TotalMap(keys: replicas, repeating: 0)
+        lastVoteValue = TotalMap(keys: replicas, repeating: Value.none)
     }
 
     @Assumption var validValues: Bool { !values.contains(.any) && !values.contains(.none) }
@@ -85,17 +105,17 @@ package struct SimplifiedPaxosModel {
 
     @TLAName("PaxosPrepare") @Action mutating func prepare() throws {
         let ballot = try #oneOf(1...2)
-        messages.insert(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot))))
+        messages.insert(Message.prepare(ballot: ballot))
     }
 
     @TLAName("PaxosPromise") @Action mutating func promise() throws {
         let acceptor = try #oneOf(replicas)
         let ballot = try #oneOf(Self.ballots)
-        try #when(messages.contains(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot)))))
-        try #when(maxBallot[acceptor]! < ballot)
+        try #when(messages.contains(Message.prepare(ballot: ballot)))
+        try #when(maxBallot[acceptor] < ballot)
         maxBallot[acceptor] = ballot
-        messages.insert(Message.first(PhaseOne.second(Promise(type: .promise, ballot: ballot,
-            acceptor: acceptor, maxVBallot: lastVoteBallot[acceptor]!, maxValue: lastVoteValue[acceptor]!))))
+        messages.insert(Message.promise(ballot: ballot, acceptor: acceptor,
+            maxVBallot: lastVoteBallot[acceptor], maxValue: lastVoteValue[acceptor]))
     }
 
     @TLAName("PaxosAccept") @Action mutating func accept() throws {
@@ -107,19 +127,19 @@ package struct SimplifiedPaxosModel {
         let value = try #oneOf(values)
         try #when(replies.allSatisfy { reply in reply.maxValue == .none }
             || #choose(from: replies) { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } }.maxValue == value)
-        messages.insert(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value))))
+        messages.insert(Message.proposal(ballot: ballot, value: value))
     }
 
     @TLAName("PaxosAccepted") @Action mutating func accepted() throws {
         let acceptor = try #oneOf(replicas)
         let ballot = try #oneOf(Self.ballots)
         let value = try #oneOf(values)
-        try #when(messages.contains(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value)))))
-        try #when(maxBallot[acceptor]! <= ballot)
+        try #when(messages.contains(Message.proposal(ballot: ballot, value: value)))
+        try #when(maxBallot[acceptor] <= ballot)
         maxBallot[acceptor] = ballot
         lastVoteBallot[acceptor] = ballot
         lastVoteValue[acceptor] = value
-        messages.insert(Message.second(PhaseTwo.second(Vote(type: .vote, ballot: ballot, acceptor: acceptor, value: value))))
+        messages.insert(Message.vote(ballot: ballot, acceptor: acceptor, value: value))
     }
 
     @Fair(.strong) @TLAName("PaxosDecide") @Action mutating func decide() throws {
@@ -151,8 +171,8 @@ package struct SimplifiedPaxosModel {
         messages.count == prepares.count + promises.count + proposals.count + votes.count
             && typedPrepares && typedPromises && typedProposals && typedVotes && undecidedOrValue.contains(decision)
             && Set(maxBallot.keys) == replicas && Set(lastVoteBallot.keys) == replicas && Set(lastVoteValue.keys) == replicas
-            && replicas.allSatisfy { replica in Self.ballots.contains(maxBallot[replica]!)
-                && Self.ballots.contains(lastVoteBallot[replica]!) && undecidedOrValue.contains(lastVoteValue[replica]!) }
+            && replicas.allSatisfy { replica in Self.ballots.contains(maxBallot[replica])
+                && Self.ballots.contains(lastVoteBallot[replica]) && undecidedOrValue.contains(lastVoteValue[replica]) }
     }
 
     @TLAName("PaxosNontriviality") @Invariant var nontriviality: Bool {

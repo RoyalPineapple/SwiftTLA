@@ -46,13 +46,9 @@ package struct PaxosCommitModel {
     static let ballots = 0...1
     static let laterBallots = 1...1
 
-    private(set) package var rmState: [Manager: RMState] = [.r1: .working, .r2: .working]
-    private(set) package var aState: [Manager: [Acceptor: AcceptedState]] = [
-        .r1: [.a1: AcceptedState(mbal: 0, bal: -1, val: .noValue), .a2: AcceptedState(mbal: 0, bal: -1, val: .noValue),
-              .a3: AcceptedState(mbal: 0, bal: -1, val: .noValue)],
-        .r2: [.a1: AcceptedState(mbal: 0, bal: -1, val: .noValue), .a2: AcceptedState(mbal: 0, bal: -1, val: .noValue),
-              .a3: AcceptedState(mbal: 0, bal: -1, val: .noValue)]
-    ]
+    private(set) package var rmState: TotalMap<Manager, RMState> = TotalMap(repeating: .working)
+    private(set) package var aState: TotalMap<Manager, TotalMap<Acceptor, AcceptedState>> =
+        TotalMap(repeating: TotalMap<Acceptor, AcceptedState>(repeating: AcceptedState(mbal: 0, bal: -1, val: .noValue)))
     private(set) package var msgs: Set<Message> = []
 
     @TLAName("RMPrepare") @Action mutating func prepare(manager: Manager) throws {
@@ -85,10 +81,10 @@ package struct PaxosCommitModel {
         let manager = try #oneOf(Manager.allCases)
         let ballot = try #oneOf(Self.laterBallots)
         try #when(msgs.contains(.prepare(ins: manager, bal: ballot)))
-        try #when(aState[manager]![acceptor]!.mbal < ballot)
-        let last = aState[manager]![acceptor]!
+        try #when(aState[manager][acceptor].mbal < ballot)
+        let last = aState[manager][acceptor]
         msgs.insert(.promise(ins: manager, mbal: ballot, bal: last.bal, val: last.val, acc: acceptor))
-        aState[manager]![acceptor]!.mbal = ballot
+        aState[manager][acceptor].mbal = ballot
     }
 
     @TLAName("Phase2a") @Action mutating func propose(@In(Self.laterBallots) ballot: Int, manager: Manager) throws {
@@ -114,8 +110,8 @@ package struct PaxosCommitModel {
         let ballot = try #oneOf(Self.ballots)
         let value = try #oneOf([Outcome.prepared, .aborted])
         try #when(msgs.contains(.proposal(ins: manager, bal: ballot, val: value)))
-        try #when(aState[manager]![acceptor]!.mbal <= ballot)
-        aState[manager]![acceptor] = AcceptedState(mbal: ballot, bal: ballot, val: value)
+        try #when(aState[manager][acceptor].mbal <= ballot)
+        aState[manager][acceptor] = AcceptedState(mbal: ballot, bal: ballot, val: value)
         msgs.insert(.vote(acc: acceptor, ins: manager, bal: ballot, val: value))
     }
 

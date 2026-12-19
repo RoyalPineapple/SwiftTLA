@@ -14,21 +14,21 @@ package struct BarrierModel {
     @TLAName("N") package let processCount: Int
     var processes: ClosedRange<Int> { 1...processCount }
 
-    @TLAName("pc") private(set) package var locations: [Int: Location]
+    @TLAName("pc") private(set) package var locations: TotalMap<Int, Location>
 
     init(processCount: Int) {
         self.processCount = processCount
-        locations = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Location.arriving) })
+        locations = TotalMap(keys: 1...processCount, repeating: Location.arriving)
     }
 
     @TLAName("b0") @Action mutating func arrive(@In(\Self.processes) process: Int) throws {
-        try #when(locations[process]! == .arriving)
+        try #when(locations[process] == .arriving)
         locations[process] = .waiting
     }
 
     @TLAName("b1") @Action mutating func release() throws {
-        try #when(processes.allSatisfy { process in locations[process]! == .waiting })
-        locations = Dictionary(uniqueKeysWithValues: processes.map { process in (process, Location.arriving) })
+        try #when(processes.allSatisfy { process in locations[process] == .waiting })
+        locations = TotalMap(keys: processes, repeating: Location.arriving)
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
@@ -39,7 +39,7 @@ package struct BarrierModel {
         .alwaysStep(on: locations) { before, after in
             processes.allSatisfy { p in
                 processes.allSatisfy { q in
-                    before[p]! != .arriving || before[q]! != .waiting || after[q]! == .waiting
+                    before[p] != .arriving || before[q] != .waiting || after[q] == .waiting
                 }
             }
         }

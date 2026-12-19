@@ -17,15 +17,15 @@ package struct ChangRobertsModel {
     @TLAName("N") package let nodeCount: Int
     @TLAName("Id") package let nodeIDs: [Int]
 
-    @TLAName("msgs") private(set) package var messages: [Int: Set<Int>]
-    @TLAName("initiator") private(set) package var initiators: [Int: Bool]
-    @TLAName("state") private(set) package var status: [Int: ProcessState]
+    @TLAName("msgs") private(set) package var messages: TotalMap<Int, Set<Int>>
+    @TLAName("initiator") private(set) package var initiators: TotalMap<Int, Bool>
+    @TLAName("state") private(set) package var status: TotalMap<Int, ProcessState>
 
     init(nodeCount: Int, nodeIDs: [Int]) {
         self.nodeCount = nodeCount
         self.nodeIDs = nodeIDs
-        messages = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Int>()) })
-        initiators = #anyOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
+        messages = TotalMap(keys: 1...nodeCount, repeating: Set<Int>())
+        initiators = #anyOf(TotalMap.all(from: 1...nodeCount, to: [true, false]))
         status = initiators.mapValues { $0 ? ProcessState.candidate : ProcessState.lost }
     }
 
@@ -45,24 +45,24 @@ package struct ChangRobertsModel {
     }
 
     @TLAName("n0") @Step private mutating func sendIDIfInitiator(_ process: Int) {
-        if initiators[process]! {
+        if initiators[process] {
             let successor = process == nodeCount ? 1 : process + 1
-            messages[successor]!.insert(nodeIDs[process - 1])
+            messages[successor].insert(nodeIDs[process - 1])
         }
     }
 
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
-        let candidate = try #oneOf(messages[process]!)
+        let candidate = try #oneOf(messages[process])
         let ownID = nodeIDs[process - 1]
-        let remaining = messages[process]!.subtracting([candidate])
-        if status[process]! == .lost || candidate < ownID {
+        let remaining = messages[process].subtracting([candidate])
+        if status[process] == .lost || candidate < ownID {
             let successor = process == nodeCount ? 1 : process + 1
             // Self-relay removes and reinserts the same member in this turn.
             if successor != process {
-                messages = Dictionary(uniqueKeysWithValues: nodes.map { node in
-                    (node, node == process ? remaining
-                        : (node == successor ? messages[node]!.union([candidate]) : messages[node]!))
-                })
+                messages = TotalMap(keys: nodes) { node in
+                    node == process ? remaining
+                        : (node == successor ? messages[node].union([candidate]) : messages[node])
+                }
             }
             status[process] = .lost
         } else {
@@ -78,20 +78,20 @@ package struct ChangRobertsModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(messages.keys) == Set(nodes) && Set(initiators.keys) == Set(nodes) && Set(status.keys) == Set(nodes)
             && nodes.allSatisfy { node in
-                messages[node]!.allSatisfy { message in nodes.contains { owner in message == nodeIDs[owner - 1] } }
+                messages[node].allSatisfy { message in nodes.contains { owner in message == nodeIDs[owner - 1] } }
             }
     }
 
     @TLAName("Correctness") @Invariant var correctness: Bool {
         nodes.allSatisfy { node in
-            status[node]! != .won || (initiators[node]! && nodes.allSatisfy { other in
-                other == node || (status[other]! == .lost && (!initiators[other]! || nodeIDs[other - 1] > nodeIDs[node - 1]))
+            status[node] != .won || (initiators[node] && nodes.allSatisfy { other in
+                other == node || (status[other] == .lost && (!initiators[other] || nodeIDs[other - 1] > nodeIDs[node - 1]))
             })
         }
     }
 
-    var hasCandidate: Bool { nodes.contains { node in status[node]! == .candidate } }
-    var hasWinner: Bool { nodes.contains { node in status[node]! == .won } }
+    var hasCandidate: Bool { nodes.contains { node in status[node] == .candidate } }
+    var hasWinner: Bool { nodes.contains { node in status[node] == .won } }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty {
         .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true))
     }

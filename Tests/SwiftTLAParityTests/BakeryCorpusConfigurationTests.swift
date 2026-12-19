@@ -1,4 +1,5 @@
 import PortTestScope
+import SwiftTLA
 import UpstreamPorts
 import Testing
 @testable import UpstreamParity
@@ -19,8 +20,8 @@ struct BakeryCorpusConfigurationTests {
         #expect(starts.count == 1)
 
         let start = try #require(starts.first)
-        #expect(start.state.numbers == [1: 0, 2: 0])
-        #expect(start.state.choosing == [1: false, 2: false])
+        #expect(start.state.numbers == TotalMap([1: 0, 2: 0]))
+        #expect(start.state.choosing == TotalMap([1: false, 2: false]))
         let conditions = try start.fairnessConditions()
         #expect(conditions.count == 2)
         for id in 1...2 {

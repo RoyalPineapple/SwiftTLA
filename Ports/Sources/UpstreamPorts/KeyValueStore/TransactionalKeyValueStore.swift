@@ -20,26 +20,26 @@ package struct TransactionalKeyValueStoreModel {
     @TLAName("TxId")
     package let transactions: Set<Transaction>
 
-    private(set) package var store: [Key: Value]
+    private(set) package var store: TotalMap<Key, Value>
     @TLAName("tx") private(set) package var openTransactions: Set<Transaction> = Set<Transaction>()
-    @TLAName("snapshotStore") private(set) package var snapshots: [Transaction: [Key: Value]]
-    private(set) package var written: [Transaction: Set<Key>]
-    private(set) package var missed: [Transaction: Set<Key>]
+    @TLAName("snapshotStore") private(set) package var snapshots: TotalMap<Transaction, TotalMap<Key, Value>>
+    private(set) package var written: TotalMap<Transaction, Set<Key>>
+    private(set) package var missed: TotalMap<Transaction, Set<Key>>
 
-    var emptyStore: [Key: Value] { Self.initialStore(keys) }
+    var emptyStore: TotalMap<Key, Value> { Self.initialStore(keys) }
 
     init(keys: Set<Key>, values: Set<Value>, transactions: Set<Transaction>) {
         self.keys = keys
         self.values = values
         self.transactions = transactions
         store = Self.initialStore(keys)
-        snapshots = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Self.initialStore(keys)) })
-        written = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Set<Key>()) })
-        missed = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Set<Key>()) })
+        snapshots = TotalMap(keys: transactions, repeating: Self.initialStore(keys))
+        written = TotalMap(keys: transactions, repeating: Set<Key>())
+        missed = TotalMap(keys: transactions, repeating: Set<Key>())
     }
 
-    static func initialStore(_ keys: Set<Key>) -> [Key: Value] {
-        Dictionary(uniqueKeysWithValues: keys.map { key in (key, Value.absent) })
+    static func initialStore(_ keys: Set<Key>) -> TotalMap<Key, Value> {
+        TotalMap(keys: keys, repeating: Value.absent)
     }
 
     @Assumption var valuesExcludeSentinel: Bool { !values.contains(.absent) }
@@ -59,28 +59,28 @@ package struct TransactionalKeyValueStoreModel {
         case .write:
             let key = try #oneOf(keys)
             let value = try #oneOf(values)
-            try #when(snapshots[transaction]![key]! != value)
-            snapshots[transaction]![key] = value
-            written[transaction]!.insert(key)
+            try #when(snapshots[transaction][key] != value)
+            snapshots[transaction][key] = value
+            written[transaction].insert(key)
         case .delete:
             let key = try #oneOf(keys)
-            try #when(snapshots[transaction]![key]! != .absent)
-            snapshots[transaction]![key] = .absent
-            written[transaction]!.insert(key)
+            try #when(snapshots[transaction][key] != .absent)
+            snapshots[transaction][key] = .absent
+            written[transaction].insert(key)
         case .abort:
             openTransactions.remove(transaction)
             snapshots[transaction] = emptyStore
             written[transaction] = Set<Key>()
             missed[transaction] = Set<Key>()
         case .commit:
-            try #when(missed[transaction]!.intersection(written[transaction]!).isEmpty)
-            store = Dictionary(uniqueKeysWithValues: keys.map { key in
-                (key, written[transaction]!.contains(key) ? snapshots[transaction]![key]! : store[key]!)
-            })
-            missed = Dictionary(uniqueKeysWithValues: transactions.map { other in
-                (other, other != transaction && openTransactions.contains(other)
-                    ? missed[other]!.union(written[transaction]!) : Set<Key>())
-            })
+            try #when(missed[transaction].intersection(written[transaction]).isEmpty)
+            store = TotalMap(keys: keys) { key in
+                written[transaction].contains(key) ? snapshots[transaction][key] : store[key]
+            }
+            missed = TotalMap(keys: transactions) { other in
+                other != transaction && openTransactions.contains(other)
+                    ? missed[other].union(written[transaction]) : Set<Key>()
+            }
             openTransactions.remove(transaction)
             snapshots[transaction] = emptyStore
             written[transaction] = Set<Key>()
@@ -89,25 +89,25 @@ package struct TransactionalKeyValueStoreModel {
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         let storable = values.union([Value.absent])
-        return Set(store.keys) == keys && keys.allSatisfy { key in storable.contains(store[key]!) }
+        return Set(store.keys) == keys && keys.allSatisfy { key in storable.contains(store[key]) }
             && openTransactions.isSubset(of: transactions)
             && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in
-                Set(snapshots[transaction]!.keys) == keys
-                    && keys.allSatisfy { key in storable.contains(snapshots[transaction]![key]!) }
+                Set(snapshots[transaction].keys) == keys
+                    && keys.allSatisfy { key in storable.contains(snapshots[transaction][key]) }
             }
             && Set(written.keys) == transactions && Set(missed.keys) == transactions
-            && transactions.allSatisfy { transaction in written[transaction]!.isSubset(of: keys) && missed[transaction]!.isSubset(of: keys) }
+            && transactions.allSatisfy { transaction in written[transaction].isSubset(of: keys) && missed[transaction].isSubset(of: keys) }
     }
 
     @TLAName("TxLifecycle") @Invariant var lifecycle: Bool {
         openTransactions.allSatisfy { transaction in
             keys.allSatisfy { key in
-                store[key]! == snapshots[transaction]![key]!
-                    || written[transaction]!.contains(key) || missed[transaction]!.contains(key)
+                store[key] == snapshots[transaction][key]
+                    || written[transaction].contains(key) || missed[transaction].contains(key)
             }
         } && transactions.subtracting(openTransactions).allSatisfy { transaction in
-            keys.allSatisfy { key in snapshots[transaction]![key]! == .absent }
-                && written[transaction]!.isEmpty && missed[transaction]!.isEmpty
+            keys.allSatisfy { key in snapshots[transaction][key] == .absent }
+                && written[transaction].isEmpty && missed[transaction].isEmpty
         }
     }
 }
