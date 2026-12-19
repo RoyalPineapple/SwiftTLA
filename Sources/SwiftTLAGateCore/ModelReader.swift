@@ -42,6 +42,14 @@ struct ModelReader {
                 refusals.append(error)
             } catch {}
         }
+        // Other names for those types, in the order written: one may use another above it.
+        for member in declaration.memberBlock.members {
+            guard let alias = member.decl.as(TypeAliasDeclSyntax.self) else { continue }
+            do throws(Refusal) {
+                guard alias.genericParameterClause == nil else { throw expressions.refuse(alias.name, "A generic `typealias` is not in the subset.") }
+                expressions.aliases[alias.name.text] = try TypeReader(expressions: expressions).read(alias.initializer.value)
+            } catch { refusals.append(error) }
+        }
         let types = TypeReader(expressions: expressions)
         let statements = StmtReader(expressions: expressions)
         var scope = Scope()
@@ -147,7 +155,7 @@ struct ModelReader {
                     functions.append(function)
                 } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
                     initializers.append(initializer)
-                } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) {
+                } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) || member.decl.is(TypeAliasDeclSyntax.self) {
                     continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")

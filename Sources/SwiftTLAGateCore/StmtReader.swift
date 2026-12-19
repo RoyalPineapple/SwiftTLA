@@ -285,6 +285,7 @@ struct TypeReader {
             }
             if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
             if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] { return .record(found) }
+            if named.genericArgumentClause == nil, let found = expressions.aliases[named.name.text] { return found }
         }
         throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
     }

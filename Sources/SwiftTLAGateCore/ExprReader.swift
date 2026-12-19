@@ -9,6 +9,8 @@ struct ExprReader {
     var enums: [String: EnumReader.Declared] = [:]
     /// The structs of stored properties that can be named.
     var records: [String: ModelType.Record] = [:]
+    /// `typealias Name = Type` inside the model: another name for a type the subset has.
+    var aliases: [String: ModelType] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(

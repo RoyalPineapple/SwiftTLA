@@ -338,6 +338,13 @@ import Testing
         #expect(exported.tla.contains("SwiftDiv(a_, b) =="))
     }
 
+    @Test func aTypeAliasIsAnotherNameForItsType() throws {
+        let source = "@TLAModel struct M {\n    typealias Seat = Int\n    typealias Row = [Seat]\n    var row: Row = [1]\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(try #require(result.models.first).fields.first?.type == .array(.int))
+    }
+
     @Test func aNumberTLCCannotHoldIsNotExported() throws {
         let source = "@TLAModel struct M {\n    var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
