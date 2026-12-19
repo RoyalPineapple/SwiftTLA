@@ -499,7 +499,7 @@ extension LivenessChecker {
             let requiredCycle = cycleRequiredStates?.intersection(component) ?? []
             if cycleRequiredStates != nil, requiredCycle.isEmpty { continue }
             for cycleStart in component.sorted(by: stateOrder) {
-                guard let cycle = makeCycle(
+                guard let cycle = try makeCycle(
                     in: component,
                     root: cycleStart,
                     requiredStates: requiredCycle,
@@ -535,6 +535,13 @@ extension LivenessChecker {
         return bestWitness
     }
 
+    /// The shortest fair cycle through `root` inside `component`, and of those the first in state order, then in action
+    /// order: the nodes from `root` back to it and the edges between them.
+    ///
+    /// The search is the machine generated from the `FairCycleSearch` model. This function numbers the component's
+    /// states in state order, lists each one's allowed edges inside the component with its stutter edge, ranks the
+    /// edges' actions in action order, says which edge takes and which state enables each condition's action, and maps
+    /// the cycle back.
     private func makeCycle(
         in component: Set<State>,
         root: State,
@@ -542,76 +549,35 @@ extension LivenessChecker {
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsEdge: (GraphEdge<State, Action>) -> Bool
-    ) -> ([State], [GraphEdge<State, Action>])? {
-        let scopes = Set(fairness.map(\.scope))
-        func advance(
-            _ configuration: CycleSearchConfiguration<State, Scope>,
-            state: State,
-            edge: GraphEdge<State, Action>?
-        ) -> CycleSearchConfiguration<State, Scope> {
-            let taken = edge.flatMap { edge -> Set<Scope>? in
-                return Set(scopes.filter { matches(edge, $0) })
-            } ?? []
-            let disabled = Set(scopes.filter { (enabled[$0]?[state] == true) == false })
-            let present = Set(scopes.filter { enabled[$0]?[state] == true })
-            return CycleSearchConfiguration<State, Scope>(
-                state: state,
-                visitedRequiredState: configuration.visitedRequiredState || requiredStates.contains(state),
-                takenActions: configuration.takenActions.union(taken),
-                disabledActions: configuration.disabledActions.union(disabled),
-                enabledActions: configuration.enabledActions.union(present)
-            )
+    ) throws -> ([State], [GraphEdge<State, Action>])? {
+        let ordered = component.sorted(by: stateOrder)
+        var nodes: [State: Int] = [:]
+        nodes.reserveCapacity(ordered.count)
+        for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
+        let edgeLists = ordered.map { state in
+            edges(from: state).sorted(by: edgeOrder).filter { component.contains($0.target) && allowsEdge($0) }
         }
-        func isFair(_ configuration: CycleSearchConfiguration<State, Scope>) -> Bool {
-            guard requiredStates.isEmpty || configuration.visitedRequiredState else { return false }
-            return fairness.allSatisfy { condition in
-                return condition.isStrong
-                    ? configuration.takenActions.contains(condition.scope) || configuration.enabledActions.contains(condition.scope) == false
-                    : configuration.takenActions.contains(condition.scope) || configuration.disabledActions.contains(condition.scope)
-            }
+        let listed = Array(edgeLists.joined())
+        // Equal actions share a rank; the stutter edge, with no action, ranks after every action.
+        let byAction = listed.indices.sorted { graphActionOrder(listed[$0].action, listed[$1].action) }
+        var ranks = [Int](repeating: 0, count: listed.count)
+        for (place, position) in byAction.enumerated() {
+            let before = place > 0 ? byAction[place - 1] : nil
+            ranks[position] = before.map { ranks[$0] + (graphActionOrder(listed[$0].action, listed[position].action) ? 1 : 0) } ?? 1
         }
-
-        let initial = advance(.initial(at: root), state: root, edge: nil)
-        var frontier: [CycleSearchConfiguration<State, Scope>: CycleSearchPath<State, Action>] = [
-            initial: .init(states: [root], actions: [])
-        ]
-        var seen: [CycleSearchConfiguration<State, Scope>: CycleSearchPath<State, Action>] = frontier
-
-        while !frontier.isEmpty {
-            var next: [CycleSearchConfiguration<State, Scope>: CycleSearchPath<State, Action>] = [:]
-            var completed: [CycleSearchPath<State, Action>] = []
-            for (configuration, path) in frontier {
-                for edge in edges(from: configuration.state).sorted(by: edgeOrder) where component.contains(edge.target) && allowsEdge(edge) {
-                    let nextConfiguration = advance(configuration, state: edge.target, edge: edge)
-                    let nextPath = CycleSearchPath<State, Action>(
-                        states: path.states + [edge.target],
-                        actions: path.actions + [edge]
-                    )
-                    if nextConfiguration.state == root, isFair(nextConfiguration) {
-                        completed.append(nextPath)
-                        continue
-                    }
-                    guard let previous = seen[nextConfiguration] else {
-                        seen[nextConfiguration] = nextPath
-                        if let pending = next[nextConfiguration], cyclePathOrder(nextPath, pending) {
-                            next[nextConfiguration] = nextPath
-                        } else if next[nextConfiguration] == nil {
-                            next[nextConfiguration] = nextPath
-                        }
-                        continue
-                    }
-                    if nextPath.actions.count == previous.actions.count, cyclePathOrder(nextPath, previous) {
-                        seen[nextConfiguration] = nextPath
-                        next[nextConfiguration] = nextPath
-                    }
-                }
-            }
-            if let shortest = completed.min(by: cyclePathOrder) {
-                return (shortest.states, shortest.actions)
-            }
-            frontier = next
-        }
-        return nil
+        let state = try FairCycleSearch.run(.init(
+            nodeCount: ordered.count,
+            offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
+            targets: listed.map { nodes[$0.target] ?? 0 },
+            ranks: ranks,
+            conditionCount: fairness.count,
+            strong: fairness.map(\.isStrong),
+            takes: listed.flatMap { edge in fairness.map { matches(edge, $0.scope) } },
+            enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } },
+            required: ordered.map { requiredStates.contains($0) },
+            root: nodes[root] ?? 0))
+        guard state.found else { return nil }
+        return (state.cycle.map { ordered[$0 - 1] }, state.cycleEdges.map { listed[$0 - 1] })
     }
 
     /// The strongly connected components of the allowed states over the allowed edges, in the order
@@ -807,29 +773,6 @@ private struct LivenessPrefixPaths<State: Hashable & Sendable, Action: Hashable 
     }
 }
 
-private struct CycleSearchConfiguration<State: Hashable & Sendable, Scope: Hashable & Sendable>: Hashable {
-    let state: State
-    let visitedRequiredState: Bool
-    let takenActions: Set<Scope>
-    let disabledActions: Set<Scope>
-    let enabledActions: Set<Scope>
-
-    static func initial(at state: State) -> CycleSearchConfiguration {
-        .init(
-            state: state,
-            visitedRequiredState: false,
-            takenActions: [],
-            disabledActions: [],
-            enabledActions: []
-        )
-    }
-}
-
-private struct CycleSearchPath<State: Hashable & Sendable, Action: Hashable & Sendable>: Hashable {
-    let states: [State]
-    let actions: [GraphEdge<State, Action>]
-}
-
 extension LivenessChecker {
     private func graphActionOrder(_ lhs: Action?, _ rhs: Action?) -> Bool {
         Self.graphActionOrder(lhs, rhs, by: actionOrder)
@@ -846,16 +789,6 @@ extension LivenessChecker {
         case (.some(let lhs), .some(let rhs)):
             return actionOrder(lhs, rhs)
         }
-    }
-    private func cyclePathOrder(_ lhs: CycleSearchPath<State, Action>, _ rhs: CycleSearchPath<State, Action>) -> Bool {
-        let leftStates = lhs.states
-        let rightStates = rhs.states
-        if leftStates != rightStates { return leftStates.lexicographicallyPrecedes(rightStates, by: stateOrder) }
-        for (left, right) in zip(lhs.actions, rhs.actions) {
-            if graphActionOrder(left.action, right.action) { return true }
-            if graphActionOrder(right.action, left.action) { return false }
-        }
-        return false
     }
 }
 extension LivenessChecker {

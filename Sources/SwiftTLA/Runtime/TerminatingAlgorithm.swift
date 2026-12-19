@@ -37,6 +37,8 @@ extension BipartiteMatching.Machine: TerminatingAlgorithm {}
 extension BipartiteMatching.Configuration: StepBoundedConfiguration {}
 extension DependencyOrder.Machine: TerminatingAlgorithm {}
 extension DependencyOrder.Configuration: StepBoundedConfiguration {}
+extension FairCycleSearch.Machine: TerminatingAlgorithm {}
+extension FairCycleSearch.Configuration: StepBoundedConfiguration {}
 extension InitializationCertificate.Machine: TerminatingAlgorithm {}
 extension InitializationCertificate.Configuration: StepBoundedConfiguration {}
 extension PostOrderClosure.Machine: TerminatingAlgorithm {}
