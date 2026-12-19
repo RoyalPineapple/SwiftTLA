@@ -1668,10 +1668,6 @@ extension ParserSession {
                     return fail(block)
                 }
                 construct = reference.primitive == .when ? .whenCondition : .assert
-                if reference.primitive == .when, let argument = call.arguments.first,
-                   let field = swiftAssumptionField(argument.expression, scope: block.scope), field.type == .bool {
-                    recordSwiftOperation(.guardField(field.field.name), at: argument.expression)
-                }
             } else if let parsed = AlgorithmSourceConstruct(call.calledExpression) {
                 construct = parsed
             } else {
@@ -1722,10 +1718,6 @@ extension ParserSession {
         if case .array = typedFacadeValueType(lhs, scope: scope) {
             return .set(target: target, value: .tupleConcatenate(target.expression, amount))
         }
-        if let field = swiftAssumptionField(lhs, scope: scope), field.type == .int,
-           rhs.count == 1, let syntax = rhs.first, let operand = swiftAssumptionInteger(syntax, scope: scope) {
-            recordSwiftOperation(.addition(target: field.field.name, operand: operand), at: expression)
-        }
         return .set(target: target, value: .add(target.expression, amount))
     }
 
@@ -1748,11 +1740,6 @@ extension ParserSession {
               case .variable(let target)? = decodeTypedFacadeValue(targetSyntax, scope: scope),
               case .variable(let read)? = decodeTypedFacadeValue(readSyntax, scope: scope) else { return nil }
         observeCopy?((target: targetReference, read: readReference))
-        if let written = swiftAssumptionField(targetSyntax, scope: scope),
-           let loaded = swiftAssumptionField(readSyntax, scope: scope),
-           written.type == loaded.type, written.type == .int || written.type == .bool {
-            recordSwiftOperation(.copy(target: written.field.name, source: loaded.field.name), at: readSyntax)
-        }
         return .set(target: .root(target), value: .variable(read))
     }
 
@@ -1763,12 +1750,6 @@ extension ParserSession {
               let value = decodeTypedFacadeValue(valueSyntax, scope: scope,
                 expectedType: typedFacadeValueType(targetSyntax, scope: scope))
         else { return nil }
-        switch value {
-        case .lessThan, .add:
-            recordSwiftBinaryAssignment(value, target: targetSyntax, value: valueSyntax, scope: scope)
-        default:
-            break
-        }
         return .set(target: target, value: value)
     }
 
@@ -1985,12 +1966,6 @@ extension ParserSession {
                           let valueSyntax, let value = decodeCollectionUpdate(name, base: target.expression,
                             operand: valueSyntax, type: typedFacadeValueType(receiver, scope: scope), scope: scope)
                     else { return nil }
-                    if member.declName.baseName.sourceIdentifierName == "insert",
-                       let field = swiftAssumptionField(receiver, scope: scope), case .swiftSet = field.authored,
-                       case .set(let elementType) = field.type,
-                       let element = swiftAssumptionField(valueSyntax, scope: scope), element.type == elementType {
-                        recordSwiftOperation(.setInsertion(target: field.field.name, element: element.field.name), at: call)
-                    }
                     return .set(target: target, value: value)
                 }
             } else {

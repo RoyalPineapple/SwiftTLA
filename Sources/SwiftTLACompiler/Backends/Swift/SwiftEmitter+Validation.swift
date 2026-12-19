@@ -54,7 +54,7 @@ extension SwiftEmitter {
     /// author's struct. Nil for a view a scenario writes inline, and for one that keeps its generated evaluation.
     private func authoredViewProperty(at index: Int) -> String? {
         let named = index - program.behavior.validationScenarios.count
-        guard model.loadsAuthoredState, program.behavior.namedViews.indices.contains(named) else { return nil }
+        guard program.behavior.namedViews.indices.contains(named) else { return nil }
         return model.surface.authoredStruct?.views[program.behavior.namedViews[named].name]
     }
 

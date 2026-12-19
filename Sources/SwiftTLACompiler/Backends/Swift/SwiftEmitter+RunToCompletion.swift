@@ -4,22 +4,8 @@ import SwiftTLA
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
 package struct MachineExecutionReport: Hashable, Sendable {
-    package enum StepPath: Hashable, Sendable {
-        /// One straight line of steps whose collection writes change the collection in its own buffer.
-        case inPlace
-        /// One straight line of steps that builds the next state as a value. With `commitsInPlace`, the line has
-        /// one outcome at most and `send` assigns it to the machine's own state, without collecting successors.
-        case straightLine(commitsInPlace: Bool)
-        /// A tree of outcomes, for the given reason.
-        case tree(TreeStepReason)
-    }
-
     /// How `runToCompletion(maximumSteps:)` takes a step.
     package enum RunStep: Hashable, Sendable {
-        /// The run calls the step's one body (the body the checker and `send` take) over the state held in its
-        /// locals. With `changesInPlace`, at least one collection write changes the collection in its own buffer,
-        /// also when the write is in an arm.
-        case inline(changesInPlace: Bool)
         /// The run calls the author's own method on the author's struct it holds. The struct is the only holder of
         /// each collection declared with an array, set or dictionary type, so a collection write changes the
         /// collection in its own buffer. Every point at which the step can refuse or throw comes before its first
@@ -33,13 +19,8 @@ package struct MachineExecutionReport: Hashable, Sendable {
     package struct Action: Hashable, Sendable {
         /// The action's declared name.
         package let name: String
-        package let path: StepPath
         /// How the run takes the action's step; nil without a run, and for the action that ends the algorithm.
         package let run: RunStep?
-        /// The arguments whose check on `send` builds the whole domain before it looks for the value, because
-        /// the domain holds an integer range in a shape the check cannot decide from the value alone.
-        /// Such a check takes time and memory in proportion to the range.
-        package let argumentChecksEnumeratingDomain: [String]
     }
 
     package enum RunToCompletion: Hashable, Sendable {
@@ -93,47 +74,17 @@ extension SwiftEmitter {
     func executionReport() -> MachineExecutionReport {
         let support = runToCompletionSupport()
         let actions = program.behavior.actions.map { action -> MachineExecutionReport.Action in
-            let path: MachineExecutionReport.StepPath
-            if let plan = model.fieldIdentityPlans[action.id] {
-                path = plan.deferredCollectionWrites.isEmpty ? .straightLine(commitsInPlace: true) : .inPlace
-            } else {
-                switch stepPath(for: action) {
-                case .inPlace: path = .inPlace
-                case .straightLine(_, let commits): path = .straightLine(commitsInPlace: commits)
-                case .tree(let reason): path = .tree(reason)
-                }
-            }
             var run: MachineExecutionReport.RunStep?
             if case .plan(let plan) = support, let step = plan.steps.values.first(where: { $0.compiledAction == action.id }) {
-                if authoredMethod(of: action.id) != nil {
-                    // A step of the author's method has no generated body: the run holds the struct, or sends the action.
-                    run = inPlaceTurn(step, plan: plan) == nil ? .send : .authoredInPlace
-                } else {
-                    run = inlineSteps(of: action).map { .inline(changesInPlace: !inPlaceSites(in: $0).isEmpty) } ?? .send
-                }
+                // A step of the author's method: the run holds the struct, or sends the action.
+                run = inPlaceTurn(step, plan: plan) == nil ? .send : .authoredInPlace
             }
-            let enumerated = action.bindings.filter(argumentCheckEnumeratesDomain).map(\.sourceName)
-            return .init(name: actionName(action.id), path: path, run: run, argumentChecksEnumeratingDomain: enumerated)
+            return .init(name: actionName(action.id), run: run)
         }
         switch support {
         case .plan: return .init(actions: actions, runToCompletion: .available)
         case .unavailable(let reason): return .init(actions: actions, runToCompletion: .unavailable(reason))
         }
-    }
-
-    /// The steps of an action with one step body: a straight line with one outcome at most.
-    func inlineSteps(of action: CompiledAction) -> [CompactStep]? {
-        switch stepPath(for: action) {
-        case .inPlace(let steps, _), .straightLine(let steps, commits: true): steps
-        case .straightLine, .tree: nil
-        }
-    }
-
-    /// The collection writes of a step body that change a collection in its own buffer.
-    func inPlaceSites(in steps: [CompactStep]) -> [CollectionWrite.Site] {
-        CollectionWrite(steps, allowingConditions: true) {
-            nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
-        }?.sites ?? []
     }
 
     private func actionName(_ id: ActionID) -> String { program[id].declaration.name }
@@ -217,27 +168,13 @@ extension SwiftEmitter {
         return .plan(.init(counter: counter, end: end, steps: steps, locations: locations))
     }
 
-    /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm.
-    ///
-    /// The run holds each state variable in a local and takes a step that has one outcome at most through
-    /// its one body, `_step<N>`, over those locals: the body the checker and `send` take too. A collection
-    /// the step changes by one element changes in its own buffer, which only the local holds.
-    /// Any other step goes through `send`, with the locals stored around it.
-    mutating func runToCompletionDeclarations(bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
+    /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm. A run that can hold the
+    /// author's struct takes its steps on it (`authoredRunDeclarations`); any other run sends each step.
+    mutating func runToCompletionDeclarations() throws -> [DeclSyntax] {
         guard case .plan(let plan) = runToCompletionSupport() else { return [] }
         if plan.steps.values.contains(where: { inPlaceTurn($0, plan: plan) != nil }) {
             return try authoredRunDeclarations(plan)
         }
-        func body(_ action: GeneratedMachineAPI.Action) -> StepBody? {
-            bodies[action.compiledAction]
-        }
-        // With no step body, the state stays in `_execution`, where `send` changes it.
-        let usesLocals = plan.steps.values.contains { body($0) != nil }
-        var written: Set<VariableID> = []
-        var empties: [VariableID: String] = [:]
-        var usesSend = false
-        var usesContext = false
-        var tracksArm = false
         var cases: [String] = []
         for location in plan.locations {
             let label = String(reflecting: location.label)
@@ -251,76 +188,22 @@ extension SwiftEmitter {
                 continue
             }
             let admit = "try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))"
-            if let step = body(action) {
-                written.formUnion(step.written)
-                empties.merge(step.empties) { first, _ in first }
-                usesContext = usesContext || step.usesContext
-                tracksArm = tracksArm || step.tracksArm
-                // A run has no checking context. An operand that needs one fails as it does in `send`.
-                let call = stepBodyCall(step, action: program[action.compiledAction], value: { id, _ in variable(id) },
-                    context: "_noContext", arm: "_arm")
-                cases.append("""
-                \(pattern)
-                    \(admit)
-                    guard \(call) else {
-                        throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))
-                    }
-                """)
-            } else {
-                usesSend = true
-                let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
-                let send = "try _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))"
-                guard usesLocals else {
-                    cases.append("\(pattern)\n\(admit)\n\(send)")
-                    continue
-                }
-                cases.append("""
-                \(pattern)
-                    \(admit)
-                    #storeLocals
-                    do {
-                        \(send)
-                    } catch {
-                        #loadLocals
-                        throw error
-                    }
-                    #loadLocals
-                    #releaseExecution
-                """)
-            }
+            let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
+            cases.append("\(pattern)\n\(admit)\ntry _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))")
         }
-        let variables = usesLocals ? program.layout.variables.map(\.id) : []
-        let locals = try variables.map { id in
-            "\(usesSend || written.contains(id) ? "var" : "let") \(variable(id)) = \(try stateValue(id, prefix: "_execution."))"
-        }
-        let load = try variables.map { "\(variable($0)) = \(try stateValue($0, prefix: "_execution."))" }
-        let store = usesLocals ? "_execution = " + executionState { variable($0) } : ""
-        // Each buffer a step changes in place leaves `_execution`, so the local is its only holder.
-        let release = empties.isEmpty ? "" : "_execution = " + executionState { empties[$0] ?? variable($0) }
-        let releaseLocals = variables.compactMap { id in empties[id].map { "\(variable(id)) = \($0)" } }
-        let cased = cases.joined(separator: "\n")
-            .replacingOccurrences(of: "#storeLocals", with: ([store] + releaseLocals).joined(separator: "\n"))
-            .replacingOccurrences(of: "#loadLocals", with: load.joined(separator: "\n"))
-            .replacingOccurrences(of: "#releaseExecution", with: release)
-        // One copy of the configuration for the whole run.
-        let configuration = usesLocals && !machineArguments.isEmpty ? "let configuration = self.configuration" : ""
-        let setup = ([configuration] + locals + [release, usesLocals ? "defer { \(store) }" : "",
-            usesContext ? "var _noContext: CheckingContext<CheckingRegisters>? = nil" : "",
-            tracksArm ? "var _arm: \(nativeIntType)? = nil" : ""]).filter { !$0.isEmpty }
         let source = """
         \(runToCompletionDocumentation)
         public mutating func runToCompletion(maximumSteps: \(nativeIntType)) throws -> \(nativeIntType) {
-            \(setup.joined(separator: "\n"))
             var steps: \(nativeIntType) = 0
             while true {
-                switch \(try usesLocals ? variable(plan.counter) : stateValue(plan.counter, prefix: "_execution.")) {
-                \(cased)
+                switch \(try stateValue(plan.counter, prefix: "_execution.")) {
+                \(cases.joined(separator: "\n"))
                 }
                 steps += 1
             }
         }
         """
-        return try nativeDeclarations(source) + nativeDeclarations(usesSend ? runStepDeclaration : "")
+        return try nativeDeclarations(source) + nativeDeclarations(plan.steps.isEmpty ? "" : runStepDeclaration)
     }
 
     private var runToCompletionDocumentation: String {
@@ -366,7 +249,7 @@ extension SwiftEmitter {
     /// machine's state is the struct's stored properties and, for a process, where the process stands, and the struct
     /// needs nothing from a check, such as `Checking.level`.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
-        guard model.loadsAuthoredState, let authored = model.surface.authoredStruct, !authored.readsCheckingLevel,
+        guard let authored = model.surface.authoredStruct, !authored.readsCheckingLevel,
               authored.process?.procedures == nil,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
