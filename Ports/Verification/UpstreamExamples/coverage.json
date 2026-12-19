@@ -619,8 +619,10 @@
         {
           "path": "specifications/Bakery-Boulangerie/Bakery.tla",
           "role": "behavior dependency",
-          "reason": "Not ported. MCBakery selects ISpec, which starts from every state that satisfies Inv, and Swift models have no word for starting states chosen by an invariant.",
-          "implementations": [],
+          "reason": "This module contains the Bakery algorithm, safety invariants, Spec, ISpec, and proofs. BakeryModel starts from Init under Spec and checks MutualExclusion, TypeOK, and Inv on every reachable state. It does not start from every state satisfying Inv as ISpec does: a model's init chooses each field on its own and every process starts at its first step.",
+          "implementations": [
+            "Sources/UpstreamPorts/Bakery/Bakery.swift"
+          ],
           "dispositionComplete": true
         },
         {
@@ -643,8 +645,10 @@
         {
           "path": "specifications/Bakery-Boulangerie/MCBakery.tla",
           "role": "configured root",
-          "reason": "Not ported. The configuration binds N=2 and MaxNat=2, replaces Nat with 0..MaxNat, and selects ISpec, whose starting states are chosen by Inv. Swift models have no word for that.",
-          "implementations": [],
+          "reason": "The configuration binds N=2 and MaxNat=2, replaces Nat with 0..MaxNat, and selects ISpec, whose starting states are every state satisfying Inv. A model's init cannot choose starts by a predicate over several fields or choose process positions, so the published ISpec configuration stays missing. The port binds the same constants and checks under Spec, compared through the local bakery/MCBakerySpec.cfg.",
+          "implementations": [
+            "Sources/UpstreamPorts/Bakery/Bakery.swift"
+          ],
           "dispositionComplete": true
         },
         {
@@ -3319,8 +3323,10 @@
         {
           "path": "specifications/ewd840/EWD840_anim.tla",
           "role": "configured root",
-          "reason": "Not ported. Its one check, AnimInv, bounds the animation by TLCGet(\"level\"), and Swift models have no word for the search level. AnimInit and the history updates add no other claim to check.",
-          "implementations": [],
+          "reason": "This is a behavioral variant, not just an output wrapper: AnimInit fixes tpos=N-1 and introduces history, while AnimNext updates history for each action. AnimInv bounds TLCGet(\"level\"); the port keeps that trace position in an added level variable that starts at 1 and grows by one on every action, which equals TLCGet(\"level\") under the published simulation. The N=9 model-owned simulation scenario selects AnimInv, disables deadlock, and expects a safety failure. This is not complete-graph parity. The output-only SVG alias is retained with SVG.tla from tlaplus/CommunityModules@4c5f27346a94a8b54b432a990fd6804080baea00.",
+          "implementations": [
+            "Sources/UpstreamPorts/ewd840/EWD840Animation.swift"
+          ],
           "dispositionComplete": true
         },
         {
@@ -3409,14 +3415,20 @@
           "module": "specifications/ewd840/EWD840_anim.tla",
           "configuration": "specifications/ewd840/EWD840_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": {
             "simulate": {
               "traceCount": 100
             }
           },
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/ewd840/EWD840Animation.swift",
+              "scenario": "EWD840_anim",
+              "caseID": "ewd840-anim-0"
+            }
+          ],
           "evidence": []
         },
         {

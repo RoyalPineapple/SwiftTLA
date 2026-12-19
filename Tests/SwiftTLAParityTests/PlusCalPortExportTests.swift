@@ -64,11 +64,11 @@ struct PlusCalPortExportTests {
 
     @Test("corpus exports retain every compiled check in both backends")
     func configurationIncludesAllDeclaredChecks() throws {
-        let sources = [try syntaxSource(BoulangerModel.self, in: "../../Ports/Sources/UpstreamPorts/Bakery/Boulanger.swift"), try syntaxSource(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")]
+        let sources = [try syntaxSource(BakeryModel.self, in: "../../Ports/Sources/UpstreamPorts/Bakery/Bakery.swift"), try syntaxSource(BoulangerModel.self, in: "../../Ports/Sources/UpstreamPorts/Bakery/Boulanger.swift"), try syntaxSource(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")]
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
-        for id in ["boulanger", "kvsnap"] {
+        for id in ["bakery", "boulanger", "kvsnap"] {
             let port = try #require(manifest.cases.first { $0.id == id })
             let rendered = try port.renderModel(root: root)
             let source = try #require(sources.first { $0.name == rendered.tlaBundle.root.name })

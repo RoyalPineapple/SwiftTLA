@@ -77,7 +77,8 @@ zero fully qualified rejections out of the five rejected cases. Partial
 older results remain recorded. In particular, the direct-process diagnostic
 passed for separate clients, the guard/no-op test compared enabledness,
 public sends and native edges, and a pending transfer passed its separate
-configured TLC check. A zero-member process fixture passed. These observations apply to the
+configured TLC check. A zero-member process fixture passed, with the
+zero-process Bakery comparison still due. These observations apply to the
 revisions identified in the ledger. The new placement, range, key lookup
 and suspension controls await the assembled candidate's test run.
 
