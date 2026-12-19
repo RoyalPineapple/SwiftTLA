@@ -6,13 +6,8 @@
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    let scope = _AuthoredRunScope()
-    try _AuthoredRunScope.$current.withValue(scope) {
-        try forEachSuccessor(of: model, { model in
-            scope.startRun()
-            try body(&model)
-        }, visit)
-    }
+    // The step's choice script also keeps its `randomElement(from:)` draws and printed values (`ChoiceScript.runScope`).
+    try forEachSuccessor(of: model, body, visit)
 }
 
 /// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
@@ -88,16 +83,12 @@ func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
-    let scope = _AuthoredRunScope()
-    try _AuthoredRunScope.$current.withValue(scope) {
-        try _AuthoredEffectLog.$current.withValue(log) {
-            try forEachSuccessor(of: model, { model in
-                // A refused run can leave requests behind. Each run starts with none.
-                _ = log.takeRequests()
-                scope.startRun()
-                try body(&model)
-            }, { try visit($0, log.takeRequests()) })
-        }
+    try _AuthoredEffectLog.$current.withValue(log) {
+        try forEachSuccessor(of: model, { model in
+            // A refused run can leave requests behind. Each run starts with none.
+            _ = log.takeRequests()
+            try body(&model)
+        }, { try visit($0, log.takeRequests()) })
     }
 }
 
@@ -201,63 +192,6 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepres
     return positions
 }
 
-/// What `randomElement(from:)` and `printValue` remember across the runs of one step.
-///
-/// A step runs the author's method again from the start for each combination of its `#oneOf` choices. The runs of one
-/// step are one evaluation of the action, so the same call must give the same random member in every run, and a value
-/// that an earlier run already printed is not printed again. Calls are told apart by their order in the run, as
-/// `#oneOf` choices are.
-@usableFromInline
-final class _AuthoredRunScope: Sendable {
-    @TaskLocal @usableFromInline static var current: _AuthoredRunScope?
-
-    private struct Calls: Sendable {
-        var position = 0
-        var draws: [Int: any Sendable] = [:]
-        var printed: Set<Printed> = []
-    }
-
-    private struct Printed: Hashable, Sendable {
-        let position: Int
-        let text: String
-    }
-
-    private let calls = Locked(Calls())
-    /// False for runs that only ask whether the method completes: the step that follows prints the values.
-    private let printsValues: Bool
-
-    @usableFromInline
-    init() { printsValues = true }
-
-    init(printsValues: Bool) { self.printsValues = printsValues }
-
-    /// Starts one run of the method: its calls count from the first again.
-    @usableFromInline
-    func startRun() { calls.withLock { $0.position = 0 } }
-
-    /// The member this call drew in an earlier run of the step, or a new draw when there is none.
-    /// A new draw is also taken when the earlier member is not in `domain`: an earlier `#oneOf` choice changed the set.
-    func draw<Member: Sendable>(from domain: Set<Member>) -> Member {
-        calls.withLock { calls in
-            let position = calls.position
-            calls.position += 1
-            if let earlier = calls.draws[position] as? Member, domain.contains(earlier) { return earlier }
-            let member = anyMember(of: domain)
-            calls.draws[position] = member
-            return member
-        }
-    }
-
-    /// Whether this call prints `text`: false when an earlier run of the step printed the same text at the same call.
-    func admits(printing text: String) -> Bool {
-        calls.withLock { calls in
-            let position = calls.position
-            calls.position += 1
-            return printsValues && calls.printed.insert(Printed(position: position, text: text)).inserted
-        }
-    }
-}
-
 /// A member of `domain` from the system's random generator, as TLC's `RandomElement` draws one.
 func anyMember<Member>(of domain: Set<Member>) -> Member {
     // The owner's rule: a partial operation stops the program, and the process that runs the check reports it.
@@ -270,7 +204,7 @@ func anyMember<Member>(of domain: Set<Member>) -> Member {
 /// Writes one value that `printValue` prints, where TLC's `Print` and `PrintT` write it: to standard output.
 func printAuthoredValue(_ value: TLAValue) {
     let text = value.description
-    if let scope = _AuthoredRunScope.current, !scope.admits(printing: text) { return }
+    if let scope = ChoiceScript.current?.runScope, !scope.admits(printing: text) { return }
     Swift.print(text)
 }
 

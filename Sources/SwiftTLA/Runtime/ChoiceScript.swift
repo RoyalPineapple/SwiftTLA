@@ -1,7 +1,10 @@
 /// The choices of one run of one action: the index each `#oneOf` takes, in the order the action asks.
 ///
-/// A run follows the script and takes index zero once the script ends. `next` then gives the script of the next
+/// A run follows the script and takes index zero once the script ends. `advance` then moves the script to the next
 /// run in odometer order, so repeated runs take every combination of choices exactly once.
+///
+/// The script of a step also keeps what `randomElement(from:)` and `printValue` remember across the step's runs (see
+/// `runScope`), so one object and one task-local value serve both.
 @usableFromInline
 final class ChoiceScript: Sendable {
     @usableFromInline
@@ -11,27 +14,71 @@ final class ChoiceScript: Sendable {
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
+        /// The position of the next `randomElement(from:)` or `printValue` call in this run.
+        @usableFromInline var callPosition = 0
+        /// The member each `randomElement(from:)` call drew in an earlier run of the step, by call position.
+        var draws: [Int: any Sendable] = [:]
+        /// The values each `printValue` call printed in an earlier run of the step.
+        var printed: Set<PrintedValue> = []
 
         @usableFromInline
         init() {}
+
+        /// Starts the run that `script` names.
+        @inlinable
+        mutating func begin() {
+            // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
+            if orders.count > script.count { orders.removeSubrange(script.count...) }
+            taken.removeAll(keepingCapacity: true)
+            sizes.removeAll(keepingCapacity: true)
+            callPosition = 0
+        }
+    }
+
+    /// One value a `printValue` call printed: the call's position in the run and the printed text.
+    struct PrintedValue: Hashable, Sendable {
+        let position: Int
+        let text: String
     }
 
     @usableFromInline let run = Locked(Run())
+    /// Whether this is the script of a step's runs, which keeps the step's draws and printed values.
+    private let isStep: Bool
+    /// For a script that only loads a state (`withFirstChoices`): the step script that was current when it started.
+    private let enclosingStep: ChoiceScript?
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
+    /// The script of a step's runs.
     @usableFromInline
-    init() {}
+    init() {
+        isStep = true
+        enclosingStep = nil
+    }
+
+    /// The script of a load that runs inside `enclosing`, the script current when it starts. Its `#oneOf` and `#anyOf`
+    /// choices are its own; `randomElement(from:)` and `printValue` keep using the enclosing step's memory.
+    @usableFromInline
+    init(loadingIn enclosing: ChoiceScript?) {
+        isStep = false
+        enclosingStep = enclosing?.runScope
+    }
+
+    /// The script that keeps what `randomElement(from:)` and `printValue` remember across the runs of one step: this
+    /// script for a step's runs, the enclosing step's for a load, `nil` outside a step.
+    ///
+    /// A step runs the author's method again from the start for each combination of its `#oneOf` choices. The runs of
+    /// one step are one evaluation of the action, so the same call must give the same random member in every run, and a
+    /// value that an earlier run already printed is not printed again. Calls are told apart by their order in the run,
+    /// as `#oneOf` choices are.
+    var runScope: ChoiceScript? { isStep ? self : enclosingStep }
 
     @inlinable
     func start(_ script: [Int]) {
         run.withLock {
             $0.script = script
-            // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
-            if $0.orders.count > script.count { $0.orders.removeSubrange(script.count...) }
-            $0.taken.removeAll(keepingCapacity: true)
-            $0.sizes.removeAll(keepingCapacity: true)
+            $0.begin()
         }
     }
 
@@ -89,19 +136,45 @@ final class ChoiceScript: Sendable {
         order[try choose(among: order.count)]
     }
 
-    /// The script after the last run in odometer order, or `nil` when every combination has run.
+    /// Starts the run after the last one in odometer order, as `start` does; false when every combination has run.
+    ///
+    /// The next script is what the last run took, with its last choice that has another value moved on and the
+    /// choices after it dropped. It is built in place: the arrays swap, so no run copies one.
     @inlinable
-    var next: [Int]? {
-        run.withLock {
-            var script = $0.taken
-            while let last = script.last {
-                if last + 1 < $0.sizes[script.count - 1] {
-                    script[script.count - 1] = last + 1
-                    return script
+    func advance() -> Bool {
+        run.withLock { run in
+            while let last = run.taken.last {
+                if last + 1 < run.sizes[run.taken.count - 1] {
+                    run.taken[run.taken.count - 1] = last + 1
+                    swap(&run.script, &run.taken)
+                    run.begin()
+                    return true
                 }
-                script.removeLast()
+                run.taken.removeLast()
             }
-            return nil
+            return false
+        }
+    }
+
+    /// The member this call drew in an earlier run of the step, or a new draw when there is none.
+    /// A new draw is also taken when the earlier member is not in `domain`: an earlier `#oneOf` choice changed the set.
+    func draw<Member: Sendable>(from domain: Set<Member>) -> Member {
+        run.withLock { run in
+            let position = run.callPosition
+            run.callPosition += 1
+            if let earlier = run.draws[position] as? Member, domain.contains(earlier) { return earlier }
+            let member = anyMember(of: domain)
+            run.draws[position] = member
+            return member
+        }
+    }
+
+    /// Whether this call prints `text`: false when an earlier run of the step printed the same text at the same call.
+    func admits(printing text: String) -> Bool {
+        run.withLock { run in
+            let position = run.callPosition
+            run.callPosition += 1
+            return run.printed.insert(PrintedValue(position: position, text: text)).inserted
         }
     }
 }
