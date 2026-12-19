@@ -65,8 +65,9 @@ public func _oneOf<Elements: RandomAccessCollection>(
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
 ///
-/// The step offers formal values in TLA+'s order of values, which equal sets share, so a choice by position, such as
-/// a seeded simulation's, gives the same member for every instance of the same set.
+/// The step offers integers and the values of a finite type in TLA+'s order of values, which equal sets share. Members
+/// of any other type keep the order the collection gave them in this step; equal sets can list them differently, so
+/// the order in which a check finds the successors of such a step can differ from run to run. The successors do not.
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: Collection>(
@@ -76,7 +77,12 @@ public func _oneOf<Elements: Collection>(
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
-    return try script.choose(from: elements(), by: formalValueOrder(of: Elements.Element.self))
+    var order = Array(try elements())
+    // Integers and finite types sort for almost nothing. Any other member would build a formal value to sort, in
+    // every state, and no result of a check depends on the order: the script keeps this order for the whole step.
+    let formalOrder = knownFormalValueOrder(of: Elements.Element.self)
+    if formalOrder.isDirect { formalOrder.sort(&order) }
+    return try script.choose(from: order)
 }
 
 /// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
@@ -112,6 +118,25 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     init(precedes: (@Sendable (Element, Element) -> Bool)?, isDirect: Bool = false) {
         self.precedes = precedes
         self.isDirect = isDirect
+    }
+
+    /// Sorts `values` into TLA+'s order. A type that must build a formal value to compare builds one for each value,
+    /// not two for each comparison. Values of a type with no formal order keep their places.
+    @inlinable
+    func sort(_ values: inout [Element]) {
+        guard values.count > 1, let precedes else { return }
+        if isDirect {
+            values.sort(by: precedes)
+        } else {
+            values = Self.sortedByFormalValue(values, else: precedes)
+        }
+    }
+
+    @usableFromInline
+    static func sortedByFormalValue(_ values: [Element], else precedes: (Element, Element) -> Bool) -> [Element] {
+        let keyed = values.compactMap { value in (value as? any TLAValueType).map { (value: value, formal: $0.tlaValue) } }
+        guard keyed.count == values.count else { return values.sorted(by: precedes) }
+        return keyed.sorted { $0.formal < $1.formal }.map { $0.value }
     }
 
     /// `precedes` when it compares without building formal values; `nil` otherwise.

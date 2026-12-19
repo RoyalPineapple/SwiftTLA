@@ -104,15 +104,13 @@ package struct InnerSerialModel {
 
     private mutating func selectOrderExtension() throws {
         let ids = operationIDs
-        let edges = Set(ids.flatMap { first in ids.map { second in [first, second] } })
-        let total = try #oneOf(Set.all(subsetsOf: edges))
-        try #when(ids.allSatisfy { id in !total.contains([id, id]) })
-        try #when(ids.allSatisfy { first in ids.allSatisfy { second in
-            first == second || total.contains([first, second]) || total.contains([second, first])
-        } })
-        try #when(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
-            !total.contains([first, second]) || !total.contains([second, third]) || total.contains([first, third])
-        } } })
+        // A total order is one arrangement of the operations: each one comes before all that follow it.
+        let arrangement = try #oneOf(Array.all(of: ids, counts: ids.count...ids.count))
+        try #when(ids.allSatisfy { id in arrangement.contains(id) })
+        let positions = Set(0..<arrangement.count)
+        let total = Set(positions.flatMap { earlier in
+            positions.filter { later in earlier < later }.map { later in [arrangement[earlier], arrangement[later]] }
+        })
         try #when(ids.allSatisfy { first in ids.allSatisfy { second in
             first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
         } })

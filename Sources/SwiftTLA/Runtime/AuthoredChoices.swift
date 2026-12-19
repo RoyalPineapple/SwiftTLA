@@ -47,6 +47,6 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
     guard members.count > 1 else { return members }
     var seen = Set<Domain.Element>(minimumCapacity: members.count)
     members.removeAll { !seen.insert($0).inserted }
-    if let order = formalValueOrder(of: Domain.Element.self) { members.sort(by: order) }
+    knownFormalValueOrder(of: Domain.Element.self).sort(&members)
     return members
 }
