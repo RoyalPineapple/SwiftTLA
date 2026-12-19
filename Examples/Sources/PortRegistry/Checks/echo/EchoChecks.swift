@@ -8,9 +8,9 @@ package enum EchoChecks {
     package static var mcEcho: Run {
         get throws {
             .init("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
-                .init(from: .a, to: .b), .init(from: .b, to: .a),
-                .init(from: .a, to: .c), .init(from: .c, to: .a),
-                .init(from: .b, to: .c), .init(from: .c, to: .b)
+                .directed(from: .a, to: .b), .directed(from: .b, to: .a),
+                .directed(from: .a, to: .c), .directed(from: .c, to: .a),
+                .directed(from: .b, to: .c), .directed(from: .c, to: .b)
             ]), checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
         }
     }
