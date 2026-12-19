@@ -210,7 +210,7 @@ package struct InnerSerialModel {
             let matchesInitial = requestAt[id]!.val == initialValue
             let matchesWriter = operationIDs.contains { writer in
                 let request = requestAt[writer]!
-                return writer == read.source.firstValue! && request.op == "Wr"
+                return read.source == Origin.first(writer) && request.op == "Wr"
                     && request.adr == requestAt[id]!.adr && request.val == requestAt[id]!.val
             }
             return read.source == Origin.second(initialWrite) ? matchesInitial : matchesWriter
