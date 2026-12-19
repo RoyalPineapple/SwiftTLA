@@ -243,8 +243,9 @@ package struct StructModelSyntax {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
         })
-        func function(_ name: String, _ parameter: Parameter) -> String? {
-            guard let domain = parameter.domain else { return nil }
+        // Each method is its own string: one string is parsed as one declaration.
+        func function(_ name: String, _ parameter: Parameter) -> [String] {
+            guard let domain = parameter.domain else { return [] }
             // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
                 constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
@@ -252,22 +253,23 @@ package struct StructModelSyntax {
             let values = domain.is(KeyPathExprSyntax.self) ? "self[keyPath: \(domain.trimmedDescription)]"
                 : constant ?? domain.trimmedDescription
             let type = parameter.type.trimmedDescription
-            return """
+            return ["""
             private func \(name)() -> [\(type)] {
                 SwiftTLA._authoredDomain(\(values))
             }
+            """, """
             private func \(name)(contains _swiftTLAValue: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 (\(values)).contains(_swiftTLAValue)
             }
-            """
+            """]
         }
         var functions = actions.filter { !$0.isProcessTurn }.flatMap { action in
-            action.parameters.indices.compactMap {
+            action.parameters.indices.flatMap {
                 function(Self.domainFunctionName(method: action.swiftName, parameter: $0), action.parameters[$0])
             }
         }
-        if let parameter = process?.parameter, let member = function(Self.processDomainFunctionName, parameter) {
-            functions.append(member)
+        if let parameter = process?.parameter {
+            functions += function(Self.processDomainFunctionName, parameter)
         }
         return functions
     }

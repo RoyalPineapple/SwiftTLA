@@ -476,7 +476,7 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    package enum Action: Swift.String, CaseIterable, Sendable {
+    package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
         case nextRoot = "nextRoot"
         case finish = "finish"
         case discover = "discover"
@@ -486,16 +486,15 @@ package struct StronglyConnectedComponents {
         case Terminating = "Terminating"
     }
 
-    private enum _EnabledStep: Swift.Sendable {
-        case next
+    private enum _EnabledStep: Sendable {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        guard case .action(let action) = step else {
-            Swift.preconditionFailure("isEnabled(.next) is read only in a claim, through the generated machine.")
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action):
+            return SwiftTLA._authoredIsEnabled(action)
         }
-        return SwiftTLA._authoredIsEnabled(action)
     }
 
     private static func _swiftTLACheckStorage() {
@@ -539,7 +538,7 @@ package struct StronglyConnectedComponents {
         SwiftTLA._checkModelIntegerAddition(\Self.components, 1)
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = StronglyConnectedComponents.State
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
@@ -602,6 +601,20 @@ package struct StronglyConnectedComponents {
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
         }
+        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+            [.cursorsStayInRange: "cursorsStayInRange",
+                .indicesNumberTheDiscoveredStates: "indicesNumberTheDiscoveredStates",
+                .statesBeforeTheRootAreDiscovered: "statesBeforeTheRootAreDiscovered",
+                .stackHoldsExactlyTheOpenStates: "stackHoldsExactlyTheOpenStates",
+                .lowlinkNamesAStateOfTheSameComponent: "lowlinkNamesAStateOfTheSameComponent",
+                .searchPathFollowsReadEdges: "searchPathFollowsReadEdges",
+                .readEdgesBoundTheLowlink: "readEdgesBoundTheLowlink",
+                .componentNumbersAreDense: "componentNumbersAreDense",
+                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: "finishedEdgesLeadToEarlierComponents",
+                .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
+                .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
+                .terminates: "terminates"]
+        }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 209, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 226, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
@@ -660,13 +673,6 @@ package struct StronglyConnectedComponents {
             let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
             public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
             let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            fileprivate let selectedPostcondition: (index: SwiftTLA.TLAValue.IntegerLiteralType, name: SwiftTLA.TLAValue.StringLiteralType, expectation: ValidationExpectation)?
-            public var postconditionName: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedPostcondition?.name
-            }
-            public var postconditionExpectation: ValidationExpectation? {
-                selectedPostcondition?.expectation
-            }
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
 
@@ -688,7 +694,6 @@ package struct StronglyConnectedComponents {
                     checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
                     selectedFairnessProfileName: nil, selectedView: nil,
-                    selectedPostcondition: nil,
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock, isExternal: true)
             }
@@ -703,19 +708,6 @@ package struct StronglyConnectedComponents {
             }
             public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
                 !usesSampledInitialStates
-            }
-
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-                guard case .exhausted = summary.completion else {
-                    return nil
-                }
-                switch selectedPostcondition?.index {
-
-                case nil:
-                    return nil
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
             }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
@@ -833,6 +825,9 @@ package struct StronglyConnectedComponents {
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
+        }
+        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+            snapshot.state._nativeReportFieldList
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
@@ -1415,6 +1410,7 @@ package struct StronglyConnectedComponents {
             return nil
         }
         private func _visitActionCandidates(_ visit: (Action) throws -> Void) throws {
+
             do {
                 try visit(.nextRoot)
             }
@@ -1521,7 +1517,9 @@ package struct StronglyConnectedComponents {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
             _execution = next
         }
-        public mutating func send(_ action: Action) throws {
+        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
+        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        public mutating func step(_ action: Action) throws {
 
             try _applySelected(action)
         }
@@ -1568,11 +1566,40 @@ package struct StronglyConnectedComponents {
         }
         private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
             do {
-                try send(action)
+                try step(action)
             } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
                 throw SwiftTLA.RunToCompletionError.deadlock(location: location)
             } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
                 throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
+            }
+        }
+        public typealias Output = Never
+        @_documentation(visibility: internal)
+        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+            throw SwiftTLA.TransitionEffectError.invalidRequest
+        }
+        @_documentation(visibility: internal)
+        public var _liveState: State {
+            state
+        }
+        @_documentation(visibility: internal)
+        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+            0
+        }
+        @_documentation(visibility: internal)
+        public func _liveInputOutcomes(_ action: Action) throws
+            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            var next = self
+            try next.step(action)
+            return [(machine: next, requests: [])]
+        }
+        @_documentation(visibility: internal)
+        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+            switch number {
+
+            default:
+                return []
             }
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
@@ -1679,23 +1706,19 @@ package struct StronglyConnectedComponents {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal11_0(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-            let _recordLeft: Location = state.state.pc
-            let _recordRight: Location = Location.`done`
-            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return StronglyConnectedComponents.Machine._nativeValueRank12(lhs) < StronglyConnectedComponents.Machine._nativeValueRank12(rhs)
-                    }
-            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                }())
+        private static func _temporal11(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
+                let _model = try Self._authoredModel(state, configuration: configuration)
+                return _model.`terminates`
+            }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
 
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = .eventually({ [configuration] state, nextState in
-                        try Self._temporal11_0(in: state, nextState: nextState, configuration: configuration)
-                    })
+                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                    try Self._temporal11(in: state, nextState: nextState, configuration: configuration)
+                }
             }
             return result
         }

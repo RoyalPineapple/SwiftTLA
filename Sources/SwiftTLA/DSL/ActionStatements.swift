@@ -13,13 +13,6 @@ public func _when(_ condition: Bool) throws {
     if !condition { throw Refused() }
 }
 
-// The committed engine machines in Sources/SwiftTLA/Engine were generated before the model words became macros, and
-// they call `require`. scripts/generate-engine-machines.sh writes `SwiftTLA._when` instead; delete this function once
-// the machines are generated again.
-func require(_ condition: Bool) throws {
-    try _when(condition)
-}
-
 /// `#choose(from: members) { test }`: one fixed member of `members` that passes `test`, TLA+'s
 /// `CHOOSE x \in members : test`. Equal collections give the same member in every run, because the choice is the first
 /// passing member in the order of the formal values. A `Set` has no such order of its own, so `first(where:)` on a
