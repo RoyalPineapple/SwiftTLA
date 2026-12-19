@@ -80,8 +80,12 @@ package struct VoucherCancelModel {
     var cancelMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.cancel))) }
     var abortMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort))) }
 
-    var allVouchersAreValid: Bool { Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid])).contains(voucherStatus) }
-    var allLifecyclesAreWorking: Bool { Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working])).contains(lifecyclePhase) }
+    var allVouchersAreValid: Bool {
+        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in Set<VoucherStatus>([.valid]).contains(voucherStatus[voucher]!) }
+    }
+    var allLifecyclesAreWorking: Bool {
+        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in Set<LifecyclePhase>([.working]).contains(lifecyclePhase[voucher]!) }
+    }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) holder: Participant,
@@ -130,8 +134,12 @@ package struct VoucherCancelModel {
     }
 
     @TLAName("HRcvCancelMsg") @Action mutating func holderReceivesCancel(@In(\Self.holders) holder: Participant) throws {
-        try #when(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
-        try #when(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
+        try #when(Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in
+            Set<VoucherStatus>([.valid, .cancelled]).contains(voucherStatus[voucher]!)
+        })
+        try #when(Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in
+            Set<LifecyclePhase>([.working, .done]).contains(lifecyclePhase[voucher]!)
+        })
         try #when(holderState[holder]! == ParticipantPhase.holding)
         try #when(messages.contains(cancelMessage))
         holderState[holder] = ParticipantPhase.cancelled
@@ -161,8 +169,12 @@ package struct VoucherCancelModel {
     }
 
     @TLAName("IRcvCancelMsg") @Action mutating func issuerReceivesCancel(@In(\Self.issuers) issuer: Participant) throws {
-        try #when(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
-        try #when(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
+        try #when(Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in
+            Set<VoucherStatus>([.valid, .cancelled]).contains(voucherStatus[voucher]!)
+        })
+        try #when(Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in
+            Set<LifecyclePhase>([.working, .done]).contains(lifecyclePhase[voucher]!)
+        })
         try #when(issuerState[issuer]! == ParticipantPhase.waiting)
         try #when(messages.contains(cancelMessage))
         issuerState[issuer] = ParticipantPhase.cancelled
@@ -177,10 +189,14 @@ package struct VoucherCancelModel {
     }
 
     @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase)
-            && Dictionary.all(from: holders, to: Set<ParticipantPhase>([.holding, .prepared, .cancelled, .aborted])).contains(holderState)
-            && Dictionary.all(from: issuers, to: Set<ParticipantPhase>([.waiting, .prepared, .cancelled, .aborted])).contains(issuerState)
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(holderState.keys) == holders
+            && Set(issuerState.keys) == issuers
+            && vouchers.allSatisfy { voucher in
+                Set<VoucherStatus>([.valid, .cancelled]).contains(voucherStatus[voucher]!)
+                    && Set<LifecyclePhase>([.working, .done]).contains(lifecyclePhase[voucher]!)
+            }
+            && holders.allSatisfy { holder in Set<ParticipantPhase>([.holding, .prepared, .cancelled, .aborted]).contains(holderState[holder]!) }
+            && issuers.allSatisfy { issuer in Set<ParticipantPhase>([.waiting, .prepared, .cancelled, .aborted]).contains(issuerState[issuer]!) }
             && Set<ProviderPhase>([.initial, .done]).contains(transactionProviderState)
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in

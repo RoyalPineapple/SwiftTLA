@@ -52,7 +52,7 @@ package struct PrisonerSingleSwitchModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
             && Set<Bool>([false, true]).contains(announced)
-            && Dictionary.all(from: otherPrisoners, to: 0...2).contains(signalled)
+            && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]!) }
             && Set<Light>([.off, .on]).contains(light)
             && visitedPrisoners.isSubset(of: prisoners)
     }

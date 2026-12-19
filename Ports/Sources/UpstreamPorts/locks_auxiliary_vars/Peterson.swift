@@ -57,7 +57,8 @@ package struct PetersonModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Process.allCases.contains(turn)
-            && Dictionary.all(from: Process.allCases, to: [true, false]).contains(interested)
+            && Set(interested.keys) == Set(Process.allCases)
+            && Process.allCases.allSatisfy { process in Set([true, false]).contains(interested[process]!) }
     }
 
     /// The processes in `cs` or `a4`.

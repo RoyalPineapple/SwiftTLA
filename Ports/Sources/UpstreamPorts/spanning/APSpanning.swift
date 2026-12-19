@@ -67,7 +67,7 @@ package struct APSpanningModel {
         processes.allSatisfy { node in
             parent[node]! == missingParent || neighbors[node]!.contains(parent[node]!)
         }
-        && Dictionary.all(from: processes, to: [true, false]).contains(reported)
+        && Set(reported.keys) == processes && processes.allSatisfy { process in Set([true, false]).contains(reported[process]!) }
         && messages.isSubset(of: links)
     }
 }

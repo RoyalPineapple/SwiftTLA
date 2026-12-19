@@ -79,9 +79,12 @@ package struct RaynalAtomicCommitModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
-            && Dictionary.all(from: processes, to: Set.all(subsetsOf: messages)).contains(inboxes)
-            && Dictionary.all(from: processes, to: [true, false]).contains(suspectsFailure)
+            && Set(phases.keys) == Set(processes) && Set(inboxes.keys) == Set(processes) && Set(suspectsFailure.keys) == Set(processes)
+            && processes.allSatisfy { process in
+                Phase.allCases.contains(phases[process]!)
+                    && inboxes[process]!.isSubset(of: messages)
+                    && Set([true, false]).contains(suspectsFailure[process]!)
+            }
     }
 }
 

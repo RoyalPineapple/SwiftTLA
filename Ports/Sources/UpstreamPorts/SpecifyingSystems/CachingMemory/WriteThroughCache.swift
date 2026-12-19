@@ -189,7 +189,7 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("LM_Inner_TypeInvariant") @Invariant var innerTypeInvariant: Bool {
-        Dictionary.all(from: addresses, to: values).contains(omem)
+        Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]!) }
             && Set(octl.keys) == processes && bufferOK
             && processes.allSatisfy { p in Set(["rdy", "busy", "done"]).contains(octl[p]!) }
     }

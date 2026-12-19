@@ -71,7 +71,7 @@ package struct FolkloreBroadcastModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
+            && Set(phases.keys) == processes && processes.allSatisfy { process in Phase.allCases.contains(phases[process]!) }
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
             && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
     }

@@ -27,7 +27,6 @@ package struct TransactionalKeyValueStoreModel {
     private(set) package var missed: [Transaction: Set<Key>]
 
     var emptyStore: [Key: Value] { Self.initialStore(keys) }
-    var stores: Set<[Key: Value]> { Dictionary.all(from: keys, to: values.union(Set([Value.absent]))) }
 
     init(keys: Set<Key>, values: Set<Value>, transactions: Set<Transaction>) {
         self.keys = keys
@@ -89,10 +88,14 @@ package struct TransactionalKeyValueStoreModel {
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        stores.contains(store) && openTransactions.isSubset(of: transactions)
-            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in stores.contains(snapshots[transaction]!) }
-            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(written)
-            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(missed)
+        Set(store.keys) == keys && keys.allSatisfy { key in values.union(Set([Value.absent])).contains(store[key]!) }
+            && openTransactions.isSubset(of: transactions)
+            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in
+                Set(snapshots[transaction]!.keys) == keys
+                    && keys.allSatisfy { key in values.union(Set([Value.absent])).contains(snapshots[transaction]![key]!) }
+            }
+            && Set(written.keys) == transactions && Set(missed.keys) == transactions
+            && transactions.allSatisfy { transaction in written[transaction]!.isSubset(of: keys) && missed[transaction]!.isSubset(of: keys) }
     }
 
     @TLAName("TxLifecycle") @Invariant var lifecycle: Bool {

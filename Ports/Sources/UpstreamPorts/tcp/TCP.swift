@@ -243,8 +243,8 @@ package struct TCPModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: peers, to: [true, false]).contains(hasControlBlock)
-            && Dictionary.all(from: peers, to: Phase.allCases).contains(phase)
+        Set(hasControlBlock.keys) == peers && Set(phase.keys) == peers
+            && peers.allSatisfy { peer in Set([true, false]).contains(hasControlBlock[peer]!) && Phase.allCases.contains(phase[peer]!) }
             && Set(inbox.keys) == peers
             && peers.allSatisfy { peer in Array<Segment>.all(of: Segment.allCases).contains(inbox[peer]!) }
     }

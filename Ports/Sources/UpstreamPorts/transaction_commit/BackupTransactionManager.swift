@@ -150,7 +150,8 @@ package struct BackupTransactionManagerModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: resourceManagers, to: Phase.allCases).contains(resourceManagerStates)
+        Set(resourceManagerStates.keys) == resourceManagers
+            && resourceManagers.allSatisfy { manager in Phase.allCases.contains(resourceManagerStates[manager]!) }
             && Decision.allCases.contains(coordinatorDecision)
     }
 

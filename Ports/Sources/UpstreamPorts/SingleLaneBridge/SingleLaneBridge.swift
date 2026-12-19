@@ -110,7 +110,7 @@ package struct SingleLaneBridgeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: cars, to: positions).contains(location) && waiting.count <= cars.count
+        Set(location.keys) == cars && cars.allSatisfy { car in positions.contains(location[car]!) } && waiting.count <= cars.count
     }
 
     @TLAName("CarsInBridgeExitBridge") @Temporal func carsExitBridge(@In(\Self.cars) car: Car) -> TemporalProperty {

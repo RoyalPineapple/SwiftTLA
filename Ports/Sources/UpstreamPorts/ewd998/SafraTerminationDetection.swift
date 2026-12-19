@@ -77,8 +77,8 @@ package struct SafraTerminationDetectionModel {
         token.q <= 9 && nodes.allSatisfy { node in counter[node]! <= 3 && pending[node]! <= 3 }
     }
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
-            && Dictionary.all(from: nodes, to: Color.allCases).contains(color)
+        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
+            && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) && Color.allCases.contains(color[node]!) }
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
             && nodes.allSatisfy { node in pending[node]! >= 0 } && nodes.contains(token.pos)
     }

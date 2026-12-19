@@ -37,7 +37,7 @@ package struct TokenRingModel {
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: 0..<counterModulus).contains(counters)
+        Set(counters.keys) == Set(nodes) && nodes.allSatisfy { node in (0..<counterModulus).contains(counters[node]!) }
     }
 
     /// Upstream `UniqueToken`: the counters read c, ..., c, c - 1, ..., c - 1 for some split, modulo M.

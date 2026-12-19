@@ -68,8 +68,9 @@ package struct EWD840Model {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
-            && Dictionary.all(from: nodes, to: Color.allCases).contains(color) && nodes.contains(tpos)
+        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
+            && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) && Color.allCases.contains(color[node]!) }
+            && nodes.contains(tpos)
     }
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool { !terminationDetected || terminated }
     @TLAName("Inv") @Invariant var invariant: Bool { inductiveInvariant }

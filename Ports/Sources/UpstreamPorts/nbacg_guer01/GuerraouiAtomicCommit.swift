@@ -83,10 +83,14 @@ package struct GuerraouiAtomicCommitModel {
         let counts = 0...processCount
         return counts.contains(yesVotesSent) && counts.contains(noVotesSent)
             && counts.contains(faultyYesVotes) && counts.contains(faultyNoVotes)
-            && Dictionary.all(from: processes, to: 0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived)
-            && Dictionary.all(from: processes, to: 0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
-            && Dictionary.all(from: processes, to: [false, true]).contains(suspectsFailure)
+            && Set(yesVotesReceived.keys) == Set(processes) && Set(noVotesReceived.keys) == Set(processes) && Set(phases.keys) == Set(processes)
+            && Set(suspectsFailure.keys) == Set(processes)
+            && processes.allSatisfy { process in
+                (0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived[process]!)
+                    && (0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived[process]!)
+                    && Phase.allCases.contains(phases[process]!)
+                    && Set([false, true]).contains(suspectsFailure[process]!)
+            }
     }
 
     @TLAName("AgrrLtl") @Temporal var agreement: TemporalProperty { .always(!(committed && aborted)) }

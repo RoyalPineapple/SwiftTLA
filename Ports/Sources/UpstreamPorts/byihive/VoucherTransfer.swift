@@ -80,8 +80,12 @@ package struct VoucherTransferModel {
     var transferMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.transfer))) }
     var abortMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort))) }
 
-    var allVouchersAreValid: Bool { Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid])).contains(voucherStatus) }
-    var allLifecyclesAreWorking: Bool { Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working])).contains(lifecyclePhase) }
+    var allVouchersAreValid: Bool {
+        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in Set<VoucherStatus>([.valid]).contains(voucherStatus[voucher]!) }
+    }
+    var allLifecyclesAreWorking: Bool {
+        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in Set<LifecyclePhase>([.working]).contains(lifecyclePhase[voucher]!) }
+    }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) sourceHolder: Participant,
@@ -175,10 +179,17 @@ package struct VoucherTransferModel {
     }
 
     @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working])).contains(lifecyclePhase)
-            && Dictionary.all(from: sourceHolders, to: Set<ParticipantPhase>([.holding, .prepared, .transferred, .aborted])).contains(sourceHolderState)
-            && Dictionary.all(from: destinationHolders, to: Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted])).contains(destinationHolderState)
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(sourceHolderState.keys) == sourceHolders
+            && Set(destinationHolderState.keys) == destinationHolders
+            && vouchers.allSatisfy { voucher in
+                Set<VoucherStatus>([.valid]).contains(voucherStatus[voucher]!) && Set<LifecyclePhase>([.working]).contains(lifecyclePhase[voucher]!)
+            }
+            && sourceHolders.allSatisfy { holder in
+                Set<ParticipantPhase>([.holding, .prepared, .transferred, .aborted]).contains(sourceHolderState[holder]!)
+            }
+            && destinationHolders.allSatisfy { holder in
+                Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted]).contains(destinationHolderState[holder]!)
+            }
             && Set<ProviderPhase>([.initial, .done]).contains(transactionProviderState)
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in

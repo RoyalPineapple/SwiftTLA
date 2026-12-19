@@ -52,7 +52,7 @@ package struct PrisonersModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: otherPrisoners, to: 0...2).contains(timesSwitched)
+        Set(timesSwitched.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(timesSwitched[prisoner]!) }
             && (0...(2 * prisoners.count - 1)).contains(count)
     }
 

@@ -210,8 +210,8 @@ package struct CheckpointCoordinationModel {
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         Set(isNodeUp.keys) == node && Set(networkPath.keys) == links && logValues.contains(leader)
             && Set(replicatedLog.keys) == node && node.allSatisfy { n in Array.all(of: logValues).contains(replicatedLog[n]!) }
-            && Dictionary.all(from: node, to: indices).contains(executionCounter)
-            && Dictionary.all(from: node, to: indices).contains(lastVotePayload)
+            && Set(executionCounter.keys) == node && Set(lastVotePayload.keys) == node
+            && node.allSatisfy { n in indices.contains(executionCounter[n]!) && indices.contains(lastVotePayload[n]!) }
             && Set(currentLease.keys) == node && node.allSatisfy { n in
                 currentLease[n]! == Self.noLease || (node.contains(currentLease[n]!.firstValue!.node)
                     && indices.contains(currentLease[n]!.firstValue!.counter))

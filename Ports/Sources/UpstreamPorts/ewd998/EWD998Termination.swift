@@ -50,7 +50,7 @@ package struct EWD998TerminationModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
+        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) }
             && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
     }
 

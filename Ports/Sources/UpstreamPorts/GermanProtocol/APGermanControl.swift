@@ -91,10 +91,13 @@ package struct APGermanControlModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: CacheState.allCases).contains(cache)
-            && Dictionary.all(from: nodes, to: [Command.empty, .requestShared, .requestExclusive]).contains(requestChannel)
-            && Dictionary.all(from: nodes, to: [Command.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel)
-            && Dictionary.all(from: nodes, to: [Command.empty, .acknowledge]).contains(acknowledgementChannel)
+        Set(cache.keys) == nodes && Set(requestChannel.keys) == nodes && Set(responseChannel.keys) == nodes
+            && Set(acknowledgementChannel.keys) == nodes && nodes.allSatisfy { node in
+                CacheState.allCases.contains(cache[node]!)
+                    && Set<Command>([.empty, .requestShared, .requestExclusive]).contains(requestChannel[node]!)
+                    && Set<Command>([.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel[node]!)
+                    && Set<Command>([.empty, .acknowledge]).contains(acknowledgementChannel[node]!)
+            }
             && awaitingInvalidation.isSubset(of: nodes) && sharers.isSubset(of: nodes)
             && (currentCommand == .empty || Self.requests.contains(currentCommand))
             && (nodes.contains(requester) || requester == noNode)

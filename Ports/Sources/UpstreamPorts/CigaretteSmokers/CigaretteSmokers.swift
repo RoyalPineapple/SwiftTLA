@@ -57,7 +57,8 @@ package struct CigaretteSmokersModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: ingredients, to: [Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers)
+        Set(smokers.keys) == ingredients
+            && ingredients.allSatisfy { ingredient in Set([Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers[ingredient]!) }
             && (offers.contains(offered) || offered.isEmpty)
     }
 

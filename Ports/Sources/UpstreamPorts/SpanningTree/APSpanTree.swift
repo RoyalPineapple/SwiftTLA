@@ -42,7 +42,7 @@ package struct APSpanTreeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: nodes).contains(parent)
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
     }
 }

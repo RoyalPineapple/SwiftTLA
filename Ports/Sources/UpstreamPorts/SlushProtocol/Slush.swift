@@ -203,7 +203,7 @@ package struct SlushModel {
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Dictionary.all(from: node, to: Self.colors.union(Set([noColor]))).contains(pick)
+        Set(pick.keys) == node && node.allSatisfy { id in Self.colors.union(Set([noColor])).contains(pick[id]!) }
             && message.allSatisfy { entry in
                 finished.contains(entry) || (envelopes.contains(entry) && Self.colors.contains(entry.firstValue!.color)
                     && ((entry.firstValue!.type == .query && slushLoopProcess.contains(entry.firstValue!.src)

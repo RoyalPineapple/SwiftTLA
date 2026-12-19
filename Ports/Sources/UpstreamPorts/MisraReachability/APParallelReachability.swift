@@ -81,7 +81,7 @@ package struct APParallelReachabilityModel {
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
-            && Dictionary.all(from: workers, to: nodes).contains(current) && Set(pending.keys) == workers
+            && Set(current.keys) == workers && workers.allSatisfy { worker in nodes.contains(current[worker]!) } && Set(pending.keys) == workers
             && workers.allSatisfy { worker in
                 pending[worker]!.isSubset(of: nodes)
                     && (position[worker] == .publishNextSuccessor || pending[worker]!.isEmpty)
