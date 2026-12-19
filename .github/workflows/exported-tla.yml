@@ -40,3 +40,12 @@ jobs:
           test -x "$JAVA"
           export JAVA
           scripts/check-exported-tla.sh
+      - name: Check every row of the word table against Swift and TLC
+        env:
+          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+        run: |
+          set -euo pipefail
+          export TLC_JAR="$FINITE_GRAPH_TOOL_ROOT/downloads/stock-tlc/tla2tools.jar"
+          JAVA="$(find "$FINITE_GRAPH_TOOL_ROOT" -path '*/bin/java' -type f | head -1)"
+          export JAVA
+          python3 scripts/check-word-table.py
