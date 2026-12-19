@@ -456,7 +456,7 @@ package struct DependencyOrder {
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
         fileprivate static var _configurationIdentity: String {
-            "2f4084b0de04416497d270d2f9bf40ee4bbb21533714ce55df39fb80908e8a9f"
+            "656ae2334c2140a182afc5f9a193a5d0a292d7ba8289c4a039e889496e056d4c"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -528,7 +528,7 @@ package struct DependencyOrder {
             }
             public typealias Property = DependencyOrder.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "2f4084b0de04416497d270d2f9bf40ee4bbb21533714ce55df39fb80908e8a9f"
+                "656ae2334c2140a182afc5f9a193a5d0a292d7ba8289c4a039e889496e056d4c"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1662,6 +1662,11 @@ package struct DependencyOrder {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

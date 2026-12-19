@@ -456,7 +456,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a625b46f39f22ee8c62c5a14964afd2747fb4d4127564bc72f72787b82d1c57f"
+            "fed111d26e47b361a0d6f2184caddef87498484760d31cdb5444d67e4ab1ddf6"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -527,7 +527,7 @@ package struct ValueNumbering {
             }
             public typealias Property = ValueNumbering.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "a625b46f39f22ee8c62c5a14964afd2747fb4d4127564bc72f72787b82d1c57f"
+                "fed111d26e47b361a0d6f2184caddef87498484760d31cdb5444d67e4ab1ddf6"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1576,6 +1576,11 @@ package struct ValueNumbering {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

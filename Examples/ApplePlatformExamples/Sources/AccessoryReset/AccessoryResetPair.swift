@@ -2,9 +2,11 @@ import AccessoryPolicy
 import SwiftTLA
 import SwiftTLAMacros
 
+// The model macro of this module's plugin, which links `ResetPolicy`. It names `SystemMemberModel` as `@TLAModel` does:
+// a model with members gets its conformances from it.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 macro AccessoryModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 @Effects
@@ -17,7 +19,10 @@ enum ResetAccessoryEffect: Sendable {
     case requestLink
 }
 
-/// A model of a hub reset and the notification that clears its accessory's connection.
+/// A hub and an accessory, checked together: one model that holds both as members.
+///
+/// A hub reset can leave the accessory connected to a hub that has no power. The fix is the reset notice: once it is
+/// installed, every reset tells the accessory that its link is lost.
 @AccessoryModel
 struct AccessoryResetPair {
     @TLAModel(effects: ResetHubEffect.self)
@@ -59,20 +64,34 @@ struct AccessoryResetPair {
             effects.requestLink()
         }
 
-        @Action mutating func disconnect() throws {
-            try #when(connected)
-            connected = false
+        /// The hub's notice. It is accepted in every state: an accessory that is already disconnected has nothing to do.
+        @Action mutating func linkLost() {
+            if connected { connected = false }
         }
     }
 
-    @PairBuilder
-    static func pair(hub: MachineInPair<Hub>, accessory: MachineInPair<Accessory>, link: PairLink) -> [any PairComponent] {
-        Deliver(accessory.effects.requestLink, to: hub, as: .linkRequested)
-        Deliver(hub.effects.linkLost, to: accessory, as: .disconnect, unaccepted: .discard)
-        Always("AccessoryNeedsPower") { !link.isQuiet || ResetPolicy.accepts(accessory.state.connected, hub.state.powered) }
-        Always("InstalledNoticeKeepsAccessorySafe") {
-            !hub.state.sendsResetNotice || !link.isQuiet || ResetPolicy.accepts(accessory.state.connected, hub.state.powered)
-        }
-        Reachable("ResetNoticeInstalled") { hub.state.sendsResetNotice }
+    private(set) var hub = Hub()
+    private(set) var accessory = Accessory()
+
+    // A request waits until the hub is powered. A notice is always taken.
+    @Wiring var wires: Wires<Self> {
+        Wire(\.accessory, .requestLink, to: \.hub, .linkRequested)
+        Wire(\.hub, .linkLost, to: \.accessory, .linkLost)
+        Passthrough(\.hub, .installResetNotice)
+        Passthrough(\.hub, .powerOn)
+        Passthrough(\.hub, .reset)
+        Passthrough(\.accessory, .connect)
     }
+
+    /// The shared rule, once no message waits: a connected accessory needs a powered hub.
+    @Invariant var accessoryNeedsPower: Bool {
+        !isIdle || ResetPolicy.accepts(accessory.connected, hub.powered)
+    }
+
+    /// The same rule, once the reset notice is installed.
+    @Invariant var installedNoticeKeepsAccessorySafe: Bool {
+        !hub.sendsResetNotice || !isIdle || ResetPolicy.accepts(accessory.connected, hub.powered)
+    }
+
+    @Reachable var resetNoticeInstalled: Bool { hub.sendsResetNotice }
 }

@@ -237,10 +237,10 @@ struct SequentialRunToCompletionTests {
         #expect(run("pick", in: between) == .send)
         #expect(run("mark", in: between) == .inline(changesInPlace: true))
 
-        // Writes in the arms of a condition change the collections in their own buffers in the run,
-        // while `send` builds the next state as a value.
+        // `apply` returns the loop's condition, so each arm commits its writes twice: once where the process loops
+        // and once where it leaves. Every new collection then has two readers, so no write changes a buffer in place.
         let writes = try emitter(ConditionalCollectionWrites.self).executionReport()
-        #expect(run("apply", in: writes) == .inline(changesInPlace: true))
+        #expect(run("apply", in: writes) == .inline(changesInPlace: false))
         #expect(path("apply", in: writes) == .straightLine(commitsInPlace: true))
 
         // Without a run, no action has a run step.

@@ -700,6 +700,12 @@ import SwiftTLAMacros
 macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyModelPlugin.ModelMacro")
 ```
 
+For a model with members (`@Wiring`), also name `SystemMemberModel` in the
+extension role's conformances, as `@TLAModel` does: such a model gets its
+conformance from it. The
+[accessory reset example](../Examples/ApplePlatformExamples/Sources/AccessoryReset/AccessoryResetPair.swift)
+declares its plugin's macro that way.
+
 Attach `@PolicyModel` to the model. Call the helper from an action or predicate using its Swift name, for example
 `admitted = AdmissionPolicy.permits(ready, locked)`.
 The same function is callable with ordinary Swift `Bool` arguments outside the

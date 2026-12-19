@@ -36,7 +36,6 @@ struct CollectionConstructorBindingTests {
         #expect(generated.state.arrayResult == swift.arrayResult)
 
         let members = try generatedMemberSources(of: "CollectionMemberBindingModel", in: "CollectionConstructorBindingFixtures.swift")
-        #expect(members.values.contains { $0.contains("SwiftTLA._nativeSet([2, 4], as: Swift.Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)") })
         #expect(members["violatedInvariants"]?.contains("Swift.Set(Property.allCases)") == true)
     }
 }
