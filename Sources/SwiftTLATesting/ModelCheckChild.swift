@@ -29,6 +29,8 @@ public func _runCheckInChild<Machine: StateMachine>(
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection)
         let initial = try initialMachines()
+        // A model that never checks for a stop (it has no steps) is not asked to here either.
+        let stopping: Stopping = Machine.checksDeadlock ? stopping : .allowed
         let search = try SwiftTLA.CheckReport(initial: initial,
             checking: ModelChecks(properties: claims.checked, checkDeadlock: stopping == .isFinding),
             maximumStates: maximumStates, behavior: .specification, fairness: { try $0.fairnessConditions() },
