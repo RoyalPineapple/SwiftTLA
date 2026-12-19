@@ -12,7 +12,13 @@ struct ClosedWorld {
         "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection", "SetAlgebra",
         "Equatable", "Hashable", "Comparable", "CaseIterable", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "Numeric",
         "AdditiveArithmetic", "ExpressibleByIntegerLiteral", "ExpressibleByArrayLiteral", "ExpressibleByDictionaryLiteral",
-        "ExpressibleByStringLiteral", "ExpressibleByBooleanLiteral", "ExpressibleByNilLiteral"
+        "ExpressibleByStringLiteral", "ExpressibleByBooleanLiteral", "ExpressibleByNilLiteral",
+        // What the standard words give back on the way: an extension of one of these is on the path of a word too.
+        "ArraySlice", "Slice", "Substring", "Character", "ReversedCollection", "LazySequence", "LazyCollection", "LazyMapSequence",
+        "LazyFilterSequence", "IndexingIterator", "EnumeratedSequence", "Zip2Sequence", "PartialRangeFrom", "PartialRangeUpTo",
+        "PartialRangeThrough", "StrideTo", "StrideThrough", "Strideable", "IteratorProtocol", "LazySequenceProtocol",
+        "LazyCollectionProtocol", "SignedNumeric", "CustomStringConvertible", "Sendable", "Int8", "Int16", "Int32", "Int64", "UInt",
+        "UInt8", "UInt16", "UInt32", "UInt64", "Double", "Float"
     ]
     /// Names the compiler asks for when it gives a literal its type.
     static let literalTypes: Set<String> = [
@@ -37,12 +43,63 @@ struct ClosedWorld {
         refusals.append(Refusal(message: message, span: span(node)))
     }
 
+    /// Every `typealias` of the file by its bare name, wherever it is written.
+    private(set) var aliases: [String: TypeSyntax] = [:]
+
+    private final class Aliases: SyntaxVisitor {
+        var found: [String: TypeSyntax] = [:]
+        override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+            found[node.name.text] = node.initializer.value
+            return .visitChildren
+        }
+    }
+
     mutating func scan(_ tree: SourceFileSyntax) {
+        let all = Aliases(viewMode: .sourceAccurate)
+        all.walk(tree)
+        aliases = all.found
         for item in tree.statements { scan(item.item, inExtension: false) }
     }
 
+    /// The standard type a written type reaches, if it reaches one: through `Swift.`, through a
+    /// member such as `Dictionary.Values`, through sugar, or through this file's aliases.
+    private func standard(_ type: TypeSyntax, _ seen: Set<String> = []) -> String? {
+        if type.is(ArrayTypeSyntax.self) { return "Array" }
+        if type.is(DictionaryTypeSyntax.self) { return "Dictionary" }
+        if type.is(OptionalTypeSyntax.self) || type.is(ImplicitlyUnwrappedOptionalTypeSyntax.self) { return "Optional" }
+        var names: [String] = []
+        var rest: TypeSyntax? = type
+        while let next = rest {
+            if let member = next.as(MemberTypeSyntax.self) {
+                names.append(member.name.text)
+                rest = member.baseType
+            } else if let plain = next.as(IdentifierTypeSyntax.self) {
+                names.append(plain.name.text)
+                rest = nil
+            } else {
+                // A base that is not a name, such as `[Int].Index`.
+                return standard(next, seen) ?? type.trimmedDescription
+            }
+        }
+        if names.last == "Swift" { return names.first }
+        for name in names {
+            if Self.standardTypes.contains(name) { return name }
+            if !seen.contains(name), let target = aliases[name], let reached = standard(target, seen.union([name])) { return reached }
+        }
+        return nil
+    }
+
     private mutating func scan(_ node: some SyntaxProtocol, inExtension: Bool) {
-        if let alias = node.as(TypeAliasDeclSyntax.self) {
+        if let conditional = node.as(IfConfigDeclSyntax.self) {
+            // Which branch is compiled is decided elsewhere, so every branch is read.
+            for clause in conditional.clauses {
+                switch clause.elements {
+                case .statements(let items): for item in items { scan(item.item, inExtension: inExtension) }
+                case .decls(let members): for member in members { scan(member.decl, inExtension: inExtension) }
+                default: break
+                }
+            }
+        } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
             if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
                 refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
@@ -69,12 +126,15 @@ struct ClosedWorld {
                 refuse(function.name, "A function named `\(name)` hides the standard one the subset reads.")
             }
         } else if let extended = node.as(ExtensionDeclSyntax.self) {
-            let name = extended.extendedType.as(IdentifierTypeSyntax.self)?.name.text ?? extended.extendedType.trimmedDescription
-            let sugared =
-                extended.extendedType.is(ArrayTypeSyntax.self) || extended.extendedType.is(DictionaryTypeSyntax.self)
-                || extended.extendedType.is(OptionalTypeSyntax.self)
-            if sugared || Self.standardTypes.contains(name) {
-                refuse(extended.extendedType, "An extension of `\(name)` can give a standard word another meaning for every model in the module.")
+            let name = extended.extendedType.trimmedDescription
+            let named = extended.extendedType.is(IdentifierTypeSyntax.self) || extended.extendedType.is(MemberTypeSyntax.self)
+            if let reached = standard(extended.extendedType) {
+                let through = reached == name ? "" : ", which is `\(reached)`,"
+                refuse(
+                    extended.extendedType,
+                    "An extension of `\(name)`\(through) can give a standard word another meaning for every model in the module.")
+            } else if !named {
+                refuse(extended.extendedType, "An extension names the type it extends, in the subset.")
             } else {
                 members(of: extended.memberBlock, owner: name)
             }
@@ -86,9 +146,15 @@ struct ClosedWorld {
     }
 
     /// A value type in a file with models keeps the equality, hashing and case list Swift writes.
-    private mutating func members(of block: MemberBlockSyntax, owner: String) {
-        for member in block.members {
-            if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.text) {
+    private mutating func members(of block: MemberBlockSyntax, owner: String) { members(block.members, owner: owner) }
+
+    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String) {
+        for member in list {
+            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+                for clause in conditional.clauses {
+                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
+                }
+            } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.text) {
                 refuse(function.name, "`\(owner)` keeps the `\(function.name.text)` Swift writes for it; a hand-written one is not in the subset.")
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
