@@ -16,24 +16,43 @@ indirect enum Transition {
 struct Sequencer {
     let translate: Translator
 
-    func transition(_ body: [Stmt], _ scope: Translator.Scope) throws(ExportDefect) -> Transition {
-        guard let first = body.first else { return .update(scope.assigned) }
+    /// A body as one step, and the condition under which Swift runs it without a trap
+    /// (`nil` when it cannot trap).
+    struct Step {
+        let transition: Transition
+        let defined: TLA?
+    }
+
+    func step(_ body: [Stmt], _ scope: Translator.Scope) throws(ExportDefect) -> Step {
+        guard let first = body.first else { return Step(transition: .update(scope.assigned), defined: nil) }
         let rest = Array(body.dropFirst())
         switch first {
         case .when(let condition, _):
-            return .guarded(try translate.expression(condition, scope), try transition(rest, scope))
+            let test = try translate.expression(condition, scope)
+            let after = try step(rest, scope)
+            // What follows a `#when` runs only if it let the step through.
+            return Step(
+                transition: .guarded(test.tla, after.transition),
+                defined: Defined.all([test.defined, Defined.when(test.tla, after.defined)]))
         case .assign(let field, let value, _):
             var next = scope
-            next.assigned[field.index] = try translate.expression(value, scope)
-            return try transition(rest, next)
+            let assigned = try translate.expression(value, scope)
+            next.assigned[field.index] = assigned.tla
+            let after = try step(rest, next)
+            return Step(transition: after.transition, defined: Defined.all([assigned.defined, after.defined]))
         case .local(let local, let value, _):
             var next = scope
-            next.locals[local.index] = try translate.expression(value, scope)
-            return try transition(rest, next)
+            let bound = try translate.expression(value, scope)
+            next.locals[local.index] = bound.tla
+            let after = try step(rest, next)
+            return Step(transition: after.transition, defined: Defined.all([bound.defined, after.defined]))
         case .branch(let condition, let yes, let no, _):
             // What follows the `if` runs after either arm, so it continues both.
-            return .branch(
-                try translate.expression(condition, scope), try transition(yes + rest, scope), try transition(no + rest, scope))
+            let test = try translate.expression(condition, scope)
+            let taken = try step(yes + rest, scope), other = try step(no + rest, scope)
+            return Step(
+                transition: .branch(test.tla, taken.transition, other.transition),
+                defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
         }
     }
 }

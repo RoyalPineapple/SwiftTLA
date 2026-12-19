@@ -10,6 +10,10 @@ struct Names {
     let actions: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
+    /// `<action>_defined` and `<claim>_defined`: the invariant that the action or claim runs
+    /// without a Swift trap. Used only where a trap is possible.
+    let actionsDefined: [TLAName]
+    let claimsDefined: [TLAName]
 
     // Names the export defines itself. The gate keeps authored names off them.
     static let initial = TLAName("Init")!
@@ -38,8 +42,10 @@ struct Names {
         for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
         parameters = perAction
         claims = try names(model.claims.map(\.name))
-        let global = [Self.initial, Self.next, Self.specification, Self.variables, Self.typeInvariant]
-            + constants + fields + actions + claims
+        actionsDefined = actions.map { TLAName($0.text + "_defined")! }
+        claimsDefined = claims.map { TLAName($0.text + "_defined")! }
+        var global: [TLAName] = [Self.initial, Self.next, Self.specification, Self.variables, Self.typeInvariant]
+        for list in [Prelude.names, constants, fields, actions, claims, actionsDefined, claimsDefined] { global += list }
         guard Set(global).count == global.count else { throw ExportDefect("two declarations share a TLA+ name") }
     }
 }

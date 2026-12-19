@@ -6,6 +6,11 @@ struct Rule {
     let tla: @Sendable ([TLA]) -> TLA
     /// The standard module the result needs, if any.
     var module: StandardModule?
+    /// The condition on the translated operands under which Swift does not trap, for an
+    /// operation that can. `Definedness` turns it into an invariant.
+    var definedWhen: (@Sendable ([TLA]) -> TLA)?
+    /// Whether the TLA+ form calls the `Swift…` definitions of `Prelude`.
+    var usesPrelude = false
 }
 
 enum StandardModule: String, CaseIterable, Comparable {
@@ -17,12 +22,7 @@ enum StandardModule: String, CaseIterable, Comparable {
 extension Op {
     /// The table: one row for every operation the gate can accept. The `switch` has no
     /// `default`, so a new `Op` does not compile until it has a row here.
-    ///
-    /// `nil` marks an operation that can trap in Swift for a reason TLC would not report
-    /// (a zero divisor, an index out of range). Those need the definedness pass, which is not
-    /// built yet; until it is, the export stops on them and does not write TLA+ that could
-    /// silently disagree with the Swift.
-    var rule: Rule? {
+    var rule: Rule {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
@@ -30,7 +30,16 @@ extension Op {
         case .intSubtract: Rule(tla: { .infix(.minus, $0[0], $0[1]) }, module: .integers)
         case .intMultiply: Rule(tla: { .infix(.times, $0[0], $0[1]) }, module: .integers)
         case .intNegate: Rule(tla: { .prefix(.negate, $0[0]) }, module: .integers)
-        case .intDivide, .intRemainder: nil
+        // Swift rounds a quotient toward zero and TLA+ rounds it down, so these go through the
+        // prelude. Swift traps on a zero divisor.
+        case .intDivide:
+            Rule(
+                tla: { .call(Prelude.quotient, [$0[0], $0[1]]) }, module: .integers,
+                definedWhen: { .infix(.notEqual, $0[1], .int(0)) }, usesPrelude: true)
+        case .intRemainder:
+            Rule(
+                tla: { .call(Prelude.remainder, [$0[0], $0[1]]) }, module: .integers,
+                definedWhen: { .infix(.notEqual, $0[1], .int(0)) }, usesPrelude: true)
         case .intLess: Rule(tla: { .infix(.less, $0[0], $0[1]) }, module: .integers)
         case .intLessOrEqual: Rule(tla: { .infix(.lessOrEqual, $0[0], $0[1]) }, module: .integers)
         case .intGreater: Rule(tla: { .infix(.greater, $0[0], $0[1]) }, module: .integers)
@@ -38,7 +47,7 @@ extension Op {
         case .equal: Rule(tla: { .infix(.equal, $0[0], $0[1]) })
         case .notEqual: Rule(tla: { .infix(.notEqual, $0[0], $0[1]) })
         // `&&` and `||` skip their right side in Swift. That only shows when the right side can
-        // trap, and no operation with a rule here can.
+        // trap; `Translator` asks for the right side's condition only where Swift evaluates it.
         case .and: Rule(tla: { .infix(.and, $0[0], $0[1]) })
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
@@ -50,7 +59,13 @@ extension Op {
         case .setCount: Rule(tla: { .call(TLAName("Cardinality")!, [$0[0]]) }, module: .finiteSets)
         case .setIsEmpty: Rule(tla: { .infix(.equal, $0[0], .set([])) })
         case .arrayCount: Rule(tla: { .call(TLAName("Len")!, [$0[0]]) }, module: .sequences)
-        case .arraySubscript: nil
+        // A Swift array counts from 0 and a TLA+ sequence from 1. Swift traps outside the array.
+        case .arraySubscript:
+            Rule(
+                tla: { .apply($0[0], [.infix(.plus, $0[1], .int(1))]) }, module: .sequences,
+                definedWhen: {
+                    .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, .call(TLAName("Len")!, [$0[0]]), .int(1))))
+                })
         case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
         }
     }

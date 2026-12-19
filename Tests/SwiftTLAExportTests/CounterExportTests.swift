@@ -125,13 +125,4 @@ import Testing
         #expect(try String(contentsOf: module, encoding: .utf8) == exported.tla)
         #expect(try String(contentsOf: configuration, encoding: .utf8) == exported.configuration)
     }
-
-    @Test func anOperationThatNeedsTheDefinednessPassStopsTheExport() throws {
-        let at = Self.at
-        let quotient = try Expr.apply(.intDivide, [.int(6, at: at), .int(2, at: at)], at: at)
-        let model = try Model(
-            name: Name("Divides"), span: at, constants: [.init(name: Name("half"), value: quotient, span: at)],
-            fields: [], locals: [], actions: [], claims: [])
-        #expect(throws: ExportDefect.self) { try model.exported() }
-    }
 }

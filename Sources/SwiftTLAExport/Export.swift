@@ -16,8 +16,10 @@ extension Model {
         var declarations: [TLADeclaration] = []
 
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
+        let preludeAt = declarations.count
+        var invariants: [TLAName] = []
         for (index, constant) in constants.enumerated() {
-            declarations.append(.define(names.constants[index], as: try translate.expression(constant.value, .init())))
+            declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value)))
         }
         if fields.count > 1 {
             declarations.append(.define(Names.variables, as: .tuple(names.fields.map { .name($0) })))
@@ -29,9 +31,9 @@ extension Model {
         for (index, field) in fields.enumerated() {
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), try translate.expression(value, .init())))
+                starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value)))
             case .anyOf(let choices):
-                starts.append(.infix(.isIn, .name(names.fields[index]), try translate.expression(choices, .init())))
+                starts.append(.infix(.isIn, .name(names.fields[index]), try translate.fixed(choices)))
             }
         }
         declarations.append(.define(Names.initial, as: .conjunction(starts)))
@@ -41,19 +43,26 @@ extension Model {
         for (index, action) in actions.enumerated() {
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters)
-            let body = formula(try sequencer.transition(action.body, scope), names)
-            declarations.append(.define(names.actions[index], parameters: parameters, as: body))
+            let body = try sequencer.step(action.body, scope)
+            declarations.append(.define(names.actions[index], parameters: parameters, as: formula(body.transition, names)))
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
+            // The step must run without a trap for every choice too.
             var step = TLA.call(names.actions[index], parameters.map { .name($0) })
+            var defined = body.defined
             for (position, parameter) in action.parameters.enumerated().reversed() {
-                let domain: TLA
+                let domain: Translator.Translated
                 switch parameter.domain {
-                case .wholeType: domain = translate.values(of: parameter.type)
+                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.expression(members, .init(parameters: Array(parameters.prefix(position))))
                 }
-                step = .quantified(.exists, parameters[position], in: domain, step)
+                step = .quantified(.exists, parameters[position], in: domain.tla, step)
+                defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
+            }
+            if let defined {
+                declarations.append(.define(names.actionsDefined[index], as: defined))
+                invariants.append(names.actionsDefined[index])
             }
             steps.append(step)
             switch action.fairness {
@@ -68,17 +77,24 @@ extension Model {
         declarations.append(.define(Names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 
         for (index, claim) in claims.enumerated() {
-            declarations.append(.define(names.claims[index], as: try translate.expression(claim.condition, .init())))
+            let condition = try translate.expression(claim.condition, .init())
+            if let defined = condition.defined {
+                declarations.append(.define(names.claimsDefined[index], as: defined))
+                invariants.append(names.claimsDefined[index])
+            }
+            declarations.append(.define(names.claims[index], as: condition.tla))
+            invariants.append(names.claims[index])
         }
         let typed = fields.enumerated().map { index, field in
             TLA.infix(.isIn, .name(names.fields[index]), translate.values(of: field.type))
         }
         declarations.append(.define(Names.typeInvariant, as: .conjunction(typed)))
 
+        if translate.usesPrelude { declarations.insert(contentsOf: Prelude.declarations, at: preludeAt) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
         var configuration = ["SPECIFICATION \(Names.specification.text)"]
-        configuration += (names.claims + [Names.typeInvariant]).map { "INVARIANT \($0.text)" }
+        configuration += (invariants + [Names.typeInvariant]).map { "INVARIANT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine.
         configuration.append("CHECK_DEADLOCK FALSE")
         return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n")
