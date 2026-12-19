@@ -515,6 +515,7 @@ public struct CompiledModel: Sendable {
 
     package static func sourceDeclaration(in source: String, named name: String) throws -> any DeclGroupSyntax & NamedDeclSyntax {
         let file = try AuthoredSwiftSource.parse(source)
+        try StandardTypeExtensions.reject(in: file)
         // Keep the declaration attached so source locations still refer to the caller's file.
         let models = file.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
             if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
@@ -663,6 +664,58 @@ public struct CompiledModel: Sendable {
             }
         }
         return result
+    }
+}
+
+/// A model's steps run the author's Swift as the compiler resolved it. A same-module extension of a standard type can
+/// add a method that Swift prefers to the standard one, so the run changes while the exported TLA+ does not.
+/// The attached macro sees only the model declaration; this check runs where the whole file is read.
+package enum StandardTypeExtensions {
+    static let standardTypes: Set<String> = [
+        "Set", "Array", "Dictionary", "Optional", "Range", "ClosedRange", "String", "Int", "Bool"
+    ]
+
+    package static func reject(in file: SourceFileSyntax) throws {
+        let finder = Finder(viewMode: .sourceAccurate)
+        finder.walk(file)
+        guard let first = finder.found.first else { return }
+        let type = first.type
+        throw SourceParseDiagnostic(
+            message: "An extension of `\(type)` in a model file can change what the model's Swift does "
+                + "without changing the exported TLA+. Move it out or rename the method.",
+            source: first.member, expected: "no method, subscript or operator in an extension of `\(type)` in a model file",
+            nextSafeAction: "Move the extension to a file that is not a model file, or give the member a name "
+                + "that the standard library does not use.")
+    }
+
+    /// The standard type an extension names, with `Swift.`, generic arguments and sugar removed.
+    static func standardType(_ type: TypeSyntax) -> String? {
+        let name: String?
+        if type.is(ArrayTypeSyntax.self) {
+            name = "Array"
+        } else if type.is(DictionaryTypeSyntax.self) {
+            name = "Dictionary"
+        } else if type.is(OptionalTypeSyntax.self) {
+            name = "Optional"
+        } else if let member = type.as(MemberTypeSyntax.self) {
+            name = member.baseType.as(IdentifierTypeSyntax.self)?.name.text == "Swift" ? member.name.text : nil
+        } else {
+            name = type.as(IdentifierTypeSyntax.self)?.name.text
+        }
+        return name.flatMap { standardTypes.contains($0) ? $0 : nil }
+    }
+
+    private final class Finder: SyntaxVisitor {
+        var found: [(type: String, member: DeclSyntax)] = []
+
+        override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+            guard let type = StandardTypeExtensions.standardType(node.extendedType) else { return .skipChildren }
+            for item in node.memberBlock.members
+            where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(SubscriptDeclSyntax.self) {
+                found.append((type, item.decl))
+            }
+            return .skipChildren
+        }
     }
 }
 

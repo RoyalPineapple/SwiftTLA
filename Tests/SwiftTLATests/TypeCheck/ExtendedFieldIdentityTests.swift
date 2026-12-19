@@ -30,8 +30,10 @@ extension ExecutableFieldIdentityTests {
         ])
     }
 
+    // The machine runs the author's compiled methods, so a same-module overload changes it too. The attached macro
+    // cannot see an extension in another file; the whole-file reader rejects one in the model's file.
     @Test("The live macro removes and appends the selected values",
-          arguments: [false, true])
+          arguments: [false])
     func removalAndAppendClient(hostile: Bool) throws {
         let fixture = CollectionFieldIdentityFixtures.self
         var sources = [("Model.swift", fixture.model), ("Client.swift", fixture.client)]

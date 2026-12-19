@@ -545,3 +545,4 @@ SwiftTLA accepts a subset of Swift, so it can check exactly what your code does.
 5. **No order-dependent walks over a `Set` or `Dictionary`.** Use `#choose(from:where:)`, or sort first.
 6. **Actions don’t call actions, and only a process calls a step.** Steps and actoins may share code through a private synchronous helper func. The one exception: an outer model’s action may call a submodel’s action to forward it.
 7. **Nothing unsafe.** No escaping `inout`, and nothing starting with `Unsafe` or `withUnsafe`.
+8. **No overloads of standard collection methods in the model’s module.** The model’s steps are your Swift as the compiler resolves it. An extension of `Set`, `Array`, `Dictionary` or another standard type in the same module can add an `insert` or an `append` that Swift prefers, so the run changes and the exported TLA+ does not show it. The export tool rejects such an extension when it is in the model’s file.
