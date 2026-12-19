@@ -30,7 +30,7 @@ import Testing
     @Test(arguments: TLAPrefixOperator.allCases)
     func prefixAndInfix(prefix: TLAPrefixOperator) {
         let gap = prefix.rawValue.first!.isLetter ? " " : ""
-        // SUBSET, UNION and DOMAIN are bracketed for two SANY readings at once (see `TLAOperators`),
+        // SUBSET, UNION and DOMAIN are bracketed for SANY before and after its 2026 change (see `TLAOperators`),
         // so the library parser alone cannot say which of their brackets are needless.
         let twoReadings: Set<TLAPrefixOperator> = [.powerSet, .bigUnion, .domain]
         for infix in TLAInfixOperator.allCases {

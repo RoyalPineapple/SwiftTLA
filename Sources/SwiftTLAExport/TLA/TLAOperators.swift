@@ -69,11 +69,11 @@ public enum TLAPrefixOperator: String, CaseIterable, Sendable {
         case .not: TLAPrecedence(40, 40, .left)
         case .negate: TLAPrecedence(120, 120, .none)
         case .always, .eventually, .enabled, .unchanged: TLAPrecedence(40, 150, .none)
-        // Two readings exist. "Specifying Systems" and TLAPlusSyntax give SUBSET and UNION 8-8 and
-        // DOMAIN 9-9. The SANY in the pinned TLC release behaves as 10-13 for all three: it rejects
-        // `SUBSET a + b` with a precedence conflict and reads `SUBSET a \union b` as
-        // `(SUBSET a) \union b`. The range here spans both, so the text is bracketed wherever
-        // the two would differ and means the same under either.
+        // SANY changed these three in November 2026 (tlaplus 417491ec7): SUBSET and UNION from
+        // 10-13 to 8-8, DOMAIN from 10-13 to 9-9, as "Specifying Systems" documents them.
+        // TLAPlusSyntax follows the new numbers; the TLC release this package pins for
+        // comparison still has the old ones and rejects `SUBSET a + b`. The range here spans
+        // both, so the text is bracketed wherever the two differ and parses the same in either.
         case .powerSet, .bigUnion: TLAPrecedence(80, 130, .none)
         case .domain: TLAPrecedence(90, 130, .none)
         }
