@@ -12,7 +12,7 @@ struct CrossFileMachineConformanceTests {
 
         @TLAModel
         struct CrossFileChoice {
-            var value = 0
+            private(set) var value = 0
 
             @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
                 let selected = try #oneOf(1...3)
@@ -25,7 +25,7 @@ struct CrossFileMachineConformanceTests {
         @TLAModel
         struct CrossFileConfiguredChoice {
             let limit: Int
-            var value = 0
+            private(set) var value = 0
 
             @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
                 let selected = try #oneOf(1...3)

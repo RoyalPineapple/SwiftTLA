@@ -40,4 +40,17 @@ struct ArrayMutationTests {
         #expect(action.model.statements == [.set(target: .root("items"),
             value: .tupleSwapping(.variable("items"), .int(1), .add(.variable("last"), .int(1))))])
     }
+
+    #if os(macOS) || os(Linux)
+    /// `swapAt` past the last item is an index out of range in the author's action, which stops the process: the check
+    /// catches the stop in a child process.
+    @Test("An invalid second swap index stops the process")
+    func swapOutOfBounds() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? SwappableItems.Machine.makeMachine() else { return }
+            _ = try? machine.step(.swap(last: machine.state.items.count))
+        }
+    }
+    #endif
 }

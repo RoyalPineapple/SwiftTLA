@@ -88,9 +88,9 @@ private enum FieldIdentityGuardFixture {
 
         @TLAModel
         struct FieldIdentityGuardOrder {
-            var value: Int = 0
-            var prefix: Int = 0
-            var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var value: Int = 0
+            private(set) var prefix: Int = 0
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
 
             @Action mutating func blocked() throws {
                 try #when(value == 0)

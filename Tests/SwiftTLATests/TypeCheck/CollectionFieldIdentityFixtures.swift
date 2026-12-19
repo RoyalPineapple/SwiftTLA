@@ -7,13 +7,13 @@ enum CollectionFieldIdentityFixtures {
 
         @TLAModel
         struct CollectionIdentity {
-            var members: Swift.Set<Int> = [1, 4]
-            var values: [Int] = [2, 2]
-            var cursor: Int = #anyOf(Swift.Set<Int>([1, 3]))
-            var spare: Int = 1
-            var observed: Int = 0
-            var maximum: Int = 9_223_372_036_854_775_807
-            var ready: Bool = true
+            private(set) var members: Swift.Set<Int> = [1, 4]
+            private(set) var values: [Int] = [2, 2]
+            private(set) var cursor: Int = #anyOf(Swift.Set<Int>([1, 3]))
+            private(set) var spare: Int = 1
+            private(set) var observed: Int = 0
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var ready: Bool = true
 
             @Action mutating func removeMember() throws {
                 try #when(ready)

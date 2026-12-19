@@ -107,4 +107,18 @@ struct ElementWriteBeforeBranchTests {
         #expect(alias == [2, 0])
         withExtendedLifetime(alias) {}
     }
+
+    #if os(macOS) || os(Linux)
+    @Test("A repeat that reaches a count of three under a limit of three divides by zero and stops the process")
+    func divisionByZeroStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? ElementWriteBeforeBranch.Machine.makeMachine(
+                configuration: .init(width: 2, input: [1, 1, 1], limit: 3)) else { return }
+            guard (try? machine.step(.tally)) != nil, (try? machine.step(.tally)) != nil else { return }
+            // The third step writes 3, passes the guard at limit 3, and computes 12 / (3 - 3).
+            _ = try? machine.step(.tally)
+        }
+    }
+    #endif
 }

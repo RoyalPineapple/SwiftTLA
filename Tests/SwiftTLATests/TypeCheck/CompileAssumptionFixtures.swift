@@ -7,12 +7,12 @@ enum CompileAssumptionFixtures {
 
         @TLAModel
         struct AssumptionInsertionModel {
-            var count: Int = 0
-            var spare: Int = 47
-            var maximum: Int = 9_223_372_036_854_775_807
-            var seen: Swift.Set<Int> = [0]
-            var flags: Swift.Set<Bool> = [false]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 47
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var flags: Swift.Set<Bool> = [false]
+            private(set) var ready: Bool = true
 
             @Action mutating func ordered() throws {
                 try #when(ready)

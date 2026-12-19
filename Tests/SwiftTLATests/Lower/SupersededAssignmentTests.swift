@@ -23,6 +23,18 @@ struct SupersededAssignmentTests {
         #expect(committed.state == target)
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("From a limit of Int.max the superseded write overflows and stops the process")
+    func supersededOverflowStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var failure = (try? SupersededAssignmentModel.Machine.initialMachines())?
+                .first(where: { $0.state.limit == Int.max }) else { return }
+            _ = try? failure.step(.advance)
+        }
+    }
+    #endif
+
     @Test("Pinned TLC checks the actual action and its ordered overflow history", .enabled(if: pinnedTLCIsInstalled),
           arguments: [Int.max - 1, Int.max])
     func emittedSupersededAssignmentOutcome(limit: Int) throws {

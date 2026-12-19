@@ -16,10 +16,10 @@ private func bufferModel(width: Int) -> String {
 
         @TLAModel
         struct BufferMachine {
-            var left: [Int] = [\(entries)]
-            var right: [Int] = [\(entries)]
-            var ready: Bool = true
-            var limit: Int = 9_223_372_036_854_775_807
+            private(set) var left: [Int] = [\(entries)]
+            private(set) var right: [Int] = [\(entries)]
+            private(set) var ready: Bool = true
+            private(set) var limit: Int = 9_223_372_036_854_775_807
 
             @Action mutating func write() throws {
                 try #when(ready)

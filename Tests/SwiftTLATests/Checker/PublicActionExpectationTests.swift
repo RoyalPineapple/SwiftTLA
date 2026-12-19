@@ -29,16 +29,16 @@ struct PublicActionExpectationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Branch {
-            var value = 0
+            private(set) var value = 0
 
-            @TLAName("branch") @Process static func run() async throws {
+            @TLAName("branch") @Process private static func run() async throws {
                 while true {
                     while try await choose() {}
                     try await other()
                 }
             }
 
-            @Step mutating func choose() throws -> Bool {
+            @Step private mutating func choose() throws -> Bool {
                 let repeatChoice = try #oneOf(Set([false, true]))
                 if repeatChoice {
                     try #when(value == 0)
@@ -49,7 +49,7 @@ struct PublicActionExpectationTests {
                 }
             }
 
-            @Step mutating func other() {}
+            @Step private mutating func other() {}
         }
 
         enum BranchChecks {
@@ -365,13 +365,13 @@ struct PublicActionExpectationTests {
 
         @TLAModel struct Accumulator {
             let increment: Int
-            var value: Int = 9_223_372_036_854_775_807
+            private(set) var value: Int = 9_223_372_036_854_775_807
 
-            @TLAName("accumulate") @Process static func run() async throws {
+            @TLAName("accumulate") @Process private static func run() async throws {
                 while true { try await add() }
             }
 
-            @Step mutating func add() { value += increment }
+            @Step private mutating func add() { value += increment }
         }
         @main struct Client {
             static func main() throws {

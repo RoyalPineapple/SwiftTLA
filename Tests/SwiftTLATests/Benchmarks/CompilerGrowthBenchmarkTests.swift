@@ -47,17 +47,17 @@ private struct GrowthSample: Sendable {
                 """
             } + [add]
         }
-        let branches = flags.map { "var \($0): Bool = #anyOf(Set([false, true]))" }.joined(separator: "\n")
-        let statements = (["#when(ready)"] + body).joined(separator: "\n")
+        let branches = flags.map { "private(set) var \($0): Bool = #anyOf(Set([false, true]))" }.joined(separator: "\n")
+        let statements = (["try #when(ready)"] + body).joined(separator: "\n")
         let steps = actions.map { name in
-            let annotation = axis == .actions ? "@Step " : "@Action "
-            return "\(annotation)mutating func \(name)() {\n\(statements)\n}"
+            let annotation = axis == .actions ? "@Step private " : "@Action "
+            return "\(annotation)mutating func \(name)() throws {\n\(statements)\n}"
         }.joined(separator: "\n")
         let process: String
         if axis == .actions {
-            let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
+            let turns = actions.map { "try await \($0)()" }.joined(separator: "\n")
             process = """
-                @TLAName("growth") @Process static func run() async throws {
+                @TLAName("growth") @Process private static func run() async throws {
                     \(turns)
                 }
                 """
@@ -70,8 +70,8 @@ private struct GrowthSample: Sendable {
 
             @TLAModel
             struct GrowthMachine {
-                var value: Int = #anyOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
-                var ready: Bool = #anyOf(Set([false, true]))
+                private(set) var value: Int = #anyOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
+                private(set) var ready: Bool = #anyOf(Set([false, true]))
                 \(branches)
                 \(process)
                 \(steps)

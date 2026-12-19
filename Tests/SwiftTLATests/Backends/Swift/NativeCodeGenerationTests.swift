@@ -39,7 +39,7 @@ struct NativeCodeGenerationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Counter {
-            var count = 0
+            private(set) var count = 0
 
             @Action mutating func tick() { count += 1 }
         }

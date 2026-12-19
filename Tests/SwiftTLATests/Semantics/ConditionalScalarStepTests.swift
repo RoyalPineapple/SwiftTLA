@@ -108,3 +108,27 @@ struct ConditionalScalarStepTests {
         #expect(disabled > 0)
     }
 }
+
+// The steps plain Swift finds failing trap in the author's method, which stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension ConditionalScalarStepTests {
+    @Test("a scan whose condition overflows stops the process")
+    func overflowingConditionStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalScalarScan.Machine.makeMachine(
+                .init(cursor: 0, total: Int.max, bound: 1, parked: 0), configuration: .init(input: [2]))
+            _ = try? machine?.step(.scan)
+        }
+    }
+
+    @Test("a scan that reads past the end of the input stops the process")
+    func readPastInputStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalScalarScan.Machine.makeMachine(
+                .init(cursor: 0, total: 0, bound: 1, parked: 0), configuration: .init(input: []))
+            _ = try? machine?.step(.scan)
+        }
+    }
+}
+#endif

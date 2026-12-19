@@ -27,7 +27,7 @@ struct AuthoredRunToCompletionTests {
     }
 
     @Test("an authored terminal action cannot impose another guard or write state",
-          arguments: ["#when(value == 0)", "value = 2"])
+          arguments: ["try #when(value == 0)", "value = 2"])
     func rejectsNonStutteringTerminal(_ statement: String) throws {
         func model(terminalSuffix: String) throws -> CompiledModel {
             try CompiledModel(source: """

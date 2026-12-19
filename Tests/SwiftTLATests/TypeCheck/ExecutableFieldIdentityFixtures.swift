@@ -7,12 +7,12 @@ enum ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct ExecutableTwins {
-            var first: Int = 0
-            var second: Int = #anyOf(Swift.Set<Int>([0, 8]))
-            var result: Int = 0
-            var unread: Int = 17
-            var ready: Bool = true
-            var decoy: Bool = false
+            private(set) var first: Int = 0
+            private(set) var second: Int = #anyOf(Swift.Set<Int>([0, 8]))
+            private(set) var result: Int = 0
+            private(set) var unread: Int = 17
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
 
             @Action mutating func copyTwin() throws {
                 try #when(ready)
@@ -71,11 +71,11 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityCounter {
-            var count: Int = 0
-            var spare: Int = 47
-            var previous: Int = 0
-            var seen: Swift.Set<Int> = [0]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 47
+            private(set) var previous: Int = 0
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var ready: Bool = true
 
             @Action mutating func tick() throws {
                 try #when(ready)
@@ -124,10 +124,10 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityReordered {
-            var count: Int = 0
-            var spare: Int = 2
-            var seen: Swift.Set<Int> = [0]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 2
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var ready: Bool = true
 
             @Action mutating func tick() throws {
                 try #when(ready)
@@ -144,9 +144,9 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityFlagSet {
-            var flags: Swift.Set<Bool> = [false]
-            var ready: Bool = true
-            var decoy: Bool = false
+            private(set) var flags: Swift.Set<Bool> = [false]
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
 
             @Action mutating func tick() throws {
                 try #when(ready)

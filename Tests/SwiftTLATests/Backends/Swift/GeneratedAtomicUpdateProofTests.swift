@@ -30,7 +30,7 @@ struct GeneratedAtomicUpdateProofTests {
             .replacingOccurrences(of: originalName, with: modelName)
             .replacingOccurrences(of: field, with: """
                 \(field)
-                    package var increment: Int = #anyOf(Set([-2, 0, 9223372036854775807]))
+                    private(set) package var increment: Int = #anyOf(Set([-2, 0, 9223372036854775807]))
                 """)
             .replacingOccurrences(of: "            " + trueWrite, with: """
                             right = 9223372036854775807 + right
@@ -250,7 +250,7 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """
             \(selectedField)
-                package var increment: Int = #anyOf(Set([0, 1]))
+                private(set) package var increment: Int = #anyOf(Set([0, 1]))
             """)
         for (flag, prefix, local, target, expression) in [
             ("true", ["left = 13"], "left", "right", "left + increment"),
@@ -452,8 +452,8 @@ struct GeneratedAtomicUpdateProofTests {
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let model = try CompiledModel(contentsOf: owner, declarationNamed: "GeneratedScalarConditionalProofModel")
         let native = try model.nativeMembers().map { $0.formatted().description }.joined(separator: "\n")
-        // Both arms stage `selected`; the step body writes it once, after the condition.
-        #expect(native.contains(try Regex(#"_value_selected_\d+ = _next\b"#)))
+        // The machine takes the step through the author's own method, not a generated step body.
+        #expect(native.contains("_authoredStep("))
 
         let machines = try GeneratedScalarConditionalProofModel.Machine.initialMachines()
         #expect(machines.count == 2)

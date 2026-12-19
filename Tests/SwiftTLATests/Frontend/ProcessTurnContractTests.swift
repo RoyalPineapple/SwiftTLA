@@ -102,6 +102,21 @@ struct ProcessTurnContractTests {
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
 
+    #if os(macOS) || os(Linux)
+    /// From a credit of `Int.max` the transfer turn's `credit += 1` overflows in the author's step, which stops the
+    /// process: the check catches the stop in a child process.
+    @Test("The transfer turn's overflow stops the process")
+    func transferOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? ProcessTransfer.Machine.makeMachine(.init(credit: .max)) else { return }
+            _ = try? machine.step(.prepare)
+            _ = try? machine.step(.prepare)
+            _ = try? machine.step(.transfer)
+        }
+    }
+    #endif
+
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
     func formalTransferAfterPending() throws {

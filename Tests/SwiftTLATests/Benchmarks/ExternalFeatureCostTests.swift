@@ -38,7 +38,7 @@ private enum FeatureShape: String {
 
             @TLAModel
             struct Counter {
-                var value: Int = 0
+                private(set) var value: Int = 0
 
                 @Action mutating func advance() throws {
                     try #when(value < \(limit))

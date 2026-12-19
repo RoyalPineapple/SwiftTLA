@@ -169,4 +169,16 @@ struct CollectionCheckingTests {
         #expect(outgoing.count == 1)
         #expect(outgoing.contains { $0.action == .prepare && $0.target.state.phase == 2 })
     }
+
+    #if os(macOS) || os(Linux)
+    @Test("a prefix longer than its sequence stops the process")
+    func outOfRangePrefixStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = (try? FallibleSequenceAppendMachine.Machine.initialMachines())?
+                .first(where: { $0.state.length == 2 }) else { return }
+            _ = try? machine.step(.append)
+        }
+    }
+    #endif
 }

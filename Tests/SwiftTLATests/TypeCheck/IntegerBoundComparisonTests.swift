@@ -14,13 +14,13 @@ struct IntegerBoundComparisonTests {
         @TLAModel
         struct BoundComparisonModel {
             private static let maximum = 9_223_372_036_854_775_807
-            var value = 3
+            private(set) var value = 3
 
-            @TLAName("program") @Process static func run() async throws {
+            @TLAName("program") @Process private static func run() async throws {
                 while true { try await tick() }
             }
 
-            @TLAName("tick") @Step mutating func tick() throws {
+            @TLAName("tick") @Step private mutating func tick() throws {
                 if value <= Self.maximum && value < 5 {
                     value += 1
                 } else if value > Self.maximum {

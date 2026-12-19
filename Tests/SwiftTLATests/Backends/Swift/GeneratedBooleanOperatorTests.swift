@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// Generated predicates use Swift's `&&`, `||`, `!` and `?:`: the left operand or condition is
 /// evaluated first, the other operand only when it decides the result, and the failure of an
-/// evaluated operand surfaces.
+/// evaluated operand stops the process.
 @Suite("Generated Boolean operators evaluate operands in order and surface an evaluated operand's failure")
 struct GeneratedBooleanOperatorTests {
     @Test("conjunction, disjunction, negation and conditional emit Swift operators over one local function per node")
@@ -63,11 +63,28 @@ struct GeneratedBooleanOperatorTests {
         #expect(try !violated(zero, .GuardedDisjunction))
         #expect(try violated(zero, .GuardedConjunction))
         #expect(try !violated(zero, .SelectedBranch))
-        let failure = NativeMachineEvaluationError.divisionByZero
-        #expect(throws: failure) { try violated(zero, .LeftFailure) }
-        #expect(throws: failure) { try violated(zero, .ConditionFailure) }
-        #expect(throws: failure) { try violated(zero, .Negation) }
+        // LeftFailure, ConditionFailure and Negation evaluate `1 / divisor` with divisor 0: see the exit tests below.
     }
+
+    // The invariant runs the author's property, where a division by zero stops the program, as in the app. Each check
+    // runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+    #if os(macOS) || os(Linux)
+    @Test("an invariant that evaluates a quotient by zero stops the process")
+    func invariantOperandFailureStops() async {
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.LeftFailure], atLevel: 0)
+        }
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.ConditionFailure], atLevel: 0)
+        }
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.Negation], atLevel: 0)
+        }
+    }
+    #endif
 
     private static func emitter() throws -> SwiftEmitter {
         let compilation = try TLASpec(name: "BooleanOperators", variables: [], actions: [], invariants: []).compile()
