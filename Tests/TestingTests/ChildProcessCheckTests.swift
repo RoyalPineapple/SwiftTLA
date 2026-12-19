@@ -181,4 +181,16 @@ struct ChildProcessCheckTests {
         #expect(selected.outcome == .held)
         #expect(selected.claims["litOnlyAfterPress"] == .held)
     }
+
+    @Test("a model with members is checked with its own configuration")
+    func configuredWiredModel() async throws {
+        let one = try await #check(LimitedDoorbell.self, configuration: .init(presses: 1))
+        #expect(one.outcome == .held)
+        #expect(one.claims["litNoMoreThanPressed"] == .held)
+        #expect(one.distinctStates == 3)
+
+        let two = try await #check(LimitedDoorbell.self, configuration: .init(presses: 2))
+        #expect(two.outcome == .held)
+        #expect((two.distinctStates ?? 0) > (one.distinctStates ?? 0))
+    }
 }

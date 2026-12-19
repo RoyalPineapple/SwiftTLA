@@ -175,6 +175,48 @@ struct Doorbell {
     @Invariant var litOnlyAfterPress: Bool { !lamp.lit || button.presses == 1 }
 }
 
+/// A bell pressed up to its limit; each ring lights the lamp up to the same count.
+@TLAModel(effects: DoorbellOut.self)
+struct LimitedButton {
+    let limit: Int
+    fileprivate(set) var presses = 0
+
+    @Action mutating func press() throws {
+        try #when(presses < limit)
+        presses += 1
+        effects.ring()
+    }
+}
+
+@TLAModel
+struct CountingLamp {
+    fileprivate(set) var lit = 0
+
+    @Action mutating func light() throws {
+        lit += 1
+    }
+}
+
+/// A model with members and a configuration of its own: its init builds the button from it.
+@TLAModel
+struct LimitedDoorbell {
+    let presses: Int
+    @Child private(set) var button: LimitedButton
+    @Child private(set) var lamp = CountingLamp()
+
+    init(presses: Int) {
+        self.presses = presses
+        button = LimitedButton(limit: presses)
+    }
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.button, .ring, to: \.lamp, .light)
+        Passthrough(\.button, .press)
+    }
+
+    @Invariant var litNoMoreThanPressed: Bool { lamp.lit <= button.presses }
+}
+
 /// A process that arrives and departs, then ends. Its end is finished, not stopped.
 @TLAModel
 struct FinishingVisit {

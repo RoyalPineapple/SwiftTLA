@@ -48,6 +48,15 @@ public macro check<Model: ModelDefinition>(
     maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
+/// Checks a model with members (`@Wiring`) with one configuration: its `let` fields without a value, from which its
+/// init builds its members. The other arguments are those of `#check(_:)`.
+@discardableResult @freestanding(expression)
+public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
+    _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any...,
+    maximumStates: Int = 1_000_000
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+    where Model.Machine == SystemMachine<Spec>
+
 /// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
 /// write `try await #check(Model.self)` without using the report.
 @_documentation(visibility: internal)

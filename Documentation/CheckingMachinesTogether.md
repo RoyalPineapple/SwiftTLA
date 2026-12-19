@@ -297,6 +297,38 @@ reaches the same states by the same steps as the same button and bulb wired
 directly. A model that holds `Remote` must name `Remote`'s passed-through output
 `pressed` in its own wiring, like any member output.
 
+## Members with a configuration
+
+A member with a configuration (`let` fields without a value) is built like any
+Swift struct: with its memberwise init or its own init. Give each field a
+literal, as in `@Child private(set) var ticker = TickSource(limit: 2)`, or a
+`let` field of the outer model, set in the outer model's init:
+
+```swift
+@TLAModel
+struct LimitedDoorbell {
+    let presses: Int
+    @Child private(set) var button: LimitedButton
+    @Child private(set) var lamp = CountingLamp()
+
+    init(presses: Int) {
+        self.presses = presses
+        button = LimitedButton(limit: presses)
+    }
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.button, .ring, to: \.lamp, .light)
+        Passthrough(\.button, .press)
+    }
+}
+```
+
+The outer model's `let` fields without a value are then its configuration. Its
+init may only set those fields from same-named parameters and build members
+from them or from literals. Check it with one configuration:
+`try await #check(LimitedDoorbell.self, configuration: .init(presses: 2))`.
+A model with members and a configuration has no own actions yet.
+
 ## Checking the outer model
 
 Check only the outermost model, with `#check` like any model:
@@ -309,7 +341,7 @@ messages waiting on each wire, such as `bell.ring waiting`.
 
 ## What a model with members cannot do yet
 
-- A member with a configuration (`let` fields) is refused.
+- A model with members and a configuration of its own has no own actions.
 - A wire's capacity comes from a literal, not from a configuration field.
 - A wire with values into a member that has members of its own.
 - Members in a collection.
