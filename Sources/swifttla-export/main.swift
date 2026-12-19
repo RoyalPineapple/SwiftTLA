@@ -11,6 +11,9 @@ import SwiftTLAGate
 // `--set name=value` gives the model's `let name` its value for the exported configuration.
 // This way of passing values is provisional.
 //
+// `--record <file>` writes a small Swift file when nothing was refused. The build plugin compiles it
+// into the target, so the target carries the fact that all of its files went through the gate.
+//
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
 // differs from what the sources give now, which is what CI runs.
 
@@ -24,6 +27,7 @@ var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
 var values: [String: String] = [:]
+var record: URL?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -31,6 +35,9 @@ while !arguments.isEmpty {
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
         output = URL(fileURLWithPath: arguments.removeFirst())
+    case "--record":
+        guard !arguments.isEmpty else { fail("--record needs a file") }
+        record = URL(fileURLWithPath: arguments.removeFirst())
     case "--set":
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
@@ -99,4 +106,15 @@ if checkOnly {
     print("\(seen.count) model(s): exported files are up to date")
 } else {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
+}
+if let record {
+    let names = seen.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+    let text = """
+        // Written by swifttla-export: every Swift file of this target passed the gate.
+        enum SwiftTLAModuleGateRecord {
+            static let models: [String] = [\(names)]
+        }
+
+        """
+    do { try text.write(to: record, atomically: true, encoding: .utf8) } catch { fail("cannot write \(record.path): \(error)") }
 }

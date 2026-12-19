@@ -20,7 +20,10 @@ let package = Package(
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
-        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"])
+        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"]),
+        .executable(name: "swifttla-export", targets: ["swifttla-export"]),
+        .plugin(name: "ExportTLA", targets: ["ExportTLA"]),
+        .plugin(name: "SwiftTLAModuleGate", targets: ["SwiftTLAModuleGate"])
     ],
     dependencies: [
         .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.5")),
@@ -70,6 +73,8 @@ let package = Package(
             intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
             permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
             dependencies: ["swifttla-export"]),
+        // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
+        .plugin(name: "SwiftTLAModuleGate", capability: .buildTool(), dependencies: ["swifttla-export"]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
