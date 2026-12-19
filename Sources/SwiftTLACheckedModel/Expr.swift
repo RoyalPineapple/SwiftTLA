@@ -21,6 +21,11 @@ public struct Expr: Hashable, Sendable {
         /// `[a, b]` where a set is wanted, and where an array is.
         case setLiteral([Expr])
         case arrayLiteral([Expr])
+        /// `[k1: v1, k2: v2]`, as key, value, key, value. Swift traps when two keys are equal.
+        case dictionaryLiteral([Expr])
+        /// `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })` over a set of
+        /// keys: the value for every key.
+        case dictionaryFrom(LocalID, over: Expr, value: Expr)
         /// `Point(x: 1, y: 2)`: one value per stored property, in the order declared.
         case record([Expr])
         /// `value.name`, by the property's position.
@@ -104,6 +109,20 @@ public struct Expr: Hashable, Sendable {
             throw Malformed(description: "\(base.type) has no property \(index) of \(value.type)")
         }
         return Expr(.recordWith(base, index, value), base.type, span)
+    }
+
+    public static func dictionaryLiteral(
+        _ pairs: [(key: Expr, value: Expr)], key: ModelType, value: ModelType, at span: SourceSpan
+    ) throws(Malformed) -> Expr {
+        for pair in pairs where pair.key.type != key || pair.value.type != value {
+            throw Malformed(description: "a literal of \(key): \(value) holds \(pair.key.type): \(pair.value.type)")
+        }
+        return Expr(.dictionaryLiteral(pairs.flatMap { [$0.key, $0.value] }), .dictionary(key, value), span)
+    }
+
+    public static func dictionaryFrom(_ variable: LocalID, over keys: Expr, value: Expr, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard case .set(let key) = keys.type else { throw Malformed(description: "keys come from a set, not \(keys.type)") }
+        return Expr(.dictionaryFrom(variable, over: keys, value: value), .dictionary(key, value.type), span)
     }
 
     private static func literal(_ elements: [Expr], _ element: ModelType) throws(Malformed) {

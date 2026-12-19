@@ -78,6 +78,7 @@ import Testing
         let samples: [[ModelType]] = [
             [.int, .int], [.int], [.bool, .bool], [.bool], [.set(.int), .int], [.set(.int), .set(.int)], [.set(.int)],
             [.array(.int)], [.array(.int), .int], [.optional(.int)],
+            [.dictionary(.int, .bool)], [.dictionary(.int, .bool), .int], [.dictionary(.int, .bool), .int, .bool],
         ]
         for op in Op.allCases {
             #expect(samples.contains { op.resultType(for: $0) != nil }, "\(op.rawValue) accepts nothing")

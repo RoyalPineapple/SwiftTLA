@@ -1,5 +1,7 @@
 # The numbers for ok rows were counted separately from TLC; see the pull request that added them.
 # What TLC must report for each exported module: `ok <distinct states>` or `violates <invariant>`.
+Ballot ok 88
+BallotUnguarded violates look_defined
 Counter ok 11
 Crossing ok 16
 Depot ok 25

@@ -11,6 +11,8 @@ public indirect enum ModelType: Hashable, Sendable {
     /// A Swift `enum` whose cases carry no values.
     case enumeration(Enumeration)
 
+    /// `[Key: Value]`: a value for each of some keys.
+    case dictionary(ModelType, ModelType)
     /// A Swift `struct` of stored properties: a value with named parts.
     case record(Record)
 
@@ -40,6 +42,7 @@ public indirect enum ModelType: Hashable, Sendable {
         case .bool, .int, .string, .enumeration: false
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
+        case .dictionary(let key, let value): key.hasNestedOptional || value.hasNestedOptional
         case .optional(.optional): true
         case .optional(let inner): inner.hasNestedOptional
         }
@@ -51,7 +54,7 @@ public indirect enum ModelType: Hashable, Sendable {
     public var element: ModelType? {
         switch self {
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional, .enumeration, .record: nil
+        case .bool, .int, .string, .optional, .enumeration, .record, .dictionary: nil
         }
     }
 }
@@ -67,6 +70,7 @@ extension ModelType: CustomStringConvertible {
         case .optional(let wrapped): "optional(\(wrapped))"
         case .enumeration(let declared): "enum(\(declared.name))"
         case .record(let declared): "record(\(declared.name))"
+        case .dictionary(let key, let value): "dictionary(\(key), \(value))"
         }
     }
 }

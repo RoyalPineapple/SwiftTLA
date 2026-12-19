@@ -16,7 +16,7 @@ struct Rule {
 }
 
 enum StandardModule: String, CaseIterable, Comparable {
-    case integers = "Integers", finiteSets = "FiniteSets", sequences = "Sequences"
+    case integers = "Integers", finiteSets = "FiniteSets", sequences = "Sequences", tlc = "TLC"
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
@@ -70,6 +70,22 @@ extension Op {
                 })
         // The elements of a sequence, as a set. `Translator` writes this one itself: it binds a name.
         case .arrayElements: Rule(tla: { $0[0] })
+        // A dictionary is a function whose domain is its keys. Swift traps on `d[k]!` without
+        // the key; a TLA+ function applied outside its domain has no meaning at all.
+        case .dictValue:
+            Rule(tla: { .apply($0[0], [$0[1]]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
+        case .dictLookup:
+            Rule(
+                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), .name(Prelude.none)) },
+                usesNone: true)
+        case .dictValueOrDefault:
+            Rule(tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), $0[2]) })
+        // `@@` keeps the left side where both have the key, so this replaces or adds.
+        case .dictSetting: Rule(tla: { .infix(.functionMerge, .infix(.functionPair, $0[1], $0[2]), $0[0]) }, module: .tlc)
+        case .dictKeys: Rule(tla: { .prefix(.domain, $0[0]) })
+        case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
+        case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })
+        case .dictAll: Rule(tla: { .functionSet($0[0], $0[1]) })
         // An optional that holds a value is written as the value; `nil` is `None`.
         case .optionalSome: Rule(tla: { $0[0] })
         case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)

@@ -51,6 +51,11 @@ final class Translator {
     func expression(_ expression: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
         if expression.type == .int { modules.insert(.integers) }
         func plain(_ tla: TLA) -> Translated { Translated(tla: tla, defined: nil) }
+        // `d[k] == nil` asks whether the key is missing; no `None` is needed to say so.
+        if case .apply(.optionalIsNil, let operands) = expression.kind, case .apply(.dictLookup, let lookup) = operands[0].kind {
+            let held = try self.expression(lookup[0], scope), key = try self.expression(lookup[1], scope)
+            return Translated(tla: .infix(.notIn, key.tla, .prefix(.domain, held.tla)), defined: Defined.all([held.defined, key.defined]))
+        }
         switch expression.kind {
         case .bool(let value): return plain(.bool(value))
         case .int(let value): return plain(.int(value))
@@ -69,6 +74,31 @@ final class Translator {
             for element in elements { parts.append(try self.expression(element, scope)) }
             let isSet = if case .setLiteral = expression.kind { true } else { false }
             return Translated(tla: isSet ? .set(parts.map(\.tla)) : .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
+        case .dictionaryLiteral(let parts):
+            var translated: [Translated] = []
+            for part in parts { translated.append(try self.expression(part, scope)) }
+            let pairs = stride(from: 0, to: parts.count, by: 2).map { TLA.infix(.functionPair, translated[$0].tla, translated[$0 + 1].tla) }
+            // The empty tuple is the function with no keys.
+            guard let first = pairs.first else { return plain(.tuple([])) }
+            modules.insert(.tlc)
+            var distinct: TLA?
+            let keys = stride(from: 0, to: parts.count, by: 2).map { parts[$0] }
+            // Swift traps when a literal repeats a key. Keys that are written out and differ cannot.
+            if pairs.count > 1, !keys.allSatisfy(\.isWrittenOut) || Set(keys.map(\.kind)).count != keys.count {
+                modules.insert(.finiteSets)
+                modules.insert(.integers)
+                let written = TLA.set(stride(from: 0, to: parts.count, by: 2).map { translated[$0].tla })
+                distinct = .infix(.equal, .call(TLAName("Cardinality")!, [written]), .int(pairs.count))
+            }
+            return Translated(
+                tla: pairs.dropFirst().reduce(first) { .infix(.functionMerge, $0, $1) },
+                defined: Defined.all(translated.map(\.defined) + [distinct]))
+        case .dictionaryFrom(let variable, let keys, let value):
+            let domain = try self.expression(keys, scope), each = try self.expression(value, scope)
+            let bound = names.locals[variable.index]
+            return Translated(
+                tla: .function(bound, in: domain.tla, each.tla),
+                defined: Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, each.defined)]))
         case .record(let values):
             guard case .record(let declared) = expression.type else { throw ExportDefect("a record without its struct") }
             var parts: [Translated] = []
@@ -186,7 +216,43 @@ final class Translator {
         return translated.tla
     }
 
-    /// The set of all values of a type, for `TypeOK`.
+    private var made = 0
+
+    /// A name the module does not use yet, for a variable the export binds itself.
+    private func fresh(_ wanted: String) -> TLAName {
+        while true {
+            made += 1
+            if let name = TLAName(made == 1 ? wanted : "\(wanted)\(made)"), !names.taken.contains(name.text) { return name }
+        }
+    }
+
+    /// Whether `value` is a value of the type, for `TypeOK`. A type whose values form a set TLC
+    /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
+    /// so it is tested key by key.
+    func belongs(_ value: TLA, to type: ModelType) -> TLA {
+        guard type.holdsDictionary else { return .infix(.isIn, value, values(of: type)) }
+        switch type {
+        case .bool, .int, .string, .enumeration: return .infix(.isIn, value, values(of: type))
+        case .optional(let wrapped):
+            usesNone = true
+            return .infix(.or, .infix(.equal, value, .name(Prelude.none)), belongs(value, to: wrapped))
+        case .set(let element):
+            let each = fresh("member")
+            return .quantified(.forAll, each, in: value, belongs(.name(each), to: element))
+        case .array(let element):
+            let each = fresh("position")
+            return .quantified(.forAll, each, in: .prefix(.domain, value), belongs(.apply(value, [.name(each)]), to: element))
+        case .dictionary(let key, let held):
+            let each = fresh("key")
+            let both = TLA.infix(.and, belongs(.name(each), to: key), belongs(.apply(value, [.name(each)]), to: held))
+            return .quantified(.forAll, each, in: .prefix(.domain, value), both)
+        case .record(let declared):
+            let parts = declared.fields.map { belongs(.field(value, TLAName($0.name)!), to: $0.type) }
+            return parts.dropFirst().reduce(parts[0]) { .infix(.and, $0, $1) }
+        }
+    }
+
+    /// The set of all values of a type. Only for a type that holds no dictionary.
     func values(of type: ModelType) -> TLA {
         switch type {
         case .bool: return .name(TLAName("BOOLEAN")!)
@@ -195,6 +261,9 @@ final class Translator {
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
         case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
+        case .dictionary(let key, let value):
+            // Not every dictionary: only those with every key. `belongs` does not come here.
+            return .functionSet(values(of: key), values(of: value))
         case .record(let declared):
             // The gate accepts only property names that are TLA+ identifiers.
             return .recordSet(declared.fields.map { (TLAName($0.name)!, values(of: $0.type)) })
@@ -205,6 +274,28 @@ final class Translator {
         case .array(let element):
             modules.insert(.sequences)
             return .call(TLAName("Seq")!, [values(of: element)])
+        }
+    }
+}
+
+extension ModelType {
+    /// Whether a dictionary appears anywhere in the type.
+    var holdsDictionary: Bool {
+        switch self {
+        case .bool, .int, .string, .enumeration: false
+        case .dictionary: true
+        case .set(let inner), .array(let inner), .optional(let inner): inner.holdsDictionary
+        case .record(let declared): declared.fields.contains { $0.type.holdsDictionary }
+        }
+    }
+}
+
+extension Expr {
+    /// A literal or an enum case: its value is in the source.
+    var isWrittenOut: Bool {
+        switch kind {
+        case .bool, .int, .string, .enumCase: true
+        default: false
         }
     }
 }

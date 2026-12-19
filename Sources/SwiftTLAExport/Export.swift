@@ -103,7 +103,7 @@ extension Model {
             invariants.append(names.claims[index])
         }
         let typed = fields.enumerated().map { index, field in
-            TLA.infix(.isIn, .name(names.fields[index]), translate.values(of: field.type))
+            translate.belongs(.name(names.fields[index]), to: field.type)
         }
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 

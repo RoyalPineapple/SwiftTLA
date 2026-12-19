@@ -28,6 +28,8 @@ struct Names {
     let typeInvariant: TLAName
     /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
     let position: TLAName
+    /// Every name the module uses, so a name made later is new.
+    let taken: Set<String>
 
     init(_ model: Model) throws(ExportDefect) {
         func name(_ name: Name) throws(ExportDefect) -> TLAName {
@@ -46,6 +48,9 @@ struct Names {
             switch type {
             case .bool, .int, .string, .enumeration: break
             case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)
+            case .dictionary(let key, let value):
+                try properties(key)
+                try properties(value)
             case .record(let declared):
                 for field in declared.fields {
                     guard TLAName(field.name) != nil else { throw ExportDefect("`\(field.name)` is not a TLA+ identifier") }
@@ -108,6 +113,7 @@ struct Names {
         variables = own("vars")
         typeInvariant = own("TypeOK")
         position = own("i")
+        self.taken = taken
     }
 }
 

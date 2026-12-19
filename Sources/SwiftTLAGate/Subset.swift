@@ -20,6 +20,9 @@ enum Subset {
         case (.set, "count"): .setCount
         case (.set, "isEmpty"): .setIsEmpty
         case (.array, "count"): .arrayCount
+        case (.dictionary, "keys"): .dictKeys
+        case (.dictionary, "count"): .dictCount
+        case (.dictionary, "isEmpty"): .dictIsEmpty
         default: nil
         }
     }

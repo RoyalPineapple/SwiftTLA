@@ -76,7 +76,12 @@ extension Model {
         switch expression.kind {
         case .bool, .int, .string, .none, .enumCase, .allCases:
             break
-        case .setLiteral(let elements), .arrayLiteral(let elements), .record(let elements):
+        case .dictionaryFrom(let variable, let keys, let value):
+            try check(keys, parameters: parameters)
+            try check(value, parameters: parameters)
+            let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
+            try require(declared == keys.type.element, "bound variable \(variable.index) does not match \(keys.type)")
+        case .setLiteral(let elements), .arrayLiteral(let elements), .record(let elements), .dictionaryLiteral(let elements):
             for element in elements { try check(element, parameters: parameters) }
         case .recordField(let base, _):
             try check(base, parameters: parameters)
@@ -137,6 +142,8 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .parameter, .local: []
         case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+        case .dictionaryLiteral(let parts): parts
+        case .dictionaryFrom(_, let keys, let value): [keys, value]
         case .recordField(let base, _): [base]
         case .recordWith(let base, _, let value): [base, value]
         case .conditional(let condition, let yes, let no): [condition, yes, no]

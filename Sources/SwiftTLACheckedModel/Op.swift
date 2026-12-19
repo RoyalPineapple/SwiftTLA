@@ -17,6 +17,12 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case arrayCount, arraySubscript, arrayAppending
     /// `Set(array)`: the elements without their order.
     case arrayElements
+    /// `d[k]!`, which traps without the key; `d[k]`, which is `nil` without it; `d[k, default: v]`;
+    /// the dictionary after `d[k] = v`; `d.keys`, `d.count`, `d.isEmpty`.
+    case dictValue, dictLookup, dictValueOrDefault, dictSetting, dictKeys, dictCount, dictIsEmpty
+    /// `Dictionary.all(from: keys, to: values)`: every dictionary with exactly those keys and
+    /// each value among those values.
+    case dictAll
     /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
     case optionalSome, optionalIsNil, optionalUnwrap
 
@@ -57,6 +63,30 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .array(let element) = operands[0], element == operands[1] { operands[0] } else { nil }
         case .arrayElements:
             if operands.count == 1, case .array(let element) = operands[0] { .set(element) } else { nil }
+        case .dictValue:
+            if operands.count == 2, case .dictionary(let key, let value) = operands[0], key == operands[1] { value } else { nil }
+        case .dictLookup:
+            if operands.count == 2, case .dictionary(let key, let value) = operands[0], key == operands[1], !value.isOptional {
+                .optional(value)
+            } else { nil }
+        case .dictValueOrDefault:
+            if operands.count == 3, case .dictionary(let key, let value) = operands[0], key == operands[1], value == operands[2] {
+                value
+            } else { nil }
+        case .dictSetting:
+            if operands.count == 3, case .dictionary(let key, let value) = operands[0], key == operands[1], value == operands[2] {
+                operands[0]
+            } else { nil }
+        case .dictKeys:
+            if operands.count == 1, case .dictionary(let key, _) = operands[0] { .set(key) } else { nil }
+        case .dictCount:
+            if operands.count == 1, case .dictionary = operands[0] { .int } else { nil }
+        case .dictIsEmpty:
+            if operands.count == 1, case .dictionary = operands[0] { .bool } else { nil }
+        case .dictAll:
+            if operands.count == 2, case .set(let key) = operands[0], case .set(let value) = operands[1] {
+                .set(.dictionary(key, value))
+            } else { nil }
         case .optionalSome:
             if operands.count == 1, !operands[0].isOptional { .optional(operands[0]) } else { nil }
         case .optionalIsNil:

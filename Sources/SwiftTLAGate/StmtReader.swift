@@ -37,7 +37,7 @@ struct StmtReader {
         }
         if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
         if let infix = expression.as(InfixOperatorExprSyntax.self) {
-            let target = try place(infix.leftOperand, scope)
+            let target = try place(infix.leftOperand, &scope)
             let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
             if infix.operator.is(AssignmentExprSyntax.self) || compound != nil {
                 let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)
@@ -54,10 +54,12 @@ struct StmtReader {
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
             let base = access.base, access.declName.baseName.text == "append", let only = call.arguments.first, call.arguments.count == 1 {
-            let target = try place(base, scope)
+            let target = try place(base, &scope)
             let element = try expressions.read(only.expression, &scope, expecting: target.type.element)
             do {
-                let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in try Expr.apply(.arrayAppending, [old, element], at: at) }
+                let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in
+                    try Expr.apply(.arrayAppending, [old, element], at: at)
+                }
                 return [.assign(target.id, whole, at)]
             } catch {
                 throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
@@ -108,31 +110,43 @@ struct StmtReader {
     }
 
     /// What an assignment changes: a stored property of the model, or a part inside it reached
-    /// through stored properties of structs (`name`, `self.name`, `name.part.inner`).
+    /// through stored properties of structs and keys of dictionaries (`name`, `self.name`,
+    /// `name.part`, `name[key]`, `name[key]!.part`).
     struct Place {
+        enum Step {
+            case property(Int)
+            case key(Expr)
+        }
         let id: FieldID
         /// The model's property as it is before the assignment.
         let root: Expr
-        /// The positions of the properties that lead from the root to the place.
-        let path: [Int]
+        let path: [Step]
         /// The type of the place itself.
         let type: ModelType
 
-        /// The new value of the whole model property when the place gets `new(old)`.
+        /// The new value of the whole model property when the place gets `new(old)`. `old` is
+        /// what the place holds now; under a key it traps when the key is missing, as
+        /// `d[k]! += 1` does in Swift. A plain `d[k] = v` does not use it, so it cannot trap.
         func replacing(_ new: (Expr) throws(Expr.Malformed) -> Expr) throws(Expr.Malformed) -> Expr {
             try Self.replace(in: root, path[...], new)
         }
 
         private static func replace(
-            in base: Expr, _ path: ArraySlice<Int>, _ new: (Expr) throws(Expr.Malformed) -> Expr
+            in whole: Expr, _ path: ArraySlice<Step>, _ new: (Expr) throws(Expr.Malformed) -> Expr
         ) throws(Expr.Malformed) -> Expr {
-            guard let first = path.first else { return try new(base) }
-            let inner = try replace(in: try .recordField(base, first, at: base.span), path.dropFirst(), new)
-            return try .recordWith(base, first, inner, at: base.span)
+            guard let first = path.first else { return try new(whole) }
+            switch first {
+            case .property(let index):
+                let inner = try replace(in: try .recordField(whole, index, at: whole.span), path.dropFirst(), new)
+                return try .recordWith(whole, index, inner, at: whole.span)
+            case .key(let key):
+                let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
+                return try .apply(.dictSetting, [whole, key, inner], at: whole.span)
+            }
         }
     }
 
-    private func place(_ node: ExprSyntax, _ scope: Scope) throws(Refusal) -> Place {
+    private func place(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Place {
         let refusal = expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
         var name: String?
         if let reference = node.as(DeclReferenceExprSyntax.self) { name = reference.baseName.text }
@@ -140,12 +154,24 @@ struct StmtReader {
             if base.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
                 name = access.declName.baseName.text
             } else {
-                let outer = try place(base, scope)
+                let outer = try place(base, &scope)
                 guard case .record(let declared) = outer.type,
                     let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
                 else { throw refusal }
-                return Place(id: outer.id, root: outer.root, path: outer.path + [index], type: declared.fields[index].type)
+                return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
             }
+        }
+        // `d[k]` as the whole target, and `d[k]!` on the way to a part of the value.
+        var keyed = node.as(SubscriptCallExprSyntax.self)
+        if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
+        if let keyed {
+            let outer = try place(keyed.calledExpression, &scope)
+            guard case .dictionary(let key, let value) = outer.type, keyed.arguments.count == 1, let only = keyed.arguments.first,
+                only.label == nil
+            else { throw refusal }
+            let read = try expressions.read(only.expression, &scope, expecting: key)
+            guard read.type == key else { throw expressions.refuse(only, "The key is \(key), not \(read.type).") }
+            return Place(id: outer.id, root: outer.root, path: outer.path + [.key(read)], type: value)
         }
         guard let name, let (id, type) = scope.field(name) else { throw refusal }
         return Place(id: id, root: .field(id, type, at: expressions.span(node)), path: [], type: type)
@@ -163,6 +189,7 @@ struct TypeReader {
             return .optional(wrapped)
         }
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
+        if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int

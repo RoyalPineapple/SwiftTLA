@@ -29,6 +29,7 @@ public enum TLAInfixOperator: String, CaseIterable, Sendable {
     case modulus = "%"
     case concatenation = "\\o"
     case functionMerge = "@@"
+    case functionPair = ":>"
 
     /// `1..3` is written tight, as TLA+ authors write it; every other operator is spaced.
     var isSpaced: Bool { self != .range }
@@ -41,6 +42,7 @@ public enum TLAInfixOperator: String, CaseIterable, Sendable {
         case .equal, .notEqual, .less, .lessOrEqual, .greater, .greaterOrEqual, .isIn, .notIn, .subsetOrEqual:
             TLAPrecedence(50, 50, .none)
         case .functionMerge: TLAPrecedence(60, 60, .left)
+        case .functionPair: TLAPrecedence(70, 70, .none)
         case .union, .intersection: TLAPrecedence(80, 80, .left)
         case .setDifference: TLAPrecedence(80, 80, .none)
         case .range: TLAPrecedence(90, 90, .none)

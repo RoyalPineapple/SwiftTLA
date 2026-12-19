@@ -135,7 +135,7 @@ import Testing
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
         ("var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
-        ("var names: [String: Int] = [:]", "The type `[String: Int]` is not in the subset.", "[String: Int]"),
+        ("var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
         ("var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
         ("var count: Int", "Give the property its starting value here.", "var count: Int"),
         ("let fixed = 1", "State is a `var`; a value that never changes is `static let`.", "let fixed = 1"),
@@ -161,6 +161,10 @@ import Testing
             "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
         ("struct P: Hashable { var x: Int }\n    var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
         ("struct P: Hashable { var x = 0 }\n    var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
+        ("var d: [Int: Int] = [1: 2, 1: 3]", "This key is in the literal twice; Swift stops the program there.", "1"),
+        ("var d = [:]", "An empty literal needs a place that says its type, such as a typed property.", "[:]"),
+        ("var d: [Int: Int] = Dictionary(uniqueKeysWithValues: [1, 2].map { k in (k, k) })",
+            "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set.", "[1, 2]"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -214,6 +218,24 @@ import Testing
         #expect(model.dump.contains("assign shelf = with(shelf, parcel: with(shelf.parcel, stamps: intAdd(shelf.parcel.stamps, 1)))"))
         let committed = try String(contentsOf: folder.appendingPathComponent("Exported/Depot.tla"), encoding: .utf8)
         #expect(try model.exported().tla == committed)
+    }
+
+    @Test func dictionariesBecomeFunctions() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Ballot.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Ballot.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // `d[k]!` must find the key; a plain `d[k] = v` reads nothing and so asks for nothing.
+        #expect(module.contains("ask_defined == \\A voter \\in {\"ann\", \"bo\", \"cy\"} : voter \\in DOMAIN asked"))
+        #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
+        // `d[k] == nil` is a test for the key.
+        #expect(module.contains("voter \\notin DOMAIN cast"))
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {

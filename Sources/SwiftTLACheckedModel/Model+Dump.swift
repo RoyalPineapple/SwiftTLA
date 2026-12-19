@@ -54,6 +54,10 @@ extension Model {
         }
     }
 
+    private func pair(_ key: Expr, _ value: Expr, _ parameters: [Name]) -> String {
+        "\(text(key, parameters)): \(text(value, parameters))"
+    }
+
     private func text(_ expression: Expr, _ parameters: [Name]) -> String {
         switch expression.kind {
         case .bool(let value): "\(value)"
@@ -66,6 +70,10 @@ extension Model {
             if case .array(.enumeration(let declared)) = expression.type { "\(declared.name).allCases" } else { "?" }
         case .setLiteral(let elements): "set[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
         case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
+        case .dictionaryLiteral(let parts):
+            "dictionary[\(stride(from: 0, to: parts.count, by: 2).map { pair(parts[$0], parts[$0 + 1], parameters) }.joined(separator: ", "))]"
+        case .dictionaryFrom(let variable, let keys, let value):
+            "dictionary(\(locals[variable.index].name.swift) in \(text(keys, parameters)), \(text(value, parameters)))"
         case .record(let values):
             if case .record(let declared) = expression.type {
                 "\(declared.name)(\(zip(declared.fields, values).map { "\($0.name): \(text($1, parameters))" }.joined(separator: ", ")))"

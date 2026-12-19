@@ -65,6 +65,7 @@ struct ExprReader {
         }
         if let access = node.as(MemberAccessExprSyntax.self) { return try member(access, &scope, expecting: expecting) }
         if let literal = node.as(ArrayExprSyntax.self) { return try self.literal(literal, &scope, expecting: expecting) }
+        if let literal = node.as(DictionaryExprSyntax.self) { return try self.literal(literal, &scope, expecting: expecting) }
         if let prefix = node.as(PrefixOperatorExprSyntax.self) {
             guard let op = Subset.prefix[prefix.operator.text] else {
                 throw refuse(prefix.operator, "The operator `\(prefix.operator.text)` is not in the subset.")
@@ -72,6 +73,14 @@ struct ExprReader {
             return try apply(op, [try read(prefix.expression, &scope)], node, at)
         }
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) {
+            // `d[k]!` is the value for the key, which must be there. It is its own operation, so
+            // no `nil` is made only to be unwrapped.
+            if let index = unwrap.expression.as(SubscriptCallExprSyntax.self), index.arguments.count == 1, let only = index.arguments.first {
+                let base = try read(index.calledExpression, &scope)
+                if case .dictionary(let key, _) = base.type {
+                    return try apply(.dictValue, [base, try read(only.expression, &scope, expecting: key)], node, at)
+                }
+            }
             return try apply(.optionalUnwrap, [try read(unwrap.expression, &scope)], node, at)
         }
         if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
@@ -83,10 +92,17 @@ struct ExprReader {
         }
         if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope, expecting: expecting) }
         if let index = node.as(SubscriptCallExprSyntax.self) {
+            let base = try read(index.calledExpression, &scope)
+            if case .dictionary(let key, let value) = base.type, let first = index.arguments.first, first.label == nil {
+                let wanted = try read(first.expression, &scope, expecting: key)
+                if index.arguments.count == 1 { return try apply(.dictLookup, [base, wanted], node, at) }
+                if index.arguments.count == 2, let other = index.arguments.last, other.label?.text == "default" {
+                    return try apply(.dictValueOrDefault, [base, wanted, try read(other.expression, &scope, expecting: value)], node, at)
+                }
+            }
             guard index.arguments.count == 1, let only = index.arguments.first, only.label == nil else {
                 throw refuse(node, "A subscript takes one index here.")
             }
-            let base = try read(index.calledExpression, &scope)
             guard case .array = base.type else { throw refuse(node, "Only an array is subscripted in the subset; this is \(base.type).") }
             return try apply(.arraySubscript, [base, try read(only.expression, &scope, expecting: .int)], node, at)
         }
@@ -117,6 +133,29 @@ struct ExprReader {
         return try malformed(node) { () throws(Expr.Malformed) in
             try isSet ? .setLiteral(elements, of: element, at: at) : .arrayLiteral(elements, of: element, at: at)
         }
+    }
+
+    /// `[k: v]` and `[:]`.
+    private func literal(_ node: DictionaryExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        var key: ModelType?, value: ModelType?
+        var wanted = expecting
+        if case .optional(let wrapped) = expecting { wanted = wrapped }
+        if case .dictionary(let wantedKey, let wantedValue) = wanted { (key, value) = (wantedKey, wantedValue) }
+        var pairs: [(key: Expr, value: Expr)] = []
+        if case .elements(let elements) = node.content {
+            for element in elements {
+                let readKey = try read(element.key, &scope, expecting: key)
+                let readValue = try read(element.value, &scope, expecting: value)
+                if key == nil { (key, value) = (readKey.type, readValue.type) }
+                if readKey.isLiteralValue, pairs.contains(where: { $0.key.kind == readKey.kind }) {
+                    throw refuse(element.key, "This key is in the literal twice; Swift stops the program there.")
+                }
+                pairs.append((readKey, readValue))
+            }
+        }
+        guard let key, let value else { throw refuse(node, "An empty literal needs a place that says its type, such as a typed property.") }
+        let at = span(node)
+        return try malformed(node) { () throws(Expr.Malformed) in try .dictionaryLiteral(pairs, key: key, value: value, at: at) }
     }
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
@@ -191,7 +230,7 @@ struct ExprReader {
 
     /// A literal or an implicit member has no type of its own.
     private static func needsContext(_ node: ExprSyntax) -> Bool {
-        if node.is(ArrayExprSyntax.self) || node.is(NilLiteralExprSyntax.self) { return true }
+        if node.is(ArrayExprSyntax.self) || node.is(DictionaryExprSyntax.self) || node.is(NilLiteralExprSyntax.self) { return true }
         if let access = node.as(MemberAccessExprSyntax.self) { return access.base == nil }
         return false
     }
@@ -217,6 +256,7 @@ struct ExprReader {
             if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
+        if let made = try dictionary(call, &scope) { return made }
         // `Point(x: 1, y: 2)`: a struct from a value for each stored property, in order.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let declared = records[callee.baseName.text] {
             guard call.trailingClosure == nil, call.arguments.map({ $0.label?.text }) == declared.fields.map(\.name) else {
@@ -266,6 +306,57 @@ struct ExprReader {
         guard call.arguments.count == 1, let only = call.arguments.first else { throw refuse(call, "`.\(name)` takes one argument.") }
         let expected = op == .setContains ? receiver.type.element : receiver.type
         return try apply(op, [receiver, try read(only.expression, &scope, expecting: expected)], call, at)
+    }
+
+    /// The two ways to make a dictionary from its keys:
+    /// `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })` and
+    /// `Dictionary.all(from: keys, to: values)`.
+    private func dictionary(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+        let at = span(call)
+        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Dictionary" {
+            let form = "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set."
+            guard call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "uniqueKeysWithValues",
+                let mapped = only.expression.as(FunctionCallExprSyntax.self), let access = mapped.calledExpression.as(MemberAccessExprSyntax.self),
+                access.declName.baseName.text == "map", let base = access.base,
+                let closure = mapped.trailingClosure ?? mapped.arguments.first?.expression.as(ClosureExprSyntax.self),
+                case .simpleInput(let names)? = closure.signature?.parameterClause, names.count == 1, let name = names.first?.name.text,
+                closure.statements.count == 1, let pair = closure.statements.first?.item.as(TupleExprSyntax.self), pair.elements.count == 2,
+                let first = pair.elements.first, let second = pair.elements.last,
+                first.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == name
+            else { throw refuse(call, form) }
+            let keys = try read(base, &scope)
+            // Each key is a member of a set, so no key comes twice.
+            guard case .set(let key) = keys.type else { throw refuse(base, form) }
+            return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+                let id = inner.bind(name, key, at: span(closure))
+                let value = try read(second.expression, &inner)
+                return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryFrom(id, over: keys, value: value, at: at) }
+            }
+        }
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "all",
+            access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Dictionary" {
+            guard call.arguments.count == 2, let from = call.arguments.first, let to = call.arguments.last, from.label?.text == "from",
+                to.label?.text == "to", call.trailingClosure == nil
+            else { throw refuse(call, "Write `Dictionary.all(from: keys, to: values)`.") }
+            let keys = try collection(from.expression, &scope), values = try collection(to.expression, &scope)
+            return try apply(.dictAll, [keys, values], call, at)
+        }
+        return nil
+    }
+
+    /// A collection read as the set of its members: a set, or a literal such as `[false, true]`.
+    private func collection(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        if let literal = node.as(ArrayExprSyntax.self) {
+            let listed = try read(node, &scope)
+            guard case .arrayLiteral(let elements) = listed.kind, let element = listed.type.element else {
+                throw refuse(literal, "This literal is not a list of values.")
+            }
+            let at = span(node)
+            return try malformed(node) { () throws(Expr.Malformed) in try .setLiteral(elements, of: element, at: at) }
+        }
+        let read = try read(node, &scope)
+        if case .array = read.type { return try apply(.arrayElements, [read], node, span(node)) }
+        return read
     }
 
     private func macro(_ macro: MacroExpansionExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
@@ -326,5 +417,15 @@ private final class ShorthandRenamer: SyntaxRewriter {
         guard node.baseName.text == "$0" else { return ExprSyntax(node) }
         let old = node.baseName
         return ExprSyntax(node.with(\.baseName, .identifier(name, leadingTrivia: old.leadingTrivia, trailingTrivia: old.trailingTrivia)))
+    }
+}
+
+extension Expr {
+    /// A literal or an enum case: two of them are equal exactly when they are written the same.
+    var isLiteralValue: Bool {
+        switch kind {
+        case .bool, .int, .string, .enumCase: true
+        default: false
+        }
     }
 }

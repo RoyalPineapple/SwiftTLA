@@ -100,6 +100,29 @@ extension TLA {
         TLA(SetEnumerationExprSyntax(elements: exprList(elements)), .closed)
     }
 
+    /// `[x \in S |-> e]`: the function that gives `e` for every member of `S`.
+    public static func function(_ variable: TLAName, in domain: TLA, _ value: TLA) -> TLA {
+        let bound = QuantifierBoundSyntax(
+            binder: .names(NameListSyntax([NameElementSyntax(name: .identifier(variable.text))])),
+            inOperator: .infixOperator("\\in", leadingTrivia: .space, trailingTrivia: .space),
+            domain: domain.binding == .open ? domain.bracketed : domain.syntax)
+        return TLA(
+            FunctionConstructorExprSyntax(
+                bounds: QuantifierBoundListSyntax([bound]), mapsTo: .mapsTo("|->", leadingTrivia: .space, trailingTrivia: .space),
+                body: value.syntax),
+            .closed)
+    }
+
+    /// `[S -> T]`: every function from `S` to `T`.
+    public static func functionSet(_ domain: TLA, _ codomain: TLA) -> TLA {
+        TLA(
+            FunctionSetExprSyntax(
+                domain: domain.binding == .closed ? domain.syntax : domain.bracketed,
+                arrow: .arrow("->", leadingTrivia: .space, trailingTrivia: .space),
+                codomain: codomain.binding == .closed ? codomain.syntax : codomain.bracketed),
+            .closed)
+    }
+
     /// `[a |-> x, b |-> y]`.
     public static func record(_ fields: [(TLAName, TLA)]) -> TLA {
         let last = fields.count - 1
