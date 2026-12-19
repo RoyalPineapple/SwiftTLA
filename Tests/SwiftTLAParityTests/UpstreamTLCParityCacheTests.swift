@@ -43,9 +43,7 @@ struct UpstreamTLCParityCacheTests {
 
     @Test("sampled upstream evidence changes identity with simulation bounds and source")
     func sampledInputsHaveDistinctKeys() throws {
-        let scenario = ConfiguredCounter.Machine.ValidationScenario.run("sampledCounter",
-            configuration: try .init(limit: 2, stopAtLimit: true), checking: [], deadlock: nil,
-            checkingMode: .simulation(traces: 100, maximumDepth: 100))
+        let scenario = EWD840AnimationChecks.ewd840_anim
         let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func key(module: String, traces: Int, depth: Int) throws -> String {
