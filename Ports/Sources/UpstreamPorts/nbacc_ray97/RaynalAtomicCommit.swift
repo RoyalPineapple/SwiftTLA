@@ -87,10 +87,3 @@ package struct RaynalAtomicCommitModel {
             && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
     }
 }
-
-package enum RaynalAtomicCommitChecks {
-    package typealias Run = RaynalAtomicCommitModel.Machine.ValidationScenario
-
-    package static let upstream: Run = .run("Upstream", configuration: .init(processCount: 2), checking: [.TypeOK])
-    package static let oneProcess: Run = .run("OneProcess", configuration: .init(processCount: 1), checking: [.TypeOK])
-}

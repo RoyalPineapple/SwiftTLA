@@ -49,16 +49,3 @@ package struct ChannelModel {
         dataValues.contains(chan.val) && (0...1).contains(chan.rdy) && (0...1).contains(chan.ack)
     }
 }
-
-package enum ChannelChecks {
-    package typealias Run = ChannelModel.Machine.ValidationScenario
-
-    private static func run(_ name: String, _ configuration: ChannelModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.TypeInvariant])
-    }
-
-    package static let upstream = run("Upstream", .init(dataValues: [.d1, .d2, .d3]))
-    package static let apChannel = run("APChannel", .init(dataValues: [.ap1, .ap2]))
-    package static let mixedData = run("MixedData", .init(dataValues: [.d1, .ap1]))
-    package static let scenarios = [upstream, apChannel, mixedData]
-}

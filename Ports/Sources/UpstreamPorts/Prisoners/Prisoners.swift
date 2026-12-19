@@ -77,14 +77,3 @@ package struct PrisonersModel {
 
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(done) }
 }
-
-package enum PrisonersChecks {
-    package typealias Run = PrisonersModel.Machine.ValidationScenario
-
-    package static let prisoners = run("Prisoners", .init(prisoners: [.p1, .p2, .p3, .p4], designatedCounter: .p1))
-    package static let twoPrisoners = run("TwoPrisoners", .init(prisoners: [.p3, .p4], designatedCounter: .p4))
-
-    private static func run(_ name: String, _ configuration: PrisonersModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.TypeOK, .CountInvariant, .Safety, .Liveness])
-    }
-}

@@ -111,26 +111,3 @@ package struct TransactionalKeyValueStoreModel {
         }
     }
 }
-
-package enum TransactionalKeyValueStoreChecks {
-    package typealias Run = TransactionalKeyValueStoreModel.Machine.ValidationScenario
-
-    package static var scenarios: [Run] {
-        get throws {
-            [
-                .run("Small",
-                     configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
-                     checking: [.TypeInvariant, .TxLifecycle]),
-                .run("Medium",
-                     configuration: .init(keys: [.k1, .k2, .k3], values: [.v1, .v2, .v3], transactions: [.t1, .t2]),
-                     checking: [.TypeInvariant, .TxLifecycle], symmetry: .transactionSymmetry),
-                .run("Large",
-                     configuration: .init(keys: [.k1, .k2, .k3], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
-                     checking: [.TypeInvariant, .TxLifecycle], symmetry: .transactionSymmetry),
-                .run("SingleKey",
-                     configuration: .init(keys: [.k2], values: [.v2], transactions: [.t2, .t3]),
-                     checking: [.TypeInvariant, .TxLifecycle])
-            ]
-        }
-    }
-}

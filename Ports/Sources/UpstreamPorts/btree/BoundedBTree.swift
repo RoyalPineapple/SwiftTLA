@@ -301,11 +301,3 @@ package struct BoundedBTree {
     }
     @TLAName("FreeNodesRemain") @Invariant var freeNodesRemain: Bool { !free.isEmpty }
 }
-
-package enum BoundedBTreeChecks {
-    package typealias Run = BoundedBTree.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
-        checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
-}

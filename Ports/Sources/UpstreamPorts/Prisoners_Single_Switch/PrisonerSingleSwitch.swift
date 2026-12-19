@@ -59,20 +59,3 @@ package struct PrisonerSingleSwitchModel {
 
     @TLAName("Terminating") @Temporal var terminating: TemporalProperty { .eventually(announced) }
 }
-
-package enum PrisonerSingleSwitchChecks {
-    package typealias Run = PrisonerSingleSwitchModel.Machine.ValidationScenario
-
-    private static let group: Set<String> = ["Alice", "Bob", "Eve"]
-    package static let prisonerValidation = run("prisonerValidation", label: "Prisoner", prisoners: group, unknownLight: false)
-    package static let prisonerLightUnknown = run("PrisonerLightUnknown", prisoners: group, unknownLight: true)
-    package static let prisonerSolo = run("PrisonerSolo", prisoners: ["Alice"], unknownLight: false)
-    package static let prisonerSoloLightUnknown = run("PrisonerSoloLightUnknown", prisoners: ["Alice"], unknownLight: true)
-
-    private static func run(_ name: String, label: String? = nil, prisoners: Set<String>, unknownLight: Bool) -> Run {
-        .run(name, label: label, configuration: .init(prisoners: prisoners, initialLightIsUnknown: unknownLight),
-             checking: [.TypeOK, .VictoryOK, .Terminating])
-    }
-
-    package static let scenarios = [prisonerValidation, prisonerLightUnknown, prisonerSolo, prisonerSoloLightUnknown]
-}

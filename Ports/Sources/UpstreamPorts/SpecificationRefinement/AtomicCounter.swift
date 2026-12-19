@@ -15,8 +15,3 @@ package struct AtomicCounter {
         counter += 1
     }
 }
-
-package enum AtomicCounterChecks {
-    package typealias Run = AtomicCounter.Machine.ValidationScenario
-    package static let upstream = Run.run("Upstream", checking: [], deadlock: nil)
-}

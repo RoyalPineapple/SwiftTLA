@@ -247,15 +247,3 @@ package struct InnerSerialModel {
                 : completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)))
     }
 }
-
-package enum InnerSerialChecks {
-    package typealias Run = InnerSerialModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(processes: [.p1, .p2], registers: [.r1], addresses: [.a1], values: [.v1, .v2], initialWrite: .initWr, maxQueueLength: 1),
-                     checking: [.DataInvariant, .AlwaysResponds])
-        }
-    }
-}

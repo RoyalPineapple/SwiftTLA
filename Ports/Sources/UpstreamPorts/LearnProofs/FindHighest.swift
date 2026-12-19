@@ -57,17 +57,3 @@ package struct FindHighestModel {
         position != .finished || !values.contains { value in value > highest }
     }
 }
-
-package enum FindHighestChecks {
-    package typealias Run = FindHighestModel.Machine.ValidationScenario
-
-    package static let mcFindHighest: Run = .run("MCFindHighest",
-                    configuration: .init(maxLength: 3, maxNat: 4),
-                    checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
-
-    package static let shortSequences: Run = .run("ShortSequences",
-                    configuration: .init(maxLength: 2, maxNat: 3),
-                    checking: [.TypeOK, .InductiveInvariant, .DoneIndexValue, .Correctness])
-
-    package static let scenarios: [Run] = [mcFindHighest, shortSequences]
-}

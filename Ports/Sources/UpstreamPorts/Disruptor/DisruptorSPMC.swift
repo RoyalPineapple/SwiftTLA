@@ -126,16 +126,3 @@ package struct DisruptorSPMCModel {
             && consumed[position.reader]![position.sequence] == position.sequence))
     }
 }
-
-package enum DisruptorSPMCChecks {
-    package typealias Run = DisruptorSPMCModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(writers: [.w], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk, .Liveliness],
-        deadlock: nil)
-
-    package static let small = Run.run("Small",
-        configuration: .init(writers: [.r1], readers: [.w], bufferSize: 2, maxPublished: 3, emptySlot: .null),
-        checking: [.NoDataRaces, .TypeOk, .Liveliness], deadlock: nil)
-}

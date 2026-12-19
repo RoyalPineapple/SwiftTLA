@@ -64,16 +64,3 @@ package struct MajorityModel {
             }
     }
 }
-
-package enum MajorityChecks {
-    package typealias Run = MajorityModel.Machine.ValidationScenario
-
-    package static let mcMajority = run("MCMajority", maximumLength: 5)
-    package static let shortBallots = run("ShortBallots", maximumLength: 2)
-    package static let scenarios = [mcMajority, shortBallots]
-
-    private static func run(_ name: String, maximumLength: Int) -> Run {
-        .run(name, configuration: .init(choices: [.A, .B, .C], maximumLength: maximumLength),
-             checking: [.TypeOK, .Correct, .Inv], deadlock: nil)
-    }
-}

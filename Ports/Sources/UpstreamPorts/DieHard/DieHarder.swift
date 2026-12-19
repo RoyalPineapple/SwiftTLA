@@ -52,32 +52,3 @@ package struct DieHarderModel {
 
     @TLAName("NotSolved") @Invariant var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
 }
-
-package enum DieHarderChecks {
-    package typealias Run = DieHarderModel.Machine.ValidationScenario
-
-    package static var mcDieHarder: Run {
-        get throws {
-            .run("MCDieHarder",
-                     configuration: .init(jugs: ["j1", "j2"], capacities: ["j1": 3, "j2": 5], goal: 4),
-                     checking: [.TypeOK],
-                     expectingViolations: [.NotSolved])
-        }
-    }
-
-    package static var apDieHarder: Run {
-        get throws {
-            .run("APDieHarder",
-                     configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: ["small_OF_JUG": 3, "big_OF_JUG": 5], goal: 4),
-                     checking: [.TypeOK])
-        }
-    }
-
-    package static var threeJugs: Run {
-        get throws {
-            .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
-                     capacities: ["cup": 1, "flask": 2, "pot": 3], goal: 1), checking: [.TypeOK])
-        }
-    }
-    package static var scenarios: [Run] { get throws { try [mcDieHarder, apDieHarder, threeJugs] } }
-}

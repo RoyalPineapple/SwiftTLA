@@ -68,14 +68,3 @@ package struct SlidingPuzzlesModel {
         return !board.contains(exit)
     }
 }
-
-package enum SlidingPuzzlesChecks {
-    package typealias Run = SlidingPuzzlesModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        checking: [.TypeOK],
-        expectingViolations: [.KlotskiGoal],
-        behavior: .initialAndNext)
-
-    package static let scenarios = [upstream]
-}

@@ -61,13 +61,3 @@ package struct EWD998TerminationModel {
 
     @TLAName("Live") @Temporal var live: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
-
-package enum EWD998TerminationChecks {
-    package typealias Run = EWD998TerminationModel.Machine.ValidationScenario
-
-    package static var asyncTerminationDetection: Run {
-        .run("AsyncTerminationDetection",
-                 configuration: .init(nodeCount: 4),
-                 checking: [.TypeOK, .Safe, .Quiescence, .Live])
-    }
-}

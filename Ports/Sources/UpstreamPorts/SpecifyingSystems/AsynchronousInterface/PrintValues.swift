@@ -25,9 +25,3 @@ package struct PrintValuesModel {
             && printValue(Pair(first: "Here's a record: ", second: updated), returning: true)
     }
 }
-
-package enum PrintValuesChecks {
-    package typealias Run = PrintValuesModel.ValidationScenario
-
-    package static let published: Run = .init(name: "Upstream")
-}

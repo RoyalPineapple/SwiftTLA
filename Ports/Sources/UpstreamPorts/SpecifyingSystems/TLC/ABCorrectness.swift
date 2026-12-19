@@ -50,10 +50,3 @@ package struct ABCorrectnessModel {
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }
 }
-
-package enum ABCorrectnessChecks {
-    package typealias Run = ABCorrectnessModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream", configuration: .init(dataValues: [.d1, .d2]), checking: [.TypeInv])
-    package static let singleValue = Run.run("SingleValue", configuration: .init(dataValues: [.d2]), checking: [.TypeInv])
-}

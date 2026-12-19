@@ -99,17 +99,3 @@ package struct PetersonModel {
         .init(lock: holders.isEmpty ? 1 : 0, pc: lockPC)
     }
 }
-
-package enum PetersonChecks {
-    package typealias Run = PetersonModel.Machine.ValidationScenario
-
-    package static let safety = Run.run("safety",
-        label: "PetersonSafety",
-        checking: [.TypeOK, .Inv])
-
-    package static let published = Run.run("published",
-        label: "Peterson",
-        checking: [.TypeOK, .Inv, .LSpec])
-
-    package static let scenarios = [safety, published]
-}

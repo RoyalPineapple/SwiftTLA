@@ -93,15 +93,3 @@ package struct ReachableModel {
     @TLAName("PartialCorrectness") @Invariant var partialCorrectness: Bool { location != .done || marked == reachable }
     @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(location == .done) }
 }
-
-package enum ReachableChecks {
-    package typealias Run = ReachableModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1),
-        checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
-
-    package static let twoNodes = Run.run("TwoNodes",
-        configuration: .init(nodes: [.n2, .n3], start: .n2),
-        checking: [.TypeOK, .Inv1, .Inv2, .Inv3, .PartialCorrectness, .Termination])
-}

@@ -89,16 +89,3 @@ package struct ChameneosModel {
         return numMeetings != meetingLimit || total == 2 * meetingLimit
     }
 }
-
-package enum ChameneosChecks {
-    package typealias Run = ChameneosModel.Machine.ValidationScenario
-
-    package static let chameneos = run("Chameneos", meetingLimit: 4, creatureCount: 4)
-    package static let oneMeeting = run("OneMeeting", meetingLimit: 1, creatureCount: 2)
-
-    private static func run(_ name: String, meetingLimit: Int, creatureCount: Int) -> Run {
-        .run(name, configuration: .init(meetingLimit: meetingLimit, creatureCount: creatureCount,
-                                        faded: .faded, empty: .empty),
-             checking: [.TypeOK, .SumMet], deadlock: nil)
-    }
-}

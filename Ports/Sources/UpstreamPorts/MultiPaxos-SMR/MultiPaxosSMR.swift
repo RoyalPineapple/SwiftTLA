@@ -401,16 +401,3 @@ package struct MultiPaxosSMRModel {
         #choose(from: Set(1...observed.count)) { index in observed[index - 1] == Event.first(Request(type: "Req", cmd: command)) }
     }
 }
-
-package enum MultiPaxosSMRChecks {
-    package typealias Run = MultiPaxosSMRModel.Machine.ValidationScenario
-
-    package static var small: Run {
-        get throws {
-            .run("Small",
-                     configuration: .init(replicas: [.s1, .s2, .s3], writes: [.w1], reads: [.r1], maxBallot: 2),
-                     checking: [.TypeOK, .Linearizability],
-                     symmetry: .replicaSymmetry)
-        }
-    }
-}

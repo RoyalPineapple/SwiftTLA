@@ -118,15 +118,3 @@ package struct BoscoModel {
         !decidedOne || !correct.contains { process in phase[process]! == .u0 }
     }
 }
-
-package enum BoscoChecks {
-    package typealias Run = BoscoModel.Machine.ValidationScenario
-
-    package static let fourProcesses = Run.run("FourProcesses",
-        configuration: .init(population: 4, tolerance: 1, faultyCount: 1),
-        checking: [.TypeOK, .Lemma3_0, .Lemma3_1, .Lemma4_0, .Lemma4_1])
-
-    package static let twoCorrectProcesses = Run.run("TwoCorrectProcesses",
-        configuration: .init(population: 2, tolerance: 0, faultyCount: 0),
-        checking: [.TypeOK, .Lemma3_0, .Lemma3_1, .Lemma4_0, .Lemma4_1])
-}

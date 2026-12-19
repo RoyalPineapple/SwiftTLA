@@ -129,14 +129,3 @@ package struct KeyValueStoreModel {
             && (values.contains(result) || result == .ok || result == .error || result == missingValue || result == noResult)
     }
 }
-
-package enum KeyValueStoreChecks {
-    package typealias Run = KeyValueStoreModel.Machine.ValidationScenario
-
-    package static let published = Run.run("published",
-        configuration: .init(keys: [.a, .b, .c], values: [.x, .y, .z], noResult: .nilValue, missingValue: .missing),
-        checking: [.TypeOK])
-    package static let singleKey = Run.run("SingleKey",
-        configuration: .init(keys: [.c], values: [.z], noResult: .nilValue, missingValue: .missing),
-        checking: [.TypeOK])
-}

@@ -96,21 +96,3 @@ package struct ChangRobertsModel {
         .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true))
     }
 }
-
-package enum ChangRobertsChecks {
-    package typealias Run = ChangRobertsModel.Machine.ValidationScenario
-
-    package static let mcChangRoberts = ring("MCChangRoberts", [1, 2, 3])
-    package static let twoNodes = ring("TwoNodes", [1, 2])
-
-    private static func ring(_ name: String, _ nodeIDs: [Int]) -> Run {
-        .run(name, configuration: .init(nodeCount: nodeIDs.count, nodeIDs: nodeIDs),
-             checking: [.TypeOK, .Correctness, .Liveness], deadlock: nil)
-    }
-
-    package static let apChangRoberts = Run.run("APChangRoberts",
-        configuration: .init(nodeCount: 3, nodeIDs: [3, 1, 2]),
-        checking: [.TypeOK, .Correctness], deadlock: nil, behavior: .initialAndNext)
-
-    package static let scenarios = [mcChangRoberts, apChangRoberts, twoNodes]
-}

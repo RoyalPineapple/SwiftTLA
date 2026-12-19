@@ -157,15 +157,3 @@ package struct PaxosCommitModel {
             }
     }
 }
-
-package enum PaxosCommitChecks {
-    package typealias Run = PaxosCommitModel.Machine.ValidationScenario
-
-    package static var published: Run {
-        get throws {
-            .run("published",
-                     configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
-                     checking: [.PCTypeOK])
-        }
-    }
-}

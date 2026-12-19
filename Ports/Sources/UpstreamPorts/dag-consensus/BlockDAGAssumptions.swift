@@ -109,9 +109,3 @@ package struct BlockDAGAssumptions {
         Self.linearize(Self.e, Self.edges, Self.genesis) == [Self.a, Self.d] + Self.orderSet(Set([Self.b, Self.c])) + [Self.e]
     }
 }
-
-package enum BlockDAGAssumptionsChecks {
-    package typealias Run = BlockDAGAssumptions.ValidationScenario
-
-    package static let published: Run = .init(name: "Upstream")
-}

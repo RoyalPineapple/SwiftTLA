@@ -114,15 +114,3 @@ package struct QuicksortModel {
 
     @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
-
-package enum QuicksortChecks {
-    package typealias Run = QuicksortModel.Machine.ValidationScenario
-
-    package static let mcQuicksort = run("MCQuicksort", .init(values: [1, 2, 3], maximumSequenceLength: 4))
-    package static let shortSequences = run("ShortSequences", .init(values: [0, 2], maximumSequenceLength: 3))
-    package static let scenarios = [mcQuicksort, shortSequences]
-
-    private static func run(_ name: String, _ configuration: QuicksortModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.TypeOK, .PCorrect, .Inv, .Termination])
-    }
-}

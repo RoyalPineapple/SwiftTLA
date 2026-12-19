@@ -95,12 +95,3 @@ package struct TwoPhaseCommitModel {
             }
     }
 }
-
-package enum TwoPhaseCommitChecks {
-    package typealias Run = TwoPhaseCommitModel.Machine.ValidationScenario
-
-    package static let threeManagers = Run.run("threeManagers",
-        configuration: .init(resourceManagers: [.r1, .r2, .r3]), checking: [.TPTypeOK])
-    package static let singleManager = Run.run("SingleManager",
-        configuration: .init(resourceManagers: [.r2]), checking: [.TPTypeOK])
-}

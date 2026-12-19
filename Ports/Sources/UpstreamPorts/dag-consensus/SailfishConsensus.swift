@@ -181,25 +181,3 @@ package struct SailfishConsensus {
         }
     }
 }
-
-package enum SailfishConsensusChecks {
-    package typealias Run = SailfishConsensus.Machine.ValidationScenario
-
-    package static var threeNodes: Run {
-        get throws {
-            .run("ThreeNodes",
-                     configuration: .init(schedule: [.n1, .n2, .n3]),
-                     checking: [.TypeOK, .Agreement, .Liveness])
-        }
-    }
-
-    package static var fourNodes: Run {
-        get throws {
-            .run("FourNodes",
-                     configuration: .init(schedule: [.n1, .n2, .n3, .n4]),
-                     checking: [.TypeOK, .Agreement, .Liveness])
-        }
-    }
-
-    package static var scenarios: [Run] { get throws { try [threeNodes, fourNodes] } }
-}

@@ -122,34 +122,3 @@ package struct APGermanControlModel {
 
     @Symmetry var nodeSymmetry: Set<Node> { nodes }
 }
-
-package enum APGermanControlChecks {
-    package typealias Run = APGermanControlModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
-                checking: [.TypeOK, .Coherence])
-        }
-    }
-
-    package static var mcGermanControl: Run {
-        get throws {
-            .run("MCGermanControl",
-                configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
-                checking: [.TypeOK, .Coherence, .Refinement],
-                symmetry: .nodeSymmetry)
-        }
-    }
-
-    package static var singleNode: Run {
-        get throws {
-            .run("SingleNode",
-                configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
-                checking: [.TypeOK, .Coherence, .Refinement], deadlock: .violated, symmetry: .nodeSymmetry)
-        }
-    }
-
-    package static var scenarios: [Run] { get throws { try [upstream, mcGermanControl, singleNode] } }
-}

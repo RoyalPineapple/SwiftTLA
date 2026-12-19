@@ -36,8 +36,3 @@ package struct LockedCounter {
         .init(phase: phase, counter: counter, savedCounter: savedCounter)
     }
 }
-
-package enum LockedCounterChecks {
-    package typealias Run = LockedCounter.Machine.ValidationScenario
-    package static let upstream = Run.run("Upstream", checking: [.Refinement, .RefinesBad], deadlock: nil)
-}

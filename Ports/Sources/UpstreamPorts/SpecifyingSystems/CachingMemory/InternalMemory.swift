@@ -121,26 +121,3 @@ package struct InternalMemoryModel {
         ])
     }
 }
-
-package enum InternalMemoryChecks {
-    package typealias Run = InternalMemoryModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
-                     checking: [.TypeInvariant],
-                     fairness: .ISpec)
-        }
-    }
-
-    package static var live: Run {
-        get throws {
-            .run("Live",
-                     configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
-                     checking: [.LivenessProperty, .Liveness])
-        }
-    }
-
-    package static var scenarios: [Run] { get throws { try [upstream, live] } }
-}

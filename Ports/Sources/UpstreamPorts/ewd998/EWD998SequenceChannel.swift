@@ -128,16 +128,3 @@ package struct EWD998SequenceChannel {
                       pending: SwiftTLA.formalProjection(pending), token: SwiftTLA.formalProjection(projectedToken)))
     }
 }
-
-package enum EWD998SequenceChannelChecks {
-    package typealias Run = EWD998SequenceChannel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(n: 3),
-                     checking: [.TypeOK, .EWD998Spec],
-                     deadlock: nil)
-        }
-    }
-}
