@@ -285,7 +285,8 @@ package struct StructModelSyntax {
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
         stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
-            + initialValues.values.map { Syntax($0) }
+            // In source order: helpers are numbered in the order these nodes first name them.
+            + initialValues.values.sorted { $0.position < $1.position }.map { Syntax($0) }
             + actions.map { Syntax($0.function) }
             + procedures.flatMap { [Syntax($0.function)] + $0.turns.map { Syntax($0.function) } }
             + properties.map { Syntax($0.declaration) }

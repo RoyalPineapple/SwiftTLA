@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxMacroExpansion
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
@@ -17,7 +18,7 @@ struct StateDeclarationNamesTests {
             let formalName = lexicalStems[name].map { "\($0)__2" }
                 ?? (["PrintT", "RandomSubset"].contains(name) ? name
                     : name == "Spec" ? "Spec__3" : "\(name)__2")
-            let model = try CompiledModel(source: """
+            let source = """
             @TLAModel
             struct BoundStateNames {
                 private(set) var \(name) = 0
@@ -25,12 +26,19 @@ struct StateDeclarationNamesTests {
 
                 @Action mutating func advance() { \(name) += 1 }
             }
-            """, declarationNamed: "BoundStateNames")
+            """
+            let model = try CompiledModel(source: source, declarationNamed: "BoundStateNames")
             let program = model.program
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.variables.first?.argumentLabel == name)
-            let native = try model.nativeMembers().map(\.description).joined(separator: "\n")
-            #expect(native.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
+            // The compiler passes the formal name to the State macro (`@_TLAState(formalNames:)`), which writes the field identity.
+            let file = try AuthoredSwiftSource.parse(source)
+            let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
+                file: .init(moduleName: "GeneratedConsumer", fullFilePath: "BoundStateNames.swift")
+            ])
+            let expanded = try MacroExpansionHost.expandEngineModel(file, in: context)
+            #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+            #expect(expanded.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
             let output = try model.render().tlaBundle.tla
             #expect(output.contains("VARIABLES \(formalName), \(sibling)\n"))
             let initialAssignment = "  /\\ \(formalName) = " + #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#

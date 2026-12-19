@@ -222,9 +222,9 @@ struct UpstreamParityTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["MutualExclusion"])
         #expect(rendered.checksDeadlock)
-        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == (\\A _process \\in Proc :"))
-        #expect(rendered.tlaBundle.root.tla.contains("StarvationFree == (\\A _process \\in Proc :"))
-        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFreedom == (\\A _process \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFree == (\\A __binder_4_1_27_0_4_0_1_0_s0 \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("StarvationFree == (\\A __binder_4_1_28_0_4_0_1_0_s0 \\in Proc :"))
+        #expect(rendered.tlaBundle.root.tla.contains("DeadlockFreedom == (\\A __binder_4_1_29_0_4_0_1_0_s0 \\in Proc :"))
         let module = rendered.tlaBundle.root.tla
         let profileStart = try #require(module.range(of: "SwiftTLAProfile0 =="))
         let fairness = module[..<profileStart.lowerBound].split(separator: "\n").filter { $0.contains("WF_") }

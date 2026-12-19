@@ -1639,7 +1639,7 @@ struct TLAEmitter {
         if case .set(let memberType) = domain.resultType,
            let typedOrder = try canonicalLeastPredicate(memberType, first, earlier) {
             ordered = TLASpelling(text: typedOrder)
-        } else if let members = closedChoiceMembers(domain) ?? parameterChoiceMembers(domain) {
+        } else if let members = closedChoiceMembers(domain) ?? parameterChoiceMembers(domain) ?? valueOnlyChoiceMembers(domain) {
             ordered = TLASpelling(text: try rankedLeastPredicate(members, first, earlier))
         } else if case .set(let memberType) = domain.resultType,
                   let dynamicOrder = try canonicalLeastPredicate(memberType, first, earlier, dynamicStrings: true) {
@@ -3363,6 +3363,15 @@ struct TLAEmitter {
             bindings: CompiledBindings().binding(allowedValue, to: parameter))
         guard case .set(let members) = try? evaluator.evaluate(domain) else { return nil }
         guard !members.isEmpty, members.allSatisfy(choiceMemberHasExactIdentity) else { return nil }
+        return members.sorted()
+    }
+
+    /// The members of a domain built from values alone, such as `Move.allCases` of a model-value enum (the set of an
+    /// array's elements): the same in every state. Evaluating with no state and no bindings fails for any other domain.
+    private func valueOnlyChoiceMembers(_ domain: IRExpr) -> [CompiledValue]? {
+        let evaluator = IREvaluator(variableValues: [:], operators: operators)
+        guard case .set(let members) = try? evaluator.evaluate(domain.computation), !members.isEmpty,
+              members.allSatisfy(choiceMemberHasExactIdentity) else { return nil }
         return members.sorted()
     }
 

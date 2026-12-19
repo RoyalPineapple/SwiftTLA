@@ -103,11 +103,11 @@ struct ActionConstraintCheckingTests {
         }
     }
 
-    // The one search admits each successor as it is generated, as TLC does. An earlier successor that
-    // exceeds the state limit therefore ends the search before a later branch of the same step is evaluated.
+    // Without an action constraint the one search admits each successor as it is generated, as TLC does. An earlier
+    // successor that exceeds the state limit therefore ends the search before a later branch of the same step is evaluated.
     @Test("An earlier successor over the state limit ends the search before a later branch traps")
     func stateLimitOnAnEarlierSuccessorPrecedesALaterBranchTrap() throws {
-        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+        let initial = try MixedOutcomeModel.Machine.makeMachine()
         #expect(throws: ExplorationError.stateLimitExceeded(1)) {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
         }
@@ -119,6 +119,16 @@ struct ActionConstraintCheckingTests {
         await #expect(processExitsWith: .failure) {
             // A thrown error returns normally, so only a stop of the process fails the child.
             _ = try? ReachabilityGraph(initialMachines: [ActionConstrainedMixedOutcomeModel.Machine.makeMachine()], maximumStates: 100)
+        }
+    }
+
+    // With an action constraint the search collects every outcome of a step before it admits any, so the state limit
+    // cannot end the search first: the later branch's division by zero stops the process even with room for one state.
+    @Test("With an action constraint, the later branch traps before the state limit is seen")
+    func constrainedSearchEvaluatesEveryBranchBeforeTheStateLimit() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? ReachabilityGraph(initialMachines: [ActionConstrainedMixedOutcomeModel.Machine.makeMachine()], maximumStates: 1)
         }
     }
     #endif

@@ -199,7 +199,8 @@ struct SequentialRunToCompletionTests {
         #expect(path("rewind", in: sets) == .straightLine(commitsInPlace: true))
 
         let arms = try emitter(SequentialTwoArmStep.self).executionReport()
-        #expect(path("fork", in: arms) == .tree(.either)) // UNCONFIRMED
+        // `if try #oneOf([true, false])` chooses a member, then tests it: a choice, not an either. It stays on the successor list.
+        #expect(path("fork", in: arms) == .straightLine(commitsInPlace: false))
         // The terminating step writes the control location twice, so it is on the tree path today.
         #expect(path("Terminating", in: arms) == .tree(.fieldWrittenTwice("pc")))
 

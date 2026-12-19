@@ -149,12 +149,16 @@ package struct BakeryModel {
         }
     }
 
+    // Upstream `f \in [Procs -> T]`, written as its definition `DOMAIN f = Procs /\ \A p \in Procs : f[p] \in T`, so a check
+    // tests each value against its domain instead of building every function of `[Procs -> T]` for each candidate state.
     var validState: Bool {
-        Dictionary.all(from: processes, to: tickets).contains(numbers)
-            && Dictionary.all(from: processes, to: Set([false, true])).contains(choosing)
-            && Dictionary.all(from: processes, to: Set.all(subsetsOf: processes)).contains(unchecked)
-            && Dictionary.all(from: processes, to: tickets).contains(maxima)
-            && Dictionary.all(from: processes, to: processes).contains(nextMembers)
+        Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
+            && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes)
+            && processes.allSatisfy { id in
+                tickets.contains(numbers[id]!) && Set([false, true]).contains(choosing[id]!)
+                    && unchecked[id]!.isSubset(of: Set(processes)) && tickets.contains(maxima[id]!)
+                    && processes.contains(nextMembers[id]!)
+            }
             && processes.allSatisfy { id in
                 position[id] == .outside || position[id] == .beginChoosing
                     || position[id] == .findMaximum || position[id] == .chooseTicket

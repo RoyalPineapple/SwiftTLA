@@ -39,6 +39,21 @@ struct ActionConstrainedMixedOutcomeModel {
     @ActionConstraint func allowed(next: Self) -> Bool { next.result >= 0 }
 }
 
+/// The same two arms as `ActionConstrainedMixedOutcomeModel`, without an action constraint.
+@TLAModel
+struct MixedOutcomeModel {
+    private(set) var divisor: Int = 0
+    private(set) var result: Int = 0
+
+    @Action mutating func pick() throws {
+        if try #oneOf([true, false]) {
+            result = 1
+        } else {
+            result = 1 / divisor
+        }
+    }
+}
+
 @TLAModel
 struct FirstStepBoundary {
     package let excludeAction: Bool
