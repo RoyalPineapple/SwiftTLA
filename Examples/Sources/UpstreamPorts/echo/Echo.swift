@@ -30,6 +30,11 @@ package struct EchoModel {
     package struct Edge: Hashable, Sendable {
         package let from: NodeID
         package let to: NodeID
+
+        package init(from: NodeID, to: NodeID) {
+            self.from = from
+            self.to = to
+        }
     }
 
     @TLAName("Node") package let nodes: Set<NodeID>
