@@ -39,10 +39,11 @@ public protocol StateMachine: Sendable {
     /// names none.
     static var claimSwiftNames: [Property: String] { get }
     static var checksDeadlock: Bool { get }
-    /// Whether the model has a `@Process`. `#check` reports a stop, a reached state where no step can run, only for such
-    /// a model: a model with no process never stops that way, and a state where every process has finished takes its
-    /// finishing step to itself.
+    /// Whether the model contains a `@Process`, directly or in a member.
     static var hasProcess: Bool { get }
+    /// Whether any process in the current state has yet to finish, including processes in nested members.
+    @_documentation(visibility: internal)
+    var _hasUnfinishedProcess: Bool { get throws }
     static var hasActionConstraint: Bool { get }
     static var hasStateConstraintForReport: Bool? { get }
     /// The names of the model's `@Constraint` properties, in source order. Empty when the machine names none.
@@ -103,6 +104,18 @@ extension StateMachine {
 
     public static var wireQueueCapacity: Int? { nil }
     public static var hasProcess: Bool { false }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: Bool { get throws { Self.hasProcess } }
+
+    @_documentation(visibility: internal)
+    public static var _checksStopping: Bool { SystemScheduling.checksStopping(hasProcess: hasProcess) }
+
+    @_documentation(visibility: internal)
+    public func _isStopped(hasSuccessor: Bool) throws -> Bool {
+        let unfinished = hasSuccessor ? false : try _hasUnfinishedProcess
+        return SystemScheduling.isStopped(hasSuccessor: hasSuccessor, hasProcess: Self.hasProcess,
+                                          unfinishedProcess: unfinished)
+    }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
@@ -646,11 +659,18 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         return .satisfied
     }
 
+    private var refinementScope: RefinementSearch.Scope {
+        RefinementSearch.scopeLimit(traversal: checkingContextAccess?.mayDependOnTraversal == true,
+            view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)
+    }
+
     private var refinementScopeLimit: NativeRefinementUnavailableReason? {
-        if checkingContextAccess?.mayDependOnTraversal == true { return .traversalContext }
-        if viewOmittedSnapshots { return .viewOmittedSnapshots }
-        if fingerprintOmittedSnapshots { return .fingerprintOmittedSnapshots }
-        return nil
+        switch refinementScope {
+        case .traversal: .traversalContext
+        case .view: .viewOmittedSnapshots
+        case .fingerprint: .fingerprintOmittedSnapshots
+        case .full: nil
+        }
     }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
@@ -1121,9 +1141,6 @@ extension ReachabilityGraph {
             guard value.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
             return value
         }
-        for id in initialIDs where !abstractInitial.contains(mapped[id].snapshot) {
-            return .initialState(snapshots[id])
-        }
         var successors: [Abstract.Snapshot: [Abstract.Snapshot: Set<Abstract.Action>]] = [:]
         func abstractSuccessors(_ machine: Abstract) throws -> [Abstract.Snapshot: Set<Abstract.Action>] {
             if let known = successors[machine.snapshot] { return known }
@@ -1133,30 +1150,42 @@ extension ReachabilityGraph {
             successors[machine.snapshot] = result
             return result
         }
+        let projections = mapped.map(\.snapshot)
+        var projectionIDs: [Abstract.Snapshot: Int] = [:]
+        let numbers = projections.map { snapshot in
+            if let id = projectionIDs[snapshot] { return id }
+            let id = projectionIDs.count
+            projectionIDs[snapshot] = id
+            return id
+        }
+        let scope = refinementScope
         let (offsets, targets, actions) = (witnessEdges.offsets, witnessEdges.targets, witnessEdges.actions)
-        for source in snapshots.indices {
-            try Task.checkCancellation()
-            let abstract = mapped[source]
-            for position in offsets[source]..<offsets[source + 1] {
-                let target = mapped[targets[position]].snapshot
-                if target == abstract.snapshot { continue }
-                if try abstractSuccessors(abstract)[target] == nil {
-                    return .transition(source: snapshots[source], action: actions[position],
-                        target: snapshots[targets[position]])
-                }
-            }
-        }
-        if checkingContextAccess?.mayDependOnTraversal == true {
-            throw ExplorationError.refinementUnavailable(.traversalContext)
-        }
-        if !fairness.isEmpty {
-            if fairnessFailure != nil { throw ExplorationError.refinementUnavailable(.fairnessUnavailable) }
-            // Enabledness includes all abstract successors, even targets absent from the concrete graph.
-            for abstract in mapped { _ = try abstractSuccessors(abstract) }
-            let projections = mapped.map(\.snapshot)
-            let checker = try temporalChecker()
-            for condition in fairness {
+        var search = try RefinementSearch.Machine.makeMachine(configuration: .init(
+            initialAllowed: initialIDs.map { abstractInitial.contains(projections[$0]) },
+            offsets: offsets, targets: targets, projections: numbers, fairnessCount: fairness.count,
+            scope: scope, fairnessUnavailable: fairnessFailure != nil))
+        var checker: LivenessChecker<Int, Machine.Action, Int>?
+        var fairnessWitness: FairLassoWitness<Int, Machine.Action?>?
+        while search.state.phase != .done {
+            let state = search.state
+            switch state.phase {
+            case .initials:
+                try search.step(.scanInitial)
+            case .edges:
                 try Task.checkCancellation()
+                try search.step(.scanEdge)
+            case .probing:
+                let allowed = try abstractSuccessors(mapped[state.source])[projections[targets[state.edge]]] != nil
+                try search.step(.answerTransition(allowed: allowed))
+            case .fairness:
+                try Task.checkCancellation()
+                if checker == nil {
+                    // Enabledness includes all abstract successors, even targets absent from the concrete graph.
+                    for abstract in mapped { _ = try abstractSuccessors(abstract) }
+                    checker = try temporalChecker()
+                }
+                guard let checker else { throw ExplorationError.configurationMismatch }
+                let condition = fairness[state.condition]
                 let taken = try Dictionary(uniqueKeysWithValues: successors.map { source, edges in
                     (source, Set(try edges.compactMap { target, actions in
                         try actions.contains(where: condition.matches)
@@ -1166,25 +1195,38 @@ extension ReachabilityGraph {
                 let enabled = Set(projections.indices.compactMap { id in
                     taken[projections[id]]?.isEmpty == false ? id : nil
                 })
-                if let witness = try checker.fairnessViolation(initialStates: initialIDs,
+                fairnessWitness = try checker.fairnessViolation(initialStates: initialIDs,
                     isStrong: condition.isStrong, enabledStates: enabled,
                     takesAction: { source, target in
                         taken[projections[source]]?.contains(projections[target]) == true
-                    }) {
-                    let snapshots = snapshots
-                    return .fairness(scope: condition.name,
-                        witness: .init(prefix: witness.prefix.map { snapshots[$0] },
-                            cycle: witness.cycle.map { snapshots[$0] },
-                            prefixActions: witness.prefixActions,
-                            cycleActions: witness.cycleActions))
-                }
-            }
-            if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
-            if try !checker.hasFairBehavior(initialStates: initialIDs) {
-                throw ExplorationError.refinementUnavailable(.noFairBehavior)
+                    })
+                try search.step(.answerFairness(holds: fairnessWitness == nil))
+            case .fairBehavior:
+                guard let checker else { throw ExplorationError.configurationMismatch }
+                try search.step(.answerFairBehavior(exists: checker.hasFairBehavior(initialStates: initialIDs)))
+            case .done:
+                break
             }
         }
-        if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
-        return nil
+        let result = search.state
+        switch result.verdict {
+        case .initialFailure:
+            return .initialState(snapshots[initialIDs[result.initial]])
+        case .transitionFailure:
+            return .transition(source: snapshots[result.source], action: actions[result.edge],
+                target: snapshots[targets[result.edge]])
+        case .fairnessFailure:
+            guard let witness = fairnessWitness else { throw ExplorationError.configurationMismatch }
+            return .fairness(scope: fairness[result.condition].name, witness: .init(
+                prefix: witness.prefix.map { snapshots[$0] }, cycle: witness.cycle.map { snapshots[$0] },
+                prefixActions: witness.prefixActions, cycleActions: witness.cycleActions))
+        case .traversalContext: throw ExplorationError.refinementUnavailable(.traversalContext)
+        case .viewOmitted: throw ExplorationError.refinementUnavailable(.viewOmittedSnapshots)
+        case .fingerprintOmitted: throw ExplorationError.refinementUnavailable(.fingerprintOmittedSnapshots)
+        case .fairnessUnavailable: throw ExplorationError.refinementUnavailable(.fairnessUnavailable)
+        case .noFairBehavior: throw ExplorationError.refinementUnavailable(.noFairBehavior)
+        case .satisfied: return nil
+        case .pending: throw ExplorationError.configurationMismatch
+        }
     }
 }

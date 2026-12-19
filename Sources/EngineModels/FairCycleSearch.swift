@@ -78,7 +78,7 @@ package struct FairCycleSearch {
     /// For each configuration: the edge it was found by, zero for the first.
     private(set) package var parentEdge: [Int] = []
     /// Each configuration found, by its `key`.
-    private(set) package var numbered: [Int: Int] = [:]
+    private(set) package var numbered: [[Int]: Int] = [:]
     /// Configurations taken from the queue so far. The one taken last is `current`.
     private(set) package var head: Int = 0
     private(set) package var current: Int = 0
@@ -120,7 +120,7 @@ package struct FairCycleSearch {
         let hasValidTargets = hasOrderedOffsets && (0..<targets.count).allSatisfy { position in
             targets[position] >= 1 && targets[position] <= nodeCount
         }
-        return hasValidTargets && ranks.count == targets.count
+        return hasValidTargets && ranks.count == targets.count && ranks.allSatisfy { rank in rank > 0 }
             && conditionCount >= 0 && strong.count == conditionCount
             && takes.count == targets.count * conditionCount
             && enabled.count == nodeCount * conditionCount
@@ -154,14 +154,9 @@ package struct FairCycleSearch {
         }
     }
 
-    /// The statuses as one number, condition one the lowest base-three digit, from condition `from`.
-    func statusCode(_ statuses: [Int], from: Int) -> Int {
-        from > conditionCount ? 0 : statuses[from - 1] + 3 * statusCode(statuses, from: from + 1)
-    }
-
-    /// One number for each configuration.
-    func key(at place: Int, hasVisited: Bool, statuses: [Int]) -> Int {
-        place - 1 + nodeCount * ((hasVisited ? 1 : 0) + 2 * statusCode(statuses, from: 1))
+    /// The full configuration is its key; no fixed-width integer has to encode the number of fairness conditions.
+    func key(at place: Int, hasVisited: Bool, statuses: [Int]) -> [Int] {
+        [place, hasVisited ? 1 : 0] + statuses
     }
 
     /// The statuses of configuration `configuration`.
@@ -247,7 +242,7 @@ package struct FairCycleSearch {
             nextVisited = visited[current - 1] || required[targets[edge] - 1]
             if targets[edge] == root && isFair(nextStatus, hasVisited: nextVisited) {
                 pc = .complete
-            } else if !numbered.keys.contains(key(at: targets[edge], hasVisited: nextVisited, statuses: nextStatus)) {
+            } else if numbered[key(at: targets[edge], hasVisited: nextVisited, statuses: nextStatus), default: 0] == 0 {
                 pc = .discover
             } else {
                 pc = .revisit
@@ -280,7 +275,7 @@ package struct FairCycleSearch {
 
     @Action mutating func revisit() throws {
         try #when(pc == .revisit)
-        let previous = numbered[key(at: targets[edge], hasVisited: nextVisited, statuses: nextStatus)]!
+        let previous = numbered[key(at: targets[edge], hasVisited: nextVisited, statuses: nextStatus), default: 0]
         if level[previous - 1] == level[current - 1] + 1
             && precedes(current, edge + 1, parent[previous - 1], parentEdge[previous - 1]) {
             parent[previous - 1] = current
@@ -332,8 +327,22 @@ package struct FairCycleSearch {
             && numbered.keys.count == node.count
             && (1..<node.count + 1).allSatisfy { configuration in
                 numbered[key(at: node[configuration - 1], hasVisited: visited[configuration - 1],
-                             statuses: statuses(of: configuration))]! == configuration
+                             statuses: statuses(of: configuration)), default: 0] == configuration
             }
+    }
+
+    // The initial configuration records the root's required mark and each condition's enabledness before any edge.
+    @Invariant var startsWithTheRootConfiguration: Bool {
+        pc == .start ? node.isEmpty : !node.isEmpty && node[0] == root && visited[0] == required[root - 1]
+            && (0..<conditionCount).allSatisfy { condition in
+                let present = enabled[(root - 1) * conditionCount + condition]
+                return status[condition] == (strong[condition] == present ? 1 : 0)
+            }
+    }
+
+    @Invariant var queueCursorsAreValid: Bool {
+        head >= 0 && head <= node.count && current == head
+            && (head == 0 || (edge >= offsets[node[current - 1] - 1] && edge <= offsets[node[current - 1]]))
     }
 
     // A configuration other than the first is one level after the one it was found from, by an edge of that one's
@@ -389,8 +398,47 @@ package struct FairCycleSearch {
         )
     }
 
-    // Breadth-first completeness: every edge of an expanded configuration either completes a fair cycle, and then the
-    // kept completion is no deeper, or leads to a configuration that is numbered no more than one level later.
+    /// The node and action sequences of a path, read directly from the predecessor chain for the claims below.
+    func pathNodes(_ configuration: Int) -> [Int] {
+        configuration == 0 ? [] : pathNodes(parent[configuration - 1]) + [node[configuration - 1]]
+    }
+
+    func pathEdges(_ configuration: Int) -> [Int] {
+        configuration <= 1 ? [] : pathEdges(parent[configuration - 1]) + [parentEdge[configuration - 1]]
+    }
+
+    func pathRanks(_ configuration: Int) -> [Int] {
+        pathEdges(configuration).map { position in ranks[position - 1] }
+    }
+
+    /// Compares the concrete equal-length walks to the same target, independently of `precedes` and its recursive
+    /// three-way comparators. A walk is no later when identical or smaller at the first differing node or rank.
+    func pathNoLater(_ lhs: Int, _ lhsEdge: Int, than rhs: Int, _ rhsEdge: Int) -> Bool {
+        let left: [Int] = pathNodes(lhs) + [targets[lhsEdge - 1]] + pathRanks(lhs) + [ranks[lhsEdge - 1]]
+        let right: [Int] = pathNodes(rhs) + [targets[rhsEdge - 1]] + pathRanks(rhs) + [ranks[rhsEdge - 1]]
+        return left == right || (0..<level[lhs - 1] * 2 + 1).contains { position in
+            left[position] < right[position] && (0..<position).allSatisfy { earlier in left[earlier] == right[earlier] }
+        }
+    }
+
+    /// For an expanded edge that completes a cycle, the kept completion is shorter or no later at the same length.
+    func keepsBestCompletion(_ configuration: Int, through: Int) -> Bool {
+        bestParent != 0 && (level[bestParent - 1] < level[configuration - 1]
+            || (level[bestParent - 1] == level[configuration - 1]
+                && pathNoLater(bestParent, bestEdge, than: configuration, through)))
+    }
+
+    /// For an expanded edge that does not complete a cycle, its successor has a shorter or equal-length, no-later
+    /// path. Every edge leaving a level has been dealt with before the queue expands the next level.
+    func keepsBestPath(_ configuration: Int, through: Int, reached: [Int]) -> Bool {
+        let successor = numbered[reached, default: 0]
+        return successor != 0 && (level[successor - 1] < level[configuration - 1] + 1
+            || (level[successor - 1] == level[configuration - 1] + 1
+                && pathNoLater(parent[successor - 1], parentEdge[successor - 1], than: configuration, through)))
+    }
+
+    // Breadth-first completeness and optimality: every edge of an expanded configuration is accounted for, and
+    // neither a shorter nor a lexicographically earlier equal-length path or completion has been thrown away.
     @Invariant var expandedEdgesAreAccountedFor: Bool {
         (1..<node.count + 1).allSatisfy { configuration in
             !isExpanded(configuration)
@@ -399,11 +447,9 @@ package struct FairCycleSearch {
                     let reached = key(at: targets[position],
                                       hasVisited: visited[configuration - 1] || required[targets[position] - 1],
                                       statuses: after)
-                    let completed = completes(configuration, through: position + 1)
-                        && bestParent != 0 && level[bestParent - 1] <= level[configuration - 1]
-                    let numberedNearby = numbered.keys.contains(reached)
-                        && level[numbered[reached]! - 1] <= level[configuration - 1] + 1
-                    return completed || (!completes(configuration, through: position + 1) && numberedNearby)
+                    return completes(configuration, through: position + 1)
+                        ? keepsBestCompletion(configuration, through: position + 1)
+                        : keepsBestPath(configuration, through: position + 1, reached: reached)
                 }
         }
     }
@@ -422,6 +468,22 @@ package struct FairCycleSearch {
     // cycle: with the invariant above, no fair cycle through the root exists.
     @Invariant var notFoundMeansNoFairCycle: Bool {
         pc != .done || found || (head == node.count && bestParent == 0)
+    }
+
+    // A found cycle has considered every configuration at or below its finishing level. Combined with edge
+    // completeness and the root claim, all shorter and equal-length competing paths have been represented.
+    @Invariant var foundExpandedTheWinningLevel: Bool {
+        pc != .done || !found || (bestParent != 0 && (1..<node.count + 1).allSatisfy { configuration in
+            level[configuration - 1] > level[bestParent - 1] || isExpanded(configuration)
+        })
+    }
+
+    // The returned arrays are exactly the winning predecessor chain and completion edge, not merely a fair walk.
+    @Invariant var finishedCycleIsTheKeptCompletion: Bool {
+        pc != .done || !found || (bestParent != 0
+            && cycle == pathNodes(bestParent) + [root]
+            && cycleEdges.count == level[bestParent - 1]
+            && cycleEdges == pathEdges(bestParent) + [bestEdge])
     }
 
     // The finished cycle is fair by the definition, read off the cycle itself: it visits a required node when one is

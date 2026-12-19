@@ -247,6 +247,14 @@ package struct ValueNumbering {
         }
     }
 
+    // The table is a bijection between keys and their class numbers. At completion each class has a representative.
+    @Invariant var classesHaveDistinctKeys: Bool {
+        classes.keys.allSatisfy { key in
+            classes.keys.filter { other in classes[other, default: 0] == classes[key, default: 0] }.count == 1
+        }
+        && (pc != .done || (1..<counts.count + 1).allSatisfy { number in value.contains(number) })
+    }
+
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
     @Invariant var childrenAreNumberedFirst: Bool {

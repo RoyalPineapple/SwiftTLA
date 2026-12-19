@@ -297,7 +297,6 @@ extension SwiftEmitter {
         let releases = model.api.variables.contains { authored.emptyValues[$0.argumentLabel] != nil }
         let release = releases ? "_execution = " + snapshot(emptying: true) : ""
         var usesSend = false
-        var usesProcess = false
         var cases: [String] = []
         for location in plan.locations {
             let label = String(reflecting: location.label)
@@ -328,25 +327,22 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            usesProcess = true
-            // The turn that follows is learned before the step runs, so nothing can fail after the step writes.
-            func next(_ result: String) -> String {
-                "try Self._turnLocation(Self._processControl.next(after: \(turn.index)\(result), running: _process))"
+            guard let process = authored.process, let paths = process.destinations[process.turns[turn.index].action] else {
+                throw unsupported("an in-place process turn without resolved continuations")
             }
+            // Both the in-place and ordinary step use the compiler-resolved destinations. Assigning the location cannot
+            // fail after the authored step writes.
             let take: String
             if turn.returnsBoolean {
                 take = """
-                let _onTrue = \(next(", result: true"))
-                let _onFalse = \(next(", result: false"))
                 var _turn = false
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { _turn = try SwiftTLA._authoredResult(\(call)) }
-                _at = _turn ? _onTrue : _onFalse
+                _at = _turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))
                 """
             } else {
                 take = """
-                let _to = \(next(""))
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(\(call)) }
-                _at = _to
+                _at = \(try processDestination(paths.completed))
                 """
             }
             cases.append("""
@@ -356,11 +352,8 @@ extension SwiftEmitter {
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
             """)
         }
-        let process = authored.process.map {
-            "let _process: @Sendable () async throws -> Void = { try await \(model.surface.typeName).`\($0.name)`() }"
-        }
         let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
-            usesProcess ? process ?? "" : "", release, "defer { \(store) }"].filter { !$0.isEmpty }
+            release, "defer { \(store) }"].filter { !$0.isEmpty }
         let counter = model.api.variables.first { $0.id == plan.counter }
         let selector = hidden ? "_at" : "_model.\(counter?.swiftIdentifier ?? variable(plan.counter))"
         let source = """

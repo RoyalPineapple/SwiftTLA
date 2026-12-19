@@ -62,7 +62,7 @@ public enum MachineSimulator {
         guard maximumDepth > 0 else { throw ExplorationError.invalidSimulationDepth(maximumDepth) }
         // Order and termination belong to the generated control machine: admission, how many walks
         // run, how deep one goes, and how a walk and the run end. A step taken out of order throws.
-        // The sampling, the checks and the traces stay here.
+        // The random source and evaluation of the author's machine stay here.
         var control = try SimulationControl.Machine.makeMachine(
             configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         var exclusions: NativeConstraintExclusions? = onCompletion == nil ? nil : .init()
@@ -226,7 +226,9 @@ public enum MachineSimulator {
         try control.step(.startTrace)
         var context = CheckingContext(registers: try first.initialCheckingRegisters())
         try context.advanceLevel()
-        var machine = initialMachines[Int.random(in: 0..<initialMachines.count, using: &generator)]
+        let initialIndex = SimulationControl.sampleIndex(count: initialMachines.count,
+            rank: Int.random(in: 0..<initialMachines.count, using: &generator))
+        var machine = initialMachines[initialIndex]
         var trace: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, machine.snapshot)]
         var traceMachines = [machine]
         var traceContexts = [context]
@@ -237,24 +239,26 @@ public enum MachineSimulator {
             var actions = try machine.actionCandidates()
             actions.shuffle(using: &generator)
             var selected: (action: Machine.Action, successors: [Machine])?
-            var hasRawSuccessor = false
             for action in actions {
                 let observed = try inspectAction(action, from: machine, configurationSource: first,
                     checking: checking.properties, successorLevel: nextLevel, temporalSafety: temporalSafety,
                     context: &context, exclusions: &exclusions)
-                hasRawSuccessor = hasRawSuccessor || observed.hasRawSuccessor
-                if let (boundary, failures) = observed.failure {
+                try control.step(.inspectAction(raw: observed.hasRawSuccessor,
+                    violation: observed.failure != nil, hasEligible: !observed.eligible.isEmpty))
+                if control.state.inspection == .violation {
+                    guard let (boundary, failures) = observed.failure else { throw ExplorationError.configurationMismatch }
                     try control.step(.successorViolation)
                     return .counterexample(.init(violations: failures.map(SafetyViolation.invariant),
                         trace: trace + [(action, boundary)], checking: checking, configurationSource: first))
                 }
-                if !observed.eligible.isEmpty {
+                if control.state.inspection == .selected {
                     selected = (action, observed.eligible)
                     break
                 }
             }
             guard let selected else {
-                if checking.checkDeadlock && !hasRawSuccessor {
+                let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.state.rawSuccessorSeen) : false
+                if SimulationControl.exhausted(checkDeadlock: checking.checkDeadlock, stopped: stopped) == .deadlock {
                     try control.step(.deadlock)
                     return .counterexample(.init(violations: [.deadlock], trace: trace, checking: checking,
                         configurationSource: first))
@@ -264,7 +268,9 @@ public enum MachineSimulator {
                     checking: checking, behavior: behavior.mode, fairness: behavior.fairness,
                     machines: traceMachines, contexts: traceContexts, control: &control)
             }
-            machine = selected.successors[Int.random(in: 0..<selected.successors.count, using: &generator)]
+            let successorIndex = SimulationControl.sampleIndex(count: selected.successors.count,
+                rank: Int.random(in: 0..<selected.successors.count, using: &generator))
+            machine = selected.successors[successorIndex]
             trace.append((selected.action, machine.snapshot))
             try context.advanceLevel()
             traceMachines.append(machine)

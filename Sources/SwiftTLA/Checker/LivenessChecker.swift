@@ -334,7 +334,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             for initial in roots {
                 guard let path = try paths.path(from: initial, to: source) else { continue }
                 let states = badEdge.map { path.0 + [$0.target] } ?? path.0
-                guard shortest.map({ states.count < $0.states.count }) ?? true else { continue }
+                guard WitnessSelection.prefers([states.count], over: shortest.map { [$0.states.count] } ?? []) else { continue }
                 let actions = path.1.map(\.action)
                 shortest = .init(states: states, actions: badEdge.map { actions + [$0.action] } ?? actions)
             }
@@ -353,12 +353,15 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         var prefixes = traversal.prefixPaths(in: nil)
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
         var witness: FairLassoWitness<State, Action?>?
+        var order: WitnessRanks?
         for source in reachable.sorted(by: stateOrder) {
             for edge in edges(from: source).sorted(by: edgeOrder) {
-                guard try !predicate(source, edge.target),
-                      let suffix = try findWitness(components.fair, initialStates: [edge.target],
-                        prefixStates: nil, prefixContinuationStates: nil, cycleRequiredStates: nil,
-                        fairness: fairness, enabled: enabled) else { continue }
+                guard try !predicate(source, edge.target), !components.fair.isEmpty else { continue }
+                let ranks = order ?? witnessRanks()
+                order = ranks
+                guard let suffix = try findWitness(components.fair, initialStates: [edge.target],
+                    prefixStates: nil, prefixContinuationStates: nil, cycleRequiredStates: nil,
+                    fairness: fairness, enabled: enabled, sharedRanks: ranks) else { continue }
                 for initial in orderedInitialStates {
                     guard let prefix = try prefixes.path(from: initial, to: source) else { continue }
                     let candidate = FairLassoWitness(
@@ -366,8 +369,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                         cycle: suffix.cycle,
                         prefixActions: prefix.1.map(\.action) + [edge.action] + suffix.prefixActions,
                         cycleActions: suffix.cycleActions)
-                    if let witness, !witnessOrder(candidate, witness) { continue }
-                    witness = candidate
+                    if ranks.prefers(candidate, over: witness) { witness = candidate }
                 }
             }
         }
@@ -497,14 +499,15 @@ extension LivenessChecker {
         cycleRequiredStates: Set<State>?,
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
-        allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
+        allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true },
+        sharedRanks: WitnessRanks? = nil
     ) throws -> FairLassoWitness<State, Action?>? {
         // A required prefix or cycle state must exist before a witness can exist.
         guard !components.isEmpty, prefixStates?.isEmpty != true, cycleRequiredStates?.isEmpty != true else { return nil }
+        let ranks = sharedRanks ?? witnessRanks()
         var bestWitness: FairLassoWitness<State, Action?>?
         func consider(_ candidate: FairLassoWitness<State, Action?>) {
-            if let bestWitness, !witnessOrder(candidate, bestWitness) { return }
-            bestWitness = candidate
+            if ranks.prefers(candidate, over: bestWitness) { bestWitness = candidate }
         }
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
         let requiredPrefixStates = prefixStates.map { $0.sorted(by: stateOrder) }
@@ -520,7 +523,8 @@ extension LivenessChecker {
                     requiredStates: requiredCycle,
                     fairness: fairness,
                     enabled: enabled,
-                    allowsEdge: allowsCycleEdge
+                    allowsEdge: allowsCycleEdge,
+                    ranks: ranks
                 ) else { continue }
                 for initial in orderedInitialStates {
                     if requiredPrefixStates == nil {
@@ -563,7 +567,8 @@ extension LivenessChecker {
         requiredStates: Set<State>,
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
-        allowsEdge: (GraphEdge<State, Action>) -> Bool
+        allowsEdge: (GraphEdge<State, Action>) -> Bool,
+        ranks: WitnessRanks
     ) throws -> ([State], [GraphEdge<State, Action>])? {
         let ordered = component.sorted(by: stateOrder)
         var nodes: [State: Int] = [:]
@@ -573,18 +578,12 @@ extension LivenessChecker {
             edges(from: state).sorted(by: edgeOrder).filter { component.contains($0.target) && allowsEdge($0) }
         }
         let listed = Array(edgeLists.joined())
-        // Equal actions share a rank; the stutter edge, with no action, ranks after every action.
-        let byAction = listed.indices.sorted { graphActionOrder(listed[$0].action, listed[$1].action) }
-        var ranks = [Int](repeating: 0, count: listed.count)
-        for (place, position) in byAction.enumerated() {
-            let before = place > 0 ? byAction[place - 1] : nil
-            ranks[position] = before.map { ranks[$0] + (graphActionOrder(listed[$0].action, listed[position].action) ? 1 : 0) } ?? 1
-        }
+        let actionRanks = listed.map { ranks.actionRank($0.action) }
         let state = try FairCycleSearch.run(.init(
             nodeCount: ordered.count,
             offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
             targets: listed.map { nodes[$0.target] ?? 0 },
-            ranks: ranks,
+            ranks: actionRanks,
             conditionCount: fairness.count,
             strong: fairness.map(\.isStrong),
             takes: listed.flatMap { edge in fairness.map { matches(edge, $0.scope) } },
@@ -797,10 +796,6 @@ private struct LivenessPrefixPaths<State: Hashable & Sendable, Action: Hashable 
 }
 
 extension LivenessChecker {
-    private func graphActionOrder(_ lhs: Action?, _ rhs: Action?) -> Bool {
-        Self.graphActionOrder(lhs, rhs, by: actionOrder)
-    }
-
     private static func graphActionOrder(_ lhs: Action?, _ rhs: Action?, by actionOrder: (Action, Action) -> Bool) -> Bool {
         switch (lhs, rhs) {
         case (nil, nil):
@@ -815,14 +810,60 @@ extension LivenessChecker {
     }
 }
 extension LivenessChecker {
-    private func witnessOrder(_ lhs: FairLassoWitness<State, Action?>, _ rhs: FairLassoWitness<State, Action?>) -> Bool {
-        if lhs.prefix.count != rhs.prefix.count { return lhs.prefix.count < rhs.prefix.count }
-        if lhs.cycleActions.count != rhs.cycleActions.count { return lhs.cycleActions.count < rhs.cycleActions.count }
-        let left = lhs.prefix + lhs.cycle
-        let right = rhs.prefix + rhs.cycle
-        if left != right { return left.lexicographicallyPrecedes(right, by: stateOrder) }
-        let leftActions = lhs.prefixActions + lhs.cycleActions
-        let rightActions = rhs.prefixActions + rhs.cycleActions
-        return leftActions.lexicographicallyPrecedes(rightActions, by: graphActionOrder)
+    private func witnessRanks() -> WitnessRanks {
+        let actions = transitions.values.reduce(into: Set<Action>()) { actions, row in
+            for edge in row {
+                if let action = edge.action { actions.insert(action) }
+            }
+        }
+        return .init(states: Self.ranks(states, by: stateOrder), actions: Self.ranks(actions, by: actionOrder))
+    }
+
+    /// Number the caller's order. Distinct values may compare equally; they receive the same rank.
+    private static func ranks<Value: Hashable>(_ values: Set<Value>, by precedes: (Value, Value) -> Bool) -> [Value: Int] {
+        var result: [Value: Int] = [:]
+        var previous: Value?
+        var rank = 0
+        for value in values.sorted(by: precedes) {
+            if previous.map({ precedes($0, value) }) ?? true { rank += 1 }
+            result[value] = rank
+            previous = value
+        }
+        return result
+    }
+
+    private struct WitnessRanks {
+        let states: [State: Int]
+        let actions: [Action: Int]
+
+        /// The selector decides from the relevant prefix of the order key. Equal lengths let it compare states;
+        /// equal concrete state arrays let it compare actions. In particular, different state arrays whose state
+        /// ranks compare equally retain the earlier candidate, even when their action ranks differ.
+        func prefers(_ candidate: FairLassoWitness<State, Action?>, over incumbent: FairLassoWitness<State, Action?>?) -> Bool {
+            let lengths = [candidate.prefix.count, candidate.cycleActions.count]
+            guard let incumbent else { return WitnessSelection.prefers(lengths, over: []) }
+            let previousLengths = [incumbent.prefix.count, incumbent.cycleActions.count]
+            if lengths != previousLengths { return WitnessSelection.prefers(lengths, over: previousLengths) }
+            let nodes = candidate.prefix + candidate.cycle
+            let previousNodes = incumbent.prefix + incumbent.cycle
+            if nodes != previousNodes {
+                return WitnessSelection.prefers(lengths + nodes.map(stateRank),
+                    over: previousLengths + previousNodes.map(stateRank))
+            }
+            return WitnessSelection.prefers(lengths + (candidate.prefixActions + candidate.cycleActions).map(actionRank),
+                over: previousLengths + (incumbent.prefixActions + incumbent.cycleActions).map(actionRank))
+        }
+
+        func stateRank(_ state: State) -> Int {
+            guard let rank = states[state] else { preconditionFailure("Witness state is outside its graph") }
+            return rank
+        }
+
+        /// The implicit stutter edge has no action and ranks after every explicit action.
+        func actionRank(_ action: Action?) -> Int {
+            guard let action else { return actions.count + 1 }
+            guard let rank = actions[action] else { preconditionFailure("Witness action is outside its graph") }
+            return rank
+        }
     }
 }

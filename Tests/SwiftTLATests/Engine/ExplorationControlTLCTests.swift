@@ -15,7 +15,7 @@ struct ExplorationControlTLCTests {
     func tlcFindsTheStatesOurCheckerFinds(budget: Int) throws {
         let scenario = ExplorationControl.Machine.ValidationScenario.run(
             "Budget\(budget)", configuration: .init(budget: budget),
-            checking: Set(ExplorationControl.Machine.Property.allCases), deadlock: nil)
+            checking: Set(ExplorationControl.Machine.invariantProperties), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 

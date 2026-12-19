@@ -177,6 +177,36 @@ struct VisibleSymbolsModelTests {
         }
     }
 
+    @Test("claims reject a missing symbol in the final module and the wrong origin of a clash")
+    func rejectsCorruptedFold() throws {
+        let configuration = ModuleLinker.symbolConfiguration([
+            Scope(locals: ["x"], relationships: []),
+            Scope(locals: ["y"], relationships: [(1, "a")])
+        ]).configuration
+        var machine = try VisibleSymbols.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+        var missing = machine.state
+        missing.members.removeLast()
+        missing.start[missing.module] -= 1
+        let missingSymbol = VisibleSymbols.Machine._machineForRefinement(missing, configuration: configuration)
+        #expect(try missingSymbol.violatedInvariants(checking: [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols], atLevel: 1)
+            == [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols])
+
+        let clashing = ModuleLinker.symbolConfiguration([
+            Scope(locals: ["x"], relationships: []),
+            Scope(locals: ["y", "a!x"], relationships: [(1, "a")])
+        ]).configuration
+        var conflict = try VisibleSymbols.Machine.makeMachine(configuration: clashing)
+        _ = try conflict.runToCompletion(maximumSteps: clashing.stepBound)
+        #expect(try conflict.violatedInvariants(atLevel: 1).isEmpty)
+        var wrongOrigin = conflict.state
+        wrongOrigin.fromEdge = false
+        let wrongClash = VisibleSymbols.Machine._machineForRefinement(wrongOrigin, configuration: clashing)
+        #expect(try wrongClash.violatedInvariants(checking: [.clashIsFirstDuplicate], atLevel: 1)
+            == [.clashIsFirstDuplicate])
+    }
+
     @Test("a check rejects a relationship to a later module and a local symbol with no atom")
     func rejectsMalformedConfigurations() throws {
         for configuration in [

@@ -21,6 +21,26 @@ struct LivenessTraversalTests {
         #expect(witness.cycleActions == [nil])
     }
 
+    @Test("Comparator-equivalent but distinct state witnesses keep component order instead of breaking ties by actions")
+    func equivalentStatesKeepComponentOrder() throws {
+        let states: Set<Int> = [1, 2]
+        let transitions: [Int: [GraphEdge<Int, Int>]] = [
+            1: [.init(source: 1, action: 1, target: 1)],
+            2: [.init(source: 2, action: 2, target: 2)]
+        ]
+        for reverse in [false, true] {
+            let checker = LivenessChecker<Int, Int, Int>(states: states, transitions: transitions,
+                fairness: [(0, false)], matches: { _, _ in true }, changes: { _, _, _ in true },
+                actionOrder: { reverse ? $0 > $1 : $0 < $1 }, stateOrder: { _, _ in false })
+            let result = try checker.analyze(.alwaysEventually { _, _ in false }, initialStates: [1, 2], renderScope: String.init)
+            let witness = try #require(result.witness)
+            let first = try #require(result.fairComponents.first?.first)
+            #expect(witness.prefix == [first])
+            #expect(witness.cycle == [first, first])
+            #expect(witness.cycleActions == [first])
+        }
+    }
+
     @Test("A leads-to witness stays below the response after its trigger")
     func leadsToDoesNotCrossResponse() throws {
         let checker = LivenessChecker<Int, Int, Int>(states: Set(0...6), transitions: [

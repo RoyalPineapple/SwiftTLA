@@ -9,6 +9,9 @@
 /// takes condition `c + 1`'s action, and `enabled[(n - 1) * conditionCount + c]` whether that action is enabled in node
 /// `n`.
 ///
+/// The caller supplies one strongly connected component from StronglyConnectedComponents. Strong connectivity is
+/// necessary for the existence assertion (a closed walk through every node and edge). This model checks the fairness
+/// witnesses for that walk and the conditions excluding all or part of a component, independently of SCC discovery.
 /// A condition holds in the component when its action is taken on an edge inside it, or, for a weak condition, when it
 /// is disabled in some node, and for a strong one, when it is enabled in none.
 ///
@@ -244,11 +247,33 @@ package struct FairComponentVerdict {
         return pc != .done || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
     }
 
+    // Each condition of a fair component has its own concrete witness: a taken edge or the required enabledness
+    // fact. A closed walk through all nodes and edges of a strongly connected component therefore meets them all.
+    var fairHasEveryConditionWitness: Bool {
+        verdict != .fair || (0..<conditionCount).allSatisfy { number in
+            let takesAction = (0..<targets.count).contains { edge in takes[edge * conditionCount + number] }
+            let enabledSomewhere = (0..<nodeCount).contains { place in enabled[place * conditionCount + number] }
+            let disabledSomewhere = (0..<nodeCount).contains { place in !enabled[place * conditionCount + number] }
+            return takesAction || (strong[number] ? !enabledSomewhere : disabledSomewhere)
+        }
+    }
+
+    // An unfair verdict identifies an action that no edge takes and every node enables. This condition is weak, so
+    // no cycle in the component can be fair.
+    var unfairHasBlockingWeakCondition: Bool {
+        verdict != .unfair || (condition > 0 && condition <= conditionCount && !strong[condition - 1]
+            && (0..<targets.count).allSatisfy { edge in !takes[edge * conditionCount + condition - 1] }
+            && (0..<nodeCount).allSatisfy { place in enabled[place * conditionCount + condition - 1] })
+    }
+
     // A reduction always makes progress: the failing strong condition is enabled somewhere, so at least one node
     // leaves the component, and its action is taken nowhere in it, so no fair cycle uses a node that leaves. The
     // caller searches `remaining` again; this is why that search ends.
     var reductionShrinksTheComponent: Bool {
-        verdict != .reducible || (remaining.count < nodeCount && !taken(failing))
+        verdict != .reducible || (failing > 0 && failing <= conditionCount && strong[failing - 1]
+            && remaining.count < nodeCount
+            && (0..<targets.count).allSatisfy { edge in !takes[edge * conditionCount + failing - 1] }
+            && remaining == Set((1..<nodeCount + 1).filter { place in !enabled[(place - 1) * conditionCount + failing - 1] }))
     }
 
     var terminates: TemporalProperty { .eventually(pc == .done) }
@@ -338,7 +363,7 @@ package struct FairComponentVerdict {
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5092331111e72a3ea68470754a6d43fca7968f701bd500ad766979bf0b635e81"
+            "4b3207829d75d8d7331b748ee4577ed7e73fc7e36b3e758cc2fe983fcfea9d2a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -365,31 +390,41 @@ package struct FairComponentVerdict {
         public enum Property: Hashable, CaseIterable, Sendable {
             case checkedConditionsHold
             case verdictMatchesTheConditions
+            case fairHasEveryConditionWitness
+            case unfairHasBlockingWeakCondition
             case reductionShrinksTheComponent
             case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.checkedConditionsHold: "checkedConditionsHold",
                 .verdictMatchesTheConditions: "verdictMatchesTheConditions",
+                .fairHasEveryConditionWitness: "fairHasEveryConditionWitness",
+                .unfairHasBlockingWeakCondition: "unfairHasBlockingWeakCondition",
                 .reductionShrinksTheComponent: "reductionShrinksTheComponent",
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.checkedConditionsHold: "checkedConditionsHold",
                 .verdictMatchesTheConditions: "verdictMatchesTheConditions",
+                .fairHasEveryConditionWitness: "fairHasEveryConditionWitness",
+                .unfairHasBlockingWeakCondition: "unfairHasBlockingWeakCondition",
                 .reductionShrinksTheComponent: "reductionShrinksTheComponent",
                 .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.checkedConditionsHold: "checkedConditionsHold",
                 .verdictMatchesTheConditions: "verdictMatchesTheConditions",
+                .fairHasEveryConditionWitness: "fairHasEveryConditionWitness",
+                .unfairHasBlockingWeakCondition: "unfairHasBlockingWeakCondition",
                 .reductionShrinksTheComponent: "reductionShrinksTheComponent",
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 142, column: 5, endLine: 149, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .verdictMatchesTheConditions: .init(file: "FairComponentVerdict.swift", line: 152, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
-                .reductionShrinksTheComponent: .init(file: "FairComponentVerdict.swift", line: 165, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
+            [.checkedConditionsHold: .init(file: "FairComponentVerdict.swift", line: 145, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .verdictMatchesTheConditions: .init(file: "FairComponentVerdict.swift", line: 155, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .fairHasEveryConditionWitness: .init(file: "FairComponentVerdict.swift", line: 167, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .unfairHasBlockingWeakCondition: .init(file: "FairComponentVerdict.swift", line: 178, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                .reductionShrinksTheComponent: .init(file: "FairComponentVerdict.swift", line: 187, column: 5, endLine: 192, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = FairComponentVerdict.Machine
@@ -398,7 +433,7 @@ package struct FairComponentVerdict {
             }
             public typealias Property = FairComponentVerdict.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "5092331111e72a3ea68470754a6d43fca7968f701bd500ad766979bf0b635e81"
+                "4b3207829d75d8d7331b748ee4577ed7e73fc7e36b3e758cc2fe983fcfea9d2a"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1114,10 +1149,18 @@ package struct FairComponentVerdict {
         }
         private static func _invariant2(in state: Snapshot, model _model: FairComponentVerdict,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`fairHasEveryConditionWitness`
+        }
+        private static func _invariant3(in state: Snapshot, model _model: FairComponentVerdict,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`unfairHasBlockingWeakCondition`
+        }
+        private static func _invariant4(in state: Snapshot, model _model: FairComponentVerdict,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`reductionShrinksTheComponent`
         }
         public static var invariantProperties: [Property] {
-            [.checkedConditionsHold, .verdictMatchesTheConditions, .reductionShrinksTheComponent]
+            [.checkedConditionsHold, .verdictMatchesTheConditions, .fairHasEveryConditionWitness, .unfairHasBlockingWeakCondition, .reductionShrinksTheComponent]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1130,7 +1173,13 @@ package struct FairComponentVerdict {
             if SwiftTLA._nativeSetContains(checking, .verdictMatchesTheConditions), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .verdictMatchesTheConditions)
             }
-            if SwiftTLA._nativeSetContains(checking, .reductionShrinksTheComponent), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .fairHasEveryConditionWitness), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .fairHasEveryConditionWitness)
+            }
+            if SwiftTLA._nativeSetContains(checking, .unfairHasBlockingWeakCondition), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .unfairHasBlockingWeakCondition)
+            }
+            if SwiftTLA._nativeSetContains(checking, .reductionShrinksTheComponent), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .reductionShrinksTheComponent)
             }
             return result
@@ -1141,7 +1190,7 @@ package struct FairComponentVerdict {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal3(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal5(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1152,7 +1201,7 @@ package struct FairComponentVerdict {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal3(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result

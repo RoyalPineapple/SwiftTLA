@@ -5,8 +5,9 @@ import SwiftTLAMacros
 /// random walks of bounded depth, the temporal check that ends an inconclusive walk, the report
 /// of each walk's result, and the terminal outcomes.
 ///
-/// The model owns order and termination only. Which successor was picked, whether a check failed
-/// and whether an evaluation threw are answers the driver supplies by choosing the action.
+/// The model owns order, termination and the choice among observations in random action order.
+/// The driver supplies random ranks (uniform draws and action permutation), successor observations and failures.
+/// The model selects the first action with a finding or an eligible successor; every earlier action is rejected.
 /// The two argument checks (trace count and depth limit) are the model's assumptions; a run that
 /// fails them never starts. Every later `throw` is one of the failure actions.
 ///
@@ -22,6 +23,10 @@ struct SimulationControl {
         case none, maximumDepth, deadEnd, violation, deadlock, temporalViolation
     }
 
+    enum Inspection: String, CaseIterable, Sendable {
+        case noRawSuccessor, rejected, selected, violation
+    }
+
     /// The number of walks requested and the most steps one walk may take.
     let traceCount: Int
     let maximumDepth: Int
@@ -35,6 +40,24 @@ struct SimulationControl {
     private(set) var tracesDone: Int = 0
     /// Steps taken in the current walk.
     private(set) var depth: Int = 0
+    private(set) var inspection: Inspection = .noRawSuccessor
+    private(set) var rawSuccessorSeen: Bool = false
+
+    /// A draw is an external input, as is the permutation of actions supplied by the sampling driver.
+    /// A selected rank must name a candidate in that order. -1 denotes no such candidate.
+    static func sampleIndex(count: Int, rank: Int) -> Int {
+        rank >= 0 && rank < count ? rank : -1
+    }
+
+    /// The current action's first raw violation wins even if a successor was already admitted.
+    static func inspect(raw: Bool, violation: Bool, eligible: Bool) -> Inspection {
+        violation ? .violation : (eligible ? .selected : (raw ? .rejected : .noRawSuccessor))
+    }
+
+    /// A trace with no selected action has either stopped or exhausted permitted successors.
+    static func exhausted(checkDeadlock: Bool, stopped: Bool) -> TraceResult {
+        checkDeadlock && stopped ? .deadlock : .deadEnd
+    }
 
     @Assumption var positiveTraceCount: Bool { traceCount > 0 }
     @Assumption var positiveMaximumDepth: Bool { maximumDepth > 0 }
@@ -72,29 +95,45 @@ struct SimulationControl {
         phase = .walking
         result = .none
         depth = 0
+        inspection = .noRawSuccessor
+        rawSuccessorSeen = false
+    }
+
+    /// The caller scans the shuffled actions in order. It may inspect another action only if the previous one
+    /// had neither an invariant violation nor an eligible successor.
+    @Action mutating func inspectAction(raw: Bool, violation: Bool, hasEligible: Bool) throws {
+        try #when(phase == .walking && depth < maximumDepth
+            && inspection != .selected && inspection != .violation)
+        try #when(raw || (!violation && !hasEligible))
+        let observation = Self.inspect(raw: raw, violation: violation, eligible: hasEligible)
+        inspection = observation == .rejected ? .noRawSuccessor : observation
+        rawSuccessorSeen = rawSuccessorSeen || raw
     }
 
     @Action mutating func step() throws {
-        try #when(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth && inspection == .selected)
         depth += 1
+        inspection = .noRawSuccessor
+        rawSuccessorSeen = false
     }
 
     @Action mutating func successorViolation() throws {
-        try #when(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth && inspection == .violation)
         phase = .reporting
         result = .violation
         tracesDone += 1
     }
 
     @Action mutating func deadlock() throws {
-        try #when(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth && !rawSuccessorSeen)
         phase = .reporting
         result = .deadlock
         tracesDone += 1
     }
 
     @Action mutating func deadEnd() throws {
-        try #when(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth
+            && inspection != .selected && inspection != .violation)
         phase = .finishing
         result = .deadEnd
     }
@@ -202,6 +241,27 @@ struct SimulationControl {
 
     @Invariant var reportFollowsAWalkOrAnInitialViolation: Bool {
         phase != .reporting || tracesDone > 0 || (result == .violation && depth == 0)
+    }
+
+    @Invariant var selectedActionHasRawSuccessor: Bool {
+        inspection == .noRawSuccessor || rawSuccessorSeen
+    }
+
+    @Invariant var successorFindingCameFromInspection: Bool {
+        result != .violation || tracesDone == 0 || inspection == .violation
+    }
+
+    @Invariant var deadlockHasNoRawSuccessor: Bool {
+        result != .deadlock || !rawSuccessorSeen
+    }
+
+    @Invariant var sampledRanksNameOfferedValues: Bool {
+        (0..<maximumDepth).allSatisfy { offset in
+            let count = offset + 1
+            return Self.sampleIndex(count: count, rank: -1) == -1
+                && Self.sampleIndex(count: count, rank: count) == -1
+                && (0..<count).allSatisfy { rank in Self.sampleIndex(count: count, rank: rank) == rank }
+        }
     }
 
     // Every run ends: each action moves the run forward within its budget, and until the run is done some action

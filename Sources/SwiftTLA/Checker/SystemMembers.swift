@@ -164,11 +164,16 @@ extension SystemSpecification {
     static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]])
         -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
         var queues = queues, outputs: [TransitionEffectObservation] = []
+        let wires = Self.wires, passthroughs = Self.passthroughs
         for made in requests {
             let request = made.request, effect = String(request.baseName)
-            if let wire = wires.firstIndex(where: { $0.sender == made.box && $0.effect == effect }) {
-                queues[wire].append(request)
-            } else if let passthrough = passthroughs.first(where: { $0.member == made.box && $0.effect == effect }) {
+            let destination = SystemScheduling.requestRoute(
+                wireMatches: wires.map { $0.sender == made.box && $0.effect == effect },
+                passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
+            if destination > 0 {
+                queues[destination - 1].append(request)
+            } else if destination < 0 {
+                let passthrough = passthroughs[-destination - 1]
                 outputs.append(TransitionEffectObservation(
                     signature: passthrough.name + request.signature.dropFirst(request.baseName.count),
                     arguments: request.arguments))

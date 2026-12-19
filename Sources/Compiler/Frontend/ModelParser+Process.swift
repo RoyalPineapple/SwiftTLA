@@ -41,6 +41,9 @@ extension ParserSession {
             processProcedureCalls = try procedureCalls(process: steps,
                 procedures: zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) }, at: process.function.name)
         }
+        try recordDestinations(process: steps, procedures: zip(procedures, procedureSteps).map {
+            (name: $0.source.name, steps: $1)
+        }, at: process.function.name)
         let instructions = steps.map(AlgorithmComponentModel.step)
         if let population, let parameter = process.parameter {
             let (fairness, excluded) = processFairness(process, model: model)
@@ -60,6 +63,52 @@ extension ParserSession {
         } else {
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + instructions)))
+        }
+    }
+
+    /// Resolve the continuations already used by the formal turns to action identities, including procedure entry
+    /// and return. The generated Swift machine consumes these same destinations when the authored method returns.
+    private func recordDestinations(
+        process: [AlgorithmStepModel], procedures: [(name: String, steps: [AlgorithmStepModel])], at location: TokenSyntax
+    ) throws {
+        let blocks: [(name: String?, steps: [AlgorithmStepModel])] = [(nil, process)]
+            + procedures.map { (Optional($0.name), $0.steps) }
+        func name(_ label: String, owner: String?) -> String {
+            owner.map { "procedure.\($0).\(label)" } ?? label
+        }
+        func destination(_ statements: [AlgorithmStatementModel], owner: String?, from action: String) throws -> String? {
+            guard statements.count == 1, let statement = statements.first else {
+                throw SourceParseDiagnostic(message: "A process result must lead to one continuation.", source: location)
+            }
+            switch statement {
+            case .goto(let label): return name(label.name, owner: owner)
+            case .stop: return nil
+            case .return:
+                guard let frame = processProcedureCalls?.contexts[action]?.frames.first else {
+                    throw SourceParseDiagnostic(message: "A procedure return needs a calling frame.", source: location)
+                }
+                return frame.returnAction
+            case .call(let target, _):
+                guard let first = procedures.first(where: { $0.name == target })?.steps.first else {
+                    throw SourceParseDiagnostic(message: "A procedure call needs an entry step.", source: location)
+                }
+                return name(first.label.name, owner: target)
+            default:
+                throw SourceParseDiagnostic(message: "A process result must lead to a step, call or return.", source: location)
+            }
+        }
+        for (owner, steps) in blocks {
+            for step in steps {
+                let action = name(step.label.name, owner: owner)
+                guard let paths = processContinuations[action] else {
+                    throw SourceParseDiagnostic(message: "Missing process continuation for '\(action)'.", source: location)
+                }
+                processDestinations[action] = try .init(
+                    completed: destination(paths.completed, owner: owner, from: action),
+                    onTrue: destination(paths.onTrue, owner: owner, from: action),
+                    onFalse: destination(paths.onFalse, owner: owner, from: action),
+                    onNil: paths.onNil.flatMap { try destination($0, owner: owner, from: action) })
+            }
         }
     }
 
@@ -238,6 +287,8 @@ extension ParserSession {
                 }
                 if owner == nil, handed.contains(where: { $0 != nil }) { processHandedValues[action.swiftName] = handed }
                 if let owner { procedureStepArguments["procedure.\(owner).\(action.formalName)"] = arguments }
+                let formal = owner.map { "procedure.\($0).\(action.formalName)" } ?? action.formalName
+                processContinuations[formal] = paths
                 let statements = try processBody(action, scope: scope, helpers: helpers, forwarded: forwarded, paths: paths)
                 if let conflict = captures.reorderedRead(in: statements) {
                     throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",

@@ -60,8 +60,8 @@ extension StructModelSyntax {
 
                     """
                 }
-                // The static process function awaits the static twin of each procedure. The twin has the procedure's own
-                // body, so in it each `await` of a step calls that step's static twin, in the order the procedure awaits them.
+                // The static process function type-checks against the static overload of each procedure. The overload
+                // retains the procedure body so its awaited steps are type-checked too.
                 for function in procedures {
                     let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                     let result = function.signature.returnClause?.trimmedDescription ?? ""
@@ -74,13 +74,10 @@ extension StructModelSyntax {
                     """
                 }
             }
-            // The process function is static, so each `await` of a turn calls this static twin. It asks the machine for the
-            // turn's result. The machine runs the author's instance method on the state.
-            // A value that a turn returns for the next turn waits in the state, and the next turn's step reads it there. The
-            // process function only passes it on, so it gets a `SwiftTLA._Handed` token in its place, and every parameter
-            // after the process identifier takes whatever the function passes. The reader checks the real types.
-            // A turn inside a procedure returns nothing for a later turn, and takes the procedure's own parameters, so its
-            // twin keeps the method's parameters. Its number follows the numbers of the process function's own turns.
+            // The static async overloads let Swift type-check each await in the process. The generated machine runs
+            // the author's synchronous methods and takes the compiler-resolved continuations of their results.
+            // A value handed to the next turn waits in the state; the compiler checks the carrier's type and lifetime.
+            // The static overload uses a token and a generic parameter for that value to avoid requiring one twice.
             let immediate = StructModelSyntax.immediateBooleanResultSteps(process: function, procedures: procedures)
             for (index, turn) in (turns + procedureTurns).enumerated() {
                 let function = turn.function
@@ -99,10 +96,9 @@ extension StructModelSyntax {
                 }
                 let clause = handedInputs.isEmpty ? "" : "<" + handedInputs.map { "Handed\($0)" }.joined(separator: ", ") + ">"
                 let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
-                let handed = returned.map { "(" + $0 + ")" } ?? "Void"
                 source += """
                 private static func \(head) async throws\(result) {
-                    try await SwiftTLA._awaitedTurn(\(index), returning: \(handed).self)
+                    Swift.preconditionFailure("Execute the process through its generated Machine.")
                 }
 
                 """

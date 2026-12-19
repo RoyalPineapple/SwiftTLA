@@ -68,6 +68,29 @@ struct ChoiceEnumerationModelTests {
         #expect(!script.advance())
     }
 
+    @Test("claims reject a repeated combination and premature exhaustion")
+    func rejectsCorruptedEnumeration() throws {
+        let configuration = ChoiceEnumeration.Configuration(offered: [2, 0, 0], first: [2, 0, 0])
+        var machine = try ChoiceEnumeration.Machine.makeMachine(configuration: configuration)
+        let actions: [ChoiceEnumeration.Action] = [.ask, .endRun, .ask, .endRun]
+        for action in actions {
+            try machine.send(action)
+        }
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+
+        var repeated = machine.state
+        repeated.ended[1] = 2
+        let duplicate = ChoiceEnumeration.Machine._machineForRefinement(repeated, configuration: configuration)
+        #expect(try duplicate.violatedInvariants(checking: [.noCombinationRunsTwice], atLevel: 1)
+            == [.noCombinationRunsTwice])
+
+        var skipped = machine.state
+        skipped.ended[2] = 0
+        let premature = ChoiceEnumeration.Machine._machineForRefinement(skipped, configuration: configuration)
+        #expect(try premature.violatedInvariants(checking: [.everyCombinationRuns], atLevel: 1)
+            == [.everyCombinationRuns])
+    }
+
     @Test("the model keeps its claims and always stops on small choice trees")
     func modelHoldsItsClaims() throws {
         var generator = SeededGenerator(state: 0x0D0_4E7E6)

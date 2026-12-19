@@ -1467,26 +1467,10 @@ extension SwiftEmitter {
         """
     }
 
-    /// The table of the author's process function and the location of each turn it can stand at.
+    /// The author's `Position` for each location the process can stand at: a step or `.finished`.
     func authoredProcessDeclarations() throws -> String? {
         guard let process = model.surface.authoredStruct?.process else { return nil }
-        let cases = try process.turns.enumerated().map { index, turn in
-            "case \(index): return _ControlLocation.location\(try location(ofAction: turn.action).ordinal)"
-        }.joined(separator: "\n")
         let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
-        let finished = done.map { "return _ControlLocation.location\($0.id.ordinal)" }
-            ?? #"Swift.preconditionFailure("The process function returned, but the model has no finished position.")"#
-        // What each turn returns, so the table can find a turn that a state stands at before any step led there.
-        let results = process.turns.map { turn in
-            switch turn.result {
-            case .unit, .progressUnit: ".nothing"
-            case .boolean, .progressBoolean: ".boolean"
-            case .optionalBoolean: ".optionalBoolean"
-            case .value, .progressValue: ".handed"
-            case .optionalValue: ".optionalHanded"
-            }
-        }.joined(separator: ", ")
-        // The author's `Position` for each location the process can stand at: the location of a step, or `.finished`.
         var positions = try process.turns.map { turn in
             (try location(ofAction: turn.action), ".`\(turn.name)`")
         }
@@ -1495,25 +1479,27 @@ extension SwiftEmitter {
         if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
             arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
         }
-        // Swift allows no static stored property in a generic type, so a generic model builds its control on each use.
-        let control = "SwiftTLA._AuthoredProcessControl(turns: [\(results)])"
-        let controlDeclaration = model.surface.authoredStruct?.isGeneric == true
-            ? "private static var _processControl: SwiftTLA._AuthoredProcessControl { \(control) }"
-            : "private static let _processControl = \(control)"
         return """
-        \(controlDeclaration)
-        private static func _turnLocation(_ turn: SwiftTLA.TLAValue.IntegerLiteralType) throws -> _ControlLocation {
-            switch turn {
-            \(cases)
-            default: \(finished)
-            }
-        }
         private static func _authoredPosition(_ location: _ControlLocation) -> \(model.surface.typeName).Position {
             switch location {
             \(arms.joined(separator: "\n"))
             }
         }
         """
+    }
+
+    /// A destination that ProcessFlow resolved for a turn result, in the same control-location layout as the formal step.
+    func processDestination(_ action: String?) throws -> String {
+        let location: ControlLocationID
+        if let action {
+            location = try self.location(ofAction: action)
+        } else {
+            guard let done = program.layout.controlLocations.first(where: { $0.sourceName == CompilerControlSymbol.done.rawValue }) else {
+                throw unsupported("a process return without a finished position")
+            }
+            location = done.id
+        }
+        return "_ControlLocation.location\(location.ordinal)"
     }
 
     /// The control location at which the process stands before the turn whose action is named `formal` runs. A step inside a
@@ -1743,60 +1729,56 @@ extension SwiftEmitter {
             """
             kept[effects.id] = "_rows"
         }
-        // A turn of a process runs only where its process stands at it. The author's process function then says where the
-        // process goes: the machine asks it with the turn's result.
+        // A turn runs only where its process stands at it. Its result selects the continuation that ProcessFlow resolved
+        // from the author's process body, which the formal step uses too.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
             let slot = "state." + variable(counter.id)
             if let index = process.turns.firstIndex(where: { $0.name == name }) {
                 let here = "_ControlLocation.location\(try location(ofAction: process.turns[index].action).ordinal)"
-                let member = process.hasParameter ? action.bindings.first.map { binder($0.binder) } : nil
                 let key = try processKey(of: action, counter: counter.id)
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
-                let argument = member.map { (process.label.map { $0 + ": " } ?? "") + $0 } ?? ""
-                entry += "\nlet _process: @Sendable () async throws -> Void = "
-                    + "{ try await \(model.surface.typeName).`\(process.name)`(\(argument)) }"
-                let after = "try Self._turnLocation(Self._processControl.next(after: \(index), running: _process))"
-                let afterValue = "try Self._turnLocation(Self._processControl.next(after: \(index), result: _value, running: _process))"
-                func afterHanding(_ result: String) -> String {
-                    "try Self._turnLocation(Self._processControl.next(after: \(index), handing: \(result), running: _process))"
+                guard let paths = process.destinations[process.turns[index].action] else {
+                    throw unsupported("a process turn without resolved continuations")
                 }
                 let next: String
                 switch process.turns[index].result {
                 case .unit:
-                    next = after
+                    next = try processDestination(paths.completed)
                 case .boolean:
                     entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType = false"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { (_value: SwiftTLA.TLAValue.BooleanLiteralType) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                    next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
                 case .progressUnit:
                     entry += "\nvar _turn = SwiftTLA.Progress<Void>.pending"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { () throws -> _ControlLocation in if case .pending = _turn { return \(here) }; return \(after) }()"
+                    next = "{ () -> _ControlLocation in if case .pending = _turn { return \(here) }; "
+                        + "return \(try processDestination(paths.completed)) }()"
                 case .progressBoolean:
                     entry += "\nvar _turn = SwiftTLA.Progress<SwiftTLA.TLAValue.BooleanLiteralType>.pending"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { () throws -> _ControlLocation in "
-                        + "guard case .completed(let _value) = _turn else { return \(here) }; return \(afterValue) }()"
+                    next = "{ () -> _ControlLocation in guard case .completed(let _value) = _turn else { return \(here) }; "
+                        + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
                 case .value:
-                    // The value waits in the state for the next turn, and the process function branches on nothing about it.
+                    // The value waits in the state for the next turn.
                     call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = afterHanding("true")
+                    next = try processDestination(paths.completed)
                 case .optionalValue:
                     entry += "\nvar _turn = false"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
-                    next = afterHanding("_turn")
+                    next = "_turn ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse))"
                 case .optionalBoolean:
-                    // The process function tests the value at once, so each of nil, true and false leads its own way.
                     entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { (_value: SwiftTLA.TLAValue.BooleanLiteralType?) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                    next = "{ () -> _ControlLocation in guard let _value = _turn else { "
+                        + "return \(try processDestination(paths.onNil)) }; "
+                        + "return _value ? \(try processDestination(paths.onTrue)) : \(try processDestination(paths.onFalse)) }()"
                 case .progressValue:
                     entry += "\nvar _turn = false"
                     call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
-                    next = "try { () throws -> _ControlLocation in if !_turn { return \(here) }; return \(afterHanding("true")) }()"
+                    next = "_turn ? \(try processDestination(paths.completed)) : \(here)"
                 }
                 destination = "let _to: _ControlLocation = \(next)"
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
@@ -2124,8 +2106,24 @@ extension SwiftEmitter {
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
         declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
-        if model.surface.authoredStruct?.process != nil {
+        if let process = model.surface.authoredStruct?.process {
             declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
+            let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }
+            let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+            let unfinished: String
+            if let counter, let done {
+                let slot = "_execution." + variable(counter.id)
+                let finished = "_ControlLocation.location\(done.id.ordinal)"
+                unfinished = process.hasParameter ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
+            } else if let counter, process.hasParameter {
+                unfinished = "!_execution.\(variable(counter.id)).isEmpty"
+            } else {
+                unfinished = "true"
+            }
+            declarations += try fragments.declarations("""
+                @_documentation(visibility: internal)
+                public var _hasUnfinishedProcess: \(nativeBoolType) { \(unfinished) }
+                """)
         }
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
         // The check report names the constraints that limited the search.

@@ -15,6 +15,7 @@ struct SimulationControlModelTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
+        #expect(graph.temporalResults[.terminates]?.status == .satisfied)
         // Every way a run ends, and every result a run returns, is reachable: the model is not vacuous.
         let states = graph.transitions.keys.map(\.state)
         #expect(Set(states.map(\.outcome)) == Set(SimulationControl.Outcome.allCases))
@@ -22,7 +23,19 @@ struct SimulationControlModelTests {
         #expect(returned == Set(SimulationControl.TraceResult.allCases).subtracting([.none]))
         // Every action is taken somewhere: no step of the model is dead.
         let taken = Set(graph.transitions.values.flatMap { edges in edges.map { $0.action } })
-        let untaken = Set(SimulationControl.Machine.Action.allCases).subtracting(taken)
+        let ordinary: Set<SimulationControl.Action> = [
+            .admitInitial, .initialViolation, .initialFailure, .finishAdmission, .noInitialStates, .startTrace,
+            .step, .successorViolation, .deadlock, .deadEnd, .reachMaximumDepth, .walkFailure,
+            .finishInconclusive, .temporalViolation, .finishFailure, .reportFailure, .continueRun, .returnResult
+        ]
+        let observations: Set<SimulationControl.Action> = [
+            .inspectAction(raw: false, violation: false, hasEligible: false),
+            .inspectAction(raw: true, violation: false, hasEligible: false),
+            .inspectAction(raw: true, violation: false, hasEligible: true),
+            .inspectAction(raw: true, violation: true, hasEligible: false),
+            .inspectAction(raw: true, violation: true, hasEligible: true)
+        ]
+        let untaken = ordinary.union(observations).subtracting(taken)
         // A run of one walk never starts another.
         #expect(untaken == (traceCount == 1 ? [.continueRun] : []))
         // A run that returns an inconclusive result ran every walk; a finding may end it sooner.
@@ -33,6 +46,9 @@ struct SimulationControlModelTests {
     }
 
     /// Sends the steps to a fresh control machine for two walks of at most two steps.
+    private let pick: SimulationControl.Action = .inspectAction(raw: true, violation: false, hasEligible: true)
+    private let violationObservation: SimulationControl.Action = .inspectAction(raw: true, violation: true, hasEligible: false)
+
     private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl.State {
         var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
@@ -45,21 +61,21 @@ struct SimulationControlModelTests {
     func returningRunsAreBehaviours() throws {
         let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
 
-        let inconclusive = try replay(admitted + [.startTrace, .step, .step, .reachMaximumDepth, .finishInconclusive,
-            .continueRun, .startTrace, .step, .deadEnd, .finishInconclusive, .returnResult])
+        let inconclusive = try replay(admitted + [.startTrace, pick, .step, pick, .step, .reachMaximumDepth, .finishInconclusive,
+            .continueRun, .startTrace, pick, .step, .deadEnd, .finishInconclusive, .returnResult])
         #expect(inconclusive.outcome == .returned && inconclusive.result == .deadEnd && inconclusive.tracesDone == 2)
 
         let initialViolation = try replay([.admitInitial, .initialViolation, .returnResult])
         #expect(initialViolation.outcome == .returned && initialViolation.result == .violation
             && initialViolation.tracesDone == 0)
 
-        let violation = try replay(admitted + [.startTrace, .step, .successorViolation, .returnResult])
+        let violation = try replay(admitted + [.startTrace, pick, .step, violationObservation, .successorViolation, .returnResult])
         #expect(violation.outcome == .returned && violation.result == .violation && violation.tracesDone == 1)
 
         let deadlock = try replay(admitted + [.startTrace, .deadlock, .returnResult])
         #expect(deadlock.outcome == .returned && deadlock.result == .deadlock && deadlock.tracesDone == 1)
 
-        let temporal = try replay(admitted + [.startTrace, .step, .deadEnd, .temporalViolation, .returnResult])
+        let temporal = try replay(admitted + [.startTrace, pick, .step, .deadEnd, .temporalViolation, .returnResult])
         #expect(temporal.outcome == .returned && temporal.result == .temporalViolation && temporal.tracesDone == 1)
     }
 
@@ -71,8 +87,8 @@ struct SimulationControlModelTests {
         #expect(try replay([.admitInitial, .initialFailure]).outcome == .failed)
         #expect(try replay([.initialViolation, .reportFailure]).outcome == .failed)
         #expect(try replay(admitted + [.startTrace, .walkFailure]).outcome == .failed)
-        #expect(try replay(admitted + [.startTrace, .step, .walkFailure]).outcome == .failed)
-        #expect(try replay(admitted + [.startTrace, .step, .step, .reachMaximumDepth, .finishFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, pick, .step, .walkFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, pick, .step, pick, .step, .reachMaximumDepth, .finishFailure]).outcome == .failed)
         #expect(try replay(admitted + [.startTrace, .deadEnd, .finishInconclusive, .reportFailure]).outcome == .failed)
     }
 
@@ -80,10 +96,10 @@ struct SimulationControlModelTests {
     func stepsOutOfOrderAreRefused() throws {
         let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
         // A walk never takes more steps than the maximum depth.
-        #expect(throws: (any Error).self) { _ = try replay(admitted + [.startTrace, .step, .step, .step]) }
+        #expect(throws: (any Error).self) { _ = try replay(admitted + [.startTrace, pick, .step, pick, .step, pick, .step]) }
         // A finding ends the run: no walk follows it.
         #expect(throws: (any Error).self) {
-            _ = try replay(admitted + [.startTrace, .successorViolation, .continueRun])
+            _ = try replay(admitted + [.startTrace, violationObservation, .successorViolation, .continueRun])
         }
         // An inconclusive walk is not returned while walks remain.
         #expect(throws: (any Error).self) {
@@ -94,4 +110,68 @@ struct SimulationControlModelTests {
         // Nothing follows the end of the run.
         #expect(throws: (any Error).self) { _ = try replay([.noInitialStates, .admitInitial]) }
     }
+
+    @Test("The first decisive randomized observation ends the scan and raw violations have priority")
+    func inspectionSelectsFirstDecisiveAction() throws {
+        let start: [SimulationControl.Action] = [.admitInitial, .finishAdmission, .startTrace]
+        #expect(SimulationControl.inspect(raw: true, violation: true, eligible: true) == .violation)
+        #expect(SimulationControl.inspect(raw: true, violation: false, eligible: true) == .selected)
+        #expect(SimulationControl.inspect(raw: true, violation: false, eligible: false) == .rejected)
+        #expect(SimulationControl.inspect(raw: false, violation: false, eligible: false) == .noRawSuccessor)
+        let rejected = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .inspectAction(raw: false, violation: false, hasEligible: false)])
+        #expect(rejected.rawSuccessorSeen)
+        #expect(throws: (any Error).self) { _ = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .deadlock]) }
+        #expect(throws: (any Error).self) { _ = try replay(start + [pick, violationObservation]) }
+        #expect(throws: (any Error).self) {
+            _ = try replay(start + [.inspectAction(raw: false, violation: true, hasEligible: false)])
+        }
+        let decisive = try replay(start + [.inspectAction(raw: true, violation: true, hasEligible: true)])
+        #expect(decisive.inspection == .violation)
+        #expect(throws: (any Error).self) { _ = try replay(start + [violationObservation, pick]) }
+        #expect(throws: (any Error).self) { _ = try replay(start + [pick, .deadEnd]) }
+        #expect(throws: (any Error).self) { _ = try replay(start + [.step]) }
+        let stepped = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), pick, .step])
+        #expect(stepped.depth == 1 && !stepped.rawSuccessorSeen)
+    }
+
+    @Test("Random ranks select the corresponding candidate, including the first and last")
+    func picksRespectTheSuppliedDraw() {
+        for count in 0...12 {
+            for rank in -1...count {
+                let expected = Array(0..<count).indices.contains(rank) ? rank : -1
+                #expect(SimulationControl.sampleIndex(count: count, rank: rank) == expected)
+            }
+        }
+        for check in [false, true] {
+            for stopped in [false, true] {
+                #expect(SimulationControl.exhausted(checkDeadlock: check, stopped: stopped)
+                    == (check && stopped ? .deadlock : .deadEnd))
+            }
+        }
+    }
+
+
+    @Test("The inspection claims detect impossible selections and false stop reasons")
+    func rejectsCorruptedInspectionState() throws {
+        let configuration = SimulationControl.Configuration(traceCount: 2, maximumDepth: 2)
+        let start: [SimulationControl.Action] = [.admitInitial, .finishAdmission, .startTrace]
+        var selected = try replay(start + [pick])
+        selected.rawSuccessorSeen = false
+        let nonexistentSuccessor = SimulationControl.Machine._machineForRefinement(selected, configuration: configuration)
+        #expect(try nonexistentSuccessor.violatedInvariants(checking: [.selectedActionHasRawSuccessor], atLevel: 1)
+            == [.selectedActionHasRawSuccessor])
+
+        var finding = try replay(start + [violationObservation, .successorViolation])
+        finding.inspection = .noRawSuccessor
+        let unseenViolation = SimulationControl.Machine._machineForRefinement(finding, configuration: configuration)
+        #expect(try unseenViolation.violatedInvariants(checking: [.successorFindingCameFromInspection], atLevel: 1)
+            == [.successorFindingCameFromInspection])
+
+        var stopped = try replay(start + [.deadlock])
+        stopped.rawSuccessorSeen = true
+        let falseDeadlock = SimulationControl.Machine._machineForRefinement(stopped, configuration: configuration)
+        #expect(try falseDeadlock.violatedInvariants(checking: [.deadlockHasNoRawSuccessor], atLevel: 1)
+            == [.deadlockHasNoRawSuccessor])
+    }
+
 }

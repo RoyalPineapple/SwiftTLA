@@ -10,6 +10,9 @@ import SwiftTLAMacros
 /// takes condition `c + 1`'s action, and `enabled[(n - 1) * conditionCount + c]` whether that action is enabled in node
 /// `n`.
 ///
+/// The caller supplies one strongly connected component from StronglyConnectedComponents. Strong connectivity is
+/// necessary for the existence assertion (a closed walk through every node and edge). This model checks the fairness
+/// witnesses for that walk and the conditions excluding all or part of a component, independently of SCC discovery.
 /// A condition holds in the component when its action is taken on an edge inside it, or, for a weak condition, when it
 /// is disabled in some node, and for a strong one, when it is enabled in none.
 ///
@@ -159,11 +162,33 @@ package struct FairComponentVerdict {
         return pc != .done || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
     }
 
+    // Each condition of a fair component has its own concrete witness: a taken edge or the required enabledness
+    // fact. A closed walk through all nodes and edges of a strongly connected component therefore meets them all.
+    @Invariant var fairHasEveryConditionWitness: Bool {
+        verdict != .fair || (0..<conditionCount).allSatisfy { number in
+            let takesAction = (0..<targets.count).contains { edge in takes[edge * conditionCount + number] }
+            let enabledSomewhere = (0..<nodeCount).contains { place in enabled[place * conditionCount + number] }
+            let disabledSomewhere = (0..<nodeCount).contains { place in !enabled[place * conditionCount + number] }
+            return takesAction || (strong[number] ? !enabledSomewhere : disabledSomewhere)
+        }
+    }
+
+    // An unfair verdict identifies an action that no edge takes and every node enables. This condition is weak, so
+    // no cycle in the component can be fair.
+    @Invariant var unfairHasBlockingWeakCondition: Bool {
+        verdict != .unfair || (condition > 0 && condition <= conditionCount && !strong[condition - 1]
+            && (0..<targets.count).allSatisfy { edge in !takes[edge * conditionCount + condition - 1] }
+            && (0..<nodeCount).allSatisfy { place in enabled[place * conditionCount + condition - 1] })
+    }
+
     // A reduction always makes progress: the failing strong condition is enabled somewhere, so at least one node
     // leaves the component, and its action is taken nowhere in it, so no fair cycle uses a node that leaves. The
     // caller searches `remaining` again; this is why that search ends.
     @Invariant var reductionShrinksTheComponent: Bool {
-        verdict != .reducible || (remaining.count < nodeCount && !taken(failing))
+        verdict != .reducible || (failing > 0 && failing <= conditionCount && strong[failing - 1]
+            && remaining.count < nodeCount
+            && (0..<targets.count).allSatisfy { edge in !takes[edge * conditionCount + failing - 1] }
+            && remaining == Set((1..<nodeCount + 1).filter { place in !enabled[(place - 1) * conditionCount + failing - 1] }))
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

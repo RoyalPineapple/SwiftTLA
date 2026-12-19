@@ -131,6 +131,39 @@ struct FairComponentVerdictModelTests {
         }
     }
 
+    @Test("claims reject a false fair verdict, a wrong blocking weak condition, and a reduction that keeps enabled nodes")
+    func rejectsCorruptedVerdict() throws {
+        let blocked = ComponentProblem(edges: [[(1, [false, false])]], strong: [true, false],
+                                       enabled: [[false, true]]).configuration
+        var machine = try FairComponentVerdict.Machine.makeMachine(configuration: blocked)
+        _ = try machine.runToCompletion(maximumSteps: blocked.stepBound)
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+        #expect(machine.state.verdict == .unfair)
+
+        var falseFair = machine.state
+        falseFair.verdict = .fair
+        let wrongFairness = FairComponentVerdict.Machine._machineForRefinement(falseFair, configuration: blocked)
+        #expect(try wrongFairness.violatedInvariants(checking: [.fairHasEveryConditionWitness], atLevel: 1)
+            == [.fairHasEveryConditionWitness])
+
+        var wrongCondition = machine.state
+        wrongCondition.condition = 1
+        let invalidBlocker = FairComponentVerdict.Machine._machineForRefinement(wrongCondition, configuration: blocked)
+        #expect(try invalidBlocker.violatedInvariants(checking: [.unfairHasBlockingWeakCondition], atLevel: 1)
+            == [.unfairHasBlockingWeakCondition])
+
+        let reducible = ComponentProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true],
+                                         enabled: [[true], [false]]).configuration
+        var reduced = try FairComponentVerdict.Machine.makeMachine(configuration: reducible)
+        _ = try reduced.runToCompletion(maximumSteps: reducible.stepBound)
+        #expect(try reduced.violatedInvariants(atLevel: 1).isEmpty)
+        var notReduced = reduced.state
+        notReduced.remaining = [1]
+        let invalidReduction = FairComponentVerdict.Machine._machineForRefinement(notReduced, configuration: reducible)
+        #expect(try invalidReduction.violatedInvariants(checking: [.reductionShrinksTheComponent], atLevel: 1)
+            == [.reductionShrinksTheComponent])
+    }
+
     @Test("the model keeps its invariants and always ends on small components")
     func modelHoldsItsClaims() throws {
         var generator = SeededGenerator(state: 0xC0_3D1C8)

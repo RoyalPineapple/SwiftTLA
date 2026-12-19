@@ -26,6 +26,11 @@ import SwiftTLAMacros
 ///
 /// The decisions, each a function that `SystemMachine` calls:
 ///
+/// - `requestRoute(wireMatches:passthroughMatches:)`: the first matching wire carries a request, otherwise
+///   the first matching passthrough carries it out, otherwise the request is ignored.
+/// - `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)`: a state with no successor is a stop unless it
+///   belongs to a model whose processes have all finished. A check of an action-only model may explicitly ask
+///   to detect deadlock.
 /// - `delivery(queued:accepted:discards:)`: a delivery on a wire with an empty queue waits. Otherwise the receiver
 ///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
 ///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
@@ -159,6 +164,23 @@ struct SystemScheduling {
     }
 
     // MARK: The decisions `SystemMachine` calls
+
+    /// The destination of a request. Positive numbers name wires, negative numbers name passthroughs (both numbered
+    /// from one), and zero ignores the request. The caller supplies the identity comparisons of the box and effect.
+    static func requestRoute(wireMatches: [Bool], passthroughMatches: [Bool]) -> Int {
+        let wires = (1..<wireMatches.count + 1).map { wire in wire }.filter { wire in wireMatches[wire - 1] }
+        let outputs = (1..<passthroughMatches.count + 1).map { output in output }.filter { output in passthroughMatches[output - 1] }
+        return !wires.isEmpty ? wires[0] : (!outputs.isEmpty ? -outputs[0] : 0)
+    }
+
+    /// A process that finished is not blocked. An action-only model still has an ordinary deadlock when a caller
+    /// explicitly asks to check for it. `unfinishedProcess` includes all processes inside every nested member.
+    static func isStopped(hasSuccessor: Bool, hasProcess: Bool, unfinishedProcess: Bool) -> Bool {
+        !hasSuccessor && (!hasProcess || unfinishedProcess)
+    }
+
+    /// `#check` asks for the stopping finding only for a model containing a process.
+    static func checksStopping(hasProcess: Bool) -> Bool { hasProcess }
 
     /// What a delivery does to a queue holding `queued` messages, when the receiver accepts the front message or not.
     static func delivery(queued: Int, accepted: Bool, discards: Bool) -> Delivery {
@@ -399,6 +421,48 @@ struct SystemScheduling {
 
     @Invariant var boundedOvertaking: Bool {
         !oldestFirst || overtaken.allSatisfy { times in times < senders.count + processes }
+    }
+
+    // Every overtaking spends an earlier position of the order. The position is zero-based, so at most
+    // count-1 overtakes can happen without that step running, even if it is disabled between picks.
+    // This is the strong-fairness argument at actual pick opportunities, without assuming the environment
+    // cannot disable a step just before a pick.
+    @Invariant var overtakingUsesEarlierPositions: Bool {
+        !oldestFirst || (0..<order.count).allSatisfy { position in
+            overtaken[order[position] - 1] + position < order.count
+        }
+    }
+
+    // Every oldest-first choice is the earliest enabled entry in the order.
+    @Invariant var oldestFirstChoosesEarliest: Bool {
+        !oldestFirst || nextStep == 0 || (0..<order.count).allSatisfy { position in
+            !enabledNow.contains(order[position]) || (0..<position + 1).contains { earlier in order[earlier] == nextStep }
+        }
+    }
+
+    // The route depends only on the matches, never on a queue or on an unrelated box. Exercise every environment's
+    // match masks as route candidates: the wires' acceptance marks and the step readiness marks.
+    @Invariant var routingChoosesFirstMatch: Bool {
+        let wireMatches = (1..<senders.count + 1).map { wire in accepting.contains(wire) }
+        let outputMatches = (senders.count + 1..<senders.count + processes + 1).map { step in ready.contains(step) }
+        let destination = Self.requestRoute(wireMatches: wireMatches, passthroughMatches: outputMatches)
+        let wireCorrect = destination > 0 && destination <= wireMatches.count && wireMatches[destination - 1]
+            && (0..<destination - 1).allSatisfy { earlier in !wireMatches[earlier] }
+        let outputCorrect = destination < 0 && -destination <= outputMatches.count && outputMatches[-destination - 1]
+            && (0..<(-destination - 1)).allSatisfy { earlier in !outputMatches[earlier] }
+        return wireCorrect || (!wireMatches.contains(true)
+            && (outputCorrect || (destination == 0 && !outputMatches.contains(true))))
+    }
+
+    // With or without unfinished work, the stop rule is the same at every state of the scheduler. No process
+    // is an ordinary deadlock check; a finished process is allowed to be quiet.
+    @Invariant var stoppingIsTheRule: Bool {
+        let hasSuccessor = nextStep != 0
+        let ordinary = Self.isStopped(hasSuccessor: hasSuccessor, hasProcess: false, unfinishedProcess: false)
+        let unfinished = Self.isStopped(hasSuccessor: hasSuccessor, hasProcess: true, unfinishedProcess: true)
+        let finished = Self.isStopped(hasSuccessor: hasSuccessor, hasProcess: true, unfinishedProcess: false)
+        return ordinary == !hasSuccessor && unfinished == !hasSuccessor && !finished
+            && Self.checksStopping(hasProcess: true) && !Self.checksStopping(hasProcess: false)
     }
 
     // An idle system takes no inside step: a running system stops when it is idle, and may stop before, when a
