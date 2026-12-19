@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
