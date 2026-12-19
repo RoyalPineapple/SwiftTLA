@@ -297,7 +297,7 @@ package struct StructModelSyntax {
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
             configuration: configurationFields.isEmpty ? nil : Self.configurationTypeName,
-            effects: effectDeclaration, name: nil, domains: nil)
+            effects: effectDeclaration)
     }
 
     /// A struct model has an action, a process, an assumption, a constraint or a stored property. A struct holding

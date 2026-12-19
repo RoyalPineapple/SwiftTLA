@@ -62,6 +62,6 @@ struct GeneratorHostNestingLimitTests {
             }
         }
         let messages = try diagnostics.get()
-        #expect(messages.contains { $0.contains("#spec builder is no longer supported") })
+        #expect(messages.contains { $0.contains("@TLAModel requires a struct.") })
     }
 }

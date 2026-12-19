@@ -18,29 +18,6 @@ package var engineLinkedDeclarations: [any TLALinked.Type] {
 
 // MARK: - Macros
 
-private final class AssumedRecordTypeUse: SyntaxVisitor {
-    let name: String
-    var found = false
-
-    init(name: String) {
-        self.name = name
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard !found,
-              let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.sourceIdentifierName == "assuming",
-              node.arguments.count == 1,
-              let metatype = node.arguments.first?.expression.as(MemberAccessExprSyntax.self),
-              metatype.declName.baseName.sourceIdentifierName == "self",
-              let source = metatype.base else { return .visitChildren }
-        found = source.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == name
-            || source.as(MemberAccessExprSyntax.self)?.declName.baseName.sourceIdentifierName == name
-        return .visitChildren
-    }
-}
-
 /// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
 /// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
 public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
@@ -202,19 +179,10 @@ extension ModelExpansion {
             }
             // Swift can present a generic parameter as a synthetic struct to a member-attribute macro.
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
-                  let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
-                    .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }) else { return [] }
-            if ModelSourceCompiler.isStructModel(declaration) { return ["@_TLARecordValue"] }
-            guard let facts = declarationFacts(declaration) else { return [] }
-            let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
-            if !usedAsState {
-                guard let specification = try? ModelSourceCompiler.findSpec(in: declaration.memberBlock.members,
-                    defaultName: declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
-                let use = AssumedRecordTypeUse(name: source.name.sourceIdentifierName)
-                use.walk(Syntax(specification.closure))
-                guard use.found else { return [] }
-            }
-            return ["@_TLARecordValue"]
+                  declaration.memberBlock.members.contains(where: {
+                      $0.decl.as(StructDeclSyntax.self)?.name.sourceIdentifierName == record.name.sourceIdentifierName
+                  }) else { return [] }
+            return ModelSourceCompiler.isStructModel(declaration) ? ["@_TLARecordValue"] : []
         }
         if let variant = member.as(EnumDeclSyntax.self),
            declarationFacts(declaration)?.variants.contains(variant.name.sourceIdentifierName) == true {
@@ -351,7 +319,6 @@ extension ModelExpansion {
         of node: AttributeSyntax, model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
         in context: any MacroExpansionContext, emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
-        let helpers = ModelSourceCompiler.helperOverloads(in: model)
         do {
             func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
                 guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
@@ -371,16 +338,16 @@ extension ModelExpansion {
                 armLocation: { location(from: $0, through: $1) },
                 invariantLocation: { location(from: $0, through: $0) })
             let surface = includeSurface ? try structModelDeclarations(of: node, model, in: context) : []
-            return try helpers + surface + emit(compiled)
+            return try surface + emit(compiled)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
-            return helpers
+            return []
         } catch let diagnostic as CompilationDiagnostic {
             context.diagnose(modelCompilationDiagnostic(diagnostic, in: declaration))
-            return helpers
+            return []
         } catch let diagnostic as ModelMacroError {
             context.diagnose(modelMacroDiagnostic(diagnostic, in: declaration))
-            return helpers
+            return []
         } catch {
             throw error
         }

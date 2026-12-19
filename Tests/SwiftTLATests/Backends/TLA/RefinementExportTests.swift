@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
@@ -44,7 +43,7 @@ struct RefinementExportTests {
                 While(Step.stay, true) { Assign(value, to: value) }
             }.withFormalDeclarations([Variable(value, 0)])
             instance
-            Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
+            RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(value, from: value)])
         }
         let compilation = try source.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -89,17 +88,17 @@ struct RefinementExportTests {
         let value = Var<Int>("value")
         let limit = Var<Int>("Limit")
         let leaf = TLASpec("Leaf") {
-            Parameter("Limit")
+            FormalModuleParameter("Limit")
             Variable(value, limit)
             Action("stay") { value.stays }
         }
         let inner = Instance("Inner", of: leaf)
         let middle = TLASpec("Middle") {
-            Parameter("Limit")
+            FormalModuleParameter("Limit")
             Variable(value, limit)
             Action("stay") { value.stays }
             inner
-            Refinement(_name: "InnerClaim", instance: inner,
+            RefinementDecl(name: "InnerClaim", instance: inner.reference, operator: .spec,
                 mappings: [.init(value, from: value), .init(FormalModuleParameter("Limit"), from: limit)])
         }
         let outer = Instance("Outer", of: middle)
@@ -107,7 +106,7 @@ struct RefinementExportTests {
             Variable(value, 3)
             Action("stay") { value.stays }
             outer
-            Refinement(_name: "OuterClaim", instance: outer,
+            RefinementDecl(name: "OuterClaim", instance: outer.reference, operator: .spec,
                 mappings: [.init(value, from: value), .init(FormalModuleParameter("Limit"), from: 3)])
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
@@ -143,8 +142,8 @@ struct RefinementExportTests {
             Action("stay") { count.stays }
             first
             second
-            Refinement(_name: "SecondClaim", instance: second, mappings: [.init(value, from: count + 1)])
-            Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
+            RefinementDecl(name: "SecondClaim", instance: second.reference, operator: .spec, mappings: [.init(value, from: count + 1)])
+            RefinementDecl(name: "FirstClaim", instance: first.reference, operator: .spec, mappings: [.init(value, from: count)])
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         let swiftMembers = try SwiftBackend.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
@@ -173,14 +172,14 @@ struct RefinementExportTests {
             Variable(value, 0)
             Action("stay") { value.stays }
             leafInstance
-            Refinement(_name: "InnerClaim", instance: leafInstance, mappings: [.init(value, from: value)])
+            RefinementDecl(name: "InnerClaim", instance: leafInstance.reference, operator: .spec, mappings: [.init(value, from: value)])
         }
         let middleInstance = Instance("Outer", of: middle)
         let root = TLASpec("Root") {
             Variable(value, 0)
             Action("stay") { value.stays }
             middleInstance
-            Refinement(_name: "OuterClaim", instance: middleInstance, mappings: [.init(value, from: value)])
+            RefinementDecl(name: "OuterClaim", instance: middleInstance.reference, operator: .spec, mappings: [.init(value, from: value)])
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         let module = try program.renderModule()
@@ -204,7 +203,7 @@ struct RefinementExportTests {
             Variable(count, 0)
             action
             instance
-            Refinement(_name: "Refines", instance: instance, mappings: [.init(available, from: StateExpr.enabled(action))])
+            RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(available, from: StateExpr.enabled(action))])
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         let module = try program.renderModule()

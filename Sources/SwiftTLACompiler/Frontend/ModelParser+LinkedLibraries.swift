@@ -69,42 +69,6 @@ extension ParserSession {
         }
     }
 
-    /// Keep a declared formal module and add its authored operators before the explicit instance is created.
-    func explicitFormalLibrary(named name: String, source: ExprSyntax) -> TLASpec? {
-        guard let entry = resolveLinkedLibrary(named: name) else { return nil }
-        switch entry {
-        case .ambiguous(let names):
-            linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
-                message: "Ambiguous linked Swift library '\(name)'.", source: source,
-                expected: "one linked library named '\(name)'", actual: names.joined(separator: ", "),
-                nextSafeAction: "Link only the intended library or give the libraries distinct Swift names."
-            )
-            return nil
-        case .invalid(let message):
-            linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
-                message: "Invalid linked Swift library '\(name)'. \(message)", source: source)
-            return nil
-        case .source, .declaration(_, formalModule: nil):
-            return nil
-        case .declaration(let syntax, formalModule: .some(let base)):
-            guard importedModules[name] == nil else {
-                linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
-                    message: "Ambiguous linked formal module '\(name)'.", source: source)
-                return nil
-            }
-            do {
-                let names = exportedLibraryFunctions(in: syntax).map { $0.name.sourceIdentifierName }
-                var module = try composeLibrary(named: name, syntax: syntax, base: base, startingAt: names)
-                module.requiresCompleteInstanceBindings = true
-                return module
-            } catch {
-                linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
-                    message: "Library '\(name)': \(error)", source: source)
-                return nil
-            }
-        }
-    }
-
     /// The implicit instance of an ordinary linked library contains its reached helper definitions.
     func linkedLibraryInstances() throws(SourceParseDiagnostic) -> [FormalModuleInstance] {
         var instances: [FormalModuleInstance] = []
