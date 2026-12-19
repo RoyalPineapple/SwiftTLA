@@ -379,9 +379,9 @@ struct PublicActionExpectationTests {
                     toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
                 let reversed = Accumulator.Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
                     toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                let oneScenario = try Accumulator.Machine.ValidationScenario.run("one",
+                let oneScenario = Accumulator.Machine.ValidationScenario.run("one",
                     configuration: .init(increment: 1), checking: [], expectations: [overflow])
-                let twoScenario = try Accumulator.Machine.ValidationScenario.run("two",
+                let twoScenario = Accumulator.Machine.ValidationScenario.run("two",
                     configuration: .init(increment: 2), checking: [], expectations: [overflow, reversed])
                 let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
                 var projected: [[String]] = []

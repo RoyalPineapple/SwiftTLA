@@ -122,9 +122,11 @@ struct LocalOperatorNameExportTests {
         let program = try CompiledModel(fixtureSource: source, declarationNamed: "LocalSteps").program
         let module = try program.renderModule()
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        for text in [module.renderedModuleSource, plusCal] {
+        // The PlusCal translation writes each declaration before the algorithm's translation as its own section,
+        // so a blank line separates the RECURSIVE line from its definition there.
+        for (text, separator) in [(module.renderedModuleSource, "\n"), (plusCal, "\n\n")] {
             #expect(text.contains(
-                "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
+                "\nRECURSIVE Outer(_)\(separator)Outer(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
             #expect(!text.contains("resolvedFunction"))
         }
     }

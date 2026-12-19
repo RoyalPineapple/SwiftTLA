@@ -71,7 +71,7 @@ struct ConfiguredPlusCalExportTests {
             var flags = Dictionary(uniqueKeysWithValues: members.map { (TLAValue.int($0), TLAValue.bool(false)) })
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == .function(flags))
             for member in members.sorted() {
-                try machine.send(.toggle(process: member))
+                try machine.step(.toggle(process: member))
                 flags[.int(member)] = .bool(true)
                 #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == .function(flags))
             }

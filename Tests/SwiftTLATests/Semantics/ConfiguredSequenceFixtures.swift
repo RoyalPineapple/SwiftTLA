@@ -1,14 +1,20 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// An action names its configured sequence domain through local aliases; the choice still reads the configured limit.
+/// A process step names its configured sequence domain through local aliases; the choice still reads the configured
+/// limit. The process gives the model hidden control state (`pc`) beside `row`.
 @TLAModel
 struct ConfiguredAlgorithmBindingMachine {
     let limit: Int
 
     private(set) var row: [Int] = []
 
-    @Action mutating func adopt() throws {
+    @Process
+    private static func run() async throws {
+        try await adopt()
+    }
+
+    @Step private mutating func adopt() throws {
         let lengths = 1...limit
         let domain = Array.all(of: Set([7]), counts: lengths)
         let rows = domain

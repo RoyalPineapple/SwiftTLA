@@ -80,7 +80,7 @@ struct CompilerPipelineAlgorithmModel {
 struct CompilerPipelineInitializationModel {
     private(set) var seed: Int = 0
     private(set) var computed: Int
-    private(set) var choice: Int = #anyOf([1, 2])
+    private(set) var choice: Int = #anyOf(Set<Int>([1, 2]))
 
     init() {
         computed = seed + 1

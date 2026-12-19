@@ -41,7 +41,7 @@ struct GeneratedSwiftRecordTests {
         let caseName = try #require(GeneratedSwiftRecord.Machine.formalPropertyNames[.OrderedCaseSelection])
         let caseDefinition = try #require(try compiledFixture(GeneratedSwiftRecord.self, in: "GeneratedSwiftRecordFixtures.swift").render().tlaBundle.tla
             .split(separator: "\n").first { $0.hasPrefix(caseName + " ==") })
-        #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE CASE ((packet).count >= 0) -> 2 [] OTHER -> 0)"))
+        #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE (IF ((packet).count >= 0) THEN 2 ELSE 0))"))
         let candidates = try machine.successors(for: .advance(process: 0))
         #expect(candidates.map { $0.state.packet.count }.sorted() == [1, 1, 2, 2])
         for candidate in candidates {

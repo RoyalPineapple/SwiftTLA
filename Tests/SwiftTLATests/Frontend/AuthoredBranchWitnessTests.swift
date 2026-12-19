@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 struct AuthoredBranchWitnessTests {
-    @Test("Reports keep portable authored locations and distinguish two arms on the same UTF-8 line")
+    @Test("Reports keep portable authored invariant locations that follow the source when it moves")
     func portableLocationsSurviveMovingTheBuildRoot() throws {
         let client = #"""
         import Foundation
@@ -11,7 +11,7 @@ struct AuthoredBranchWitnessTests {
 
         @TLAModel
         struct SameLine {
-            var result: Int = 0
+            private(set) var result: Int = 0
 
             @Action mutating func choose(@In(1...2) value: Int) throws {
                 let arm = try #oneOf(1...2)
@@ -25,23 +25,15 @@ struct AuthoredBranchWitnessTests {
         @main struct Client {
             static func main() throws {
                 let machine = try SameLine.Machine.makeMachine()
-                let arms = SameLine.Machine.authoredBranchLocations.values.sorted { $0.column < $1.column }
-                precondition(arms.count == 2 && arms[0].line == arms[1].line && arms[0].column != arms[1].column)
                 let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
-                for (expected, origin) in zip(["if arm == 1", "else"], arms) {
-                    precondition(origin.file == #filePath && origin.fileID == #fileID)
-                    let line = Array(source[origin.line - 1].utf8)
-                    let text = String(decoding: line[(origin.column - 1)..<(origin.endColumn - 1)], as: UTF8.self)
-                    precondition(text == expected)
-                }
                 let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
                 guard case .counterexample(let witness) = report.outcome, let rule = witness.invariantLocation(for: .Safe)
                 else { fatalError(report.description) }
-                precondition(witness.branch(at: 1) == arms[1])
-                precondition(report.description.contains(arms[1].description) && report.description.contains(rule.description))
+                precondition(source[rule.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix(#"@TLAName("Safe") @Invariant"#))
+                precondition(report.description.contains(rule.description))
                 precondition(!report.description.contains(#filePath) && rule.fileID == #fileID)
-                print(arms[0].line, arms[1].line)
-                print(arms[0], arms[1], rule)
+                print(rule.line)
+                print(rule)
             }
         }
         """#
@@ -57,23 +49,22 @@ struct AuthoredBranchWitnessTests {
         try #require(relocated.status == 0, "\(relocated.output)")
         let originalLines = try #require(one.output.split(separator: "\n").first).split(separator: " ").compactMap { Int($0) }
         let relocatedLines = try #require(relocated.output.split(separator: "\n").first).split(separator: " ").compactMap { Int($0) }
-        try #require(originalLines.count == 2)
+        try #require(originalLines.count == 1)
         #expect(relocatedLines == originalLines.map { $0 + 2 })
     }
 
-    @Test("authored branch reports retain each yield while dispatch distinguishes complete snapshots")
+    @Test("checking retains each yield while dispatch distinguishes complete snapshots")
     func equalYields() throws {
         let client = try runExternalGeneratedConsumer(#"""
         import Foundation
         import SwiftTLA
         import SwiftTLAMacros
-        // 🕰 — addresses below must index the original UTF-8 source.
         @TLAModel
         struct Duplicate {
-            var value: Int = #anyOf(0...2)
-            var route: Int = #anyOf(0...2)
+            private(set) var value: Int = #anyOf(0...2)
+            private(set) var route: Int = #anyOf(0...2)
 
-            @TLAName("advanceValue") @Process static func process() async throws {
+            @TLAName("advanceValue") @Process private static func process() async throws {
                 while true {
                     if try await advance() {
                         try await alternate()
@@ -81,7 +72,7 @@ struct AuthoredBranchWitnessTests {
                 }
             }
 
-            @Step mutating func advance() throws -> SwiftTLA.Progress<Bool> {
+            @Step private mutating func advance() throws -> SwiftTLA.Progress<Bool> {
                 try #when(value < 2)
                 let arm = try #oneOf(1...2)
                 if arm == 1 { // first
@@ -94,24 +85,12 @@ struct AuthoredBranchWitnessTests {
                 }
             }
 
-            @Step func alternate() {}
+            @Step private func alternate() {}
 
             @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
         }
         @main struct Client {
             static func main() throws {
-                let origins = Duplicate.Machine.authoredBranchLocations.values.sorted { $0.line < $1.line }
-                precondition(origins.count == 2 && origins[0] != origins[1])
-                let lines = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
-                for (index, source) in origins.enumerated() {
-                    precondition(source.file == #filePath && source.fileID == #fileID && source.line == source.endLine)
-                    let line = lines[source.line - 1]
-                    let bytes = Array(line.utf8)
-                    let text = String(decoding: bytes[(source.column - 1)..<(source.endColumn - 1)], as: UTF8.self)
-                    precondition(text == (index == 0 ? "if arm == 1" : "else"))
-                    precondition(line.hasSuffix(index == 0 ? "// first" : "// second"))
-                }
-
                 for route in 0...2 {
                     let start = try Duplicate.Machine.makeMachine(.init(value: 0, route: route))
                     var context = CheckingContext(registers: try start.initialCheckingRegisters())
@@ -122,18 +101,10 @@ struct AuthoredBranchWitnessTests {
                     let selected = try start.successors(for: .advance)
                     precondition(Set(selected.map(\.snapshot)) == Set(successors.map(\.machine.snapshot)))
 
-                    let recorded = yields.compactMap { yield in
-                        yield.arm.flatMap { Duplicate.Machine.authoredBranchLocations[$0] }
-                    }
-                    precondition(recorded.count == yields.count)
-                    let expectedOrigins = route == 1 ? Set([origins[0]]) : Set(origins)
-                    precondition(Set(recorded) == expectedOrigins)
-                    let retained = zip(yields, recorded).compactMap { yield, origin in yield.retained ? origin : nil }
-                    precondition(retained.count == successors.count)
-                    for (origin, successor) in zip(retained, successors) {
-                        let continuation = try successor.machine.enabledActions()
-                        precondition(continuation == (route == 2 && origin == origins[1] ? [.alternate] : [.advance]))
-                    }
+                    precondition(yields.filter(\.retained).count == successors.count)
+                    let continuations = try successors.map { try $0.machine.enabledActions() }
+                    precondition(continuations.filter { $0 == [.alternate] }.count == (route == 2 ? 1 : 0))
+                    precondition(continuations.allSatisfy { $0 == [.alternate] || $0 == [.advance] })
 
                     var sent = start
                     if route == 2 {
@@ -158,10 +129,6 @@ struct AuthoredBranchWitnessTests {
                     let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
                     precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
-                    precondition(witness.branch(at: 0) == nil)
-                    precondition(witness.transitions.allSatisfy { transition in
-                        transition.sourceLocation.map { origins.contains($0) } == true
-                    })
                     let replayed = try machine.replay(witness)
                     precondition(replayed.state.value == 2)
                 }

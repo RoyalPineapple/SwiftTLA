@@ -18,14 +18,14 @@ package struct BakeryModel {
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
         self.maximumNatural = maximumNatural
-        numbers = #anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        choosing = #anyOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
-        unchecked = #anyOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
-        maxima = #anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        nextMembers = #anyOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
+        numbers = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 0...maximumNatural))
+        choosing = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: Set([false, true])))
+        unchecked = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: Set.all(subsetsOf: 1..<processCount + 1)))
+        maxima = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 0...maximumNatural))
+        nextMembers = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 1..<processCount + 1))
     }
 
-    var processes: ClosedRange<Int> { 1...processCount }
+    var processes: Range<Int> { 1..<processCount + 1 }
     var tickets: ClosedRange<Int> { 0...maximumNatural }
 
     @Assumption var validMaximum: Bool { maximumNatural >= 0 }

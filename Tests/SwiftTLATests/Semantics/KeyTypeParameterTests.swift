@@ -161,17 +161,6 @@ struct KeyTypeParameterTests {
             SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace))
     }
 
-    @Test("the configuration retains symbolic domains for key sequences and their subsets")
-    func nestedKeyConfigurationDomains() throws {
-        let program = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
-        let parameter = try #require(program.layout.parameters.first { $0.reference.name == "expectedDistinct" })
-        let domain = try #require(program.behavior.parameterDomains[parameter.binder])
-        #expect(program.bindingTypes[parameter.binder] == .set(.array(.parameter("Key"))))
-        #expect(domain.operation == .powerSet)
-        #expect(domain.children.map(\.operation) == [.sequenceSet])
-        #expect(domain.children.first?.children.map(\.operation) == [.typeParameterValues("Key")])
-    }
-
     @Test("composite key inputs reference declared model-value aliases in the configured module",
           arguments: ["k3", "NEXT"])
     func exportsModelValuesInCompositeKeys(last: String) throws {

@@ -174,7 +174,7 @@ enum NestedFieldIdentityProbeFixtures {
                     var context = CheckingContext(registers: try entry.initialCheckingRegisters())
                     let observed = try entry.successors(for: label, checking: &context).map(\.snapshot)
                     var sent = entry
-                    try sent.send(label)
+                    try sent.step(label)
                     precondition(state(sent) == wanted && observed == [sent.snapshot])
                     let successors = try sent.successors()
                     precondition(successors.isEmpty)

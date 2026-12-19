@@ -59,7 +59,9 @@ extension ParserSession {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        let preference = model.model.memberBlock.members.filter { member in
+        // `filter` on a syntax collection rebuilds the tree without the other members, which moves every offset, so
+        // the members are filtered as an array and keep their authored positions.
+        let preference = Array(model.model.memberBlock.members).filter { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.contains(where: { $0.name.text == "static" }),
                   let binding = variable.bindings.first else { return false }

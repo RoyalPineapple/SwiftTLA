@@ -23,7 +23,9 @@ struct SymmetryExportTests {
         struct ExplicitSymmetry {
             private(set) var counter: Int = 0
 
-            @TLAName("Members") @Symmetry var members: Set<Int> { [1, 2] }
+            enum Member: Int, CaseIterable { case one = 1, two = 2 }
+
+            @TLAName("Members") @Symmetry var members: Set<Member> { Set(Member.allCases) }
         }
         """, declarationNamed: "ExplicitSymmetry").render()
         let bundle = rendered.tlaBundle
@@ -82,11 +84,7 @@ struct SymmetryExportTests {
 /// Either member may start, and `choose` moves to either member; `members` permutes them.
 @TLAName("SymmetryScenario") @TLAModel
 struct SymmetryScenarioModel {
-    enum SymmetryExportMember: String, CaseIterable, FiniteTLAValueDomain {
-        case a, b
-        static var defaultValue: Self { .a }
-        static let finiteValues: [Self] = [.a, .b]
-    }
+    enum SymmetryExportMember: CaseIterable { case a, b }
 
     private(set) var value: SymmetryExportMember = #anyOf(SymmetryExportMember.allCases)
 
@@ -104,11 +102,7 @@ struct SymmetryScenarioModel {
 /// A temporal property and an invariant beside a model-value symmetry; only a safety-only scenario may select it.
 @TLAName("TemporalSymmetry") @TLAModel
 struct TemporalSymmetryModel {
-    enum SymmetryExportMember: String, CaseIterable, FiniteTLAValueDomain {
-        case a, b
-        static var defaultValue: Self { .a }
-        static let finiteValues: [Self] = [.a, .b]
-    }
+    enum SymmetryExportMember: CaseIterable { case a, b }
 
     private(set) var state: Int = 1
 

@@ -15,23 +15,23 @@ private var stepGrowthBenchmarkRequested: Bool {
 private func stagedCounterSource(actions: [String], operation: String) -> String {
     let steps = actions.map { name in
         """
-        @Step mutating func \(name)() {
+        @Step private mutating func \(name)() {
             written = true
             value = value \(operation) 1
         }
         """
     }
-    let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
+    let turns = actions.map { "try await \($0)()" }.joined(separator: "\n")
     return """
         import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
         struct Counter {
-            var value: Int = #anyOf(Set([0, 9_223_372_036_854_775_807]))
-            var written: Bool = false
+            private(set) var value: Int = #anyOf(Set([0, 9_223_372_036_854_775_807]))
+            private(set) var written: Bool = false
 
-            @TLAName("counter") @Process static func run() async throws {
+            @TLAName("counter") @Process private static func run() async throws {
                 \(turns)
             }
 
@@ -137,73 +137,37 @@ private struct MachineFunctions {
         self.init(machine.memberBlock.members.map(\.decl))
     }
 
-    /// The action ordinals that have a step body.
-    var stepOrdinals: [Int] {
-        functions.keys.compactMap { $0.hasPrefix("_step") ? Int($0.dropFirst("_step".count)) : nil }.sorted()
-    }
-
-    /// The names of the functions declared inside `function`, at any depth.
-    static func nestedFunctions(in function: FunctionDeclSyntax) -> [String] {
-        final class Collector: SyntaxVisitor {
-            var names: [String] = []
-            override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-                names.append(node.name.text)
-                return .visitChildren
-            }
-        }
-        let collector = Collector(viewMode: .sourceAccurate)
-        if let body = function.body { collector.walk(body) }
-        return collector.names
-    }
-
     /// Whether the body calls the given function, optionally with a particular first argument.
     static func calls(_ function: FunctionDeclSyntax, _ callee: String, on receiver: String? = "Self",
                       firstArgument: [String] = []) -> Bool {
-        guard let body = function.body else { return false }
-        let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
-        let prefix = (receiver.map { [$0, "."] } ?? []) + [callee, "("] + firstArgument
-        return tokens.indices.contains { index in
-            if receiver == nil, index > 0, tokens[index - 1] == "." { return false }
-            return tokens[index...].starts(with: prefix)
-        }
+        count(function, callee, on: receiver, firstArgument: firstArgument) > 0
     }
 
-    /// Every way a second copy of a step's update text could come back. Empty when each step body is the only one.
-    func secondCopies() -> [String] {
-        var problems: [String] = []
-        for ordinal in stepOrdinals {
-            let step = "_step\(ordinal)"
-            // The emitter's earlier copies of the same step.
-            for copy in ["_commit\(ordinal)", "_visitUpdates\(ordinal)"] where functions[copy] != nil {
-                problems.append("\(copy) beside \(step)")
-            }
-            if let body = functions[step] {
-                // Planned field steps evaluate their typed operations directly. The original shared
-                // step representation keeps the one evaluation in a local `evaluate` function.
-                let typed = body.signature.parameterClause.parameters.first?.type
-                    .tokens(viewMode: .sourceAccurate).map(\.text) == ["inout", "State"]
-                let nested = Self.nestedFunctions(in: body).filter { $0 == "evaluate" }.count
-                let expected = typed ? 0 : 1
-                if nested != expected { problems.append("\(step) declares \(nested) evaluations, expected \(expected)") }
-            }
-            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, step) {
-                problems.append("_visitSuccessors\(ordinal) does not call \(step)")
-            }
-            if let commit = functions["_commitSelected"], !Self.calls(commit, step) {
-                problems.append("_commitSelected does not call \(step)")
-            }
+    /// How many times the body calls the given function.
+    static func count(_ function: FunctionDeclSyntax, _ callee: String, on receiver: String? = "Self",
+                      firstArgument: [String] = []) -> Int {
+        guard let body = function.body else { return 0 }
+        let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
+        let prefix = (receiver.map { [$0, "."] } ?? []) + [callee, "("] + firstArgument
+        return tokens.indices.filter { index in
+            if receiver == nil, index > 0, tokens[index - 1] == "." { return false }
+            return tokens[index...].starts(with: prefix)
+        }.count
+    }
+
+    /// The functions that run an author's step method, with the number of times each runs one. A machine that steps
+    /// through the author's methods runs each step in one place, the action's successor function, which `step`, `send`
+    /// and the checker all reach.
+    var authoredStepRunners: [String: Int] {
+        functions.compactMapValues { function in
+            let count = Self.count(function, "_forEachAuthoredSuccessor", on: "SwiftTLA")
+            return count == 0 ? nil : count
         }
-        // No commit outside the step bodies, and no update text written out in any other function.
-        for (name, function) in functions where !name.hasPrefix("_step") {
-            if name.hasPrefix("_commit"), name != "_commitSelected" { problems.append("\(name) is a commit") }
-            if Self.nestedFunctions(in: function).contains("evaluate") { problems.append("\(name) evaluates a step itself") }
-        }
-        return problems
     }
 }
 
-/// A step with one outcome at most has one body in the generated machine, which the checker, `send` and the run
-/// call; no other function holds its update text.
+/// Each step has one body in the generated machine, the author's own method, which one function runs and which the
+/// checker, `step` and `send` all reach; no other function holds its update.
 struct OneStepBodyTests {
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
     func sharedBodiesAsActionsGrow(adds: Bool) throws {
@@ -212,15 +176,15 @@ struct OneStepBodyTests {
             let names = (0..<count).map { "advance\($0)" }
             let operation = adds ? "+" : "-"
             // Keep the single-write control separate from the benchmark with a preceding Boolean write.
-            let steps = names.map { "@Step mutating func \($0)() { value = value \(operation) 1 }" }
-            let turns = names.map { "await \($0)()" }.joined(separator: "\n")
+            let steps = names.map { "@Step private mutating func \($0)() { value = value \(operation) 1 }" }
+            let turns = names.map { "try await \($0)()" }.joined(separator: "\n")
             let source = """
                 @TLAModel
                 struct Counter {
-                    var value: Int = 0
-                    var marker: String = ""
+                    private(set) var value: Int = 0
+                    private(set) var marker: String = ""
 
-                    @TLAName("counter") @Process mutating func run() async {
+                    @TLAName("counter") @Process private static func run() async throws {
                         \(turns)
                     }
 
@@ -231,29 +195,25 @@ struct OneStepBodyTests {
             let members = try model.nativeMembers()
             let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
             let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
-            let send = try #require(machine.functions["send"])
-            let run = try #require(machine.functions["runToCompletion"])
-            #expect(machine.secondCopies().isEmpty)
             let actions = model.program.behavior.actions.filter { !$0.isTermination }
             try #require(actions.count == count)
-            let report = model.executionReport
-            let commit = try #require(machine.functions["_commitSelected"])
-            #expect(MachineFunctions.calls(send, "_commitSelected", on: nil, firstArgument: ["action"]))
+            // `step` reaches the successor functions through the one action router, as the checker does.
+            let step = try #require(machine.functions["step"])
+            let apply = try #require(machine.functions["_applySelected"])
+            let outcome = try #require(machine.functions["_sendOutcome"])
+            #expect(MachineFunctions.calls(step, "_applySelected", on: nil, firstArgument: ["action"]))
+            #expect(MachineFunctions.calls(apply, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
+            #expect(MachineFunctions.calls(outcome, "_visitSuccessors", on: nil, firstArgument: ["for", ":", "action"]))
+            let routers = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+                $0.name.text == "_visitSuccessors" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
+            }
+            try #require(routers.count == 1)
+            let runners = machine.authoredStepRunners
+            #expect(Set(runners.keys) == Set(actions.map { "_visitSuccessors\($0.id.ordinal)" }), "\(runners)")
             for action in actions {
                 let ordinal = action.id.ordinal
-                let step = "_step\(ordinal)"
-                let body = try #require(machine.functions[step])
-                let visitor = try #require(machine.functions["_visitSuccessors\(ordinal)"])
-                let route = try #require(report.actions.first { $0.name == action.declaration.name })
-                #expect(route.path == .straightLine(commitsInPlace: true))
-                #expect(body.attributes.map(\.trimmedDescription).contains("@inline(__always)"))
-                #expect(MachineFunctions.calls(body, "_nativeWriteHistoryCheckpoint", on: "SwiftTLA", firstArgument: ["context"]))
-                #expect(body.trimmedDescription.contains("defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }"))
-                #expect(MachineFunctions.calls(body, "_nativeRecordReachedWriteFailure", on: "SwiftTLA"))
-                #expect(route.run == .inline(changesInPlace: false))
-                #expect(MachineFunctions.calls(visitor, step))
-                #expect(MachineFunctions.calls(commit, step))
-                #expect(MachineFunctions.calls(run, step))
+                #expect(runners["_visitSuccessors\(ordinal)"] == 1, "\(action.declaration.name)")
+                #expect(MachineFunctions.calls(routers[0], "_visitSuccessors\(ordinal)"), "\(action.declaration.name)")
             }
             var depth = 0, maximum = 0
             for token in declaration.tokens(viewMode: .sourceAccurate) {
@@ -299,20 +259,18 @@ struct OneStepBodyTests {
         }
     }
 
-    @Test("every action the report gives one outcome at most has exactly one step body, and nothing else holds its update")
+    @Test("every action of a fixture machine runs the author's method in exactly one function, and nothing else holds its update")
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
             let compiled = try compiledFixture(model, in: file)
             let generated = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
                 .first { $0.name.text == "Machine" })
             let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
-            #expect(machine.secondCopies() == [], "\(model)")
-            for action in compiled.program.behavior.actions {
-                let name = action.declaration.name
-                let route = try #require(compiled.executionReport.actions.first { $0.name == name })
-                let hasBody = machine.functions["_step\(action.id.ordinal)"] != nil
-                #expect(hasBody == (route.path == .inPlace || route.path == .straightLine(commitsInPlace: true)),
-                    "\(model) \(action.id.ordinal)")
+            let runners = machine.authoredStepRunners
+            let actions = compiled.program.behavior.actions.filter { !$0.isTermination }
+            #expect(Set(runners.keys) == Set(actions.map { "_visitSuccessors\($0.id.ordinal)" }), "\(model) \(runners)")
+            for action in actions {
+                #expect(runners["_visitSuccessors\(action.id.ordinal)"] == 1, "\(model) \(action.declaration.name)")
             }
         }
         let sequential = "SequentialRunToCompletionFixtures.swift", inPlace = "InPlaceCollectionStepFixtures.swift"

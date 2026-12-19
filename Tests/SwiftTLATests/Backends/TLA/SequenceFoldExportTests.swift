@@ -54,7 +54,7 @@ struct SequenceFoldExportTests {
     @Test("a total sequence fold is one FoldRight call with the closure, the sequence, then the base")
     func sequenceFold() throws {
         let tla = try CompiledModel(fixtureSource: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), values, FALSE)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_2_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_2_0_5_1_0_0_0_2_4_e1), values, FALSE)"))
         #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         for expansion in ["foldSuffix", "foldCombine", "foldSequence", "foldBase"] {
             #expect(!tla.contains(expansion))
@@ -72,7 +72,7 @@ struct SequenceFoldExportTests {
         #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
         #expect(tla.contains("IN op_(seq_[x], iter(s \\ {x}))\n"))
         #expect(tla.contains("IN iter(DOMAIN seq_)\n"))
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), seq, FALSE)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_3_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_3_0_5_1_0_0_0_2_4_e1), seq, FALSE)"))
     }
 
     @Test("Tower of Hanoi writes each of its three folds as FoldRight")

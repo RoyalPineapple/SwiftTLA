@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLAMacros
 @testable import SwiftTLACompiler
 import Testing
 import TLAPlusParser
@@ -11,14 +12,14 @@ import UpstreamParity
 struct ModuleFrameAssemblyTests {
     @Test("a linked generated refinement is a definition block the module frame writes before its terminator")
     func frameWritesLinkedRefinement() throws {
-        let configuration = FairRefinementTarget.Configuration(N: 1)
+        let configuration = LinkedFrameTarget.Configuration(N: 1, enabled: true, allowedValues: [1, 2], minimum: -1)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let renderedTarget = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+        let renderedTarget = try compiledFixture(LinkedFrameTarget.self, in: "ModuleFrameAssemblyTests.swift")
             .render(configuration: configuration)
         let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
             .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
-        let targetField = \FairRefinementTarget.State.value
-        let targetName = try #require(FairRefinementTarget.State.fieldIdentities[targetField]?.formalName)
+        let targetField = \LinkedFrameTarget.State.value
+        let targetName = try #require(LinkedFrameTarget.State.fieldIdentities[targetField]?.formalName)
         #expect(targetName == "value")
         func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
             try rendered.linkingGeneratedRefinement(name, instance: "finite", target: renderedTarget,
@@ -33,7 +34,7 @@ struct ModuleFrameAssemblyTests {
         }
         let linked = try linking(source, as: "FiniteSafety")
         let repeated = try linking(linked, as: "FiniteSafetyAgain")
-        let target = try #require(linked.tlaBundle.imports.first { $0.name.hasPrefix("FairRefinementTarget") }?.name)
+        let target = try #require(linked.tlaBundle.imports.first { $0.name.hasPrefix("LinkedFrameTarget") }?.name)
         let first = try added(to: source.tlaBundle, in: linked.tlaBundle)
         #expect(first.count >= 3)
         #expect(first.first?.hasPrefix("CONSTANTS ") == true)
@@ -222,5 +223,22 @@ struct ModuleFrameAssemblyTests {
         #expect(recording.tla.hasPrefix("---- MODULE \(name) ----\nEXTENDS \(base), TLC\n"))
         #expect(probe.cfg == (["INIT \(name)__ProbeInit", "NEXT \(name)__ProbeNext", "CHECK_DEADLOCK FALSE"]
             + constants.map(String.init)).joined(separator: "\n") + "\n")
+    }
+}
+
+/// A fair one-step target: `value` moves once from 0 to the configured `N`. A link binds only `N`, so the
+/// linking module declares the other three configuration inputs as its own constants.
+@TLAModel
+struct LinkedFrameTarget {
+    let N: Int
+    let enabled: Bool
+    let allowedValues: Set<Int>
+    let minimum: Int
+
+    private(set) var value = 0
+
+    @Fair @Action mutating func advance() throws {
+        try #when(value == 0 && enabled && allowedValues.contains(N) && minimum < N)
+        value = N
     }
 }

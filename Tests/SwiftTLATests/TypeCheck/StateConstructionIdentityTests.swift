@@ -45,9 +45,9 @@ struct StateConstructionIdentityTests {
 
         try NativeStateConstruction.validate(machine.memberBlock.members.map(\.decl), using: emitter)
         let mutations: [(method: String, constructor: String, label: String, change: Mutation, diagnostic: String)] = [
-            ("applying", "State", "untouched", .drop, "expected every public State field exactly once"),
-            ("applying", "State", "untouched", .relabel("changed"), "expected every public State field exactly once"),
-            ("applying", "State", "untouched", .replace("state.state.decoy"), "successor State field 'untouched'")
+            ("_initialStates", "State", "untouched", .drop, "expected every public State field exactly once"),
+            ("_initialStates", "State", "untouched", .relabel("changed"), "expected every public State field exactly once"),
+            ("_initialStates", "State", "untouched", .replace("_value_decoy_2"), "initial State field 'untouched'")
         ]
         for (method, constructor, label, change, diagnostic) in mutations {
             let mutation = ConstructorMutation(method: method, constructor: constructor, label: label, change: change)

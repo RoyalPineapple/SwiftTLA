@@ -162,11 +162,11 @@ struct DictionaryKeyInsertionAndRemovalTests {
         // TLA+ rejects a bound name that is declared again inside its own scope.
         let shift = try #require(lines.first { $0.hasPrefix("shift ==") })
         #expect(shift.contains(#"""
-        [__typedPartialFunctionOverrideEntry \in (DOMAIN [__typedFunctionRemovalEntry \in (DOMAIN table \ {cursor}) |-> table[__typedFunctionRemovalEntry]] \cup {(cursor + 1)}) |->
+        LET __atomic_1 == [__typedFunctionRemovalEntry \in (DOMAIN table \ {cursor}) |-> table[__typedFunctionRemovalEntry]] IN (LET __atomic_2 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_1 \cup {(cursor + 1)}) |->
         """#))
         let pair = try #require(lines.first { $0.hasPrefix("pair ==") })
         #expect(pair.contains(#"""
-        ELSE [__typedPartialFunctionOverrideEntry_1 \in (DOMAIN table \cup {cursor}) |-> (IF (__typedPartialFunctionOverrideEntry_1 = cursor) THEN 0 ELSE table[__typedPartialFunctionOverrideEntry_1])][__typedPartialFunctionOverrideEntry])]
+        LET __atomic_0 == [__typedPartialFunctionOverrideEntry \in (DOMAIN table \cup {cursor}) |-> (IF (__typedPartialFunctionOverrideEntry = cursor) THEN 0 ELSE table[__typedPartialFunctionOverrideEntry])] IN (LET __atomic_1 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_0 \cup {(cursor + 1)}) |-> (IF (__typedPartialFunctionOverrideEntry = (cursor + 1)) THEN 1 ELSE __atomic_0[__typedPartialFunctionOverrideEntry])]
         """#))
     }
 
