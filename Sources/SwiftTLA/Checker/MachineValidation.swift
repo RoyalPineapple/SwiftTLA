@@ -715,6 +715,7 @@ public enum MachineValidator {
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
 
+        var inspectedExclusions = Set<Identity>()
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
             var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
             probe.startRecordingArrivalEvaluationFailure()
@@ -754,7 +755,12 @@ public enum MachineValidator {
             let started = invariantTime.start()
             // The configured formal check tests the action-evaluation invariant before a user invariant.
             // Inspect excluded arrivals too, because those states will never be expanded.
-            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }
+            // An excluded state is in no seen table, so it can arrive many times. Its actions evaluate the same way
+            // each time unless checking registers travel with the arrival, so one inspection per state is enough.
+            if excluded {
+                let inspected = if arrivalRegisters == nil, let identity { !inspectedExclusions.insert(identity).inserted } else { false }
+                if !inspected { try checkArrivalEvaluation(machine, atLevel: level) }
+            }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
             if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
             invariantTime.finish(started)
