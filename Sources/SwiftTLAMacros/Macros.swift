@@ -29,11 +29,6 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?, effe
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// The old mark of a field that holds a value one process step hands to a later one. It is an error that shows the new way.
-@available(*, unavailable, message: "Write a plain private(set) var: one step writes it and a later step reads it.")
-@attached(peer)
-public macro Control(refinementLabels: Bool = false) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
 /// Names the record field that holds the case of an enum whose cases carry payloads: `@TLATag("type")` makes
 /// its values `[type |-> "phase1a", ...]`. Without it the field is `tag`. `@TLAName` on a case sets its tag.
 @attached(peer)
