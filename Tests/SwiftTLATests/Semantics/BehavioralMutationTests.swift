@@ -10,7 +10,7 @@ struct BehavioralMutationTests {
     }
 
     private func clockSource(mutated: Bool) throws -> String {
-        let file = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift")
+        let file = packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         return try replacing("hr = hr == 12 ? 1 : hr + 1", with: "hr = hr == 12 ? 2 : hr + 1", in: source, when: mutated)
     }
@@ -48,7 +48,7 @@ struct BehavioralMutationTests {
           arguments: [false, true])
     func nativeDiningForkHolderMutation(mutated: Bool) throws {
         let file = packageRoot().appendingPathComponent(
-            "Ports/Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift")
+            "Examples/Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift")
         let source = try replacing("canEatAtStart = leftFork.holder == process && rightFork", with: "canEatAtStart = rightFork",
             in: String(contentsOf: file, encoding: .utf8), when: mutated)
         let observation = try nativeObservation(source: source, packageInternal: true, body: #"""

@@ -26,7 +26,7 @@ struct PublishedPortCompilerTests {
     }
 
     private func portDeclaration(_ path: String, named name: String) throws -> StructDeclSyntax {
-        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
+        let source = packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/\(path)")
         let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
         return try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == name }, "\(path) must declare struct \(name)")
@@ -96,7 +96,7 @@ struct PublishedPortCompilerTests {
     @Test("The source compiler regenerates both configured Dijkstra exports")
     func compilerRendersConfiguredPopulations() throws {
         let source = packageRoot()
-            .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
+            .appendingPathComponent("Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
         let scenarios = [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])

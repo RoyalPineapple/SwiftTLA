@@ -16,7 +16,7 @@ struct SortedMergeTLCTests {
         #expect(graph.safetyViolations.isEmpty)
 
         let source = packageRoot()
-            .appendingPathComponent("Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift")
+            .appendingPathComponent("Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift")
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "SortedMerge")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "sorted-merge-\(index)")

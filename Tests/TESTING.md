@@ -171,7 +171,7 @@ local links resolve. The `documentation` job runs it on every change, and
 `swift-tests` requires it.
 
 A pull request is prose-only when every file it touches is Markdown outside
-`Ports/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
+`Examples/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
 job reports it, the build and test jobs are skipped, and `swift-tests` passes
 only if classification, documentation and lint succeed and the three product jobs
 report the expected skips.

@@ -21,7 +21,7 @@ REVIEWED_FILES = {
     "TestMCReachability.tla": "62c3ba16735ddc6fe04b0de715ff87246096d7e0b620f4e75710a6342cc66808",
     "TestMCReachability.cfg": "1b1dfa493b32b594b1b62792b2edaef3536ca405c6863f7007e4d049735cd15c",
 }
-REGISTRY = Path(__file__).resolve().parents[1] / "Ports/Verification/FiniteGraph/cases.json"
+REGISTRY = Path(__file__).resolve().parents[1] / "Examples/Verification/FiniteGraph/cases.json"
 
 
 def graph_from_module(module):

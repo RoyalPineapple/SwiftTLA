@@ -41,7 +41,7 @@ struct SequenceFoldExportTests {
     }
 
     static func port(_ path: String) -> URL {
-        packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
+        packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/\(path)")
     }
 
     static func configuration(_ entries: [(String, TLAValue)]) throws -> TLAStateProjection {

@@ -19,7 +19,7 @@ struct ExplorationControlTLCTests {
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ExplorationControl.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ExplorationControl.swift")
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ExplorationControl")
             .render(validation: scenario)
         let id = "exploration-control-\(budget)"

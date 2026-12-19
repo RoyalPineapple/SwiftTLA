@@ -13,7 +13,7 @@ struct LivenessAlgorithmTLCTests {
     static let componentGraphs: [[[Int]]] = [[[2, 1], [3], [2, 4], []], [[3, 2, 2], [1], [1]], [[]]]
 
     private static func source(_ name: String) -> URL {
-        packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(name).swift")
+        packageRoot().appendingPathComponent("Sources/EngineModels/\(name).swift")
     }
 
     @Test("TLC checks the exported strongly connected components model and finds the same number of states",

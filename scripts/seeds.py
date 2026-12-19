@@ -96,8 +96,8 @@ def validate(seeds):
             fail(f"seed {seed['id']!r}: file must not contain '..'")
         if layer == EXAMPLE_LAYER:
             package = seed["package"]
-            if not (package.startswith("Examples/") and ".." not in package and not package.endswith("/")):
-                fail(f"seed {seed['id']!r}: package must be a package directory under Examples/")
+            if not (package.startswith("Demo/") and ".." not in package and not package.endswith("/")):
+                fail(f"seed {seed['id']!r}: package must be a package directory under Demo/")
             if not seed["file"].startswith(package + "/Sources/"):
                 fail(f"seed {seed['id']!r}: file must be under {package}/Sources/")
             if not seed["expect_test"] or seed["expect_test"].startswith("-"):
@@ -276,16 +276,16 @@ def selftest():
 
     plain = {"id": "a", "construct": "c", "file": "Sources/A.swift", "find": "x", "replace": "y",
              "expect_layer": "tests", "expect_test": "", "why": "w"}
-    example = dict(plain, id="b", expect_layer=EXAMPLE_LAYER, package="Examples/P", file="Examples/P/Sources/A.swift",
+    example = dict(plain, id="b", expect_layer=EXAMPLE_LAYER, package="Demo/P", file="Demo/P/Sources/A.swift",
                    expect_test="PTests/Suite", expect_only="PTests/Suite/testPair")
     assert validate([plain, example]) == [plain, example]
     stderr, sys.stderr = sys.stderr, open(os.devnull, "w", encoding="utf-8")
     try:
         assert rejected([dict(plain, expect_layer="unknown")])
-        assert rejected([dict(plain, package="Examples/P")]), "a tests seed has no package"
+        assert rejected([dict(plain, package="Demo/P")]), "a tests seed has no package"
         assert rejected([dict(plain, why=1)])
         assert rejected([plain, plain])
-        assert rejected([dict(plain, file="Examples/P/Sources/A.swift")])
+        assert rejected([dict(plain, file="Demo/P/Sources/A.swift")])
         assert rejected([{name: value for name, value in example.items() if name != "expect_only"}])
         assert rejected([dict(example, expect_only=1)])
         assert rejected([dict(example, expect_test="")])

@@ -18,7 +18,7 @@ struct GeneratorHostNestingLimitTests {
         _ = SwiftTLAEngineModels.InitializationCertificate.Machine.self
         let fileName = "\(Self.name).swift"
         let root = packageRoot()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLAEngineModels/\(fileName)"), encoding: .utf8)
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/EngineModels/\(fileName)"), encoding: .utf8)
         let committed = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLA/Engine/\(fileName)"), encoding: .utf8)
         let expansion = await onGeneratorStack {
             Result {

@@ -17,7 +17,7 @@ env:
   SWIFTLINT_IMAGE: ghcr.io/realm/swiftlint:0.63.3
   # The image's entrypoint is `swiftlint`, so the commands below pass only its arguments.
   # Lint scope: every module under Sources/ (the package's product and macro modules).
-  # Tests/, Ports/ and Examples/ are not linted yet.
+  # Tests/, Examples/ and Demo/ are not linted yet.
   SWIFTLINT_PATHS: Sources
   BASELINE: .swiftlint-baseline.json
 

@@ -5,7 +5,7 @@
 #                                                 are a fixed point (see below)
 #   scripts/generate-engine-machines.sh --check   fail unless the committed machines are a fixed point
 #
-# Each model in Sources/SwiftTLAEngineModels is expanded to plain Swift by swifttla-generate
+# Each model in Sources/EngineModels is expanded to plain Swift by swifttla-generate
 # and committed into the runtime, which cannot use the macro plugin itself. The shared types and
 # libraries the models link (EngineGraphs.swift) sit beside them and take the same route: the runtime
 # cannot declare them itself, because the macros they use come from a module that depends on it.
@@ -50,7 +50,7 @@ generate() {
     local tool
     tool="$(swift build -c debug --product swifttla-generate --show-bin-path)/swifttla-generate"
     mkdir -p "$1"
-    for model in Sources/SwiftTLAEngineModels/*.swift; do
+    for model in Sources/EngineModels/*.swift; do
         local name
         name="$(basename "$model")"
         "$tool" "$model" "$scratch/expanded.swift"
@@ -93,7 +93,7 @@ if [[ "$mode" == --check ]]; then
         if [[ -e "$scratch/first/$(basename "$target")" ]]; then
             diff -u "$target" "$scratch/first/$(basename "$target")" | head -40 >&2 || true
         else
-            echo "generate-engine-machines: it has no model in Sources/SwiftTLAEngineModels" >&2
+            echo "generate-engine-machines: it has no model in Sources/EngineModels" >&2
         fi
     done
     exit 1

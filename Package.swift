@@ -38,35 +38,35 @@ let package = Package(
         ], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
-        ], swiftSettings: settings),
+        ], path: "Sources/Macros", swiftSettings: settings),
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
         // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
-        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], swiftSettings: settings),
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], path: "Sources/Testing", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
-        .target(name: "SwiftTLACheckedModel", swiftSettings: settings),
-        .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], swiftSettings: settings),
+        .target(name: "SwiftTLACheckedModel", path: "Sources/CheckedModel", swiftSettings: settings),
+        .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], path: "Tests/CheckedModelTests", swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
             "SwiftTLACheckedModel",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], swiftSettings: settings),
+        ], path: "Sources/Export", swiftSettings: settings),
         .testTarget(name: "SwiftTLAExportTests", dependencies: [
             "SwiftTLAExport", "SwiftTLACheckedModel",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], exclude: ["Goldens"], swiftSettings: settings),
+        ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
             "SwiftTLACheckedModel",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
-        ], swiftSettings: settings),
+        ], path: "Sources/GateCore", swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
-            exclude: ["Models", "Exported", "Exported.expected", "WordTable"], swiftSettings: settings),
+            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
         .plugin(name: "ExportTLA", capability: .command(
@@ -74,23 +74,23 @@ let package = Package(
             permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
             dependencies: ["swifttla-export"]),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
-        .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"]),
+        .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Tests/TestingTests", swiftSettings: settings),
         .target(name: "SwiftTLAStandardLibraries", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
-            swiftSettings: settings),
-        .target(name: "SwiftTLADeclarations", dependencies: ["SwiftTLA", "SwiftTLADeclarationPlugin"], swiftSettings: settings),
+            path: "Sources/StandardLibraries", swiftSettings: settings),
+        .target(name: "SwiftTLADeclarations", dependencies: ["SwiftTLA", "SwiftTLADeclarationPlugin"], path: "Sources/Declarations", swiftSettings: settings),
         .target(name: "SwiftTLACompilerSupport", dependencies: [
             "SwiftTLA",
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/CompilerSupport", swiftSettings: settings),
         // Every compiler phase, from parsing the Swift model to emitting Swift and TLA+ (Documentation/Compiler.md).
         .target(name: "SwiftTLACompiler", dependencies: [
             crypto,
@@ -106,7 +106,7 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], exclude: ["README.md"], swiftSettings: settings),
+        ], path: "Sources/Compiler", exclude: ["README.md"], swiftSettings: settings),
         // Writes an author's model plugin (`@TLAModelPlugin`). Syntax only, so the expansion library can declare it.
         .macro(name: "SwiftTLAModelPluginMacro", dependencies: [
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
@@ -114,7 +114,7 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/ModelPluginMacro", swiftSettings: settings),
         .target(name: "SwiftTLADeclarationExpansion", dependencies: [
             "SwiftTLA", "SwiftTLACompilerSupport",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
@@ -123,12 +123,12 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/DeclarationExpansion", swiftSettings: settings),
         .macro(name: "SwiftTLADeclarationPlugin", dependencies: [
             "SwiftTLADeclarationExpansion",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/DeclarationPlugin", swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
             "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
@@ -139,21 +139,21 @@ let package = Package(
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/ModelExpansion", swiftSettings: settings),
         .macro(name: "SwiftTLAModelPlugin", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], path: "Sources/ModelPlugin", swiftSettings: settings),
         // Models of the engine's own state machines. The current version generates the next version's machines from them.
-        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"], swiftSettings: settings),
+        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"], path: "Sources/EngineModels", swiftSettings: settings),
         // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Examples/ApplePlatformExamples/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
+            path: "Demo/ApplePlatformDemo/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
             swiftSettings: settings),
         // The sort visualizer's four models and the frames its window draws, built here so that the main tests run them.
         .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Examples/ApplePlatformExamples/Sources/SortAlgorithms", swiftSettings: settings),
+            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -162,7 +162,7 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax")
-        ], path: "Sources/SwiftTLAGenerate", swiftSettings: settings),
+        ], path: "Sources/Generate", swiftSettings: settings),
         .target(
             name: "UpstreamParity",
             dependencies: [
@@ -178,7 +178,7 @@ let package = Package(
             ],
             swiftSettings: settings
         ),
-        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/SwiftTLAPortChecker")
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/PortChecker")
     ]
 )
 
@@ -186,24 +186,24 @@ let package = Package(
 // The upstream example ports, their comparisons and their tests are built on request only:
 // set SWIFTTLA_UPSTREAM_EXAMPLES=1. The default build is the product and its own tests.
 let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
-    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
+    && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Package.swift")
 if hasPorts {
     package.targets += [
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
-            path: "Ports/Sources/GermanProtocolTypes", swiftSettings: settings),
+            path: "Examples/Sources/GermanProtocolTypes", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
             "SwiftTLA", "SwiftTLAModelExpansion", "GermanProtocolTypes",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),
+        ], path: "Examples/Plugins/UpstreamModelPlugin", swiftSettings: settings),
         .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Ports/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+            path: "Examples/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
         .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
-            path: "Ports/Sources/PortRegistry", swiftSettings: settings),
+            path: "Examples/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
-            path: "Ports/Sources/TLCValidate"),
-        .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Ports/Tests/Support"),
+            path: "Examples/Sources/TLCValidate"),
+        .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Examples/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA",
@@ -215,7 +215,7 @@ if hasPorts {
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             crypto
-        ], path: "Tests/SwiftTLAParityTests", swiftSettings: settings)
+        ], path: "Tests/ParityTests", swiftSettings: settings)
     ]
 }
 
@@ -223,12 +223,12 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
-        path: "Examples/ApplePlatformExamples/Sources/AccessoryPolicy", swiftSettings: settings))
+        path: "Demo/ApplePlatformDemo/Sources/AccessoryPolicy", swiftSettings: settings))
     package.targets.append(.macro(name: "AccessoryModelPlugin", dependencies: [
         "AccessoryPolicy", "SwiftTLA", "SwiftTLAModelExpansion",
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-    ], path: "Examples/ApplePlatformExamples/Sources/AccessoryModelPlugin", swiftSettings: settings))
+    ], path: "Demo/ApplePlatformDemo/Sources/AccessoryModelPlugin", swiftSettings: settings))
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [

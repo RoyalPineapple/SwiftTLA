@@ -31,7 +31,7 @@ struct CompileTimeAlgorithmTLCTests {
     ]
 
     private static func source(_ name: String) -> URL {
-        packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(name).swift")
+        packageRoot().appendingPathComponent("Sources/EngineModels/\(name).swift")
     }
 
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",

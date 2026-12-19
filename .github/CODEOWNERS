@@ -6,12 +6,12 @@
 /.swiftlint-baseline.json                              @RoyalPineapple
 /Package.swift                                         @RoyalPineapple
 /Package.resolved                                      @RoyalPineapple
-/Ports/Package.swift                                   @RoyalPineapple
+/Examples/Package.swift                                   @RoyalPineapple
 /scripts/                                              @RoyalPineapple
 /Verification/Seeds/                                   @RoyalPineapple
 /Verification/Ledger/                                  @RoyalPineapple
 /Verification/TemporalSymmetryConformance/             @RoyalPineapple
-/Ports/Verification/FiniteGraph/*.json                 @RoyalPineapple
-/Ports/Tools/TLCGraphBridge/                           @RoyalPineapple
+/Examples/Verification/FiniteGraph/*.json                 @RoyalPineapple
+/Examples/Tools/TLCGraphBridge/                           @RoyalPineapple
 /Sources/UpstreamParity/Conformance/                   @RoyalPineapple
-/Sources/SwiftTLAPortChecker/                          @RoyalPineapple
+/Sources/PortChecker/                          @RoyalPineapple

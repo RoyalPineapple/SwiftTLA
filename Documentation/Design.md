@@ -53,7 +53,7 @@ models. `SystemScheduling` decides every step of a model with members: which
 inside step may run, whether a message fits its wire, when the model is idle.
 `SystemMachine` keeps the members' states and the queues and carries out its
 answers. Other algorithms inside the compiler are SwiftTLA models too, and the compiler runs
-the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
+the Swift generated from them. Each model is in `Sources/EngineModels`;
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Engine`,
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
 machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the

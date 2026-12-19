@@ -1,6 +1,6 @@
 // A system of wired models: its boxes (the members), the messages waiting on each wire, and the steps between them.
 //
-// Every decision is the engine model `SystemScheduling`'s (Sources/SwiftTLAEngineModels/SystemScheduling.swift),
+// Every decision is the engine model `SystemScheduling`'s (Sources/EngineModels/SystemScheduling.swift),
 // which our checker and TLC check alone, with boxes and wires as numbers. This file carries out what the model
 // answers and nothing else: it calls a box's own generated step, pushes a request onto the end of its wire's queue,
 // pops the front of a queue. A step of the model's own action is a step of the whole model: it may change the own

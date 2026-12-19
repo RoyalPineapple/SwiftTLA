@@ -5,7 +5,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 /// The source of the four models: the sort visualizer example, which the root package also builds.
-private let fixtures = "../../Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift"
+private let fixtures = "../../Demo/ApplePlatformDemo/Sources/SortAlgorithms/SortModels.swift"
 
 /// Every array over `values` with at most `maximumCount` elements.
 private func arrays(over values: ClosedRange<Int>, maximumCount: Int) -> [[Int]] {

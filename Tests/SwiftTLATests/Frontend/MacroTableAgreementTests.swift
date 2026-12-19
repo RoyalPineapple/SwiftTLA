@@ -143,12 +143,12 @@ struct MacroTableAgreementTests {
     private static let modelPlugin = "SwiftTLAModelPlugin"
 
     private static func declarations() throws -> String {
-        try source("Sources/SwiftTLADeclarations/Declarations.swift") + "\n" + source("Sources/SwiftTLAMacros/Macros.swift")
+        try source("Sources/Declarations/Declarations.swift") + "\n" + source("Sources/Macros/Macros.swift")
     }
 
     private static func plugins() throws -> [String: String] {
         try Dictionary(uniqueKeysWithValues: [declarationPlugin, modelPlugin].map { name in
-            (name, try source("Sources/\(name)/Plugin.swift"))
+            (name, try source("Sources/\(name.dropFirst("SwiftTLA".count))/Plugin.swift"))
         })
     }
 

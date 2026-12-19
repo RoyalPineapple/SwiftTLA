@@ -44,7 +44,7 @@ env:
 
 jobs:
   changes:
-    # A pull request is prose-only when every file it touches is Markdown outside Ports/,
+    # A pull request is prose-only when every file it touches is Markdown outside Examples/,
     # Tests/ and .github/. The build and test jobs are skipped for such a pull request; the
     # documentation job still runs. Anything else, including a failure of this job, runs them.
     name: Classify changed files
@@ -76,12 +76,12 @@ jobs:
               page=$((page + 1))
             done
             sort -u files.txt
-            # Markdown under Ports/ and Tests/ can be test input (the pinned upstream README
+            # Markdown under Examples/ and Tests/ can be test input (the pinned upstream README
             # is), so it always counts as code. No test reads Markdown anywhere else.
             # The files API lists at most 3000 files; a larger pull request counts as code.
             if [ "$CHANGED_FILES" -ge 1 ] && [ "$CHANGED_FILES" -lt 3000 ] && [ -s files.txt ] &&
                ! grep -Evq '\.md$' files.txt &&
-               ! grep -Eq '^(Ports/|Tests/|\.github/)' files.txt; then
+               ! grep -Eq '^(Examples/|Tests/|\.github/)' files.txt; then
               prose_only=true
             fi
           fi
@@ -500,6 +500,7 @@ jobs:
               | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
           done
 
+  # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -516,44 +517,44 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Prepare Apple-platform adoption evidence
-        working-directory: Examples/ApplePlatformExamples
+        working-directory: Demo/ApplePlatformDemo
         run: |
           mkdir -p .build/adoption-evidence
           git rev-parse HEAD > .build/adoption-evidence/source-sha.txt
 
       - name: Build camera adoption executable
-        working-directory: Examples/ApplePlatformExamples
+        working-directory: Demo/ApplePlatformDemo
         run: |
           set -o pipefail
-          xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-example -destination 'platform=macOS' -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
+          xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-demo -destination 'platform=macOS' -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
 
-      # The windowed examples are Tuist projects (Examples/ApplePlatformExamples/Apps). The Tuist version is
+      # The windowed examples are Tuist projects (Demo/ApplePlatformDemo/Apps). The Tuist version is
       # pinned in Apps/mise.toml. The generated Xcode projects are not committed.
       - name: Install the pinned Tuist
         uses: jdx/mise-action@v2
         with:
-          working_directory: Examples/ApplePlatformExamples/Apps
+          working_directory: Demo/ApplePlatformDemo/Apps
 
-      - name: Generate and build the example apps through Tuist
-        working-directory: Examples/ApplePlatformExamples/Apps
+      - name: Generate and build the demo apps through Tuist
+        working-directory: Demo/ApplePlatformDemo/Apps
         run: |
           set -euo pipefail
           tuist generate --no-open
           for scheme in SortVisualizer SortedMerge BluetoothBrowser Camera; do
-            tuist xcodebuild build -workspace SwiftTLAExamples.xcworkspace -scheme "$scheme" \
+            tuist xcodebuild build -workspace SwiftTLADemo.xcworkspace -scheme "$scheme" \
               -destination 'platform=macOS' -derivedDataPath Derived/Build -skipMacroValidation \
               SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO CODE_SIGNING_ALLOWED=NO
             test -d "Derived/Build/Build/Products/Debug/$scheme.app"
           done
 
       - name: Run camera adoption contracts
-        working-directory: Examples/ApplePlatformExamples
+        working-directory: Demo/ApplePlatformDemo
         run: |
           set -o pipefail
-          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformExamples-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformExamplesTests/GeneratedAppleModelTests -only-testing:ApplePlatformExamplesTests/CameraAdoptionProofTests -only-testing:ApplePlatformExamplesTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformExamplesTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
+          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformDemo-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformDemoTests/GeneratedAppleModelTests -only-testing:ApplePlatformDemoTests/CameraAdoptionProofTests -only-testing:ApplePlatformDemoTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformDemoTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Verify complete Apple-platform adoption evidence
-        working-directory: Examples/ApplePlatformExamples
+        working-directory: Demo/ApplePlatformDemo
         run: |
           set -euo pipefail
           for record in \
@@ -576,7 +577,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: apple-platform-adoption-${{ steps.adoption-source.outputs.sha }}
-          path: Examples/ApplePlatformExamples/.build/adoption-evidence
+          path: Demo/ApplePlatformDemo/.build/adoption-evidence
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
