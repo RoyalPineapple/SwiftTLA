@@ -1,0 +1,140 @@
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+/// The body of a helper to one checked expression.
+///
+/// A helper gives a value and changes nothing, so its statements are only ways to say which
+/// value: `let`, `if`, `guard`, `switch` and `return`. Each reads as the expression it means.
+struct HelperReader {
+    let expressions: ExprReader
+
+    static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
+
+    func value(
+        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType, at node: some SyntaxProtocol
+    ) throws(Refusal) -> Expr {
+        let read = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
+            try value(Array(body)[...], &inner, result)
+        }
+        guard let read else { throw expressions.refuse(node, Self.shape) }
+        return read
+    }
+
+    /// The value the statements give, or nil when they end without one.
+    private func value(_ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+        guard let first = items.first else { return nil }
+        let rest = items.dropFirst()
+        let at = expressions.span(first.item)
+        if let returned = first.item.as(ReturnStmtSyntax.self) {
+            guard let value = returned.expression else { throw expressions.refuse(first.item, Self.shape) }
+            return try final(value, &scope, result)
+        }
+        if let declaration = first.item.as(VariableDeclSyntax.self) {
+            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
+                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
+            else { throw expressions.refuse(first.item, "A local is `let name = value` in the subset.") }
+            var expected: ModelType?
+            if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
+            let held = try expressions.read(value, &scope, expecting: expected)
+            let id = scope.bind(name, held.type, at: at)
+            guard let body = try self.value(rest, &scope, result) else { return nil }
+            return .binding(id, value: held, body: body, at: at)
+        }
+        if let check = first.item.as(GuardStmtSyntax.self) {
+            guard check.conditions.count == 1, case .expression(let condition)? = check.conditions.first?.condition else {
+                throw expressions.refuse(check.conditions, "A `guard` in a helper has one plain condition in the subset.")
+            }
+            let test = try expressions.read(condition, &scope, expecting: .bool)
+            guard let otherwise = try block(check.body.statements, &scope, result) else {
+                throw expressions.refuse(check.body, Self.shape)
+            }
+            guard let then = try self.value(rest, &scope, result) else { return nil }
+            return try checked(first) { () throws(Expr.Malformed) in try .conditional(test, then, otherwise, at: at) }
+        }
+        var expression = first.item.as(ExprSyntax.self)
+        if let wrapped = first.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
+        guard let expression else { throw expressions.refuse(first.item, Self.shape) }
+        if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, rest, &scope, result) }
+        if let choice = expression.as(SwitchExprSyntax.self) { return try self.choice(choice, rest, &scope, result) }
+        // A bare expression is the value only as the last statement.
+        guard rest.isEmpty else { throw expressions.refuse(first.item, Self.shape) }
+        return try final(expression, &scope, result)
+    }
+
+    private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr {
+        let read = try expressions.read(value, &scope, expecting: result)
+        guard read.type == result else { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
+        return read
+    }
+
+    private func block(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+        try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in try value(Array(statements)[...], &inner, result) }
+    }
+
+    private func checked(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
+        do { return try build() } catch { throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).") }
+    }
+
+    /// `if c { a } else { b }`, or `if c { return a }` in front of the rest.
+    private func branch(
+        _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+    ) throws(Refusal) -> Expr? {
+        guard node.conditions.count == 1, case .expression(let condition)? = node.conditions.first?.condition else {
+            throw expressions.refuse(node.conditions, "An `if` in a helper has one plain condition in the subset; join several with `&&`.")
+        }
+        let test = try expressions.read(condition, &scope, expecting: .bool)
+        guard let then = try block(node.body.statements, &scope, result) else { throw expressions.refuse(node.body, Self.shape) }
+        let otherwise: Expr?
+        switch node.elseBody {
+        case .none: otherwise = try value(rest, &scope, result)
+        case .codeBlock(let other):
+            guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
+            otherwise = try block(other.statements, &scope, result)
+        case .ifExpr(let chained):
+            guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
+            otherwise = try branch(chained, [], &scope, result)
+        }
+        guard let otherwise else { return nil }
+        return try checked(node) { () throws(Expr.Malformed) in try .conditional(test, then, otherwise, at: expressions.span(node)) }
+    }
+
+    /// `switch subject { case a, b: ...; default: ... }` over values that can be compared.
+    private func choice(
+        _ node: SwitchExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+    ) throws(Refusal) -> Expr? {
+        guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
+        let subject = try expressions.read(node.subject, &scope)
+        let at = expressions.span(node)
+        var arms: [(test: Expr?, value: Expr)] = []
+        for element in node.cases {
+            guard case .switchCase(let one) = element else { throw expressions.refuse(element, "A conditional case is not in the subset.") }
+            guard let value = try block(one.statements, &scope, result) else { throw expressions.refuse(one, Self.shape) }
+            switch one.label {
+            case .default: arms.append((nil, value))
+            case .case(let label):
+                var tests: [Expr] = []
+                for item in label.caseItems {
+                    guard item.whereClause == nil, let pattern = item.pattern.as(ExpressionPatternSyntax.self) else {
+                        throw expressions.refuse(item, "A case in a helper names values to compare with, in the subset.")
+                    }
+                    let named = try expressions.read(pattern.expression, &scope, expecting: subject.type)
+                    tests.append(try checked(item) { () throws(Expr.Malformed) in try .apply(.equal, [subject, named], at: at) })
+                }
+                var test = tests[0]
+                for next in tests.dropFirst() {
+                    let before = test
+                    test = try checked(label) { () throws(Expr.Malformed) in try .apply(.or, [before, next], at: at) }
+                }
+                arms.append((test, value))
+            }
+        }
+        // Swift has already made sure the cases cover every value, so the last one needs no test.
+        guard var value = arms.last?.value else { throw expressions.refuse(node, Self.shape) }
+        for arm in arms.dropLast().reversed() {
+            guard let test = arm.test else { throw expressions.refuse(node, "`default` comes last.") }
+            let other = value
+            value = try checked(node) { () throws(Expr.Malformed) in try .conditional(test, arm.value, other, at: at) }
+        }
+        return value
+    }
+}

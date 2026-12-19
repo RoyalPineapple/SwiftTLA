@@ -1,0 +1,121 @@
+// A model as text, for golden files and for reading what the gate produced, in the way
+// `swiftc -dump-ast` shows a compiler's tree. Names appear as the author wrote them.
+
+extension Model {
+    public var dump: String {
+        var lines = ["model \(name.swift)"]
+        for setting in settings {
+            lines.append("setting \(setting.name.swift): \(setting.type)" + (setting.value.map { " = \(text($0, []))" } ?? ""))
+        }
+        for constant in constants {
+            lines.append("constant \(constant.name.swift): \(constant.type) = \(text(constant.value, []))")
+        }
+        for field in fields {
+            switch field.start {
+            case .value(let value): lines.append("field \(field.name.swift): \(field.type) = \(text(value, []))")
+            case .anyOf(let choices): lines.append("field \(field.name.swift): \(field.type) = anyOf \(text(choices, []))")
+            }
+        }
+        for helper in helpers {
+            let parameters = helper.parameters.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
+            let value = text(helper.value, helper.parameters.map(\.name))
+            lines.append("helper \(helper.name.swift)(\(parameters)): \(helper.value.type) = \(value)")
+        }
+        for action in actions {
+            let parameters = action.parameters.enumerated().map { index, parameter in
+                switch parameter.domain {
+                case .wholeType: "\(parameter.name.swift): \(parameter.type)"
+                case .members(let members):
+                    "\(parameter.name.swift): \(parameter.type) in \(text(members, action.parameters.prefix(index).map(\.name)))"
+                }
+            }
+            let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
+            lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
+            lines += text(action.body, action.parameters.map(\.name), indent: 1)
+        }
+        for claim in claims {
+            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
+        }
+        for temporal in temporals {
+            let names = temporal.parameters.map(\.name)
+            let shape =
+                switch temporal.shape {
+                case .always(let one): "always(\(text(one, names)))"
+                case .eventually(let one): "eventually(\(text(one, names)))"
+                case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
+                case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
+                case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                }
+            lines.append("temporal \(temporal.name.swift)(\(names.map(\.swift).joined(separator: ", "))) = \(shape)")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private func text(_ body: [Stmt], _ parameters: [Name], indent: Int) -> [String] {
+        let pad = String(repeating: "  ", count: indent)
+        return body.flatMap { statement -> [String] in
+            switch statement {
+            case .when(let condition, _):
+                return ["\(pad)when \(text(condition, parameters))"]
+            case .assign(let id, let value, _):
+                return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .local(let id, let value, _):
+                return ["\(pad)let \(locals[id.index].name.swift) = \(text(value, parameters))"]
+            case .branch(let condition, let yes, let no, _):
+                var lines = ["\(pad)if \(text(condition, parameters))"] + text(yes, parameters, indent: indent + 1)
+                if !no.isEmpty { lines += ["\(pad)else"] + text(no, parameters, indent: indent + 1) }
+                return lines
+            }
+        }
+    }
+
+    private func pair(_ key: Expr, _ value: Expr, _ parameters: [Name]) -> String {
+        "\(text(key, parameters)): \(text(value, parameters))"
+    }
+
+    private func text(_ expression: Expr, _ parameters: [Name]) -> String {
+        switch expression.kind {
+        case .bool(let value): "\(value)"
+        case .int(let value): "\(value)"
+        case .string(let value): "\"\(value)\""
+        case .none: "nil"
+        case .enumCase(let index):
+            if case .enumeration(let declared) = expression.type { "\(declared.name).\(declared.cases[index].name)" } else { "?" }
+        case .allCases:
+            if case .array(.enumeration(let declared)) = expression.type { "\(declared.name).allCases" } else { "?" }
+        case .setLiteral(let elements): "set[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
+        case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
+        case .dictionaryLiteral(let parts):
+            "dictionary[\(stride(from: 0, to: parts.count, by: 2).map { pair(parts[$0], parts[$0 + 1], parameters) }.joined(separator: ", "))]"
+        case .mapped(let variable, let collection, let body):
+            "map(\(locals[variable.index].name.swift) in \(text(collection, parameters)), \(text(body, parameters)))"
+        case .dictionaryFrom(let variable, let keys, let value):
+            "dictionary(\(locals[variable.index].name.swift) in \(text(keys, parameters)), \(text(value, parameters)))"
+        case .record(let values):
+            if case .record(let declared) = expression.type {
+                "\(declared.name)(\(zip(declared.fields, values).map { "\($0.name): \(text($1, parameters))" }.joined(separator: ", ")))"
+            } else { "?" }
+        case .recordField(let base, let index):
+            if case .record(let declared) = base.type { "\(text(base, parameters)).\(declared.fields[index].name)" } else { "?" }
+        case .recordWith(let base, let index, let value):
+            if case .record(let declared) = base.type {
+                "with(\(text(base, parameters)), \(declared.fields[index].name): \(text(value, parameters)))"
+            } else { "?" }
+        case .field(let id): fields[id.index].name.swift
+        case .constant(let id): constants[id.index].name.swift
+        case .setting(let id): settings[id.index].name.swift
+        case .parameter(let id): parameters[id.index].swift
+        case .local(let id): locals[id.index].name.swift
+        case .call(let id, let arguments):
+            "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
+        case .apply(let op, let operands):
+            "\(op.rawValue)(\(operands.map { text($0, parameters) }.joined(separator: ", ")))"
+        case .conditional(let condition, let yes, let no):
+            "conditional(\(text(condition, parameters)), \(text(yes, parameters)), \(text(no, parameters)))"
+        case .binding(let variable, let value, let body):
+            "let(\(locals[variable.index].name.swift) = \(text(value, parameters)), \(text(body, parameters)))"
+        case .quantified(let quantifier, let variable, let collection, let body):
+            "\(quantifier.rawValue)(\(locals[variable.index].name.swift) in \(text(collection, parameters)), \(text(body, parameters)))"
+        }
+    }
+}

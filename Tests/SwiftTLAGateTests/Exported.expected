@@ -1,0 +1,22 @@
+# The numbers for ok rows were counted separately from TLC; see the pull request that added them.
+# What TLC must report for each exported module: `ok <distinct states>` or `violates <invariant>`.
+Ballot ok 88
+BallotUnguarded violates look_defined
+Counter ok 11
+Crossing ok 16
+Depot ok 25
+Divider ok 17
+DividerUnguarded violates divide_defined
+Lift ok 24
+LiftUnfair violates theCallIsServed
+Parcel ok 183
+ParcelUnguarded violates eachIsSmall_defined
+Printer ok 55
+PrinterUnguarded violates print_defined
+Seats ok 2
+SeatsAmbiguous violates take_defined
+Shelf ok 624
+ShelfUnguarded violates take_defined
+Tank ok 8
+Thermostat ok 23
+ThermostatUnguarded violates shareIsOne_defined

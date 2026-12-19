@@ -1,0 +1,39 @@
+import SwiftSyntax
+
+/// The one list of marks and model words the reader knows.
+enum Vocabulary {
+    static let model = "TLAModel"
+    static let action = "Action"
+    static let invariant = "Invariant"
+    static let constraint = "Constraint"
+    static let assumption = "Assumption"
+    static let temporal = "Temporal"
+    static let domain = "In"
+    static let fair = "Fair"
+    static let rename = "TLAName"
+    static let when = "when"
+    static let anyOf = "anyOf"
+    static let choose = "choose"
+}
+
+extension AttributeListSyntax {
+    func attribute(_ name: String) -> AttributeSyntax? {
+        for element in self {
+            if let attribute = element.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == name { return attribute }
+        }
+        return nil
+    }
+
+    func has(_ name: String) -> Bool { attribute(name) != nil }
+
+    /// The names of the marks that are not in `known`.
+    func unknown(besides known: [String]) -> [AttributeSyntax] {
+        compactMap { $0.as(AttributeSyntax.self) }.filter { !known.contains($0.attributeName.trimmedDescription) }
+    }
+}
+
+extension AttributeSyntax {
+    var argumentList: LabeledExprListSyntax? {
+        if case .argumentList(let list) = arguments { list } else { nil }
+    }
+}

@@ -1,0 +1,194 @@
+// The checks a `Model` passes before it exists: every ID points at a declaration of the type the
+// reference claims, and every statement, start value, domain and claim has the type its place
+// needs. These catch a mistake in the gate, never one of the author's.
+
+extension Model {
+    func checkAgreement() throws(Expr.Malformed) {
+        for setting in settings {
+            if let value = setting.value {
+                try check(value, parameters: [])
+                try require(value.type == setting.type, "\(setting.name.swift) is \(setting.type), given \(value.type)")
+            }
+        }
+        for constant in constants {
+            try check(constant.value, parameters: [])
+        }
+        for field in fields {
+            try require(!field.type.hasNestedOptional, "\(field.name.swift): an optional of an optional is outside the subset")
+            switch field.start {
+            case .value(let value):
+                try check(value, parameters: [])
+                try require(value.type == field.type, "\(field.name.swift) is \(field.type) but starts as \(value.type)")
+            case .anyOf(let choices):
+                try check(choices, parameters: [])
+                try require(
+                    choices.type.element == field.type, "\(field.name.swift) is \(field.type) but starts as any of \(choices.type)")
+            }
+        }
+        for (index, helper) in helpers.enumerated() {
+            try check(helper.value, parameters: helper.parameters.map(\.type))
+            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
+        }
+        for action in actions {
+            for (index, parameter) in action.parameters.enumerated() {
+                switch parameter.domain {
+                case .wholeType:
+                    var finite = parameter.type == .bool
+                    if case .enumeration = parameter.type { finite = true }
+                    try require(finite, "\(parameter.name.swift): only bool and an enum have a whole-type domain")
+                case .members(let members):
+                    // A domain may read state and the parameters before it, not its own or later ones.
+                    try check(members, parameters: action.parameters.prefix(index).map(\.type))
+                    try require(
+                        members.type.element == parameter.type,
+                        "\(parameter.name.swift) is \(parameter.type) but ranges over \(members.type)")
+                }
+            }
+            try check(action.body, parameters: action.parameters.map(\.type))
+        }
+        for temporal in temporals {
+            for (index, parameter) in temporal.parameters.enumerated() {
+                if case .members(let members) = parameter.domain {
+                    try check(members, parameters: temporal.parameters.prefix(index).map(\.type))
+                    try require(members.type.element == parameter.type, "\(parameter.name.swift) does not range over \(members.type)")
+                }
+            }
+            for condition in temporal.shape.conditions {
+                try check(condition, parameters: temporal.parameters.map(\.type))
+                try require(condition.type == .bool, "\(temporal.name.swift) holds \(condition.type), not bool")
+            }
+        }
+        for claim in claims {
+            try check(claim.condition, parameters: [])
+            try require(claim.condition.type == .bool, "\(claim.name.swift) is \(claim.condition.type), not bool")
+        }
+    }
+
+    private func check(_ body: [Stmt], parameters: [ModelType]) throws(Expr.Malformed) {
+        for statement in body {
+            switch statement {
+            case .when(let condition, _):
+                try check(condition, parameters: parameters)
+                try require(condition.type == .bool, "#when takes bool, not \(condition.type)")
+            case .assign(let id, let value, _):
+                try check(value, parameters: parameters)
+                try require(fields.indices.contains(id.index), "no field \(id.index)")
+                let field = fields[id.index]
+                try require(field.type == value.type, "\(field.name.swift) is \(field.type), assigned \(value.type)")
+            case .local(let id, let value, _):
+                try check(value, parameters: parameters)
+                try require(locals.indices.contains(id.index), "no local \(id.index)")
+                let local = locals[id.index]
+                try require(local.type == value.type, "\(local.name.swift) is \(local.type), bound to \(value.type)")
+            case .branch(let condition, let yes, let no, _):
+                try check(condition, parameters: parameters)
+                try require(condition.type == .bool, "if takes bool, not \(condition.type)")
+                try check(yes, parameters: parameters)
+                try check(no, parameters: parameters)
+            }
+        }
+    }
+
+    private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
+        try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
+        switch expression.kind {
+        case .bool, .int, .string, .none, .enumCase, .allCases:
+            break
+        case .mapped(let variable, let keys, let value), .dictionaryFrom(let variable, let keys, let value):
+            try check(keys, parameters: parameters)
+            try check(value, parameters: parameters)
+            let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
+            try require(declared == keys.type.element, "bound variable \(variable.index) does not match \(keys.type)")
+        case .setLiteral(let elements), .arrayLiteral(let elements), .record(let elements), .dictionaryLiteral(let elements):
+            for element in elements { try check(element, parameters: parameters) }
+        case .recordField(let base, _):
+            try check(base, parameters: parameters)
+        case .recordWith(let base, _, let value):
+            try check(base, parameters: parameters)
+            try check(value, parameters: parameters)
+        case .field(let id):
+            let declared = fields.indices.contains(id.index) ? fields[id.index].type : nil
+            try require(declared == expression.type, "field \(id.index) is not \(expression.type)")
+        case .constant(let id):
+            let declared = constants.indices.contains(id.index) ? constants[id.index].type : nil
+            try require(declared == expression.type, "constant \(id.index) is not \(expression.type)")
+        case .setting(let id):
+            let declared = settings.indices.contains(id.index) ? settings[id.index].type : nil
+            try require(declared == expression.type, "setting \(id.index) is not \(expression.type)")
+        case .parameter(let id):
+            let declared = parameters.indices.contains(id.index) ? parameters[id.index] : nil
+            try require(declared == expression.type, "parameter \(id.index) is not \(expression.type) here")
+        case .local(let id):
+            let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
+            try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
+        case .call(let id, let arguments):
+            for argument in arguments { try check(argument, parameters: parameters) }
+            try require(helpers.indices.contains(id.index), "no helper \(id.index)")
+            let helper = helpers[id.index]
+            try require(helper.parameters.map(\.type) == arguments.map(\.type), "\(helper.name.swift) does not take these arguments")
+            try require(helper.value.type == expression.type, "\(helper.name.swift) is not \(expression.type)")
+        case .apply(_, let operands):
+            for operand in operands { try check(operand, parameters: parameters) }
+        case .conditional(let condition, let yes, let no):
+            try check(condition, parameters: parameters)
+            try check(yes, parameters: parameters)
+            try check(no, parameters: parameters)
+        case .binding(let variable, let value, let body):
+            try check(value, parameters: parameters)
+            try check(body, parameters: parameters)
+            let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
+            try require(declared == value.type, "local \(variable.index) is not \(value.type)")
+        case .quantified(_, let variable, let collection, let body):
+            try check(collection, parameters: parameters)
+            try check(body, parameters: parameters)
+            let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
+            try require(declared == collection.type.element, "bound variable \(variable.index) does not match \(collection.type)")
+        }
+    }
+
+    /// Whether a call to `target` can be reached from the body of helper `start`.
+    private func reaches(_ target: Int, from start: Int) -> Bool {
+        var seen: Set<Int> = []
+        var pending = Array(helpers[start].value.calledHelpers)
+        while let next = pending.popLast() {
+            if next == target { return true }
+            if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }
+        }
+        return false
+    }
+
+    private func require(_ holds: Bool, _ message: @autoclosure () -> String) throws(Expr.Malformed) {
+        if !holds { throw Expr.Malformed(description: message()) }
+    }
+}
+
+extension Expr {
+    /// The parts this expression is built from, one level down.
+    public var children: [Expr] {
+        switch kind {
+        case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .setting, .parameter, .local: []
+        case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+        case .dictionaryLiteral(let parts): parts
+        case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
+        case .binding(_, let value, let body): [value, body]
+        case .recordField(let base, _): [base]
+        case .recordWith(let base, _, let value): [base, value]
+        case .conditional(let condition, let yes, let no): [condition, yes, no]
+        case .quantified(_, _, let collection, let body): [collection, body]
+        }
+    }
+
+    /// The helpers this expression calls itself, by position.
+    public var calledHelpers: Set<Int> {
+        var result = Set(children.flatMap(\.calledHelpers))
+        if case .call(let id, _) = kind { result.insert(id.index) }
+        return result
+    }
+
+    /// The fields this expression reads itself, by position, not counting what a helper it calls reads.
+    public var readFields: Set<Int> {
+        var result = Set(children.flatMap(\.readFields))
+        if case .field(let id) = kind { result.insert(id.index) }
+        return result
+    }
+}
