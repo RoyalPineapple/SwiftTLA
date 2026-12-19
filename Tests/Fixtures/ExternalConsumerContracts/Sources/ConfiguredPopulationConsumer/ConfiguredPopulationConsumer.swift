@@ -66,10 +66,12 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
         ]) else {
     throw FixtureError.invalidFormalProjection
 }
-let actor = try await DeviceContract.Machine.Actor(configuration: configuration)
-try await actor.step(.advance(process: .east))
-guard await actor.state == machine.state else {
+// The devices' processes never wait, so the model never becomes quiet: the actor's startup run takes the step
+// budget and stops, and the actor is never handed out.
+do {
+    _ = try await DeviceContract.Machine.Actor(configuration: configuration)
     throw FixtureError.invalidActorTransition
+} catch MachineActorError.stopped(.stillRunning) {
 }
 let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
 var singleton = try DeviceContract.Machine.makeMachine(configuration: singletonConfiguration)
