@@ -49,11 +49,11 @@ package struct NQueensModel {
                 }
             })
             let extensions = Set(freeColumns.map { column in queens + [column] })
+            pending.remove(queens)
             if nextRow + 1 == boardSize {
-                pending.remove(queens)
                 solutions.formUnion(extensions)
             } else {
-                pending = pending.subtracting(Set([queens])).union(extensions)
+                pending.formUnion(extensions)
             }
             return .pending
         }

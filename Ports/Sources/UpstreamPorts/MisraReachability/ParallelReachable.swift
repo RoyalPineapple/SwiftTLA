@@ -87,7 +87,7 @@ package struct ParallelReachableModel {
         } else {
             let node = try #oneOf(outstanding)
             frontier.insert(node)
-            pending[id] = outstanding.subtracting(Set([node]))
+            pending[id]!.remove(node)
             return .pending
         }
     }

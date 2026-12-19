@@ -4,7 +4,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/Chameneos/Chameneos.tla
 @TLAName("Chameneos") @TLAModel
 package struct ChameneosModel {
     package enum Hue: String, CaseIterable {
@@ -79,12 +78,7 @@ package struct ChameneosModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(chameneoses.keys) == Set(creatureIDs)
-            && creatureIDs.allSatisfy { id in
-                let color = chameneoses[id]!.first
-                return (color == Color.first(Hue.blue) || color == Color.first(Hue.red)
-                    || color == Color.first(Hue.yellow) || color == fadedColor)
-                    && (0...meetingLimit).contains(chameneoses[id]!.second)
-            }
+            && creatureIDs.allSatisfy { id in (0...meetingLimit).contains(chameneoses[id]!.second) }
             && (meetingPlace == emptyPlace || creatureIDs.contains { id in meetingPlace == WaitingPlace.first(id) })
     }
 

@@ -152,7 +152,7 @@ package struct YoYoAllGraphsModel {
             : outgoing[node]!.subtracting(rejected.union(pruned)).union(Set(values.map { keep[$0]! }))
         let accepted = rejected.isEmpty
         let consumed = replies.union(proposals)
-        mailbox = Swift.Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+        mailbox = Dictionary(uniqueKeysWithValues: nodes.map { recipient in
             (recipient, previous.contains(recipient)
                 ? mailbox[recipient]!.union([Self.upMessage(from: node,
                     reply: accepted && best.contains(recipient) ? Reply.yes : Reply.no,

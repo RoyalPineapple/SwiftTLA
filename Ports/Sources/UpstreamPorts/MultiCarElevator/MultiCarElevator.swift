@@ -208,7 +208,7 @@ package struct MultiCarElevator {
                         || carIDs.contains { car in riders[person]!.location == Location.second(car) })
             }
             && carIDs.allSatisfy { car in
-                floors.contains(cars[car]!.floor) && Direction.allCases.contains(cars[car]!.direction)
+                floors.contains(cars[car]!.floor)
                     && cars[car]!.buttonsPressed.isSubset(of: floors)
             }
     }

@@ -51,10 +51,6 @@ package struct VoucherLifeCycleModel {
 
     @TLAName("VTypeOK") @Invariant var typeOK: Bool {
         Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers
-            && vouchers.allSatisfy { voucher in
-                Set<Status>([.phantom, .valid, .redeemed, .cancelled]).contains(voucherStatus[voucher]!)
-                    && Set<Phase>([.initial, .working, .done]).contains(lifecyclePhase[voucher]!)
-            }
     }
 
     @TLAName("VConsistent") @Invariant var consistent: Bool {

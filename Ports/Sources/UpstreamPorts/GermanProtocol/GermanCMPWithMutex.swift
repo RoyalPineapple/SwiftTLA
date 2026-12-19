@@ -117,10 +117,9 @@ package struct GermanCMPWithMutexModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(cache.keys) == nodes && Set(requestChannel.keys) == nodes && Set(responseChannel.keys) == nodes
             && Set(acknowledgementChannel.keys) == nodes && nodes.allSatisfy { node in
-                CacheState.allCases.contains(cache[node]!)
-                    && Set<Command>([.empty, .requestShared, .requestExclusive]).contains(requestChannel[node]!)
-                    && Set<Command>([.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel[node]!)
-                    && Set<Command>([.empty, .acknowledge]).contains(acknowledgementChannel[node]!)
+                [Command.empty, .requestShared, .requestExclusive].contains(requestChannel[node]!)
+                    && [Command.empty, .invalidate, .grantShared, .grantExclusive].contains(responseChannel[node]!)
+                    && [Command.empty, .acknowledge].contains(acknowledgementChannel[node]!)
             }
             && awaitingInvalidation.isSubset(of: nodes) && sharers.isSubset(of: nodes)
             && (currentCommand == .empty || Self.requests.contains(currentCommand))

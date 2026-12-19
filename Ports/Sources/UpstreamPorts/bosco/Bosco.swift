@@ -101,7 +101,7 @@ package struct BoscoModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Set(phase.keys) == correct && correct.allSatisfy { process in Phase.allCases.contains(phase[process]!) }
+            && Set(phase.keys) == correct
             && Set(received.keys) == correct
             && correct.allSatisfy { process in received[process]!.isSubset(of: messages) }
     }

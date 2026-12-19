@@ -88,8 +88,7 @@ package struct EchoModel {
     @TLAName("n0")
     @Step private mutating func startBroadcast(_ id: NodeID) {
         if id == initiator {
-            let message = Message(kind: MessageKind.message, sndr: id)
-            inbox = Self.multicast(message, to: neighbors[id]!, in: inbox)
+            inbox = Self.multicast(Message(kind: .message, sndr: id), to: neighbors[id]!, in: inbox)
         }
     }
 
@@ -97,19 +96,19 @@ package struct EchoModel {
     @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
             let message = try #oneOf(inbox[id]!)
+            // Built whole so that this step assigns inbox once.
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
                 (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
             })
             if id != initiator && received[id]! == 0 {
                 assert(message.kind == .message)
                 parent[id] = Parent.first(message.sndr)
-                let forwarded = Message(kind: MessageKind.message, sndr: id)
                 let destinations = neighbors[id]!.subtracting(Set([message.sndr]))
-                inbox = Self.multicast(forwarded, to: destinations, in: networkAfterReceive)
+                inbox = Self.multicast(Message(kind: .message, sndr: id), to: destinations, in: networkAfterReceive)
             } else {
                 inbox = networkAfterReceive
             }
-            received[id] = received[id]! + 1
+            received[id]! += 1
             if message.kind == .acknowledgement {
                 children[id]!.insert(message.sndr)
             }
@@ -124,7 +123,7 @@ package struct EchoModel {
         if id != initiator {
             assert(parent[id]! != Parent.second(NoNode.value) && neighbors[id]!.contains(parent[id]!.firstValue!))
             let destination = parent[id]!.firstValue!
-            inbox[destination]!.insert(Message(kind: MessageKind.acknowledgement, sndr: id))
+            inbox[destination]!.insert(Message(kind: .acknowledgement, sndr: id))
         }
     }
 
@@ -132,7 +131,7 @@ package struct EchoModel {
         _ message: Message, to destinations: Set<NodeID>, in network: [NodeID: Set<Message>]
     ) -> [NodeID: Set<Message>] {
         Dictionary(uniqueKeysWithValues: network.keys.map { node in
-            (node, destinations.contains(node) ? network[node]!.union(Set([message])) : network[node]!)
+            (node, destinations.contains(node) ? network[node]!.union([message]) : network[node]!)
         })
     }
 
@@ -143,10 +142,7 @@ package struct EchoModel {
                 && children[node]!.isSubset(of: nodes)
                 && received[node]! >= 0 && received[node]! <= neighbors[node]!.count
                 && neighbors[node]! == Self.adjacentNodes(of: node, in: nodes, edges: edges)
-                && inbox[node]!.allSatisfy { message in
-                    (message.kind == .message || message.kind == .acknowledgement)
-                        && nodes.contains(message.sndr) && neighbors[node]!.contains(message.sndr)
-                }
+                && inbox[node]!.allSatisfy { message in nodes.contains(message.sndr) && neighbors[node]!.contains(message.sndr) }
         }
     }
 

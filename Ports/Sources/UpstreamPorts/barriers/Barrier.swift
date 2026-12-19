@@ -33,7 +33,6 @@ package struct BarrierModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(locations.keys) == Set(processes)
-            && processes.allSatisfy { process in locations[process]! == .arriving || locations[process]! == .waiting }
     }
 
     @TLAName("BarrierProperty") @Temporal var barrierProperty: TemporalProperty {

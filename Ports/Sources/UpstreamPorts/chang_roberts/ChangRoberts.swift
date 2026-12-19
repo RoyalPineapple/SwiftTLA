@@ -47,7 +47,7 @@ package struct ChangRobertsModel {
     @TLAName("n0") @Step private mutating func sendIDIfInitiator(_ process: Int) {
         if initiators[process]! {
             let successor = process == nodeCount ? 1 : process + 1
-            messages[successor] = messages[successor]!.union([nodeIDs[process - 1]])
+            messages[successor]!.insert(nodeIDs[process - 1])
         }
     }
 
@@ -61,10 +61,10 @@ package struct ChangRobertsModel {
             if successor != process {
                 messages = Dictionary(uniqueKeysWithValues: nodes.map { node in
                     (node, node == process ? remaining
-                        : (node == successor ? messages[node]!.union(Set([candidate])) : messages[node]!))
+                        : (node == successor ? messages[node]!.union([candidate]) : messages[node]!))
                 })
             }
-            if status[process]! != .lost { status[process] = .lost }
+            status[process] = .lost
         } else {
             messages[process] = remaining
             if candidate == ownID { status[process] = .won }

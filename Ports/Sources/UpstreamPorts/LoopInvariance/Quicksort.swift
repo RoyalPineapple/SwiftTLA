@@ -76,13 +76,14 @@ package struct QuicksortModel {
             } else {
                 let lower = #choose(from: range) { value in range.allSatisfy { other in value <= other } }
                 let upper = #choose(from: range) { value in range.allSatisfy { other in value >= other } }
-                let pivot = try #oneOf(lower..<(upper))
+                let pivot = try #oneOf(lower..<upper)
                 let next = try #oneOf(Array.all(of: values, counts: sequence.count...sequence.count).filter { candidate in
                     Self.partitionMatches(candidate, sequence, range, pivot, values)
                 })
                 sequence = next
-                pendingRanges = pendingRanges.subtracting(Set([range]))
-                    .union(Set([Set(lower...pivot), Set((pivot + 1)...upper)]))
+                pendingRanges.remove(range)
+                pendingRanges.insert(Set(lower...pivot))
+                pendingRanges.insert(Set((pivot + 1)...upper))
             }
             return .pending
         }

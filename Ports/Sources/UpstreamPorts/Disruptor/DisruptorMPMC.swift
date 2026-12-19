@@ -93,7 +93,7 @@ package struct DisruptorMPMCModel {
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
         buffer.slots[slotIndex] = Slot.first(sequence)
-        nextSequence = sequence + 1
+        nextSequence += 1
     }
 
     @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
@@ -134,9 +134,7 @@ package struct DisruptorMPMCModel {
     @TLAName("TypeOk") @Invariant var typeOK: Bool {
         Set(buffer.slots.keys) == Set(indices) && Set(buffer.readers.keys) == Set(indices) && Set(buffer.writers.keys) == Set(indices)
             && indices.allSatisfy { index in
-                let slot = buffer.slots[index]!
-                return (slot == Slot.second(emptySlot) || slot == Slot.first(slot.firstValue!))
-                    && buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
+                buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
             }
             && nextSequence >= 0 && Set(claimedSequence.keys) == writers && Set(published.keys) == Set(indices)
             && Set(readPosition.keys) == readers && Set(phase.keys) == threads && Set(consumed.keys) == readers
@@ -152,7 +150,7 @@ package struct DisruptorMPMCModel {
     }
 
     var availableSequence: Int {
-        #choose(from: claimedSequences.union(Set([minimumClaim - 1]))) { candidate in
+        #choose(from: claimedSequences.union([minimumClaim - 1])) { candidate in
             !Self.isPublished(candidate, size: bufferSize, bits: published) || !writers.contains { writer in
                 claimedSequence[writer]! == candidate + 1
                     && Self.isPublished(claimedSequence[writer]!, size: bufferSize, bits: published)

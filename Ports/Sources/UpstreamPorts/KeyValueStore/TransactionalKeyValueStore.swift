@@ -88,11 +88,12 @@ package struct TransactionalKeyValueStoreModel {
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(store.keys) == keys && keys.allSatisfy { key in values.union(Set([Value.absent])).contains(store[key]!) }
+        let storable = values.union(Set([Value.absent]))
+        return Set(store.keys) == keys && keys.allSatisfy { key in storable.contains(store[key]!) }
             && openTransactions.isSubset(of: transactions)
             && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in
                 Set(snapshots[transaction]!.keys) == keys
-                    && keys.allSatisfy { key in values.union(Set([Value.absent])).contains(snapshots[transaction]![key]!) }
+                    && keys.allSatisfy { key in storable.contains(snapshots[transaction]![key]!) }
             }
             && Set(written.keys) == transactions && Set(missed.keys) == transactions
             && transactions.allSatisfy { transaction in written[transaction]!.isSubset(of: keys) && missed[transaction]!.isSubset(of: keys) }

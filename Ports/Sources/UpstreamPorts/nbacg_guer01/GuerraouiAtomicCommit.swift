@@ -45,15 +45,19 @@ package struct GuerraouiAtomicCommitModel {
         switch move {
         case .crash:
             try #when(phase != .byz)
-            faultyYesVotes = phase == .yes ? faultyYesVotes + 1 : faultyYesVotes
-            faultyNoVotes = phase == .no ? faultyNoVotes + 1 : faultyNoVotes
+            if phase == .yes {
+                faultyYesVotes += 1
+            }
+            if phase == .no {
+                faultyNoVotes += 1
+            }
             phases[process] = .byz
         case .receiveYes:
             try #when(phase == .sent && yesVotesReceived[process]! < yesVotesSent + faultyYesVotes)
-            yesVotesReceived[process] = yesVotesReceived[process]! + 1
+            yesVotesReceived[process]! += 1
         case .receiveNo:
             try #when(phase == .sent && noVotesReceived[process]! < noVotesSent + faultyNoVotes)
-            noVotesReceived[process] = noVotesReceived[process]! + 1
+            noVotesReceived[process]! += 1
         case .sendYes:
             try #when(phase == .yes && !suspectsFailure[process]!)
             yesVotesSent += 1
@@ -80,16 +84,16 @@ package struct GuerraouiAtomicCommitModel {
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashed) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        // Phase and Bool values need no test: the Swift types hold only those. The keys are tested.
         let counts = 0...processCount
+        let processSet = Set(processes)
         return counts.contains(yesVotesSent) && counts.contains(noVotesSent)
             && counts.contains(faultyYesVotes) && counts.contains(faultyNoVotes)
-            && Set(yesVotesReceived.keys) == Set(processes) && Set(noVotesReceived.keys) == Set(processes) && Set(phases.keys) == Set(processes)
-            && Set(suspectsFailure.keys) == Set(processes)
+            && Set(yesVotesReceived.keys) == processSet && Set(noVotesReceived.keys) == processSet
+            && Set(phases.keys) == processSet && Set(suspectsFailure.keys) == processSet
             && processes.allSatisfy { process in
                 (0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived[process]!)
                     && (0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived[process]!)
-                    && Phase.allCases.contains(phases[process]!)
-                    && Set([false, true]).contains(suspectsFailure[process]!)
             }
     }
 

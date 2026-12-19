@@ -71,7 +71,7 @@ package struct WriteThroughCacheModel {
     }
 
     var replyValues: Set<Message> {
-        Set(values.union(Set([noValue])).map { v in Message.second(v) })
+        Set(values.union([noValue]).map { v in Message.second(v) })
     }
 
     static func latestValue(
@@ -125,7 +125,7 @@ package struct WriteThroughCacheModel {
     }
 
     static func updatedCache(_ entries: [Atom: Atom], _ address: Atom, _ value: Atom) -> [Atom: Atom] {
-        Dictionary(uniqueKeysWithValues: Set(entries.keys).map { a in (a, a == address ? value : entries[a]!) })
+        Dictionary(uniqueKeysWithValues: entries.keys.map { a in (a, a == address ? value : entries[a]!) })
     }
 
     @TLAName("DoWr") @Action mutating func write(@In(\Self.processes) p: Atom) throws {
@@ -145,7 +145,7 @@ package struct WriteThroughCacheModel {
         try #when(!queue.isEmpty && writes.contains(queue[0].second))
         let write = queue[0].second.secondValue!
         memory[write.adr] = write.val
-        queue = Array(queue.dropFirst())
+        queue.remove(at: 0)
     }
 
     @TLAName("MemQRd") @Action mutating func fill() throws {
@@ -153,7 +153,7 @@ package struct WriteThroughCacheModel {
         let p = queue[0].first
         let a = queue[0].second.firstValue!.adr
         cache[p]![a] = omem[a]!
-        queue = Array(queue.dropFirst())
+        queue.remove(at: 0)
     }
 
     @TLAName("Evict") @Action mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) throws {
@@ -177,7 +177,7 @@ package struct WriteThroughCacheModel {
             && processes.allSatisfy { p in
                 Set(["rdy", "busy", "waiting", "done"]).contains(phase[p]!)
                     && Set(cache[p]!.keys) == addresses
-                    && addresses.allSatisfy { a in values.union(Set([noValue])).contains(cache[p]![a]!) }
+                    && addresses.allSatisfy { a in values.union([noValue]).contains(cache[p]![a]!) }
             }
             && (0..<queue.count).allSatisfy { i in processes.contains(queue[i].first) && reads.union(writes).contains(queue[i].second) }
     }

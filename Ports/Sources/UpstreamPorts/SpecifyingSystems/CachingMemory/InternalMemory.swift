@@ -63,7 +63,7 @@ package struct InternalMemoryModel {
     }
 
     var replyValues: Set<Message> {
-        Set(values.union(Set([noValue])).map { v in Message.second(v) })
+        Set(values.union([noValue]).map { v in Message.second(v) })
     }
 
     @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {

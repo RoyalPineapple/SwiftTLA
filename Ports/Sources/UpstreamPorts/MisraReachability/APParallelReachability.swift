@@ -74,16 +74,16 @@ package struct APParallelReachabilityModel {
         } else {
             let node = try #oneOf(outstanding)
             frontier.insert(node)
-            pending[id] = outstanding.subtracting(Set([node]))
+            pending[id]!.remove(node)
             return .pending
         }
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
-            && Set(current.keys) == workers && workers.allSatisfy { worker in nodes.contains(current[worker]!) } && Set(pending.keys) == workers
+            && Set(current.keys) == workers && Set(pending.keys) == workers
             && workers.allSatisfy { worker in
-                pending[worker]!.isSubset(of: nodes)
+                nodes.contains(current[worker]!) && pending[worker]!.isSubset(of: nodes)
                     && (position[worker] == .publishNextSuccessor || pending[worker]!.isEmpty)
                     && (position[worker] != .markOrRemoveNode || frontier.union(marked).contains(current[worker]!))
             }

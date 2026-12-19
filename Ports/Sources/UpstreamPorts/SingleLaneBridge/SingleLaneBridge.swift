@@ -34,7 +34,7 @@ package struct SingleLaneBridgeModel {
         location = Dictionary(uniqueKeysWithValues: rightLane.union(leftLane).map { car in
             (car, rightLane.contains(car) ? Self.last(positions) : Self.first(positions))
         })
-        waiting = Self.SeqFromSet(rightLane.filter { _ in Self.last(positions) - Self.last(bridge) == 1 }
+        waiting = Self.sequence(of: rightLane.filter { _ in Self.last(positions) - Self.last(bridge) == 1 }
             .union(leftLane.filter { _ in Self.first(bridge) - Self.first(positions) == 1 }))
     }
 
@@ -46,15 +46,15 @@ package struct SingleLaneBridgeModel {
         #choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
     }
 
-    static func FirstWaitingCar(_ set: Set<Car>) -> Car { #choose(from: set) { _ in true } }
+    @TLAName("FirstWaitingCar") static func anyCar(_ members: Set<Car>) -> Car { #choose(from: members) { _ in true } }
 
-    static func SeqFromSet(_ set: Set<Car>) -> [Car] {
+    @TLAName("SeqFromSet") static func sequence(of members: Set<Car>) -> [Car] {
         func queue(_ remaining: Set<Car>) -> [Car] {
             guard !remaining.isEmpty else { return [] }
-            let car = FirstWaitingCar(remaining)
+            let car = anyCar(remaining)
             return [car] + queue(remaining.subtracting(Set([car])))
         }
-        return queue(set)
+        return queue(members)
     }
 
     static func nextPosition(_ position: Int, _ right: Bool, _ first: Int, _ last: Int) -> Int {

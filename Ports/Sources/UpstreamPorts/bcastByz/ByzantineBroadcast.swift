@@ -6,7 +6,11 @@ import SwiftTLAMacros
 
 @TLAName("bcastByz") @TLAModel
 package struct ByzantineBroadcastModel {
-    package typealias Message = Pair<Int, String>
+    package enum MessageKind: String, CaseIterable, Sendable {
+        case echo = "ECHO"
+    }
+
+    package typealias Message = Pair<Int, MessageKind>
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", se = "SE", ac = "AC"
@@ -24,11 +28,12 @@ package struct ByzantineBroadcastModel {
     @TLAName("Faulty") private(set) package var faulty: Set<Int>
     @TLAName("pc") private(set) package var phases: [Int: Phase]
     @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
-    private(set) package var sent: Set<Message> = Set<Message>()
+    private(set) package var sent: Set<Message> = []
 
     var processes: Set<Int> { Set(1...processCount) }
-    var messages: Set<Message> { Set(processes.map { process in Pair(first: process, second: "ECHO") }) }
-    var byzantineMessages: Set<Message> { Set(faulty.map { process in Pair(first: process, second: "ECHO") }) }
+    static func echo(from sender: Int) -> Message { Pair(first: sender, second: MessageKind.echo) }
+    var messages: Set<Message> { Set(processes.map { process in Self.echo(from: process) }) }
+    var byzantineMessages: Set<Message> { Set(faulty.map { process in Self.echo(from: process) }) }
     var receivedFromFaulty: [Int: Set<Message>] {
         Dictionary(uniqueKeysWithValues: correct.map { receiver in (receiver, inboxes[receiver]!.intersection(byzantineMessages)) })
     }
@@ -66,13 +71,13 @@ package struct ByzantineBroadcastModel {
                 try #when(current == .v1 || (current == .v0 && received.count >= relayThreshold && received.count < acceptThreshold))
                 inboxes[process] = received
                 phases[process] = .se
-                sent.insert(Pair(first: process, second: "ECHO"))
+                sent.insert(Self.echo(from: process))
             case .accept:
                 try #when(current != .ac && received.count >= acceptThreshold)
                 inboxes[process] = received
                 phases[process] = .ac
                 if current != .se {
-                    sent.insert(Pair(first: process, second: "ECHO"))
+                    sent.insert(Self.echo(from: process))
                 }
             }
         }
@@ -81,10 +86,9 @@ package struct ByzantineBroadcastModel {
     // Delivery can come solely from correct senders exactly when it adds no faulty message.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: receivedFromFaulty) }
 
-    // Upstream `pc \in [Proc -> Phases]`, written as its definition, so a check tests each value
-    // and does not build every function of `[Proc -> Phases]` for each state.
+    // Upstream `pc \in [Proc -> Phases]`: the `Phase` type proves each value, so only the domain is tested.
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(phases.keys) == processes && processes.allSatisfy { process in Phase.allCases.contains(phases[process]!) }
+        Set(phases.keys) == processes
             && correct.isSubset(of: processes) && faulty.isSubset(of: processes) && sent.isSubset(of: messages)
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in
                 inboxes[process]!.isSubset(of: sent.union(byzantineMessages))

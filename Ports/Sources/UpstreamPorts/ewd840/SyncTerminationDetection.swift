@@ -39,7 +39,7 @@ package struct SyncTerminationDetectionModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) }
+        Set(active.keys) == Set(nodes)
     }
 
     @TLAName("TDCorrect") @Invariant var detectionIsCorrect: Bool { !terminationDetected || terminated }

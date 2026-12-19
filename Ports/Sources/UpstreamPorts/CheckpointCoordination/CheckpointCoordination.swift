@@ -76,7 +76,7 @@ package struct CheckpointCoordinationModel {
         } })
     }
     var firstOpen: Int { #choose(from: openIndices) { i in openIndices.allSatisfy { other in i <= other } } }
-    var logValues: Set<Member> { node.union(Set([Member.noNode])) }
+    var logValues: Set<Member> { node.union([Member.noNode]) }
 
     init(node: Set<Member>, majority: Int, maxLog: Int, maxNat: Int, incorrectlyReplaceLeaderLease: Bool) {
         self.node = node

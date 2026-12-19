@@ -73,7 +73,7 @@ package struct LamportDistributedMutexModel {
         try #when(message.type == .request)
         requests[receiver]![sender] = message.clock
         clocks[receiver] = (message.clock > clocks[receiver]! ? message.clock : clocks[receiver]!) + 1
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+        network[sender]![receiver]!.remove(at: 0)
         network[receiver]![sender]!.append(Message(type: .acknowledgement, clock: 0))
     }
 
@@ -82,8 +82,8 @@ package struct LamportDistributedMutexModel {
     ) throws {
         try #when(receiver != sender && !network[sender]![receiver]!.isEmpty)
         try #when(network[sender]![receiver]![0].type == .acknowledgement)
-        acknowledgements[receiver] = acknowledgements[receiver]!.union([sender])
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+        acknowledgements[receiver]!.insert(sender)
+        network[sender]![receiver]!.remove(at: 0)
     }
 
     @TLAName("Enter") @Action mutating func enter(@In(\Self.processes) requester: Int) throws {
@@ -110,7 +110,7 @@ package struct LamportDistributedMutexModel {
         try #when(receiver != sender && !network[sender]![receiver]!.isEmpty)
         try #when(network[sender]![receiver]![0].type == .release)
         requests[receiver]![sender] = 0
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+        network[sender]![receiver]!.remove(at: 0)
     }
 
     @Constraint var boundedClocks: Bool { processes.allSatisfy { process in clocks[process]! <= maximumClock } }

@@ -41,7 +41,7 @@ package struct AbstractGraphChecker {
         try #when(!done && successors.isEmpty && s.isSubset(of: c))
         let node = try #oneOf(s)
         // Node names remain one-based even though Swift arrays start at zero.
-        let neighbors = graph[node - 1].subtracting(Set([node]))
+        let neighbors = graph[node - 1].subtracting([node])
         let fresh = neighbors.subtracting(c)
         s.remove(node)
         successors = Set(fresh.map { target in Triple(first: levels[node]! + 1, second: target, third: node) })

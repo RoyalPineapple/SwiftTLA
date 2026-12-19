@@ -98,7 +98,7 @@ package struct OneStepByzantineConsensusModel {
             && (0...faultCount).contains(nFaulty)
             && Set(pc.keys) == processes && Set(nRcvd0.keys) == processes && Set(nRcvd1.keys) == processes
             && processes.allSatisfy { process in
-                Phase.allCases.contains(pc[process]!) && counts.contains(nRcvd0[process]!) && counts.contains(nRcvd1[process]!)
+                counts.contains(nRcvd0[process]!) && counts.contains(nRcvd1[process]!)
             }
     }
 

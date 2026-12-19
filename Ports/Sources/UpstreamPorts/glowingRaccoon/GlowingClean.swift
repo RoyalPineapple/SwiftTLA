@@ -27,8 +27,8 @@ package struct GlowingCleanModel {
     @Action mutating func heat() throws {
         try #when(tee == "Hot")
         tee = "TooHot"
-        primer = primer + hybrid
-        template = template + hybrid + 2 * dna
+        primer += hybrid
+        template += hybrid + 2 * dna
         dna = 0
         hybrid = 0
     }
@@ -45,15 +45,15 @@ package struct GlowingCleanModel {
         try #when(limit >= 1)
         let k = try #oneOf(1...limit)
         tee = "Warm"
-        primer = primer - k
-        template = template - k
-        hybrid = hybrid + k
+        primer -= k
+        template -= k
+        hybrid += k
     }
 
     @Action mutating func extend() throws {
         try #when(tee == "Warm")
         tee = "Hot"
-        dna = dna + hybrid
+        dna += hybrid
         hybrid = 0
     }
 

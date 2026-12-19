@@ -6,7 +6,11 @@ import SwiftTLAMacros
 
 @TLAName("bcastFolklore") @TLAModel
 package struct FolkloreBroadcastModel {
-    package typealias Message = Pair<Int, String>
+    package enum MessageKind: String, CaseIterable, Sendable {
+        case echo = "ECHO"
+    }
+
+    package typealias Message = Pair<Int, MessageKind>
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
@@ -22,10 +26,10 @@ package struct FolkloreBroadcastModel {
     @TLAName("nCrashed") private(set) package var crashes = 0
     @TLAName("pc") private(set) package var phases: [Int: Phase]
     @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
-    private(set) package var sent: Set<Message> = Set<Message>()
+    private(set) package var sent: Set<Message> = []
 
     var processes: Set<Int> { Set(1...processCount) }
-    var messages: Set<Message> { Set(processes.map { process in Pair(first: process, second: "ECHO") }) }
+    var messages: Set<Message> { Set(processes.map { process in Pair(first: process, second: MessageKind.echo) }) }
     var accepted: Bool { correct.contains { process in phases[process]! == .ac } }
     var allAccepted: Bool { correct.allSatisfy { process in phases[process]! == .ac } }
 
@@ -52,11 +56,11 @@ package struct FolkloreBroadcastModel {
         case .originate:
             try #when(phases[process]! == .v1)
             phases[process] = .ac
-            sent.insert(Pair(first: process, second: "ECHO"))
+            sent.insert(Pair(first: process, second: MessageKind.echo))
         case .echo:
             try #when((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
             phases[process] = .ac
-            sent.insert(Pair(first: process, second: "ECHO"))
+            sent.insert(Pair(first: process, second: MessageKind.echo))
         case .crash:
             try #when(crashes < faultLimit)
             crashes += 1
@@ -71,7 +75,7 @@ package struct FolkloreBroadcastModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Set(phases.keys) == processes && processes.allSatisfy { process in Phase.allCases.contains(phases[process]!) }
+            && Set(phases.keys) == processes
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
             && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
     }

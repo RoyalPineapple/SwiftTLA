@@ -21,9 +21,9 @@ package struct EWD840AnimationModel {
     }
 
     package struct AnimationHistory: Hashable, Sendable {
-        package let lastSender: Int
-        package let lastRecipient: Int
-        package let action: AnimationAction
+        package var lastSender: Int
+        package var lastRecipient: Int
+        package var action: AnimationAction
     }
 
     @TLAName("N") package let nodeCount: Int
@@ -49,7 +49,7 @@ package struct EWD840AnimationModel {
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .initiateProbe)
+        history.action = .initiateProbe
     }
 
     @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
@@ -57,7 +57,7 @@ package struct EWD840AnimationModel {
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .passToken)
+        history.action = .passToken
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
@@ -74,7 +74,7 @@ package struct EWD840AnimationModel {
     @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
         try #when(active[i]!)
         active[i] = false
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
+        history.action = .deactivate
     }
 
     var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }

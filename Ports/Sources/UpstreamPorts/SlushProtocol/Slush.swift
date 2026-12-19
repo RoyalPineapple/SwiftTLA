@@ -69,7 +69,7 @@ package struct SlushModel {
     @TLAName("NoMessage") package let noMessage: MissingMessage
 
     private(set) package var pick: [ID: Color]
-    private(set) package var message: Set<Message> = Set<Message>()
+    private(set) package var message: Set<Message> = []
     private(set) package var sampleSet: [ID: Set<ID>]
     private(set) package var loopVariant: [ID: Int]
     @TLAName("pc") private(set) package var locations: [ID: Location]
@@ -134,8 +134,9 @@ package struct SlushModel {
         try #when(locations[process]! == .respond)
         let request = try #oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
         let msg = request.firstValue!
-        let color = pick[hostOf[process]!]! == noColor ? msg.color : pick[hostOf[process]!]!
-        pick[hostOf[process]!] = color
+        let host = hostOf[process]!
+        let color = pick[host]! == noColor ? msg.color : pick[host]!
+        pick[host] = color
         message.remove(request)
         message.insert(Message.first(Exchange(type: .reply, src: process, dst: msg.src, color: color)))
         locations[process] = .queryLoop
@@ -153,11 +154,14 @@ package struct SlushModel {
 
     @TLAName("QuerySampleSet") @Action mutating func sample(@In(\Self.slushLoopProcess) process: ID) throws {
         try #when(locations[process]! == .sample)
-        let others = slushQueryProcess.filter { other in hostOf[other]! != hostOf[process]! }
+        let hosts = hostOf
+        let host = hosts[process]!
+        let others = slushQueryProcess.filter { other in hosts[other]! != host }
         let group = try #oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
         sampleSet[process] = group
+        let color = pick[host]!
         message.formUnion(Set(group.map { destination in
-            Message.first(Exchange(type: .query, src: process, dst: destination, color: pick[hostOf[process]!]!))
+            Message.first(Exchange(type: .query, src: process, dst: destination, color: color))
         }))
         locations[process] = .tally
     }
@@ -168,14 +172,15 @@ package struct SlushModel {
             && entry.firstValue!.dst == process && sampleSet[process]!.contains(entry.firstValue!.src) }
         let replies = Set(received.map { entry in entry.firstValue! })
         try #when(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
+        let host = hostOf[process]!
         if replies.filter({ reply in reply.color == .red }).count >= pickFlipThreshold {
-            pick[hostOf[process]!] = .red
+            pick[host] = .red
         } else if replies.filter({ reply in reply.color == .blue }).count >= pickFlipThreshold {
-            pick[hostOf[process]!] = .blue
+            pick[host] = .blue
         }
         message = message.subtracting(received)
         sampleSet[process] = Set<ID>()
-        loopVariant[process] = loopVariant[process]! + 1
+        loopVariant[process]! += 1
         locations[process] = .execute
     }
 

@@ -24,7 +24,7 @@ package struct PrisonerSingleSwitchModel {
     private(set) package var announced: Bool = false
     private(set) package var signalled: [String: Int]
     private(set) package var light: Light
-    @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = Set<String>()
+    @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = []
 
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners
@@ -39,21 +39,19 @@ package struct PrisonerSingleSwitchModel {
         if prisoner == designatedCounter {
             if light == .on {
                 light = .off
-                count = count + 1
+                count += 1
             }
             announced = count >= victoryThreshold
         } else if light == .off && signalled[prisoner]! < signalLimit {
             light = .on
-            signalled[prisoner] = signalled[prisoner]! + 1
+            signalled[prisoner]! += 1
         }
         visitedPrisoners.insert(prisoner)
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
-            && Set<Bool>([false, true]).contains(announced)
             && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]!) }
-            && Set<Light>([.off, .on]).contains(light)
             && visitedPrisoners.isSubset(of: prisoners)
     }
 

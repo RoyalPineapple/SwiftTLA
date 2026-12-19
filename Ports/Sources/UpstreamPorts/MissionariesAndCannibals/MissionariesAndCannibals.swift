@@ -53,8 +53,7 @@ package struct MissionariesAndCannibalsModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set<Bank>([.east, .west]).contains(boat)
-            && Set(people.keys) == Set(Bank.allCases)
+        Set(people.keys) == Set(Bank.allCases)
             && Bank.allCases.allSatisfy { bank in people[bank]!.isSubset(of: missionaries.union(cannibals)) }
     }
 

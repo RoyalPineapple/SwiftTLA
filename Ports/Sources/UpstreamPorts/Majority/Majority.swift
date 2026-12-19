@@ -38,7 +38,7 @@ package struct MajorityModel {
         } else if candidate == vote {
             balance += 1
         } else {
-            balance = balance - 1
+            balance -= 1
         }
         nextVote += 1
     }

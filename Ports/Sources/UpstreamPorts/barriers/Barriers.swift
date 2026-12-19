@@ -143,7 +143,7 @@ package struct BarriersModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && firstGatePermits >= 0 && secondGatePermits >= 0
-            && Set(locations.keys) == Set(processes) && processes.allSatisfy { process in Location.allCases.contains(locations[process]!) }
+            && Set(locations.keys) == Set(processes)
     }
 
     @TLAName("LockInv") @Invariant var lockInvariant: Bool {

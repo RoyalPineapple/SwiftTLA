@@ -29,7 +29,7 @@ package struct EWD998SequenceChannel {
     }
 
     static func initialInbox(_ count: Int, tokenHolder: Int) -> [Int: [Message]] {
-        let token: Message = OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: Color.black))
+        let token = Message.second(Token(type: "tok", q: 0, color: Color.black))
         return Dictionary(uniqueKeysWithValues: (0..<count).map { node in
             (node, node == tokenHolder ? [token] : [Message]())
         })
@@ -45,7 +45,7 @@ package struct EWD998SequenceChannel {
         try #when(message.secondValue != nil)
         let token = message.secondValue!
         try #when(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
-        inbox[n - 1]!.append(OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: .white)))
+        inbox[n - 1]!.append(Message.second(Token(type: "tok", q: 0, color: .white)))
         inbox[0]!.remove(at: index)
         color[0] = .white
     }
@@ -57,7 +57,7 @@ package struct EWD998SequenceChannel {
         try #when(message.secondValue != nil)
         let token = message.secondValue!
         let forwarded = Token(type: "tok", q: token.q + counter[i]!, color: color[i]! == .black ? .black : token.color)
-        inbox[i - 1]!.append(OneOf<Payload, Token>.second(forwarded))
+        inbox[i - 1]!.append(Message.second(forwarded))
         inbox[i]!.remove(at: index)
         color[i] = .white
     }
@@ -67,14 +67,14 @@ package struct EWD998SequenceChannel {
     @TLAName("SendMsg") @Action mutating func send(@In(\Self.nodes) i: Int) throws {
         try #when(active[i]!)
         let recipient = try #oneOf(nodes.filter { $0 != i })
-        counter[i] = counter[i]! + 1
-        inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
+        counter[i]! += 1
+        inbox[recipient]!.append(Message.first(Payload(type: "pl")))
     }
 
     @TLAName("RecvMsg") @Action mutating func receive(@In(\Self.nodes) i: Int) throws {
         let index = try #oneOf(0..<inbox[i]!.count)
         try #when(inbox[i]![index].firstValue != nil)
-        counter[i] = counter[i]! - 1
+        counter[i]! -= 1
         color[i] = .black
         active[i] = true
         inbox[i]!.remove(at: index)
@@ -105,16 +105,15 @@ package struct EWD998SequenceChannel {
     static func wellTyped(_ message: Message) -> Bool {
         let carriesToken = message.secondValue != nil
         return carriesToken
-            ? message.secondValue!.type == "tok" && Color.allCases.contains(message.secondValue!.color)
+            ? message.secondValue!.type == "tok"
             : message.firstValue!.type == "pl"
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(counter.keys) == Set(nodes)
             && Set(color.keys) == Set(nodes) && Set(inbox.keys) == Set(nodes)
-            && tokenPositions.count == 1 && nodes.allSatisfy { node in
-                Color.allCases.contains(color[node]!) && inbox[node]!.allSatisfy { message in Self.wellTyped(message) }
-            }
+            && tokenPositions.count == 1
+            && nodes.allSatisfy { node in inbox[node]!.allSatisfy { message in Self.wellTyped(message) } }
     }
 
     var tokenPosition: Pair<Int, Int> { #choose(from: tokenPositions) { _ in true } }

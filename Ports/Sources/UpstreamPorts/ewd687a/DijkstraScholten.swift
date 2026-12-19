@@ -55,8 +55,8 @@ package struct DijkstraScholtenModel {
         let peer = try #oneOf(processes)
         let edge = [process, peer]
         try #when(edges.contains(edge))
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! + 1
-        messages[edge] = messages[edge]! + 1
+        awaitingAcknowledgment[edge]! += 1
+        messages[edge]! += 1
     }
 
     @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
@@ -71,8 +71,8 @@ package struct DijkstraScholtenModel {
         }
         try #when(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
         if neutralAfterAck { parentEdge[process] = [Node]() }
-        awaitingReply[edge] = awaitingReply[edge]! - 1
-        acknowledgments[edge] = acknowledgments[edge]! + 1
+        awaitingReply[edge]! -= 1
+        acknowledgments[edge]! += 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
@@ -84,8 +84,8 @@ package struct DijkstraScholtenModel {
                         awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
             parentEdge[process] = edge
         }
-        messages[edge] = messages[edge]! - 1
-        awaitingReply[edge] = awaitingReply[edge]! + 1
+        messages[edge]! -= 1
+        awaitingReply[edge]! += 1
         active[process] = true
     }
 
@@ -94,8 +94,8 @@ package struct DijkstraScholtenModel {
         let edge = [process, peer]
         try #when(edges.contains(edge))
         try #when(acknowledgments[edge]! > 0)
-        acknowledgments[edge] = acknowledgments[edge]! - 1
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
+        acknowledgments[edge]! -= 1
+        awaitingAcknowledgment[edge]! -= 1
     }
 
     @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {

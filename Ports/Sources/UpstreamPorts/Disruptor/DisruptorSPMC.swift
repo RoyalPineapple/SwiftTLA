@@ -115,9 +115,7 @@ package struct DisruptorSPMCModel {
     @TLAName("TypeOk") @Invariant var typeOK: Bool {
         Set(buffer.slots.keys) == Set(indices) && Set(buffer.readers.keys) == Set(indices) && Set(buffer.writers.keys) == Set(indices)
             && indices.allSatisfy { index in
-                let slot = buffer.slots[index]!
-                return (slot == Slot.second(emptySlot) || slot == Slot.first(slot.firstValue!))
-                    && buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
+                buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
             }
             && Set(readPosition.keys) == readers && Set(phase.keys) == threads && Set(consumed.keys) == readers
             && readers.allSatisfy { reader in consumed[reader]!.allSatisfy { sequence in sequence >= 0 } }

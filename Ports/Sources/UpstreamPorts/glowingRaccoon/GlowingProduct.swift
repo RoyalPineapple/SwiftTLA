@@ -40,9 +40,9 @@ package struct GlowingProductModel {
         stage = "denatured"
         tee = "TooHot"
         primer += hybrids
-        longTemplate = longTemplate + longHybrid + shortLongDouble + 2 * longLongDouble
-        shortTemplate = shortTemplate + shortHybrid + shortLongDouble + tinyShortDouble
-        tinyTemplate = tinyTemplate + tinyHybrid + tinyShortDouble + 2 * product
+        longTemplate += longHybrid + shortLongDouble + 2 * longLongDouble
+        shortTemplate += shortHybrid + shortLongDouble + tinyShortDouble
+        tinyTemplate += tinyHybrid + tinyShortDouble + 2 * product
         longHybrid = 0
         shortHybrid = 0
         tinyHybrid = 0
@@ -67,10 +67,10 @@ package struct GlowingProductModel {
         try #when(count >= 1 && count <= primer)
         tee = "Warm"
         stage = "annealed"
-        primer = primer - count
-        longTemplate = longTemplate - long
-        shortTemplate = shortTemplate - short
-        tinyTemplate = tinyTemplate - tiny
+        primer -= count
+        longTemplate -= long
+        shortTemplate -= short
+        tinyTemplate -= tiny
         longHybrid += long
         shortHybrid += short
         tinyHybrid += tiny

@@ -43,7 +43,7 @@ package struct GameOfLifeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(grid.keys) == positions && positions.allSatisfy { position in Set([false, true]).contains(grid[position]!) }
+        Set(grid.keys) == positions
     }
 }
 

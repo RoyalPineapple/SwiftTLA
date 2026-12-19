@@ -45,7 +45,7 @@ package struct PrisonersModel {
     mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
         if !switchAUp && timesSwitched[prisoner]! < 2 {
             switchAUp = true
-            timesSwitched[prisoner] = timesSwitched[prisoner]! + 1
+            timesSwitched[prisoner]! += 1
         } else {
             switchBUp = !switchBUp
         }
@@ -67,8 +67,8 @@ package struct PrisonersModel {
 
     @TLAName("CountInvariant") @Invariant var countInvariant: Bool {
         let total = Self.sum(timesSwitched, otherPrisoners)
-        let oneIfUp = switchAUp ? 1 : 0
-        return Set([total - oneIfUp, total - oneIfUp + 1]).contains(count)
+        let lowest = switchAUp ? total - 1 : total
+        return count == lowest || count == lowest + 1
     }
 
     @TLAName("Safety") @Temporal var safety: TemporalProperty {

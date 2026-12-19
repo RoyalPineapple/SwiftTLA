@@ -77,26 +77,26 @@ package struct NonBlockingAtomicCommitModel {
         coordinator.request[member] = true
     }
     @TLAName("getVote") @Action mutating func recordVote(@In(\Self.participants) member: Member) throws {
-        try #when(collecting && allRequested && coordinator.vote[member]! == Vote.waiting && participant[member]!.voteSent)
+        try #when(collecting && allRequested && coordinator.vote[member]! == .waiting && participant[member]!.voteSent)
         coordinator.vote[member] = participant[member]!.vote
     }
     @TLAName("detectFault") @Action mutating func abortOnMissingVote(@In(\Self.participants) member: Member) throws {
-        try #when(collecting && allRequested && coordinator.vote[member]! == Vote.waiting)
+        try #when(collecting && allRequested && coordinator.vote[member]! == .waiting)
         try #when(!participant[member]!.alive && !participant[member]!.voteSent)
         coordinator.decision = Decision.abort
     }
     @TLAName("makeDecision") @Action mutating func decideFromVotes() throws {
         try #when(collecting)
-        try #when(participants.allSatisfy { member in coordinator.vote[member]! != Vote.waiting })
-        if participants.allSatisfy({ member in coordinator.vote[member]! == Vote.yes }) {
+        try #when(participants.allSatisfy { member in coordinator.vote[member]! != .waiting })
+        if participants.allSatisfy({ member in coordinator.vote[member]! == .yes }) {
             coordinator.decision = Decision.commit
         } else {
             coordinator.decision = Decision.abort
         }
     }
     @TLAName("coordBroadcast") @Action mutating func sendDecision(@In(\Self.participants) member: Member) throws {
-        try #when(coordinator.alive && coordinator.decision != Decision.undecided)
-        try #when(coordinator.broadcast[member]! == Decision.notsent)
+        try #when(coordinator.alive && coordinator.decision != .undecided)
+        try #when(coordinator.broadcast[member]! == .notsent)
         coordinator.broadcast[member] = coordinator.decision
     }
     @TLAName("coordDie") @Action mutating func failCoordinator() throws {
@@ -110,62 +110,62 @@ package struct NonBlockingAtomicCommitModel {
         participant[member]!.voteSent = true
     }
     @TLAName("abortOnVote") @Action mutating func abortAfterNoVote(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == Decision.undecided)
-        try #when(participant[member]!.voteSent && participant[member]!.vote == Vote.no)
-        participant[member]!.decision = Decision.abort
+        try #when(participant[member]!.alive && participant[member]!.decision == .undecided)
+        try #when(participant[member]!.voteSent && participant[member]!.vote == .no)
+        participant[member]!.decision = .abort
     }
     @TLAName("abortOnTimeoutRequest") @Action mutating func abortBeforeVoteRequest(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == Decision.undecided)
+        try #when(participant[member]!.alive && participant[member]!.decision == .undecided)
         try #when(!coordinator.alive && !coordinator.request[member]!)
-        participant[member]!.decision = Decision.abort
+        participant[member]!.decision = .abort
     }
     @TLAName("forward") @Action mutating func forwardDecision(@In(\Self.participants) sender: Member, @In(\Self.participants) receiver: Member) throws {
         try #when(sender != receiver && participant[sender]!.alive)
         let message = decideBeforeForwarding ? participant[sender]!.decision : participant[sender]!.forward[sender]!
-        try #when(message != Decision.notsent)
-        try #when(participant[sender]!.forward[receiver]! == Decision.notsent)
+        try #when(message != .notsent)
+        try #when(participant[sender]!.forward[receiver]! == .notsent)
         participant[sender]!.forward[receiver] = message
     }
     @TLAName("preDecideOnForward") @Action mutating func stageForwardedDecision(@In(\Self.participants) receiver: Member, @In(\Self.participants) sender: Member) throws {
         try #when(!decideBeforeForwarding)
         try #when(receiver != sender && participant[receiver]!.alive)
-        try #when(participant[receiver]!.forward[receiver]! == Decision.notsent)
-        try #when(participant[sender]!.forward[receiver]! != Decision.notsent)
+        try #when(participant[receiver]!.forward[receiver]! == .notsent)
+        try #when(participant[sender]!.forward[receiver]! != .notsent)
         participant[receiver]!.forward[receiver] = participant[sender]!.forward[receiver]!
     }
     @TLAName("preDecide") @Action mutating func stageCoordinatorDecision(@In(\Self.participants) member: Member) throws {
         try #when(!decideBeforeForwarding)
-        try #when(participant[member]!.alive && participant[member]!.forward[member]! == Decision.notsent)
-        try #when(coordinator.broadcast[member]! != Decision.notsent)
+        try #when(participant[member]!.alive && participant[member]!.forward[member]! == .notsent)
+        try #when(coordinator.broadcast[member]! != .notsent)
         participant[member]!.forward[member] = coordinator.broadcast[member]!
     }
     @TLAName("decideNB") @Action mutating func decideAfterForwarding(@In(\Self.participants) member: Member) throws {
         try #when(!decideBeforeForwarding)
         try #when(participant[member]!.alive)
-        try #when(participants.allSatisfy { peer in participant[member]!.forward[peer]! != Decision.notsent })
+        try #when(participants.allSatisfy { peer in participant[member]!.forward[peer]! != .notsent })
         participant[member]!.decision = participant[member]!.forward[member]!
     }
     @TLAName("decide") @Action mutating func acceptCoordinatorDecision(@In(\Self.participants) member: Member) throws {
-        try #when(decideBeforeForwarding && participant[member]!.alive && participant[member]!.decision == Decision.undecided)
-        try #when(coordinator.broadcast[member]! != Decision.notsent)
+        try #when(decideBeforeForwarding && participant[member]!.alive && participant[member]!.decision == .undecided)
+        try #when(coordinator.broadcast[member]! != .notsent)
         participant[member]!.decision = coordinator.broadcast[member]!
     }
     @TLAName("decideOnForward") @Action mutating func acceptForwardedDecision(@In(\Self.participants) receiver: Member, @In(\Self.participants) sender: Member) throws {
         try #when(decideBeforeForwarding && receiver != sender && participant[receiver]!.alive)
-        try #when(participant[receiver]!.decision == Decision.undecided && participant[sender]!.forward[receiver]! != Decision.notsent)
+        try #when(participant[receiver]!.decision == .undecided && participant[sender]!.forward[receiver]! != .notsent)
         participant[receiver]!.decision = participant[sender]!.forward[receiver]!
     }
     @Action mutating func abortOnTimeout(@In(\Self.participants) member: Member) throws {
-        try #when(participant[member]!.alive && participant[member]!.decision == Decision.undecided && !coordinator.alive)
+        try #when(participant[member]!.alive && participant[member]!.decision == .undecided && !coordinator.alive)
         try #when(participants.allSatisfy { live in
-            !participant[live]!.alive || coordinator.broadcast[live]! == Decision.notsent
+            !participant[live]!.alive || coordinator.broadcast[live]! == .notsent
         })
         try #when(participants.allSatisfy { sender in
             participant[sender]!.alive || participants.allSatisfy { receiver in
-                !participant[receiver]!.alive || participant[sender]!.forward[receiver]! == Decision.notsent
+                !participant[receiver]!.alive || participant[sender]!.forward[receiver]! == .notsent
             }
         })
-        participant[member]!.decision = Decision.abort
+        participant[member]!.decision = .abort
     }
     @TLAName("parDie") @Action mutating func failParticipant(@In(\Self.participants) member: Member) throws {
         try #when(participant[member]!.alive)
@@ -194,8 +194,8 @@ package struct NonBlockingAtomicCommitModel {
     @TLAName("AC4_alt") @Temporal var stableDecisions: TemporalProperty {
         .alwaysStep(on: participant) { before, after in
             participants.allSatisfy { member in
-                (before[member]!.decision != Decision.commit || after[member]!.decision == Decision.commit)
-                    && (before[member]!.decision != Decision.abort || after[member]!.decision == Decision.abort)
+                (before[member]!.decision != .commit || after[member]!.decision == .commit)
+                    && (before[member]!.decision != .abort || after[member]!.decision == .abort)
             }
         }
     }

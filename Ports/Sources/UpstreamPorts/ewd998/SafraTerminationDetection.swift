@@ -56,14 +56,14 @@ package struct SafraTerminationDetectionModel {
         try #when(active[sender]!)
         let recipient = try #oneOf(nodes)
         try #when(recipient != sender)
-        counter[sender] = counter[sender]! + 1
-        pending[recipient] = pending[recipient]! + 1
+        counter[sender]! += 1
+        pending[recipient]! += 1
     }
 
     @TLAName("RecvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
         try #when(pending[recipient]! > 0)
-        pending[recipient] = pending[recipient]! - 1
-        counter[recipient] = counter[recipient]! - 1
+        pending[recipient]! -= 1
+        counter[recipient]! -= 1
         color[recipient] = .black
         active[recipient] = true
     }
@@ -78,7 +78,6 @@ package struct SafraTerminationDetectionModel {
     }
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
-            && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) && Color.allCases.contains(color[node]!) }
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
             && nodes.allSatisfy { node in pending[node]! >= 0 } && nodes.contains(token.pos)
     }

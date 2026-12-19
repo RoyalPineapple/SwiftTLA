@@ -183,7 +183,7 @@ package struct AtomicCommitProtocolModel {
                 && Set([undecided, commit, abort]).contains(participant[member]!.decision)
         } && Set(coordinator.request.keys) == participants && Set(coordinator.vote.keys) == participants
             && Set(coordinator.broadcast.keys) == participants && participants.allSatisfy { member in
-                Set([false, true]).contains(coordinator.request[member]!) && Set([waiting, yes, no]).contains(coordinator.vote[member]!)
+                Set([waiting, yes, no]).contains(coordinator.vote[member]!)
                     && Set([commit, abort, notsent]).contains(coordinator.broadcast[member]!)
             }
             && Set([commit, abort, undecided]).contains(coordinator.decision)

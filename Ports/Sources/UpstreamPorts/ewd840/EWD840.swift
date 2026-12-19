@@ -63,14 +63,12 @@ package struct EWD840Model {
     var terminated: Bool { nodes.allSatisfy { node in !active[node]! } }
     var inductiveInvariant: Bool {
         nodes.allSatisfy { node in tpos >= node || !active[node]! }
-            || (0...tpos).contains { node in color[node]! == Color.black }
+            || (0...tpos).contains { node in color[node]! == .black }
             || tcolor == .black
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
-            && nodes.allSatisfy { node in Set([true, false]).contains(active[node]!) && Color.allCases.contains(color[node]!) }
-            && nodes.contains(tpos)
+        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes) && nodes.contains(tpos)
     }
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool { !terminationDetected || terminated }
     @TLAName("Inv") @Invariant var invariant: Bool { inductiveInvariant }

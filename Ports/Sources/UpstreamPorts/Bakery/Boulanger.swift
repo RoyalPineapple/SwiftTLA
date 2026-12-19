@@ -125,9 +125,8 @@ package struct BoulangerModel {
         let theirs = numbers[other]!
         let observed = previous[id]!
         if theirs == 0 || mine < theirs || (mine == theirs && id < other) || (observed != -1 && theirs != observed) {
-            let remaining = unchecked[id]!.subtracting(Set([other]))
-            unchecked[id] = remaining
-            return .completed(!remaining.isEmpty)
+            unchecked[id]!.remove(other)
+            return .completed(!unchecked[id]!.isEmpty)
         } else {
             previous[id] = theirs
             return .pending
@@ -167,7 +166,6 @@ package struct BoulangerModel {
             && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes) && Set(previous.keys) == Set(processes)
             && processes.allSatisfy { id in
                 tickets.contains(numbers[id]!)
-                    && Set([false, true]).contains(choosing[id]!)
                     && unchecked[id]!.isSubset(of: Set(processes))
                     && tickets.contains(maxima[id]!)
                     && processes.contains(nextMembers[id]!)

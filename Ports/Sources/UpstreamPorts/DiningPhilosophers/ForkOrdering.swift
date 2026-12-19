@@ -33,7 +33,7 @@ package struct ForkOrdering {
         try #when(seat % 2 != 0 || held[seat]! == Set([right]))
         try #when(available.contains(seat))
         available.remove(seat)
-        held[seat] = held[seat]!.union(Set([seat]))
+        held[seat]!.insert(seat)
     }
 
     @TLAName("TakeRight") @Action mutating func takeRight(@In(\Self.seats) seat: Int) throws {
@@ -41,7 +41,7 @@ package struct ForkOrdering {
         try #when(seat % 2 != 1 || held[seat]! == Set([seat]))
         try #when(available.contains(right))
         available.remove(right)
-        held[seat] = held[seat]!.union(Set([right]))
+        held[seat]!.insert(right)
     }
 
     @TLAName("Release") @Action mutating func release(@In(\Self.seats) seat: Int) throws {
