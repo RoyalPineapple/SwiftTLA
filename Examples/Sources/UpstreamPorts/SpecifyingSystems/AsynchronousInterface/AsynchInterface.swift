@@ -48,16 +48,3 @@ package struct AsynchInterfaceModel {
         dataValues.contains(value) && (0...1).contains(ready) && (0...1).contains(acknowledged)
     }
 }
-
-package enum AsynchInterfaceChecks {
-    package typealias Run = AsynchInterfaceModel.Machine.ValidationScenario
-
-    private static func run(_ name: String, _ configuration: AsynchInterfaceModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.TypeInvariant])
-    }
-
-    package static let upstream = run("Upstream", .init(dataValues: [.d1, .d2, .d3]))
-    package static let apAsynchInterface = run("APAsynchInterface", .init(dataValues: [.ap1, .ap2]))
-    package static let mixedData = run("MixedData", .init(dataValues: [.d1, .ap1]))
-    package static let scenarios = [upstream, apAsynchInterface, mixedData]
-}

@@ -145,17 +145,3 @@ package struct PublishedVoteProofModel {
         (configuration: .init(choices: SwiftTLA.formalProjection(proposals)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 }
-
-package enum PublishedVoteProofChecks {
-    package typealias Run = PublishedVoteProofModel.Machine.ValidationScenario
-
-    package static var published: Run {
-        get throws {
-            .run("published",
-                     configuration: .init(proposals: [.one, .two], voters: [.a1, .a2, .a3], ballots: [0, 1, 2],
-                                          quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
-                     checking: [.TypeOK, .VInv1, .VInv2, .VInv3, .VInv4, .Refines],
-                     deadlock: nil)
-        }
-    }
-}

@@ -66,17 +66,3 @@ package struct TransactionCommitModel {
         noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager] == .aborted }
     }
 }
-
-package enum TransactionCommitChecks {
-    package typealias Run = TransactionCommitModel.Machine.ValidationScenario
-
-    package static let threeManagers = run("threeManagers", .init(resourceManagers: [.r1, .r2, .r3]))
-    package static let aptCommit = run("APTCommit", .init(resourceManagers: [.ap1, .ap2, .ap3]))
-    package static let oneManager = run("OneManager", .init(resourceManagers: [.r1]))
-    package static let oneAPManager = run("OneAPManager", .init(resourceManagers: [.ap1]))
-    package static let scenarios = [threeManagers, aptCommit, oneManager, oneAPManager]
-
-    private static func run(_ name: String, _ configuration: TransactionCommitModel.Machine.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.TCTypeOK, .TCConsistent], deadlock: nil)
-    }
-}

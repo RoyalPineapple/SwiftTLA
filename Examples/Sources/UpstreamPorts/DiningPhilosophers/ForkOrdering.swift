@@ -75,12 +75,3 @@ package struct ForkOrdering {
         .alwaysEventually(held[seat].count == 2)
     }
 }
-
-package enum ForkOrderingChecks {
-    package typealias Run = ForkOrdering.Machine.ValidationScenario
-
-    package static let standard = Run.run("Standard", configuration: .init(seatCount: 5),
-        checking: [.TypeOK, .NoDeadlock, .NoLivelock, .NoStarvation])
-    package static let animation = Run.run("Animation", configuration: .init(seatCount: 5), checking: [])
-    package static let scenarios = [standard, animation]
-}

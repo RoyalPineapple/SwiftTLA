@@ -290,12 +290,3 @@ package struct KVsnapModel {
         .eventually(Self.transactionIDs.allSatisfy { id in position[id] == .finished })
     }
 }
-
-package enum KVsnapChecks {
-    package typealias Run = KVsnapModel.Machine.ValidationScenario
-
-    package static let mckVsnap = Run.run("MCKVsnap",
-        checking: [.TypeOK, .SnapshotIsolation, .Termination])
-
-    package static let scenarios = [mckVsnap]
-}

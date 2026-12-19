@@ -77,17 +77,3 @@ package struct NQueensModel {
     @TLAName("NoSolutions") @Invariant var noSolutions: Bool { solutions.isEmpty }
     @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
-
-package enum NQueensChecks {
-    package typealias Run = NQueensModel.Machine.ValidationScenario
-
-    package static let fourQueens = run("FourQueens", boardSize: 4)
-    package static let oneQueen = run("OneQueen", boardSize: 1)
-
-    private static func run(_ name: String, boardSize: Int) -> Run {
-        .run(name,
-             configuration: .init(boardSize: boardSize),
-             checking: [.Invariant, .TypeInvariant, .Termination],
-             expectingViolations: [.NoSolutions])
-    }
-}

@@ -88,17 +88,3 @@ package struct DieHardestModel {
         !(c1.keys.contains { j in c1[j] == goal } && c2.keys.contains { j in c2[j] == goal })
     }
 }
-
-package enum DieHardestChecks {
-    package typealias Run = DieHardestModel.Machine.ValidationScenario
-
-    package static var mcDieHardest: Run {
-        get throws {
-            .run("MCDieHardest",
-                     configuration: .init(capacities: [TotalMap(["j1": 5, "j2": 3]), TotalMap(["j1": 5, "j2": 3, "j3": 3])], goal: 4),
-                     checking: [],
-                     expectingViolations: [.NotSolved],
-                     checkingMode: .decisiveCounterexample)
-        }
-    }
-}

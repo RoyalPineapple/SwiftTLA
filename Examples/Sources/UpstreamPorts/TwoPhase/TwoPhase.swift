@@ -25,12 +25,3 @@ package struct TwoPhaseModel {
         Set([0, 1]).contains(p) && Set([0, 1]).contains(c)
     }
 }
-
-package enum TwoPhaseChecks {
-    package typealias Run = TwoPhaseModel.Machine.ValidationScenario
-
-    package static let mcTwoPhase = Run.run("MCTwoPhase",
-        checking: [.Inv])
-
-    package static let scenarios = [mcTwoPhase]
-}

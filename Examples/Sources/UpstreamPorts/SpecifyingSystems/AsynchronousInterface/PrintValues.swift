@@ -36,9 +36,3 @@ package struct PrintValuesModel {
             && printValue(LabeledPlayer(label: "Here's a record: ", record: updated), returning: true)
     }
 }
-
-package enum PrintValuesChecks {
-    package typealias Run = PrintValuesModel.ValidationScenario
-
-    package static let published: Run = .init(name: "Upstream")
-}

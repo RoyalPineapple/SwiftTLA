@@ -16,12 +16,3 @@ package struct PublishedHourClock2Model {
         .init(hr: hr)
     }
 }
-
-package enum PublishedHourClock2Checks {
-    package typealias Run = PublishedHourClock2Model.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        checking: [.HC2])
-
-    package static let scenarios = [upstream]
-}
