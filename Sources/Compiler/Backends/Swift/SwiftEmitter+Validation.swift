@@ -195,6 +195,7 @@ extension SwiftEmitter {
         let configurationArgument = hasConfiguration ? "configuration: configuration" : ""
         let viewNames = program.behavior.namedViews.map { model.surface.authoredStruct?.views[$0.name] ?? $0.name }
         let profiles = program.behavior.fairnessProfiles
+        let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
         var hooks: [String] = ["""
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
@@ -208,7 +209,8 @@ extension SwiftEmitter {
         if hasRandomSubsetInitializer { hooks.append("public static var _samplesStarts: \(nativeBoolType) { true }") }
         if !profiles.isEmpty {
             hooks.append("""
-            public static var _fairnessGroupNames: [\(nativeStringType)] { \(profiles.map { String(reflecting: $0.name) }) }
+            public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
+            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
             public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Snapshot, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
@@ -219,7 +221,7 @@ extension SwiftEmitter {
         }
         if !viewRuns.isEmpty {
             hooks.append("""
-            public static var _viewNames: [\(nativeStringType)] { \(viewNames.map { String(reflecting: $0) }) }
+            public static var _viewNames: [\(nativeStringType)] { \(viewNames) }
             public static func _search(view: \(nativeIntType), initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Self>,
                 maximumStates: \(nativeIntType),
                 checking: SwiftTLA.ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),

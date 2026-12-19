@@ -95,6 +95,8 @@ package struct GeneratedSurface: Sendable {
         package var actionConstraintNames: [String] = []
         /// The Swift name of each `@StateView` property, by formal name.
         package var views: [String: String] = [:]
+        /// The Swift name of each @Fairness property, by formal name.
+        package var fairnessGroups: [String: String] = [:]
 
         package struct Process: Sendable {
             /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.

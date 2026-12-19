@@ -238,3 +238,23 @@ struct StuckVisitSystem {
         Passthrough(\.doorbell, .press)
     }
 }
+
+@TLAModel
+struct RenamedFairnessProfile {
+    private(set) var entered = false
+
+    @Fair @Process
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
+        while true {
+            try await wait(member)
+            try await enter(member)
+        }
+    }
+
+    @Step private func wait(_ member: Int) {}
+
+    @Step private mutating func enter(_ member: Int) { entered = member == 0 }
+
+    @TLAName("NoProgressAssumption") @Fairness
+    var noProgressAssumption: FairnessRule<Action> { .excluding([.wait, .enter]) }
+}

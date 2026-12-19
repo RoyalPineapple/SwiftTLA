@@ -52,7 +52,7 @@ struct StructCheckingClauseTests {
     func assumptionsOnly() throws {
         let model = try compiledFixture(EvenCapacity.self, in: fixture)
         for (value, expected) in [(0, false), (1, false), (2, true)] {
-            let configuration = try EvenCapacity.Configuration(capacity: value)
+            let configuration = EvenCapacity.Configuration(capacity: value)
             let scenario = AssumptionCheck("Even", model: EvenCapacity._modelDeclarationName,
                                            compilationIdentity: EvenCapacity._compilationIdentity,
                                            parameters: { try configuration.formalParameters() },

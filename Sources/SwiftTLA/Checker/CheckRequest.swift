@@ -82,7 +82,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package var usesView: Bool { view != nil }
     package var selectedViewOperator: String? { view.map { "__SwiftTLAView" + String($0) } }
     package var selectedViewName: String? { view.map { Machine._viewNames[$0] } }
-    package var selectedFairnessProfileName: String? { fairnessGroup.map { Machine._fairnessGroupNames[$0] } }
+    package var selectedFairnessProfileName: String? { fairnessGroup.map { Machine._formalFairnessGroupNames[$0] } }
     package var usesSampledInitialStates: Bool {
         if samplesStarts, case .simulation = checkingMode { return true }
         return false
