@@ -136,15 +136,6 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @StateView on a computed property of a @TLAModel struct.", source: node)
             }
             return []
-        case "Initial":
-            guard let variable = declaration.as(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-                  variable.attributes.contains(where: {
-                      $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Invariant"
-                  }) else {
-                throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant in a @TLAModel struct.",
-                    source: node)
-            }
-            return []
         case "Invariant", "Reachable", "Assumption", "Constraint":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription

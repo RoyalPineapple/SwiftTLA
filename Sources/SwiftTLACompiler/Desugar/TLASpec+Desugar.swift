@@ -185,7 +185,7 @@ extension CompiledModuleMetadata {
     layout: DeclTable, declarations: RenderedModule,
     prelude: [String], define: [String], postTranslation: [String],
     parameterNames: [String] = [], requiredModules: Set<StandardModule> = [],
-    fairnessProfile: CompiledFairnessProfile? = nil, initialSelection: PlusCalTranslationSection.InitialSelection? = nil
+    fairnessProfile: CompiledFairnessProfile? = nil
   ) throws -> AuthoredPlusCalModule {
     let translatorOwnedTermination: PropertyID?
     if let termination = layout.properties.first(where: { $0.formalName == "Termination" }),
@@ -232,8 +232,7 @@ extension CompiledModuleMetadata {
     let sections = try PlusCalTranslationSection.split(body: declarations.source.bodySections,
       before: constants + preludeDeclarations + declarations.refinements, after: postTranslationDeclarations,
       definitions: declarations.specificationDefinitions,
-      selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) },
-      initialSelection: initialSelection)
+      selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) })
     let module = AuthoredPlusCalModule(
       name: metadata.name,
       extendsModules: metadata.authoredPlusCalExtends + requiredModules.map(\.rawValue).sorted().filter { !metadata.authoredPlusCalExtends.contains($0) },

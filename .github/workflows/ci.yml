@@ -359,7 +359,7 @@ jobs:
           swift run --configuration debug --skip-build tlc-validate oracle export-pluscal \
             --output .build/canonical-corpus-export \
             --swift-tla-sha "${{ env.SWIFT_TLA_SHA }}" \
-            bakery boulanger kvsnap
+            boulanger kvsnap
 
       - name: Upload the revision-bound PlusCal inputs
         if: matrix.suite == 'upstream-examples'
@@ -401,7 +401,7 @@ jobs:
         run: |
           jq -e --arg sha "$SWIFT_TLA_SHA" '
             .schema == "CanonicalCorpusExport" and .swiftTLASHA == $sha and
-            (.cases | map(.module | ascii_downcase) | sort) == ["bakery", "boulanger", "kvsnap"] and
+            (.cases | map(.module | ascii_downcase) | sort) == ["boulanger", "kvsnap"] and
             all(.cases[]; (.files | length) >= 4)
           ' manifest.json
           jq -r '.cases[].files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum --strict --check

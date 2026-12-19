@@ -34,8 +34,7 @@ enum NativeStateConstruction {
         }
         let sites = NativeInitialPublication(viewMode: .sourceAccurate)
         sites.walk(initialBody)
-        let selection = emitter.model.program.behavior.initialInvariant.map { "_invariant\($0.ordinal)" }
-        guard let published = sites.snapshot(selection: selection) else {
+        guard let published = sites.snapshot() else {
             throw invalid("expected one Snapshot published as the initial result", at: initial)
         }
         try validateInitial(published, fields: fields, hidden: hidden)
@@ -186,38 +185,9 @@ enum NativeStateConstruction {
 private final class NativeInitialPublication: SyntaxVisitor {
     private var publications: [FunctionCallExprSyntax] = []
 
-    func snapshot(selection: String?) -> ExprSyntax? {
-        guard publications.count == 1, let append = publications.first,
-              let value = append.arguments.last?.expression else { return nil }
-        guard let selection else { return value }
-        guard FieldIdentityProjection.directName(value, "candidate"),
-              let appendItem = codeBlockItem(containing: append),
-              let branch = appendItem.parent?.as(CodeBlockItemListSyntax.self)?.parent?.as(CodeBlockSyntax.self)?.parent?
-                  .as(IfExprSyntax.self),
-              branch.elseBody == nil, branch.body.statements.count == 1,
-              branch.conditions.count == 1, let condition = branch.conditions.first?.condition.as(ExprSyntax.self),
-              let projected = condition.as(TryExprSyntax.self), projected.questionOrExclamationMark == nil,
-              let invariant = projected.expression.as(FunctionCallExprSyntax.self),
-              FieldIdentityProjection.qualified(invariant.calledExpression, root: "Self", member: selection),
-              invariant.arguments.first?.label?.text == "in",
-              invariant.arguments.first.map({ FieldIdentityProjection.directName($0.expression, "candidate") }) == true else { return nil }
-        return candidate(before: branch)
-    }
-
-    private func candidate(before branch: IfExprSyntax) -> ExprSyntax? {
-        guard let item = codeBlockItem(containing: branch),
-              let siblings = item.parent?.as(CodeBlockItemListSyntax.self),
-              let index = siblings.firstIndex(where: { $0.id == item.id }), index != siblings.startIndex,
-              let declaration = siblings[siblings.index(before: index)].item.as(VariableDeclSyntax.self),
-              declaration.bindingSpecifier.text == "let", declaration.bindings.count == 1,
-              let binding = declaration.bindings.first,
-              binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "candidate" else { return nil }
-        return binding.initializer?.value
-    }
-
-    private func codeBlockItem(containing expression: some ExprSyntaxProtocol) -> CodeBlockItemSyntax? {
-        let parent = expression.parent?.as(ExpressionStmtSyntax.self)?.parent ?? expression.parent
-        return parent?.as(CodeBlockItemSyntax.self)
+    func snapshot() -> ExprSyntax? {
+        guard publications.count == 1, let append = publications.first else { return nil }
+        return append.arguments.last?.expression
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {

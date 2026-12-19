@@ -308,9 +308,6 @@ extension ParserSession {
                 let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
                 components.invariants.append(.init(name: name, body: body, reference: reference))
                 invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
-                if property.selectsInitial {
-                    components.initialInvariantSelections.append(reference)
-                }
                 declarationLocations.properties["invariants.\(name)", default: []].append(offset)
             }
         }

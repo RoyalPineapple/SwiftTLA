@@ -401,7 +401,6 @@ Claims are what you expect to be true. They’re implemented as computed propert
 | `@Invariant` | True in each state that the machine can reach |
 | `@Reachable` | Some run gets to a state where this is true |
 | `@Temporal` | True of each complete run, over time |
-| `@Initial` (with `@Invariant`) | Limits which starting states are legal |
 | `@Assumption` | The configuration is correct before anything runs |
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
 | `@StateView` | Two states with the same view count as one state |

@@ -60,7 +60,6 @@ package struct StructModelSyntax {
         let displayLabel: String?
         let resultType: TypeSyntax
         let body: CodeBlockItemListSyntax
-        let selectsInitial: Bool
     }
 
     package let model: StructDeclSyntax
@@ -330,7 +329,6 @@ package struct StructModelSyntax {
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
-        try validateInitialPlacement(in: model)
         try validateTransitionPlacement(in: model)
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
@@ -684,36 +682,15 @@ package struct StructModelSyntax {
         }
     }
 
-    private static func validateInitialPlacement(in model: StructDeclSyntax) throws {
-        if let initial = attribute(named: "Initial", in: model.attributes) {
-            throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
-        }
-        for member in model.memberBlock.members where !member.decl.is(VariableDeclSyntax.self) {
-            if let attributed = member.decl.asProtocol(WithAttributesSyntax.self),
-               let initial = attribute(named: "Initial", in: attributed.attributes) {
-                throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
-            }
-        }
-    }
-
     private static func checkingDeclaration(
         _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings
     ) throws -> CheckingProperty? {
-        let initialMarkers = attributes.compactMap { $0.as(AttributeSyntax.self) }
-            .filter { SourceDeclarationTypes.attributeName($0) == "Initial" }
-        if initialMarkers.count > 1 {
-            throw SourceParseDiagnostic(message: "Use @Initial only once on an invariant.", source: initialMarkers[1])
-        }
-        let initial = initialMarkers.first
-        if let initial, let arguments = initial.arguments, arguments.as(LabeledExprListSyntax.self)?.isEmpty != true {
-            throw SourceParseDiagnostic(message: "@Initial takes no arguments.", source: initial)
-        }
         var property: CheckingProperty?
         for entry in attributes {
             guard let attribute = entry.as(AttributeSyntax.self) else { continue }
             guard let kind = SourceDeclarationTypes.attributeName(attribute) else {
                 if let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.sourceIdentifierName,
-                   CheckingProperty.Role(rawValue: name) != nil || name == "Initial" {
+                   CheckingProperty.Role(rawValue: name) != nil {
                     throw SourceParseDiagnostic(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
                 }
                 continue
@@ -787,10 +764,7 @@ package struct StructModelSyntax {
             let displayLabel = [.invariant, .reachable, .temporal].contains(role)
                 ? try Self.propertyDisplayLabel(in: attributes) : nil
             property = CheckingProperty(role: role, declaration: declaration, parameters: parameters, name: name,
-                displayLabel: displayLabel, resultType: resultType, body: body, selectsInitial: initial != nil)
-        }
-        if let initial, property?.role != .invariant {
-            throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
+                displayLabel: displayLabel, resultType: resultType, body: body)
         }
         return property
     }

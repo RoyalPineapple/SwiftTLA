@@ -1162,11 +1162,11 @@
     },
     {
       "id": "M7.4",
-      "title": "Complete parameterized, expression and membership initialization, constraints and selected initial invariants.",
+      "title": "Complete parameterized, expression and membership initialization and constraints.",
       "state": "open",
       "tests": [],
       "layers": [],
-      "open": "Whole row is open: Complete parameterized, expression and membership initialization, constraints and selected initial invariants."
+      "open": "Whole row is open: Complete parameterized, expression and membership initialization and constraints."
     },
     {
       "id": "M7.5",
@@ -1794,26 +1794,6 @@
           "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
         ],
         "remaining": "Entry call-name ambiguity distinguished separately. Test empty and singleton starts, valid supplied member and rejected nonmember, all starts, equal choice values and an unbounded domain."
-      },
-      {
-        "id": "S06",
-        "family": "Initialization",
-        "placement": "@Initial with @Invariant",
-        "entryDisposition": "supported",
-        "entryRule": "The marked invariant constrains start admission and has independently selected invariant semantics.",
-        "sources": [
-          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#checkingDeclaration",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#property.selectsInitial"
-        ],
-        "relatedConstructs": [
-          "M2.5",
-          "M7.4"
-        ],
-        "testLeads": [
-          "Tests/SwiftTLATests/Checker/InvariantInitialStatesTests.swift",
-          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift"
-        ],
-        "remaining": "Add a boundary where a later state violates the named invariant after both filtered and unfiltered starts. Do not recover filtered starts from visited states."
       },
       {
         "id": "S07",
@@ -3585,14 +3565,6 @@
         "signature": "public macro Invariant(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
         "cases": [
           "C01"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 56,
-        "signature": "public macro Initial() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
-        "cases": [
-          "S06"
         ]
       },
       {

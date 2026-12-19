@@ -78,36 +78,13 @@ extension IRProgram {
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
-        let initialSelection = try plusCalInitialSelectionNames.map { names in
-            guard let selected = declarations.selectedInitialPredicates else {
-                throw PlusCalTranslationSection.invalidInitialSelection()
-            }
-            var predicates = declarations.ordinaryInitialPredicates
-            if let index = layout.variables.firstIndex(where: { $0.declaration.origin == .programCounter }) {
-                predicates[index] = try .parsed(authoredAlgorithm.initialControl(for: layout.variables[index].id, renderer: renderer))
-            }
-            return PlusCalTranslationSection.InitialSelection(names: names, specification: layout.specificationName,
-                ordinaryPredicates: predicates, selectedPredicates: selected)
-        }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
             prelude: prelude, define: define,
             postTranslation: declarations.instances.map(\.text) + views + (typeInvariant.map { [$0.definition] } ?? []),
             parameterNames: layout.parameters.map { binderNames[$0.binder]! },
-            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile,
-            initialSelection: initialSelection)
+            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile)
         return try PlusCalEmitter(module: module, formalRenderer: renderer).render()
-    }
-
-    var plusCalInitialSelectionNames: PlusCalInitialSelectionNames? {
-        guard authoredAlgorithm != nil, behavior.initialInvariant != nil else { return nil }
-        let reserved = occupiedNames.union(exportedFunctions.names.values)
-        func available(_ prefix: String) -> String {
-            var name = prefix
-            while reserved.contains(name) { name += "_" }
-            return name
-        }
-        return .init(initial: available("__SwiftTLASelectedInit"), specification: available("__SwiftTLASelectedSpec"))
     }
 
     package func renderModule() throws -> RenderedModule {
@@ -377,13 +354,10 @@ extension IRProgram {
     /// In an authored algorithm this is the ordered `define` section. Its functions are nonrecursive,
     /// are unreachable from functions outside the section, and are not called with substituted initial state.
     private func stateReadingFunctionOrder() throws -> [ResolvedFunctionID] {
-        var roots = behavior.initializations.map { initialization -> IRExpr in
+        let roots = behavior.initializations.map { initialization -> IRExpr in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
             }
-        }
-        if let selected = behavior.initialInvariant {
-            roots += behavior.invariants.filter { $0.id == selected }.map(\.predicate.expression)
         }
         // The export graph numbers functions from one and visits direct callees in ordinal order.
         let callees = functions.map { $0.callees.map { $0.ordinal + 1 }.sorted() }
@@ -817,8 +791,6 @@ extension CompiledModuleMetadata {
             definitions: definitions, instances: instances, refinements: renderedRefinements,
             properties: Dictionary(uniqueKeysWithValues: (invariants + temporalProperties).map { ($0.0, $0.1.text) }),
             constraint: constraint?.text, actionConstraint: actionConstraint?.text,
-            ordinaryInitialPredicates: directOutput.ordinaryInitialPredicates,
-            selectedInitialPredicates: directOutput.selectedInitialPredicates,
             specificationDefinitions: directOutput.specificationDefinitions,
             temporalObligations: Dictionary(uniqueKeysWithValues: try behavior.temporalProperties.compactMap { property in
                 guard let obligations = try renderer.temporalObligations(property.expression) else { return nil }
@@ -1156,21 +1128,6 @@ extension CompiledModuleMetadata {
         }
         initialPredicates += try layout.variables.filter { intStateVariables.contains($0.id) }
             .map { try .parsed(intStatePredicate($0.formalName)) }
-        let ordinaryInitialPredicates = behavior.initialInvariant == nil ? [] : initialPredicates
-        var selectedInitialInvariant: CompiledStatePredicate?
-        if let selected = behavior.initialInvariant {
-            guard let invariant = behavior.invariants.first(where: { $0.id == selected }) else {
-                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                    path: "initialStates", expected: "the selected compiled invariant",
-                    actual: "missing invariant", nextSafeAction: "Compile the model again from its current source.")
-            }
-            selectedInitialInvariant = invariant
-            if let guard_ = try renderer.evaluationDefined(invariant.predicate.expression) {
-                initialPredicates.append(try .assembled(guard_).ifThen(.reference(invariant.name), otherwise: .literal(.bool(false))))
-            } else {
-                initialPredicates.append(try .reference(invariant.name))
-            }
-        }
         lines.append(try RenderedSpecificationDefinition.initialization(predicates: initialPredicates))
         lines.append(.blank)
 
@@ -1236,7 +1193,7 @@ extension CompiledModuleMetadata {
         var initialFailureEventExpressions: [TLASpelling] = []
         let requiredInitialFailures = InitialIntFailureObservation.required(
             behavior, layout: layout)
-        var initialFailureRecordEligible = selectedInitialInvariant == nil
+        var initialFailureRecordEligible = true
         func appendInitialEvaluationFailures(
             _ expression: IRExpr,
             after prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
@@ -1381,10 +1338,6 @@ extension CompiledModuleMetadata {
                 after: behavior.initializations.prefix(index), namePrefix: "Initial",
                 site: initialization)
         }
-        if let selectedInitialInvariant {
-            try appendInitialEvaluationFailures(selectedInitialInvariant.predicate.expression,
-                after: behavior.initializations[...], namePrefix: "SelectedInitial", site: nil)
-        }
         let initialFailureAggregate: String?
         if initialFailurePredicates.isEmpty {
             initialFailureAggregate = nil
@@ -1459,8 +1412,6 @@ extension CompiledModuleMetadata {
         return DirectModuleOutput(source: try completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
             initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures,
-            ordinaryInitialPredicates: ordinaryInitialPredicates,
-            selectedInitialPredicates: selectedInitialInvariant == nil ? nil : initialPredicates,
             specificationDefinitions: specificationDefinitions)
     }
 

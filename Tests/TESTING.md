@@ -129,9 +129,6 @@ and duplicate observations fail the job.
     Select the enclosing suite to include all three.
   - Declaration identity and CASE evaluation: `ActionDeclarationBindingTests`
     and `StructuredCaseSemanticsTests`.
-  - Process populations: `BakeryPopulationBoundaryTests` compares zero and
-    one process against generated TLC. It requires the upstream ports build
-    (`SWIFTTLA_UPSTREAM_EXAMPLES=1`), which includes `PortIntegration`.
   - Algorithm and engine: `ArraySortingAlgorithmTests`,
     `CompileTimeAlgorithmTLCTests`, `ConformanceAlgorithmTLCTests`,
     `LivenessAlgorithmTLCTests`, `ShortestTraceSearchPerInputTLCTests`,

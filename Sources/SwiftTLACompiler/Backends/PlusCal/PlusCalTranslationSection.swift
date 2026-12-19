@@ -2,20 +2,15 @@ import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
 
-package struct PlusCalInitialSelectionNames: Sendable {
-    let initial: String
-    let specification: String
-}
-
 struct RenderedSpecificationDefinition: Sendable, Equatable {
     let name: String
     let frame: [String]
     let fairness: [TLAExpressionSource]
 
-    func source(named name: String? = nil, startingWith initial: String = "Init") throws -> TLAModuleSource.Section {
+    func source(named name: String? = nil) throws -> TLAModuleSource.Section {
         let variables = frame.count == 1 ? frame[0] : "<<\(frame.joined(separator: ", "))>>"
         let stuttering = try TLAExpressionSource.assembled("[][Next]_\(raw: variables)")
-        return try Self.definition(named: name ?? self.name, predicates: [.reference(initial), stuttering] + fairness)
+        return try Self.definition(named: name ?? self.name, predicates: [.reference("Init"), stuttering] + fairness)
     }
 
     static func initialization(named name: String = "Init",
@@ -58,13 +53,6 @@ enum PlusCalTranslationSection {
         let profile: String
     }
 
-    struct InitialSelection {
-        let names: PlusCalInitialSelectionNames
-        let specification: String
-        let ordinaryPredicates: [TLAExpressionSource]
-        let selectedPredicates: [TLAExpressionSource]
-    }
-
     /// Splits the module between the translation and the declarations after it.
     ///
     /// A declaration after the translation that the translation itself uses (an initial-state predicate,
@@ -73,12 +61,11 @@ enum PlusCalTranslationSection {
     ///   - body: the ordered declarations and separators supplied to the formal module writer.
     ///   - before: the declarations that the PlusCal file states outside the translation and the translation never uses.
     ///   - after: the declarations that the PlusCal file states after the translation.
-    ///   - definitions: the emitted behavior specifications, before choosing a profile or start.
+    ///   - definitions: the emitted behavior specifications, before choosing a profile.
     static func split(
         body: [Section], before: [String], after: [String],
         definitions: [RenderedSpecificationDefinition] = [],
-        selecting specification: SpecificationSelection? = nil,
-        initialSelection: InitialSelection? = nil) throws -> (translation: [Section], after: [String]) {
+        selecting specification: SpecificationSelection? = nil) throws -> (translation: [Section], after: [String]) {
         var body = try body.filter(InspectedSection.hasContent).map(InspectedSection.init)
         if let specification {
             guard let baseline = body.firstIndex(where: { $0.names == [specification.original] }),
@@ -96,21 +83,6 @@ enum PlusCalTranslationSection {
         }
         let before = try before.map { try InspectedSection(.rendered($0)) }
         var after = try after.map { try InspectedSection(.rendered($0)) }
-        if let selection = initialSelection {
-            let specificationName = specification?.profile ?? selection.specification
-            guard let initial = body.firstIndex(where: { $0.names == ["Init"] }),
-                  let definition = definitions.first(where: { $0.name == specificationName }) else {
-                throw invalidInitialSelection()
-            }
-            // These declarations must survive replacement of the compiler's translation. The
-            // selected predicate follows its authored invariant, which remains outside as well.
-            after.append(try InspectedSection(RenderedSpecificationDefinition.initialization(named: selection.names.initial,
-                predicates: selection.selectedPredicates)))
-            after.append(try InspectedSection(definition.source(named: selection.names.specification,
-                startingWith: selection.names.initial)))
-            body[initial] = try InspectedSection(
-                RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates))
-        }
         while true {
             let translation = try retained(body: body, outside: before + after)
             let used = translation.reduce(into: Set<String>()) { $0.formUnion($1.references) }
@@ -125,12 +97,6 @@ enum PlusCalTranslationSection {
             }
             after = remaining
         }
-    }
-
-    static func invalidInitialSelection() -> CompilationDiagnostic {
-        .init(code: .compilationIdentityMismatch, stage: .rendering, path: "plusCal.initialStates",
-            expected: "the compiled Init and its specification", actual: "missing selected initialization",
-            nextSafeAction: "Compile the PlusCal export from the model with the selected initial predicate.")
     }
 
     /// - Parameters:

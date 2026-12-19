@@ -619,10 +619,8 @@
         {
           "path": "specifications/Bakery-Boulangerie/Bakery.tla",
           "role": "behavior dependency",
-          "reason": "This module contains the Bakery algorithm, safety invariants, ISpec, and proofs. The canonical BakeryModel selects Inv-defined initial states for MCBakery. Its generated TLA and native machine each matched their independent hosted oracles in the full matrix on fb1439bb.",
-          "implementations": [
-            "Sources/UpstreamPorts/Bakery/Bakery.swift"
-          ],
+          "reason": "Not ported. MCBakery selects ISpec, which starts from every state that satisfies Inv, and Swift models have no word for starting states chosen by an invariant.",
+          "implementations": [],
           "dispositionComplete": true
         },
         {
@@ -645,10 +643,8 @@
         {
           "path": "specifications/Bakery-Boulangerie/MCBakery.tla",
           "role": "configured root",
-          "reason": "The configuration binds N=2 and MaxNat=2, replaces Nat with 0..MaxNat, and selects ISpec. It checks MutualExclusion, TypeOK, and Inv with deadlock checking disabled. DeadlockFree and StarvationFree are commented out.",
-          "implementations": [
-            "Sources/UpstreamPorts/Bakery/Bakery.swift"
-          ],
+          "reason": "Not ported. The configuration binds N=2 and MaxNat=2, replaces Nat with 0..MaxNat, and selects ISpec, whose starting states are chosen by Inv. Swift models have no word for that.",
+          "implementations": [],
           "dispositionComplete": true
         },
         {
@@ -666,33 +662,10 @@
           "module": "specifications/Bakery-Boulangerie/MCBakery.tla",
           "configuration": "specifications/Bakery-Boulangerie/MCBakery.cfg",
           "required": true,
-          "status": "implemented",
-          "capabilityAudit": {
-            "moduleBlobSHA": "d9f40ecf2cb3cfb04e412dbe92265c803117766d",
-            "configurationBlobSHA": "b0af6112a142d531d26c36dd06ff3b5dea258d74",
-            "behaviorBlobSHA": "7f9329e1e3e9360b3939abb2713f638e7a2cbc72",
-            "initialization": "Bakery.tla line 502 defines ISpec as Inv /\\ [][Next]_vars. Inv is TypeOK /\\ IInv, not the fixed initial assignments of Init. Initial states must range over the finite typed shared/local functions and all nine declared control labels, then satisfy IInv. A native port starting only at ncs with zero tickets is not equivalent.",
-            "behavior": "The published configuration binds N=2 and MaxNat=2, substitutes NatOverride=0..MaxNat for Nat, and checks MutualExclusion, TypeOK, and Inv. ISpec has no fairness conjuncts. CHECK_DEADLOCK is explicitly FALSE, and the two commented temporal properties are not selected.",
-            "requiredCapability": "InitialStates(satisfying:) selects typed initial states and compiler-owned process locations for native checking and TLA+ export. Both full-matrix hosted parity paths passed on fb1439bb. Final PR-head admission remains outstanding.",
-            "criteria": [
-              "AC-04",
-              "AC-06",
-              "AC-08",
-              "AC-09",
-              "AC-15",
-              "AC-19"
-            ],
-            "scope": "The pinned input audit identified this capability. The canonical model and full-matrix hosted comparisons establish 655200 initial states and exact graph and check parity on fb1439bb."
-          },
+          "status": "missing",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [
-            {
-              "file": "Sources/UpstreamPorts/Bakery/Bakery.swift",
-              "scenario": "MCBakery",
-              "caseID": "bakery"
-            }
-          ],
+          "implementations": [],
           "evidence": []
         },
         {

@@ -1030,7 +1030,7 @@ extension SwiftEmitter {
         return "_selectedInitial.map(\\.\(field))"
     }
 
-    private mutating func initialStateSource(arguments: String, fragments: NativeExpressionFragments) throws -> (
+    private mutating func initialStateSource(fragments: NativeExpressionFragments) throws -> (
         code: String, scopes: [InitialScope]
     ) {
         var code = ""
@@ -1132,14 +1132,7 @@ extension SwiftEmitter {
                 code = ""
             }
         }
-        if let selected = program.behavior.initialInvariant {
-            let arguments = arguments.isEmpty ? "" : ", " + arguments
-            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...], fragments: fragments))\n"
-            code += "let candidate = \(executionState(values: variable))\n"
-            code += "if try Self._invariant\(selected.ordinal)(in: candidate, atLevel: 0\(arguments)) { SwiftTLA._appendNativeOutcome(&result, candidate) }\n"
-        } else {
-            code += "SwiftTLA._appendNativeOutcome(&result, \(executionState(values: variable)))\n"
-        }
+        code += "SwiftTLA._appendNativeOutcome(&result, \(executionState(values: variable)))\n"
         return (code, scopes)
     }
 
@@ -1212,7 +1205,7 @@ extension SwiftEmitter {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
-        let source = try initialStateSource(arguments: arguments, fragments: fragments)
+        let source = try initialStateSource(fragments: fragments)
         let hasRandomSubset = hasRandomSubsetInitializer
         let appendedParameters = parameters.isEmpty ? "" : ", " + parameters
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments

@@ -55,7 +55,6 @@ private let models: [PortModel] = [
     .init(id: "echo", file: "echo/Echo.swift", scenarios: { try [EchoChecks.mcEcho] }),
     .init(id: "ewd998", file: "ewd998/EWD998Termination.swift", scenarios: { [EWD998TerminationChecks.asyncTerminationDetection] }),
     .init(id: "sync-termination-detection", file: "ewd840/SyncTerminationDetection.swift", scenarios: { SyncTerminationDetectionChecks.scenarios }),
-    .init(id: "bakery", file: "Bakery/Bakery.swift", scenarios: { [BakeryChecks.mcBakery, BakeryChecks.oneProcess] }),
     .init(id: "boulanger", file: "Bakery/Boulanger.swift", scenarios: { [BoulangerChecks.mcBoulanger, BoulangerChecks.oneProcess] }),
     .init(id: "multicar-elevator", file: "MultiCarElevator/MultiCarElevator.swift", scenarios: { try MultiCarElevatorChecks.scenarios }),
     .init(id: "kvsnap", file: "KeyValueStore/KVsnap.swift", scenarios: { KVsnapChecks.scenarios }),

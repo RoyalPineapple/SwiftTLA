@@ -34,5 +34,4 @@ struct ViewIdentityTests {
         #expect(explored.transitions.count == 2)
         #expect(explored.states.map(\.state.history) == [0, 1])
     }
-
 }
