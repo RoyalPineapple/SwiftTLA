@@ -81,8 +81,10 @@ package struct ByzantineBroadcastModel {
     // Delivery can come solely from correct senders exactly when it adds no faulty message.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: receivedFromFaulty) }
 
+    // Upstream `pc \in [Proc -> Phases]`, written as its definition, so a check tests each value
+    // and does not build every function of `[Proc -> Phases]` for each state.
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
+        Set(phases.keys) == processes && processes.allSatisfy { process in Phase.allCases.contains(phases[process]!) }
             && correct.isSubset(of: processes) && faulty.isSubset(of: processes) && sent.isSubset(of: messages)
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in
                 inboxes[process]!.isSubset(of: sent.union(byzantineMessages))
