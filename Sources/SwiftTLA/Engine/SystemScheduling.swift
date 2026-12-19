@@ -1306,7 +1306,7 @@ struct SystemScheduling {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _box_22: SwiftTLA.TLAValue.IntegerLiteralType, _first_23: SwiftTLA.TLAValue.IntegerLiteralType, _second_24: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors0(from state: Snapshot, _box_22: SwiftTLA.TLAValue.IntegerLiteralType, _first_23: SwiftTLA.TLAValue.IntegerLiteralType, _second_24: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1333,7 +1333,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _wire_29: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors1(from state: Snapshot, _wire_29: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1360,7 +1360,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _wire_32: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors2(from state: Snapshot, _wire_32: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1387,7 +1387,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _step_34: SwiftTLA.TLAValue.IntegerLiteralType, _sending_35: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors3(from state: Snapshot, _step_34: SwiftTLA.TLAValue.IntegerLiteralType, _sending_35: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1414,7 +1414,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _step_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors4(from state: Snapshot, _step_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1441,7 +1441,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors5(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1468,7 +1468,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1554,12 +1554,12 @@ struct SystemScheduling {
             }
             return result
         }
-        private func _loadedModel() -> Swift.Result<SystemScheduling, any Swift.Error> {
-            Swift.Result(catching: {
-                    try Self._authoredModel(_execution, configuration: configuration)
-                })
+        private func _loadedModel() -> SwiftTLA._AuthoredLoad<SystemScheduling> {
+            SwiftTLA._authoredLoad {
+                try Self._authoredModel(_execution, configuration: configuration)
+            }
         }
-        private func _visitSuccessors(for action: Action, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>, checking context: inout CheckingContext<CheckingRegisters>?,
+        private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .input(box: let _box_22, first: let _first_23, second: let _second_24):
@@ -1638,7 +1638,7 @@ struct SystemScheduling {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: Swift.Result<SystemScheduling, any Swift.Error>, _ visit: (Action) throws -> Void) throws {
+        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
                 for _box_22 in _model._swiftTLADomain_input_0() {
@@ -1859,9 +1859,9 @@ struct SystemScheduling {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            let _loaded: Swift.Result<SystemScheduling, any Swift.Error> = Swift.Result(catching: {
-                    try Self._authoredModel(_execution, configuration: configuration)
-                })
+            let _loaded: SwiftTLA._AuthoredLoad<SystemScheduling> = SwiftTLA._authoredLoad {
+                try Self._authoredModel(_execution, configuration: configuration)
+            }
             if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .orderIsPermutation)
             }

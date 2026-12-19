@@ -1116,7 +1116,7 @@ package struct StronglyConnectedComponents {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1143,7 +1143,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1170,7 +1170,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1197,7 +1197,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1224,7 +1224,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1251,7 +1251,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1278,7 +1278,7 @@ package struct StronglyConnectedComponents {
 
             return []
         }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>,
+        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1364,12 +1364,12 @@ package struct StronglyConnectedComponents {
             }
             return result
         }
-        private func _loadedModel() -> Swift.Result<StronglyConnectedComponents, any Swift.Error> {
-            Swift.Result(catching: {
-                    try Self._authoredModel(_execution, configuration: configuration)
-                })
+        private func _loadedModel() -> SwiftTLA._AuthoredLoad<StronglyConnectedComponents> {
+            SwiftTLA._authoredLoad {
+                try Self._authoredModel(_execution, configuration: configuration)
+            }
         }
-        private func _visitSuccessors(for action: Action, model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>, checking context: inout CheckingContext<CheckingRegisters>?,
+        private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .nextRoot:
@@ -1421,7 +1421,7 @@ package struct StronglyConnectedComponents {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error>, _ visit: (Action) throws -> Void) throws {
+        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextRoot)
@@ -1685,9 +1685,9 @@ package struct StronglyConnectedComponents {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            let _loaded: Swift.Result<StronglyConnectedComponents, any Swift.Error> = Swift.Result(catching: {
-                    try Self._authoredModel(_execution, configuration: configuration)
-                })
+            let _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents> = SwiftTLA._authoredLoad {
+                try Self._authoredModel(_execution, configuration: configuration)
+            }
             if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
             }

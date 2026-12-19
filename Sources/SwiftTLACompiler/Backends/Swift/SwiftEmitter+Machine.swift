@@ -1774,11 +1774,11 @@ extension SwiftEmitter {
 
     /// The author's struct loaded once for a state, or the error loading it threw. A step or claim that reads the struct
     /// takes it from here, and throws the error where it would have loaded the struct itself.
-    var loadedModelType: String { "Swift.Result<\(model.surface.typeName), any Swift.Error>" }
+    var loadedModelType: String { "SwiftTLA._AuthoredLoad<\(model.surface.typeName)>" }
 
     /// Declares `_loaded`: `state` loaded once into the author's struct, or the error loading it threw.
     func loadedModel(of state: String, _ configurationArguments: String) -> String {
-        "let _loaded: \(loadedModelType) = Swift.Result(catching: { try Self._authoredModel(\(state)\(configurationArguments)) })"
+        "let _loaded: \(loadedModelType) = SwiftTLA._authoredLoad { try Self._authoredModel(\(state)\(configurationArguments)) }"
     }
 
     /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
@@ -2507,7 +2507,7 @@ extension SwiftEmitter {
         let walkedModel = routesModel ? "model: _loaded, " : ""
         let loadedModelFunction = routesModel ? """
         private func _loadedModel() -> \(loadedModelType) {
-            Swift.Result(catching: { try Self._authoredModel(_execution\(configurationArguments)) })
+            SwiftTLA._authoredLoad { try Self._authoredModel(_execution\(configurationArguments)) }
         }
         """ : ""
         if hasUnmodeledCases {
