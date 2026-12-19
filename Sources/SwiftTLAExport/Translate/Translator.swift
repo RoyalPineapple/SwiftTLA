@@ -8,15 +8,33 @@ final class Translator {
     private(set) var usesPrelude = false
     private(set) var usesNone = false
 
+    /// Whether each helper written so far can trap, by position. `Export` writes helpers before
+    /// their callers and records each one here.
+    var helperTraps: [Int: Bool] = [:]
+    /// The fields each helper reads, itself or through the helpers it calls.
+    private let reads: [Set<Int>]
+
     init(_ model: Model, _ names: Names) {
         self.model = model
         self.names = names
+        var reads = model.helpers.map(\.value.readFields)
+        // Calls form no cycle, so this settles.
+        var changed = true
+        while changed {
+            changed = false
+            for (index, helper) in model.helpers.enumerated() {
+                let wider = helper.value.calledHelpers.reduce(reads[index]) { $0.union(reads[$1]) }
+                if wider != reads[index] { (reads[index], changed) = (wider, true) }
+            }
+        }
+        self.reads = reads
     }
 
     /// What the names in an expression stand for at one point of a body.
     struct Scope {
-        /// The parameters of the action being written.
-        var parameters: [TLAName] = []
+        /// What each parameter of the action or helper being written stands for: its name, or
+        /// the argument when a helper's body is written in place.
+        var parameters: [TLA] = []
         /// A field that has been assigned so far holds this, not its value before the step.
         var assigned: [Int: TLA] = [:]
         /// A `let` holds its value; a bound variable is absent here and is written by name.
@@ -55,7 +73,23 @@ final class Translator {
             return try members(operands[0], scope)
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
         case .constant(let id): return plain(.name(names.constants[id.index]))
-        case .parameter(let id): return plain(.name(scope.parameters[id.index]))
+        case .parameter(let id): return plain(scope.parameters[id.index])
+        case .call(let id, let arguments):
+            var parts: [Translated] = []
+            for argument in arguments { parts.append(try self.expression(argument, scope)) }
+            let values = parts.map(\.tla)
+            // A helper's definition reads the state before the step. After an assignment to a
+            // field it reads, Swift sees the new value, so its body is written here instead.
+            if !reads[id.index].isDisjoint(with: scope.assigned.keys) {
+                let inner = Scope(parameters: values, assigned: scope.assigned, locals: scope.locals)
+                let body = try self.expression(model.helpers[id.index].value, inner)
+                return Translated(tla: body.tla, defined: Defined.all(parts.map(\.defined) + [body.defined]))
+            }
+            guard let traps = helperTraps[id.index] else { throw ExportDefect("a helper is used before it is written") }
+            func named(_ name: TLAName) -> TLA { values.isEmpty ? .name(name) : .call(name, values) }
+            return Translated(
+                tla: named(names.helpers[id.index]),
+                defined: Defined.all(parts.map(\.defined) + [traps ? named(names.helpersDefined[id.index]) : nil]))
         case .local(let id): return plain(scope.locals[id.index] ?? .name(names.locals[id.index]))
         case .apply(let op, let operands):
             let rule = op.rule

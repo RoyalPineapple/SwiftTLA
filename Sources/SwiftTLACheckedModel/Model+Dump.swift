@@ -13,17 +13,22 @@ extension Model {
             case .anyOf(let choices): lines.append("field \(field.name.swift): \(field.type) = anyOf \(text(choices, []))")
             }
         }
+        for helper in helpers {
+            let parameters = helper.parameters.map { "\($0.name.swift): \($0.type)" }.joined(separator: ", ")
+            let value = text(helper.value, helper.parameters.map(\.name))
+            lines.append("helper \(helper.name.swift)(\(parameters)): \(helper.value.type) = \(value)")
+        }
         for action in actions {
             let parameters = action.parameters.enumerated().map { index, parameter in
                 switch parameter.domain {
                 case .wholeType: "\(parameter.name.swift): \(parameter.type)"
                 case .members(let members):
-                    "\(parameter.name.swift): \(parameter.type) in \(text(members, Array(action.parameters.prefix(index))))"
+                    "\(parameter.name.swift): \(parameter.type) in \(text(members, action.parameters.prefix(index).map(\.name)))"
                 }
             }
             let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
             lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
-            lines += text(action.body, action.parameters, indent: 1)
+            lines += text(action.body, action.parameters.map(\.name), indent: 1)
         }
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
@@ -31,7 +36,7 @@ extension Model {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    private func text(_ body: [Stmt], _ parameters: [Parameter], indent: Int) -> [String] {
+    private func text(_ body: [Stmt], _ parameters: [Name], indent: Int) -> [String] {
         let pad = String(repeating: "  ", count: indent)
         return body.flatMap { statement -> [String] in
             switch statement {
@@ -49,7 +54,7 @@ extension Model {
         }
     }
 
-    private func text(_ expression: Expr, _ parameters: [Parameter]) -> String {
+    private func text(_ expression: Expr, _ parameters: [Name]) -> String {
         switch expression.kind {
         case .bool(let value): "\(value)"
         case .int(let value): "\(value)"
@@ -63,8 +68,10 @@ extension Model {
         case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
         case .field(let id): fields[id.index].name.swift
         case .constant(let id): constants[id.index].name.swift
-        case .parameter(let id): parameters[id.index].name.swift
+        case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
+        case .call(let id, let arguments):
+            "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):
             "\(op.rawValue)(\(operands.map { text($0, parameters) }.joined(separator: ", ")))"
         case .conditional(let condition, let yes, let no):

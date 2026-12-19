@@ -24,6 +24,21 @@ extension Model {
         if fields.count > 1 {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
+        // A definition comes before its uses, so a helper is written after the helpers it calls.
+        var written: Set<Int> = []
+        func write(_ index: Int) throws(ExportDefect) {
+            guard written.insert(index).inserted else { return }
+            let helper = helpers[index]
+            for called in helper.value.calledHelpers.sorted() { try write(called) }
+            let parameters = names.helperParameters[index]
+            let value = try translate.expression(helper.value, .init(parameters: parameters.map { .name($0) }))
+            declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
+            if let defined = value.defined {
+                declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
+            }
+            translate.helperTraps[index] = value.defined != nil
+        }
+        for index in helpers.indices { try write(index) }
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
 
@@ -44,7 +59,7 @@ extension Model {
         var fairness: [TLA] = []
         for (index, action) in actions.enumerated() {
             let parameters = names.parameters[index]
-            let scope = Translator.Scope(parameters: parameters)
+            let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
             declarations.append(.define(names.actions[index], parameters: parameters, as: formula(body.transition, names)))
 
@@ -57,7 +72,7 @@ extension Model {
                 switch parameter.domain {
                 case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
-                    domain = try translate.members(members, .init(parameters: Array(parameters.prefix(position))))
+                    domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])

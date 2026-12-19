@@ -14,6 +14,7 @@ public enum FieldKind {}
 public enum ConstantKind {}
 public enum ParameterKind {}
 public enum LocalKind {}
+public enum HelperKind {}
 
 /// A stored `var` of the model: one TLA+ variable.
 public typealias FieldID = ID<FieldKind>
@@ -23,6 +24,9 @@ public typealias ConstantID = ID<ConstantKind>
 public typealias ParameterID = ID<ParameterKind>
 /// A `let` in a body, or the variable a quantifier binds.
 public typealias LocalID = ID<LocalKind>
+
+/// A computed property or a function of the model that gives a value and changes nothing.
+public typealias HelperID = ID<HelperKind>
 
 /// What something is called: the Swift name, and the TLA+ name if the author gave one with
 /// `@TLAName`. Choosing the exported identifier is the writer's job.

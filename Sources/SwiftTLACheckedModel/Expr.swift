@@ -25,6 +25,8 @@ public struct Expr: Hashable, Sendable {
         case constant(ConstantID)
         case parameter(ParameterID)
         case local(LocalID)
+        /// A helper applied to its arguments; a computed property has none.
+        case call(HelperID, [Expr])
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
@@ -88,6 +90,12 @@ public struct Expr: Hashable, Sendable {
     package static func constant(_ id: ConstantID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.constant(id), type, span) }
     package static func parameter(_ id: ParameterID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.parameter(id), type, span) }
     package static func local(_ id: LocalID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.local(id), type, span) }
+
+    /// A call. `result` is the helper's declared type; the model checks the arguments against
+    /// the helper when it is assembled.
+    package static func call(_ id: HelperID, _ arguments: [Expr], result: ModelType, at span: SourceSpan) -> Expr {
+        Expr(.call(id, arguments), result, span)
+    }
 
     public static func apply(_ op: Op, _ operands: [Expr], at span: SourceSpan) throws(Malformed) -> Expr {
         guard let type = op.resultType(for: operands.map(\.type)) else {

@@ -7,6 +7,10 @@ struct Names {
     let constants: [TLAName]
     let fields: [TLAName]
     let locals: [TLAName]
+    let helpers: [TLAName]
+    let helperParameters: [[TLAName]]
+    /// `<helper>_defined`: the condition under which the helper runs without a Swift trap.
+    let helpersDefined: [TLAName]
     let actions: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
@@ -39,18 +43,41 @@ struct Names {
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         fields = try names(model.fields.map(\.name))
-        locals = try names(model.locals.map(\.name))
+        helpers = try names(model.helpers.map(\.name))
+        helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         actions = try names(model.actions.map(\.name))
-        var perAction: [[TLAName]] = []
-        for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
-        parameters = perAction
         claims = try names(model.claims.map(\.name))
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
-        for list in [Prelude.names, constants, fields, actions, claims, actionsDefined, claimsDefined] { authored += list }
+        for list in [Prelude.names, constants, fields, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined] {
+            authored += list
+        }
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
-        var taken = Set((authored + locals + perAction.flatMap { $0 }).map(\.text))
+
+        // A parameter, a `let` and a bound variable are seen only inside their definition, and
+        // SANY refuses one that is also a definition. So such a name moves aside.
+        var wantedLocals = try names(model.locals.map(\.name))
+        var perHelper: [[TLAName]] = []
+        for helper in model.helpers { perHelper.append(try names(helper.parameters.map(\.name))) }
+        var perAction: [[TLAName]] = []
+        for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
+        var taken = Set((authored + wantedLocals + perAction.flatMap { $0 } + perHelper.flatMap { $0 }).map(\.text))
+        let declared = Set(authored)
+        func aside(_ list: inout [TLAName]) {
+            for index in list.indices where declared.contains(list[index]) {
+                var suffix = 2
+                while taken.contains("\(list[index].text)\(suffix)") { suffix += 1 }
+                list[index] = TLAName("\(list[index].text)\(suffix)")!
+                taken.insert(list[index].text)
+            }
+        }
+        aside(&wantedLocals)
+        for index in perHelper.indices { aside(&perHelper[index]) }
+        for index in perAction.indices { aside(&perAction[index]) }
+        locals = wantedLocals
+        helperParameters = perHelper
+        parameters = perAction
         func own(_ wanted: String) -> TLAName {
             var name = wanted
             var suffix = 2

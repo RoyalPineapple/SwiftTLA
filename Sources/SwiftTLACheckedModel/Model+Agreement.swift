@@ -19,6 +19,10 @@ extension Model {
                     choices.type.element == field.type, "\(field.name.swift) is \(field.type) but starts as any of \(choices.type)")
             }
         }
+        for (index, helper) in helpers.enumerated() {
+            try check(helper.value, parameters: helper.parameters.map(\.type))
+            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
+        }
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
@@ -28,13 +32,13 @@ extension Model {
                     try require(finite, "\(parameter.name.swift): only bool and an enum have a whole-type domain")
                 case .members(let members):
                     // A domain may read state and the parameters before it, not its own or later ones.
-                    try check(members, parameters: Array(action.parameters.prefix(index)))
+                    try check(members, parameters: action.parameters.prefix(index).map(\.type))
                     try require(
                         members.type.element == parameter.type,
                         "\(parameter.name.swift) is \(parameter.type) but ranges over \(members.type)")
                 }
             }
-            try check(action.body, parameters: action.parameters)
+            try check(action.body, parameters: action.parameters.map(\.type))
         }
         for claim in claims {
             try check(claim.condition, parameters: [])
@@ -42,7 +46,7 @@ extension Model {
         }
     }
 
-    private func check(_ body: [Stmt], parameters: [Parameter]) throws(Expr.Malformed) {
+    private func check(_ body: [Stmt], parameters: [ModelType]) throws(Expr.Malformed) {
         for statement in body {
             switch statement {
             case .when(let condition, _):
@@ -67,7 +71,7 @@ extension Model {
         }
     }
 
-    private func check(_ expression: Expr, parameters: [Parameter]) throws(Expr.Malformed) {
+    private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         switch expression.kind {
         case .bool, .int, .string, .none, .enumCase, .allCases:
@@ -81,11 +85,17 @@ extension Model {
             let declared = constants.indices.contains(id.index) ? constants[id.index].type : nil
             try require(declared == expression.type, "constant \(id.index) is not \(expression.type)")
         case .parameter(let id):
-            let declared = parameters.indices.contains(id.index) ? parameters[id.index].type : nil
+            let declared = parameters.indices.contains(id.index) ? parameters[id.index] : nil
             try require(declared == expression.type, "parameter \(id.index) is not \(expression.type) here")
         case .local(let id):
             let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
             try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
+        case .call(let id, let arguments):
+            for argument in arguments { try check(argument, parameters: parameters) }
+            try require(helpers.indices.contains(id.index), "no helper \(id.index)")
+            let helper = helpers[id.index]
+            try require(helper.parameters.map(\.type) == arguments.map(\.type), "\(helper.name.swift) does not take these arguments")
+            try require(helper.value.type == expression.type, "\(helper.name.swift) is not \(expression.type)")
         case .apply(_, let operands):
             for operand in operands { try check(operand, parameters: parameters) }
         case .conditional(let condition, let yes, let no):
@@ -100,7 +110,44 @@ extension Model {
         }
     }
 
+    /// Whether a call to `target` can be reached from the body of helper `start`.
+    private func reaches(_ target: Int, from start: Int) -> Bool {
+        var seen: Set<Int> = []
+        var pending = Array(helpers[start].value.calledHelpers)
+        while let next = pending.popLast() {
+            if next == target { return true }
+            if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }
+        }
+        return false
+    }
+
     private func require(_ holds: Bool, _ message: @autoclosure () -> String) throws(Expr.Malformed) {
         if !holds { throw Expr.Malformed(description: message()) }
+    }
+}
+
+extension Expr {
+    /// The parts this expression is built from, one level down.
+    public var children: [Expr] {
+        switch kind {
+        case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .parameter, .local: []
+        case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts): parts
+        case .conditional(let condition, let yes, let no): [condition, yes, no]
+        case .quantified(_, _, let collection, let body): [collection, body]
+        }
+    }
+
+    /// The helpers this expression calls itself, by position.
+    public var calledHelpers: Set<Int> {
+        var result = Set(children.flatMap(\.calledHelpers))
+        if case .call(let id, _) = kind { result.insert(id.index) }
+        return result
+    }
+
+    /// The fields this expression reads itself, by position, not counting what a helper it calls reads.
+    public var readFields: Set<Int> {
+        var result = Set(children.flatMap(\.readFields))
+        if case .field(let id) = kind { result.insert(id.index) }
+        return result
     }
 }

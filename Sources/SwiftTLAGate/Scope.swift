@@ -5,6 +5,11 @@ struct Scope {
     private(set) var constants: [(name: String, type: ModelType)] = []
     private(set) var fields: [(name: String, type: ModelType)] = []
     var parameters: [(name: String, type: ModelType)] = []
+    /// A helper as its callers see it. `labels` is `nil` for a computed property.
+    struct Helper {
+        let name: String, labels: [String?]?, types: [ModelType], result: ModelType
+    }
+    private(set) var helpers: [Helper] = []
     /// Every `let` and closure parameter of the model, in the order met.
     private(set) var locals: [Model.Local] = []
     /// The locals that can be named at this point, innermost last.
@@ -13,6 +18,12 @@ struct Scope {
     mutating func declare(constant name: String, _ type: ModelType) { constants.append((name, type)) }
     mutating func declare(field name: String, _ type: ModelType) { fields.append((name, type)) }
 
+    mutating func declare(helper: Helper) { helpers.append(helper) }
+
+    func function(_ name: String) -> (HelperID, Helper)? {
+        helpers.firstIndex { $0.name == name && $0.labels != nil }.map { (HelperID($0), helpers[$0]) }
+    }
+
     func field(_ name: String) -> (FieldID, ModelType)? {
         fields.firstIndex { $0.name == name }.map { (FieldID($0), fields[$0].type) }
     }
@@ -20,7 +31,7 @@ struct Scope {
     /// A new local. Its TLA+ name is made unique in the model, so one binder can never capture
     /// another's variable.
     mutating func bind(_ name: String, _ type: ModelType, at span: SourceSpan) -> LocalID {
-        var taken = Set(constants.map(\.name) + fields.map(\.name) + parameters.map(\.name))
+        var taken = Set(constants.map(\.name) + fields.map(\.name) + parameters.map(\.name) + helpers.map(\.name))
         taken.formUnion(locals.map { $0.name.tla ?? $0.name.swift })
         var unique = name
         var suffix = 2
@@ -53,6 +64,9 @@ struct Scope {
     func member(_ name: String, at span: SourceSpan) -> Expr? {
         if let (id, type) = field(name) { return .field(id, type, at: span) }
         if let index = constants.firstIndex(where: { $0.name == name }) { return .constant(ConstantID(index), constants[index].type, at: span) }
+        if let index = helpers.firstIndex(where: { $0.name == name && $0.labels == nil }) {
+            return .call(HelperID(index), [], result: helpers[index].result, at: span)
+        }
         return nil
     }
 }

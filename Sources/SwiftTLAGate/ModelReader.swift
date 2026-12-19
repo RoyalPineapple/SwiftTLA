@@ -102,10 +102,97 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // Helpers: what each one takes and gives first, so their bodies can call each other.
+        var helpers: [Model.Helper?] = []
+        var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
+        func declare(
+            _ name: String, _ labels: [String?]?, _ parameters: [(name: String, type: ModelType)], _ result: ModelType,
+            _ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol, _ marks: AttributeListSyntax
+        ) throws(Refusal) {
+            guard scope.member(name, at: expressions.span(node)) == nil, scope.function(name) == nil else {
+                throw expressions.refuse(node, "`\(name)` is declared twice; a function has one form in the subset.")
+            }
+            scope.declare(helper: .init(name: name, labels: labels, types: parameters.map(\.type), result: result))
+            pending.append((helpers.count, body, Syntax(node), try rename(marks, expressions)))
+            helpers.append(nil)
+        }
+        var others: [VariableDeclSyntax] = []
         for variable in computed {
             do throws(Refusal) {
+                if !variable.attributes.unknown(besides: [Vocabulary.rename]).isEmpty {
+                    others.append(variable)
+                    continue
+                }
+                guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                    case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation
+                else { throw expressions.refuse(variable, "A computed property is `var name: Type { value }` in the subset.") }
+                try declare(name, nil, [], try types.read(annotation.type), body, variable, variable.attributes)
+            } catch { refusals.append(error) }
+        }
+        var steps: [FunctionDeclSyntax] = []
+        var signatures: [Int: [(name: String, type: ModelType)]] = [:]
+        for function in functions {
+            do throws(Refusal) {
+                if function.attributes.has(Vocabulary.action) {
+                    steps.append(function)
+                    continue
+                }
+                if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
+                    throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a function is not accepted by the new reader yet.")
+                }
+                guard !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body,
+                    let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
+                    function.genericParameterClause == nil
+                else {
+                    throw expressions.refuse(function.name, "A function that is not an `@Action` returns a value and changes nothing, in the subset.")
+                }
+                var parameters: [(name: String, type: ModelType)] = []
+                var labels: [String?] = []
+                for parameter in function.signature.parameterClause.parameters {
+                    labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
+                    parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
+                }
+                signatures[helpers.count] = parameters
+                try declare(function.name.text, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
+            } catch { refusals.append(error) }
+        }
+        for (index, body, node, tla) in pending {
+            do throws(Refusal) {
+                // One expression, with or without `return`.
+                var value = body.first?.item.as(ExprSyntax.self)
+                if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
+                guard body.count == 1, let value else { throw expressions.refuse(node, "A helper is one expression in the subset.") }
+                let declared = scope.helpers[index]
+                scope.parameters = signatures[index] ?? []
+                let read = try expressions.read(value, &scope, expecting: declared.result)
+                guard read.type == declared.result else {
+                    throw expressions.refuse(value, "`\(declared.name)` is \(declared.result) but this is \(read.type).")
+                }
+                let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
+                helpers[index] = .init(name: Name(declared.name, tla: tla), parameters: parameters, value: read, span: expressions.span(node))
+            } catch { refusals.append(error) }
+        }
+
+        // A helper that reaches itself has no TLA+ definition of this plain form.
+        for (index, _, node, _) in pending {
+            var seen: Set<Int> = []
+            var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
+            while let next = reached.popLast() {
+                if next == index {
+                    let name = scope.helpers[index].name
+                    refusals.append(
+                        expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                    break
+                }
+                if seen.insert(next).inserted, let other = helpers[next] { reached += other.value.calledHelpers }
+            }
+        }
+
+        for variable in others {
+            do throws(Refusal) {
                 guard variable.attributes.has(Vocabulary.invariant) else {
-                    throw expressions.refuse(variable, "A computed property is a claim here and needs `@Invariant`; helpers are not accepted yet.")
+                    let mark = variable.attributes.unknown(besides: [Vocabulary.rename]).first?.attributeName.trimmedDescription ?? ""
+                    throw expressions.refuse(variable, "`@\(mark)` on a computed property is not accepted by the new reader yet.")
                 }
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                     case .getter(let body)? = binding.accessorBlock?.accessors, body.count == 1, let only = body.first?.item.as(ExprSyntax.self)
@@ -119,11 +206,8 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        for function in functions {
+        for function in steps {
             do throws(Refusal) {
-                guard function.attributes.has(Vocabulary.action) else {
-                    throw expressions.refuse(function.name, "Only `@Action` methods are accepted by the new reader yet.")
-                }
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
                     throw expressions.refuse(function.name, "An action is a `mutating func` with a body.")
                 }
@@ -172,7 +256,7 @@ struct ModelReader {
         do {
             return try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
-                constants: constants, fields: fields, locals: scope.locals, actions: actions, claims: claims)
+                constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions, claims: claims)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.

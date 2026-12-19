@@ -152,7 +152,12 @@ import Testing
         ("enum E { case a }\n    var e = E.a\n    @Action mutating func f(x: E) { e = x }",
             "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
         ("var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
-        ("var a = 0\n    var twice: Int { a * 2 }", "A computed property is a claim here and needs `@Invariant`; helpers are not accepted yet.", "var twice: Int { a * 2 }"),
+        ("var a = 0\n    var twice: Int { let b = a; return b * 2 }", "A helper is one expression in the subset.",
+            "var twice: Int { let b = a; return b * 2 }"),
+        ("var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
+        ("var a = 0\n    mutating func bump() { a += 1 }",
+            "A function that is not an `@Action` returns a value and changes nothing, in the subset.", "bump"),
+        ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    \(member)\n}\n"
@@ -174,6 +179,37 @@ import Testing
         #expect(model.dump.contains("constant stopped: set(enum(Light)) = set[Light.red]"))
         let exported = try model.exported()
         #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Crossing.tla"), encoding: .utf8)))
+    }
+
+    @Test func helpersBecomeDefinitionsAndFollowAnEarlierAssignment() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Thermostat.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Thermostat.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // Before any assignment the helper is called by name.
+        #expect(module.contains("/\\ within(after(by) - 20, 4)"))
+        // After `room = after(by)`, `wanted` must read the new room, so its body is written in place.
+        #expect(module.contains("mode' = (IF after(by) < low THEN \"heat\""))
+        // A parameter that shares a name with an action moves aside; the action keeps its name.
+        #expect(module.contains("after(drift2) == room + drift2"))
+    }
+
+    @Test func aHelperThatCallsItselfIsRefused() {
+        let source = "@TLAModel struct M {\n    var a = 0\n    func f(_ n: Int) -> Int { n == 0 ? 0 : g(n - 1) }\n"
+            + "    func g(_ n: Int) -> Int { f(n) }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        // Each helper on the cycle is refused at its own name.
+        #expect(result.diagnostics.map(\.message) == ["f", "g"].map {
+            "`\($0)` calls itself, directly or through another helper; that is not in the subset yet."
+        })
+        #expect(result.diagnostics.map(\.line) == [3, 4])
     }
 
     @Test func aFileEnumTheModelCannotUseIsRefusedOnlyWhenNamed() {

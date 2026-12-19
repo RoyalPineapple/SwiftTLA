@@ -10,8 +10,23 @@ public struct Model: Hashable, Sendable {
     public let fields: [Field]
     /// Every `let` and every bound variable in the model. A `LocalID` is a position here.
     public let locals: [Local]
+    public let helpers: [Helper]
     public let actions: [Action]
     public let claims: [Claim]
+
+    /// A value computed from the state and its parameters. It changes nothing. Inside its
+    /// `value`, a `ParameterID` is a position in `parameters`. No helper calls itself, directly
+    /// or through another.
+    public struct Helper: Hashable, Sendable {
+        public struct Parameter: Hashable, Sendable {
+            public let name: Name, type: ModelType
+            public init(name: Name, type: ModelType) { self.name = name; self.type = type }
+        }
+        public let name: Name, parameters: [Parameter], value: Expr, span: SourceSpan
+        public init(name: Name, parameters: [Parameter], value: Expr, span: SourceSpan) {
+            self.name = name; self.parameters = parameters; self.value = value; self.span = span
+        }
+    }
 
     public struct Constant: Hashable, Sendable {
         public let name: Name, value: Expr, span: SourceSpan
@@ -70,8 +85,10 @@ public struct Model: Hashable, Sendable {
     }
 
     package init(
-        name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], actions: [Action], claims: [Claim]
+        name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
+        actions: [Action], claims: [Claim]
     ) throws(Expr.Malformed) {
+        self.helpers = helpers
         self.name = name
         self.span = span
         self.constants = constants

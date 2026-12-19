@@ -6,3 +6,5 @@ Divider ok 17
 DividerUnguarded violates divide_defined
 Seats ok 2
 SeatsAmbiguous violates take_defined
+Thermostat ok 23
+ThermostatUnguarded violates shareIsOne_defined

@@ -208,8 +208,29 @@ struct ExprReader {
             if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
+        // `name(...)`, `self.name(...)` and `Self.name(...)`: one of the model's own functions.
+        var own = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+            let owner = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, ["self", "Self"].contains(owner) {
+            own = access.declName.baseName.text
+        }
+        if let own {
+            guard let (id, helper) = scope.function(own), let labels = helper.labels, call.trailingClosure == nil else {
+                throw refuse(call.calledExpression, "`\(own)` is not a function of this model that returns a value.")
+            }
+            guard call.arguments.map({ $0.label?.text }) == labels else {
+                throw refuse(call, "`\(own)` is called as `\(own)(\(labels.map { "\($0 ?? "_"):" }.joined()))`.")
+            }
+            var arguments: [Expr] = []
+            for (argument, type) in zip(call.arguments, helper.types) {
+                let read = try read(argument.expression, &scope, expecting: type)
+                guard read.type == type else { throw refuse(argument, "`\(own)` takes \(type) here, not \(read.type).") }
+                arguments.append(read)
+            }
+            return .call(id, arguments, result: helper.result, at: at)
+        }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
-            throw refuse(call.calledExpression, "Only methods of a value are called in the subset; helpers are not accepted yet.")
+            throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }
         let name = access.declName.baseName.text
         let receiver = try read(base, &scope)
