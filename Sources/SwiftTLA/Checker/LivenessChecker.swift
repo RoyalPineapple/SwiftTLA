@@ -434,19 +434,14 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
 
         func prune(_ candidates: Set<State>) throws {
             for component in try stronglyConnectedComponents(in: candidates, allowsEdge: allowsEdge) where !component.isEmpty {
-                if let action = fairness.compactMap({ condition -> Scope? in
-                    guard condition.isStrong else { return nil }
-                    return isFair(condition, in: component, enabled: enabled, allowsEdge: allowsEdge) ? nil : condition.scope
-                }).first {
-                    rejected.append(component)
-                    let reduced = component.filter { enabled[action]?[$0] != true }
-                    if !reduced.isEmpty { try prune(Set(reduced)) }
-                    continue
-                }
-                if fairness.contains(where: { !isFair($0, in: component, enabled: enabled, allowsEdge: allowsEdge) }) {
-                    rejected.append(component)
-                } else {
+                switch try verdict(on: component, fairness: fairness, enabled: enabled, allowsEdge: allowsEdge) {
+                case .fair:
                     fair.append(component)
+                case .unfair:
+                    rejected.append(component)
+                case .reducible(let remaining):
+                    rejected.append(component)
+                    if !remaining.isEmpty { try prune(remaining) }
                 }
             }
         }
@@ -455,20 +450,40 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         return (fair, rejected)
     }
 
-    private func isFair(
-        _ condition: (scope: Scope, isStrong: Bool),
-        in component: Set<State>,
+    /// Whether `component` can hold a fair behavior. When a strong condition rules it out, the states where that
+    /// condition's action is not enabled remain to search again.
+    ///
+    /// The decision is the machine generated from the `FairComponentVerdict` model. This function numbers the
+    /// component's states in state order, lists the allowed edges that stay inside it, and says which edge takes and
+    /// which state enables each condition's action.
+    private func verdict(
+        on component: Set<State>,
+        fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsEdge: (GraphEdge<State, Action>) -> Bool
-    ) -> Bool {
-        let taken = component.contains { state in
-            explicitEdges(from: state).contains { edge in
-                allowsEdge(edge) && matches(edge, condition.scope) && component.contains(edge.target)
-            }
+    ) throws -> ComponentVerdict<State> {
+        let ordered = component.sorted(by: stateOrder)
+        var nodes: [State: Int] = [:]
+        nodes.reserveCapacity(ordered.count)
+        for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
+        let edgeLists = ordered.map { state in
+            explicitEdges(from: state).filter { component.contains($0.target) && allowsEdge($0) }
         }
-        if taken { return true }
-        let enabledStates = component.filter { enabled[condition.scope]?[$0] == true }
-        return condition.isStrong ? enabledStates.isEmpty : enabledStates.count < component.count
+        let listed = Array(edgeLists.joined())
+        let result = try FairComponentVerdict.run(.init(
+            nodeCount: ordered.count,
+            offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
+            targets: listed.map { nodes[$0.target] ?? 0 },
+            conditionCount: fairness.count,
+            strong: fairness.map(\.isStrong),
+            takes: listed.flatMap { edge in fairness.map { matches(edge, $0.scope) } },
+            enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } }))
+        switch result.verdict {
+        case .fair: return .fair
+        case .reducible: return .reducible(remaining: Set(result.remaining.map { ordered[$0 - 1] }))
+        case .unfair: return .unfair
+        case .undecided: preconditionFailure("A finished FairComponentVerdict run always decides")
+        }
     }
 
 }
@@ -612,6 +627,14 @@ extension LivenessChecker {
     private func edges(from state: State) -> [GraphEdge<State, Action>] {
         explicitEdges(from: state) + [.init(source: state, action: nil, target: state)]
     }
+}
+
+/// What `FairComponentVerdict` decided about one component, in the checker's states.
+private enum ComponentVerdict<State: Hashable & Sendable> {
+    case fair
+    case unfair
+    /// A strong condition rules the component out; these states remain to search again.
+    case reducible(remaining: Set<State>)
 }
 
 private struct LassoSearch<State: Hashable & Sendable> {
