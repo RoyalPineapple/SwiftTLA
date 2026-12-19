@@ -214,116 +214,58 @@ extension SwiftEmitter {
         }
     }
 
-    func supportsNativeRefinement(_ refinement: CompiledRefinementProgram) -> Bool {
-        let abstract = refinement.abstract
-        return abstract.layout.variables.allSatisfy(\.exposesPublicState)
-            && abstract.layout.parameters.allSatisfy { parameter in
-                program.layout.parameters.contains { concrete in
-                    concrete.reference == parameter.reference
-                        && program.bindingTypes[concrete.binder] == abstract.bindingTypes[parameter.binder]
-                }
-            }
-    }
-
-    mutating func refinementDeclarations(nested: Bool) throws -> [DeclSyntax] {
+    mutating func refinementDeclarations() throws -> [DeclSyntax] {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        let unsupported = program.refinements.filter { !supportsNativeRefinement($0) }.map { refinement in
+        // A refinement of a builder module has no machine for its abstract side.
+        let unsupported = program.refinements.map { refinement in
             "if checking.contains(.\(propertyCases[refinement.id]!)) { throw ExplorationError.unsupportedRefinement(\(String(reflecting: propertyCases[refinement.id]!))) }"
         }
-        if !nested {
-            for (index, refinement) in program.refinements.enumerated() where supportsNativeRefinement(refinement) {
-                let name = "_Refinement\(index)"
-                let abstractModel = try MacroCompilation(program: refinement.abstract, surface: GeneratedSurface(typeName: name))
-                var abstractEmitter = SwiftEmitter(model: abstractModel, sharedTypes: typeDeclarations)
-                let members = try abstractEmitter.machineMembers(nested: true).map(\.description).joined(separator: "\n")
-                let configurationArguments = refinement.abstract.layout.parameters.map { parameter in
-                    "\(parameter.reference.name): configuration.`\(parameter.reference.name)`"
-                }.joined(separator: ", ")
-                let configuration = "try \(name).Configuration(\(configurationArguments))"
-                let hasConfiguration = !refinement.abstract.layout.parameters.isEmpty
-                declarations += try fragments.declarations("""
-                @_documentation(visibility: internal)
-                public struct \(name): StateMachine {
-                    \(members)
-                    fileprivate static func _mapped(_ state: State\(hasConfiguration ? ", configuration: Configuration" : "")) -> Self {
-                        Self(execution: Snapshot(state: state)\(hasConfiguration ? ", configuration: configuration" : ""))
-                    }
+        for (index, refinement) in program.generatedRefinements.enumerated() {
+            let target = refinement.targetModelType
+            let parameters = try generatedRefinementParameters(refinement)
+            let (projections, arguments) = try projectingStateOnce { emitter in
+                try refinement.state.map { binding in
+                    try emitter.generatedRefinementArgument(binding, state: "state.")
                 }
-                """)
-                // Every mapped variable reads the one snapshot `state`.
-                let (projections, values) = try projectingStateOnce { emitter in
-                    try refinement.variableMappings.map { binding in
-                        let expression = binding.query.expression
-                        let type = try emitter.swiftType(expression.resultType)
-                        return "let value\(binding.target.id.ordinal): \(type) = \(try emitter.expression(expression))"
-                    }
-                }
-                let arguments = try refinement.variableMappings.map { binding in
-                    let target = binding.target
-                    let field = try GeneratedMachineAPI.Variable(formalName: target.declaration.name, id: target.id)
-                    return "\(field.argumentLabel): value\(target.id.ordinal)"
-                }.joined(separator: ", ")
-                declarations += try fragments.declarations("""
-                private func _mapRefinement\(index)(_ state: Snapshot) throws -> \(name) {
-                    \((projections + values).joined(separator: "\n"))
-                    return \(name)._mapped(.init(\(arguments))\(hasConfiguration ? ", configuration: \(configuration)" : ""))
-                }
-                """)
-                checks.append("""
-                if checking.contains(.\(propertyCases[refinement.id]!)), let failure = try graph._checkRefinement(.\(propertyCases[refinement.id]!), \
-                initialMachines: \(name).initialMachines(\(hasConfiguration ? "configuration: \(configuration)" : "")), \
-                mapping: _mapRefinement\(index)) {
-                    failures[.\(propertyCases[refinement.id]!)] = failure
-                }
-                """)
             }
-            for (index, refinement) in program.generatedRefinements.enumerated() {
-                let target = refinement.targetModelType
-                let parameters = try generatedRefinementParameters(refinement)
-                let (projections, arguments) = try projectingStateOnce { emitter in
-                    try refinement.state.map { binding in
-                        try emitter.generatedRefinementArgument(binding, state: "state.")
-                    }
-                }
-                let state = arguments.joined(separator: ", ")
-                let property = propertyCases[refinement.id]!
-                let mapping = "_mapRefinement\(program.refinements.count + index)"
-                // A typed State projection uses the same public field types as the target.
-                // Parameterless struct targets already expose initialMachines() and a State factory.
-                let direct = refinement.destination == .state
-                let configured = !direct || !parameters.isEmpty
-                let signature = configured ? ", configuration abstractConfiguration: \(target).Configuration" : ""
-                let argument = configured ? ", configuration: abstractConfiguration" : ""
-                let abstractState = direct ? "State" : "RefinementState"
-                let attempt = !direct && parameters.isEmpty ? "try " : ""
-                declarations += try fragments.declarations("""
-                private func \(mapping)(_ state: Snapshot\(signature)) throws -> \(target) {
-                    \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).\(abstractState)(\(state))
-                    return \(attempt)\(target)._machineForRefinement(abstractState\(argument))
-                }
-                """)
-                let input = configured ? "_ configuration: \(target).Configuration" : ""
-                let initial = configured ? "configuration: configuration" : ""
-                let mapped = configured ? ", configuration: configuration" : ""
-                let config = configured ? "\(target).Configuration(\(parameters))" : ""
-                checks.append("""
-                if checking.contains(.\(property)) {
-                    func check(\(input)) throws -> RefinementFailure<Snapshot, Action>? {
-                        try graph._checkRefinement(.\(property),
-                            initialMachines: \(target).initialMachines(\(initial)),
-                            abstractBehavior: .\(refinement.behavior.rawValue)
-                        ) { try \(mapping)($0\(mapped)) }
-                    }
-                    if let failure = try check(\(config)) {
-                        failures[.\(property)] = failure
-                    }
-                }
-                """)
+            let state = arguments.joined(separator: ", ")
+            let property = propertyCases[refinement.id]!
+            let mapping = "_mapRefinement\(index)"
+            // A typed State projection uses the same public field types as the target.
+            // Parameterless struct targets already expose initialMachines() and a State factory.
+            let direct = refinement.destination == .state
+            let configured = !direct || !parameters.isEmpty
+            let signature = configured ? ", configuration abstractConfiguration: \(target).Configuration" : ""
+            let argument = configured ? ", configuration: abstractConfiguration" : ""
+            let abstractState = direct ? "State" : "RefinementState"
+            let attempt = !direct && parameters.isEmpty ? "try " : ""
+            declarations += try fragments.declarations("""
+            private func \(mapping)(_ state: Snapshot\(signature)) throws -> \(target) {
+                \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).\(abstractState)(\(state))
+                return \(attempt)\(target)._machineForRefinement(abstractState\(argument))
             }
+            """)
+            let input = configured ? "_ configuration: \(target).Configuration" : ""
+            let initial = configured ? "configuration: configuration" : ""
+            let mapped = configured ? ", configuration: configuration" : ""
+            let config = configured ? "\(target).Configuration(\(parameters))" : ""
+            checks.append("""
+            if checking.contains(.\(property)) {
+                func check(\(input)) throws -> RefinementFailure<Snapshot, Action>? {
+                    try graph._checkRefinement(.\(property),
+                        initialMachines: \(target).initialMachines(\(initial)),
+                        abstractBehavior: .\(refinement.behavior.rawValue)
+                    ) { try \(mapping)($0\(mapped)) }
+                }
+                if let failure = try check(\(config)) {
+                    failures[.\(property)] = failure
+                }
+            }
+            """)
         }
         let failureType = "RefinementFailure<Snapshot, Action>"
         let body = checks.isEmpty

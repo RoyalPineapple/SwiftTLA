@@ -65,14 +65,6 @@ struct CollectionCheckingTests {
         #expect(checking.finishRecordingBranchYields().isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try committed.send(.append) }
         #expect(committed.snapshot == full)
-        let compilation = try syntaxSpecification(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ArrayStepMachine"))
-        var emitter = SwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        let action = try #require(program.behavior.actions.first)
-        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step\(action.id.ordinal)" })
-        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "send" })
         _ = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }
 

@@ -38,8 +38,8 @@ extension ParserSession {
             .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
         }
         if !procedures.isEmpty {
-            processProcedureCalls = procedureCalls(process: steps,
-                procedures: zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) })
+            processProcedureCalls = try procedureCalls(process: steps,
+                procedures: zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) }, at: process.function.name)
         }
         let instructions = steps.map(AlgorithmComponentModel.step)
         if let population, let parameter = process.parameter {
@@ -68,11 +68,18 @@ extension ParserSession {
     /// slots to the arguments. A return restores the frame. Each procedure is awaited at one place, so following the calls
     /// from the process function gives each procedure one stack and one set of slot values. A slot starts at its
     /// initial value, and outside every call it holds that value again.
-    /// Nil when the calls do not follow that shape, so the machine keeps the generated step.
+    /// Calls that do not follow that shape are rejected: the machine runs the author's methods and could not say what
+    /// each frame and slot holds.
     private func procedureCalls(
-        process: [AlgorithmStepModel], procedures: [(procedure: AuthoredProcessProcedure, steps: [AlgorithmStepModel])]
-    ) -> GeneratedSurface.ProcedureCalls? {
+        process: [AlgorithmStepModel], procedures: [(procedure: AuthoredProcessProcedure, steps: [AlgorithmStepModel])],
+        at location: TokenSyntax
+    ) throws -> GeneratedSurface.ProcedureCalls {
         typealias Value = GeneratedSurface.ProcedureValue
+        func unsupported(_ actual: String, _ action: String) -> SourceParseDiagnostic {
+            SourceParseDiagnostic(message: "The machine cannot follow this process's procedure calls: \(actual).",
+                source: location, expected: "procedure calls whose frames and parameter slots the machine can follow",
+                actual: actual, nextSafeAction: action)
+        }
         func value(_ expression: StateExpr, in slots: [String: Value]) -> Value? {
             switch expression {
             case .currentProcess: .process
@@ -85,8 +92,15 @@ extension ParserSession {
         }
         var initial: [String: Value] = [:]
         for slot in procedures.flatMap({ $0.procedure.slots }) {
-            // Two procedures that name a slot alike would share it. Keep the generated step for them.
-            guard initial[slot.root] == nil, let start = value(slot.initial, in: [:]) else { return nil }
+            // Two procedures that name a slot alike would share it.
+            guard initial[slot.root] == nil else {
+                throw unsupported("two procedures name the parameter slot '\(slot.root)'",
+                    "Give each procedure's parameters names no other procedure uses.")
+            }
+            guard let start = value(slot.initial, in: [:]) else {
+                throw unsupported("the parameter slot '\(slot.root)' starts at a value that is not a literal",
+                    "Start each procedure parameter at an Int, Bool or String literal.")
+            }
             initial[slot.root] = start
         }
         var contexts: [String: GeneratedSurface.ProcedureContext] = [:]
@@ -101,18 +115,35 @@ extension ParserSession {
             for (index, step) in steps.enumerated() {
                 if owner != nil {
                     let arguments = procedureStepArguments[action(step)]?.map { value($0, in: slots) }
-                    guard let arguments, arguments.allSatisfy({ $0 != nil }) else { return nil }
+                    guard let arguments, arguments.allSatisfy({ $0 != nil }) else {
+                        throw unsupported("step '\(action(step))' passes an argument that is neither a literal, the process "
+                            + "identifier nor a parameter", "Pass each procedure a literal, the process identifier or a parameter.")
+                    }
                     contexts[action(step)] = .init(frames: frames, slots: slots, arguments: arguments.compactMap { $0 })
                 }
                 for (target, arguments) in Self.procedureCallStatements(in: step.statements) {
                     // A call returns to the step listed after the calling step, or to the end after the last one.
                     let returns = steps.indices.contains(index + 1) ? action(steps[index + 1]) : nil
-                    guard called.insert(target).inserted, owner == nil || returns != nil,
-                          let callee = procedures.first(where: { $0.procedure.source.name == target }),
-                          callee.procedure.slots.count == arguments.count else { return nil }
+                    guard called.insert(target).inserted else {
+                        throw unsupported("procedure '\(target)' is called more than once",
+                            "Call each procedure from one place.")
+                    }
+                    guard owner == nil || returns != nil else {
+                        throw unsupported("procedure '\(target)' is called by the last step of another procedure",
+                            "Add a step after the call in the calling procedure.")
+                    }
+                    guard let callee = procedures.first(where: { $0.procedure.source.name == target }),
+                          callee.procedure.slots.count == arguments.count else {
+                        throw unsupported("the call of procedure '\(target)' does not pass one argument for each parameter",
+                            "Pass one argument for each parameter of '\(target)'.")
+                    }
                     var inner = slots
                     for (slot, argument) in zip(callee.procedure.slots, arguments) {
-                        guard let passed = value(argument, in: slots) else { return nil }
+                        guard let passed = value(argument, in: slots) else {
+                            throw unsupported("the call of procedure '\(target)' passes an argument that is neither a "
+                                + "literal, the process identifier nor a parameter",
+                                "Pass each procedure a literal, the process identifier or a parameter.")
+                        }
                         inner[slot.root] = passed
                     }
                     let frame = GeneratedSurface.ProcedureFrame(procedure: target, returnAction: returns, slots: slots)
@@ -120,7 +151,10 @@ extension ParserSession {
                 }
             }
         }
-        guard called.count == procedures.count else { return nil }
+        guard called.count == procedures.count else {
+            throw unsupported("a procedure is never called from the process function",
+                "Call every procedure from the process function or another procedure it calls, or delete it.")
+        }
         return .init(initialSlots: initial, contexts: contexts)
     }
 

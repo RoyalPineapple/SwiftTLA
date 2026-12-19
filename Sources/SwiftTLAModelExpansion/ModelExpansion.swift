@@ -54,7 +54,6 @@ private struct DeclarationFacts {
     let hasMachine: Bool
     let configured: Bool
     let stateIdentityFields: [String]
-    let stateProjectionFields: [FieldIdentityProjection]
     let stateFormalNames: [(field: String, formal: String)]
     /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
     let variants: Set<String>
@@ -78,13 +77,12 @@ private struct DeclarationFacts {
         hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
-        stateProjectionFields = model.fieldIdentityProjections
         stateFormalNames = model.authoredStateFormalNames
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
-        loadsAuthoredState = model.loadsAuthoredState
+        loadsAuthoredState = model.surface.authoredStruct != nil
         isSystemMember = model.isSystemMember
     }
 }
@@ -194,10 +192,6 @@ extension ModelExpansion {
                 if !fields.isEmpty {
                     let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                     arguments.append("formalIdentityFields: [\(names)]")
-                }
-                if let fields = facts?.stateProjectionFields, !fields.isEmpty {
-                    let names = fields.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.type))" }.joined(separator: ", ")
-                    arguments.append("fieldProjections: [\(names)]")
                 }
                 if let names = facts?.stateFormalNames, !names.isEmpty {
                     let entries = names.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.formal))" }

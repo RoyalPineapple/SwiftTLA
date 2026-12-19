@@ -539,9 +539,6 @@ package final class ParserSession {
     var requiresFunctionsModule = false
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
-    var swiftAssumptionAction: String?
-    var swiftOperationAssumptions: [SwiftOperationAssumption] = []
-    var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
     /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
@@ -3939,8 +3936,6 @@ package enum ModelParser {
         package let configurationFields: [AuthoredStateField]
         package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
-        let swiftOperationAssumptions: [SwiftOperationAssumption]
-        let fieldIdentitySourceActions: [FieldIdentitySourceAction]
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
@@ -3996,7 +3991,7 @@ package enum ModelParser {
         specification.preferredStart = authoredState.preferredStart
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, swiftOperationAssumptions: [], fieldIdentitySourceActions: [],
+            authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }

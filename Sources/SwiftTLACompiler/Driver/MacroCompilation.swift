@@ -22,10 +22,6 @@ package struct GeneratedSurface: Sendable {
     package var sourceSetIdentities: Set<String> = []
     /// Visible model declarations that share a name with an emitted Swift collection type or constructor.
     var shadowedSwiftCollections: Set<String> = []
-    var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
-    var swiftOperationAssumptions: [SwiftOperationAssumption] = []
-    var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
-    var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
@@ -115,8 +111,7 @@ package struct GeneratedSurface: Sendable {
             /// author's method, the field that holds the value, or nil for a parameter the machine fills itself.
             /// The parser reads this from the program it lowers; the syntax alone does not say where a value waits.
             package var handed: [String: [HandedValue?]] = [:]
-            /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures, and for one
-            /// whose calls the parser could not follow, which keeps the generated step.
+            /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures.
             package var procedures: ProcedureCalls?
         }
     }
@@ -199,18 +194,12 @@ package struct GeneratedSurface: Sendable {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
-    let swiftAssumptions: ResolvedSwiftAssumptions
-    /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
-    /// stored properties.
-    let stepsThroughAuthoredMethods: Bool
-    /// Whether the machine loads each state into the author's struct through its loading initializer.
-    package var loadsAuthoredState: Bool { stepsThroughAuthoredMethods && surface.authoredStruct != nil }
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
     /// with no Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
+        guard namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
               !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.process != nil
@@ -219,8 +208,6 @@ package final class MacroCompilation: Sendable {
                 || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectOperand.root)
         }
     }
-    let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
-    package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
     /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
@@ -258,20 +245,40 @@ package final class MacroCompilation: Sendable {
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
-        swiftAssumptions = try ResolvedSwiftAssumptions(program: program, surface: surface)
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
-        stepsThroughAuthoredMethods = surface.authoredStruct != nil && program.layout.variables.allSatisfy {
-            $0.declaration.origin == .source || $0.declaration.name == TransitionEffectOperand.root
-                || ($0.declaration.origin == .programCounter && surface.authoredStruct?.process != nil)
-                || Self.isProcedureVariable($0, program: program, calls: surface.authoredStruct?.process?.procedures)
-        }
-        // A machine that runs the author's methods has no generated step to check against the authored fields.
-        (fieldIdentityPlans, fieldIdentityProjections) = stepsThroughAuthoredMethods ? ([:], [])
-            : try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
+        try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
+    }
+
+    /// The machine steps by calling the author's own methods: the model must be a struct whose whole state is its
+    /// stored properties, where the process stands, the procedure calls the machine follows and the requests of a step.
+    private static func requireAuthoredSteps(program: IRProgram, surface: GeneratedSurface) throws {
+        guard let authored = surface.authoredStruct else {
+            // A model with no state and no actions has no step.
+            guard program.layout.variables.isEmpty && program.behavior.actions.isEmpty else {
+                throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                    path: "model.\(surface.typeName)", expected: "a @TLAModel struct whose @Action methods the machine calls",
+                    actual: "\(surface.typeName) is not a @TLAModel struct with stored state and @Action methods",
+                    nextSafeAction: "Write \(surface.typeName) as a @TLAModel struct: its stored properties are the state, "
+                        + "its @Action methods the steps.")
+            }
+            return
+        }
+        for variable in program.layout.variables {
+            let declaration = variable.declaration
+            if declaration.origin == .source || declaration.name == TransitionEffectOperand.root
+                || (declaration.origin == .programCounter && authored.process != nil)
+                || isProcedureVariable(variable, program: program, calls: authored.process?.procedures) { continue }
+            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",
+                actual: "state variable '\(declaration.name)' is no stored property of \(surface.typeName), and the machine "
+                    + "cannot follow it while it calls the author's methods",
+                nextSafeAction: "Store '\(declaration.name)' as a stored property of \(surface.typeName), "
+                    + "or write the process without the construct that declares it.")
+        }
     }
 
     /// Whether `variable` is the procedure stack or a parameter slot that the authored step sets from the turn it reaches.
@@ -586,14 +593,10 @@ package enum SwiftBackend {
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
-            return try assumptionWitnessMembers(for: compilation) + emitter.assumptionMembers()
+            return try emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
-        try NativeStateConstruction.validate(members, using: emitter)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        // A preferred start can hide a wrong initializer read. Check the generated source slot even when both fields are Int.
-        // [Compiler invariants](../README.md#initial-state-coverage)
-        try NativeInitializerReads.validate(members, for: compilation)
         var declarations: [DeclSyntax] = []
         guard compilation.namespace else { return members + declarations }
         let machineConformance = compilation.api.actions.isEmpty
@@ -626,12 +629,9 @@ package enum SwiftBackend {
             for alias in aliases { alias }
             for member in members { member }
         }
-        // Swapping two Int fields still type-checks. Check the emitted projection against the authored declaration.
-        // [Compiler invariants](../README.md#generated-swift-assumptions)
-        try FieldIdentityProjection.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = \(raw: compilation.machineName).Expect")
         }
-        return try assumptionWitnessMembers(for: compilation) + [DeclSyntax(machine)] + declarations
+        return [DeclSyntax(machine)] + declarations
     }
 }

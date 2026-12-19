@@ -346,42 +346,6 @@ struct ExplorationControl {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.phase, \State.phase)
-        SwiftTLA._checkModelFieldTypes(\Self.outcome, \State.outcome)
-        SwiftTLA._checkModelFieldTypes(\Self.discovered, \State.discovered)
-        SwiftTLA._checkModelWritableFieldType(\Self.discovered, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.head, \State.head)
-        SwiftTLA._checkModelWritableFieldType(\Self.head, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.layerEnd, \State.layerEnd)
-        SwiftTLA._checkModelWritableFieldType(\Self.layerEnd, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.level, \State.level)
-        SwiftTLA._checkModelWritableFieldType(\Self.level, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.visiting, \State.visiting)
-        SwiftTLA._checkModelWritableFieldType(\Self.visiting, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.failureRecorded, \State.failureRecorded)
-        SwiftTLA._checkModelWritableFieldType(\Self.failureRecorded, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.budget, \Configuration.budget)
-        SwiftTLA._checkModelReadType(\Self.budget, SwiftTLA.TLAValue.IntegerLiteralType.self)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.discovered, 1)
-    }
-
-    private static func _swiftTLACheckAction7() {
-        SwiftTLA._checkModelIntegerAddition(\Self.level, 1)
-        SwiftTLA._checkModelCopy(\Self.layerEnd, \Self.discovered)
-    }
-
-    private static func _swiftTLACheckAction8() {
-        SwiftTLA._checkModelIntegerAddition(\Self.head, 1)
-    }
-
-    private static func _swiftTLACheckAction9() {
-        SwiftTLA._checkModelIntegerAddition(\Self.discovered, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = ExplorationControl.State
         public typealias Action = ExplorationControl.Action

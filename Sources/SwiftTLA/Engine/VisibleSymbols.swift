@@ -492,69 +492,6 @@ package struct VisibleSymbols {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.start, \State.start)
-        SwiftTLA._checkModelFieldTypes(\Self.members, \State.members)
-        SwiftTLA._checkModelFieldTypes(\Self.pairAtoms, \State.pairAtoms)
-        SwiftTLA._checkModelFieldTypes(\Self.pairSymbols, \State.pairSymbols)
-        SwiftTLA._checkModelFieldTypes(\Self.module, \State.module)
-        SwiftTLA._checkModelWritableFieldType(\Self.module, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.local, \State.local)
-        SwiftTLA._checkModelWritableFieldType(\Self.local, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.edge, \State.edge)
-        SwiftTLA._checkModelWritableFieldType(\Self.edge, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.member, \State.member)
-        SwiftTLA._checkModelWritableFieldType(\Self.member, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.fromEdge, \State.fromEdge)
-        SwiftTLA._checkModelWritableFieldType(\Self.fromEdge, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.value, \State.value)
-        SwiftTLA._checkModelWritableFieldType(\Self.value, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.position, \State.position)
-        SwiftTLA._checkModelWritableFieldType(\Self.position, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.low, \State.low)
-        SwiftTLA._checkModelWritableFieldType(\Self.low, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.probe, \State.probe)
-        SwiftTLA._checkModelWritableFieldType(\Self.probe, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.clash, \State.clash)
-        SwiftTLA._checkModelWritableFieldType(\Self.clash, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.atomCount, \Configuration.atomCount)
-        SwiftTLA._checkModelReadType(\Self.atomCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.chainOffsets, \Configuration.chainOffsets)
-        SwiftTLA._checkModelReadTypes(\Self.chainAtoms, \Configuration.chainAtoms)
-        SwiftTLA._checkModelReadTypes(\Self.moduleCount, \Configuration.moduleCount)
-        SwiftTLA._checkModelReadType(\Self.moduleCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.localOffsets, \Configuration.localOffsets)
-        SwiftTLA._checkModelReadTypes(\Self.locals, \Configuration.locals)
-        SwiftTLA._checkModelReadTypes(\Self.edgeOffsets, \Configuration.edgeOffsets)
-        SwiftTLA._checkModelReadTypes(\Self.edgeTargets, \Configuration.edgeTargets)
-        SwiftTLA._checkModelReadTypes(\Self.edgeChains, \Configuration.edgeChains)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.module, 1)
-    }
-
-    private static func _swiftTLACheckAction2() {
-        SwiftTLA._checkModelIntegerAddition(\Self.local, 1)
-    }
-
-    private static func _swiftTLACheckAction3() {
-        SwiftTLA._checkModelIntegerAddition(\Self.edge, 1)
-    }
-
-    private static func _swiftTLACheckAction4() {
-        SwiftTLA._checkModelIntegerAddition(\Self.member, 1)
-    }
-
-    private static func _swiftTLACheckAction6() {
-        SwiftTLA._checkModelIntegerAddition(\Self.probe, 1)
-    }
-
-    private static func _swiftTLACheckAction7() {
-        SwiftTLA._checkModelCopy(\Self.clash, \Self.value)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action

@@ -35,8 +35,7 @@ extension ModelParser {
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
-            fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
+            authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
             processProcedureCalls: parser.processProcedureCalls)
@@ -355,8 +354,6 @@ extension ParserSession {
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
         }
-        swiftAssumptionAction = action.formalName
-        defer { swiftAssumptionAction = nil }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
@@ -369,9 +366,6 @@ extension ParserSession {
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
-        }
-        if let source = FieldIdentitySourceAction(action, ordinal: components.sourceAtomicSteps.count, statements: statements) {
-            fieldIdentitySourceActions.append(source)
         }
         authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(

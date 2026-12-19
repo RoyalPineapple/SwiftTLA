@@ -443,44 +443,6 @@ package struct PostOrderClosure {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.discovered, \State.discovered)
-        SwiftTLA._checkModelFieldTypes(\Self.onStack, \State.onStack)
-        SwiftTLA._checkModelFieldTypes(\Self.cursor, \State.cursor)
-        SwiftTLA._checkModelFieldTypes(\Self.foundBy, \State.foundBy)
-        SwiftTLA._checkModelFieldTypes(\Self.stack, \State.stack)
-        SwiftTLA._checkModelFieldTypes(\Self.depth, \State.depth)
-        SwiftTLA._checkModelWritableFieldType(\Self.depth, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.preorder, \State.preorder)
-        SwiftTLA._checkModelFieldTypes(\Self.order, \State.order)
-        SwiftTLA._checkModelFieldTypes(\Self.edges, \State.edges)
-        SwiftTLA._checkModelFieldTypes(\Self.rootsRead, \State.rootsRead)
-        SwiftTLA._checkModelWritableFieldType(\Self.rootsRead, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.copied, \State.copied)
-        SwiftTLA._checkModelWritableFieldType(\Self.copied, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.cycle, \State.cycle)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.count, \Configuration.count)
-        SwiftTLA._checkModelReadType(\Self.count, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-        SwiftTLA._checkModelReadTypes(\Self.roots, \Configuration.roots)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.rootsRead, 1)
-    }
-
-    private static func _swiftTLACheckAction2() {
-        SwiftTLA._checkModelIntegerAddition(\Self.depth, 1)
-    }
-
-    private static func _swiftTLACheckAction5() {
-        SwiftTLA._checkModelIntegerAddition(\Self.copied, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action

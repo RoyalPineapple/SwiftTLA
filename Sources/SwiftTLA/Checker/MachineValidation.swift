@@ -231,29 +231,9 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 /// returns any evaluation failures it recorded before this interruption.
 private struct SuccessorBudgetExhausted: Error {}
 
-private protocol ValidationVisitorInterruption: Error {
-    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
-}
-
-private struct ValidationVisitorFailure<Action: Hashable & Sendable>: ValidationVisitorInterruption {
+private struct ValidationVisitorFailure<Action: Hashable & Sendable>: Error {
     let action: Action
     let reason: any Error
-    var pendingFailures: [NativeMachineEvaluationError] = []
-
-    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error {
-        guard reason is SuccessorBudgetExhausted || reason is MachineActionEvaluationFailure<Action> else { return self }
-        var interruption = self
-        interruption.pendingFailures += failures
-        return interruption
-    }
-}
-
-/// A state-budget interruption can carry failures already evaluated in the current visitor. Other
-/// consumer errors retain their original meaning, including errors whose type matches model failures.
-@_documentation(visibility: internal)
-public func _preserveNativeEvaluationFailures(_ error: any Error, _ failures: [NativeMachineEvaluationError]) -> any Error {
-    guard !failures.isEmpty, let interruption = error as? any ValidationVisitorInterruption else { return error }
-    return interruption.retaining(failures)
 }
 
 package struct ValidationActionFailureOccurrence: Equatable, Sendable {
@@ -1065,13 +1045,7 @@ public enum MachineValidator {
                             }
                         }, onEvaluationFailure: evaluationFailure)
                     } catch let failure as ValidationVisitorFailure<Machine.Action> {
-                        if failure.reason is MachineActionEvaluationFailure<Machine.Action>, let prior = failure.pendingFailures.first {
-                            throw MachineActionEvaluationFailure(action: failure.action, reason: prior)
-                        }
                         guard failure.reason is SuccessorBudgetExhausted else { throw failure.reason }
-                        for reason in failure.pendingFailures {
-                            if try !evaluationFailure(failure.action, reason) { break }
-                        }
                         if decision == nil { try stopAtSuccessorBudget() }
                         hasSuccessor = true
                     }

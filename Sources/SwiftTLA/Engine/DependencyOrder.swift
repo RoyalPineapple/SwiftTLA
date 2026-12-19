@@ -406,51 +406,6 @@ package struct DependencyOrder {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.rank, \State.rank)
-        SwiftTLA._checkModelFieldTypes(\Self.onPath, \State.onPath)
-        SwiftTLA._checkModelFieldTypes(\Self.order, \State.order)
-        SwiftTLA._checkModelFieldTypes(\Self.lowest, \State.lowest)
-        SwiftTLA._checkModelWritableFieldType(\Self.lowest, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.edge, \State.edge)
-        SwiftTLA._checkModelWritableFieldType(\Self.edge, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.path, \State.path)
-        SwiftTLA._checkModelFieldTypes(\Self.cursor, \State.cursor)
-        SwiftTLA._checkModelWritableFieldType(\Self.cursor, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.cycle, \State.cycle)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.count, \Configuration.count)
-        SwiftTLA._checkModelReadType(\Self.count, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelCopy(\Self.candidate, \Self.lowest)
-    }
-
-    private static func _swiftTLACheckAction2() {
-        SwiftTLA._checkModelIntegerAddition(\Self.candidate, 1)
-    }
-
-    private static func _swiftTLACheckAction4() {
-        SwiftTLA._checkModelIntegerAddition(\Self.lowest, 1)
-    }
-
-    private static func _swiftTLACheckAction5() {
-        SwiftTLA._checkModelCopy(\Self.candidate, \Self.lowest)
-    }
-
-    private static func _swiftTLACheckAction7() {
-        SwiftTLA._checkModelIntegerAddition(\Self.edge, 1)
-    }
-
-    private static func _swiftTLACheckAction8() {
-        SwiftTLA._checkModelIntegerAddition(\Self.cursor, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action

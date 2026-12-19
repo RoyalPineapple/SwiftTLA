@@ -172,16 +172,6 @@
     "expect_only": "ApplePlatformExamplesTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
-    "id": "emitter-argument-membership-skips-inner-field",
-    "construct": "argument check decided from the value: record of generator binders",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+ArgumentMembership.swift",
-    "find": "                statements.append(\"guard \\(membership) else { return false }\")\n",
-    "replace": "                if statements.isEmpty { statements.append(\"guard \\(membership) else { return false }\") }\n",
-    "expect_layer": "tests",
-    "expect_test": "ArgumentDomainMembershipTests",
-    "why": "send tests a record argument field by field instead of building the domain. With only the first generator's field tested, a record whose later field is outside that field's domain is accepted, for example a span whose second number is above its first."
-  },
-  {
     "id": "dictionary-insert-keeps-present-value",
     "construct": "dictionary key insertion",
     "file": "Sources/SwiftTLA/Runtime/NativeMachineOperations.swift",
@@ -200,26 +190,6 @@
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
     "why": "removingValue(forKey:) removes nothing: a present key stays in the dictionary."
-  },
-  {
-    "id": "dictionary-in-place-insert-keeps-present-value",
-    "construct": "dictionary key insertion committed in place",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
-    "find": "case .insertKey: \"SwiftTLA._nativeDictionaryInsertInPlace(&\\(buffer), at: \\(key), with: \\(element))\"",
-    "replace": "case .insertKey: \"if \\(buffer)[\\(key)] == nil { SwiftTLA._nativeDictionaryInsertInPlace(&\\(buffer), at: \\(key), with: \\(element)) }\"",
-    "expect_layer": "tests",
-    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
-    "why": "send inserts an absent key in place but leaves the old value of a present one, so it disagrees with successors."
-  },
-  {
-    "id": "dictionary-in-place-remove-removes-nothing",
-    "construct": "dictionary key removal committed in place",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
-    "find": "case .removeKey: \"SwiftTLA._nativeDictionaryRemoveInPlace(&\\(buffer), at: \\(element))\"",
-    "replace": "case .removeKey: \"if \\(buffer)[\\(element)] == nil { SwiftTLA._nativeDictionaryRemoveInPlace(&\\(buffer), at: \\(element)) }\"",
-    "expect_layer": "tests",
-    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
-    "why": "send removes a key in place only when it is absent, so it removes nothing and disagrees with successors."
   },
   {
     "id": "dictionary-removal-keeps-the-whole-domain",
@@ -242,16 +212,6 @@
     "why": "The successor list of a step that replaces one array element holds the old element. The step sent to a machine writes the new one, so the two disagree with each other and with plain Swift."
   },
   {
-    "id": "array-swap-in-place-copies-one-element",
-    "construct": "array element swap",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
-    "find": "case .swapElements: \"SwiftTLA._nativeSequenceSwapInPlace(&\\(buffer), at: \\(key), and: \\(element))\"",
-    "replace": "case .swapElements: \"\\(buffer)[\\(key) - 1] = \\(buffer)[\\(element) - 1]\"",
-    "expect_layer": "tests",
-    "expect_test": "ArraySortingAlgorithmTests",
-    "why": "The in-place commit of a swap copies the second element over the first and keeps the second. A sort that runs to completion holds a value twice and loses another."
-  },
-  {
     "id": "array-write-out-of-range-export-is-silent",
     "construct": "array element write: index outside the array",
     "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
@@ -260,16 +220,6 @@
     "expect_layer": "tests",
     "expect_test": "ArraySortingAlgorithmTests",
     "why": "The exported TLA+ states no failure for a write to an index outside the array. TLC leaves the array unchanged there while the generated machine fails."
-  },
-  {
-    "id": "emitter-record-argument-check-builds-domain",
-    "construct": "argument check decided from the value: example models with the application's configuration",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+ArgumentMembership.swift",
-    "find": "        case .setMap, .unionAll:\n            return constructedMembership(domain, evaluatedOnce: evaluatedOnce)\n",
-    "replace": "        case .setMap, .unionAll:\n            return nil\n",
-    "expect_layer": "tests",
-    "expect_test": "ExampleArgumentCheckTests",
-    "why": "send checks a record argument by building the whole domain again. Every test with a small configuration still passes. The camera app makes its machine with attemptLimit Int.max, so Stop and Save never returns. The compiler's report names saveCompleted and discardCompleted of the camera model, and the test of the example models fails without running a machine. In the example package, LiveConfigurationSessionTests fails the same way."
   },
   {
     "id": "effect-session-delivers-before-commit",
@@ -812,26 +762,6 @@
     "why": "The direct array build of [i \\in 1..n |-> e] evaluates e at i + 1, so every element of an initial array is shifted by one index."
   },
   {
-    "id": "early-element-write-not-restored",
-    "construct": "an element write before the branches of a step",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Step.swift",
-    "find": "SwiftTLA._nativeSequenceReplaceInPlace(&\\(target), at: _restore.0, with: _restore.1)",
-    "replace": "\\(target)[_restore.0 - 1] = \\(target)[_restore.0 - 1]",
-    "expect_layer": "tests",
-    "expect_test": "ElementWriteBeforeBranchTests",
-    "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
-  },
-  {
-    "id": "staged-operand-escapes-conditional-write",
-    "construct": "a collection operand evaluated before the arm that stages its write",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Step.swift",
-    "find": "for part in evaluated where !armSteps.contains(site.assignment) {",
-    "replace": "for part in evaluated where !armSteps.contains(index) {\n                    if armSteps.contains(site.assignment) { applies.append(\"_ = \\(part.name)\") }",
-    "expect_layer": "tests",
-    "expect_test": "OneStepBodyTests",
-    "why": "A collection operand evaluated before a branch and written in just one arm escapes evaluation twice, unconditionally and as part of the pending write. The generated step should return only the pending write."
-  },
-  {
     "id": "bipartite-matching-owned-candidate-not-seen-in-committed-machine",
     "construct": "conformance algorithm run by the trace parser: bipartite matching",
     "file": "Sources/SwiftTLA/Engine/BipartiteMatching.swift",
@@ -1272,16 +1202,6 @@
     "why": "The same configured VIEW that leaves two checked representatives in streaming validation reaches a hidden third state in the captured run, producing a counterexample for an invariant the configured view holds."
   },
   {
-    "id": "native-state-cutoff-discards-buffered-evaluation-failure",
-    "construct": "A reached model failure remains observable when a later successful sibling reaches the state budget",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "return interruption.retaining(failures)",
-    "replace": "return interruption.retaining([])",
-    "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The graph report incorrectly returns incomplete after division by zero was already evaluated. The streaming visitor also loses that failure event. The test checks both fallback Either and compact Choose at their first over-budget successor."
-  },
-  {
     "id": "graph-runner-accepts-simulation",
     "construct": "Selected simulation cannot enter exhaustive graph construction",
     "file": "Sources/UpstreamParity/Conformance/NativeScenarioRun.swift",
@@ -1582,16 +1502,6 @@
     "why": "The shared scheduler feeds both emitters the first write's binder after the second write. Both writes produce 7, so the resulting state and agreement between the two backends still give the expected values. The test requires the fourth RHS to read the third declaration in each output."
   },
   {
-    "id": "selected-action-visitor-ignores-empty-domain",
-    "construct": "membership of an explicitly supplied action argument",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "visitorValidations.append(\"guard \\(membership!) else { return [] }\")",
-    "replace": "visitorValidations.append(\"\")",
-    "expect_layer": "tests",
-    "expect_test": "ParameterizedAtomicStepTests/explicitArgumentIsRejectedForEmptyDomain",
-    "why": "Explicit successor dispatch skips the membership guard, so it admits a supplied argument even when the configured domain is empty. Enumeration still yields no candidates. The test also checks that a populated domain admits the same argument."
-  },
-  {
     "id": "formal-output-normalizes-unicode-function-keys",
     "construct": "distinct formal function keys with canonically equivalent Unicode spellings",
     "file": "Sources/SwiftTLA/Values/TLAValue.swift",
@@ -1600,16 +1510,6 @@
     "expect_layer": "tests",
     "expect_test": "FormalStringRenderingTests/keepsExactUnicodeKeys",
     "why": "Normalizing the rendered key collapses two exact UTF-8 spellings to the same TLA string. The test supplies raw formal keys and requires both physical invariant operands and the decomposed EXCEPT target."
-  },
-  {
-    "id": "native-overflow-event-drops-unread-prefix-write",
-    "construct": "ordered preceding writes on a failing native branch",
-    "file": "Sources/SwiftTLA/Runtime/CheckingContext.swift",
-    "find": "before: before, reason: reason)))",
-    "replace": "before: Array(before.dropLast()), reason: reason)))",
-    "expect_layer": "tests",
-    "expect_test": "GeneratedAtomicUpdateProofTests/conditionalOverflowKeepsBooleanPrefix",
-    "why": "The first overflow and its operands still agree, but the diagnostic silently drops the preceding Boolean write that the overflowing RHS does not read. The test checks the exact targets and ordered values of the prefix."
   },
   {
     "id": "equal-native-yields-retain-only-committed-occurrence",
@@ -1800,16 +1700,6 @@
     "expect_layer": "tests",
     "expect_test": "StructuredCaseSemanticsTests/malformedVariantSwitchesAreRejected",
     "why": "A switch resolved against another enum with the same name is accepted, so its arms no longer correspond to the subject's declared cases."
-  },
-  {
-    "id": "direct-machine-declares-update-type",
-    "construct": "update type of a machine whose steps each have one outcome",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "            if case .updates = stepImplementation(of: $0) { true } else { false }",
-    "replace": "            if case .updates = stepImplementation(of: $0) { true } else { true }",
-    "expect_layer": "tests",
-    "expect_test": "UpdateTypeEmissionTests/singleOutcomeMachine",
-    "why": "The emitter and the validator read one selection, so both accept the unused type. Only the hand-written expectation for a machine with direct steps sees it."
   },
   {
     "id": "sibling-scope-read-accepted-by-type-checker",

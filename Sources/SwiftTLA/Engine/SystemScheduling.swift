@@ -654,35 +654,6 @@ struct SystemScheduling {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.length, \State.length)
-        SwiftTLA._checkModelFieldTypes(\Self.sent, \State.sent)
-        SwiftTLA._checkModelFieldTypes(\Self.removed, \State.removed)
-        SwiftTLA._checkModelFieldTypes(\Self.accepting, \State.accepting)
-        SwiftTLA._checkModelFieldTypes(\Self.replies, \State.replies)
-        SwiftTLA._checkModelFieldTypes(\Self.ready, \State.ready)
-        SwiftTLA._checkModelFieldTypes(\Self.order, \State.order)
-        SwiftTLA._checkModelFieldTypes(\Self.ran, \State.ran)
-        SwiftTLA._checkModelWritableFieldType(\Self.ran, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.outcome, \State.outcome)
-        SwiftTLA._checkModelFieldTypes(\Self.ranAccepted, \State.ranAccepted)
-        SwiftTLA._checkModelWritableFieldType(\Self.ranAccepted, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.ranSent, \State.ranSent)
-        SwiftTLA._checkModelWritableFieldType(\Self.ranSent, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.overtaken, \State.overtaken)
-        SwiftTLA._checkModelReadTypes(\Self.boxes, \Configuration.boxes)
-        SwiftTLA._checkModelReadType(\Self.boxes, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.senders, \Configuration.senders)
-        SwiftTLA._checkModelReadTypes(\Self.receivers, \Configuration.receivers)
-        SwiftTLA._checkModelReadTypes(\Self.processes, \Configuration.processes)
-        SwiftTLA._checkModelReadType(\Self.processes, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.discarding, \Configuration.discarding)
-        SwiftTLA._checkModelReadTypes(\Self.failing, \Configuration.failing)
-        SwiftTLA._checkModelReadTypes(\Self.capacities, \Configuration.capacities)
-        SwiftTLA._checkModelReadTypes(\Self.oldestFirst, \Configuration.oldestFirst)
-        SwiftTLA._checkModelReadType(\Self.oldestFirst, SwiftTLA.TLAValue.BooleanLiteralType.self)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action

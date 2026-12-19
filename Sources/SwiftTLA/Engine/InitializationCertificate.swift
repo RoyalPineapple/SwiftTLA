@@ -383,43 +383,6 @@ package struct InitializationCertificate {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.position, \State.position)
-        SwiftTLA._checkModelFieldTypes(\Self.admitted, \State.admitted)
-        SwiftTLA._checkModelWritableFieldType(\Self.admitted, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.cursor, \State.cursor)
-        SwiftTLA._checkModelWritableFieldType(\Self.cursor, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.reason, \State.reason)
-        SwiftTLA._checkModelWritableFieldType(\Self.reason, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.offendingEntry, \State.offendingEntry)
-        SwiftTLA._checkModelWritableFieldType(\Self.offendingEntry, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.offender, \State.offender)
-        SwiftTLA._checkModelWritableFieldType(\Self.offender, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.count, \Configuration.count)
-        SwiftTLA._checkModelReadType(\Self.count, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.declared, \Configuration.declared)
-        SwiftTLA._checkModelReadType(\Self.declared, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.entries, \Configuration.entries)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.reads, \Configuration.reads)
-        SwiftTLA._checkModelReadTypes(\Self.complete, \Configuration.complete)
-        SwiftTLA._checkModelReadTypes(\Self.independent, \Configuration.independent)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.admitted, 1)
-    }
-
-    private static func _swiftTLACheckAction3() {
-        SwiftTLA._checkModelIntegerAddition(\Self.cursor, 1)
-        SwiftTLA._checkModelCopy(\Self.offendingEntry, \Self.cursor)
-        SwiftTLA._checkModelCopy(\Self.offender, \Self.candidate)
-        SwiftTLA._checkModelIntegerAddition(\Self.candidate, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
