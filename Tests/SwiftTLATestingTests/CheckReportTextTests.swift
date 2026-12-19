@@ -13,7 +13,7 @@ struct CheckReportTextTests {
     func violation() {
         let report = CheckReport(model: "OvershootingCounter", outcome: .violated("belowThree"),
             claims: ["belowThree": .violated], claimsLeftOut: [], constraintsApplied: [], fairnessAssumed: [],
-            stoppingAllowed: false, maximumStates: 1_000_000, distinctStates: 4, transitions: 4, depth: 4,
+            maximumStates: 1_000_000, distinctStates: 4, transitions: 4, depth: 4,
             trace: CheckReport.Trace(steps: [
                 Self.step(nil, ["value": "0"]), Self.step("advance", ["value": "1"]),
                 Self.step("advance", ["value": "2"]), Self.step("advance", ["value": "3"])
@@ -26,7 +26,6 @@ struct CheckReportTextTests {
               Left out: none
               Constraints: none
               Fairness: none
-              A state with no possible step: a finding
               State limit: 1000000
 
             Reached
@@ -48,7 +47,7 @@ struct CheckReportTextTests {
             message: "Unexpectedly found nil while unwrapping an Optional value", file: "Checks/TicketOffice.swift",
             line: 12, signal: "SIGILL")
         let report = CheckReport(model: "TicketOffice", outcome: .crashed(crash), claims: ["noDoubleSale": .undetermined],
-            claimsLeftOut: ["everySeatSells"], constraintsApplied: [], fairnessAssumed: nil, stoppingAllowed: true,
+            claimsLeftOut: ["everySeatSells"], constraintsApplied: [], fairnessAssumed: nil,
             maximumStates: 64, distinctStates: nil, transitions: nil, depth: nil,
             trace: CheckReport.Trace(steps: [
                 Self.step(nil, ["open": "true", "sold": "0"]),
@@ -62,7 +61,6 @@ struct CheckReportTextTests {
               Left out: everySeatSells
               Constraints: none
               Fairness: not known: the check crashed before the search began
-              A state with no possible step: allowed
               State limit: 64
 
             Reached

@@ -2645,6 +2645,9 @@ extension SwiftEmitter {
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
         declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
+        if model.surface.authoredStruct?.process != nil {
+            declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
+        }
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
         // The check report names the constraints that limited the search.
         for (names, property) in [(model.surface.authoredStruct?.stateConstraintNames ?? [], "stateConstraintNames"),

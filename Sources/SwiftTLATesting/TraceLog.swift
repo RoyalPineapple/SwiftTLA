@@ -127,7 +127,7 @@ struct TraceLog {
     /// The report of a check whose first child crashed. The search did not finish, so it has no counts; every checked
     /// claim is undetermined. `failure` is what the Swift runtime wrote, `signal` the signal that stopped the first
     /// child. When the traced rerun did not crash, `crashed` is false and the report cannot say what was running.
-    func report(model: String, stopping: Stopping, maximumStates: Int, signal: String, failure: RuntimeFailure,
+    func report(model: String, maximumStates: Int, signal: String, failure: RuntimeFailure,
                 crashed: Bool) -> CheckReport {
         let during: String?
         var trace: CheckReport.Trace?
@@ -151,7 +151,7 @@ struct TraceLog {
         return CheckReport(model: model, outcome: .crashed(crash),
                            claims: Dictionary(uniqueKeysWithValues: (setup?.claims ?? []).map { ($0, CheckReport.ClaimResult.undetermined) }),
                            claimsLeftOut: setup?.claimsLeftOut ?? [], constraintsApplied: setup?.constraints ?? [],
-                           fairnessAssumed: setup?.fairness, stoppingAllowed: stopping == .allowed,
+                           fairnessAssumed: setup?.fairness,
                            maximumStates: maximumStates, distinctStates: nil, transitions: nil, depth: nil,
                            trace: trace, witnesses: [:])
     }

@@ -364,6 +364,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 
     let role: String
     let checksDeadlock: Bool
+    let hasProcess: Bool
     /// The member's claims, as the system names them.
     let properties: [Spec.Property]
     let invariantProperties: [Spec.Property]
@@ -407,6 +408,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     ) {
         self.role = role
         checksDeadlock = Machine.checksDeadlock
+        hasProcess = Machine.hasProcess
         insideStepCount = Machine._systemInsideStepCount
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)

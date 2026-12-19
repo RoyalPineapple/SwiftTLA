@@ -17,7 +17,7 @@ struct DoubleBookingWalkthrough {
         var found: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             found = try await #check(TicketOffice.self, configuration: .init(reserveFirst: false),
-                                     stopping: .allowed, maximumStates: 32)
+                                     maximumStates: 32)
         } matching: { issue in
             issue.comments.contains { $0.rawValue.hasPrefix("TicketOffice violated oneSeat.") }
         }
@@ -56,7 +56,7 @@ struct DoubleBookingWalkthrough {
     @Test("holding the seat before payment: the check holds, and the live actor refuses the second hold")
     func holdTheSeatBeforePayment() async throws {
         let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: true),
-                                      stopping: .allowed, maximumStates: 32)
+                                      maximumStates: 32)
         print(report)
         #expect(report.outcome == .held)
         #expect(report.claims == ["oneSeat": .held])
