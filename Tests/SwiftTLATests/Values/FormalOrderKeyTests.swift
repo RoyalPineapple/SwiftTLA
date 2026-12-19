@@ -37,4 +37,22 @@ struct FormalOrderKeyTests {
             }
         }
     }
+
+    @Test("A set or an array builds the key of its formal value from its members")
+    func collectionsBuildTheKeyOfTheirFormalValue() {
+        let sets: [Set<[Int]>] = [[], [[]], [[1, 2], [2, 1]], [[3], [1, 2, 3], []]]
+        let nested: [Set<Set<String>>] = [[], [[]], [["b", "a"], ["a"]], [["a", "c"], ["b"], []]]
+        let rows: [[Set<Int>]] = [[], [[]], [[2, 1], []], [[], [1, 2]]]
+        func agrees<Value: TLAValueType>(_ values: [Value]) {
+            for left in values {
+                for right in values {
+                    #expect(_FormalOrderKey.of(left).precedes(.of(right)) == (left.tlaValue < right.tlaValue),
+                            "\(left.tlaValue) and \(right.tlaValue)")
+                }
+            }
+        }
+        agrees(sets)
+        agrees(nested)
+        agrees(rows)
+    }
 }

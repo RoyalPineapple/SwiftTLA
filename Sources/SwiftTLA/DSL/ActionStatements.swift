@@ -131,7 +131,7 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     @usableFromInline
     static func sortedByFormalValue(_ values: [Element], else precedes: (Element, Element) -> Bool) -> [Element] {
         let keyed = values.compactMap { value in
-            (value as? any TLAValueType).map { (value: value, key: _FormalOrderKey($0.tlaValue)) }
+            (value as? any TLAValueType).map { (value: value, key: _FormalOrderKey.of($0)) }
         }
         guard keyed.count == values.count else { return values.sorted(by: precedes) }
         return keyed.sorted { $0.key.precedes($1.key) }.map { $0.value }

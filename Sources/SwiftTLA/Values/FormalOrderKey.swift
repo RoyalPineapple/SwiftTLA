@@ -84,3 +84,35 @@ indirect enum _FormalOrderKey {
         return left.count < right.count ? -1 : (left.count == right.count ? 0 : 1)
     }
 }
+
+/// A collection that builds its key from its members' keys, without a formal value of the whole collection between.
+@usableFromInline
+protocol _FormalOrderKeyed {
+    var _formalOrderKey: _FormalOrderKey { get }
+}
+
+extension _FormalOrderKey {
+    /// The key of `value`: the key of `value.tlaValue`, built member by member where the value is a set or an array.
+    @usableFromInline
+    static func of<Value: TLAValueType>(_ value: Value) -> Self {
+        if let keyed = value as? any _FormalOrderKeyed { return keyed._formalOrderKey }
+        return Self(value.tlaValue)
+    }
+
+    /// The members of a set in order. Members with one formal value count once, as in the set's formal value.
+    fileprivate static func members(_ keys: [Self]) -> Self {
+        let ordered = keys.sorted { $0.precedes($1) }
+        var distinct: [Self] = []
+        distinct.reserveCapacity(ordered.count)
+        for key in ordered where distinct.last.map({ $0.compared(to: key) != 0 }) ?? true { distinct.append(key) }
+        return .set(distinct)
+    }
+}
+
+extension Set: _FormalOrderKeyed where Element: TLAValueType {
+    @usableFromInline var _formalOrderKey: _FormalOrderKey { .members(map { .of($0) }) }
+}
+
+extension Array: _FormalOrderKeyed where Element: TLAValueType {
+    @usableFromInline var _formalOrderKey: _FormalOrderKey { .tuple(map { .of($0) }) }
+}
