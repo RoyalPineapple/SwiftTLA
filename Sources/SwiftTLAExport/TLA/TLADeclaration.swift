@@ -16,6 +16,19 @@ public struct TLADeclaration: Sendable {
             variableSpecifier: .keyword(names.count == 1 ? .VARIABLE : .VARIABLES, trailingTrivia: .space), names: list)))
     }
 
+    /// `CONSTANT a, b`.
+    public static func constants(_ names: [TLAName]) -> TLADeclaration {
+        precondition(!names.isEmpty, "A CONSTANT declaration names at least one constant")
+        let last = names.count - 1
+        let list = ConstantItemListSyntax(names.enumerated().map { index, name in
+            ConstantItemSyntax(
+                declarator: .identifier(IdentifierDeclaratorSyntax(name: .identifier(name.text))),
+                trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLADeclaration(syntax: DeclSyntax(ConstantDeclSyntax(
+            constantSpecifier: .keyword(names.count == 1 ? .CONSTANT : .CONSTANTS, trailingTrivia: .space), items: list)))
+    }
+
     /// `name(p, q) == body`.
     public static func define(_ name: TLAName, parameters: [TLAName] = [], as body: TLA) -> TLADeclaration {
         let last = parameters.count - 1

@@ -91,9 +91,11 @@ extension Model {
         declarations.append(.define(Names.typeInvariant, as: .conjunction(typed)))
 
         if translate.usesPrelude { declarations.insert(contentsOf: Prelude.declarations, at: preludeAt) }
+        if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
         var configuration = ["SPECIFICATION \(Names.specification.text)"]
+        if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
         configuration += (invariants + [Names.typeInvariant]).map { "INVARIANT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine.
         configuration.append("CHECK_DEADLOCK FALSE")
@@ -116,6 +118,8 @@ extension Model {
         switch current {
         case .guarded:
             break
+        case .bind(let name, let value, let rest):
+            conjuncts.append(.letIn(name, value, formula(rest, names, bulleted: false)))
         case .branch(let condition, let yes, let no):
             conjuncts.append(.ifThenElse(condition, formula(yes, names, bulleted: false), formula(no, names, bulleted: false)))
         case .update(let assigned):

@@ -33,6 +33,11 @@ enum Defined {
         }
     }
 
+    /// The part reads a `let` that holds `value`.
+    static func binding(_ name: TLAName, _ value: TLA, _ part: TLA?) -> TLA? {
+        part.map { .letIn(name, value, $0) }
+    }
+
     /// The part is evaluated for members of `domain`. Swift may stop early, in an order a set
     /// does not fix, so the condition asks for every member.
     static func forEach(_ variable: TLAName, in domain: TLA, _ part: TLA?) -> TLA? {

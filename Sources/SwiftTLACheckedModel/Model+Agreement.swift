@@ -8,6 +8,7 @@ extension Model {
             try check(constant.value, parameters: [])
         }
         for field in fields {
+            try require(!field.type.hasNestedOptional, "\(field.name.swift): an optional of an optional is outside the subset")
             switch field.start {
             case .value(let value):
                 try check(value, parameters: [])
@@ -65,8 +66,9 @@ extension Model {
     }
 
     private func check(_ expression: Expr, parameters: [Parameter]) throws(Expr.Malformed) {
+        try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         switch expression.kind {
-        case .bool, .int, .string:
+        case .bool, .int, .string, .none:
             break
         case .field(let id):
             let declared = fields.indices.contains(id.index) ? fields[id.index].type : nil

@@ -11,6 +11,8 @@ struct Rule {
     var definedWhen: (@Sendable ([TLA]) -> TLA)?
     /// Whether the TLA+ form calls the `Swift…` definitions of `Prelude`.
     var usesPrelude = false
+    /// Whether the TLA+ form names `None`.
+    var usesNone = false
 }
 
 enum StandardModule: String, CaseIterable, Comparable {
@@ -66,6 +68,11 @@ extension Op {
                 definedWhen: {
                     .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, .call(TLAName("Len")!, [$0[0]]), .int(1))))
                 })
+        // An optional that holds a value is written as the value; `nil` is `None`.
+        case .optionalSome: Rule(tla: { $0[0] })
+        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)
+        case .optionalUnwrap:
+            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], .name(Prelude.none)) }, usesNone: true)
         case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
         }
     }

@@ -12,6 +12,8 @@ public struct Expr: Hashable, Sendable {
         case bool(Bool)
         case int(Int)
         case string(String)
+        /// `nil`. Its type says which optional it is.
+        case none
         case field(FieldID)
         case constant(ConstantID)
         case parameter(ParameterID)
@@ -19,11 +21,12 @@ public struct Expr: Hashable, Sendable {
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
-        /// `xs.allSatisfy { x in p }`, `xs.contains { x in p }`, `xs.filter { x in p }`.
+        /// `xs.allSatisfy { x in p }`, `xs.contains { x in p }`, `xs.filter { x in p }`, and
+        /// `#choose(from: xs) { x in p }`, which traps unless exactly one element matches.
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 
-    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter }
+    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter, choose }
 
     /// A rule of this file was broken by the code that builds a model. It is never an author's
     /// mistake: the gate refuses the author's Swift before it gets here.
@@ -40,6 +43,12 @@ public struct Expr: Hashable, Sendable {
     public static func bool(_ value: Bool, at span: SourceSpan) -> Expr { Expr(.bool(value), .bool, span) }
     public static func int(_ value: Int, at span: SourceSpan) -> Expr { Expr(.int(value), .int, span) }
     public static func string(_ value: String, at span: SourceSpan) -> Expr { Expr(.string(value), .string, span) }
+
+    /// `nil` of the type `wrapped?`.
+    public static func none(_ wrapped: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard !wrapped.isOptional else { throw Malformed(description: "an optional of an optional is outside the subset") }
+        return Expr(.none, .optional(wrapped), span)
+    }
 
     /// A reference. The type is the declaration's, given by the scope that resolved the name.
     package static func field(_ id: FieldID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.field(id), type, span) }
@@ -63,9 +72,14 @@ public struct Expr: Hashable, Sendable {
     public static func quantified(
         _ quantifier: Quantifier, _ variable: LocalID, over collection: Expr, body: Expr, at span: SourceSpan
     ) throws(Malformed) -> Expr {
-        guard collection.type.element != nil else { throw Malformed(description: "\(collection.type) has no elements") }
+        guard let element = collection.type.element else { throw Malformed(description: "\(collection.type) has no elements") }
         guard body.type == .bool else { throw Malformed(description: "the body is bool, not \(body.type)") }
-        let type: ModelType = quantifier == .filter ? collection.type : .bool
+        let type: ModelType =
+            switch quantifier {
+            case .allSatisfy, .containsWhere: .bool
+            case .filter: collection.type
+            case .choose: element
+            }
         return Expr(.quantified(quantifier, variable, over: collection, body: body), type, span)
     }
 }

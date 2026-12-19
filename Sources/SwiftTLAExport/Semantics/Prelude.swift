@@ -7,7 +7,10 @@ enum Prelude {
     static let absolute = TLAName("SwiftAbs")!
     static let quotient = TLAName("SwiftDiv")!
     static let remainder = TLAName("SwiftRem")!
-    static let names = [absolute, quotient, remainder]
+    /// `nil`. It is a model value: the configuration sets it to itself, and TLC treats it as
+    /// equal to nothing but itself.
+    static let none = TLAName("None")!
+    static let names = [absolute, quotient, remainder, none]
 
     static var declarations: [TLADeclaration] {
         let n = TLAName("n")!, a = TLAName("a")!, b = TLAName("b")!

@@ -77,7 +77,7 @@ import Testing
         // Each operation accepts at least one of these operand lists, so no row is dead.
         let samples: [[ModelType]] = [
             [.int, .int], [.int], [.bool, .bool], [.bool], [.set(.int), .int], [.set(.int), .set(.int)], [.set(.int)],
-            [.array(.int)], [.array(.int), .int],
+            [.array(.int)], [.array(.int), .int], [.optional(.int)],
         ]
         for op in Op.allCases {
             #expect(samples.contains { op.resultType(for: $0) != nil }, "\(op.rawValue) accepts nothing")

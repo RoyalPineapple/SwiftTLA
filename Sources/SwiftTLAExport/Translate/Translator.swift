@@ -6,6 +6,7 @@ final class Translator {
     let names: Names
     private(set) var modules: Set<StandardModule> = []
     private(set) var usesPrelude = false
+    private(set) var usesNone = false
 
     init(_ model: Model, _ names: Names) {
         self.model = model
@@ -36,6 +37,9 @@ final class Translator {
         case .bool(let value): return plain(.bool(value))
         case .int(let value): return plain(.int(value))
         case .string(let value): return plain(.string(value))
+        case .none:
+            usesNone = true
+            return plain(.name(Prelude.none))
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .parameter(let id): return plain(.name(scope.parameters[id.index]))
@@ -44,6 +48,7 @@ final class Translator {
             let rule = op.rule
             if let module = rule.module { modules.insert(module) }
             if rule.usesPrelude { usesPrelude = true }
+            if rule.usesNone { usesNone = true }
             var parts: [Translated] = []
             for operand in operands { parts.append(try self.expression(operand, scope)) }
             let values = parts.map(\.tla)
@@ -62,6 +67,8 @@ final class Translator {
                 tla: .ifThenElse(test.tla, taken.tla, other.tla),
                 defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
         case .quantified(let quantifier, let variable, let collection, let body):
+            // A TLA+ sequence is a function, not the set of its elements.
+            if case .array = collection.type { throw ExportDefect("a closure over an array is not written yet") }
             let domain = try self.expression(collection, scope)
             let inner = try self.expression(body, scope)
             let bound = names.locals[variable.index]
@@ -69,7 +76,16 @@ final class Translator {
             switch quantifier {
             case .allSatisfy: return Translated(tla: .quantified(.forAll, bound, in: domain.tla, inner.tla), defined: defined)
             case .containsWhere: return Translated(tla: .quantified(.exists, bound, in: domain.tla, inner.tla), defined: defined)
-            case .filter: throw ExportDefect("filter is not written yet")
+            case .filter: return Translated(tla: .filter(bound, in: domain.tla, inner.tla), defined: defined)
+            case .choose:
+                // Swift's pick among several matches follows the set's order, which differs from
+                // run to run. Exactly one match makes the order irrelevant.
+                modules.insert(.finiteSets)
+                modules.insert(.integers)
+                let matches = TLA.call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)])
+                return Translated(
+                    tla: .choose(bound, in: domain.tla, inner.tla),
+                    defined: Defined.all([defined, .infix(.equal, matches, .int(1))]))
             }
         }
     }
@@ -92,6 +108,9 @@ final class Translator {
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
+        case .optional(let wrapped):
+            usesNone = true
+            return .infix(.union, values(of: wrapped), .set([.name(Prelude.none)]))
         case .set(let element): return .prefix(.powerSet, values(of: element))
         case .array(let element):
             modules.insert(.sequences)

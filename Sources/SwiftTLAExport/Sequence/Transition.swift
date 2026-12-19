@@ -9,6 +9,8 @@ import SwiftTLACheckedModel
 indirect enum Transition {
     case guarded(TLA, Transition)
     case branch(TLA, Transition, Transition)
+    /// A `let`: the name holds the value in everything that follows.
+    case bind(TLAName, TLA, Transition)
     /// The end of a path: the new value of each field that was assigned, by field position.
     case update([Int: TLA])
 }
@@ -41,11 +43,14 @@ struct Sequencer {
             let after = try step(rest, next)
             return Step(transition: after.transition, defined: Defined.all([assigned.defined, after.defined]))
         case .local(let local, let value, _):
-            var next = scope
+            // The `let` is written as a `LET`, not copied into each use: a copy placed under a
+            // binder that reuses one of its bound names would change meaning.
             let bound = try translate.expression(value, scope)
-            next.locals[local.index] = bound.tla
-            let after = try step(rest, next)
-            return Step(transition: after.transition, defined: Defined.all([bound.defined, after.defined]))
+            let name = translate.names.locals[local.index]
+            let after = try step(rest, scope)
+            return Step(
+                transition: .bind(name, bound.tla, after.transition),
+                defined: Defined.all([bound.defined, Defined.binding(name, bound.tla, after.defined)]))
         case .branch(let condition, let yes, let no, _):
             // What follows the `if` runs after either arm, so it continues both.
             let test = try translate.expression(condition, scope)

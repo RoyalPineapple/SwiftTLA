@@ -184,6 +184,49 @@ extension TLA {
             .open)
     }
 
+    /// `{x \in S : p}`: the members of `S` that satisfy `p`.
+    public static func filter(_ variable: TLAName, in domain: TLA, _ predicate: TLA) -> TLA {
+        TLA(
+            SubsetOfExprSyntax(
+                leftBrace: .leftBraceToken(),
+                binder: .name(.identifier(variable.text)),
+                inOperator: .infixOperator("\\in", leadingTrivia: .space, trailingTrivia: .space),
+                domain: domain.binding == .open ? domain.bracketed : domain.syntax,
+                colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                predicate: predicate.syntax,
+                rightBrace: .rightBraceToken()),
+            .closed)
+    }
+
+    /// `CHOOSE x \in S : p`.
+    public static func choose(_ variable: TLAName, in domain: TLA, _ predicate: TLA) -> TLA {
+        TLA(
+            ChooseExprSyntax(
+                chooseKeyword: .keyword(.CHOOSE, trailingTrivia: .space),
+                binder: .name(.identifier(variable.text)),
+                bound: BoundClauseSyntax(
+                    inOperator: .infixOperator("\\in", leadingTrivia: .space, trailingTrivia: .space),
+                    domain: domain.binding == .open ? domain.bracketed : domain.syntax),
+                colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                predicate: predicate.syntax),
+            .open)
+    }
+
+    /// `LET name == value IN body`.
+    public static func letIn(_ name: TLAName, _ value: TLA, _ body: TLA) -> TLA {
+        let definition = OperatorDeclSyntax(
+            signature: .identifier(IdentifierLHSSyntax(name: .identifier(name.text))),
+            defineEquals: .defineEquals("==", leadingTrivia: .space, trailingTrivia: .space),
+            body: value.syntax)
+        return TLA(
+            LetExprSyntax(
+                letKeyword: .keyword(.LET, trailingTrivia: .space),
+                definitions: LetDefinitionListSyntax([.operatorDecl(definition)]),
+                inKeyword: .keyword(.IN, leadingTrivia: .space, trailingTrivia: .space),
+                body: body.syntax),
+            .open)
+    }
+
     /// `[A]_v`: a step that is an `A` step or leaves `v` unchanged.
     public static func stepOrStutter(_ action: TLA, _ subscript: TLAName) -> TLA {
         TLA(

@@ -54,6 +54,7 @@ extension Model {
         case .bool(let value): "\(value)"
         case .int(let value): "\(value)"
         case .string(let value): "\"\(value)\""
+        case .none: "nil"
         case .field(let id): fields[id.index].name.swift
         case .constant(let id): constants[id.index].name.swift
         case .parameter(let id): parameters[id.index].name.swift

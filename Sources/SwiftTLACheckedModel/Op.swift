@@ -15,6 +15,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case closedRange
     case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty
     case arrayCount, arraySubscript, arrayAppending
+    /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
+    case optionalSome, optionalIsNil, optionalUnwrap
 
     /// The result type for these operand types, or `nil` if the operation does not take them.
     ///
@@ -51,6 +53,12 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .array(let element) = operands[0], operands[1] == .int { element } else { nil }
         case .arrayAppending:
             if operands.count == 2, case .array(let element) = operands[0], element == operands[1] { operands[0] } else { nil }
+        case .optionalSome:
+            if operands.count == 1, !operands[0].isOptional { .optional(operands[0]) } else { nil }
+        case .optionalIsNil:
+            if operands.count == 1, operands[0].isOptional { .bool } else { nil }
+        case .optionalUnwrap:
+            if operands.count == 1, case .optional(let wrapped) = operands[0] { wrapped } else { nil }
         }
     }
 }
