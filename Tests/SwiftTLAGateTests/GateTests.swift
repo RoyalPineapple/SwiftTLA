@@ -168,6 +168,11 @@ import Testing
         ("var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
             "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.", "map"),
         ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
+        ("var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
+            "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
+            ".sometimes(a == 0)"),
+        ("var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
+            "@Reachable var r: Bool { a == 1 }"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -186,7 +191,7 @@ import Testing
         let result = Gate.check(source: source, file: "Crossing.swift")
         #expect(result.diagnostics.isEmpty)
         let model = try #require(result.models.first)
-        #expect(model.dump.contains("action change(to: enum(Light) in Light.allCases)"))
+        #expect(model.dump.contains("action change(to: enum(Light) in arrayElements(Light.allCases))"))
         #expect(model.dump.contains("constant stopped: set(enum(Light)) = set[Light.red]"))
         let exported = try model.exported()
         #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Crossing.tla"), encoding: .utf8)))
@@ -255,6 +260,22 @@ import Testing
         // TLC evaluates both sides of `\/` in a guard, so a right side that can trap goes under IF.
         #expect(module.contains("/\\ IF Len(queue) = 0 THEN TRUE ELSE queue[Len(queue) - 1 + 1] < job"))
         #expect(module.contains("tray = <<\"plain\", \"Glossy\">>"))
+    }
+
+    @Test func temporalClaimsAndConstraintsReachTheConfiguration() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Lift.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Lift.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.configuration.contains("PROPERTY theLowestCallIsServed\nCONSTRAINT fewServed\n"))
+        #expect(exported.tla.contains("theLowestCallIsServed == \\A at \\in floors : "))
+        #expect(try result.models[1].exported().tla.contains("theCallIsServed == called ~> floor = 1"))
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {

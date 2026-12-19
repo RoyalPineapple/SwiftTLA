@@ -30,6 +30,8 @@ while read -r name verdict detail; do
         actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
     elif grep -q "Invariant .* is violated" "$log"; then
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Temporal property .* was violated" "$log"; then
+        actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
     elif grep -q "The invariant of .* is equal to FALSE" "$log"; then
         # TLC's wording when the invariant does not read the state at all.
         actual="violates $(sed -n 's/.*The invariant of \([A-Za-z0-9_]*\) is equal to FALSE.*/\1/p' "$log" | head -1)"

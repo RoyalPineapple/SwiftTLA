@@ -13,6 +13,26 @@ public struct Model: Hashable, Sendable {
     public let helpers: [Helper]
     public let actions: [Action]
     public let claims: [Claim]
+    public let temporals: [Temporal]
+
+    /// A claim about each complete run. A parameter makes it one claim for every value.
+    public struct Temporal: Hashable, Sendable {
+        public enum Shape: Hashable, Sendable {
+            case always(Expr), eventually(Expr), alwaysEventually(Expr), eventuallyAlways(Expr)
+            case leadsTo(Expr, Expr)
+
+            public var conditions: [Expr] {
+                switch self {
+                case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
+                case .leadsTo(let from, let to): [from, to]
+                }
+            }
+        }
+        public let name: Name, parameters: [Parameter], shape: Shape, span: SourceSpan
+        public init(name: Name, parameters: [Parameter], shape: Shape, span: SourceSpan) {
+            self.name = name; self.parameters = parameters; self.shape = shape; self.span = span
+        }
+    }
 
     /// A value computed from the state and its parameters. It changes nothing. Inside its
     /// `value`, a `ParameterID` is a position in `parameters`. No helper calls itself, directly
@@ -77,7 +97,9 @@ public struct Model: Hashable, Sendable {
     }
 
     public struct Claim: Hashable, Sendable {
-        public enum Role: String, Hashable, Sendable { case invariant }
+        /// An invariant holds in every state. A constraint tells the checker which states to
+        /// go on from; it says nothing about the app.
+        public enum Role: String, Hashable, Sendable { case invariant, constraint }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
         public init(name: Name, role: Role, condition: Expr, span: SourceSpan) {
             self.name = name; self.role = role; self.condition = condition; self.span = span
@@ -86,8 +108,9 @@ public struct Model: Hashable, Sendable {
 
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
-        actions: [Action], claims: [Claim]
+        actions: [Action], claims: [Claim], temporals: [Temporal] = []
     ) throws(Expr.Malformed) {
+        self.temporals = temporals
         self.helpers = helpers
         self.name = name
         self.span = span

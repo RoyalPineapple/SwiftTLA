@@ -5,6 +5,8 @@ enum Vocabulary {
     static let model = "TLAModel"
     static let action = "Action"
     static let invariant = "Invariant"
+    static let constraint = "Constraint"
+    static let temporal = "Temporal"
     static let domain = "In"
     static let fair = "Fair"
     static let rename = "TLAName"

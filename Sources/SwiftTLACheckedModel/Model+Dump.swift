@@ -33,6 +33,18 @@ extension Model {
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
         }
+        for temporal in temporals {
+            let names = temporal.parameters.map(\.name)
+            let shape =
+                switch temporal.shape {
+                case .always(let one): "always(\(text(one, names)))"
+                case .eventually(let one): "eventually(\(text(one, names)))"
+                case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
+                case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
+                case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                }
+            lines.append("temporal \(temporal.name.swift)(\(names.map(\.swift).joined(separator: ", "))) = \(shape)")
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 

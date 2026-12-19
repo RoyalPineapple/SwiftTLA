@@ -113,6 +113,73 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        /// `@In` parameters: each with the values it can take. Leaves them in scope.
+        func domains(_ list: FunctionParameterListSyntax) throws(Refusal) -> [Model.Parameter] {
+            var parameters: [Model.Parameter] = []
+            scope.parameters = []
+            for parameter in list {
+                let name = (parameter.secondName ?? parameter.firstName).text
+                let type = try types.read(parameter.type)
+                let domain: Model.Domain
+                if let mark = parameter.attributes.attribute(Vocabulary.domain) {
+                    guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first else {
+                        throw expressions.refuse(mark, "Write `@In(values)`.")
+                    }
+                    // `@In(\Self.name)` names a property of the model; it reads the same as `@In(name)`.
+                    var values = only.expression
+                    if let path = values.as(KeyPathExprSyntax.self), path.components.count == 1,
+                        let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) {
+                        values = ExprSyntax(DeclReferenceExprSyntax(baseName: property.declName.baseName))
+                    }
+                    // A domain may read state and the parameters before it.
+                    var members = try expressions.read(values, &scope, expecting: .set(type))
+                    if case .array = members.type {
+                        do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
+                            throw expressions.refuse(only, error.description)
+                        }
+                    }
+                    guard members.type == .set(type) else {
+                        throw expressions.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
+                    }
+                    domain = .members(members)
+                } else if type == .bool {
+                    domain = .wholeType
+                } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
+                    domain = .wholeType
+                } else {
+                    throw expressions.refuse(
+                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
+                }
+                parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
+                scope.parameters.append((name, type))
+            }
+            return parameters
+        }
+        /// The body of `@Temporal`: `.eventually(p)`, `.always(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)`, `.leadsTo(p, q)`.
+        func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
+            var value = body.first?.item.as(ExprSyntax.self)
+            if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
+            let form = "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`."
+            guard body.count == 1, let call = value?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+                let callee = call.calledExpression.as(MemberAccessExprSyntax.self), callee.base == nil,
+                call.arguments.allSatisfy({ $0.label == nil })
+            else { throw expressions.refuse(node, form) }
+            var conditions: [Expr] = []
+            for argument in call.arguments {
+                let read = try expressions.read(argument.expression, &scope, expecting: .bool)
+                guard read.type == .bool else { throw expressions.refuse(argument, "This is \(read.type), not a Bool.") }
+                conditions.append(read)
+            }
+            switch (callee.declName.baseName.text, conditions.count) {
+            case ("always", 1): return .always(conditions[0])
+            case ("eventually", 1): return .eventually(conditions[0])
+            case ("alwaysEventually", 1): return .alwaysEventually(conditions[0])
+            case ("eventuallyAlways", 1): return .eventuallyAlways(conditions[0])
+            case ("leadsTo", 2): return .leadsTo(conditions[0], conditions[1])
+            default: throw expressions.refuse(call, form)
+            }
+        }
+        var temporals: [Model.Temporal] = []
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var helpers: [Model.Helper?] = []
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
@@ -141,11 +208,16 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
         var steps: [FunctionDeclSyntax] = []
+        var temporalFunctions: [FunctionDeclSyntax] = []
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         for function in functions {
             do throws(Refusal) {
                 if function.attributes.has(Vocabulary.action) {
                     steps.append(function)
+                    continue
+                }
+                if function.attributes.has(Vocabulary.temporal) {
+                    temporalFunctions.append(function)
                     continue
                 }
                 if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
@@ -201,19 +273,40 @@ struct ModelReader {
 
         for variable in others {
             do throws(Refusal) {
-                guard variable.attributes.has(Vocabulary.invariant) else {
-                    let mark = variable.attributes.unknown(besides: [Vocabulary.rename]).first?.attributeName.trimmedDescription ?? ""
-                    throw expressions.refuse(variable, "`@\(mark)` on a computed property is not accepted by the new reader yet.")
+                let marks = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.temporal].filter { variable.attributes.has($0) }
+                guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
+                    let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
+                    let named = other ?? marks.joined(separator: " @")
+                    throw expressions.refuse(variable, "`@\(named)` on a computed property is not accepted by the new reader yet.")
                 }
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                    case .getter(let body)? = binding.accessorBlock?.accessors, body.count == 1, let only = body.first?.item.as(ExprSyntax.self)
+                    case .getter(let body)? = binding.accessorBlock?.accessors
                 else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
+                let label = Name(name, tla: try rename(variable.attributes, expressions))
                 scope.parameters = []
+                if mark == Vocabulary.temporal {
+                    temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
+                    continue
+                }
+                guard body.count == 1, let only = body.first?.item.as(ExprSyntax.self) else {
+                    throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.")
+                }
                 let condition = try expressions.read(only, &scope, expecting: .bool)
                 guard condition.type == .bool else { throw expressions.refuse(only, "A claim is a Bool, not \(condition.type).") }
-                claims.append(
-                    .init(name: Name(name, tla: try rename(variable.attributes, expressions)), role: .invariant, condition: condition,
-                        span: expressions.span(variable)))
+                let role: Model.Claim.Role = mark == Vocabulary.invariant ? .invariant : .constraint
+                claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
+            } catch { refusals.append(error) }
+        }
+        for function in temporalFunctions {
+            do throws(Refusal) {
+                guard let body = function.body, function.attributes.unknown(besides: [Vocabulary.temporal, Vocabulary.rename]).isEmpty else {
+                    throw expressions.refuse(
+                        function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
+                }
+                let parameters = try domains(function.signature.parameterClause.parameters)
+                let label = Name(function.name.text, tla: try rename(function.attributes, expressions))
+                temporals.append(
+                    .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name), span: expressions.span(function)))
             } catch { refusals.append(error) }
         }
 
@@ -225,33 +318,7 @@ struct ModelReader {
                 guard function.signature.returnClause == nil, function.signature.effectSpecifiers?.asyncSpecifier == nil else {
                     throw expressions.refuse(function.signature, "An action returns nothing and is not `async`.")
                 }
-                var parameters: [Model.Parameter] = []
-                scope.parameters = []
-                for parameter in function.signature.parameterClause.parameters {
-                    let name = (parameter.secondName ?? parameter.firstName).text
-                    let type = try types.read(parameter.type)
-                    let domain: Model.Domain
-                    if let mark = parameter.attributes.attribute(Vocabulary.domain) {
-                        guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first else {
-                            throw expressions.refuse(mark, "Write `@In(values)`.")
-                        }
-                        // A domain may read state and the parameters before it.
-                        let members = try expressions.read(only.expression, &scope, expecting: .set(type))
-                        guard members.type.element == type, !members.type.isOptional else {
-                            throw expressions.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
-                        }
-                        domain = .members(members)
-                    } else if type == .bool {
-                        domain = .wholeType
-                    } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
-                        domain = .wholeType
-                    } else {
-                        throw expressions.refuse(
-                            parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
-                    }
-                    parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
-                    scope.parameters.append((name, type))
-                }
+                let parameters = try domains(function.signature.parameterClause.parameters)
                 var fairness = Model.Fairness.none
                 if let mark = function.attributes.attribute(Vocabulary.fair) {
                     fairness = mark.argumentList?.first?.expression.trimmedDescription == ".strong" ? .strong : .weak
@@ -267,7 +334,8 @@ struct ModelReader {
         do {
             return try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
-                constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions, claims: claims)
+                constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
+                claims: claims, temporals: temporals)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.

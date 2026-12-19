@@ -14,6 +14,9 @@ struct Names {
     let actions: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
+    let temporals: [TLAName]
+    let temporalParameters: [[TLAName]]
+    let temporalsDefined: [TLAName]
     /// `<action>_defined` and `<claim>_defined`: the invariant that the action or claim runs
     /// without a Swift trap. Used only where a trap is possible.
     let actionsDefined: [TLAName]
@@ -66,10 +69,16 @@ struct Names {
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         actions = try names(model.actions.map(\.name))
         claims = try names(model.claims.map(\.name))
+        temporals = try names(model.temporals.map(\.name))
+        temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
-        for list in [Prelude.names, constants, fields, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined] {
+        let declaredLists = [
+            Prelude.names, constants, fields, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            temporalsDefined
+        ]
+        for list in declaredLists {
             authored += list
         }
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
@@ -81,7 +90,10 @@ struct Names {
         for helper in model.helpers { perHelper.append(try names(helper.parameters.map(\.name))) }
         var perAction: [[TLAName]] = []
         for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
-        var taken = Set((authored + wantedLocals + perAction.flatMap { $0 } + perHelper.flatMap { $0 }).map(\.text))
+        var perTemporal: [[TLAName]] = []
+        for temporal in model.temporals { perTemporal.append(try names(temporal.parameters.map(\.name))) }
+        let inner = wantedLocals + perAction.flatMap { $0 } + perHelper.flatMap { $0 } + perTemporal.flatMap { $0 }
+        var taken = Set((authored + inner).map(\.text))
         let declared = Set(authored)
         func aside(_ list: inout [TLAName]) {
             for index in list.indices where declared.contains(list[index]) {
@@ -94,6 +106,8 @@ struct Names {
         aside(&wantedLocals)
         for index in perHelper.indices { aside(&perHelper[index]) }
         for index in perAction.indices { aside(&perAction[index]) }
+        for index in perTemporal.indices { aside(&perTemporal[index]) }
+        temporalParameters = perTemporal
         locals = wantedLocals
         helperParameters = perHelper
         parameters = perAction

@@ -40,6 +40,18 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
+        for temporal in temporals {
+            for (index, parameter) in temporal.parameters.enumerated() {
+                if case .members(let members) = parameter.domain {
+                    try check(members, parameters: temporal.parameters.prefix(index).map(\.type))
+                    try require(members.type.element == parameter.type, "\(parameter.name.swift) does not range over \(members.type)")
+                }
+            }
+            for condition in temporal.shape.conditions {
+                try check(condition, parameters: temporal.parameters.map(\.type))
+                try require(condition.type == .bool, "\(temporal.name.swift) holds \(condition.type), not bool")
+            }
+        }
         for claim in claims {
             try check(claim.condition, parameters: [])
             try require(claim.condition.type == .bool, "\(claim.name.swift) is \(claim.condition.type), not bool")

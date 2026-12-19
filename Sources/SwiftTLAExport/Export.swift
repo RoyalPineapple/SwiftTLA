@@ -93,6 +93,7 @@ extension Model {
         let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
         declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 
+        var constraints: [TLAName] = []
         for (index, claim) in claims.enumerated() {
             let condition = try translate.expression(claim.condition, .init())
             if let defined = condition.defined {
@@ -100,7 +101,42 @@ extension Model {
                 invariants.append(names.claimsDefined[index])
             }
             declarations.append(.define(names.claims[index], as: condition.tla))
-            invariants.append(names.claims[index])
+            switch claim.role {
+            case .invariant: invariants.append(names.claims[index])
+            case .constraint: constraints.append(names.claims[index])
+            }
+        }
+        for (index, temporal) in temporals.enumerated() {
+            let parameters = names.temporalParameters[index]
+            let scope = Translator.Scope(parameters: parameters.map { .name($0) })
+            var parts: [Translator.Translated] = []
+            for condition in temporal.shape.conditions { parts.append(try translate.expression(condition, scope)) }
+            var formula: TLA =
+                switch temporal.shape {
+                case .always: .prefix(.always, parts[0].tla)
+                case .eventually: .prefix(.eventually, parts[0].tla)
+                case .alwaysEventually: .prefix(.always, .prefix(.eventually, parts[0].tla))
+                case .eventuallyAlways: .prefix(.eventually, .prefix(.always, parts[0].tla))
+                case .leadsTo: .infix(.leadsTo, parts[0].tla, parts[1].tla)
+                }
+            // Each condition is evaluated in every state, so it must run without a trap in every state.
+            var defined = Defined.all(parts.map(\.defined))
+            for (position, parameter) in temporal.parameters.enumerated().reversed() {
+                let domain: Translator.Translated
+                switch parameter.domain {
+                case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
+                case .members(let members):
+                    domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
+                }
+                guard domain.defined == nil else { throw ExportDefect("a temporal claim's values that can trap are not written yet") }
+                formula = .quantified(.forAll, parameters[position], in: domain.tla, formula)
+                defined = Defined.forEach(parameters[position], in: domain.tla, defined)
+            }
+            if let defined {
+                declarations.append(.define(names.temporalsDefined[index], as: defined))
+                invariants.append(names.temporalsDefined[index])
+            }
+            declarations.append(.define(names.temporals[index], as: formula))
         }
         let typed = fields.enumerated().map { index, field in
             translate.belongs(.name(names.fields[index]), to: field.type)
@@ -114,6 +150,8 @@ extension Model {
         var configuration = ["SPECIFICATION \(names.specification.text)"]
         if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
+        configuration += names.temporals.map { "PROPERTY \($0.text)" }
+        configuration += constraints.map { "CONSTRAINT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine.
         configuration.append("CHECK_DEADLOCK FALSE")
         return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n")
