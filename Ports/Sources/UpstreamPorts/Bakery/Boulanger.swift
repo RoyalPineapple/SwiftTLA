@@ -60,7 +60,7 @@ package struct BoulangerModel {
             return .pending
         } else {
             choosing[id] = true
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             maxima[id] = 0
             return .completed()
         }
@@ -101,7 +101,7 @@ package struct BoulangerModel {
             return .pending
         } else {
             choosing[id] = false
-            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting(Set([id]))
+            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting([id])
             return .completed()
         }
     }
@@ -125,9 +125,8 @@ package struct BoulangerModel {
         let theirs = numbers[other]!
         let observed = previous[id]!
         if theirs == 0 || mine < theirs || (mine == theirs && id < other) || (observed != -1 && theirs != observed) {
-            let remaining = unchecked[id]!.subtracting(Set([other]))
-            unchecked[id] = remaining
-            return .completed(!remaining.isEmpty)
+            unchecked[id]!.remove(other)
+            return .completed(!unchecked[id]!.isEmpty)
         } else {
             previous[id] = theirs
             return .pending
@@ -163,12 +162,15 @@ package struct BoulangerModel {
     }
 
     var validState: Bool {
-        Dictionary.all(from: processes, to: tickets).contains(numbers)
-            && Dictionary.all(from: processes, to: Set([false, true])).contains(choosing)
-            && Dictionary.all(from: processes, to: Set.all(subsetsOf: processes)).contains(unchecked)
-            && Dictionary.all(from: processes, to: tickets).contains(maxima)
-            && Dictionary.all(from: processes, to: processes).contains(nextMembers)
-            && Dictionary.all(from: processes, to: -1...maximumNatural).contains(previous)
+        Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
+            && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes) && Set(previous.keys) == Set(processes)
+            && processes.allSatisfy { id in
+                tickets.contains(numbers[id]!)
+                    && unchecked[id]!.isSubset(of: Set(processes))
+                    && tickets.contains(maxima[id]!)
+                    && processes.contains(nextMembers[id]!)
+                    && (-1...maximumNatural).contains(previous[id]!)
+            }
             && processes.allSatisfy { id in
                 position[id] == .outside || position[id] == .beginChoosing
                     || position[id] == .findMaximum || position[id] == .chooseTicket

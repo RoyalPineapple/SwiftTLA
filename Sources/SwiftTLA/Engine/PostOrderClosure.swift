@@ -1455,41 +1455,48 @@ package struct PostOrderClosure {
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: [], pc: _model.pc))
+            defer {
+                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle, pc: _model.pc))
+            }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _execution.state.pc {
+                switch _model.pc {
                 case .`done`:
                     return steps
                 case .`copy`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
-                    try _runStep(.copy, named: "copy", at: "copy")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
+                try SwiftTLA._authoredStep(_model.`copy`())
+            }
                 case .`enter`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "enter")
-                    try _runStep(.enter, named: "enter", at: "enter")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "enter") {
+                try SwiftTLA._authoredStep(_model.`enter`())
+            }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try _runStep(.finish, named: "finish", at: "finish")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
+                try SwiftTLA._authoredStep(_model.`finish`())
+            }
                 case .`leave`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
-                    try _runStep(.leave, named: "leave", at: "leave")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "leave") {
+                try SwiftTLA._authoredStep(_model.`leave`())
+            }
                 case .`nextRoot`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
-                    try _runStep(.nextRoot, named: "nextRoot", at: "nextRoot")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "nextRoot") {
+                try SwiftTLA._authoredStep(_model.`nextRoot`())
+            }
                 case .`scan`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    try _runStep(.scan, named: "scan", at: "scan")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+                try SwiftTLA._authoredStep(_model.`scan`())
+            }
                 }
                 steps += 1
-            }
-        }
-        private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         public typealias Output = Never

@@ -38,10 +38,10 @@ package struct DieHarderModel {
         if contents[j]! < capacities[k]! - contents[k]! {
             let amountPoured = contents[j]!
             contents[j] = 0
-            contents[k] = contents[k]! + amountPoured
+            contents[k]! += amountPoured
         } else {
             let amountPoured = capacities[k]! - contents[k]!
-            contents[j] = contents[j]! - amountPoured
+            contents[j]! -= amountPoured
             contents[k] = capacities[k]!
         }
     }

@@ -39,7 +39,7 @@ package struct SimpleAllocatorModel {
     mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
         try #when(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
         try #when(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
-        alloc[client] = alloc[client]!.union(granted)
+        alloc[client]!.formUnion(granted)
         unsat[client] = unsat[client]!.subtracting(granted)
     }
 

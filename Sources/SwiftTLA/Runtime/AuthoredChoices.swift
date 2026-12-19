@@ -41,10 +41,12 @@ func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
 ///
 /// The successors of an action follow this order, and a sent argument is a member exactly when it is `contains`ed here.
 @_documentation(visibility: internal)
+@inlinable
 public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Element] where Domain.Element: Hashable {
-    var seen = Set<Domain.Element>()
-    let members = domain.filter { seen.insert($0).inserted }
-    let keyed = members.compactMap { member in (member as? any TLAValueType).map { (member: member, value: $0.tlaValue) } }
-    guard keyed.count == members.count else { return members }
-    return keyed.sorted { $0.value < $1.value }.map(\.member)
+    var members = Array(domain)
+    guard members.count > 1 else { return members }
+    var seen = Set<Domain.Element>(minimumCapacity: members.count)
+    members.removeAll { !seen.insert($0).inserted }
+    if let order = formalValueOrder(of: Domain.Element.self) { members.sort(by: order) }
+    return members
 }

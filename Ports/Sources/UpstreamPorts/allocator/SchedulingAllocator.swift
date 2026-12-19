@@ -50,7 +50,7 @@ package struct SchedulingAllocatorModel {
         if granted == unsat[client]! {
             sched.remove(at: index)
         }
-        alloc[client] = alloc[client]!.union(granted)
+        alloc[client]!.formUnion(granted)
         unsat[client] = unsat[client]!.subtracting(granted)
     }
 

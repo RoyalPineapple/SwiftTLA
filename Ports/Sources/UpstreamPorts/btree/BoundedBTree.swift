@@ -69,29 +69,33 @@ package struct BoundedBTree {
         Set((1...maxNode).flatMap { n in (1...maxKey).map { k in Pair(first: n, second: k) } })
     }
 
-    static func ClosestLarger(_ keys: Set<Int>, _ key: Int) -> Int {
+    @TLAName("ClosestLarger")
+    static func closestLarger(_ keys: Set<Int>, _ key: Int) -> Int {
         #choose(from: keys) { i in i > key && keys.allSatisfy { j in j <= key || i <= j } }
     }
 
-    static func FindLeafNode(
+    @TLAName("FindLeafNode")
+    static func findLeaf(
         _ key: Int, _ root: Int, _ isLeaf: [Int: Bool], _ keysOf: [Int: Set<Int>], _ childOf: [Index: Node], _ lastOf: [Int: Node]
     ) -> Int {
         func walk(_ n: Int) -> Int {
             guard !isLeaf[n]! else { return n }
             let keys = keysOf[n]!
             let child = keys.contains { j in j > key }
-                ? childOf[Pair(first: n, second: ClosestLarger(keys, key))]! : lastOf[n]!
+                ? childOf[Pair(first: n, second: closestLarger(keys, key))]! : lastOf[n]!
             return walk(child.firstValue!)
         }
         return walk(root)
     }
 
-    static func ParentOf(_ n: Int, _ nodes: Set<Int>, _ keys: Set<Int>, _ lastOf: [Int: Node], _ childOf: [Index: Node]) -> Int {
+    @TLAName("ParentOf")
+    static func parentNode(_ n: Int, _ nodes: Set<Int>, _ keys: Set<Int>, _ lastOf: [Int: Node], _ childOf: [Index: Node]) -> Int {
         #choose(from: nodes) { p in lastOf[p]! == Node.first(n)
             || keys.contains { k in childOf[Pair(first: p, second: k)]! == Node.first(n) } }
     }
 
-    static func PivotOf(_ keys: Set<Int>) -> Int {
+    @TLAName("PivotOf")
+    static func pivotKey(_ keys: Set<Int>) -> Int {
         #choose(from: keys) { k in keys.filter { x in x < k }.count == keys.count / 2 }
     }
 
@@ -125,14 +129,14 @@ package struct BoundedBTree {
         op = Reply.first("update")
         args = Argument.first([Entry.first(k), Entry.second(v)])
         ret = Self.noReply
-        focus = Node.first(Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf))
+        focus = Node.first(Self.findLeaf(k, root, isLeaf, keysOf, childOf, lastOf))
         state = .update
     }
 
     @TLAName("GetValue") @Action mutating func read() throws {
         try #when(state == .get)
         let k = args.firstValue![0].firstValue!
-        let leaf = Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf)
+        let leaf = Self.findLeaf(k, root, isLeaf, keysOf, childOf, lastOf)
         ret = Reply.second(keysOf[leaf]!.contains(k) ? valOf[Pair(first: leaf, second: k)]! : Atom.missing)
         state = .ready
     }
@@ -153,7 +157,7 @@ package struct BoundedBTree {
 
     @TLAName("FindLeafToAdd") @Action mutating func find() throws {
         try #when(state == .find)
-        let n = Self.FindLeafNode(args.firstValue![0].firstValue!, root, isLeaf, keysOf, childOf, lastOf)
+        let n = Self.findLeaf(args.firstValue![0].firstValue!, root, isLeaf, keysOf, childOf, lastOf)
         focus = Node.first(n)
         toSplit = keysOf[n]!.count == capacity ? [n] : [Int]()
         state = keysOf[n]!.count == capacity ? Atom.which : Atom.add
@@ -165,7 +169,7 @@ package struct BoundedBTree {
         if n == root {
             state = isLeaf[n]! ? Atom.rootLeaf : Atom.rootInner
         } else {
-            let parent = Self.ParentOf(n, nodes, Set(keys), lastOf, childOf)
+            let parent = Self.parentNode(n, nodes, Set(keys), lastOf, childOf)
             if keysOf[parent]!.count == capacity {
                 toSplit = [parent] + toSplit
             } else {
@@ -192,9 +196,9 @@ package struct BoundedBTree {
         try #when(state == .splitLeaf)
         let left = toSplit[0]
         let right = #choose(from: free) { _ in true }
-        let parent = Self.ParentOf(left, nodes, Set(keys), lastOf, childOf)
+        let parent = Self.parentNode(left, nodes, Set(keys), lastOf, childOf)
         let oldKeys = keysOf[left]!
-        let pivot = Self.PivotOf(oldKeys)
+        let pivot = Self.pivotKey(oldKeys)
         let wasLast = lastOf[parent]! == Node.first(left)
         let parentKey = wasLast ? pivot : #choose(from: keysOf[parent]!) { key in
             childOf[Pair(first: parent, second: key)]! == Node.first(left)
@@ -218,9 +222,9 @@ package struct BoundedBTree {
         try #when(state == .rootLeaf)
         let left = toSplit[0]
         let right = #choose(from: free) { _ in true }
-        let parent = #choose(from: free.subtracting(Set([right]))) { _ in true }
+        let parent = #choose(from: free.subtracting([right])) { _ in true }
         let oldKeys = keysOf[left]!
-        let pivot = Self.PivotOf(oldKeys)
+        let pivot = Self.pivotKey(oldKeys)
         root = parent
         isLeaf[parent] = false
         lastOf[parent] = Node.first(right)
@@ -238,9 +242,9 @@ package struct BoundedBTree {
         try #when(state == .rootInner)
         let left = toSplit[0]
         let right = #choose(from: free) { _ in true }
-        let parent = #choose(from: free.subtracting(Set([right]))) { _ in true }
+        let parent = #choose(from: free.subtracting([right])) { _ in true }
         let oldKeys = keysOf[left]!
-        let pivot = Self.PivotOf(oldKeys)
+        let pivot = Self.pivotKey(oldKeys)
         let oldChildren = childOf
         let oldLast = lastOf[left]!
         root = parent
@@ -262,7 +266,7 @@ package struct BoundedBTree {
         state = .add
     }
 
-    var validNodes: Set<Node> { Set(nodes.map { n in Node.first(n) }).union(Set([Self.noNode])) }
+    var validNodes: Set<Node> { Set(nodes.map { n in Node.first(n) }).union([Self.noNode]) }
     var validRequest: Bool {
         op == Self.noReply || op == Reply.first("get") || op == Reply.first("insert") || op == Reply.first("update")
     }
@@ -280,7 +284,7 @@ package struct BoundedBTree {
             && Set(childOf.keys) == indices && Set(lastOf.keys) == nodes && Set(valOf.keys) == indices
             && nodes.allSatisfy { n in keysOf[n]!.isSubset(of: Set(keys)) && validNodes.contains(lastOf[n]!) }
             && indices.allSatisfy { index in validNodes.contains(childOf[index]!)
-                && values.union(Set([Atom.absent])).contains(valOf[index]!) }
+                && values.union([Atom.absent]).contains(valOf[index]!) }
             && toSplit.allSatisfy { n in nodes.contains(n) } && validRequest && validResponse
             && Self.phases.contains(state)
     }

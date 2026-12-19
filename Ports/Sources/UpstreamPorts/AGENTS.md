@@ -53,7 +53,19 @@ Check each configuration in a test:
 - Use ordinary Swift structs, enums, arrays, sets and dictionaries for model
   values.
 - Use a dictionary for indexed state. Express a total finite function domain
-  with `Dictionary.all(from: keys, to: values)`.
+  for starting values with `#anyOf(Dictionary.all(from: keys, to: values))`.
+- The checker runs the port's Swift as written, so a claim tests the state it
+  has, not a domain built for each state: write `f \in [S -> T]` as
+  `Set(f.keys) == s && s.allSatisfy { T.contains(f[$0]!) }`, never
+  `Dictionary.all(from:to:).contains(f)` or `Set.all(subsetsOf:).contains(x)`.
+- A closed set of string tags or control states is a `String` raw-value enum
+  whose raw values are the published strings, so the exported values stay the
+  same.
+- Do not test what the Swift type already proves: drop `X.allCases.contains(x)`
+  and `[false, true].contains(b)` from `TypeOK`-style claims, and keep the key
+  tests.
+- Write updates as Swift mutations: `d[k]! += 1`, `s.insert(e)`,
+  `s.remove(e)`, `d[k]!.formUnion(t)`, `a.append(e)`, not TLA+ `EXCEPT` copies.
 - Keep all model logic in the model declaration. A generated actor, test or
   demo view can send actions and render state. Do not reimplement guards or
   updates in these consumers.

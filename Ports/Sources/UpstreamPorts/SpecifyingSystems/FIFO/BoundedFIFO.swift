@@ -59,7 +59,7 @@ package struct BoundedFIFOModel {
     @TLAName("BufSend") @Action mutating func dequeue() throws {
         try #when(!queue.isEmpty && output.rdy == output.ack)
         output = Channel(val: queue[0], rdy: 1 - output.rdy, ack: output.ack)
-        queue = Array(queue.dropFirst())
+        queue.remove(at: 0)
     }
 
     @TLAName("RRcv") @Action mutating func receive() throws {

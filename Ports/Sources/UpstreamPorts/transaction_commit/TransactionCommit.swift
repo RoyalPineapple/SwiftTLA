@@ -59,7 +59,7 @@ package struct TransactionCommitModel {
     }
 
     @TLAName("TCTypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: resourceManagers, to: Set<Phase>([.working, .prepared, .committed, .aborted])).contains(resourceManagerStates)
+        Set(resourceManagerStates.keys) == resourceManagers
     }
 
     @TLAName("TCConsistent") @Invariant var consistent: Bool {

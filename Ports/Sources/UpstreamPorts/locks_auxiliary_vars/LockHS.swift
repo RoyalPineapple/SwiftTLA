@@ -69,7 +69,7 @@ package struct LockHSModel {
 
     @TLAName("TypeOKHS") @Invariant var typeOK: Bool {
         (0...1).contains(lock) && (1...2).contains(turnHistory)
-            && Dictionary.all(from: 1...2, to: Set(["l0", "l1", "cs", "l2"])).contains(locations)
+            && Set(locations.keys) == Set(1...2) && (1...2).allSatisfy { process in Set(["l0", "l1", "cs", "l2"]).contains(locations[process]!) }
             && (idle || (acquisition.secondValue!.id == .acquire
                 && (1...2).contains(acquisition.secondValue!.ctxt) && (1...2).contains(acquisition.secondValue!.val)))
     }

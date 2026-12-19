@@ -27,13 +27,13 @@ package struct ReadersWritersModel {
 
     // TryRead puts the actor in line. ReadOrWrite records when access begins.
     @Fair(.each) @TLAName("TryRead") @Action mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
-        let request = Request(kind: RequestKind.read, actor: actor)
+        let request = Request(kind: .read, actor: actor)
         try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     @Fair(.each) @TLAName("TryWrite") @Action mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
-        let request = Request(kind: RequestKind.write, actor: actor)
+        let request = Request(kind: .write, actor: actor)
         try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
@@ -45,10 +45,10 @@ package struct ReadersWritersModel {
         if request.kind == .read {
             readers.insert(request.actor)
         } else {
-            try #when(request.kind == .write && readers.isEmpty)
+            try #when(readers.isEmpty)
             writers.insert(request.actor)
         }
-        requestQueue = Array(requestQueue.dropFirst())
+        requestQueue.remove(at: 0)
     }
 
     @Fair @TLAName("Stop") @Action mutating func releaseAnyActiveActor() throws {

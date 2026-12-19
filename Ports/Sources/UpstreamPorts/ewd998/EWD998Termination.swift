@@ -35,13 +35,13 @@ package struct EWD998TerminationModel {
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) throws {
         try #when(active[sender]!)
-        pendingMessages[receiver] = pendingMessages[receiver]! + 1
+        pendingMessages[receiver]! += 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) node: Int) throws {
         try #when(pendingMessages[node]! > 0)
         active[node] = true
-        pendingMessages[node] = pendingMessages[node]! - 1
+        pendingMessages[node]! -= 1
     }
 
     @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
@@ -50,8 +50,7 @@ package struct EWD998TerminationModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
-            && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
+        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
     }
 
     @TLAName("Safe") @Invariant var safe: Bool { !terminationDetected || terminated }

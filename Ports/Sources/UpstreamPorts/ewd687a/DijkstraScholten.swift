@@ -34,10 +34,10 @@ package struct DijkstraScholtenModel {
         acknowledgments = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingAcknowledgment = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingReply = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting(Set([leader])).map { node in (node, [Node]()) })
+        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting([leader]).map { node in (node, [Node]()) })
     }
 
-    var others: Set<Node> { processes.subtracting(Set([leader])) }
+    var others: Set<Node> { processes.subtracting([leader]) }
     @Assumption var validLeader: Bool { processes.contains(leader) }
     @Assumption var validEdges: Bool {
         edges.allSatisfy { edge in processes.contains(edge[0]) && others.contains(edge[1]) && edge[0] != edge[1] }
@@ -55,8 +55,8 @@ package struct DijkstraScholtenModel {
         let peer = try #oneOf(processes)
         let edge = [process, peer]
         try #when(edges.contains(edge))
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! + 1
-        messages[edge] = messages[edge]! + 1
+        awaitingAcknowledgment[edge]! += 1
+        messages[edge]! += 1
     }
 
     @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
@@ -71,8 +71,8 @@ package struct DijkstraScholtenModel {
         }
         try #when(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
         if neutralAfterAck { parentEdge[process] = [Node]() }
-        awaitingReply[edge] = awaitingReply[edge]! - 1
-        acknowledgments[edge] = acknowledgments[edge]! + 1
+        awaitingReply[edge]! -= 1
+        acknowledgments[edge]! += 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
@@ -84,8 +84,8 @@ package struct DijkstraScholtenModel {
                         awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
             parentEdge[process] = edge
         }
-        messages[edge] = messages[edge]! - 1
-        awaitingReply[edge] = awaitingReply[edge]! + 1
+        messages[edge]! -= 1
+        awaitingReply[edge]! += 1
         active[process] = true
     }
 
@@ -94,8 +94,8 @@ package struct DijkstraScholtenModel {
         let edge = [process, peer]
         try #when(edges.contains(edge))
         try #when(acknowledgments[edge]! > 0)
-        acknowledgments[edge] = acknowledgments[edge]! - 1
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
+        acknowledgments[edge]! -= 1
+        awaitingAcknowledgment[edge]! -= 1
     }
 
     @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
@@ -142,11 +142,21 @@ package struct DijkstraScholtenModel {
             !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
                 && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
         }
-        // Every nonempty subset of attached nodes needs a parent outside it to reach the root.
-        && Set.all(subsetsOf: attached).allSatisfy { subset in
-            subset.isEmpty || subset.contains { node in !subset.contains(parentEdge[node]![0]) }
-        }
+        // Every nonempty subset of attached nodes needs a parent outside it: following parents reaches the root.
+        && Self.rooted(Set<Node>(), attached: attached, parentEdge: parentEdge, leader: leader, remaining: attached.count) == attached
     }
+
+    /// The attached nodes whose parent chain reaches `leader` in at most `remaining` more steps than `reached`. A chain
+    /// that reaches the leader at all does so in `attached.count` steps; one that never does stays in a subset of
+    /// attached nodes whose parents are all inside it.
+    static func rooted(
+        _ reached: Set<Node>, attached: Set<Node>, parentEdge: [Node: [Node]], leader: Node, remaining: Int
+    ) -> Set<Node> {
+        remaining == 0 ? reached : Self.rooted(attached.filter { node in
+            parentEdge[node]![0] == leader || reached.contains(parentEdge[node]![0])
+        }, attached: attached, parentEdge: parentEdge, leader: leader, remaining: remaining - 1)
+    }
+
     @TLAName("DT1Inv") @Invariant var dt1: Bool {
         !rootIdle || others.allSatisfy { node in
             Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)

@@ -75,7 +75,7 @@ package struct SpanningModel {
                 parent[node]! == OneOf<Int, MissingParent>.first(candidate) && neighbors[node]!.contains(candidate)
             }
         }
-        && Dictionary.all(from: processes, to: [true, false]).contains(reported)
+        && Set(reported.keys) == processes
         && messages.isSubset(of: links)
     }
 

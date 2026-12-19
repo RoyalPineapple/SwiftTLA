@@ -56,7 +56,7 @@ package struct BackupTransactionManagerModel {
 
     static func processes(_ managers: Set<Manager>) -> Set<Process> {
         let resources = Set(managers.map { manager in Process.first(manager) })
-        return resources.union(Set([Process.second(0), Process.second(10)]))
+        return resources.union([Process.second(0), Process.second(10)])
     }
 
     static func startLocation(_ process: Process) -> Location {
@@ -150,8 +150,7 @@ package struct BackupTransactionManagerModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: resourceManagers, to: Phase.allCases).contains(resourceManagerStates)
-            && Decision.allCases.contains(coordinatorDecision)
+        Set(resourceManagerStates.keys) == resourceManagers
     }
 
     @TLAName("Consistency") @Invariant var consistency: Bool {

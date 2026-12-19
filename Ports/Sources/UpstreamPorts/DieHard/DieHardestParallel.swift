@@ -11,6 +11,10 @@ package struct DieHardestParallelModel {
     @TLAName("Goal") package let goal: Int
     @TLAName("Freeze") package let freeze: Bool
 
+    enum JugOperation: CaseIterable {
+        case fill, empty, pour
+    }
+
     private(set) package var c1: [String: Int]
     private(set) package var c2: [String: Int]
     private(set) package var s1: Int = 0
@@ -29,89 +33,60 @@ package struct DieHardestParallelModel {
 
     @TLAName("NextParallel") @Action mutating func nextParallel() throws {
         try #when(!freeze)
-        let c1Jug = try #oneOf(Set(firstCapacities.keys))
-        let c1Operation = try #oneOf([0, 1, 2])
-        if c1Operation == 0 {
-            c1[c1Jug] = firstCapacities[c1Jug]!
-        } else if c1Operation == 1 {
-            c1[c1Jug] = 0
-        } else {
-            let destination = try #oneOf(Set(firstCapacities.keys))
-            try #when(c1Jug != destination)
-            let space = firstCapacities[destination]! - c1[destination]!
-            if c1[c1Jug]! < space {
-                let amount = c1[c1Jug]!
-                c1[c1Jug] = 0
-                c1[destination] = c1[destination]! + amount
-            } else {
-                c1[c1Jug] = c1[c1Jug]! - space
-                c1[destination] = firstCapacities[destination]!
-            }
-        }
-
-        let c2Jug = try #oneOf(Set(secondCapacities.keys))
-        let c2Operation = try #oneOf([0, 1, 2])
-        if c2Operation == 0 {
-            c2[c2Jug] = secondCapacities[c2Jug]!
-        } else if c2Operation == 1 {
-            c2[c2Jug] = 0
-        } else {
-            let destination = try #oneOf(Set(secondCapacities.keys))
-            try #when(c2Jug != destination)
-            let space = secondCapacities[destination]! - c2[destination]!
-            if c2[c2Jug]! < space {
-                let amount = c2[c2Jug]!
-                c2[c2Jug] = 0
-                c2[destination] = c2[destination]! + amount
-            } else {
-                c2[c2Jug] = c2[c2Jug]! - space
-                c2[destination] = secondCapacities[destination]!
-            }
-        }
+        try moveFirstCopy()
+        try moveSecondCopy()
     }
 
     @TLAName("NextParallelFreeze") @Action mutating func nextParallelFreeze() throws {
         try #when(freeze)
         if !c1.values.contains(goal) {
-            let c1Jug = try #oneOf(Set(firstCapacities.keys))
-            let c1Operation = try #oneOf([0, 1, 2])
-            if c1Operation == 0 {
-                c1[c1Jug] = firstCapacities[c1Jug]!
-            } else if c1Operation == 1 {
-                c1[c1Jug] = 0
-            } else {
-                let destination = try #oneOf(Set(firstCapacities.keys))
-                try #when(c1Jug != destination)
-                let space = firstCapacities[destination]! - c1[destination]!
-                if c1[c1Jug]! < space {
-                    let amount = c1[c1Jug]!
-                    c1[c1Jug] = 0
-                    c1[destination] = c1[destination]! + amount
-                } else {
-                    c1[c1Jug] = c1[c1Jug]! - space
-                    c1[destination] = firstCapacities[destination]!
-                }
-            }
+            try moveFirstCopy()
         }
         if !c2.values.contains(goal) {
-            let c2Jug = try #oneOf(Set(secondCapacities.keys))
-            let c2Operation = try #oneOf([0, 1, 2])
-            if c2Operation == 0 {
-                c2[c2Jug] = secondCapacities[c2Jug]!
-            } else if c2Operation == 1 {
-                c2[c2Jug] = 0
+            try moveSecondCopy()
+        }
+    }
+
+    private mutating func moveFirstCopy() throws {
+        let jug = try #oneOf(Set(firstCapacities.keys))
+        let operation = try #oneOf(JugOperation.allCases)
+        switch operation {
+        case .fill:
+            c1[jug] = firstCapacities[jug]!
+        case .empty:
+            c1[jug] = 0
+        case .pour:
+            let destination = try #oneOf(Set(firstCapacities.keys))
+            try #when(jug != destination)
+            let space = firstCapacities[destination]! - c1[destination]!
+            if c1[jug]! < space {
+                c1[destination]! += c1[jug]!
+                c1[jug] = 0
             } else {
-                let destination = try #oneOf(Set(secondCapacities.keys))
-                try #when(c2Jug != destination)
-                let space = secondCapacities[destination]! - c2[destination]!
-                if c2[c2Jug]! < space {
-                    let amount = c2[c2Jug]!
-                    c2[c2Jug] = 0
-                    c2[destination] = c2[destination]! + amount
-                } else {
-                    c2[c2Jug] = c2[c2Jug]! - space
-                    c2[destination] = secondCapacities[destination]!
-                }
+                c1[jug]! -= space
+                c1[destination] = firstCapacities[destination]!
+            }
+        }
+    }
+
+    private mutating func moveSecondCopy() throws {
+        let jug = try #oneOf(Set(secondCapacities.keys))
+        let operation = try #oneOf(JugOperation.allCases)
+        switch operation {
+        case .fill:
+            c2[jug] = secondCapacities[jug]!
+        case .empty:
+            c2[jug] = 0
+        case .pour:
+            let destination = try #oneOf(Set(secondCapacities.keys))
+            try #when(jug != destination)
+            let space = secondCapacities[destination]! - c2[destination]!
+            if c2[jug]! < space {
+                c2[destination]! += c2[jug]!
+                c2[jug] = 0
+            } else {
+                c2[jug]! -= space
+                c2[destination] = secondCapacities[destination]!
             }
         }
     }

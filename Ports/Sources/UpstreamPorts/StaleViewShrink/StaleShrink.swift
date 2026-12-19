@@ -8,11 +8,17 @@ import SwiftTLAMacros
 package struct StaleShrink {
     package typealias PastView = Pair<Set<Int>, Set<Int>>
 
+    /// Which announcers a node discounts on a recheck.
+    package enum Rule: String, CaseIterable, Sendable {
+        case patient
+        case tieBreak = "tb"
+    }
+
     @TLAName("Nodes") package let nodes: Set<Int>
     @TLAName("R") package let minimumHolders: Int
     @TLAName("L") package let maximumLag: Int
     @TLAName("D") package let waitTicks: Int
-    @TLAName("Rule") package let rule: String
+    @TLAName("Rule") package let rule: Rule
 
     private(set) package var now = 0
     private(set) package var holds: Set<Int>
@@ -20,7 +26,7 @@ package struct StaleShrink {
     private(set) package var announced: Set<Int> = []
     private(set) package var snapshots: [PastView] = []
 
-    init(nodes: Set<Int>, minimumHolders: Int, maximumLag: Int, waitTicks: Int, rule: String) {
+    init(nodes: Set<Int>, minimumHolders: Int, maximumLag: Int, waitTicks: Int, rule: Rule) {
         self.nodes = nodes
         self.minimumHolders = minimumHolders
         self.maximumLag = maximumLag
@@ -30,13 +36,13 @@ package struct StaleShrink {
         intent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, 0) })
     }
 
-    var isPatient: Bool { rule == "patient" }
+    var isPatient: Bool { rule == .patient }
     var announcementWindow: Int { waitTicks + 2 * maximumLag + 1 }
     var horizon: Int { announcementWindow + waitTicks + 2 + (isPatient ? nodes.count * (announcementWindow + 1) : 0) }
 
     @Assumption var validNodes: Bool { !nodes.isEmpty && nodes.allSatisfy { $0 >= 0 } }
     @Assumption var validBounds: Bool { minimumHolders >= 0 && maximumLag > 0 && waitTicks > 0 }
-    @Assumption var validRule: Bool { isPatient || rule == "tb" }
+    @Assumption var validRule: Bool { isPatient || rule == .tieBreak }
 
     @TLAName("Announce") @Action mutating func announce(@In(\Self.nodes) node: Int) throws {
         try #when(now < announcementWindow && holds.contains(node) && !announced.contains(node))
@@ -48,12 +54,12 @@ package struct StaleShrink {
         try #when(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
         let age = try #oneOf(1...maximumLag)
         let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
-        let holders = view.first.subtracting(Set([node]))
+        let holders = view.first.subtracting([node])
         let announcers = view.second
         let lowerIDs = announcers.filter { $0 < node }
         let higherIDs = announcers.filter { $0 > node }
         // V3 discounts lower IDs only. V6 discounts every other announcer.
-        let discounted = isPatient ? announcers.subtracting(Set([node])) : lowerIDs
+        let discounted = isPatient ? announcers.subtracting([node]) : lowerIDs
         let canLeave = holders.subtracting(discounted).count >= minimumHolders
         let shouldWait = isPatient && !canLeave && !higherIDs.isEmpty && lowerIDs.isEmpty
         if canLeave { holds.remove(node) }
@@ -65,7 +71,7 @@ package struct StaleShrink {
         try #when(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
         let announcers = nodes.filter { node in intent[node]! != 0 }
         snapshots.append(Pair(first: holds, second: announcers))
-        if snapshots.count > maximumLag { snapshots = Array(snapshots.dropFirst()) }
+        if snapshots.count > maximumLag { snapshots.remove(at: 0) }
         now += 1
     }
 
@@ -87,15 +93,15 @@ package struct StaleShrink {
 package enum StaleShrinkChecks {
     package typealias Run = StaleShrink.Machine.ValidationScenario
 
-    private static func run(_ name: String, waitTicks: Int, rule: String, losesSafety: Bool) -> Run {
+    private static func run(_ name: String, waitTicks: Int, rule: StaleShrink.Rule, losesSafety: Bool) -> Run {
         .run(name, configuration: .init(nodes: [1, 2, 3, 4], minimumHolders: 1, maximumLag: 2, waitTicks: waitTicks, rule: rule),
              checking: losesSafety ? [.TypeOK, .Progress] : [.TypeOK, .Safety, .Progress],
              expectingViolations: losesSafety ? [.Safety] : [])
     }
 
-    package static let patient = run("StaleShrink", waitTicks: 2, rule: "patient", losesSafety: false)
-    package static let patientWait = run("StaleShrinkV6Wait2x", waitTicks: 4, rule: "patient", losesSafety: false)
-    package static let cascade = run("StaleShrinkV3Cascade", waitTicks: 4, rule: "tb", losesSafety: true)
-    package static let tooShort = run("StaleShrinkV6TooShort", waitTicks: 1, rule: "patient", losesSafety: true)
+    package static let patient = run("StaleShrink", waitTicks: 2, rule: .patient, losesSafety: false)
+    package static let patientWait = run("StaleShrinkV6Wait2x", waitTicks: 4, rule: .patient, losesSafety: false)
+    package static let cascade = run("StaleShrinkV3Cascade", waitTicks: 4, rule: .tieBreak, losesSafety: true)
+    package static let tooShort = run("StaleShrinkV6TooShort", waitTicks: 1, rule: .patient, losesSafety: true)
     package static let scenarios = [patient, patientWait, cascade, tooShort]
 }

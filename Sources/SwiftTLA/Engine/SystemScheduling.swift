@@ -2046,75 +2046,75 @@ struct SystemScheduling {
     }
 
     private func _swiftTLADomain_input_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.boxNumbers])
+        SwiftTLA._authoredDomain(self.boxNumbers)
     }
 
     private func _swiftTLADomain_input_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.boxNumbers]).contains(_swiftTLAValue)
+        (self.boxNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_input_1() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_input_1(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_input_2() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_input_2(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_accept_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireNumbers])
+        SwiftTLA._authoredDomain(self.wireNumbers)
     }
 
     private func _swiftTLADomain_accept_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireNumbers]).contains(_swiftTLAValue)
+        (self.wireNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_refuse_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireNumbers])
+        SwiftTLA._authoredDomain(self.wireNumbers)
     }
 
     private func _swiftTLADomain_refuse_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireNumbers]).contains(_swiftTLAValue)
+        (self.wireNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_answer_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_answer_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_answer_1() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_answer_1(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_enable_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_enable_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_disable_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_disable_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 }
 

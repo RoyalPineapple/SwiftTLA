@@ -54,7 +54,7 @@ package struct SlidingPuzzlesModel {
         let movedPiece = Set(piece.map { point in
             Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
         })
-        let others = board.subtracting(Set([piece]))
+        let others = board.subtracting([piece])
         try #when(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
         board = others.union([movedPiece])
     }

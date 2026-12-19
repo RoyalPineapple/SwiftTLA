@@ -32,8 +32,14 @@ package struct ParallelReachableModel {
         pending = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, Set<Node>()) })
     }
 
-    var successors: [Node: Set<Node>] {
-        #choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
+    var successors: [Node: Set<Node>] { Self.leastSuccessors(nodes) }
+
+    /// `CHOOSE succ \in [Nodes -> {2-node sets}] : TRUE` picks the least function. The candidates share one domain,
+    /// so the least function holds the least 2-node set at each node: the two least nodes.
+    static func leastSuccessors(_ nodes: Set<Node>) -> [Node: Set<Node>] {
+        let first = #choose(from: nodes) { _ in true }
+        let pair = Set([first, #choose(from: nodes.subtracting([first])) { _ in true }])
+        return Dictionary(uniqueKeysWithValues: nodes.map { node in (node, pair) })
     }
 
     var allFinished: Bool { workers.allSatisfy { worker in position[worker] == .finished } }
@@ -81,7 +87,7 @@ package struct ParallelReachableModel {
         } else {
             let node = try #oneOf(outstanding)
             frontier.insert(node)
-            pending[id] = outstanding.subtracting(Set([node]))
+            pending[id]!.remove(node)
             return .pending
         }
     }

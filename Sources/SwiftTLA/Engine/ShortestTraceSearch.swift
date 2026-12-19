@@ -1689,53 +1689,68 @@ package struct ShortestTraceSearch {
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: [], traceEdges: [], pc: _model.pc))
+            defer {
+                _execution = Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc))
+            }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _execution.state.pc {
+                switch _model.pc {
                 case .`done`:
                     return steps
                 case .`admit`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                    try _runStep(.admit, named: "admit", at: "admit")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+                try SwiftTLA._authoredStep(_model.`admit`())
+            }
                 case .`admitState`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admitState")
-                    try _runStep(.admitState, named: "admitState", at: "admitState")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admitState") {
+                try SwiftTLA._authoredStep(_model.`admitState`())
+            }
                 case .`discover`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "discover")
-                    try _runStep(.discover, named: "discover", at: "discover")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "discover") {
+                try SwiftTLA._authoredStep(_model.`discover`())
+            }
                 case .`endSearch`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "endSearch")
-                    try _runStep(.endSearch, named: "endSearch", at: "endSearch")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "endSearch") {
+                try SwiftTLA._authoredStep(_model.`endSearch`())
+            }
                 case .`extendTrace`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "extendTrace")
-                    try _runStep(.extendTrace, named: "extendTrace", at: "extendTrace")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "extendTrace") {
+                try SwiftTLA._authoredStep(_model.`extendTrace`())
+            }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try _runStep(.finish, named: "finish", at: "finish")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
+                try SwiftTLA._authoredStep(_model.`finish`())
+            }
                 case .`scan`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    try _runStep(.scan, named: "scan", at: "scan")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
+                try SwiftTLA._authoredStep(_model.`scan`())
+            }
                 case .`startTrace`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startTrace")
-                    try _runStep(.startTrace, named: "startTrace", at: "startTrace")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "startTrace") {
+                try SwiftTLA._authoredStep(_model.`startTrace`())
+            }
                 case .`take`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "take")
-                    try _runStep(.take, named: "take", at: "take")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "take") {
+                try SwiftTLA._authoredStep(_model.`take`())
+            }
                 case .`walk`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-                    try _runStep(.walk, named: "walk", at: "walk")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
+                try SwiftTLA._authoredStep(_model.`walk`())
+            }
                 }
                 steps += 1
-            }
-        }
-        private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         public typealias Output = Never

@@ -63,8 +63,7 @@ package struct KeyValueStoreModel {
 
     @TLAName("GetResp") @Action mutating func getResponse() throws {
         try #when(operation == .get)
-        let values = arguments.secondValue!
-        result = entries[values[0]]!
+        result = entries[arguments.secondValue![0]]!
         phase = .ready
     }
 
@@ -81,7 +80,9 @@ package struct KeyValueStoreModel {
         let args = arguments.secondValue!
         let absent = entries[args[0]]! == missingValue
         result = absent ? Atom.ok : Atom.error
-        entries[args[0]] = absent ? args[1] : entries[args[0]]!
+        if absent {
+            entries[args[0]] = args[1]
+        }
         phase = .ready
     }
 
@@ -98,7 +99,9 @@ package struct KeyValueStoreModel {
         let args = arguments.secondValue!
         let present = values.contains(entries[args[0]]!)
         result = present ? Atom.ok : Atom.error
-        entries[args[0]] = present ? args[1] : entries[args[0]]!
+        if present {
+            entries[args[0]] = args[1]
+        }
         phase = .ready
     }
 
@@ -124,7 +127,6 @@ package struct KeyValueStoreModel {
             && keys.allSatisfy { key in values.contains(entries[key]!) || entries[key]! == missingValue }
             && (Self.operations.contains(operation) || operation == noResult)
             && (values.contains(result) || result == .ok || result == .error || result == missingValue || result == noResult)
-            && (phase == .ready || phase == .working)
     }
 }
 

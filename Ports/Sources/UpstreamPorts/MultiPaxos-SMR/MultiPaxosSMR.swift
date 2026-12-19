@@ -10,8 +10,11 @@ package struct MultiPaxosSMRModel {
     }
     package typealias Value = OneOf<String, Atom>
     package struct Vote: Hashable, Sendable { package let bal: Int; package let cmd: Value }
+    package enum SlotStatus: String, CaseIterable, Sendable {
+        case empty = "Empty", preparing = "Preparing", accepting = "Accepting", committed = "Committed"
+    }
     package struct Slot: Hashable, Sendable {
-        package let status: String
+        package let status: SlotStatus
         package let cmd: Value
         package let voted: Vote
     }
@@ -80,7 +83,7 @@ package struct MultiPaxosSMRModel {
         self.maxBallot = maxBallot
         node = Dictionary(uniqueKeysWithValues: replicas.map { replica in
             (replica, Node(leader: Value.first("none"), kvalue: Value.first("nil"), commitUpTo: 0, balPrepared: 0, balMaxKnown: 0,
-                insts: Array(repeating: Slot(status: "Empty", cmd: Value.first("nil"), voted: Vote(bal: 0, cmd: Value.first("nil"))),
+                insts: Array(repeating: Slot(status: .empty, cmd: Value.first("nil"), voted: Vote(bal: 0, cmd: Value.first("nil"))),
                     count: writes.union(reads).count)))
         })
     }
@@ -90,9 +93,9 @@ package struct MultiPaxosSMRModel {
     private var slots: ClosedRange<Int> { 1...slotCount }
     private var ballots: ClosedRange<Int> { 1...maxBallot }
     private var majority: Int { replicas.count / 2 + 1 }
-    private var validCommands: Set<Value> { Set(commands.map { command in Value.second(command) }).union(Set([Value.first("nil")])) }
-    private var validValues: Set<Value> { Set(writes.map { write in Value.second(write) }).union(Set([Value.first("nil")])) }
-    private var validLeaders: Set<Value> { Set(replicas.map { replica in Value.second(replica) }).union(Set([Value.first("none")])) }
+    private var validCommands: Set<Value> { Set(commands.map { command in Value.second(command) }).union([Value.first("nil")]) }
+    private var validValues: Set<Value> { Set(writes.map { write in Value.second(write) }).union([Value.first("nil")]) }
+    private var validLeaders: Set<Value> { Set(replicas.map { replica in Value.second(replica) }).union([Value.first("none")]) }
     private var events: Set<Event> { Set(observed) }
     private var requests: Set<Request> { Set(events.filter { event in event.firstValue != nil }.map { event in event.firstValue! }) }
     private var acknowledgments: Set<Ack> { Set(events.filter { event in event.secondValue != nil }.map { event in event.secondValue! }) }
@@ -137,8 +140,8 @@ package struct MultiPaxosSMRModel {
         let reset = Self.resetSlots(current.insts)
         node[replica] = Node(leader: Value.second(replica), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: 0, balMaxKnown: ballot, insts: reset)
-        messages.formUnion(Set([Self.prepare(replica, ballot: ballot),
-            Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts))]))
+        messages.formUnion([Self.prepare(replica, ballot: ballot),
+            Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts))])
     }
 
     private mutating func handlePrepare(_ replica: Atom, current: Node) throws {
@@ -161,7 +164,7 @@ package struct MultiPaxosSMRModel {
         let prepared = Self.preparedSlots(current.insts, recovered: recovered, count: slotCount)
         node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: current.balMaxKnown, balMaxKnown: current.balMaxKnown, insts: prepared)
-        let accepting = Set(slots).filter { index in prepared[index - 1].status == "Accepting" }
+        let accepting = Set(slots).filter { index in prepared[index - 1].status == .accepting }
         messages.formUnion(Set(accepting.map { index in
             Self.accept(replica, ballot: current.balMaxKnown, slot: index, command: prepared[index - 1].cmd)
         }))
@@ -169,21 +172,21 @@ package struct MultiPaxosSMRModel {
 
     private mutating func takeRequest(_ replica: Atom, current: Node) throws {
         try #when(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown)
-        let emptySlots = Set(slots).filter { index in current.insts[index - 1].status == "Empty" }
+        let emptySlots = Set(slots).filter { index in current.insts[index - 1].status == .empty }
         let unseen = Set(0..<pending.count).filter { index in
             current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[index]) }
         }
         try #when(!emptySlots.isEmpty && !unseen.isEmpty)
-        let index = #choose(from: emptySlots) { candidate in emptySlots.allSatisfy { other in candidate <= other } }
-        let first = #choose(from: unseen) { candidate in unseen.allSatisfy { other in candidate <= other } }
+        let index = emptySlots.min()!
+        let first = unseen.min()!
         let command = pending[first]
         let value = Value.second(command)
-        let updated = Slot(status: "Accepting", cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))
+        let updated = Slot(status: .accepting, cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))
         let insts = Self.replaceSlot(current.insts, slot: index, with: updated, count: slotCount)
         node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: current.balPrepared, balMaxKnown: current.balMaxKnown, insts: insts)
-        messages.formUnion(Set([Self.accept(replica, ballot: current.balPrepared, slot: index, command: value),
-            Self.acceptReply(replica, ballot: current.balPrepared, slot: index)]))
+        messages.formUnion([Self.accept(replica, ballot: current.balPrepared, slot: index, command: value),
+            Self.acceptReply(replica, ballot: current.balPrepared, slot: index)])
         let request = Event.first(Request(type: "Req", cmd: command))
         if !observed.contains(request) { observed.append(request) }
     }
@@ -192,7 +195,7 @@ package struct MultiPaxosSMRModel {
         let accepts = Set(messages.filter { message in Self.isAccept(message) }.map { message in message.secondValue!.firstValue! })
         let accept = try #oneOf(accepts)
         try #when(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
-        let updated = Slot(status: "Accepting", cmd: accept.cmd, voted: Vote(bal: accept.bal, cmd: accept.cmd))
+        let updated = Slot(status: .accepting, cmd: accept.cmd, voted: Vote(bal: accept.bal, cmd: accept.cmd))
         let insts = Self.replaceSlot(current.insts, slot: accept.slot, with: updated, count: slotCount)
         node[replica] = Node(leader: Value.second(accept.src), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: current.balPrepared, balMaxKnown: accept.bal, insts: insts)
@@ -203,7 +206,7 @@ package struct MultiPaxosSMRModel {
         try #when(current.commitUpTo < slotCount)
         let index = current.commitUpTo + 1
         let slot = current.insts[index - 1]
-        try #when(slot.status == "Accepting")
+        try #when(slot.status == .accepting)
         let notice = Self.commitNotice(index)
         if current.leader == Value.second(replica) {
             try #when(current.balPrepared == current.balMaxKnown)
@@ -216,7 +219,7 @@ package struct MultiPaxosSMRModel {
         } else {
             try #when(messages.contains(notice))
         }
-        let committed = Slot(status: "Committed", cmd: slot.cmd, voted: slot.voted)
+        let committed = Slot(status: .committed, cmd: slot.cmd, voted: slot.voted)
         let insts = Self.replaceSlot(current.insts, slot: index, with: committed, count: slotCount)
         let value = writes.contains { write in Value.second(write) == slot.cmd } ? slot.cmd : current.kvalue
         node[replica] = Node(leader: current.leader, kvalue: value, commitUpTo: index,
@@ -269,7 +272,7 @@ package struct MultiPaxosSMRModel {
 
     private static func resetSlots(_ insts: [Slot]) -> [Slot] {
         insts.map { slot in
-            Slot(status: slot.status == "Accepting" ? "Preparing" : slot.status, cmd: slot.cmd, voted: slot.voted)
+            Slot(status: slot.status == .accepting ? SlotStatus.preparing : slot.status, cmd: slot.cmd, voted: slot.voted)
         }
     }
 
@@ -288,8 +291,8 @@ package struct MultiPaxosSMRModel {
     }
 
     private static func preparedSlot(_ slot: Slot, recovered: Value) -> Slot {
-        let accepting = slot.status == "Preparing" || (slot.status == "Empty" && recovered != Value.first("nil"))
-        return Slot(status: accepting ? "Accepting" : slot.status, cmd: recovered, voted: slot.voted)
+        let accepting = slot.status == .preparing || (slot.status == .empty && recovered != Value.first("nil"))
+        return Slot(status: accepting ? SlotStatus.accepting : slot.status, cmd: recovered, voted: slot.voted)
     }
 
     private static func replaceSlot(_ insts: [Slot], slot: Int, with replacement: Slot, count: Int) -> [Slot] {
@@ -319,7 +322,7 @@ package struct MultiPaxosSMRModel {
         leaders.contains(node.leader) && values.contains(node.kvalue) && (0...slotCount).contains(node.commitUpTo)
             && (0...maxBallot).contains(node.balPrepared) && (0...maxBallot).contains(node.balMaxKnown)
             && node.insts.count == slotCount && node.insts.allSatisfy { slot in
-                Set(["Empty", "Preparing", "Accepting", "Committed"]).contains(slot.status) && commands.contains(slot.cmd)
+                commands.contains(slot.cmd)
                     && (0...maxBallot).contains(slot.voted.bal) && commands.contains(slot.voted.cmd)
             }
     }

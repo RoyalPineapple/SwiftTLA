@@ -4,20 +4,19 @@
 /// run in odometer order, so repeated runs take every combination of choices exactly once.
 @usableFromInline
 final class ChoiceScript: Sendable {
-    private struct Run: Sendable {
-        var script: [Int] = []
-        var taken: [Int] = []
-        var sizes: [Int] = []
+    @usableFromInline
+    struct Run: Sendable {
+        @usableFromInline var script: [Int] = []
+        @usableFromInline var taken: [Int] = []
+        @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
-        var orders: [Order?] = []
+        @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
+
+        @usableFromInline
+        init() {}
     }
 
-    /// The values of one choice, as an array of the values' own type.
-    private struct Order: Sendable {
-        let values: any Sendable
-    }
-
-    private let run = Locked(Run())
+    @usableFromInline let run = Locked(Run())
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
@@ -25,7 +24,7 @@ final class ChoiceScript: Sendable {
     @usableFromInline
     init() {}
 
-    @usableFromInline
+    @inlinable
     func start(_ script: [Int]) {
         run.withLock {
             $0.script = script
@@ -37,7 +36,7 @@ final class ChoiceScript: Sendable {
     }
 
     /// The index of the next choice among `count` values. A choice among no values refuses the action.
-    @usableFromInline
+    @inlinable
     func choose(among count: Int) throws -> Int {
         guard count > 0 else { throw Refused() }
         return run.withLock {
@@ -54,33 +53,44 @@ final class ChoiceScript: Sendable {
     ///
     /// Two equal sets can list their members in different orders, and each run of a step builds its sets again. So the
     /// first run that asks keeps the order it saw, sorted by `areInIncreasingOrder` when the caller gives an order
-    /// that equal sets share, and the later runs of the step take their member from that order. The script keeps the
-    /// order across the runs, so the values must be `Sendable`.
-    @usableFromInline
+    /// that equal sets share, and the later runs of the step take their member from that order (`knownOrder`).
+    /// The script keeps the order across the runs, so the values must be `Sendable`.
+    @inlinable
     func choose<Values: Collection>(
         from values: Values, by areInIncreasingOrder: ((Values.Element, Values.Element) -> Bool)? = nil
     ) throws -> Values.Element where Values.Element: Sendable {
-        let count = values.count
-        let index = try choose(among: count)
-        let position = run.withLock { $0.taken.count - 1 }
-        if let known = run.withLock({ position < $0.orders.count ? $0.orders[position] : nil }) {
-            guard let order = known.values as? [Values.Element], order.count == count else {
-                preconditionFailure("A run of the action asks for a different choice than the run before it with the same choices.")
-            }
-            return order[index]
-        }
         var order = Array(values)
-        if let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
-        let kept = Order(values: order)
+        if order.count > 1, let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
+        let index = try choose(among: order.count)
+        let kept = _ChoiceOrder(order)
         run.withLock {
+            let position = $0.taken.count - 1
             while $0.orders.count <= position { $0.orders.append(nil) }
             $0.orders[position] = kept
         }
         return order[index]
     }
 
+    /// The order an earlier run of the step kept for the choice that comes next, when the choices before it are the same.
+    ///
+    /// The same run then asks the same question, so the caller need not build the values again.
+    @inlinable
+    func knownOrder<Element: Sendable>(of _: Element.Type) -> [Element]? {
+        let known = run.withLock {
+            let position = $0.taken.count
+            return position < $0.orders.count ? $0.orders[position] : nil
+        }
+        return (known as? _ChoiceOrder<Element>)?.values
+    }
+
+    /// The next choice from an order that `knownOrder` gave.
+    @inlinable
+    func choose<Element>(fromKnown order: [Element]) throws -> Element {
+        order[try choose(among: order.count)]
+    }
+
     /// The script after the last run in odometer order, or `nil` when every combination has run.
-    @usableFromInline
+    @inlinable
     var next: [Int]? {
         run.withLock {
             var script = $0.taken
@@ -94,6 +104,18 @@ final class ChoiceScript: Sendable {
             return nil
         }
     }
+}
+
+/// The values of one choice in the order a step gave them, with the values' own type.
+@usableFromInline
+protocol _AnyChoiceOrder: AnyObject, Sendable {}
+
+@usableFromInline
+final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
+    @usableFromInline let values: [Element]
+
+    @inlinable
+    init(_ values: [Element]) { self.values = values }
 }
 
 /// The step is not enabled in this state: `#when` found its condition false, or `#oneOf` had no value to give.

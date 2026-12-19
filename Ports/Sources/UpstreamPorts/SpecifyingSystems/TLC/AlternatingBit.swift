@@ -52,7 +52,7 @@ package struct AlternatingBitModel {
         let message = messageQueue[0]
         receiverBit = message.first
         receivedValue = message.second
-        messageQueue = Array(messageQueue.dropFirst())
+        messageQueue.remove(at: 0)
     }
 
     @Fair @TLAName("SndAck") @Action mutating func sendAck() {
@@ -62,7 +62,7 @@ package struct AlternatingBitModel {
     @Fair(.strong) @TLAName("RcvAck") @Action mutating func receiveAck() throws {
         try #when(!acknowledgementQueue.isEmpty)
         acknowledgedBit = acknowledgementQueue[0]
-        acknowledgementQueue = Array(acknowledgementQueue.dropFirst())
+        acknowledgementQueue.remove(at: 0)
     }
 
     @TLAName("LoseMsg") @Action mutating func loseMsg() throws {

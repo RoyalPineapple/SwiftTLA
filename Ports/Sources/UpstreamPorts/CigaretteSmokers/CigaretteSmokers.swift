@@ -41,7 +41,7 @@ package struct CigaretteSmokersModel {
     @Action mutating func startSmoking() throws {
         try #when(!offered.isEmpty)
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
-            (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
+            (ingredient, Smoker(smoking: offered.union([ingredient]) == ingredients))
         })
         offered = []
     }
@@ -57,7 +57,7 @@ package struct CigaretteSmokersModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: ingredients, to: [Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers)
+        Set(smokers.keys) == ingredients
             && (offers.contains(offered) || offered.isEmpty)
     }
 

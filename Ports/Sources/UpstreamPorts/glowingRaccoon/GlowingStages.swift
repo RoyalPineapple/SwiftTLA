@@ -29,7 +29,7 @@ package struct GlowingStagesModel {
         stage = "denatured"
         tee = "TooHot"
         primer += hybrid
-        template = template + hybrid + 2 * dna
+        template += hybrid + 2 * dna
         dna = 0
         hybrid = 0
     }
@@ -48,8 +48,8 @@ package struct GlowingStagesModel {
         let count = try #oneOf(1...limit)
         tee = "Warm"
         stage = "annealed"
-        primer = primer - count
-        template = template - count
+        primer -= count
+        template -= count
         hybrid += count
     }
 

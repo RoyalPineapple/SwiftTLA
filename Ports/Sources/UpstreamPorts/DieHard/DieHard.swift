@@ -16,20 +16,20 @@ package struct DieHardModel {
 
     @TLAName("SmallToBig") @Action mutating func smallToBig() {
         if big + small <= 5 {
-            big = big + small
+            big += small
             small = 0
         } else {
-            small = small - (5 - big)
+            small -= 5 - big
             big = 5
         }
     }
 
     @TLAName("BigToSmall") @Action mutating func bigToSmall() {
         if big + small <= 3 {
-            small = big + small
+            small += big
             big = 0
         } else {
-            big = big - (3 - small)
+            big -= 3 - small
             small = 3
         }
     }

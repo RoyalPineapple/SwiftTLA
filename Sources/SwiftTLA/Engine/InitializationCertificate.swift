@@ -1236,38 +1236,43 @@ package struct InitializationCertificate {
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(position: [], admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc))
+            defer {
+                _execution = Snapshot(state: State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc))
+            }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _execution.state.pc {
+                switch _model.pc {
                 case .`done`:
                     return steps
                 case .`admit`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                    try _runStep(.admit, named: "admit", at: "admit")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+                try SwiftTLA._authoredStep(_model.`admit`())
+            }
                 case .`certify`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "certify")
-                    try _runStep(.certify, named: "certify", at: "certify")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "certify") {
+                try SwiftTLA._authoredStep(_model.`certify`())
+            }
                 case .`compare`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "compare")
-                    try _runStep(.compare, named: "compare", at: "compare")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "compare") {
+                try SwiftTLA._authoredStep(_model.`compare`())
+            }
                 case .`cover`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cover")
-                    try _runStep(.cover, named: "cover", at: "cover")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "cover") {
+                try SwiftTLA._authoredStep(_model.`cover`())
+            }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try _runStep(.finish, named: "finish", at: "finish")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
+                try SwiftTLA._authoredStep(_model.`finish`())
+            }
                 }
                 steps += 1
-            }
-        }
-        private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         public typealias Output = Never

@@ -15,27 +15,22 @@ package struct PublishedVoteProofModel {
         case a1, a2, a3
     }
 
-    @TLAName("Value") package let value: Set<Proposal>
-    @TLAName("Acceptor") package let acceptor: Set<Voter>
-    @TLAName("Ballot") package let ballot: Set<Int>
-    @TLAName("Quorum") package let quorum: Set<Set<Voter>>
+    @TLAName("Value") package let proposals: Set<Proposal>
+    @TLAName("Acceptor") package let voters: Set<Voter>
+    @TLAName("Ballot") package let ballots: Set<Int>
+    @TLAName("Quorum") package let quorums: Set<Set<Voter>>
 
     private(set) package var votes: [Voter: Set<Pair<Int, Proposal>>]
     private(set) package var maxBal: [Voter: Int]
 
-    init(value: Set<Proposal>, acceptor: Set<Voter>, ballot: Set<Int>, quorum: Set<Set<Voter>>) {
-        self.value = value
-        self.acceptor = acceptor
-        self.ballot = ballot
-        self.quorum = quorum
-        votes = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
-        maxBal = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, -1) })
+    init(proposals: Set<Proposal>, voters: Set<Voter>, ballots: Set<Int>, quorums: Set<Set<Voter>>) {
+        self.proposals = proposals
+        self.voters = voters
+        self.ballots = ballots
+        self.quorums = quorums
+        votes = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
+        maxBal = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, -1) })
     }
-
-    var voters: Set<Voter> { acceptor }
-    var proposals: Set<Proposal> { value }
-    var ballots: Set<Int> { ballot }
-    var quorums: Set<Set<Voter>> { quorum }
 
     @Assumption var votersExist: Bool { !voters.isEmpty }
     @Assumption var proposalsExist: Bool { !proposals.isEmpty }
@@ -130,7 +125,7 @@ package struct PublishedVoteProofModel {
             try #when(proposals.allSatisfy { candidate in
                 !votes[acceptor]!.contains(Pair(first: round, second: candidate))
             })
-            try #when(voters.subtracting(Set([acceptor])).allSatisfy { peer in
+            try #when(voters.subtracting([acceptor]).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
                     !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
                 }
@@ -154,7 +149,8 @@ package enum PublishedVoteProofChecks {
     package static var published: Run {
         get throws {
             .run("published",
-                     configuration: .init(value: [.one, .two], acceptor: [.a1, .a2, .a3], ballot: [0, 1, 2], quorum: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
+                     configuration: .init(proposals: [.one, .two], voters: [.a1, .a2, .a3], ballots: [0, 1, 2],
+                                          quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
                      checking: [.TypeOK, .VInv1, .VInv2, .VInv3, .VInv4, .Refines],
                      deadlock: nil)
         }

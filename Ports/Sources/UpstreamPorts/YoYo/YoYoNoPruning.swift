@@ -76,7 +76,7 @@ package struct YoYoNoPruningModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        #choose(from: values) { value in values.allSatisfy { other in value <= other } }
+        values.min()!
     }
 
     static func deliver(_ message: Message, to targets: Set<Int>, mailbox: [Int: Set<Message>], nodes: Set<Int>) -> [Int: Set<Message>] {
@@ -129,7 +129,7 @@ package struct YoYoNoPruningModel {
             ? outgoing[node]!.union(previous.subtracting(best)) : outgoing[node]!.subtracting(rejected).union(previous)
         let accepted = rejected.isEmpty
         let consumed = replies.union(proposals)
-        mailbox = Swift.Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+        mailbox = Dictionary(uniqueKeysWithValues: nodes.map { recipient in
             (recipient, previous.contains(recipient)
                 ? mailbox[recipient]!.union([Self.upMessage(from: node,
                     reply: accepted && best.contains(recipient) ? Reply.yes : Reply.no)])

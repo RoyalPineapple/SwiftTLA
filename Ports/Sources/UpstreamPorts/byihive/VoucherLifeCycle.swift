@@ -50,8 +50,7 @@ package struct VoucherLifeCycleModel {
     }
 
     @TLAName("VTypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<Status>([.phantom, .valid, .redeemed, .cancelled])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<Phase>([.initial, .working, .done])).contains(lifecyclePhase)
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers
     }
 
     @TLAName("VConsistent") @Invariant var consistent: Bool {

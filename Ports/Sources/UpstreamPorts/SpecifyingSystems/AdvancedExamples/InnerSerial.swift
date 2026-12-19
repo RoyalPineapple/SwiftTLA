@@ -163,7 +163,7 @@ package struct InnerSerialModel {
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
         }
         let writes = operationIDs.filter { write in requestAt[write]!.op == "Wr" && requestAt[write]!.adr == req.adr }
-        let sources = Set(writes.map { write in Origin.first(write) }).union(Set([Origin.second(initialWrite)]))
+        let sources = Set(writes.map { write in Origin.first(write) }).union([Origin.second(initialWrite)])
         let source = try #oneOf(sources)
         let value = source == Origin.second(initialWrite) ? initialValue : requestAt[#choose(from: writes) { write in
             write == source.firstValue!
@@ -210,7 +210,7 @@ package struct InnerSerialModel {
             let matchesInitial = requestAt[id]!.val == initialValue
             let matchesWriter = operationIDs.contains { writer in
                 let request = requestAt[writer]!
-                return writer == read.source.firstValue! && request.op == "Wr"
+                return read.source == Origin.first(writer) && request.op == "Wr"
                     && request.adr == requestAt[id]!.adr && request.val == requestAt[id]!.val
             }
             return read.source == Origin.second(initialWrite) ? matchesInitial : matchesWriter

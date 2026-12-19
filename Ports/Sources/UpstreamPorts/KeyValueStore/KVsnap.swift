@@ -47,9 +47,6 @@ package struct KVsnapModel {
 
     private static let keys = Set<Key>([.k1, .k2])
     private static let transactionIDs = Set<Transaction>([.t1, .t2, .t3])
-    private static let values = Set<Value>([
-        Value.first(Transaction.t1), Value.first(Transaction.t2), Value.first(Transaction.t3), Value.second(NoValue.noVal)
-    ])
 
     private(set) package var store: [Key: Value]
     private(set) package var tx: Set<Transaction>
@@ -79,12 +76,15 @@ package struct KVsnapModel {
 
     private static func transactionValue(_ id: Transaction) -> Value { Value.first(id) }
 
+    /// `CHOOSE f \in [1..Cardinality(S) -> S] : Range(f) = S` picks the least such function: the least member
+    /// first, then the least ordering of the rest.
     private static func sequence(of operations: Set<Operation>) -> [Operation] {
-        let end = operations.count + 1
-        let ordering = #choose(from: Dictionary.all(from: 1..<end, to: operations)) { candidate in
-            Set(candidate.values).count == operations.count
+        func ordered(_ remaining: Set<Operation>) -> [Operation] {
+            guard !remaining.isEmpty else { return [] }
+            let first = #choose(from: remaining) { _ in true }
+            return [first] + ordered(remaining.subtracting([first]))
         }
-        return (1..<end).map { position in ordering[position]! }
+        return ordered(operations)
     }
 
     // MARK: - Util
@@ -117,7 +117,7 @@ package struct KVsnapModel {
         func perms(_ remaining: Set<Element>) -> Set<[Element]> {
             guard !remaining.isEmpty else { return Set([[]]) }
             return Set(remaining.flatMap { last in
-                perms(remaining.subtracting(Set([last]))).map { ordering in ordering + [last] }
+                perms(remaining.subtracting([last])).map { ordering in ordering + [last] }
             })
         }
         return perms(members)
@@ -168,7 +168,7 @@ package struct KVsnapModel {
         let emptyTransactionReadStates = Set(executionStates(execution)).filter { earlier in
             beforeOrEqualInExecution(execution, earlier, parent)
         }
-        return intersection(operationReadStates.union(Set([emptyTransactionReadStates]))).contains(state)
+        return intersection(operationReadStates.union([emptyTransactionReadStates])).contains(state)
     }
 
     @TLAName("WriteSet")
@@ -267,10 +267,9 @@ package struct KVsnapModel {
     @Step private mutating func commit(_ id: Transaction) {
         let writes = writeKeys[id]!
         if missed[id]!.intersection(writes).isEmpty {
-            let stillOpen = tx.subtracting(Set([id]))
-            tx = stillOpen
+            tx.remove(id)
             missed = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { other in
-                (other, stillOpen.contains(other) ? missed[other]!.union(writes) : missed[other]!)
+                (other, tx.contains(other) ? missed[other]!.union(writes) : missed[other]!)
             })
             let snapshot = snapshotStore[id]!
             store = Dictionary(uniqueKeysWithValues: Self.keys.map { key in
@@ -288,10 +287,9 @@ package struct KVsnapModel {
         Self.satisfiesSnapshotIsolation(Self.initialState(Self.keys), Set(ops.values))
     }
 
+    // Every key, transaction and value of the configuration is a case of its Swift type, so only the key sets can fail.
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(store.keys) == Self.keys && Self.keys.allSatisfy { key in Self.values.contains(store[key]!) }
-            && tx.isSubset(of: Self.transactionIDs) && Set(missed.keys) == Self.transactionIDs
-            && Self.transactionIDs.allSatisfy { transaction in missed[transaction]!.isSubset(of: Self.keys) }
+        Set(store.keys) == Self.keys && Set(missed.keys) == Self.transactionIDs
     }
 
     @TLAName("Termination") @Temporal var termination: TemporalProperty {

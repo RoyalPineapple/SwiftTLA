@@ -24,86 +24,89 @@ package struct BlockDAGAssumptions {
     static let nodes: Set<Int> = Set([1, 2])
     static let rounds = 1...3
 
-    static func Leader(_ round: Int) -> Int { round == 2 ? 2 : 1 }
-    static func Node(_ vertex: Vertex) -> Int { vertex[0] }
-    static func Round(_ vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1] }
-    static func LeaderVertex(_ round: Int, _ genesis: Vertex) -> Vertex { round > 0 ? [Leader(round), round] : genesis }
-
-    static func ChosenVertex(_ group: Set<Vertex>) -> Vertex { #choose(from: group) { _ in true } }
-
-    static func OrderSet(_ input: Set<Vertex>) -> [Vertex] {
-        func Order(_ rest: Set<Vertex>) -> [Vertex] {
-            guard !rest.isEmpty else { return [] }
-            let chosen = ChosenVertex(rest)
-            return Order(rest.subtracting(Set([chosen]))) + [chosen]
-        }
-        return Order(input)
+    @TLAName("Leader") static func leader(ofRound round: Int) -> Int { round == 2 ? 2 : 1 }
+    @TLAName("Node") static func node(of vertex: Vertex) -> Int { vertex[0] }
+    @TLAName("Round") static func round(of vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1] }
+    @TLAName("LeaderVertex") static func leaderVertex(_ round: Int, _ genesis: Vertex) -> Vertex {
+        round > 0 ? [leader(ofRound: round), round] : genesis
     }
 
-    static func SubDag(_ root: Vertex, _ edges: Set<Edge>) -> Set<Vertex> {
-        func Ancestors(_ depth: Int) -> Set<Vertex> {
+    @TLAName("ChosenVertex") static func anyVertex(_ group: Set<Vertex>) -> Vertex { #choose(from: group) { _ in true } }
+
+    @TLAName("OrderSet") static func orderSet(_ input: Set<Vertex>) -> [Vertex] {
+        func order(_ rest: Set<Vertex>) -> [Vertex] {
+            guard !rest.isEmpty else { return [] }
+            let chosen = anyVertex(rest)
+            return order(rest.subtracting([chosen])) + [chosen]
+        }
+        return order(input)
+    }
+
+    @TLAName("SubDag") static func subDag(_ root: Vertex, _ edges: Set<Edge>) -> Set<Vertex> {
+        func ancestors(_ depth: Int) -> Set<Vertex> {
             guard depth != 0 else { return Set([root]) }
-            let previous = Ancestors(depth - 1)
+            let previous = ancestors(depth - 1)
             return previous.union(Set(edges.filter { edge in previous.contains(edge.first) }.map { edge in edge.second }))
         }
-        return Ancestors(3)
+        return ancestors(3)
     }
 
-    static func EarlierRounds(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Set<Int> {
-        Set((0..<round).filter { candidate in graph.contains(LeaderVertex(candidate, genesis)) })
+    @TLAName("EarlierRounds") static func earlierRounds(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Set<Int> {
+        Set((0..<round).filter { candidate in graph.contains(leaderVertex(candidate, genesis)) })
     }
 
-    static func Latest(_ earlier: Set<Int>) -> Int {
-        #choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
+    @TLAName("Latest") static func latest(_ earlier: Set<Int>) -> Int {
+        earlier.max()!
     }
 
-    static func PreviousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {
-        LeaderVertex(Latest(EarlierRounds(graph, round, genesis)), genesis)
+    @TLAName("PreviousLeader") static func previousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {
+        leaderVertex(latest(earlierRounds(graph, round, genesis)), genesis)
     }
 
-    static func PreviousInSubDag(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Vertex {
-        PreviousLeader(SubDag(root, edges), Round(root), genesis)
+    @TLAName("PreviousInSubDag") static func previousInSubDag(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Vertex {
+        previousLeader(subDag(root, edges), round(of: root), genesis)
     }
 
-    static func Remaining(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Set<Vertex> {
-        SubDag(root, edges).subtracting(SubDag(PreviousInSubDag(root, edges, genesis), edges)).subtracting(Set([root]))
+    @TLAName("Remaining") static func remaining(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Set<Vertex> {
+        subDag(root, edges).subtracting(subDag(previousInSubDag(root, edges, genesis), edges)).subtracting([root])
     }
 
-    static func Linearize(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> [Vertex] {
-        func Walk(_ vertex: Vertex) -> [Vertex] {
-            vertex == genesis ? [] : Walk(PreviousInSubDag(vertex, edges, genesis))
-                + OrderSet(Remaining(vertex, edges, genesis)) + [vertex]
+    @TLAName("Linearize") static func linearize(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> [Vertex] {
+        func walk(_ vertex: Vertex) -> [Vertex] {
+            vertex == genesis ? [] : walk(previousInSubDag(vertex, edges, genesis))
+                + orderSet(remaining(vertex, edges, genesis)) + [vertex]
         }
-        return Walk(root)
+        return walk(root)
     }
 
-    static func IsPermutation(_ ordered: [Vertex], _ group: Set<Vertex>) -> Bool {
+    @TLAName("IsPermutation") static func isPermutation(_ ordered: [Vertex], _ group: Set<Vertex>) -> Bool {
         Set(ordered) == group && ordered.count == group.count
     }
 
     @Assumption var positiveRounds: Bool { Self.rounds.allSatisfy { round in round > 0 } }
 
     @Assumption var leadersAreNodes: Bool {
-        Self.rounds.allSatisfy { round in Self.nodes.contains(Self.Leader(round)) }
+        Self.rounds.allSatisfy { round in Self.nodes.contains(Self.leader(ofRound: round)) }
     }
 
-    @Assumption var vertexCoordinates: Bool { Self.Node(Self.c) == 1 && Self.Round(Self.c) == 2 }
+    @Assumption var vertexCoordinates: Bool { Self.node(of: Self.c) == 1 && Self.round(of: Self.c) == 2 }
 
     @Assumption var leaderVertices: Bool {
-        Self.LeaderVertex(1, Self.genesis) == Self.a && Self.LeaderVertex(2, Self.genesis) == Self.d && Self.LeaderVertex(3, Self.genesis) == Self.e
+        Self.leaderVertex(1, Self.genesis) == Self.a && Self.leaderVertex(2, Self.genesis) == Self.d
+            && Self.leaderVertex(3, Self.genesis) == Self.e
     }
 
     @Assumption var orderedFirstPair: Bool {
         let firstPair = Set([Self.a, Self.b])
-        return Self.IsPermutation(Self.OrderSet(firstPair), firstPair)
+        return Self.isPermutation(Self.orderSet(firstPair), firstPair)
     }
 
-    @Assumption var previousLeaderForThirdRound: Bool { Self.PreviousLeader(Self.vertices, 3, Self.genesis) == Self.d }
-    @Assumption var previousLeaderForSecondRound: Bool { Self.PreviousLeader(Self.vertices, 2, Self.genesis) == Self.a }
-    @Assumption var previousLeaderForFirstRound: Bool { Self.PreviousLeader(Self.vertices, 1, Self.genesis) == Self.genesis }
+    @Assumption var previousLeaderForThirdRound: Bool { Self.previousLeader(Self.vertices, 3, Self.genesis) == Self.d }
+    @Assumption var previousLeaderForSecondRound: Bool { Self.previousLeader(Self.vertices, 2, Self.genesis) == Self.a }
+    @Assumption var previousLeaderForFirstRound: Bool { Self.previousLeader(Self.vertices, 1, Self.genesis) == Self.genesis }
 
     @Assumption var linearization: Bool {
-        Self.Linearize(Self.e, Self.edges, Self.genesis) == [Self.a, Self.d] + Self.OrderSet(Set([Self.b, Self.c])) + [Self.e]
+        Self.linearize(Self.e, Self.edges, Self.genesis) == [Self.a, Self.d] + Self.orderSet(Set([Self.b, Self.c])) + [Self.e]
     }
 }
 

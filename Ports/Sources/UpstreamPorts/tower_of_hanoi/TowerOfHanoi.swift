@@ -39,10 +39,8 @@ package struct TowerOfHanoiModel {
         try #when(sourcePeg != destinationPeg)
         // Both pegs must have every smaller bit clear, and the source must contain the moving disk.
         try #when(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
-        towers = (1...pegCount).map { peg in
-            peg == sourcePeg ? towers[peg - 1] - diskBit
-                : (peg == destinationPeg ? towers[peg - 1] + diskBit : towers[peg - 1])
-        }
+        towers[sourcePeg - 1] -= diskBit
+        towers[destinationPeg - 1] += diskBit
     }
 
     @TLAName("Inv") @Invariant var conservedDisks: Bool {

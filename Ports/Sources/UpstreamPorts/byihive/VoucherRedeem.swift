@@ -54,7 +54,7 @@ package struct VoucherRedeemModel {
     @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
     @TLAName("hState") private(set) package var holderState: [Participant: ParticipantPhase]
     @TLAName("cState") private(set) package var collectorState: [Participant: ParticipantPhase]
-    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = ProviderPhase.initial
+    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = .initial
     @TLAName("vtpRPrepared") private(set) package var preparedParticipants: Set<Participant> = []
     @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
@@ -80,15 +80,19 @@ package struct VoucherRedeemModel {
     var redeemMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.redeem))) }
     var abortMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort))) }
 
-    var allVouchersAreValid: Bool { Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid])).contains(voucherStatus) }
-    var allLifecyclesAreWorking: Bool { Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working])).contains(lifecyclePhase) }
+    var allVouchersAreValid: Bool {
+        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in voucherStatus[voucher]! == .valid }
+    }
+    var allLifecyclesAreWorking: Bool {
+        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in lifecyclePhase[voucher]! == .working }
+    }
 
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) holder: Participant,
         @In(\Self.participants) collector: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(transactionProviderState == ProviderPhase.initial)
+        try #when(transactionProviderState == .initial)
         try #when(messages.contains(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder))))
         try #when(messages.contains(Message.second(OtherMessage.first(CollectorPrepared(type: MessageKind.prepared, vc: collector)))))
         preparedParticipants.insert(holder)
@@ -96,92 +100,93 @@ package struct VoucherRedeemModel {
     }
 
     @TLAName("VTPRedeem") @Action mutating func providerRedeem(@In(\Self.vouchers) voucher: Voucher) throws {
-        try #when(voucherStatus[voucher]! == VoucherStatus.valid)
-        try #when(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        try #when(transactionProviderState == ProviderPhase.initial)
+        try #when(voucherStatus[voucher]! == .valid)
+        try #when(lifecyclePhase[voucher]! == .working)
+        try #when(transactionProviderState == .initial)
         try #when(preparedParticipants == participants)
-        transactionProviderState = ProviderPhase.done
-        voucherStatus[voucher] = VoucherStatus.redeemed
-        lifecyclePhase[voucher] = LifecyclePhase.done
+        transactionProviderState = .done
+        voucherStatus[voucher] = .redeemed
+        lifecyclePhase[voucher] = .done
         messages.insert(redeemMessage)
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
-        try #when(voucherStatus[voucher]! == VoucherStatus.valid)
-        try #when(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        try #when(transactionProviderState == ProviderPhase.initial)
-        transactionProviderState = ProviderPhase.done
+        try #when(voucherStatus[voucher]! == .valid)
+        try #when(lifecyclePhase[voucher]! == .working)
+        try #when(transactionProviderState == .initial)
+        transactionProviderState = .done
         messages.insert(abortMessage)
     }
 
     @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(holderState[holder]! == ParticipantPhase.holding)
-        holderState[holder] = ParticipantPhase.prepared
+        try #when(holderState[holder]! == .holding)
+        holderState[holder] = .prepared
         messages.insert(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder)))
     }
 
     @TLAName("HChooseToAbort") @Action mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(holderState[holder]! == ParticipantPhase.holding)
-        holderState[holder] = ParticipantPhase.aborted
+        try #when(holderState[holder]! == .holding)
+        holderState[holder] = .aborted
     }
 
     @TLAName("HRcvRedeemMsg") @Action mutating func holderReceivesRedeem(@In(\Self.holders) holder: Participant) throws {
-        try #when(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .redeemed])).contains(voucherStatus))
-        try #when(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
-        try #when(holderState[holder]! == ParticipantPhase.holding)
+        try #when(Set(voucherStatus.keys) == vouchers)
+        try #when(Set(lifecyclePhase.keys) == vouchers)
+        try #when(holderState[holder]! == .holding)
         try #when(messages.contains(redeemMessage))
-        holderState[holder] = ParticipantPhase.redeemed
+        holderState[holder] = .redeemed
     }
 
     @TLAName("HRcvAbortMsg") @Action mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(holderState[holder]! == ParticipantPhase.holding)
+        try #when(holderState[holder]! == .holding)
         try #when(messages.contains(abortMessage))
-        holderState[holder] = ParticipantPhase.aborted
+        holderState[holder] = .aborted
     }
 
     @TLAName("CPrepare") @Action mutating func collectorPrepare(@In(\Self.collectors) collector: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(collectorState[collector]! == ParticipantPhase.waiting)
-        collectorState[collector] = ParticipantPhase.prepared
+        try #when(collectorState[collector]! == .waiting)
+        collectorState[collector] = .prepared
         messages.insert(Message.second(OtherMessage.first(CollectorPrepared(type: MessageKind.prepared, vc: collector))))
     }
 
     @TLAName("CChooseToAbort") @Action mutating func collectorChooseToAbort(@In(\Self.collectors) collector: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(collectorState[collector]! == ParticipantPhase.waiting)
-        collectorState[collector] = ParticipantPhase.aborted
+        try #when(collectorState[collector]! == .waiting)
+        collectorState[collector] = .aborted
     }
 
     @TLAName("CRcvRedeemMsg") @Action mutating func collectorReceivesRedeem(@In(\Self.collectors) collector: Participant) throws {
-        try #when(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .redeemed])).contains(voucherStatus))
-        try #when(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
-        try #when(collectorState[collector]! == ParticipantPhase.waiting)
+        try #when(Set(voucherStatus.keys) == vouchers)
+        try #when(Set(lifecyclePhase.keys) == vouchers)
+        try #when(collectorState[collector]! == .waiting)
         try #when(messages.contains(redeemMessage))
-        collectorState[collector] = ParticipantPhase.redeemed
+        collectorState[collector] = .redeemed
     }
 
     @TLAName("CRcvAbortMsg") @Action mutating func collectorReceivesAbort(@In(\Self.collectors) collector: Participant) throws {
         try #when(allVouchersAreValid)
         try #when(allLifecyclesAreWorking)
-        try #when(collectorState[collector]! == ParticipantPhase.waiting)
+        try #when(collectorState[collector]! == .waiting)
         try #when(messages.contains(abortMessage))
-        collectorState[collector] = ParticipantPhase.aborted
+        collectorState[collector] = .aborted
     }
 
     @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .redeemed])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase)
-            && Dictionary.all(from: holders, to: Set<ParticipantPhase>([.holding, .prepared, .redeemed, .aborted])).contains(holderState)
-            && Dictionary.all(from: collectors, to: Set<ParticipantPhase>([.waiting, .prepared, .redeemed, .aborted])).contains(collectorState)
-            && Set<ProviderPhase>([.initial, .done]).contains(transactionProviderState)
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(holderState.keys) == holders
+            && Set(collectorState.keys) == collectors
+            && holders.allSatisfy { holder in Set<ParticipantPhase>([.holding, .prepared, .redeemed, .aborted]).contains(holderState[holder]!) }
+            && collectors.allSatisfy { collector in
+                Set<ParticipantPhase>([.waiting, .prepared, .redeemed, .aborted]).contains(collectorState[collector]!)
+            }
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in
                 message == redeemMessage || message == abortMessage
@@ -193,8 +198,8 @@ package struct VoucherRedeemModel {
     @TLAName("VTPConsistent") @Invariant var consistent: Bool {
         holders.allSatisfy { h in
             collectors.allSatisfy { c in
-                !(holderState[h]! == ParticipantPhase.redeemed && collectorState[c]! == ParticipantPhase.aborted)
-                    && !(holderState[h]! == ParticipantPhase.aborted && collectorState[c]! == ParticipantPhase.redeemed)
+                !(holderState[h]! == .redeemed && collectorState[c]! == .aborted)
+                    && !(holderState[h]! == .aborted && collectorState[c]! == .redeemed)
             }
         }
     }

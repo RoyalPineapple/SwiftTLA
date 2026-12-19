@@ -19,13 +19,13 @@ package struct PrisonersModel {
     private(set) package var timesSwitched: [PrisonerID: Int]
     private(set) package var count = 0
 
-    var otherPrisoners: Set<PrisonerID> { prisoners.subtracting(Set([designatedCounter])) }
+    var otherPrisoners: Set<PrisonerID> { prisoners.subtracting([designatedCounter]) }
     var done: Bool { count == 2 * (prisoners.count - 1) }
 
     init(prisoners: Set<PrisonerID>, designatedCounter: PrisonerID) {
         self.prisoners = prisoners
         self.designatedCounter = designatedCounter
-        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set([designatedCounter])).map { prisoner in
+        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting([designatedCounter]).map { prisoner in
             (prisoner, 0)
         })
     }
@@ -45,14 +45,14 @@ package struct PrisonersModel {
     mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
         if !switchAUp && timesSwitched[prisoner]! < 2 {
             switchAUp = true
-            timesSwitched[prisoner] = timesSwitched[prisoner]! + 1
+            timesSwitched[prisoner]! += 1
         } else {
             switchBUp = !switchBUp
         }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: otherPrisoners, to: 0...2).contains(timesSwitched)
+        Set(timesSwitched.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(timesSwitched[prisoner]!) }
             && (0...(2 * prisoners.count - 1)).contains(count)
     }
 
@@ -60,15 +60,15 @@ package struct PrisonersModel {
         func total(_ remaining: Set<PrisonerID>) -> Int {
             guard !remaining.isEmpty else { return 0 }
             let prisoner = #choose(from: remaining) { _ in true }
-            return counts[prisoner]! + total(remaining.subtracting(Set([prisoner])))
+            return counts[prisoner]! + total(remaining.subtracting([prisoner]))
         }
         return total(members)
     }
 
     @TLAName("CountInvariant") @Invariant var countInvariant: Bool {
         let total = Self.sum(timesSwitched, otherPrisoners)
-        let oneIfUp = switchAUp ? 1 : 0
-        return Set([total - oneIfUp, total - oneIfUp + 1]).contains(count)
+        let lowest = switchAUp ? total - 1 : total
+        return count == lowest || count == lowest + 1
     }
 
     @TLAName("Safety") @Temporal var safety: TemporalProperty {

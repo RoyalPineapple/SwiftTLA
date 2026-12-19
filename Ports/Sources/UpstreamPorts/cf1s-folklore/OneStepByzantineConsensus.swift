@@ -96,9 +96,10 @@ package struct OneStepByzantineConsensusModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         counts.contains(nSnt0) && counts.contains(nSnt1) && counts.contains(nSnt0F) && counts.contains(nSnt1F)
             && (0...faultCount).contains(nFaulty)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(pc)
-            && Dictionary.all(from: processes, to: counts).contains(nRcvd0)
-            && Dictionary.all(from: processes, to: counts).contains(nRcvd1)
+            && Set(pc.keys) == processes && Set(nRcvd0.keys) == processes && Set(nRcvd1.keys) == processes
+            && processes.allSatisfy { process in
+                counts.contains(nRcvd0[process]!) && counts.contains(nRcvd1[process]!)
+            }
     }
 
     var zeroOnly: Bool {

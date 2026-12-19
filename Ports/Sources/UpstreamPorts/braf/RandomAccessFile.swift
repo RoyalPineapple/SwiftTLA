@@ -45,7 +45,7 @@ package struct RandomAccessFileModel {
         try #when((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == content.elems[pointer + index]
         })
-        pointer = pointer + data.elems.count
+        pointer += data.elems.count
     }
 
     @TLAName("Write") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
@@ -56,7 +56,7 @@ package struct RandomAccessFileModel {
             index >= pointer && index < end ? data.elems[index - pointer]
                 : index < content.elems.count ? content.elems[index] : Byte.arbitrary
         })
-        pointer = pointer + data.elems.count
+        pointer += data.elems.count
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {

@@ -10,6 +10,11 @@ package struct OrderedGraphChecker {
         case null
     }
 
+    /// The PlusCal labels; each raw value is the upstream `pc` string.
+    package enum Label: String, CaseIterable, Sendable {
+        case scan = "init", finishScan = "initPost", dequeue = "scsr", visit = "each", trace = "trc", done = "Done"
+    }
+
     package typealias Current = OneOf<Null, Int>
     package typealias Edge = Pair<Int, Int>
 
@@ -19,7 +24,7 @@ package struct OrderedGraphChecker {
     package let witnesses: Set<[Int]>
     @TLAName("K") package let workers: Int
 
-    private(set) package var pc: String = "init"
+    private(set) package var pc: Label = .scan
     @TLAName("S") private(set) package var s: [Int]
     @TLAName("C") private(set) package var c: Set<Int> = []
     private(set) package var state: Current = Current.first(Null.null)
@@ -41,7 +46,7 @@ package struct OrderedGraphChecker {
     }
 
     @TLAName("init") @Action mutating func scan() throws {
-        try #when(pc == "init")
+        try #when(pc == .scan)
         if i <= s.count {
             let node = s[i - 1]
             state = Current.second(node)
@@ -50,46 +55,46 @@ package struct OrderedGraphChecker {
             i += 1
             if violations.contains(node) {
                 counterexample = [node]
-                pc = "trc"
+                pc = .trace
             }
         } else {
-            pc = "initPost"
+            pc = .finishScan
         }
     }
 
     @TLAName("initPost") @Action mutating func finishScan() throws {
-        try #when(pc == "initPost")
+        try #when(pc == .finishScan)
         assert(c == Set(s))
-        pc = "scsr"
+        pc = .dequeue
     }
 
     @TLAName("scsr") @Action mutating func dequeue() throws {
-        try #when(pc == "scsr")
+        try #when(pc == .dequeue)
         if s.isEmpty {
             assert(s.isEmpty)
-            pc = "Done"
+            pc = .done
         } else {
             let limit = workers <= s.count ? workers : s.count
             let position = try #oneOf(1...limit)
             let index = position - 1
             let node = s[index]
-            let neighbors = graph[node - 1].subtracting(Set([node]))
+            let neighbors = graph[node - 1].subtracting([node])
             state = Current.second(node)
             s.remove(at: index)
             successors = neighbors.subtracting(c)
             if neighbors.isEmpty {
                 counterexample = [node]
-                pc = "trc"
+                pc = .trace
             } else {
-                pc = "each"
+                pc = .visit
             }
         }
     }
 
     @TLAName("each") @Action mutating func visit() throws {
-        try #when(pc == "each")
+        try #when(pc == .visit)
         if successors.isEmpty {
-            pc = "scsr"
+            pc = .dequeue
         } else {
             let node = try #oneOf(successors)
             let parent = state.secondValue!
@@ -100,25 +105,25 @@ package struct OrderedGraphChecker {
             levels.updateValue(levels[parent]! + 1, forKey: node)
             if violations.contains(node) {
                 counterexample = [parent, node]
-                pc = "trc"
+                pc = .trace
             }
         }
     }
 
     @TLAName("trc") @Action mutating func trace() throws {
-        try #when(pc == "trc")
+        try #when(pc == .trace)
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
-            pc = "Done"
+            pc = .done
         } else {
             let incoming = tree.filter { edge in edge.second == counterexample[0] }
             counterexample = [incoming[0].first] + counterexample
         }
     }
 
-    @TLAName("Terminating") @Action mutating func stop() throws { try #when(pc == "Done") }
+    @TLAName("Terminating") @Action mutating func stop() throws { try #when(pc == .done) }
 
-    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == "Done") }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == .done) }
 
     @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(witnesses.contains(counterexample)
@@ -128,7 +133,7 @@ package struct OrderedGraphChecker {
     var frontier: Set<Int> { Set(s) }
 
     var pendingLevel: Int {
-        pc == "init" || pc == "initPost" || (pc == "scsr" && successors.isEmpty && c == frontier)
+        pc == .scan || pc == .finishScan || (pc == .dequeue && successors.isEmpty && c == frontier)
             ? 0 : levels[state.secondValue!]! + 1
     }
 

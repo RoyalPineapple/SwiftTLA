@@ -47,10 +47,7 @@ package struct TeachingSimpleModel {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                (position[process] == .raiseFlag
-                    || position[process] == .readPredecessor
-                    || position[process] == .finished)
-                    && (0...1).contains(flags[process]!) && (0...1).contains(observations[process]!)
+                (0...1).contains(flags[process]!) && (0...1).contains(observations[process]!)
             }
     }
 

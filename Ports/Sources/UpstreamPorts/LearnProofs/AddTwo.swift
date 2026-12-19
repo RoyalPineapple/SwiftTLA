@@ -9,7 +9,7 @@ package struct AddTwoModel {
     private(set) package var x = 0
 
     @TLAName("Next") @Action mutating func next() {
-        x = x + 2
+        x += 2
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { x >= 0 }

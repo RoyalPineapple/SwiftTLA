@@ -1376,41 +1376,48 @@ package struct ValueNumbering {
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
         public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-
+            var _model = try Self._authoredModel(_execution, configuration: configuration)
+            _execution = Snapshot(state: State(visited: [], value: [], frames: [], cursors: [], admitted: _model.admitted, classes: [:], counts: [], costs: [], order: [], node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc))
+            defer {
+                _execution = Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc))
+            }
             var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
             while true {
-                switch _execution.state.pc {
+                switch _model.pc {
                 case .`done`:
                     return steps
                 case .`admit`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "admit")
-                    try _runStep(.admit, named: "admit", at: "admit")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "admit") {
+                try SwiftTLA._authoredStep(_model.`admit`())
+            }
                 case .`descend`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "descend")
-                    try _runStep(.descend, named: "descend", at: "descend")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "descend") {
+                try SwiftTLA._authoredStep(_model.`descend`())
+            }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    try _runStep(.finish, named: "finish", at: "finish")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "finish") {
+                try SwiftTLA._authoredStep(_model.`finish`())
+            }
                 case .`number`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "number")
-                    try _runStep(.numberNode, named: "numberNode", at: "number")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "number") {
+                try SwiftTLA._authoredStep(_model.`numberNode`())
+            }
                 case .`price`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "price")
-                    try _runStep(.price, named: "price", at: "price")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "price") {
+                try SwiftTLA._authoredStep(_model.`price`())
+            }
                 case .`record`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "record")
-                    try _runStep(.record, named: "record", at: "record")
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: "record") {
+                try SwiftTLA._authoredStep(_model.`record`())
+            }
                 }
                 steps += 1
-            }
-        }
-        private mutating func _runStep(_ action: Action, named name: SwiftTLA.TLAValue.StringLiteralType, at location: SwiftTLA.TLAValue.StringLiteralType) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         public typealias Output = Never

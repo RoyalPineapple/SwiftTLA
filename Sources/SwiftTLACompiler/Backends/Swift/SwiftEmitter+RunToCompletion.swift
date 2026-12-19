@@ -20,7 +20,13 @@ package struct MachineExecutionReport: Hashable, Sendable {
         /// locals. With `changesInPlace`, at least one collection write changes the collection in its own buffer,
         /// also when the write is in an arm.
         case inline(changesInPlace: Bool)
-        /// The run sends the action, because its step can have more than one outcome.
+        /// The run calls the author's own method on the author's struct it holds. The struct is the only holder of
+        /// each collection declared with an array, set or dictionary type, so a collection write changes the
+        /// collection in its own buffer. Every point at which the step can refuse or throw comes before its first
+        /// write, and the step makes no choice (`InPlaceStepSyntax`).
+        case authoredInPlace
+        /// The run sends the action: its step can have more than one outcome, or can refuse or throw after it writes,
+        /// so it runs on a copy of the state.
         case send
     }
 
@@ -98,8 +104,13 @@ extension SwiftEmitter {
                 }
             }
             var run: MachineExecutionReport.RunStep?
-            if case .plan(let plan) = support, plan.steps.values.contains(where: { $0.compiledAction == action.id }) {
-                run = inlineSteps(of: action).map { .inline(changesInPlace: !inPlaceSites(in: $0).isEmpty) } ?? .send
+            if case .plan(let plan) = support, let step = plan.steps.values.first(where: { $0.compiledAction == action.id }) {
+                if authoredMethod(of: action.id) != nil {
+                    // A step of the author's method has no generated body: the run holds the struct, or sends the action.
+                    run = inPlaceTurn(step, plan: plan) == nil ? .send : .authoredInPlace
+                } else {
+                    run = inlineSteps(of: action).map { .inline(changesInPlace: !inPlaceSites(in: $0).isEmpty) } ?? .send
+                }
             }
             let enumerated = action.bindings.filter(argumentCheckEnumeratesDomain).map(\.sourceName)
             return .init(name: actionName(action.id), path: path, run: run, argumentChecksEnumeratingDomain: enumerated)
@@ -214,6 +225,9 @@ extension SwiftEmitter {
     /// Any other step goes through `send`, with the locals stored around it.
     mutating func runToCompletionDeclarations(bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
         guard case .plan(let plan) = runToCompletionSupport() else { return [] }
+        if plan.steps.values.contains(where: { inPlaceTurn($0, plan: plan) != nil }) {
+            return try authoredRunDeclarations(plan)
+        }
         func body(_ action: GeneratedMachineAPI.Action) -> StepBody? {
             bodies[action.compiledAction]
         }
@@ -293,18 +307,24 @@ extension SwiftEmitter {
         let setup = ([configuration] + locals + [release, usesLocals ? "defer { \(store) }" : "",
             usesContext ? "var _noContext: CheckingContext<CheckingRegisters>? = nil" : "",
             tracksArm ? "var _arm: \(nativeIntType)? = nil" : ""]).filter { !$0.isEmpty }
-        let runStep = usesSend ? """
-        private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
-            do {
-                try step(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
+        let source = """
+        \(runToCompletionDocumentation)
+        public mutating func runToCompletion(maximumSteps: \(nativeIntType)) throws -> \(nativeIntType) {
+            \(setup.joined(separator: "\n"))
+            var steps: \(nativeIntType) = 0
+            while true {
+                switch \(try usesLocals ? variable(plan.counter) : stateValue(plan.counter, prefix: "_execution.")) {
+                \(cased)
+                }
+                steps += 1
             }
         }
-        """ : ""
-        let source = """
+        """
+        return try nativeDeclarations(source) + nativeDeclarations(usesSend ? runStepDeclaration : "")
+    }
+
+    private var runToCompletionDocumentation: String {
+        """
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
         /// returns the number of steps taken. Each step is the step `send` takes, so the final state is
         /// the state that sending the same actions one at a time reaches.
@@ -317,17 +337,163 @@ extension SwiftEmitter {
         ///
         /// After an error the machine holds the state after its last completed step. No step is half applied.
         @discardableResult
+        """
+    }
+
+    /// The step a run sends: the step `step(_:)` takes, on a copy of the state, with its errors as the run reports them.
+    private var runStepDeclaration: String {
+        """
+        private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
+            do {
+                try step(action)
+            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
+                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
+            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
+                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
+            }
+        }
+        """
+    }
+
+    /// A step of the author's method that a run takes on the author's struct it holds: the method and, for a turn of
+    /// the process, the turn's number and whether it returns the `Bool` that chooses the turn after it.
+    struct InPlaceTurn {
+        let method: String
+        let turn: (index: Int, returnsBoolean: Bool)?
+    }
+
+    /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
+    /// machine's state is the struct's stored properties and, for a process, where the process stands, and the struct
+    /// needs nothing from a check, such as `Checking.level`.
+    func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
+        guard model.loadsAuthoredState, let authored = model.surface.authoredStruct, !authored.readsCheckingLevel,
+              authored.process?.procedures == nil,
+              plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
+        // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
+        let counterInState = stateMemberNames[plan.counter] != nil
+        return (authored.process == nil) == counterInState
+            && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil || $0.id == plan.counter }
+    }
+
+    /// How the run takes `step` on the author's struct it holds, or nil when the step runs on a copy through `send`:
+    /// it can refuse or throw after it writes, it makes a choice, it takes an argument, or it asks `isEnabled`.
+    func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
+        guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
+              let (name, labels) = authoredMethod(of: step.compiledAction), labels.isEmpty,
+              authored.actions[name]?.refusesBeforeWriting == true,
+              program.behavior.enabledActionDependencies[step.compiledAction]?.isEmpty != false else { return nil }
+        guard let process = authored.process else { return InPlaceTurn(method: name, turn: nil) }
+        guard let index = process.turns.firstIndex(where: { $0.name == name }) else { return nil }
+        switch process.turns[index].result {
+        case .unit: return InPlaceTurn(method: name, turn: (index, false))
+        case .boolean: return InPlaceTurn(method: name, turn: (index, true))
+        default: return nil
+        }
+    }
+
+    /// `runToCompletion(maximumSteps:)` for a run that holds the author's struct, `_model`, from its first step to its
+    /// end, and for a process the location it stands at, `_at`. While the run holds them, the machine's state keeps an
+    /// empty value in place of each collection declared with an array, set or dictionary type, so the struct is the
+    /// only holder of those buffers. A step whose every refusal and throw comes before its first write calls the
+    /// author's method on `_model` (`InPlaceTurn`): it changes the collections in their own buffers, and a refusal or
+    /// error leaves `_model` as it was. Any other step goes through `send`, with the state stored around it.
+    /// Every way out of the run stores `_model` back.
+    private mutating func authoredRunDeclarations(_ plan: RunToCompletionPlan) throws -> [DeclSyntax] {
+        guard let authored = model.surface.authoredStruct else { return [] }
+        let configuration = machineArguments.isEmpty ? "" : ", " + machineArguments
+        let load = "_model = try Self._authoredModel(_execution\(configuration))"
+        let hidden = stateMemberNames[plan.counter] == nil
+        let position = try hidden ? stateValue(plan.counter, prefix: "_execution.") : ""
+        func snapshot(emptying: Bool) -> String {
+            let fields = model.api.variables.map { field in
+                let empty = emptying ? authored.emptyValues[field.argumentLabel] : nil
+                return "\(field.argumentLabel): \(empty ?? "_model.\(field.swiftIdentifier)")"
+            }.joined(separator: ", ")
+            return "Snapshot(state: State(\(fields))\(hidden ? ", \(variable(plan.counter)): _at" : ""))"
+        }
+        let store = "_execution = " + snapshot(emptying: false)
+        let releases = model.api.variables.contains { authored.emptyValues[$0.argumentLabel] != nil }
+        let release = releases ? "_execution = " + snapshot(emptying: true) : ""
+        var usesSend = false
+        var usesProcess = false
+        var cases: [String] = []
+        for location in plan.locations {
+            let label = String(reflecting: location.label)
+            let pattern = "case \(location.pattern):"
+            if location.value == plan.end {
+                cases.append("\(pattern) return steps")
+                continue
+            }
+            guard let action = plan.steps[location.value] else {
+                cases.append("\(pattern) throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))")
+                continue
+            }
+            let admit = "try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))"
+            guard let step = inPlaceTurn(action, plan: plan) else {
+                usesSend = true
+                let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
+                let lines = [admit, store, "try _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))", load,
+                    hidden ? "_at = \(position)" : "", release]
+                cases.append(([pattern] + lines.filter { !$0.isEmpty }).joined(separator: "\n"))
+                continue
+            }
+            let call = "_model.`\(step.method)`()"
+            guard let turn = step.turn else {
+                cases.append("""
+                \(pattern)
+                    \(admit)
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(\(call)) }
+                """)
+                continue
+            }
+            usesProcess = true
+            // The turn that follows is learned before the step runs, so nothing can fail after the step writes.
+            func next(_ result: String) -> String {
+                "try Self._turnLocation(Self._processControl.next(after: \(turn.index)\(result), running: _process))"
+            }
+            let take: String
+            if turn.returnsBoolean {
+                take = """
+                let _onTrue = \(next(", result: true"))
+                let _onFalse = \(next(", result: false"))
+                var _turn = false
+                try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { _turn = try SwiftTLA._authoredResult(\(call)) }
+                _at = _turn ? _onTrue : _onFalse
+                """
+            } else {
+                take = """
+                let _to = \(next(""))
+                try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(\(call)) }
+                _at = _to
+                """
+            }
+            cases.append("""
+            \(pattern)
+                \(admit)
+                \(take)
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            """)
+        }
+        let process = authored.process.map {
+            "let _process: @Sendable () async throws -> Void = { try await \(model.surface.typeName).`\($0.name)`() }"
+        }
+        let setup = ["var _model = try Self._authoredModel(_execution\(configuration))", hidden ? "var _at = \(position)" : "",
+            usesProcess ? process ?? "" : "", release, "defer { \(store) }"].filter { !$0.isEmpty }
+        let counter = model.api.variables.first { $0.id == plan.counter }
+        let selector = hidden ? "_at" : "_model.\(counter?.swiftIdentifier ?? variable(plan.counter))"
+        let source = """
+        \(runToCompletionDocumentation)
         public mutating func runToCompletion(maximumSteps: \(nativeIntType)) throws -> \(nativeIntType) {
             \(setup.joined(separator: "\n"))
             var steps: \(nativeIntType) = 0
             while true {
-                switch \(try usesLocals ? variable(plan.counter) : stateValue(plan.counter, prefix: "_execution.")) {
-                \(cased)
+                switch \(selector) {
+                \(cases.joined(separator: "\n"))
                 }
                 steps += 1
             }
         }
         """
-        return try nativeDeclarations(source) + nativeDeclarations(runStep)
+        return try nativeDeclarations(source) + nativeDeclarations(usesSend ? runStepDeclaration : "")
     }
 }

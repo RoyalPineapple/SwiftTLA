@@ -58,7 +58,7 @@ package struct BakeryModel {
             return .pending
         } else {
             choosing[id] = true
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             maxima[id] = 0
             return .completed()
         }
@@ -100,7 +100,7 @@ package struct BakeryModel {
             return .pending
         } else {
             choosing[id] = false
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             return .completed()
         }
     }
@@ -155,7 +155,7 @@ package struct BakeryModel {
         Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
             && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes)
             && processes.allSatisfy { id in
-                tickets.contains(numbers[id]!) && Set([false, true]).contains(choosing[id]!)
+                tickets.contains(numbers[id]!)
                     && unchecked[id]!.isSubset(of: Set(processes)) && tickets.contains(maxima[id]!)
                     && processes.contains(nextMembers[id]!)
             }

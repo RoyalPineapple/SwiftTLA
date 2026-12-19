@@ -29,21 +29,21 @@ package struct PublishedSpanTreeModel {
     }
 
     @TLAName("Next") @Action mutating func relax() throws {
-        let n = try #oneOf(nodes)
-        let m = try #oneOf(nodes)
-        try #when(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
+        let node = try #oneOf(nodes)
+        let neighbor = try #oneOf(nodes)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
         // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[m]! + 1
-        let upper = distanceFromRoot[n]! - 1
+        let lower = distanceFromRoot[neighbor]! + 1
+        let upper = distanceFromRoot[node]! - 1
         try #when(lower <= upper)
         let distance = try #oneOf(lower...upper)
-        distanceFromRoot[n] = distance
-        parent[n] = m
+        distanceFromRoot[node] = distance
+        parent[node] = neighbor
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: nodes, to: nodes).contains(parent)
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { n in distanceFromRoot[n]! >= 0 }
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
     }
 
     var postCondition: Bool {

@@ -61,7 +61,7 @@ package struct TuringPaxosModel {
 
     var ballots: ClosedRange<Int> { 0...maxBallot }
     var previousBallots: ClosedRange<Int> { -1...maxBallot }
-    var previousValues: Set<Atom> { values.union(Set([none])) }
+    var previousValues: Set<Atom> { values.union([none]) }
 
     var prepares: Set<Prepare> {
         Set(msgs.filter { m in (m.firstValue != nil) && (m.firstValue!.firstValue != nil) }

@@ -44,7 +44,7 @@ package struct SimplifiedPaxosModel {
     package let values: Set<Value>
     package let quorums: Set<Set<Replica>>
 
-    private(set) package var messages: Set<Message> = Set<Message>()
+    private(set) package var messages: Set<Message> = []
     private(set) package var decision: Value = .none
     private(set) package var maxBallot: [Replica: Int]
     @TLAName("maxVBallot") private(set) package var lastVoteBallot: [Replica: Int]
@@ -63,8 +63,8 @@ package struct SimplifiedPaxosModel {
     var votes: Set<Vote> { Set(messages.filter { message in
         (message.secondValue != nil) && (message.secondValue!.secondValue != nil)
     }.map { message in message.secondValue!.secondValue! }) }
-    var undecidedOrValue: Set<Value> { values.union(Set([Value.none])) }
-    var anyOrValue: Set<Value> { values.union(Set([Value.any])) }
+    var undecidedOrValue: Set<Value> { values.union([Value.none]) }
+    var anyOrValue: Set<Value> { values.union([Value.any]) }
 
     init(replicas: Set<Replica>, values: Set<Value>, quorums: Set<Set<Replica>>) {
         self.replicas = replicas

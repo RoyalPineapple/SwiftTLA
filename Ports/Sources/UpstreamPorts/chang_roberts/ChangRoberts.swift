@@ -47,24 +47,24 @@ package struct ChangRobertsModel {
     @TLAName("n0") @Step private mutating func sendIDIfInitiator(_ process: Int) {
         if initiators[process]! {
             let successor = process == nodeCount ? 1 : process + 1
-            messages[successor] = messages[successor]!.union([nodeIDs[process - 1]])
+            messages[successor]!.insert(nodeIDs[process - 1])
         }
     }
 
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try #oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
-        let remaining = messages[process]!.subtracting(Set([candidate]))
+        let remaining = messages[process]!.subtracting([candidate])
         if status[process]! == .lost || candidate < ownID {
             let successor = process == nodeCount ? 1 : process + 1
             // Self-relay removes and reinserts the same member in this turn.
             if successor != process {
                 messages = Dictionary(uniqueKeysWithValues: nodes.map { node in
                     (node, node == process ? remaining
-                        : (node == successor ? messages[node]!.union(Set([candidate])) : messages[node]!))
+                        : (node == successor ? messages[node]!.union([candidate]) : messages[node]!))
                 })
             }
-            if status[process]! != .lost { status[process] = .lost }
+            status[process] = .lost
         } else {
             messages[process] = remaining
             if candidate == ownID { status[process] = .won }

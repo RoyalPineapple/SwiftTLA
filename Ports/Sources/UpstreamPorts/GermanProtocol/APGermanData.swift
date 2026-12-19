@@ -47,7 +47,7 @@ package struct APGermanDataModel {
 
     static let requests = Set<Command>([.requestShared, .requestExclusive])
     static let grants = Set<Command>([.grantShared, .grantExclusive])
-    var payloads: Set<Payload> { data.union(Set([noData])) }
+    var payloads: Set<Payload> { data.union([noData]) }
 
     init(nodes: Set<Node>, noNode: Node, data: Set<Payload>, noData: Payload) {
         self.nodes = nodes
@@ -137,7 +137,7 @@ package struct APGermanDataModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(cache.keys) == nodes && nodes.allSatisfy { node in
-            CacheState.allCases.contains(cache[node]!.state) && payloads.contains(cache[node]!.data)
+            payloads.contains(cache[node]!.data)
         }
             && Set(requestChannel.keys) == nodes && nodes.allSatisfy { node in
                 [Command.empty, .requestShared, .requestExclusive].contains(requestChannel[node]!.cmd)

@@ -86,9 +86,12 @@ package struct LeastCircularSubstringModel {
     @TLAName("LVR")
     @Step private mutating func advanceCursor() { cursor += 1 }
 
+    // Upstream `b \in Corpus`, written as its definition (a word of at most MaxStringLength letters of the alphabet),
+    // so a check tests this word instead of building every word of the corpus for each state.
     @TLAName("TypeInvariant") @Invariant var validState: Bool {
         let positions = 0...(length * 2)
-        return ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength).contains(input)
+        return input.count <= maximumLength && Set(input.keys) == Set(0..<input.count)
+            && input.values.allSatisfy { (0..<alphabetSize).contains($0) }
             && length == input.count
             && Set(failureLinks.keys) == Set(positions)
             && failureLinks.values.allSatisfy { $0 == -1 || positions.contains($0) }

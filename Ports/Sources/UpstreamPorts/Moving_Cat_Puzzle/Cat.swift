@@ -34,11 +34,11 @@ package struct CatModel {
         try #when(destination == catBox + 1 || destination == catBox - 1)
         catBox = destination
 
-        let nextBox = direction == Direction.right ? observedBox + 1 : observedBox - 1
+        let nextBox = direction == .right ? observedBox + 1 : observedBox - 1
         if observedBoxes.contains(nextBox) {
             observedBox = nextBox
         } else {
-            direction = direction == Direction.right ? Direction.left : Direction.right
+            direction = direction == .right ? .left : .right
         }
     }
 
@@ -46,8 +46,8 @@ package struct CatModel {
     @Fairness var moveCat: FairnessRule<Action> { .weak(.next, on: catBox) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        // A Direction is left or right by its type.
         boxes.contains(catBox) && observedBoxes.contains(observedBox)
-            && Direction.allCases.contains(direction)
     }
 
     @TLAName("Victory") @Temporal var victory: TemporalProperty { .eventually(observedBox == catBox) }

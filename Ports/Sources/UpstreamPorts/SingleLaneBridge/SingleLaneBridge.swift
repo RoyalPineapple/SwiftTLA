@@ -34,27 +34,27 @@ package struct SingleLaneBridgeModel {
         location = Dictionary(uniqueKeysWithValues: rightLane.union(leftLane).map { car in
             (car, rightLane.contains(car) ? Self.last(positions) : Self.first(positions))
         })
-        waiting = Self.SeqFromSet(rightLane.filter { _ in Self.last(positions) - Self.last(bridge) == 1 }
+        waiting = Self.sequence(of: rightLane.filter { _ in Self.last(positions) - Self.last(bridge) == 1 }
             .union(leftLane.filter { _ in Self.first(bridge) - Self.first(positions) == 1 }))
     }
 
     static func first(_ positions: Set<Int>) -> Int {
-        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate <= position } }
+        positions.min()!
     }
 
     static func last(_ positions: Set<Int>) -> Int {
-        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
+        positions.max()!
     }
 
-    static func FirstWaitingCar(_ set: Set<Car>) -> Car { #choose(from: set) { _ in true } }
+    @TLAName("FirstWaitingCar") static func anyCar(_ members: Set<Car>) -> Car { #choose(from: members) { _ in true } }
 
-    static func SeqFromSet(_ set: Set<Car>) -> [Car] {
+    @TLAName("SeqFromSet") static func sequence(of members: Set<Car>) -> [Car] {
         func queue(_ remaining: Set<Car>) -> [Car] {
             guard !remaining.isEmpty else { return [] }
-            let car = FirstWaitingCar(remaining)
-            return [car] + queue(remaining.subtracting(Set([car])))
+            let car = anyCar(remaining)
+            return [car] + queue(remaining.subtracting([car]))
         }
-        return queue(set)
+        return queue(members)
     }
 
     static func nextPosition(_ position: Int, _ right: Bool, _ first: Int, _ last: Int) -> Int {
@@ -110,7 +110,7 @@ package struct SingleLaneBridgeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Dictionary.all(from: cars, to: positions).contains(location) && waiting.count <= cars.count
+        Set(location.keys) == cars && cars.allSatisfy { car in positions.contains(location[car]!) } && waiting.count <= cars.count
     }
 
     @TLAName("CarsInBridgeExitBridge") @Temporal func carsExitBridge(@In(\Self.cars) car: Car) -> TemporalProperty {
