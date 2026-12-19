@@ -371,14 +371,6 @@ struct WiredSystemTests {
             """), "Mark 'phone' @Child")
     }
 
-    @Test("@Peer is refused until peers run on their own")
-    func peerNotBuilt() {
-        expectDiagnostic(WiredSystemSourceFixture.source(stored: """
-            @Peer private(set) var phone = Phone()
-            @Child private(set) var device = Device()
-            """), "@Peer is not built yet")
-    }
-
     @Test("Members in a dictionary are not supported yet")
     func dictionaryMembers() {
         expectDiagnostic(WiredSystemSourceFixture.source(

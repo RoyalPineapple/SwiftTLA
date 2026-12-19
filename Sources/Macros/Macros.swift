@@ -140,8 +140,10 @@ public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 @attached(peer)
 public macro Child() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a stored property of a model as a member that runs on its own, with its messages in flight. Not built yet:
-/// a model that uses it is refused; use `@Child`.
+/// Marks a stored property of a model as a member that runs on its own: `@Peer private(set) var server = Server()`.
+/// A message on a wire that touches a peer is in flight. The run of an input ends without delivering it, and a
+/// `MachineActor` delivers it afterwards, letting other inputs in between. The check takes every input at every
+/// state, so it covers every such order; delivery is weakly fair, kept by the actor's round-robin scheduler.
 @attached(peer)
 public macro Peer() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 

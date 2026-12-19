@@ -27,6 +27,9 @@ package enum WiredSystemSyntax {
             /// The member's Configuration, as the system builds the member: one argument for each of its
             /// configuration fields, by label. Nil for a member built with no arguments, which has no Configuration.
             package let configuration: [ConfigurationArgument]?
+            /// Whether the member is a `@Peer`: it runs on its own, and a wire touching it is in flight. A `@Child` runs
+            /// inside the run of the input that caused its steps.
+            package let isPeer: Bool
         }
 
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
@@ -133,13 +136,18 @@ package enum WiredSystemSyntax {
         package let call: FunctionCallExprSyntax
     }
 
-    /// Whether `variable` is marked as a member. `@Peer` is refused until peers run on their own.
+    /// Whether `variable` is marked as a member, `@Child` or `@Peer`. Both marks on one property are refused.
     private static func memberMark(_ variable: VariableDeclSyntax) throws -> Bool {
-        if let peer = StructModelSyntax.attribute(named: "Peer", in: variable.attributes) {
-            throw SourceParseDiagnostic(message: "@Peer is not built yet: a peer's messages would be in flight while it "
-                + "runs on its own, and neither the check nor the runtime does that today. Use @Child.", source: peer)
+        let child = StructModelSyntax.attribute(named: "Child", in: variable.attributes)
+        let peer = StructModelSyntax.attribute(named: "Peer", in: variable.attributes)
+        if child != nil, let peer {
+            throw SourceParseDiagnostic(message: "A member is a @Child or a @Peer, not both.", source: peer)
         }
-        return StructModelSyntax.attribute(named: "Child", in: variable.attributes) != nil
+        return child != nil || peer != nil
+    }
+
+    private static func isPeer(_ variable: VariableDeclSyntax) -> Bool {
+        StructModelSyntax.attribute(named: "Peer", in: variable.attributes) != nil
     }
 
     package static func isWiring(_ variable: VariableDeclSyntax) -> Bool {
@@ -232,7 +240,7 @@ package enum WiredSystemSyntax {
             default: throw SourceParseDiagnostic(message: lineMessage, source: statement)
             }
         }
-        // A member is a stored property marked `@Child` (or `@Peer`, not built yet). Any other stored property is own
+        // A member is a stored property marked `@Child` or `@Peer`. Any other stored property is own
         // state, and a wiring line cannot name it.
         let marked = try stored.filter { try memberMark($0.variable) }
         let markedNames = Set(marked.map(\.name))
@@ -430,7 +438,8 @@ package enum WiredSystemSyntax {
                     + "for each configuration field: `\(typeName)(field: value)`.", source: variable)
             }
         }
-        return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration)
+        return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
+            isPeer: isPeer(variable))
     }
 
     /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,

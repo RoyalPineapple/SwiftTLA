@@ -18,9 +18,10 @@
 // - A run that stops after a committed step (the step budget, an inside step with several outcomes) stops the actor
 //   for good: the actor is then not quiet, and an input there is not a step the check took.
 
-/// A machine the library can run as an actor: a machine an application sends to, which reads its state and says
-/// which inputs it takes now. `@TLAModel` gives the conformance to every model with an input.
-public protocol ActorMachine: LiveMachine, PublicDispatchMachine where Action: Sendable {
+/// A machine the library can run as an actor: a machine an application sends to, which says which inputs it takes
+/// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
+/// from the library.
+public protocol ActorMachine: LiveMachine where Action: Sendable {
     /// Whether `action` has a successor now.
     func isEnabled(_ action: Action) throws -> Bool
     /// The inputs with a successor now.
@@ -28,13 +29,13 @@ public protocol ActorMachine: LiveMachine, PublicDispatchMachine where Action: S
 }
 
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
-public protocol UnconfiguredActorMachine: ActorMachine {
+public protocol UnconfiguredActorMachine: ActorMachine, PublicDispatchMachine {
     static func makeMachine() throws -> Self
     static func makeMachine(_ initial: State) throws -> Self
 }
 
 /// A machine with a configuration.
-public protocol ConfiguredActorMachine: ActorMachine, ConfiguredGeneratedModel {
+public protocol ConfiguredActorMachine: ActorMachine, PublicDispatchMachine, ConfiguredGeneratedModel {
     static func makeMachine(configuration: Configuration) throws -> Self
 }
 
@@ -81,6 +82,9 @@ public actor MachineActor<Machine: ActorMachine> {
     private var machine: Machine
     private let handler: Handler?
     private var stopReason: MachineActorError.StopReason?
+    /// Whether the flight task runs: it takes the steps in flight (those of `@Peer` members and of the wires touching
+    /// one) one at a time, and lets other calls in between.
+    private var flying = false
 
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
@@ -90,10 +94,13 @@ public actor MachineActor<Machine: ActorMachine> {
         self.machine = machine
         self.handler = handler
         try run(nil)
+        startFlight()
     }
 
-    /// The model's state now: a value. Another caller may send between two reads.
-    public var state: Machine.State { machine.state }
+    /// The author's model struct now, as a handler gets it: a value. Another caller may send between two reads.
+    public var model: Machine.LiveState {
+        get throws { try machine._liveState }
+    }
 
     /// Whether `action` would be taken now. Advisory: another caller may send first.
     public func isEnabled(_ action: Machine.Action) throws -> Bool {
@@ -115,27 +122,74 @@ public actor MachineActor<Machine: ActorMachine> {
         if let stopReason { throw MachineActorError.stopped(stopReason) }
         guard try machine.actionCandidates().contains(action) else { throw MachineActorError.outOfDomain }
         try run(action)
+        startFlight()
     }
 
+    /// Waits until nothing is in flight: every message to or from a `@Peer` has been delivered and every peer has
+    /// taken the steps it can take. Throws `stopped` when a step in flight stopped the actor.
+    public func settle() async throws {
+        while flying { await Task.yield() }
+        if let stopReason { throw MachineActorError.stopped(stopReason) }
+    }
+
+    /// The run of an input (or of the startup): it leaves the steps in flight to the flight task.
     private func run(_ input: Machine.Action?) throws {
         var committed = 0
         do {
-            try MachineRun.run(&machine, input: input, committed: &committed) { outputs, after in
-                guard let handler else { return }
-                let state = try after._liveState
-                let inbox = Inbox(actor: self)
-                for output in outputs { handler(output, state, inbox) }
+            try MachineRun.run(&machine, input: input, committed: &committed,
+                               holding: Machine._liveInFlightInsideSteps) { outputs, after in
+                try deliver(outputs, after: after)
             }
         } catch {
             guard committed > 0 else { throw error }
-            let reason: MachineActorError.StopReason
-            switch error {
-            case MachineRunError.stillRunning(let steps): reason = .stillRunning(steps: steps)
-            case GeneratedMachineError.ambiguousAction: reason = .ambiguous
-            default: reason = .failed(String(describing: error))
+            throw stop(error)
+        }
+    }
+
+    private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
+        guard let handler else { return }
+        let state = try after._liveState
+        let inbox = Inbox(actor: self)
+        for output in outputs { handler(output, state, inbox) }
+    }
+
+    /// Stops the actor after a committed step: the steps taken stand, and every later call throws `stopped`.
+    private func stop(_ error: any Error) -> MachineActorError {
+        let reason: MachineActorError.StopReason
+        switch error {
+        case MachineRunError.stillRunning(let steps): reason = .stillRunning(steps: steps)
+        case GeneratedMachineError.ambiguousAction: reason = .ambiguous
+        default: reason = .failed(String(describing: error))
+        }
+        stopReason = reason
+        return MachineActorError.stopped(reason)
+    }
+
+    /// Starts the flight task, unless it runs or the model has nothing that can be in flight.
+    private func startFlight() {
+        guard !flying, stopReason == nil, !Machine._liveInFlightInsideSteps.isEmpty else { return }
+        flying = true
+        Task { await self.fly() }
+    }
+
+    /// Takes the inside steps the model picks, in flight or not, one at a time, until none can run. Between two steps
+    /// other calls run: an input may arrive while a message is still on its way to a peer, as the check allows (it
+    /// takes every input at every state). Each step is a checked step; the scheduler takes the enabled steps round
+    /// robin, so every message in flight is delivered.
+    private func fly() async {
+        defer { flying = false }
+        var run = MachineRun<Machine>()
+        while stopReason == nil {
+            do {
+                guard let (_, outcome) = try run.next(after: machine) else { return }
+                let outputs = try outcome.requests.map(Machine._liveOutput)
+                machine = outcome.machine
+                if !outputs.isEmpty { try deliver(outputs, after: machine) }
+            } catch {
+                _ = stop(error)
+                return
             }
-            stopReason = reason
-            throw MachineActorError.stopped(reason)
+            await Task.yield()
         }
     }
 }
@@ -193,5 +247,36 @@ extension MachineActor where Machine: ConfiguredActorMachine {
     public init(_ initial: Machine.State, configuration: Machine.Configuration,
                 _ handler: @escaping Handler) async throws {
         try await self.init(machine: Machine.makeMachine(initial, configuration: configuration), handler: handler)
+    }
+}
+
+extension MachineActor where Machine: GeneratedModelMachine {
+    /// The model's state now: a value. Another caller may send between two reads.
+    public var state: Machine.State { machine.state }
+}
+
+/// A model with members runs as an actor like any model. Its children run inside the run of each input; its `@Peer`
+/// members, and the wires that touch them, run after it, on their own (`settle()` waits for them).
+extension SystemMachine: ActorMachine {
+    public typealias Actor = MachineActor<Self>
+
+    public func enabledActions() throws -> [Action] {
+        var seen: Set<Action> = []
+        return try Spec.inputs(at: snapshot.members).map(\.action).filter { seen.insert($0).inserted }
+    }
+}
+
+extension MachineActor {
+    /// Makes the actor of a model with members and no configuration, with `handler` for its outputs (nil: the model
+    /// has none, or the application does not read them).
+    public init<Spec: SystemSpecification>(_ handler: Handler? = nil) async throws
+        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+        try await self.init(machine: Machine.makeMachine(), handler: handler)
+    }
+
+    /// Makes the actor of a model with members and a configuration.
+    public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
+        where Machine == SystemMachine<Spec> {
+        try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
     }
 }
