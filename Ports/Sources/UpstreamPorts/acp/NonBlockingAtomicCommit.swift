@@ -194,8 +194,8 @@ package struct NonBlockingAtomicCommitModel {
     @TLAName("AC4_alt") @Temporal var stableDecisions: TemporalProperty {
         .alwaysStep(on: participant) { before, after in
             participants.allSatisfy { member in
-                (before[member]!.decision != .commit || after[member]!.decision == .commit)
-                    && (before[member]!.decision != .abort || after[member]!.decision == .abort)
+                (before[member]!.decision != Decision.commit || after[member]!.decision == Decision.commit)
+                    && (before[member]!.decision != Decision.abort || after[member]!.decision == Decision.abort)
             }
         }
     }
