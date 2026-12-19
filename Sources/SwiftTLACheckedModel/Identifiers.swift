@@ -1,0 +1,37 @@
+/// A reference to a declaration of one kind, as its position in the model's list of that kind.
+///
+/// Names are resolved once, by the gate. After it, a reference is an ID, never a name string,
+/// and an ID of one kind cannot be used where another kind is expected.
+public struct ID<Kind>: Hashable, Sendable, Comparable {
+    public let index: Int
+
+    package init(_ index: Int) { self.index = index }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.index < rhs.index }
+}
+
+public enum FieldKind {}
+public enum ConstantKind {}
+public enum ParameterKind {}
+public enum LocalKind {}
+
+/// A stored `var` of the model: one TLA+ variable.
+public typealias FieldID = ID<FieldKind>
+/// A `static let` of the model.
+public typealias ConstantID = ID<ConstantKind>
+/// An `@In` parameter of the action being read.
+public typealias ParameterID = ID<ParameterKind>
+/// A `let` in a body, or the variable a quantifier binds.
+public typealias LocalID = ID<LocalKind>
+
+/// What something is called: the Swift name, and the TLA+ name if the author gave one with
+/// `@TLAName`. Choosing the exported identifier is the writer's job.
+public struct Name: Hashable, Sendable {
+    public let swift: String
+    public let tla: String?
+
+    public init(_ swift: String, tla: String? = nil) {
+        self.swift = swift
+        self.tla = tla
+    }
+}

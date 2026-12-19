@@ -1,0 +1,69 @@
+// A model as text, for golden files and for reading what the gate produced, in the way
+// `swiftc -dump-ast` shows a compiler's tree. Names appear as the author wrote them.
+
+extension Model {
+    public var dump: String {
+        var lines = ["model \(name.swift)"]
+        for constant in constants {
+            lines.append("constant \(constant.name.swift): \(constant.type) = \(text(constant.value, []))")
+        }
+        for field in fields {
+            switch field.start {
+            case .value(let value): lines.append("field \(field.name.swift): \(field.type) = \(text(value, []))")
+            case .anyOf(let choices): lines.append("field \(field.name.swift): \(field.type) = anyOf \(text(choices, []))")
+            }
+        }
+        for action in actions {
+            let parameters = action.parameters.enumerated().map { index, parameter in
+                switch parameter.domain {
+                case .wholeType: "\(parameter.name.swift): \(parameter.type)"
+                case .members(let members):
+                    "\(parameter.name.swift): \(parameter.type) in \(text(members, Array(action.parameters.prefix(index))))"
+                }
+            }
+            let fairness = action.fairness == .none ? "" : " fair(\(action.fairness.rawValue))"
+            lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
+            lines += text(action.body, action.parameters, indent: 1)
+        }
+        for claim in claims {
+            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private func text(_ body: [Stmt], _ parameters: [Parameter], indent: Int) -> [String] {
+        let pad = String(repeating: "  ", count: indent)
+        return body.flatMap { statement -> [String] in
+            switch statement {
+            case .when(let condition, _):
+                return ["\(pad)when \(text(condition, parameters))"]
+            case .assign(let id, let value, _):
+                return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .local(let id, let value, _):
+                return ["\(pad)let \(locals[id.index].name.swift) = \(text(value, parameters))"]
+            case .branch(let condition, let yes, let no, _):
+                var lines = ["\(pad)if \(text(condition, parameters))"] + text(yes, parameters, indent: indent + 1)
+                if !no.isEmpty { lines += ["\(pad)else"] + text(no, parameters, indent: indent + 1) }
+                return lines
+            }
+        }
+    }
+
+    private func text(_ expression: Expr, _ parameters: [Parameter]) -> String {
+        switch expression.kind {
+        case .bool(let value): "\(value)"
+        case .int(let value): "\(value)"
+        case .string(let value): "\"\(value)\""
+        case .field(let id): fields[id.index].name.swift
+        case .constant(let id): constants[id.index].name.swift
+        case .parameter(let id): parameters[id.index].name.swift
+        case .local(let id): locals[id.index].name.swift
+        case .apply(let op, let operands):
+            "\(op.rawValue)(\(operands.map { text($0, parameters) }.joined(separator: ", ")))"
+        case .conditional(let condition, let yes, let no):
+            "conditional(\(text(condition, parameters)), \(text(yes, parameters)), \(text(no, parameters)))"
+        case .quantified(let quantifier, let variable, let collection, let body):
+            "\(quantifier.rawValue)(\(locals[variable.index].name.swift) in \(text(collection, parameters)), \(text(body, parameters)))"
+        }
+    }
+}

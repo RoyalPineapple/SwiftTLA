@@ -39,6 +39,9 @@ let package = Package(
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
         // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
         .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], swiftSettings: settings),
+        // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
+        .target(name: "SwiftTLACheckedModel", swiftSettings: settings),
+        .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
