@@ -16,9 +16,15 @@ extension StateMachine {
 extension GeneratedModelFields {
     @_documentation(visibility: internal)
     public var _nativeReportFields: String {
+        _nativeReportFieldList.map { "\($0.name): \($0.value)" }.joined(separator: ", ")
+    }
+
+    /// Each field by its Swift name, with its value as Swift prints it, sorted by name.
+    @_documentation(visibility: internal)
+    public var _nativeReportFieldList: [(name: String, value: String)] {
         Self.fieldIdentities.sorted { $0.value.swiftName < $1.value.swiftName }.map { key, field in
-            "\(field.sourceName): \(self[keyPath: key])"
-        }.joined(separator: ", ")
+            (name: field.sourceName, value: String(describing: self[keyPath: key]))
+        }
     }
 }
 
@@ -89,13 +95,15 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let initialIdentities: Int
     public let distinctStates: Int
     public let retainedTransitions: Int
+    /// Highest one-based breadth-first level among the distinct states: 1 when only initial states were reached.
+    public let maximumLevel: Int
     /// Whether a different complete snapshot was omitted by VIEW so far. Nil if VIEW evidence is unavailable or unused.
     public let viewOmittedSnapshots: Bool?
     /// Whether a fingerprint collision omitted a snapshot. Nil if fingerprint hits were not compared.
     public let fingerprintOmittedSnapshots: Bool?
     public let checkingContextAccess: NativeCheckingContextAccess
     public let exclusions: NativeConstraintExclusions
-    /// Reached rejections by a paired machine's queue-capacity guard. Nil for other machines.
+    /// Steps refused because a wire's queue was full, for a model with wires. Nil for other machines.
     public let queueCapacityRejections: Int?
 }
 
@@ -167,7 +175,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let goals: [Machine.Property: GoalObservation]
         public let omittedProperties: Set<Machine.Property>
         public let deadlockResult: SelectionResult?
-        public let postconditionResult: NamedSelectionResult?
         public let publicActions: [PublicActionResult]
         public let effectiveFairness: [FairnessScope]?
         public let selectionSummary: SelectionSummary
@@ -233,10 +240,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
             if deadlockResult?.observed == .violated { observations.append("Deadlock observed") }
             if deadlockResult?.observed == .satisfied, deadlockResult?.expected == .violated { observations.append("Deadlock absent") }
-            if postconditionResult?.result.observed == .violated { observations.append("Postcondition rejected") }
-            if postconditionResult?.result.observed == .satisfied, postconditionResult?.result.expected == .violated {
-                observations.append("Postcondition accepted")
-            }
             if publicActions.contains(where: { $0.verdict == .failed }) { observations.append("Public action check failed") }
             let reachedGoal = goals.values.contains { goal in
                 if case .reached = goal { return true }
@@ -269,8 +272,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             scope.append(stateComparison?.description ?? "state comparison unavailable")
             if context.traversal?.fingerprintOmittedSnapshots == true { scope.append("fingerprints omitted snapshots") }
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
-            if let capacity = context.pairQueueCapacity {
-                var bound = "queue capacity \(capacity) per sender"
+            if let capacity = context.wireQueueCapacity {
+                var bound = "queue capacity at most \(capacity) per wire"
                 if let rejected = context.traversal?.queueCapacityRejections { bound += ", \(rejected) capacity rejections" }
                 scope.append(bound)
             }
@@ -284,8 +287,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if !omittedProperties.isEmpty {
                 scope.append(omittedProperties.count == 1 ? "1 property omitted" : "\(omittedProperties.count) properties omitted")
             }
-            let omitted = CheckReport.nonPropertyOmissions(
-                deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
+            let omitted = CheckReport.nonPropertyOmissions(deadlock: deadlockResult, publicActions: publicActions)
             if !omitted.isEmpty { scope.append("omitted " + omitted.joined(separator: ", ")) }
             let candidates = startingCandidates == 1 ? "1 starting candidate" : "\(startingCandidates) starting candidates"
             let sources = context.enumeratesAllInitialStates ? "all legal starts" : context.startingSelection.description
@@ -387,15 +389,15 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
     }
 
-    public struct NamedSelectionResult: Equatable, Sendable {
-        public let name: String
-        public let result: SelectionResult
-    }
-
     public struct FairnessScope: Sendable {
         public let name: String
         public let isStrong: Bool
         public let usesProjection: Bool
+
+        /// The scope as the report names it, such as `weak advance`.
+        public var reportDescription: String {
+            "\(isStrong ? "strong" : "weak") \(name)" + (usesProjection ? " (projected progress)" : "")
+        }
 
         package init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
             name = condition.name
@@ -424,8 +426,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
         public let scenario: Scenario?
         public let hasActionConstraint: Bool
+        /// The `@ActionConstraint` methods that limited which steps the search followed, in source order.
+        public let actionConstraintNames: [String]
+        /// The `@Constraint` properties that limited which states the search expanded, in source order.
+        public let stateConstraintNames: [String]
         /// Effective maximum messages per sender queue. Nil for machines without an exposed queue bound.
-        public let pairQueueCapacity: Int?
+        public let wireQueueCapacity: Int?
         /// Nil when the machine provides no declaration metadata.
         public let hasStateConstraint: Bool?
         public let startingSelection: NativeStartingSelection
@@ -447,8 +453,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     package struct Requirements {
         package var properties: [Machine.Property: ValidationExpectation] = [:]
         package var deadlock: ValidationExpectation?
-        package var postcondition: (name: String, expected: ValidationExpectation,
-                            evaluate: (MachineValidationSummary<Machine.Property>) throws -> Bool?)?
         package var publicActions: [PublicActionResult] = []
     }
 
@@ -469,8 +473,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let propertyResults: [Machine.Property: SelectionResult]
     /// Nil if deadlock checking was not selected.
     public let deadlockResult: SelectionResult?
-    /// Nil if no postcondition was selected.
-    public let postconditionResult: NamedSelectionResult?
     public let goals: [Machine.Property: Goal]
     /// The graph's fairness scopes. Nil for an early stop or when the fairness query failed.
     public let effectiveFairness: [FairnessScope]?
@@ -506,7 +508,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             startingCandidates: startingSnapshots.count, maximumStates: maximumStates, context: context,
             propertyResults: propertyResults, goals: goals.mapValues(\.observation),
             omittedProperties: Self.omittedProperties(checking),
-            deadlockResult: deadlockResult, postconditionResult: postconditionResult,
+            deadlockResult: deadlockResult,
             publicActions: publicActions, effectiveFairness: effectiveFairness, selectionSummary: selectionSummary,
             traversalMatchesOutcome: traversalMatchesOutcome, exhaustedStartsMatch: exhaustedStartsMatch)
     }
@@ -521,11 +523,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         Set(Machine.Property.allCases).subtracting(checking.properties)
     }
 
-    private static func nonPropertyOmissions(deadlock: SelectionResult?, postcondition: NamedSelectionResult?,
-                                             publicActions: [PublicActionResult]) -> [String] {
+    private static func nonPropertyOmissions(deadlock: SelectionResult?, publicActions: [PublicActionResult]) -> [String] {
         var omissions: [String] = []
         if deadlock == nil { omissions.append("deadlock") }
-        if postcondition == nil { omissions.append("postcondition") }
         if publicActions.isEmpty { omissions.append("public action expectations") }
         return omissions
     }
@@ -589,9 +589,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         func describeFairness(_ scopes: [FairnessScope]) -> String {
             if scopes.isEmpty { return "none" }
-            return scopes.map {
-                "\($0.isStrong ? "strong" : "weak") \($0.name)" + ($0.usesProjection ? " (projected progress)" : "")
-            }.joined(separator: ", ")
+            return scopes.map(\.reportDescription).joined(separator: ", ")
         }
         var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")",
                      "State comparison · \(stateComparison?.description ?? "unavailable")"]
@@ -754,6 +752,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }
                         if let first = witness.cycle.first { lines.append(try "Checked fair cycle from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) { lines.append(try step(action, state)) }
+                        if result.status == .violated {
+                            let fairness = graph.selectedFairness
+                            lines += UntakenCycleActions(possible: witness.cycle.map { Array(graph.actions(leaving: $0)) },
+                                taken: witness.cycleActions, isFair: { action in fairness.contains { $0.matches(action) } },
+                                name: { UntakenCycleActions.name(of: $0) }).lines
+                        }
                     }
                 } else if Machine.invariantProperties.contains(property) {
                     let scope = reportsTraversalContext ? " within this traversal" : searchIdentity == .view ? " within VIEW scope" : ""
@@ -797,22 +801,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         } else {
             deadlockResult = nil
         }
-        if let postcondition = requirements.postcondition {
-            let observed: ValidationExpectation?
-            if let traversalSummary, traversalSummary.completion == .exhausted,
-               traversalSummary.fingerprintOmittedSnapshots != true {
-                observed = try postcondition.evaluate(traversalSummary).map { $0 ? .satisfied : .violated }
-            } else {
-                observed = nil
-            }
-            postconditionResult = .init(name: postcondition.name, result: .init(observed: observed, expected: postcondition.expected))
-            summary.record(observed, expecting: postcondition.expected)
-            let verdict = observed?.rawValue.uppercased() ?? "UNDETERMINED · postcondition result unavailable"
-            let intent = postcondition.expected == .violated ? " · expected violation" : " · expected to hold"
-            lines.append("\(postcondition.name)  \(verdict)\(intent)")
-        } else {
-            postconditionResult = nil
-        }
         if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         let startingSelection = scenario?.startingSelection ?? .currentSnapshot
         let allLegalStarts = scenario?.enumeratesAllInitialStates == true
@@ -836,16 +824,20 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             fairness != nil && fairnessResolution == .resolved ? traversalFairness : nil
         }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
-            pairQueueCapacity: Machine.pairQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
+            actionConstraintNames: Machine.actionConstraintNames, stateConstraintNames: Machine.stateConstraintNames,
+            wireQueueCapacity: Machine.wireQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
             startingSelection: startingSelection, enumeratesAllInitialStates: allLegalStarts, traversal: traversal,
             configurationDescription: machine.configurationForReport,
             suppliedFairness: suppliedFairness, traversalFairness: traversalFairness, fairnessResolution: fairnessResolution)
         if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }
-        if let capacity = context.pairQueueCapacity { lines.append("Queue capacity · \(capacity) per sender") }
+        if let capacity = context.wireQueueCapacity { lines.append("Queue capacity · at most \(capacity) per wire") }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
-        let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"
-        let stateConstraint = context.hasStateConstraint.map { $0 ? "enabled" : "absent" } ?? "declaration unavailable"
+        func named(_ names: [String]) -> String { names.isEmpty ? "enabled" : names.joined(separator: ", ") }
+        let actionConstraint = context.hasActionConstraint ? named(context.actionConstraintNames) : "absent"
+        let stateConstraintNames = context.stateConstraintNames
+        let stateConstraint = context.hasStateConstraint.map { $0 ? named(stateConstraintNames) : "absent" }
+            ?? "declaration unavailable"
         lines.append("Constraints · action constraint \(actionConstraint) · state constraint \(stateConstraint)")
         if let traversal {
             lines.append("Traversal counts · \(traversal.initialIdentities) initial identities · "
@@ -877,7 +869,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case .resolved: lines.append("Traversal fairness · " + describeFairness(traversalFairness))
         }
         let omittedChecks = Self.omittedProperties(checking).map(name).sorted() + Self.nonPropertyOmissions(
-            deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
+            deadlock: deadlockResult, publicActions: publicActions)
         if !omittedChecks.isEmpty { lines.append("Checks omitted · " + omittedChecks.joined(separator: ", ")) }
         for action in publicActions {
             summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)

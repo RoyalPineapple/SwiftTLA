@@ -60,11 +60,11 @@ struct NQueensCorpusStateGraphTests {
                 let successors = try current.successors(for: action)
                 var sent = current
                 if successors.count == 1 {
-                    try sent.send(action)
+                    try sent.step(action)
                     #expect(sent.state == successors[0].state)
                     #expect(sent.snapshot == successors[0].snapshot)
                 } else {
-                    #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.send(action) }
+                    #expect(throws: GeneratedMachineError.ambiguousAction) { try sent.step(action) }
                     #expect(sent.snapshot == current.snapshot)
                 }
                 edges.formUnion(successors.map { Edge(source: current.snapshot, action: action, target: $0.snapshot) })

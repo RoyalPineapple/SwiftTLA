@@ -4,7 +4,8 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLACompiler
 
-/// Collects every declaration that carries `@TLAModel`, nested ones included.
+/// Collects every declaration that carries `@TLAModel`, nested ones included. A model with members has no actions of its
+/// own to compile alone: its members are collected instead.
 private final class ModelDeclarations: SyntaxVisitor {
     var enums: [EnumDeclSyntax] = []
     var structs: [StructDeclSyntax] = []
@@ -19,7 +20,7 @@ private final class ModelDeclarations: SyntaxVisitor {
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        if isModel(node.attributes) { structs.append(node) }
+        if isModel(node.attributes), !WiredSystemSyntax.recognizes(node) { structs.append(node) }
         return .visitChildren
     }
 }
@@ -65,7 +66,7 @@ struct ExampleArgumentCheckTests {
         let models = try Self.exampleModels()
         // The listing finds the models the example applications run. A new example needs no line here.
         let names = Set(models.map(\.name))
-        #expect(names.isSuperset(of: ["CameraWorkflow", "BluetoothLink", "Central", "Device", "SortedMerge"]), "\(names.sorted())")
+        #expect(names.isSuperset(of: ["CameraWorkflow", "Central", "Device", "SortedMerge"]), "\(names.sorted())")
         for model in models {
             let place = "\(model.name) in \(model.file.lastPathComponent)"
             switch model.report {

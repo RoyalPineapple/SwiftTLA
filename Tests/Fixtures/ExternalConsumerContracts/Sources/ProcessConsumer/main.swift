@@ -24,20 +24,20 @@ struct Counter {
         static let finiteValues: [CarID] = [.one, .two]
     }
 
-    var value = 0
-    var cars: [CarID: Car] = [
+    private(set) var value = 0
+    private(set) var cars: [CarID: Car] = [
         CarID.one: Car(floor: 1, doorsOpen: false),
         CarID.two: Car(floor: 2, doorsOpen: false)
     ]
-    @Control var visits: [Node: Int] = [Node.only: 0]
+    private(set) var visits: [Node: Int] = [Node.only: 0]
 
-    @Process("counterAlgorithm", label: "Counting algorithm")
-    mutating func count(@In(Set<Node>([.only])) node: Node) async {
-        await advance(node)
+    @TLAName("counterAlgorithm") @Process
+    private static func count(@In(Set<Node>([.only])) node: Node) async throws {
+        try await advance(node)
     }
 
-    mutating func advance(_ node: Node) {
-        require(value < 1)
+    @Step private mutating func advance(_ node: Node) throws {
+        try #when(value < 1)
         value += 1
         cars[CarID.one]!.floor = 2
         visits[node] = visits[node]! + 1
@@ -52,7 +52,7 @@ guard scenarios.map(\.name) == ["complete", "repeated"],
     throw FixtureError.invalidTransition
 }
 var counter = try Counter.Machine.makeMachine()
-try counter.send(.advance(process: .only))
+try counter.step(.advance(process: .only))
 guard counter.state.value == 1,
       counter.state.cars[.one]?.floor == 2,
       counter.state.cars[.one]?.doorsOpen == false else {

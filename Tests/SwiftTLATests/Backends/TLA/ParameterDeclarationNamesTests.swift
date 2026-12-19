@@ -7,8 +7,8 @@ import Testing
 @Suite struct ParameterDeclarationNamesTests {
     @Test("exact upstream names survive configuration, execution and formal export")
     func exactNamesAcrossGeneratedMachine() throws {
-        let configuration = try UpstreamDeclarationNames.Configuration(writers: [1, 2])
-        let scenario = try #require(UpstreamDeclarationNames.Machine.validationScenarios().first)
+        let configuration = UpstreamDeclarationNames.Configuration(writers: [1, 2])
+        let scenario = try #require(UpstreamDeclarationNames.scenarios().first)
         #expect(scenario.configuration == configuration)
         var machine = try UpstreamDeclarationNames.Machine.makeMachine(configuration: configuration)
         #expect(machine.configuration.writers == [1, 2])
@@ -38,17 +38,14 @@ import Testing
           arguments: ["published", "Writers", "IF", "Init", "vars", "Bad-Name", ""])
     func rejectsUnavailableExactNames(_ requested: String) throws {
         let source = """
+        @TLAModel
         struct UnavailableName {
-            struct Configuration { @TLAName("Writers") let writers: Bool }
-            struct State {
-                var published = -1
-                @TLAName("\(requested)") var nextSequence = 0
-            }
-            enum Action: String, CaseIterable, Sendable { case stay }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, _ in
-                    Do(Action.stay) { state.published.set(state.published) }
-                }
+            @TLAName("Writers") let writers: Bool
+            private(set) var published = -1
+            @TLAName("\(requested)") private(set) var nextSequence = 0
+
+            @Action mutating func stay() throws {
+                try #when(true)
             }
         }
         """
@@ -64,7 +61,7 @@ import Testing
 
     @Test("a configured parameter and a model value can share their published spelling")
     func modelValueCollision() throws {
-        let scenarios = try ParameterAndModelValueNames.Machine.validationScenarios()
+        let scenarios = try ParameterAndModelValueNames.scenarios()
         try #require(scenarios.count == 2)
         for scenario in scenarios {
             let selected = scenario.configuration.leader
@@ -95,7 +92,7 @@ import Testing
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.limit] == "Visit limit")
         #expect(LabeledParametersModel.Configuration.displayNames[\LabeledParametersModel.Configuration.enabled] == "enabled")
 
-        let scenario = try #require(LabeledParametersModel.Machine.validationScenarios().first)
+        let scenario = try #require(LabeledParametersModel.scenarios().first)
         let machine = try #require(scenario.initialMachines().first)
         #expect(machine.configuration.limit == 1)
         #expect(try !compiledFixture(LabeledParametersModel.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("Visit limit"))
@@ -105,9 +102,13 @@ import Testing
         arguments: ["limit", "IF", "LET", "CONSTANTS", "TRUE", "FALSE", "BOOLEAN", "STRING"])
     func labelIsPresentationOnly(name: String) throws {
         func compile(_ label: String) throws -> LoweredModule {
-            try ModelParser.parseSpecClosure(named: "ParameterIdentity", parseSpecTestClosure("""
-            { scope in let \(name) = scope.parameter(as: Int.self, in: 0...2, label: "\(label)") }
-            """)).compile()
+            try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct ParameterIdentity {
+                @TLAName(label: "\(label)") @In(0...2) let \(name): Int
+            private(set) var visits = 0
+            }
+            """, declarationNamed: "ParameterIdentity").specification
         }
         let first = try compile("Visit limit")
         let second = try compile("Maximum visits")
@@ -121,14 +122,14 @@ import Testing
     @Test("An accepted keyword parameter uses its legal constant in declarations and reads",
           arguments: ["IF", "LET", "CONSTANTS", "TRUE", "BOOLEAN", "STRING"])
     func keywordParametersRetainSourceAndFormalNames(name: String) throws {
-        let spec = ModelParser.parseSpecClosure(named: "KeywordParameter", try parseSpecTestClosure("""
-        { scope in
-            let \(name) = scope.parameter(as: Bool.self)
-            Assume(\(name))
+        // UNVERIFIED-TEXT: the `ASSUME` line was written for the builder's unnamed assumption.
+        let program = try CompiledModel(fixtureSource: """
+        @TLAModel
+        struct KeywordParameter {
+            let \(name): Bool
+            @Assumption var holds: Bool { \(name) }
         }
-        """))
-        let compilation = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        """, declarationNamed: "KeywordParameter").program
         let parameter = try #require(program.layout.parameters.first)
         #expect(parameter.reference.name == name)
         let physical = try #require(program.binderNames[parameter.binder])
@@ -143,28 +144,16 @@ import Testing
 
     @Test("equal parameter labels preserve distinct declarations")
     func duplicateParameterLabelsRemainDistinct() throws {
-        let spec = ModelParser.parseSpecClosure(named: "ParameterLabels", try parseSpecTestClosure("""
-        { scope in
-            let first = scope.parameter(as: Bool.self, label: "Shared label")
-            let second = scope.parameter(as: Bool.self, label: "Shared label")
+        let parameters = try CompiledModel(fixtureSource: """
+        @TLAModel
+        struct ParameterLabels {
+            @TLAName(label: "Shared label") let first: Bool
+            @TLAName(label: "Shared label") let second: Bool
+            private(set) var visits = 0
         }
-        """))
-        let parameters = try spec.compile().description.parameters
+        """, declarationNamed: "ParameterLabels").specification.description.parameters
         #expect(parameters.map(\.name) == ["first", "second"])
         #expect(parameters.map(\.displayName) == ["Shared label", "Shared label"])
-    }
-
-    @Test("parameter labels require one nonempty literal at the declaration")
-    func rejectsInvalidParameterLabels() throws {
-        for argument in ["1", "\"\"", "\"limit \\(1)\"", "\"one\", label: \"two\""] {
-            let spec = ModelParser.parseSpecClosure(named: "InvalidParameterLabel", try parseSpecTestClosure("""
-            { scope in let limit = scope.parameter(as: Int.self, in: 0...2, label: \(argument)) }
-            """))
-            let diagnostic = try #require(spec.diagnostics.first)
-            #expect(diagnostic.message == "A parameter label requires one nonempty string literal without interpolation.")
-            #expect(diagnostic.sourceSpan.location != .unavailable)
-            #expect(throws: SourceParseDiagnostic.self) { try spec.compile() }
-        }
     }
 
     @Test("invalid parameter labels fail in an external Swift consumer")

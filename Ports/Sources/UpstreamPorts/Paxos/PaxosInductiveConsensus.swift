@@ -4,25 +4,25 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCConsensus")
+@TLAName("MCConsensus") @TLAModel
 package struct PaxosInductiveConsensusModel {
     @TLAName("Value") package let values: Set<String>
-    package var chosen: Set<String>
+    private(set) package var chosen: Set<String>
 
     init(values: Set<String>) {
         self.values = values
-        chosen = oneOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
+        chosen = #anyOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
     }
 
     @Assumption var nonemptyValues: Bool { !values.isEmpty }
 
-    @Action("Next") mutating func choose() {
-        require(chosen.isEmpty)
-        let value = oneOf(values)
+    @TLAName("Next") @Action mutating func choose() throws {
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(values)
         chosen.insert(value)
     }
 
-    @Invariant("Inv") var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
+    @TLAName("Inv") @Invariant var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
 }
 
 package enum PaxosInductiveConsensusChecks {

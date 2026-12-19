@@ -2,7 +2,7 @@
 
 To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
 your SwiftPM target. The [external example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
-shows the dependencies for an app and for a tool that exports TLA+.
+shows the dependencies for an app and its tests.
 
 ## Write and run your first action
 
@@ -17,10 +17,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct IndependentCounter {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 5)
+    @Action mutating func advance() throws {
+        try #when(value < 5)
         value += 1
     }
 }
@@ -38,14 +38,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct SequentialCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("counter") mutating func count() async {
-        await advance()
+    @TLAName("counter") @Process private static func count() async throws {
+        try await advance()
     }
 
-    mutating func advance() {
-        require(value < 5)
+    @Step private mutating func advance() throws {
+        try #when(value < 5)
         value += 1
     }
 }
@@ -70,29 +70,26 @@ too.
 ## Write the system rules
 
 For a rule that repeats, consider a clock. Each tick adds a second. At
-23:59:59 it rolls over to midnight. Select `validTime` to check the hour,
-minute, and second in the starting state and in each state the checker reaches.
+23:59:59 it rolls over to midnight. The claim `validTime` checks the hour,
+minute, and second in each starting state and in each state the checker reaches.
 
 **Example ID:** `clock-model`
 
 ```swift
-import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Clock")
+@TLAName("Clock") @TLAModel
 public struct ClockModel {
-    public var hour: Int = oneOf(0...23)
-    public var minute: Int = oneOf(0...59)
-    public var second: Int = oneOf(0...59)
+    private(set) public var hour: Int = #anyOf(0...23)
+    private(set) public var minute: Int = #anyOf(0...59)
+    private(set) public var second: Int = #anyOf(0...59)
 
-    public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
-
-    @Process("clock") mutating func clock() async {
-        while true { await tick() }
+    @Process private static func clock() async throws {
+        while true { try await tick() }
     }
 
-    mutating func tick() {
+    @Step private mutating func tick() {
         if second < 59 {
             second += 1
         } else {
@@ -106,66 +103,51 @@ public struct ClockModel {
         }
     }
 
-    @Invariant("validTime") var validTime: Bool {
+    @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }
-
-public enum ClockChecks {
-    public static let clockSafety = ClockModel.Machine.ValidationScenario.run(
-        "clockSafety", checking: [.validTime]
-    )
-    public static let midnightRollover = ClockModel.Machine.Expect(
-        "midnightRollover", sending: .tick,
-        from: .init(hour: 23, minute: 59, second: 59),
-        toProduce: .init(hour: 0, minute: 0, second: 0)
-    )
-    public static let clockCorrectness = ClockModel.Machine.ValidationScenario.run(
-        "clockCorrectness", checking: [.validTime], expectations: [midnightRollover]
-    )
-}
 ```
 
-Three declarations describe the clock.
+Two declarations describe the clock.
 
-- **Where can it start?** The three `oneOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **Where can it start?** The three `#anyOf` expressions admit every combination of the ranges. The checker starts from each one; the app picks one when it makes the machine.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
-- **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
+
+`@TLAName("Clock")` on the struct names the exported TLA+ module.
 
 ## Run the generated machine
 
-Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
+Each `ClockModel.Machine` instance has its own state. Pick its start and take
+one tick with `step`. The clock's process never finishes, so it never becomes
+idle: drive it with `step`, which takes one transition, instead of `send`.
 
 ```swift
 var clock = try ClockModel.Machine.makeMachine(
     .init(hour: 16, minute: 19, second: 59)
 )
-try clock.send(.tick)
+try clock.step(.tick)
 print(clock.state)
 // State(hour: 16, minute: 20, second: 0)
 ```
 
-## Check and replay a midnight tick
+## Check the clock
 
-Start the clock at 23:59:59 and select its `validTime` invariant. This check
-explores up to ten states from that one start. A counterexample contains the
-initial snapshot and the action and snapshot for each step that follows.
-Replay follows those steps and returns a clock at the failure. The starting clock stays at 23:59:59.
+Check every start of the clock in a Swift Testing test. The test target needs
+the `SwiftTLATesting` product.
 
 ```swift
-let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-print(report)
-if case .counterexample(let witness) = report.outcome {
-    let failedClock = try start.replay(witness)
-    print(failedClock.state)
+@Test func clockKeepsValidTime() async throws {
+    let report = try await #check(ClockModel.self)
+    #expect(report.outcome == .held)
+    #expect(report.distinctStates == 86_400)
 }
 ```
 
 To see a failure, replace `hour = hour == 23 ? 0 : hour + 1` with
-`hour += 1`. One `.tick` now takes the clock to hour 24,
-minute 0, second 0. Restore the reset and the same tick reaches 00:00:00.
-The fixed clock continues ticking, so the ten-state check reaches its limit.
+`hour += 1`. One `.tick` from 23:59:59 now takes the clock to hour 24,
+minute 0, second 0, and the check fails at `validTime` with the trace to that
+state. Restore the reset and the check holds again.
 
 ## Use the machine in SwiftUI
 
@@ -188,7 +170,7 @@ struct ClockView: View {
                 Button("Tick") {
                     do {
                         guard var machine else { return }
-                        try machine.send(.tick)
+                        try machine.step(.tick)
                         self.machine = machine
                         diagnostic = ""
                     } catch {
@@ -218,29 +200,7 @@ struct ClockView: View {
 ```
 
 `machine` is the generated machine stored by the view. The button loads the current
-machine when pressed and stores it after a successful send. A failed action throws,
+machine when pressed and stores it after a successful step. A failed action throws,
 leaves the machine state unchanged, and gives the view a diagnostic to display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.
-
-## Check the exported model with TLC
-
-In a verification tool that depends on `SwiftTLACompiler`, pass the
-clock’s source file and the same typed validation selection to the compiler.
-
-```swift
-import SwiftTLACompiler
-
-let compiled = try CompiledModel(contentsOf: clockSourceURL, declarationNamed: "ClockModel")
-let bundle = try compiled.render(validation: ClockChecks.clockSafety).tlaBundle
-```
-
-Here `clockSourceURL` points to the file containing `ClockModel`. The module
-defines the clock’s transitions, and its CFG selects `validTime`. The app can
-keep using `clock.send(.tick)` without loading either file.
-[Formal export guide](GeneratedMachines.md#export-formal-artifacts)
-
-For finite corpus cases, the validation pipeline compares initial states and
-labeled transitions from the native machine and TLC. Each result applies to
-the configuration and properties checked.
-[Graph comparisons](FiniteGraphComparison.md)

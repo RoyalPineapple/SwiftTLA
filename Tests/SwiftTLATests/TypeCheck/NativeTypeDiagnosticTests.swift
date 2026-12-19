@@ -8,49 +8,14 @@ import Testing
 @testable import SwiftTLA
 
 @Suite struct NativeTypeDiagnosticTests {
-    @Test("Explicit operator signatures reject incompatible unused arguments", arguments: ["false", "SetExpr<Int>.literal(1)"])
-    func operatorSignaturesConstrainArguments(_ argument: String) throws {
-        let source = ExprSyntax(stringLiteral: """
-        {
-            FormalDefinition("Accept", taking: Int.self) { unused in true }
-            Invariant("Result") { FormalCall(as: Bool.self, "Accept", \(argument)) }
-        }
-        """)
-        let closure = try #require(source.as(ClosureExprSyntax.self))
-        let parsed = ModelParser.parseSpecClosure(named: "Signature", closure)
-        #expect(parsed.diagnostics.isEmpty)
-        let compilation = try parsed.compile()
-        #expect(throws: CompilationDiagnostic.self) {
-            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        }
-    }
-
-    @Test("Operator signatures supply empty collection argument types")
-    func operatorSignaturesProvideContext() throws {
-        let specification = TLASpec("SignatureContext") {
-            FormalDefinition("Accept", taking: SetExpr<Int>.self) { _ in true }
-            Invariant("Result") {
-                StateExpr.operatorApplication(.reference("Accept", arity: 1), [.value(.setLiteral([]))])
-            }
-        }
-        let compilation = try specification.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let function = try #require(program.functions.first)
-        #expect(function.parameters.map(\.type) == [.set(.int)])
-    }
-
-    @Test("Checked higher-order calls release their input and lexical checking scopes")
+    @Test("Checked calls release their input and lexical checking scopes")
     func checkedProgramReleasesInputs() throws {
-        let application = StateExpr.operatorApplication(.reference("Apply", arity: 2), [
-            .operator(.reference("Increment", arity: 1)), .value(.int(0))
-        ])
-        let specification = TLASpec("CheckedCallOwnership") {
-            FormalDefinition("Increment", parameters: [.value("value")],
-                body: .add(.variable("value"), .int(1)))
-            FormalDefinition("Apply", parameters: [.operator("operation", arity: 1), .value("argument")],
-                body: .operatorApplication(.reference("operation", arity: 1), [.value(.variable("argument"))]))
-            Invariant("Result") { StateExpr.equal(application, .int(1)) }
-        }
+        let application = StateExpr.operatorApplication(.reference("Increment", arity: 1), [.value(.int(0))])
+        let specification = TLASpec(name: "CheckedCallOwnership", variables: [], actions: [],
+            invariants: [.init(name: "Result", body: .equal(application, .int(1)))],
+            formalOperatorDefinitions: [
+                .init(name: "Increment", parameters: [.value("value")], body: .add(.variable("value"), .int(1)))
+            ])
         let compilation = try specification.compile()
         weak var previousInputs: CompiledTypeInputs?
         let checked = try { () throws -> CheckedIR in
@@ -63,265 +28,6 @@ import Testing
             #expect(previousInputs == nil)
             #expect(checked.behavior.invariants.count == 1)
         }
-    }
-
-    @Test("Variable annotations provide enum context before initialization", arguments: [
-        #"let table = Var<Function<Key, Entry>>("table")"#,
-        #"let table: Var<Function<Key, Entry>> = Var("table")"#
-    ])
-    func declarationsProvideContext(_ declaration: String) throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
-            .init(typeName: "Entry", cases: [("first", .string("entry-first"))], isFiniteDomain: true)
-        ]))
-        let source = """
-        {
-            \(declaration)
-            Invariant("Selected") { table[.first] == .first }
-            Variable(table, Function<Key, Entry>.literal((Key.first, Entry.first)))
-        }
-        """
-        let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = parser.parseSpecClosure(named: "DeclaredContext", closure)
-        #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        let invariant = try #require(parsed.invariants.first)
-        #expect(invariant.body == .equal(
-            .functionApply(.variable("table"), .value(.string("key-first"))),
-            .value(.string("entry-first"))))
-        _ = try parsed.compile()
-    }
-
-    @Test("Bindings in one declaration receive earlier variable types")
-    func declarationBindingsResolveInSourceOrder() throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
-            .init(typeName: "Entry", cases: [("first", .string("entry-first"))], isFiniteDomain: true)
-        ]))
-        let source = """
-        {
-            let table = Var<Function<Key, Entry>>("table"),
-                selected = If(true, then: table[.first], else: Entry.first)
-            Variable(table, Function<Key, Entry>.literal((Key.first, Entry.first)))
-            Invariant("Selected") { selected == Entry.first }
-        }
-        """
-        let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = parser.parseSpecClosure(named: "BindingOrder", closure)
-        #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        let invariant = try #require(parsed.invariants.first)
-        #expect(invariant.body == .equal(
-            .ifThenElse(.value(.bool(true)),
-                .functionApply(.variable("table"), .value(.string("key-first"))),
-                .value(.string("entry-first"))),
-            .value(.string("entry-first"))))
-        _ = try parsed.compile()
-    }
-
-    @Test("Typed collection constructors consume their supplied syntax")
-    func collectionConstructorsRejectUnusedSyntax() {
-        let parser = ParserSession()
-        #expect(parser.decodeStateExpr(ExprSyntax("TupleExpr<Int>()")) == .value(.tuple([])))
-        #expect(parser.decodeStateExpr(ExprSyntax("SetExpr<Int>(1, 2)")) == .value(.set([.int(1), .int(2)])))
-        for source in [
-            "TupleExpr<Int>(1)", "TupleExpr<Int>() { 1 }",
-            "SetExpr<Int>(ignored: 1)", "SetExpr<Int>(1) { 2 }"
-        ] {
-            #expect(parser.decodeStateExpr(ExprSyntax(stringLiteral: source)) == nil, "\(source)")
-        }
-    }
-
-    @Test("A declaration's enum type rejects a case from another enum")
-    func declarationsRejectWrongEnumCases() throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
-            .init(typeName: "Entry", cases: [("second", .string("entry-second"))], isFiniteDomain: true)
-        ]))
-        let source = """
-        {
-            let key = Var<Key>("key")
-            Variable(key, .second)
-        }
-        """
-        let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = parser.parseSpecClosure(named: "WrongInitialType", closure)
-        #expect(!parsed.diagnostics.isEmpty)
-        #expect(throws: SourceParseDiagnostic.self) { try parsed.compile() }
-    }
-
-    @Test("Collection arguments use their declared enum types when case names overlap")
-    func collectionArgumentsUseDeclaredTypes() throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
-            .init(typeName: "Entry", cases: [("first", .string("entry-first")), ("second", .string("entry-second"))], isFiniteDomain: true)
-        ]))
-        let table = StateExpr.variable("table")
-        let key = StateExpr.value(.string("key-first"))
-        let first = StateExpr.value(.string("entry-first"))
-        let second = StateExpr.value(.string("entry-second"))
-        let members = StateExpr.variable("members")
-        let sequence = StateExpr.variable("sequence")
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "table", to: table,
-            shape: .dictionary(.named("Key"), .named("Entry")))
-            .extending(binding: "members", to: members, shape: .set(.named("Entry")))
-            .extending(binding: "sequence", to: sequence, shape: .array(.named("Entry")))
-        let selected = StateExpr.functionApply(table, key)
-        let cases: [(String, StateExpr)] = [
-            ("table[.first]", selected),
-            ("table.updating(.first, to: .second)", .except(table, key, second)),
-            ("table.updating(.first, to: .second)[.first]", .functionApply(.except(table, key, second), key)),
-            ("table.updating(.first) { current in If(current == .first, then: .second, else: current) }",
-             .except(table, key, .ifThenElse(.equal(selected, first), second, selected))),
-            ("table.overriding(.first, with: .second)", .partialFunctionOverriding(table, key: key, value: second)),
-            ("table.overriding(.first, with: .second)[.first]",
-             .functionApply(.partialFunctionOverriding(table, key: key, value: second), key)),
-            ("members.contains(.first)", .in(first, members)),
-            ("members.inserting(.first)", .union(members, .setLiteral([first]))),
-            ("members.removing(.first)", .setDifference(members, .setLiteral([first]))),
-            ("sequence.appending(.first)", .tupleAppend(sequence, first))
-        ]
-        for (source, expected) in cases {
-            #expect(parser.decodeTypedFacadeValue(ExprSyntax(stringLiteral: source), scope: scope) == expected, "\(source)")
-        }
-        for source in [
-            "table[.second]", "table.updating(.second, to: .first)",
-            #"StateExpr.operatorApplication(.reference("Identity", arity: 1), [.value(table[.second])])"#,
-            #"SwiftTLA.StateExpr.operatorApplication(.reference("Identity", arity: 1), [.value(table[.second])])"#
-        ] {
-            #expect(parser.decodeTypedFacadeValue(ExprSyntax(stringLiteral: source), scope: scope) == nil)
-        }
-    }
-
-    @Test("Finite-domain quantifiers preserve enum context and captured completion targets")
-    func quantifiersPreserveTypedScope() throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Choice", cases: [("one", .int(1)), ("two", .int(2))], isFiniteDomain: true)
-        ]))
-        let source: ExprSyntax = "ForAll(Choice.all) { choice in choice.expr == .one }"
-        let domain = StateExpr.setLiteral([.int(1), .int(2)])
-        #expect(parser.decodeTypedFacadeValue(source, scope: .empty) == .forAll(
-            domain, "choice", .equal(.variable("choice"), .int(1))))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "other", to: .variable("target"))
-        let finished: ExprSyntax = "ForAll(Choice.all) { choice in Finished(other) }"
-        #expect(parser.decodeTypedFacadeValue(finished, scope: scope) == .forAll(
-            domain, "choice", .equal(.functionApply(.programCounter, .variable("target")), .controlLocation(.done))))
-    }
-
-    @Test("Finite sequence domains preserve contextual enum elements", arguments: [false, true])
-    func sequenceDomainsPreserveEnumElements(_ zeroBased: Bool) throws {
-        let parser = ParserSession(sourceTypes: .init(enums: [
-            .init(typeName: "Choice", cases: [("one", .int(1)), ("two", .int(2))], isFiniteDomain: true)
-        ]))
-        let constructor = zeroBased ? "ZeroBasedSequences" : "Sequences"
-        let selection = zeroBased ? "sequence.expr[0]" : "sequence.expr.head()"
-        let source = ExprSyntax(stringLiteral:
-            "ForAll(in: \(constructor)(of: Choice.all, lengths: 1...1)) { sequence in \(selection) == .one }")
-        let decoded = try #require(parser.decodeTypedFacadeValue(source, scope: .empty))
-        guard case .forAll(_, let binder, let predicate) = decoded else {
-            Issue.record("Expected a quantified sequence predicate")
-            return
-        }
-        let selected: StateExpr = zeroBased
-            ? .functionApply(.variable(binder), .int(0))
-            : .tupleHead(.variable(binder))
-        #expect(predicate == .equal(selected, .int(1)))
-    }
-
-    @Test("Set operations preserve nested element shapes", arguments: ["union", "intersection", "subtracting"])
-    func setOperationsPreserveElementShapes(_ operation: String) throws {
-        let parser = ParserSession()
-        let shape = CompiledValueType.set(.array(.int))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "rows", to: .variable("stored"), shape: shape)
-        let source = ExprSyntax(stringLiteral: "rows.\(operation)(rows)")
-        #expect(parser.typedFacadeValueType(source, scope: scope) == shape)
-        let predicate = ExprSyntax(stringLiteral: "rows.\(operation)(rows).filtering { row in row.expr.count > 0 }")
-        #expect(parser.decodeTypedFacadeValue(predicate, scope: scope) != nil)
-    }
-
-    @Test("Collection closures retain nested element shapes")
-    func collectionClosuresPreserveElementShapes() throws {
-        let parser = ParserSession()
-        let rows = StateExpr.variable("storedRows")
-        let row = StateExpr.variable("row")
-        let predicate = StateExpr.greaterThan(.tupleLength(row), .int(0))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "rows", to: rows, shape: .set(.array(.int)))
-        let filtering: ExprSyntax = "rows.filtering { row in row.expr.count > 0 }"
-        #expect(parser.decodeTypedFacadeValue(filtering, scope: scope) == .setFilter(rows, "row", predicate))
-        let mapping: ExprSyntax = "rows.mapping { row in row.expr.count }"
-        #expect(parser.decodeTypedFacadeValue(mapping, scope: scope) == .setMap(.tupleLength(row), "row", rows))
-        let chained: ExprSyntax = "rows.mapping { row in row.expr }.filtering { row in row.expr.count > 0 }"
-        #expect(parser.decodeTypedFacadeValue(chained, scope: scope) == .setFilter(.setMap(row, "row", rows), "row", predicate))
-        let sequenceScope = ParserSession.TypedFacadeScope.empty.extending(binding: "rows", to: rows, shape: .array(.array(.int)))
-        let selecting: ExprSyntax = "rows.selecting { row in row.expr.count > 0 }"
-        #expect(parser.decodeTypedFacadeValue(selecting, scope: sequenceScope) == .sequenceSelect(rows, "row", predicate))
-    }
-
-    @Test("Nested sequence access retains the selected element shape", arguments: [
-        ("matrix[1].count", StateExpr.tupleDynamicAccess(.variable("stored"), .int(1))),
-        ("matrix.at(1).count", StateExpr.tupleAccess(.variable("stored"), 1)),
-        ("matrix.head().count", StateExpr.tupleHead(.variable("stored")))
-    ])
-    func nestedSequenceAccessPreservesShape(_ source: String, _ selected: StateExpr) throws {
-        let parser = ParserSession(sourceTypes: .init(aliases: ["Matrix": "TupleExpr<TupleExpr<Int>>"]))
-        let type: TypeSyntax = "Matrix"
-        let shape = parser.typedFacadeValueType(type)
-        #expect(shape == .array(.array(.int)))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "matrix", to: .variable("stored"), shape: shape)
-        #expect(parser.decodeTypedFacadeValue(ExprSyntax(stringLiteral: source), scope: scope) == .tupleLength(selected))
-    }
-
-    @Test("Parsing and type resolution share aliased collection shapes")
-    func aliasesPreserveParsingSemantics() throws {
-        let parser = ParserSession(sourceTypes: .init(aliases: [
-            "Board": "TupleExpr<Int>",
-            "Boards": "SetExpr<Board>",
-            "Table": "Function<Int, Boards>",
-            "Offsets": "ZeroBasedSequence<Int>"
-        ]))
-        let board: TypeSyntax = "Board"
-        let table: TypeSyntax = "Table"
-        let offsets: TypeSyntax = "Offsets"
-        #expect(parser.typedFacadeValueType(board) == .array(.int))
-        #expect(parser.typedFacadeValueType(table) == .dictionary(.int, .set(.array(.int))))
-        #expect(parser.typedFacadeValueType(table) == (try parser.sourceTypeResolver.resolve(table)))
-        #expect(parser.typedFacadeValueType(offsets) == .dictionary(.int, .int))
-        #expect(try parser.sourceTypeResolver.resolve("Table") == .dictionary(.int, .set(.array(.int))))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "board", to: .variable("stored"),
-            shape: parser.typedFacadeValueType(board))
-        #expect(parser.decodeTypedFacadeValue(ExprSyntax("board.count"), scope: scope) == .tupleLength(.variable("stored")))
-    }
-
-    @Test("mutually recursive local operators share transitive lexical captures")
-    func recursiveLocalCaptures() throws {
-        let body = StateExpr.letValue("offset", .int(2), .letIn([
-            LocalOperator("First", parameters: ["n"], body: .recursiveCall("Second", [.variable("n")])),
-            LocalOperator("Second", parameters: ["n"], body: .ifThenElse(
-                .equal(.variable("n"), .int(0)),
-                .variable("offset"),
-                .recursiveCall("First", [.subtract(.variable("n"), .int(1))])
-            ))
-        ], .recursiveCall("First", [.int(1)])))
-        let specification = TLASpec("RecursiveCaptures") {
-            FormalDefinition("Answer", parameters: [], body: body)
-        }
-        let compilation = try specification.compile()
-        let moduleOperators = Set(compilation.semantics.operators.formalDefinitionIDs)
-        let declarations = compilation.semantics.operators.definitions.values.filter { !moduleOperators.contains($0.id) }
-        #expect(declarations.count == 2)
-        let directCaptures = declarations.reduce(into: Set<BinderID>()) {
-            $0.formUnion($1.capturedBindings)
-        }
-        #expect(directCaptures.count == 1)
-        let recursiveOperators = Set(declarations.map(\.id))
-        for declaration in declarations {
-            let dependencies = try #require(compilation.semantics.operators.dependencies[declaration.id])
-            #expect(dependencies.bindings == directCaptures)
-            #expect(dependencies.operators == recursiveOperators)
-        }
-        let inputs = try SourceTypeResolver().resolve(in: compilation)
-        let checker = try TypeChecker(inputs: inputs)
-        let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
-        let definition = try #require(compilation.semantics.operators[definitionID])
-        #expect(try checker.resolutionScope(definition.body, expected: .int).resultType == .int)
     }
 
     @Test("Temporal predicates retain Boolean types and resolved operands", arguments: [
@@ -464,24 +170,14 @@ import Testing
     @Test("Escaped alias declarations resolve through source metadata")
     func escapedAliasDeclarations() throws {
         let source = Parser.parse(source: """
+        @TLAModel
         struct Model {
             typealias `Count` = Int
             typealias Counts = [Count]
             typealias `repeat` = Counts
-            struct State { var outer: Count; var inner: Count }
-            enum Step: String, CaseIterable, Sendable { case stay, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self, named: "AliasInitialStates") { (scope: SpecificationScope) in
-                    let state = State.initially(in: scope, outer: .oneOf(Int.all),
-                        inner: .value(State.initial(\\.outer) + 1))
-                    let aliasInitialStates = Algorithm(label: "AliasInitialStates") {
-                        Do(Step.stay) {
-                            Assign(state.outer, to: state.outer)
-                            Assign(state.inner, to: state.inner)
-                        }
-                    }
-                }
-            }
+            private(set) var outer: Count = 0
+            private(set) var inner: Count = 1
+            @Action mutating func stay() throws { try #when(true) }
         }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
@@ -492,22 +188,6 @@ import Testing
         #expect(try resolver.resolve("`repeat`") == .array(.int))
         let verified = try ModelSourceCompiler.parseAndVerify(model)
         _ = try verified.program.renderModule().renderedModuleSource
-        enum Step: String, CaseIterable { case stay }
-        typealias Count = Int
-        let outer = Var<Count>("outer")
-        let inner = Var<Count>("inner")
-        let built = try TLASpec("AliasInitialStates") {
-            Variable(outer, in: Int.all)
-            Variable(inner, outer + 1)
-            let aliasInitialStates = Algorithm("aliasInitialStates", label: "AliasInitialStates") {
-                Do(Step.stay) {
-                    Assign(outer, to: outer)
-                    Assign(inner, to: inner)
-                }
-            }
-            aliasInitialStates
-        }.compile()
-        #expect(verified.program.identity == built.identity)
     }
 
     @Test("Source aliases preserve nested record field types")
@@ -909,5 +589,4 @@ import Testing
             #expect(!diagnostic.description.contains("IRExpr"))
         }
     }
-
 }

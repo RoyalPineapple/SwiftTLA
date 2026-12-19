@@ -1,119 +1,109 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ProcessFairnessExemptionModel: Sendable {
-    enum Step: String, CaseIterable { case ncs, cs, missing }
+/// One process alternates between `ncs` and `cs`. Its weak fairness leaves out `ncs`, so it may stay there forever.
+@TLAName("ProcessFairnessExemption") @TLAModel
+struct ProcessFairnessExemptionModel {
+    private(set) var entered = false
 
-    @_FixtureState struct State { var entered = false }
-    enum Action: String, CaseIterable, Sendable { case ncs, cs, Terminating }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ProcessFairnessExemption") { state in
-            let entered = state.entered
-            Temporal("Entered", .eventually(entered))
-            Algorithm("processFairnessExemption", label: "ProcessFairnessExemption") {
-                Each(Set<Int>([0]), fairness: .weak(excluding: [Step.ncs])) { member in
-                    While(Step.ncs, true) { Goto(Step.cs) }
-                    Do(Step.cs) {
-                        Assign(entered, to: member == 0)
-                        Goto(Step.ncs)
-                    }
-                }
-            }
+    @Fair @TLAName("processFairnessExemption") @Process
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
+        while true {
+            try await ncs(member)
+            try await cs(member)
         }
+    }
+
+    @Unfair @Step private func ncs(_ member: Int) {}
+
+    @Step private mutating func cs(_ member: Int) {
+        entered = member == 0
+    }
+
+    @TLAName("Entered") @Temporal var eventuallyEntered: TemporalProperty { .eventually(entered) }
+}
+
+/// One weakly fair process with two turns that count up forever: one obligation covers both turns.
+@TLAName("ProcessFairnessGroup") @TLAModel
+struct ProcessFairnessGroupModel {
+    private(set) var count: Int = 0
+
+    @Fair @TLAName("processFairnessGroup") @Process
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
+        while true {
+            try await first(member)
+            try await second(member)
+        }
+    }
+
+    @Step private mutating func first(_ member: Int) {
+        count += 1
+    }
+
+    @Step private mutating func second(_ member: Int) {
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-enum ProcessFairnessGroupModel: Sendable {
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
+/// One weakly fair process alternates between `ncs` and `cs`. The scenarios choose a profile that leaves out `ncs`,
+/// or both turns, without changing a step.
+@TLAName("ScenarioFairnessSelection") @TLAModel
+struct ScenarioFairnessSelectionModel {
+    private(set) var entered: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case first
-        case second
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ProcessFairnessGroup") { state in
-            Algorithm("processFairnessGroup", label: "ProcessFairnessGroup") {
-                Each(Set<Int>([0]), fairness: .weak) { _ in
-                    Do(Action.first) { Assign(state.count, to: state.count + 1) }
-                    Do(Action.second) {
-                        Assign(state.count, to: state.count + 1)
-                        Goto(Action.first)
-                    }
-                }
-            }
+    @Fair @TLAName("algorithm") @Process
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
+        while true {
+            try await ncs(member)
+            try await cs(member)
         }
+    }
+
+    @Step private func ncs(_ member: Int) {}
+
+    @Step private mutating func cs(_ member: Int) {
+        entered = true
+    }
+
+    @TLAName("Entered") @Temporal var eventuallyEntered: TemporalProperty { .eventually(entered) }
+
+    @Fairness var mayWait: FairnessRule<Action> { .excluding([.ncs]) }
+    @Fairness var noTurns: FairnessRule<Action> { .excluding([.ncs, .cs]) }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("strict", checking: [.Entered], deadlock: nil),
+            .run("relaxed", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: .mayWait),
+            .run("noFairness", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: .noTurns)
+        ]
     }
 }
 
-@TLAModel(.fixture)
-enum ScenarioFairnessSelectionModel: Sendable {
-    @_FixtureState struct State {
-        var entered: Bool = false
-    }
+/// A client waits for its grant. Only weak fairness on `grantBob` makes the grant happen.
+@TLAModel
+struct WaitingLockModel {
+    private(set) var bobOwns: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case ncs
-        case cs
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ScenarioFairnessSelection") { state in
-            Algorithm("algorithm", label: "ScenarioFairnessSelection") {
-                Each(Set<Int>([0]), fairness: .weak) { _ in
-                    Do(Action.ncs) { Goto(Action.cs) }
-                    Do(Action.cs) {
-                        Assign(state.entered, to: true)
-                        Goto(Action.ncs)
-                    }
-                }
-            }
-            let Entered = Temporal(.eventually(state.entered))
-            let mayWait = FairnessProfile(excluding: [Action.ncs])
-            let noTurns = FairnessProfile(excluding: [Action.ncs, Action.cs])
-            Validation("strict") {}.checking(only: [Entered]).checkingDeadlock(false)
-            Validation("relaxed") {}.usingFairness(mayWait).checking(only: [Entered])
-                .checkingDeadlock(false).expect(Entered, .violated)
-            Validation("noFairness") {}.usingFairness(noTurns).checking(only: [Entered])
-                .checkingDeadlock(false).expect(Entered, .violated)
+    @Fair @TLAName("serveWaitingClient") @Process
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
+        while true {
+            try await grantBob(member)
         }
     }
-}
 
-@TLAModel(.fixture)
-enum WaitingLockModel {
-    @_FixtureState struct State {
-        var bobOwns: Bool = false
+    @Step private mutating func grantBob(_ member: Int) throws {
+        try #when(!bobOwns)
+        bobOwns = true
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case grantBob
-        case Terminating
-    }
+    @Temporal var eventuallyOwns: TemporalProperty { .eventually(bobOwns) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("serveWaitingClient") {
-                Each(Set<Int>([0]), fairness: .weak) { _ in
-                    Do(Action.grantBob, when: !state.bobOwns) {
-                        state.bobOwns.set(true)
-                        Goto(Action.grantBob)
-                    }
-                }
-            }
-            let eventuallyOwns = Temporal(.eventually(state.bobOwns))
-            let noGrantAssumption = FairnessProfile(excluding: [Action.grantBob])
-            Validation("weakGrant") {}.checking(only: [eventuallyOwns]).checkingDeadlock(false)
-            Validation("noFairness") {}.usingFairness(noGrantAssumption)
-                .checking(only: [eventuallyOwns]).checkingDeadlock(false)
-        }
+    @Fairness var noGrantAssumption: FairnessRule<Action> { .excluding([.grantBob]) }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("weakGrant", checking: [.eventuallyOwns], deadlock: nil),
+            .run("noFairness", checking: [.eventuallyOwns], deadlock: nil, fairness: .noGrantAssumption)
+        ]
     }
 }

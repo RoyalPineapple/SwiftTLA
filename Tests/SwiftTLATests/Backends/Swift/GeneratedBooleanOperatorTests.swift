@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftParser
 import Testing
 @testable import SwiftTLA
@@ -7,7 +6,7 @@ import SwiftTLAMacros
 
 /// Generated predicates use Swift's `&&`, `||`, `!` and `?:`: the left operand or condition is
 /// evaluated first, the other operand only when it decides the result, and the failure of an
-/// evaluated operand surfaces.
+/// evaluated operand stops the process.
 @Suite("Generated Boolean operators evaluate operands in order and surface an evaluated operand's failure")
 struct GeneratedBooleanOperatorTests {
     @Test("conjunction, disjunction, negation and conditional emit Swift operators over one local function per node")
@@ -64,11 +63,28 @@ struct GeneratedBooleanOperatorTests {
         #expect(try !violated(zero, .GuardedDisjunction))
         #expect(try violated(zero, .GuardedConjunction))
         #expect(try !violated(zero, .SelectedBranch))
-        let failure = NativeMachineEvaluationError.divisionByZero
-        #expect(throws: failure) { try violated(zero, .LeftFailure) }
-        #expect(throws: failure) { try violated(zero, .ConditionFailure) }
-        #expect(throws: failure) { try violated(zero, .Negation) }
+        // LeftFailure, ConditionFailure and Negation evaluate `1 / divisor` with divisor 0: see the exit tests below.
     }
+
+    // The invariant runs the author's property, where a division by zero stops the program, as in the app. Each check
+    // runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+    #if os(macOS) || os(Linux)
+    @Test("an invariant that evaluates a quotient by zero stops the process")
+    func invariantOperandFailureStops() async {
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.LeftFailure], atLevel: 0)
+        }
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.ConditionFailure], atLevel: 0)
+        }
+        await #expect(processExitsWith: .failure) {
+            let zero = try? InvariantOperandFailureModel.Machine.initialMachines().first { $0.state.divisor == 0 }
+            _ = try? zero?.violatedInvariants(checking: [.Negation], atLevel: 0)
+        }
+    }
+    #endif
 
     private static func emitter() throws -> SwiftEmitter {
         let compilation = try TLASpec(name: "BooleanOperators", variables: [], actions: [], invariants: []).compile()
@@ -83,28 +99,19 @@ struct GeneratedBooleanOperatorTests {
 }
 
 /// Each invariant guards or exposes a quotient by `divisor`, which is 0 or 1.
-@TLAModel(.fixture)
-private enum InvariantOperandFailureModel: Sendable {
-    @_FixtureState struct State {
-        var divisor: Int
+@TLAModel
+struct InvariantOperandFailureModel {
+    private(set) var divisor: Int = #anyOf(0...1)
+
+    // The action changes nothing, so every start is its own successor.
+    @Action mutating func stay() throws {
+        try #when(true)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvariantOperandFailureModel") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, divisor: .oneOf(IntRange(0, through: 1)))
-            Do(Action.stay) {
-                Assign(state.divisor, to: state.divisor)
-            }
-            Invariant("GuardedDisjunction") { state.divisor == 0 || 1 / state.divisor == 1 }
-            Invariant("GuardedConjunction") { state.divisor != 0 && 1 / state.divisor == 1 }
-            Invariant("LeftFailure") { 1 / state.divisor == 1 || state.divisor == 0 }
-            Invariant("SelectedBranch") { If(state.divisor == 0, then: state.divisor == 0, else: 1 / state.divisor == 1) }
-            Invariant("ConditionFailure") { If(1 / state.divisor == 1, then: state.divisor == 1, else: state.divisor == 0) }
-            Invariant("Negation") { !(1 / state.divisor == 2) }
-        }
-    }
+    @TLAName("GuardedDisjunction") @Invariant var guardedDisjunction: Bool { divisor == 0 || 1 / divisor == 1 }
+    @TLAName("GuardedConjunction") @Invariant var guardedConjunction: Bool { divisor != 0 && 1 / divisor == 1 }
+    @TLAName("LeftFailure") @Invariant var leftFailure: Bool { 1 / divisor == 1 || divisor == 0 }
+    @TLAName("SelectedBranch") @Invariant var selectedBranch: Bool { divisor == 0 ? divisor == 0 : 1 / divisor == 1 }
+    @TLAName("ConditionFailure") @Invariant var conditionFailure: Bool { 1 / divisor == 1 ? divisor == 1 : divisor == 0 }
+    @TLAName("Negation") @Invariant var negation: Bool { !(1 / divisor == 2) }
 }

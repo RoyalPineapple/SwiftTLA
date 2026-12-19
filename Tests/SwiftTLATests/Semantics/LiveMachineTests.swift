@@ -1,0 +1,63 @@
+@testable import SwiftTLA
+import Testing
+
+/// The one live runtime: `send` runs an input and then the inside steps until the model is idle, and `connect`
+/// delivers each output right after the step that made it, with the state of that step.
+struct LiveMachineTests {
+    @Test("Send on a model with members returns the outputs that leave it, in the order its steps made them")
+    func wiredSendReturnsTopOutputsInOrder() throws {
+        var machine = try Doorbell.Machine.makeMachine()
+        // The press clicks (the input step), then the wire delivers to the chime, which rings (an inside step).
+        #expect(try machine.send(.press) == [.clicked(()), .rang(1)])
+        #expect(try machine.send(.press) == [.clicked(()), .rang(2)])
+        #expect(try machine._systemModel().chime.rings == 2)
+    }
+
+    @MainActor
+    @Test("Connect delivers each output after its step, with the state of that step")
+    func connectDeliversPerStep() throws {
+        var received: [(output: Doorbell.Machine.Output, rings: Int)] = []
+        let session = try Doorbell.Machine.makeMachine().connect { output, state in
+            received.append((output: output, rings: state.chime.rings))
+        }
+        try session.send(.press)
+        // The click leaves before the chime rings; the ring leaves after it.
+        #expect(received.map(\.output) == [.clicked(()), .rang(1)])
+        #expect(received.map(\.rings) == [0, 1])
+    }
+
+    @MainActor
+    @Test("A model without members has the same send and the same handler shape")
+    func singleModelHasTheSameShape() throws {
+        var machine = try Kettle.Machine.makeMachine()
+        #expect(try machine.send(.switchOn) == [.started, .boiled])
+        #expect(machine.state.boiling)
+
+        var received: [(output: KettleOut, boiling: Bool)] = []
+        let session = try Kettle.Machine.makeMachine().connect { output, state in
+            received.append((output: output, boiling: state.boiling))
+        }
+        try session.send(.switchOn)
+        // `started` leaves with the input step, before the process boils; `boiled` leaves with the turn.
+        #expect(received.map(\.output) == [.started, .boiled])
+        #expect(received.map(\.boiling) == [false, true])
+    }
+
+    @Test("A full wire refuses the input that would write to it, and nothing changes")
+    func fullWireRefuses() throws {
+        var machine = try Doorbell.Machine.makeMachine()
+        try machine.send(.mute)
+        // The muted chime refuses the ring, so the message waits and fills the wire.
+        #expect(try machine.send(.press) == [.clicked(())])
+        let before = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.press) }
+        #expect(machine.snapshot == before)
+    }
+
+    @Test("A model whose inside steps never stop throws after the bound the scheduling model sets")
+    func neverIdleThrows() throws {
+        var machine = try Spinner.Machine.makeMachine()
+        let bound = SystemScheduling.maximumInsideSteps()
+        #expect(throws: MachineRunError.stillRunning(steps: bound)) { try machine.send(.spin) }
+    }
+}

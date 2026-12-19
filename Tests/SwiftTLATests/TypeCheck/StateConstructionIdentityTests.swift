@@ -6,7 +6,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct StateConstructionIdentityTests {
-    @Test("The general successor publishes every unchanged field, including hidden storage and optional nil")
+    @Test("The general successor publishes every unchanged field, including optional nil")
     func preservesCompleteState() throws {
         let starts = try StateConstructionIdentityModel.Machine.initialMachines()
         var machine = try #require(starts.first)
@@ -21,6 +21,9 @@ struct StateConstructionIdentityTests {
         #expect(machine.state.status == nil)
         #expect(machine.state.absent == nil)
 
+        #expect(machine.state.control == 7)
+        #expect(machine.state.otherControl == 19)
+        #expect(machine.state.queue == [3, 5])
         let projected = try machine.formalProjection(of: machine.snapshot)
         let control = try #require(TLAStateProjection.Token(validating: "control"))
         let otherControl = try #require(TLAStateProjection.Token(validating: "otherControl"))
@@ -39,20 +42,12 @@ struct StateConstructionIdentityTests {
         let generated = try SwiftBackend.members(for: compilation)
         let machine = try #require(generated.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let emitter = SwiftEmitter(model: compilation)
-        let slots = nativeVariableSlots(compilation.program.layout)
-        let control = try #require(compilation.program.layout.variables.first { $0.declaration.name == "control" })
-        let otherControl = try #require(compilation.program.layout.variables.first { $0.declaration.name == "otherControl" })
-        let slot = try #require(slots[control.id])
-        let otherSlot = try #require(slots[otherControl.id])
 
         try NativeStateConstruction.validate(machine.memberBlock.members.map(\.decl), using: emitter)
         let mutations: [(method: String, constructor: String, label: String, change: Mutation, diagnostic: String)] = [
-            ("applying", "State", "untouched", .drop, "expected every public State field exactly once"),
-            ("applying", "State", "untouched", .relabel("changed"), "expected every public State field exactly once"),
-            ("applying", "State", "untouched", .replace("state.state.decoy"), "successor State field 'untouched'"),
-            ("applying", "Snapshot", slot, .drop, "expected State and each hidden Snapshot field exactly once"),
-            ("applying", "Snapshot", slot, .replace("state.\(otherSlot)"), "successor hidden field '\(slot)'"),
-            ("_initialStates", "Snapshot", slot, .replace(otherSlot), "initial hidden field '\(slot)'")
+            ("_initialStates", "State", "untouched", .drop, "expected every public State field exactly once"),
+            ("_initialStates", "State", "untouched", .relabel("changed"), "expected every public State field exactly once"),
+            ("_initialStates", "State", "untouched", .replace("_value_decoy_2"), "initial State field 'untouched'")
         ]
         for (method, constructor, label, change, diagnostic) in mutations {
             let mutation = ConstructorMutation(method: method, constructor: constructor, label: label, change: change)

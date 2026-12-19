@@ -7,17 +7,17 @@ import SwiftTLAMacros
 struct SharedIdentityStateModel {
     enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
 
-    var values: FormalDictionary<Key, Int> = [.first: 0, .second: 1]
-    var members: FormalDictionary<Key, FormalSet<Key>> = [
+    private(set) var values: FormalDictionary<Key, Int> = [.first: 0, .second: 1]
+    private(set) var members: FormalDictionary<Key, FormalSet<Key>> = [
         Key.first: FormalSet<Key>([]), Key.second: FormalSet<Key>([Key.first]),
     ]
 
-    @Action("shift") mutating func shift() {
-        require(values[.first]! <= values[.second]!)
+    @Action mutating func shift() throws {
+        try #when(values[.first]! <= values[.second]!)
         values[.first] = values[.second]! + 1
         members[.first] = members[.second]!
     }
 
-    @Invariant("Bounded") var bounded: Bool { values[.first]! <= values[.second]! + 1 }
-    @Invariant("MembersKnown") var membersKnown: Bool { members[.second]!.contains(Key.first) }
+    @TLAName("Bounded") @Invariant var bounded: Bool { values[.first]! <= values[.second]! + 1 }
+    @TLAName("MembersKnown") @Invariant var membersKnown: Bool { members[.second]!.contains(Key.first) }
 }

@@ -4,16 +4,18 @@
 
 SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#language-design-rules) for executable, model-checkable state machines. Write a struct, give it actions, and say what must always be true.
 
-The native checker explores the same generated machine your app runs. When a rule breaks, inspect the sequence of actions that led there. You can also export the model to TLA+ and check it independently with TLC.
+The checker explores the same generated machine your app runs, and that machine runs your own compiled methods. Check a model in a Swift Testing test with one line, `let report = try await #check(Model.self)`. When a rule breaks, the test shows the sequence of actions that led there.
 
-[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million) · [Philosophy](AGENTS.md#philosophy)
+**Start here: the [authoring guide](Documentation/AuthoringGuide.md)** walks through every SwiftTLA word, its rules and a small example.
+
+[Authoring guide](Documentation/AuthoringGuide.md) · [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Philosophy](AGENTS.md#philosophy)
 
 ## Two buyers, one seat
 
 While the [Ticket Office actor](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketPurchaseSession.swift) waits for Alice’s payment, Bob starts a purchase. Can they both get a ticket?
 
 ```swift
-@Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
+@Invariant var oneSeat: Bool { booked.count <= 1 }
 ```
 
 With reservations disabled, the checker finds a double booking in four steps.
@@ -30,9 +32,9 @@ From booked: [], pending: [] [snapshot 0]
 The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
- require(booked.isEmpty)
- require(!pending.contains(buyer))
-+require(!reserveFirst || pending.isEmpty)
+ try #when(booked.isEmpty)
+ try #when(!pending.contains(buyer))
++try #when(!reserveFirst || pending.isEmpty)
  pending.insert(buyer)
 ```
 
@@ -42,67 +44,37 @@ The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat
 
 ### Check that a loop finishes
 
-The `SumSequence` port adds one item per turn. Its process awaits `accumulate()`. A pending turn commits the sum and keeps the process there. A completed turn advances it to the end of the process. [SumSequence model](Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift#L30-L55)
+A `@Process` is an ordinary Swift `async` function. Each `await` of a `@Step` method is one atomic turn, and a plain Swift loop repeats a turn. [Sorted Merge](Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift) asks whether its loop always finishes:
 
 ```swift
-@Process("SumSequence")
-mutating func sumSequence() async {
-    await accumulate()
-}
-
-@TLAName("a")
-mutating func accumulate() -> Progress<Void> {
-    if n <= seq.count {
-        sum += seq[n - 1]
-        n += 1
-        return .pending
-    } else {
-        return .completed()
-    }
-}
-
-@Fairness var progress: FairnessRule<Action> { .weak(.next) }
-@Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+@Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-`@TLAName("a")` keeps the published TLA+ action label. The fairness rule supplies the scheduling assumption for the termination check.
+A temporal claim needs a fairness assumption, written on the thing that is fair: `@Fair` on an action, a process or the model, or a `@Fairness` group of actions, as Sorted Merge does. [Processes](Documentation/ModelAuthoring.md#processes) · [Fairness](Documentation/ModelAuthoring.md#fairness-and-symmetry)
 
-How does an app drive a process? In the [customer example](Documentation/ModelAuthoring.md#sending-process-actions),
-`await collect()` followed by `await finish()` makes the order part of the machine.
-Sending `.finish` first throws and leaves the customer where it started.
+### Check machines together
+
+A phone, a device and a server are three models. One more model holds them as members and wires each output to an input. Checking the outer model checks every claim of every member. [Checking machines together](Documentation/CheckingMachinesTogether.md)
 
 ### Check what an app asks the system to do
 
-A camera can enter the discarding phase and still ask to save the clip. The `cancellingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. In the linked comparison, both SwiftTLA and TLC caught a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)
+A camera can enter the discarding phase and still ask to save the clip. The `cancellingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. The checker catches a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)
 
 ### Check every pair of concurrent processes
 
-Dijkstra’s mutual exclusion model uses `position(of:)` to read each process’s location. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
+Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
 
 ```swift
-@Invariant("MutualExclusion") var mutualExclusion: Bool {
+@TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
     processes.allSatisfy { first in
         processes.allSatisfy { second in
-            first == second || !(position(of: first) == .critical && position(of: second) == .critical)
+            first == second || !(position[first] == .critical && position[second] == .critical)
         }
     }
 }
 ```
 
 A lock that never opens satisfies this rule. [Checking progress](Documentation/SwiftTLAInPractice.md#dijkstra) asks whether anyone eventually gets in.
-
-## From five states to 33 million
-
-The repaired ticket office has [five reachable states and six transitions](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/TicketOfficePolicyTests.swift#L44-L57). Give the same native checker four processes competing for a lock and the search grows to **33 million states and 146 million labeled transitions**.
-
-In the published comparisons, native Swift execution, TLC on generated TLA+, and TLC on the independently authored original agreed on each state’s enabled actions and destinations. Those comparisons predate the `@Process` migration, which requires its own parity checks. [Published Dijkstra specification](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.tla)
-
-| Published comparison | Reachable states | Labeled transitions | Selected properties that held |
-|---|---:|---:|---|
-| [4 processes](Ports/Verification/UpstreamExamples/coverage.json#L2763-L2782) | 33,288,512 | 146,157,712 | Mutual exclusion |
-| [3 processes](Ports/Verification/UpstreamExamples/coverage.json#L2741-L2760) | 90,882 | 282,807 | Mutual exclusion and `DeadlockFreedom` |
-
-[How the comparisons work](Documentation/FiniteGraphComparison.md) · [Release qualification](Documentation/ProductionReadiness.md)
 
 ## Examples
 
@@ -116,20 +88,20 @@ In the published comparisons, native Swift execution, TLC on generated TLA+, and
 
 ## Run the generated Swift
 
-Step through an algorithm with `send` or run it to completion. Both use the same generated transitions as the native checker.
+Take one step at a time with `step`, or let `send` run the machine until it is idle. Both run the same methods as the checker.
 
 ```swift
 var merge = try SortedMerge.Machine.makeMachine(configuration: .init(left: [1, 3], right: [3]))
-try merge.send(.pick)
-try merge.send(.append)
+try merge.step(.pick)
+try merge.step(.append)
 print(merge.state.merged)  // [1]
 ```
 
-[Compare stepping with a complete run](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86) · [Export TLA+ and a TLC configuration](Documentation/GeneratedMachines.md#export-formal-artifacts)
+[Compare stepping with a complete run](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86)
 
 ## Installation
 
-Use Swift 6.2 or newer. The examples on this page use the struct-model authoring API in this checkout. Add it as a local SwiftPM dependency and include `SwiftTLA` and `SwiftTLAMacros` in your target.
+Use Swift 6.2 or newer. Add this checkout as a local SwiftPM dependency. Include `SwiftTLA` and `SwiftTLAMacros` in the target with your model, and `SwiftTLATesting` in its test target.
 
 ```swift
 .package(name: "SwiftTLA", path: "../SwiftTLA")
@@ -143,4 +115,4 @@ SwiftTLA aims for one reaction: *I cannot believe this is ordinary Swift*, and t
 
 ## Documentation
 
-[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/ModelAuthoring.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)
+[Authoring guide](Documentation/AuthoringGuide.md) (read this first) · [Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language reference](Documentation/ModelAuthoring.md) · [Checking machines together](Documentation/CheckingMachinesTogether.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)

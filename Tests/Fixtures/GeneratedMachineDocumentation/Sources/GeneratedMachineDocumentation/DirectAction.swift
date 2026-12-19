@@ -6,7 +6,7 @@ func runDirectAction() throws {
     var machine = try BoundedCounter.Machine.makeMachine()
     let actions = try machine.enabledActions()
     let transitionBefore = machine.state
-    try machine.send(.advance)
+    try machine.step(.advance)
 
     assert(actions == [.advance])
     assert(transitionBefore.value == 0)

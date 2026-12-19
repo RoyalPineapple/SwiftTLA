@@ -24,8 +24,8 @@ struct EngineSourceLayoutTests {
                 var count = 0
                 var phase: Phase = .ready
 
-                @Action("Advance") mutating func advance(@In(1...2) delta: Int) {
-                    require(count < bound)
+                @TLAName("Advance") @Action mutating func advance(@In(1...2) delta: Int) throws {
+                    try #when(count < bound)
                     count += delta
                 }
             }

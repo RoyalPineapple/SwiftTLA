@@ -68,15 +68,10 @@ struct EvidenceByteIdentityTests {
     @Test("evidence with an evaluated VIEW keeps its exact bytes")
     func evaluatedViewEvidence() throws {
         let scenario = try #require(ReachabilityExportModel.scenarios().first)
+        // The process is a loop of one turn and keeps no `pc`. The bytes are the earlier 598-byte payload
+        // without the field `pc = "advance"` (18 bytes) in each of the three state representatives.
         check(try payloads(scenario, caseID: "level-view", maximumStates: 4),
-              Expected(count: 598, sha256: "fc102d8bf54700811fe7fc201fee06f7d260d42f024f1ef048dfc0be40304e95"))
-    }
-
-    @Test("evidence with an evaluation failure keeps its exact bytes")
-    func evaluationFailureEvidence() throws {
-        let scenario = try #require(RecordedOverflowModel.scenarios().first)
-        check(try payloads(scenario, caseID: "recorded-overflow", maximumStates: 2),
-              Expected(count: 264, sha256: "5b3f7555f056aeb5c6925bd38d9beaa80bda392e98b6e8a093f1df2b5ad9d53d"))
+              Expected(count: 544, sha256: "c66d7929cf1a99aa9fa8518b6838f92b821be565eb4f976d55ff0af13edd9bb3"))
     }
 
     @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")

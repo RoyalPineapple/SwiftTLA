@@ -260,11 +260,6 @@ extension Int {
   public static var all: Expr<Set<Int>> { Expr(.integerSet) }
 }
 
-extension String {
-  /// The mathematical string domain, rendered as TLA+ `STRING`.
-  public static var all: Expr<Set<String>> { Expr(.stringSet) }
-}
-
 extension _NativeString {
   /// The mathematical string domain, rendered as TLA+ `STRING`.
   public static var all: Expr<Set<_NativeString>> { Expr(.stringSet) }
@@ -282,14 +277,6 @@ public func Subsets<Domain: FormalSetValue>(
   of values: some TypedExpression<Domain>
 ) -> Expr<SetExpr<Domain>> {
   Expr(.powerSet(values.stateExpr))
-}
-
-/// Gives an inferred configuration power set the authored storage for its subsets.
-@_documentation(visibility: internal)
-public func _configurationSubsets<Domain: FormalSetValue, Storage: FormalSetValue>(
-  of values: some TypedExpression<Domain>, as: Storage.Type
-) -> Expr<SetExpr<Storage>> where Storage.Element == Domain.Element {
-  Expr(Subsets(of: values).stateExpr)
 }
 
 // swiftlint:disable identifier_name
@@ -399,13 +386,6 @@ public protocol FormalSetValue: TLAValueType {
   associatedtype Element: TLAValueType
 }
 extension SetExpr: FormalSetValue {}
-
-/// Draws up to `count` distinct members of a finite formal domain.
-public func RandomSubset<Element: TLAValueType>(
-  upTo count: some TypedExpression<Int>, from domain: some TypedExpression<SetExpr<Element>>
-) -> Expr<SetExpr<Element>> {
-  Expr(.randomSubset(count.stateExpr, domain.stateExpr))
-}
 
 /// Draws one member of a nonempty finite domain on each evaluation.
 public func RandomElement<Domain: FormalSetValue>(
@@ -1635,18 +1615,6 @@ extension TypedExpression where ExpressionValue: FormalZeroBasedSequenceValue {
   /// The formal number of elements in a zero-based sequence.
   public var count: Expr<Int> {
     Expr<Int>(.cardinality(.domain(stateExpr)))
-  }
-}
-
-extension TypedExpression where ExpressionValue == Int {
-  /// TLA+ integer division, rounded toward negative infinity.
-  public func integerDivided(by divisor: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.integerDivide(stateExpr, divisor.stateExpr))
-  }
-
-  /// TLA+ modulo, with a nonnegative result and a strictly positive divisor.
-  public func modulo(_ divisor: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.modulo(stateExpr, divisor.stateExpr))
   }
 }
 

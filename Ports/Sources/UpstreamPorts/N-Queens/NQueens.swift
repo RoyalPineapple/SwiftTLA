@@ -5,38 +5,42 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
-@TLAModel(named: "QueensPluscal")
+@Fair
+@TLAName("QueensPluscal") @TLAModel
 package struct NQueensModel {
     @TLAName("N") package let boardSize: Int
-    @TLAName("todo") package var pending: Set<[Int]> = [[]]
-    @TLAName("sols") package var solutions: Set<[Int]> = []
+    @TLAName("todo") private(set) package var pending: Set<[Int]> = [[]]
+    @TLAName("sols") private(set) package var solutions: Set<[Int]> = []
 
     var columns: ClosedRange<Int> { 1...boardSize }
     var completeSolutions: Set<[Int]> {
-        Array.all(of: columns, counts: [boardSize]).filter { placement in
-            (0..<(boardSize - 1)).allSatisfy { row in
-                ((row + 1)..<boardSize).allSatisfy { other in
-                    placement[row] != placement[other]
-                        && placement[row] - placement[other] != row - other
-                        && placement[other] - placement[row] != row - other
-                }
+        Array.all(of: columns, counts: [boardSize]).filter { placement in Self.noQueenAttacks(placement, boardSize) }
+    }
+
+    /// No two of the `boardSize` queens share a column or a diagonal.
+    static func noQueenAttacks(_ placement: [Int], _ boardSize: Int) -> Bool {
+        (0..<(boardSize - 1)).allSatisfy { row in
+            ((row + 1)..<boardSize).allSatisfy { other in
+                placement[row] != placement[other]
+                    && placement[row] - placement[other] != row - other
+                    && placement[other] - placement[row] != row - other
             }
         }
     }
 
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
-    @Process("QueensPluscal")
-    mutating func placeQueens() async {
-        await nextQueen()
+    @TLAName("QueensPluscal") @Process
+    private static func placeQueens() async throws {
+        try await nextQueen()
     }
 
     @TLAName("nxtQ")
-    mutating func nextQueen() -> Progress<Void> {
+    @Step private mutating func nextQueen() throws -> Progress<Void> {
         if pending.isEmpty {
             return .completed()
         } else {
-            let queens = oneOf(pending)
+            let queens = try #oneOf(pending)
             let nextRow = queens.count
             let freeColumns = Set(columns.filter { column in
                 !(0..<nextRow).contains { row in
@@ -49,15 +53,13 @@ package struct NQueensModel {
                 pending.remove(queens)
                 solutions.formUnion(extensions)
             } else {
-                pending = pending.subtracting(Set([queens])).union(extensions)
+                pending = pending.subtracting([queens]).union(extensions)
             }
             return .pending
         }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         pending.allSatisfy { placement in
             placement.count < boardSize && Array.all(of: columns).contains(placement)
         } && solutions.allSatisfy { placement in
@@ -65,12 +67,15 @@ package struct NQueensModel {
         }
     }
 
-    @Invariant("Invariant") var correctSolutions: Bool {
-        solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
+    /// `sols \subseteq Solutions` tests each solution; only a finished search lists every solution.
+    @TLAName("Invariant") @Invariant var correctSolutions: Bool {
+        solutions.allSatisfy { placement in
+            placement.count == boardSize && Array.all(of: columns).contains(placement) && Self.noQueenAttacks(placement, boardSize)
+        } && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
     }
 
-    @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @TLAName("NoSolutions") @Invariant var noSolutions: Bool { solutions.isEmpty }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum NQueensChecks {

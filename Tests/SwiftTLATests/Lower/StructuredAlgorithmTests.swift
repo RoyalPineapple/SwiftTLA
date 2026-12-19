@@ -1,13 +1,13 @@
-import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 /// The smallest end-to-end witness: a finite map holds typed records, an
-/// atomic action updates one nested field, and generated state stays typed.
-@TLAModel(.fixture)
-private enum StructuredCarModel {
+/// atomic action updates one nested field, and generated state stays typed. Each car is a process that opens its
+/// closed door once.
+@TLAName("StructuredCar") @TLAModel
+struct StructuredCarModel {
 
     enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case north
@@ -29,42 +29,33 @@ private enum StructuredCarModel {
 
     struct CarState: Hashable, Sendable, FormalCollectionElement {
         let floor: Int
-        let door: Door
+        // Mutable so a turn can write the one nested field.
+        var door: Door
     }
 
-    @_FixtureState struct State {
-        var cars: FormalDictionary<Car, CarState> = [
-            Car.north: CarState(floor: 1, door: .closed),
-            Car.south: CarState(floor: 2, door: .closed)
-        ]
+    private(set) var cars: FormalDictionary<Car, CarState> = [
+        Car.north: CarState(floor: 1, door: .closed),
+        Car.south: CarState(floor: 2, door: .closed)
+    ]
+
+    @TLAName("structuredCar") @Process
+    private static func run(@In(Set<Car>([.north, .south])) process: Car) async throws {
+        try await open(process)
     }
 
-    enum Action: Hashable, Sendable {
-        case open(process: Car)
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "StructuredCar") { state in
-            Algorithm("structuredCar", label: "StructuredCar") {
-
-                Each(Car.all) { car in
-                    Do(Action.Label.open, when: state.cars[car].door == Door.closed) {
-                        Assign(state.cars[car].door, to: Door.open)
-                    }
-                }
-            }
-        }
+    @Step private mutating func open(_ car: Car) throws {
+        try #when(cars[car]!.door == Door.closed)
+        cars[car]!.door = Door.open
     }
 }
 
 @Suite("Structured Algorithm")
 struct StructuredAlgorithmTests {
-    @Test("record-valued map updates survive #spec, lowering, and generated state")
+    @Test("record-valued map updates survive the reader, lowering, and generated state")
     func generatedStateRetainsNestedTypedRecordUpdate() throws {
         var machine = try StructuredCarModel.Machine.makeMachine()
         let transitionBefore = machine.state
-        try machine.send(.open(process: .north))
+        try machine.step(.open(process: .north))
 
         #expect(transitionBefore.cars[.north]?.floor == 1)
         #expect(transitionBefore.cars[.north]?.door == .closed)

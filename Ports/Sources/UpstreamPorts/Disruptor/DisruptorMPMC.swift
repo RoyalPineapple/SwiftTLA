@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCDisruptor_MPMC")
+@TLAName("MCDisruptor_MPMC") @TLAModel
 package struct DisruptorMPMCModel {
     package enum ThreadID: CaseIterable {
         case w1, w2, r1, r2, r3
@@ -32,13 +32,13 @@ package struct DisruptorMPMCModel {
     @TLAName("MaxPublished") package let maxPublished: Int
     @TLAName("NULL_1") package let emptySlot: Empty
 
-    @TLAName("ringbuffer") package var buffer: Buffer
-    @TLAName("next_sequence") package var nextSequence: Int = 0
-    @TLAName("claimed_sequence") package var claimedSequence: [ThreadID: Int]
-    package var published: [Int: Bool]
-    @TLAName("read") package var readPosition: [ThreadID: Int]
-    package var consumed: [ThreadID: [Int]]
-    @TLAName("pc") package var phase: [ThreadID: Phase]
+    @TLAName("ringbuffer") private(set) package var buffer: Buffer
+    @TLAName("next_sequence") private(set) package var nextSequence: Int = 0
+    @TLAName("claimed_sequence") private(set) package var claimedSequence: [ThreadID: Int]
+    private(set) package var published: [Int: Bool]
+    @TLAName("read") private(set) package var readPosition: [ThreadID: Int]
+    private(set) package var consumed: [ThreadID: [Int]]
+    @TLAName("pc") private(set) package var phase: [ThreadID: Phase]
 
     var indices: Range<Int> { 0..<bufferSize }
     var threads: Set<ThreadID> { writers.union(readers) }
@@ -84,40 +84,40 @@ package struct DisruptorMPMCModel {
         return bits[Self.indexOf(sequence, size: size)]! == (lap % 2 == 0)
     }
 
-    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) {
+    @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = nextSequence
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        require(phase[writer]! == .advance)
+        try #when(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try #when(phase[writer]! == .advance)
         claimedSequence[writer] = sequence
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
         buffer.slots[slotIndex] = Slot.first(sequence)
-        nextSequence = sequence + 1
+        nextSequence += 1
     }
 
-    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) {
+    @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = claimedSequence[writer]!
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[writer]! == .access)
+        try #when(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published[slotIndex] = !published[slotIndex]!
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) {
+    @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
+        try #when(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) {
+    @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[reader]! == .access)
+        try #when(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence
@@ -125,18 +125,16 @@ package struct DisruptorMPMCModel {
 
     @Constraint var stateConstraint: Bool { nextSequence <= maxPublished }
 
-    @Invariant("NoDataRaces") var noDataRaces: Bool {
+    @TLAName("NoDataRaces") @Invariant var noDataRaces: Bool {
         indices.allSatisfy { index in
             (buffer.readers[index]!.isEmpty || buffer.writers[index]!.isEmpty) && buffer.writers[index]!.count <= 1
         }
     }
 
-    @Invariant("TypeOk") var typeOK: Bool {
+    @TLAName("TypeOk") @Invariant var typeOK: Bool {
         Set(buffer.slots.keys) == Set(indices) && Set(buffer.readers.keys) == Set(indices) && Set(buffer.writers.keys) == Set(indices)
             && indices.allSatisfy { index in
-                let slot = buffer.slots[index]!
-                return (slot == Slot.second(emptySlot) || slot == Slot.first(slot.firstValue!))
-                    && buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
+                buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
             }
             && nextSequence >= 0 && Set(claimedSequence.keys) == writers && Set(published.keys) == Set(indices)
             && Set(readPosition.keys) == readers && Set(phase.keys) == threads && Set(consumed.keys) == readers
@@ -146,21 +144,21 @@ package struct DisruptorMPMCModel {
     var claimedSequences: Set<Int> { Set(writers.map { writer in claimedSequence[writer]! }) }
 
     var minimumClaim: Int {
-        claimedSequences.first(where: { sequence in
+        #choose(from: claimedSequences) { sequence in
             writers.allSatisfy { writer in sequence <= claimedSequence[writer]! }
-        })!
+        }
     }
 
     var availableSequence: Int {
-        claimedSequences.union(Set([minimumClaim - 1])).first(where: { candidate in
+        #choose(from: claimedSequences.union([minimumClaim - 1])) { candidate in
             !Self.isPublished(candidate, size: bufferSize, bits: published) || !writers.contains { writer in
                 claimedSequence[writer]! == candidate + 1
                     && Self.isPublished(claimedSequence[writer]!, size: bufferSize, bits: published)
             }
-        })!
+        }
     }
 
-    @Temporal("Liveliness") func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
+    @TLAName("Liveliness") @Temporal func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
         .eventuallyAlways(position.sequence > availableSequence || (consumed[position.reader]!.count >= position.sequence + 1
             && consumed[position.reader]![position.sequence] == position.sequence))
     }

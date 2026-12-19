@@ -46,9 +46,9 @@ trap 'rm -rf "$scratch"' EXIT
 
 # Builds swifttla-generate from the tree as it is, then writes every machine into directory $1.
 generate() {
-    swift build -c release --product swifttla-generate >&2
+    swift build -c debug --product swifttla-generate >&2
     local tool
-    tool="$(swift build -c release --product swifttla-generate --show-bin-path)/swifttla-generate"
+    tool="$(swift build -c debug --product swifttla-generate --show-bin-path)/swifttla-generate"
     mkdir -p "$1"
     for model in Sources/SwiftTLAEngineModels/*.swift; do
         local name

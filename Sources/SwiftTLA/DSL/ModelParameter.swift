@@ -33,11 +33,16 @@ public struct ModelParameter<Value: TLAValueType>: TypedExpression, Sendable {
 package struct ModelParameterDeclaration: Sendable {
     package let reference: ParameterReference
     package let swiftType: String
-    package let domain: StateExpr
+    /// The values the parameter may be given, when the author states them. Nil when the value is only given.
+    package let domain: StateExpr?
+    /// The model values of the finite enums the parameter's type holds. The module names each of them (its type
+    /// check names every member), so each is declared whether or not the parameter states a domain.
+    package let typeModelValues: [String]
 
-    package init(reference: ParameterReference, swiftType: String, domain: StateExpr) {
+    package init(reference: ParameterReference, swiftType: String, domain: StateExpr?, typeModelValues: [String] = []) {
         self.reference = reference
         self.swiftType = swiftType
         self.domain = domain
+        self.typeModelValues = typeModelValues
     }
 }

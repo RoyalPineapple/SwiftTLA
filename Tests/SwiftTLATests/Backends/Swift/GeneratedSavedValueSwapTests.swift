@@ -7,7 +7,7 @@ struct GeneratedSavedValueSwapTests {
         var machine = try GeneratedSavedValueSwap.Machine.makeMachine()
 
         let transitionBefore = machine.state
-        try machine.send(.swap)
+        try machine.step(.swap)
 
         #expect(transitionBefore.left == 1)
         #expect(transitionBefore.right == 2)

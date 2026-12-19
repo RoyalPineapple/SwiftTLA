@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCAlternatingBit")
+@TLAName("MCAlternatingBit") @TLAModel
 package struct AlternatingBitModel {
     package enum Datum: CaseIterable {
         case d1, d2
@@ -15,63 +15,63 @@ package struct AlternatingBitModel {
     @TLAName("msgQLen") package let messageQueueLimit: Int
     @TLAName("ackQLen") package let acknowledgementQueueLimit: Int
 
-    @TLAName("msgQ") package var messageQueue: [Pair<Int, Datum>] = []
-    @TLAName("ackQ") package var acknowledgementQueue: [Int] = []
-    @TLAName("sBit") package var senderBit: Int
-    @TLAName("sAck") package var acknowledgedBit: Int
-    @TLAName("rBit") package var receiverBit: Int
-    package var sent: Datum
-    @TLAName("rcvd") package var receivedValue: Datum
+    @TLAName("msgQ") private(set) package var messageQueue: [Pair<Int, Datum>] = []
+    @TLAName("ackQ") private(set) package var acknowledgementQueue: [Int] = []
+    @TLAName("sBit") private(set) package var senderBit: Int
+    @TLAName("sAck") private(set) package var acknowledgedBit: Int
+    @TLAName("rBit") private(set) package var receiverBit: Int
+    private(set) package var sent: Datum
+    @TLAName("rcvd") private(set) package var receivedValue: Datum
 
     init(dataValues: Set<Datum>, messageQueueLimit: Int, acknowledgementQueueLimit: Int) {
         self.dataValues = dataValues
         self.messageQueueLimit = messageQueueLimit
         self.acknowledgementQueueLimit = acknowledgementQueueLimit
-        senderBit = oneOf(0...1)
+        senderBit = #anyOf(0...1)
         acknowledgedBit = senderBit
         receiverBit = senderBit
-        sent = oneOf(dataValues)
-        receivedValue = oneOf(dataValues)
+        sent = #anyOf(dataValues)
+        receivedValue = #anyOf(dataValues)
     }
 
-    @Action("SndNewValue") mutating func send(@In(\Self.dataValues) value: Datum) {
-        require(acknowledgedBit == senderBit)
+    @TLAName("SndNewValue") @Action mutating func send(@In(\Self.dataValues) value: Datum) throws {
+        try #when(acknowledgedBit == senderBit)
         let nextBit = 1 - senderBit
         messageQueue.append(Pair(first: nextBit, second: value))
         sent = value
         senderBit = nextBit
     }
 
-    @Action("ReSndMsg", fairness: .weak) mutating func resend() {
-        require(acknowledgedBit != senderBit)
+    @Fair @TLAName("ReSndMsg") @Action mutating func resend() throws {
+        try #when(acknowledgedBit != senderBit)
         messageQueue.append(Pair(first: senderBit, second: sent))
     }
 
-    @Action("RcvMsg", fairness: .strong) mutating func receive() {
-        require(!messageQueue.isEmpty)
+    @Fair(.strong) @TLAName("RcvMsg") @Action mutating func receive() throws {
+        try #when(!messageQueue.isEmpty)
         let message = messageQueue[0]
         receiverBit = message.first
         receivedValue = message.second
-        messageQueue = Array(messageQueue.dropFirst())
+        messageQueue.remove(at: 0)
     }
 
-    @Action("SndAck", fairness: .weak) mutating func sendAck() {
+    @Fair @TLAName("SndAck") @Action mutating func sendAck() {
         acknowledgementQueue.append(receiverBit)
     }
 
-    @Action("RcvAck", fairness: .strong) mutating func receiveAck() {
-        require(!acknowledgementQueue.isEmpty)
+    @Fair(.strong) @TLAName("RcvAck") @Action mutating func receiveAck() throws {
+        try #when(!acknowledgementQueue.isEmpty)
         acknowledgedBit = acknowledgementQueue[0]
-        acknowledgementQueue = Array(acknowledgementQueue.dropFirst())
+        acknowledgementQueue.remove(at: 0)
     }
 
-    @Action("LoseMsg") mutating func loseMsg() {
-        let index = oneOf(0..<messageQueue.count)
+    @TLAName("LoseMsg") @Action mutating func loseMsg() throws {
+        let index = try #oneOf(0..<messageQueue.count)
         messageQueue.remove(at: index)
     }
 
-    @Action("LoseAck") mutating func loseAck() {
-        let index = oneOf(0..<acknowledgementQueue.count)
+    @TLAName("LoseAck") @Action mutating func loseAck() throws {
+        let index = try #oneOf(0..<acknowledgementQueue.count)
         acknowledgementQueue.remove(at: index)
     }
 
@@ -83,19 +83,19 @@ package struct AlternatingBitModel {
         Set(dataValues.flatMap { value in [Pair(first: 0, second: value), Pair(first: 1, second: value)] })
     }
 
-    @Invariant("ABTypeInv") var typeInvariant: Bool {
+    @TLAName("ABTypeInv") @Invariant var typeInvariant: Bool {
         Array.all(of: messages).contains(messageQueue) && Array.all(of: [0, 1]).contains(acknowledgementQueue)
             && (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }
 
-    @Refinement("ABCSpec") var abstract: (configuration: ABCorrectnessModel.Configuration, state: ABCorrectnessModel.State) {
+    @TLAName("ABCSpec") @Refinement var abstract: (configuration: ABCorrectnessModel.Configuration, state: ABCorrectnessModel.State) {
         (configuration: .init(dataValues: SwiftTLA.formalProjection(dataValues)),
          state: .init(senderBit: senderBit, acknowledgedBit: acknowledgedBit, receiverBit: receiverBit,
                       sent: SwiftTLA.formalProjection(sent), receivedValue: SwiftTLA.formalProjection(receivedValue)))
     }
 
-    @Temporal("SentLeadsToRcvd") func sentLeadsToReceived(@In(\Self.dataValues) value: Datum) -> TemporalProperty {
+    @TLAName("SentLeadsToRcvd") @Temporal func sentLeadsToReceived(@In(\Self.dataValues) value: Datum) -> TemporalProperty {
         .leadsTo(sent == value && senderBit != acknowledgedBit, receivedValue == value)
     }
 }

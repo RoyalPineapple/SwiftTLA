@@ -5,7 +5,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "CoffeeCan")
+@Fair
+@TLAName("CoffeeCan") @TLAModel
 package struct CoffeeCanModel {
     package struct Can: Hashable, Sendable {
         package var black: Int
@@ -13,13 +14,13 @@ package struct CoffeeCanModel {
     }
 
     @TLAName("MaxBeanCount") package let maximumBeans: Int
-    package var can: Can
+    private(set) package var can: Can
 
     var beanCount: Int { can.black + can.white }
 
     init(maximumBeans: Int) {
         self.maximumBeans = maximumBeans
-        can = oneOf(Self.validCans(maximumBeans))
+        can = #anyOf(Self.validCans(maximumBeans))
     }
 
     static func validCans(_ maximum: Int) -> Set<Can> {
@@ -32,45 +33,43 @@ package struct CoffeeCanModel {
 
     @Assumption var enoughBeans: Bool { maximumBeans >= 1 }
 
-    @Action("PickSameColorWhite") mutating func pickSameColorWhite() {
-        require(beanCount > 1 && can.white >= 2)
+    @TLAName("PickSameColorWhite") @Action mutating func pickSameColorWhite() throws {
+        try #when(beanCount > 1 && can.white >= 2)
         can.black += 1
         can.white -= 2
     }
 
-    @Action("PickSameColorBlack") mutating func pickSameColorBlack() {
-        require(beanCount > 1 && can.black >= 2)
+    @TLAName("PickSameColorBlack") @Action mutating func pickSameColorBlack() throws {
+        try #when(beanCount > 1 && can.black >= 2)
         can.black -= 1
     }
 
-    @Action("PickDifferentColor") mutating func pickDifferentColor() {
-        require(beanCount > 1 && can.black >= 1 && can.white >= 1)
+    @TLAName("PickDifferentColor") @Action mutating func pickDifferentColor() throws {
+        try #when(beanCount > 1 && can.black >= 1 && can.white >= 1)
         can.black -= 1
     }
 
-    @Action("Termination") mutating func termination() {
-        require(beanCount == 1)
+    @TLAName("Termination") @Action mutating func termination() throws {
+        try #when(beanCount == 1)
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         can.black >= 0 && can.black <= maximumBeans && can.white >= 0 && can.white <= maximumBeans
     }
 
-    @Temporal("MonotonicDecrease") var monotonicDecrease: TemporalProperty {
+    @TLAName("MonotonicDecrease") @Temporal var monotonicDecrease: TemporalProperty {
         .alwaysStep(on: can) { before, after in after.black + after.white < before.black + before.white }
     }
 
-    @Temporal("EventuallyTerminates") var eventuallyTerminates: TemporalProperty {
+    @TLAName("EventuallyTerminates") @Temporal var eventuallyTerminates: TemporalProperty {
         .eventually(isEnabled(.action(.termination)))
     }
 
-    @Temporal("LoopInvariant") var loopInvariant: TemporalProperty {
+    @TLAName("LoopInvariant") @Temporal var loopInvariant: TemporalProperty {
         .alwaysStep(on: can) { before, after in (before.white % 2 == 0) == (after.white % 2 == 0) }
     }
 
-    @Temporal("TerminationHypothesis") var terminationHypothesis: TemporalProperty {
+    @TLAName("TerminationHypothesis") @Temporal var terminationHypothesis: TemporalProperty {
         .conditional(can.white % 2 == 0,
             then: .eventually(can.black == 1 && can.white == 0),
             else: .eventually(can.black == 0 && can.white == 1))

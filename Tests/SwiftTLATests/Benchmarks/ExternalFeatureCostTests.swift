@@ -38,10 +38,10 @@ private enum FeatureShape: String {
 
             @TLAModel
             struct Counter {
-                var value: Int = 0
+                private(set) var value: Int = 0
 
-                @Action("advance") mutating func advance() {
-                    require(value < \(limit))
+                @Action mutating func advance() throws {
+                    try #when(value < \(limit))
                     value += 1
                 }
             }
@@ -64,7 +64,7 @@ private enum FeatureShape: String {
             @inline(never)
             mutating func advance() throws -> Bool {
                 do {
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     return true
                 } catch GeneratedMachineError.noMatchingSuccessor {
                     return false

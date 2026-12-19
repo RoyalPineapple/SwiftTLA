@@ -7,31 +7,23 @@ import SwiftSyntax
 @testable import SwiftTLACompiler
 
 struct ArrayValueTests {
-    @Test("array search stops at the first matching element or reached predicate error")
+    @Test("array search stops at the first matching element")
     func searchesInOrder() throws {
-        for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true)] {
+        // `1 % -1` is zero too, so -1 matches and the search stops before the zero divisor after it.
+        for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true), ([2, -1, 0, 1], true)] {
             var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             try machine.send(.search)
             #expect(machine.state.found == expected)
-            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
+            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
             #expect(try compiledValue(predicate.stateExpr) == .bool(expected))
         }
 
-        let failures: [([Int], NativeMachineEvaluationError, EvalError)] = [
-            ([2, 0, -1, 1], .divisionByZero, .divisionByZero),
-            ([2, -1, 0, 1], .negativeModuloDivisor(-1), .negativeModuloDivisor(-1))
-        ]
-        for (input, nativeError, formalError) in failures {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
-            let before = machine.snapshot
-            #expect(throws: nativeError) { try machine.send(.search) }
-            #expect(machine.snapshot == before)
-            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
-            #expect(throws: formalError) { try compiledValue(predicate.stateExpr) }
-        }
+        // The formal search reaches the zero divisor before a match; the machine's search traps there (see below).
+        let predicate = [2, 0, -1, 1].expr.contains { divisor in 1 % divisor == 0 }
+        #expect(throws: EvalError.divisionByZero) { try compiledValue(predicate.stateExpr) }
     }
 
-    @Test("array filtering and mapping retain order and duplicates and stop on the first error")
+    @Test("array filtering and mapping retain order and duplicates")
     func transformsInOrder() throws {
         for (input, kept, flags) in [
             ([Int](), [Int](), [Bool]()),
@@ -42,17 +34,8 @@ struct ArrayValueTests {
             try machine.send(.map)
             #expect(machine.state.kept == kept)
             #expect(machine.state.matches == flags)
-            let mapped = input.expr.filter { $0 != 2 }.map { 1.modulo($0) == 0 }
+            let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
             #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
-        }
-        for (input, error): ([Int], NativeMachineEvaluationError) in [
-            ([1, 0, -1], .divisionByZero), ([1, -1, 0], .negativeModuloDivisor(-1))
-        ] {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
-            let before = machine.snapshot
-            #expect(throws: error) { try machine.send(.filter) }
-            #expect(throws: error) { try machine.send(.map) }
-            #expect(machine.snapshot == before)
         }
     }
 
@@ -105,7 +88,7 @@ struct ArrayValueTests {
     @Test("array configuration and native operations preserve ordinary Swift state and nominal members")
     func generatedArrays() throws {
         let row = try #require(TLAStateProjection.Token(validating: "row"))
-        let scenarios = try ArrayValueMachine.Machine.validationScenarios()
+        let scenarios = try ArrayValueMachine.scenarios()
         #expect(scenarios.count == 2)
         #expect(Set(scenarios.map(\.configuration.input)) == Set([[Int](), [2, 1, 2]]))
         for scenario in scenarios {
@@ -146,72 +129,15 @@ struct ArrayValueTests {
         #expect(try compiledFixture(ArrayAppendReadMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle.tla.contains("sequence[1]"))
     }
 
-    @Test("an array read outside its domain fails in both generated checking paths")
-    func arrayReadOutsideDomain() throws {
-        let compilation = try syntaxSpecification(ArrayReadOutsideDomainMachine.self, in: "ArrayValueFixtures.swift")
-        let sequenceID = try #require(compilation.layout.testVariableID(named: "sequence"))
-        let action = try #require(compilation.semantics.behavior.actions.first)
-        guard case .define(_, let read, _) = action.body else {
-            Issue.record("The read must lower to one ordered binding")
-            return
-        }
-        #expect(read.operation == .tupleDynamicAccess)
-        #expect(read.children.map(\.operation) == [
-            .stateVariable(sequenceID), .value(.integer(1))
-        ])
-
-        var machine = try ArrayReadOutsideDomainMachine.Machine.makeMachine()
-        let before = machine.state
-        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 1, count: 0)) {
-            try machine.send(.read)
-        }
-        #expect(machine.state == before)
-
-        let rendered = try compiledFixture(ArrayReadOutsideDomainMachine.self, in: "ArrayValueFixtures.swift").render()
-        let fixture = testSourceFile("ArrayValueFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == "ArrayReadOutsideDomainMachine" })
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
-        _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
-        })
-        #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
-    }
-
-    @Test("sequence edits preserve success and out-of-bounds failure on both outputs")
+    @Test("sequence edits inside the array remove and keep the expected elements")
     func sequenceEditBounds() throws {
         let machines = try SequenceEditBoundsMachine.Machine.initialMachines()
         #expect(machines.count == 2)
-        let valid = try #require(machines.first { $0.state.position == 2 })
-        let invalid = try #require(machines.first { $0.state.position == 3 })
+        let valid = try #require(machines.first { $0.state.position == 1 })
         let removed = try #require(valid.successors(for: .remove).first)
         let prefix = try #require(valid.successors(for: .prefix).first)
         #expect(removed.state.row == [4])
         #expect(prefix.state.row == [4, 5])
-        for action in [SequenceEditBoundsMachine.Action.remove, .prefix] {
-            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 3, count: 2)) {
-                try invalid.successors(for: action)
-            }
-        }
-        #expect(invalid.state.row == [4, 5])
-
-        let rendered = try compiledFixture(SequenceEditBoundsMachine.self, in: "ArrayValueFixtures.swift").render()
-
-        let source = Parser.parse(source: try String(contentsOf: testSourceFile("ArrayValueFixtures.swift"), encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == "SequenceEditBoundsMachine" })
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
-        let visitors = try emitter.machineMembers().compactMap { member -> FunctionDeclSyntax? in
-            guard let function = member.as(FunctionDeclSyntax.self),
-                function.name.text.hasPrefix("_step") else { return nil }
-            return function
-        }
-        #expect(visitors.count == 2)
-        for name in ["_step0", "_step1"] {
-            _ = try #require(visitors.first { $0.name.text == name })
-        }
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("sequence reads use one-based indices and report the complete failure payload")
@@ -255,50 +181,10 @@ struct ArrayValueTests {
         #expect(throws: EvalError.indexOutOfBounds(0, 3)) { try compiledValue(.tupleSwapping(row, .int(2), .int(0))) }
     }
 
-    @Test("head and tail of an empty sequence report the same failure in both outputs")
+    @Test("the head and tail operations of the formal runtime read a nonempty sequence")
     func emptySequenceOperations() throws {
         #expect(try _NativeMachineOperations.sequenceHead([4, 5]) == 4)
         #expect(try _NativeMachineOperations.sequenceTail([4, 5]) == [5])
-        let compilation = try syntaxSpecification(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift")
-        let sequenceID = try #require(compilation.layout.testVariableID(named: "sequence"))
-        let actions = compilation.semantics.behavior.actions
-        #expect(actions.count == 2)
-        for (action, operation) in zip(actions, [CompiledOperation.tupleHead, .tupleTail]) {
-            guard case .define(_, let read, _) = action.body else {
-                Issue.record("The sequence read must lower to one ordered binding")
-                return
-            }
-            #expect(read.operation == operation)
-            #expect(read.children.map(\.operation) == [.stateVariable(sequenceID)])
-        }
-        var machine = try EmptySequenceReadMachine.Machine.makeMachine()
-        let before = machine.state
-        #expect(throws: NativeMachineEvaluationError.emptySequence) {
-            try machine.send(.readHead)
-        }
-        #expect(throws: NativeMachineEvaluationError.emptySequence) {
-            try machine.send(.readTail)
-        }
-        #expect(machine.state == before)
-
-        let rendered = try compiledFixture(EmptySequenceReadMachine.self, in: "ArrayValueFixtures.swift").render()
-        let fixture = testSourceFile("ArrayValueFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == "EmptySequenceReadMachine" })
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
-        let visitors = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
-            .filter { $0.name.text.hasPrefix("_step") }
-        #expect(visitors.count == 2)
-        for visitor in visitors {
-            switch visitor.name.text {
-            case "_step0", "_step1": break
-            default:
-                Issue.record("Unexpected generated action visitor: \(visitor.name.text)")
-                return
-            }
-        }
-        #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
     }
 }
 
@@ -322,17 +208,68 @@ extension ArrayValueTests {
         #expect(machine.state.result == -8)
     }
 
-    @Test("Reversing the inputs exchanges the successful fold and the first overflow", arguments: [false, true])
+    @Test("Reversing the inputs exchanges which fold succeeds", arguments: [false, true])
     func firstOverflowInSequenceOrder(reversed: Bool) throws {
         var machine = try SequenceDirectionMachine.Machine.makeMachine()
         try machine.send(reversed ? .prepareReversedOverflow : .prepareOverflow)
-        let before = machine.snapshot
-        let operands: [Int] = reversed ? [1, Int.max] : [Int.max, 1]
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: operands)) {
-            try machine.send(reversed ? .sumRight : .sumLeft)
-        }
-        #expect(machine.snapshot == before)
         try machine.send(reversed ? .sumLeft : .sumRight)
         #expect(machine.state.result == Int.max)
     }
 }
+
+// A trap in the author's method (an index outside the array, a division by zero, an overflow) stops the program, as
+// it does in the app. Each check runs in a child process. A thrown error returns normally, so only a stop of the
+// process fails the child.
+#if os(macOS) || os(Linux)
+extension ArrayValueTests {
+    @Test("reading or editing outside an array stops the process")
+    func outsideArrayStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ArrayReadOutsideDomainMachine.Machine.makeMachine()
+            _ = try? machine?.send(.read)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? EmptySequenceReadMachine.Machine.makeMachine()
+            _ = try? machine?.send(.readHead)
+        }
+        await #expect(processExitsWith: .failure) {
+            let invalid = try? SequenceEditBoundsMachine.Machine.initialMachines().first { $0.state.position == 2 }
+            _ = try? invalid?.successors(for: .remove)
+        }
+        await #expect(processExitsWith: .failure) {
+            let invalid = try? SequenceEditBoundsMachine.Machine.initialMachines().first { $0.state.position == 2 }
+            _ = try? invalid?.successors(for: .prefix)
+        }
+    }
+
+    @Test("a predicate that divides by a zero element stops the process")
+    func zeroDivisorStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [2, 0, -1, 1]))
+            _ = try? machine?.send(.search)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            _ = try? machine?.send(.filter)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            _ = try? machine?.send(.map)
+        }
+    }
+
+    @Test("a fold that overflows in its own traversal order stops the process")
+    func foldOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareOverflow)
+            _ = try? machine?.send(.sumLeft)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareReversedOverflow)
+            _ = try? machine?.send(.sumRight)
+        }
+    }
+}
+#endif

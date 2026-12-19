@@ -8,11 +8,14 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 struct ActionPrimitiveBindingTests {
-    @Test(arguments: [("require", "SwiftTLA"), ("assert", "Swift")])
-    func shadowedPrimitiveIsRejectedBySourceCompilerAndMacro(_ name: String, _ module: String) throws {
+    @Test("a model's own `assert` is refused where the reader would take it for Swift's")
+    func shadowedAssertIsRejectedBySourceCompilerAndMacro() throws {
+        let (name, module) = ("assert", "Swift")
         let fixture = try String(contentsOf: testSourceFile("ActionPrimitiveBindingFixtures.swift"), encoding: .utf8)
         let qualified = fixture.replacingOccurrences(of: "func require(_ condition:", with: "func \(name)(_ condition:")
-            .replacingOccurrences(of: "SwiftTLA.require(count == 0)", with: "\(module).\(name)(count == 0)")
+            .replacingOccurrences(of: "try #when(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled",
+                with: "\(module).\(name)(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled")
+        try #require(qualified.contains("\(module).\(name)(count == 0)"))
         let positive = try CompiledModel(source: qualified, declarationNamed: "QualifiedRequirementModel")
         #expect(try positive.render().actions.contains { $0.sourceName == "increment" })
 
@@ -61,7 +64,7 @@ struct ActionPrimitiveBindingTests {
         #expect(generated.state.count == swift.count)
     }
 
-    @Test(arguments: ["Redirect.require(false)", "SwiftTLA.require(false)"])
+    @Test(arguments: ["Redirect.assert(false)", "Swift.assert(false)"])
     func aTypeAndItsAliasAreNotThePrimitiveModule(_ call: String) throws {
         let source = """
         import SwiftTLA
@@ -70,12 +73,12 @@ struct ActionPrimitiveBindingTests {
         @TLAModel
         struct GuardModuleBinding {
             enum Redirect {
-                static func require(_ condition: Bool) {}
+                static func assert(_ condition: Bool) {}
             }
-            typealias SwiftTLA = Redirect
+            typealias Swift = Redirect
             var count: Int = 0
 
-            @Action("increment")
+            @Action
             mutating func increment() {
                 \(call)
                 count += 1
@@ -84,12 +87,19 @@ struct ActionPrimitiveBindingTests {
         """
         do {
             _ = try CompiledModel(source: source, declarationNamed: "GuardModuleBinding")
-            Issue.record("A model's nested type was treated as the SwiftTLA module")
+            Issue.record("A model's nested type was treated as the Swift module")
         } catch let diagnostic as SourceParseDiagnostic {
-            if call.hasPrefix("SwiftTLA.") {
-                #expect(diagnostic.source == "SwiftTLA.require")
-                #expect(diagnostic.nextSafeAction == "Rename that declaration to use the `SwiftTLA` module qualifier.")
+            if call.hasPrefix("Swift.") {
+                #expect(diagnostic.source == "Swift.assert")
+                #expect(diagnostic.nextSafeAction == "Rename that declaration to use the `Swift` module qualifier.")
             }
         }
+    }
+
+    @Test("a model's own function named `require` leaves `#when` the model word")
+    func anOwnRequireLeavesTheWordAlone() throws {
+        let fixture = try String(contentsOf: testSourceFile("ActionPrimitiveBindingFixtures.swift"), encoding: .utf8)
+        let module = try CompiledModel(source: fixture, declarationNamed: "QualifiedRequirementModel").render()
+        #expect(module.actions.contains { $0.sourceName == "increment" })
     }
 }

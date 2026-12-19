@@ -1,34 +1,21 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ReachabilityCounter {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 3)) package let target: Int
-        @TLADomain(IntRange(1, through: 2)) package let exploredThrough: Int
+/// The counter stops at 2; the constraint can cut the search earlier, so a goal can match at its boundary.
+@TLAModel
+struct ReachabilityCounter {
+    let target: Int
+    let exploredThrough: Int
+
+    private(set) var count: Int = 0
+
+    @Action mutating func advance() throws {
+        try #when(count < 2)
+        count += 1
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
+    @Constraint var explored: Bool { count <= exploredThrough }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ReachabilityCounter") { state, config in
-            Algorithm("counter", label: "Counter") {
-                Do(Action.advance, when: state.count < 2) {
-                    Assign(state.count, to: state.count + 1)
-                    Goto(Action.advance)
-                }
-                StateConstraint(state.count <= config.exploredThrough)
-            }
-            Invariant("Bounded") { state.count <= 2 }
-            Reachable("Target") { state.count == config.target }
-        }
-    }
+    @TLAName("Bounded") @Invariant var bounded: Bool { count <= 2 }
+    @TLAName("Target") @Reachable var reachesTarget: Bool { count == target }
 }

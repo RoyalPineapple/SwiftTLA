@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCReachable")
+@TLAName("MCReachable") @TLAModel
 package struct ReachableModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4
@@ -18,9 +18,9 @@ package struct ReachableModel {
     @TLAName("Nodes") package let nodes: Set<Node>
     @TLAName("Root") package let start: Node
 
-    package var marked: Set<Node> = []
-    @TLAName("vroot") package var frontier: Set<Node>
-    @TLAName("pc") package var location: Location = .explore
+    private(set) package var marked: Set<Node> = []
+    @TLAName("vroot") private(set) package var frontier: Set<Node>
+    @TLAName("pc") private(set) package var location: Location = .explore
 
     init(nodes: Set<Node>, start: Node) {
         self.nodes = nodes
@@ -31,29 +31,35 @@ package struct ReachableModel {
     @Assumption var validRoot: Bool { nodes.contains(start) }
 
     var root: Set<Node> { Set([start]) }
-    var successors: [Node: Set<Node>] {
-        Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 }).first { _ in true }!
+    var successors: [Node: Set<Node>] { Self.leastSuccessors(nodes) }
+
+    /// `CHOOSE succ \in [Nodes -> {2-node sets}] : TRUE` picks the least function. The candidates share one domain,
+    /// so the least function holds the least 2-node set at each node: the two least nodes.
+    static func leastSuccessors(_ nodes: Set<Node>) -> [Node: Set<Node>] {
+        let first = #choose(from: nodes) { _ in true }
+        let pair = Set([first, #choose(from: nodes.subtracting([first])) { _ in true }])
+        return Dictionary(uniqueKeysWithValues: nodes.map { node in (node, pair) })
     }
 
-    static func followsEdges(_ path: [Node], in graph: [Node: Set<Node>]) -> Bool {
-        (1..<path.count).allSatisfy { index in graph[path[index - 1]]!.contains(path[index]) }
-    }
-
+    /// The nodes at the end of a path of at most `nodes.count` nodes that starts in `starts`.
     static func reachableFrom(_ starts: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>) -> Set<Node> {
-        let paths = Array.all(of: nodes, counts: 1...nodes.count)
-        return nodes.filter { end in
-            paths.contains { path in
-                starts.contains(path[0]) && path[path.count - 1] == end && Self.followsEdges(path, in: graph)
-            }
-        }
+        Self.closure(of: nodes.filter { node in starts.contains(node) }, in: graph, nodes: nodes, remaining: nodes.count)
     }
 
-    @Action("a") mutating func processFrontierOrFinish() {
-        require(location == .explore)
+    /// Adds the successors of `reached`, `remaining` times. A node that is reachable at all is reachable in fewer
+    /// than `nodes.count` steps, so `nodes.count` rounds reach every node.
+    static func closure(of reached: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>, remaining: Int) -> Set<Node> {
+        remaining == 0 ? reached : Self.closure(of: nodes.filter { next in
+            reached.contains(next) || reached.contains { from in graph[from]!.contains(next) }
+        }, in: graph, nodes: nodes, remaining: remaining - 1)
+    }
+
+    @TLAName("a") @Action mutating func processFrontierOrFinish() throws {
+        try #when(location == .explore)
         if frontier.isEmpty {
             location = .done
         } else {
-            let node = oneOf(frontier)
+            let node = try #oneOf(frontier)
             if marked.contains(node) {
                 frontier.remove(node)
             } else {
@@ -63,8 +69,8 @@ package struct ReachableModel {
         }
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(location == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(location == .done)
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.processFrontierOrFinish, .terminating]) }
@@ -76,16 +82,16 @@ package struct ReachableModel {
         marked.isSubset(of: nodes) && frontier.isSubset(of: nodes) && (location != .done || frontier.isEmpty)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
-    @Invariant("Inv1") var markedSuccessors: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
+    @TLAName("Inv1") @Invariant var markedSuccessors: Bool {
         wellTyped && marked.allSatisfy { node in successors[node]!.isSubset(of: discovered) }
     }
-    @Invariant("Inv2") var discoveredReachability: Bool {
+    @TLAName("Inv2") @Invariant var discoveredReachability: Bool {
         marked.union(remaining) == Self.reachableFrom(discovered, in: successors, nodes: nodes)
     }
-    @Invariant("Inv3") var rootReachability: Bool { reachable == marked.union(remaining) }
-    @Invariant("PartialCorrectness") var partialCorrectness: Bool { location != .done || marked == reachable }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(location == .done) }
+    @TLAName("Inv3") @Invariant var rootReachability: Bool { reachable == marked.union(remaining) }
+    @TLAName("PartialCorrectness") @Invariant var partialCorrectness: Bool { location != .done || marked == reachable }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(location == .done) }
 }
 
 package enum ReachableChecks {

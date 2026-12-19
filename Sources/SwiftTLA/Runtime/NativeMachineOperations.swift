@@ -259,6 +259,7 @@ public func _nativeIntMaximum() -> Int { Int.max }
 
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
+@inlinable
 public func _appendNativeOutcome<Outcome: Sendable>(_ outcomes: inout [Outcome], _ outcome: Outcome) {
     outcomes.append(outcome)
 }
@@ -273,6 +274,7 @@ public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
 
 /// Keep generated evaluation failure selection in library scope.
 @_documentation(visibility: internal)
+@inlinable
 public func _firstNativeEvaluationFailure(
     _ failures: [NativeMachineEvaluationError]
 ) -> NativeMachineEvaluationError? {

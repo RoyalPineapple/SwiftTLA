@@ -28,40 +28,40 @@ package struct CigaretteSmokersModel {
     @TLAName("Ingredients") package let ingredients: Set<Ingredient>
     @TLAName("Offers") package let offers: Set<Set<Ingredient>>
 
-    package var smokers: [Ingredient: Smoker]
-    @TLAName("dealer") package var offered: Set<Ingredient>
+    private(set) package var smokers: [Ingredient: Smoker]
+    @TLAName("dealer") private(set) package var offered: Set<Ingredient>
 
     init(ingredients: Set<Ingredient>, offers: Set<Set<Ingredient>>) {
         self.ingredients = ingredients
         self.offers = offers
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in (ingredient, Smoker(smoking: false)) })
-        offered = oneOf(offers)
+        offered = #anyOf(offers)
     }
 
-    @Action("startSmoking") mutating func startSmoking() {
-        require(!offered.isEmpty)
+    @Action mutating func startSmoking() throws {
+        try #when(!offered.isEmpty)
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
-            (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
+            (ingredient, Smoker(smoking: offered.union([ingredient]) == ingredients))
         })
         offered = []
     }
 
-    @Action("stopSmoking") mutating func stopSmoking() {
-        require(offered.isEmpty)
-        let ingredient = ingredients.first(where: { ingredient in
+    @Action mutating func stopSmoking() throws {
+        try #when(offered.isEmpty)
+        let ingredient = #choose(from: ingredients) { ingredient in
             smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
-        })!
-        let offer = oneOf(offers)
+        }
+        let offer = try #oneOf(offers)
         smokers[ingredient]!.smoking = false
         offered = offer
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: ingredients, to: [Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(smokers.keys) == ingredients
             && (offers.contains(offered) || offered.isEmpty)
     }
 
-    @Invariant("AtMostOne") var atMostOne: Bool {
+    @TLAName("AtMostOne") @Invariant var atMostOne: Bool {
         ingredients.filter { ingredient in smokers[ingredient]!.smoking }.count <= 1
     }
 }

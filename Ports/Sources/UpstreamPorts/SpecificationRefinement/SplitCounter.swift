@@ -4,26 +4,26 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "bad")
+@TLAName("bad") @TLAModel
 package struct SplitCounter {
-    @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
-    package var counter = 0
-    @TLAName("tmp") package var savedCounter: [Int: Int] = [1: 0, 2: 0]
+    @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
+    private(set) package var counter = 0
+    @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
 
-    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) {
-        require(phase[thread]! == "start")
+    @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
+        try #when(phase[thread]! == "start")
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
-    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) {
-        require(phase[thread]! == "inc")
+    @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
+        try #when(phase[thread]! == "inc")
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1
     }
 
     // Reading is invisible in the atomic machine. Writing must perform the increment.
-    @Refinement("Refinement") var atomic: AtomicCounter.State {
+    @TLAName("Refinement") @Refinement var atomic: AtomicCounter.State {
         .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 }

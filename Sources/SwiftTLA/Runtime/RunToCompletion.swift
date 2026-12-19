@@ -22,4 +22,18 @@ public enum _RunToCompletion {
         if steps % cancellationInterval == 0, Task.isCancelled { throw CancellationError() }
         guard steps < limit else { throw RunToCompletionError.stepLimitExceeded(limit: limit, location: location) }
     }
+
+    /// Takes one step of the author's method on the author's struct that the run holds, in place.
+    ///
+    /// The compiler sends a step here only when every point at which the step can refuse or throw comes before the
+    /// step's first write, and the step makes no choice. So a step that refuses or throws has changed nothing, and a
+    /// step that returns has one outcome. A refusal is the deadlock it is for `send`; any other error is rethrown.
+    @inlinable
+    public static func takeInPlace(at location: String, _ step: () throws -> Void) throws {
+        do {
+            try step()
+        } catch is Refused {
+            throw RunToCompletionError.deadlock(location: location)
+        }
+    }
 }

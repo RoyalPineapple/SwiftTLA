@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 public enum DraftSaveRequest: Hashable, Sendable {
     case write(request: Int, revision: Int)
 }
@@ -9,26 +9,25 @@ public enum DraftSaveRequest: Hashable, Sendable {
 /// A bounded editor with at most two pending writes.
 @TLAModel(effects: DraftSaveRequest.self)
 public struct DraftSave {
-    @TLADomain(Set<Bool>([false, true]))
     public let acknowledgeEveryEdit: Bool
 
-    public var revision: Int = 0
-    public var savedRevision: Int = 0
-    public var looksSaved: Bool = true
-    public var nextRequest: Int = 1
-    public var firstRequest: Int = 0
-    public var firstRevision: Int = 0
-    public var secondRequest: Int = 0
-    public var secondRevision: Int = 0
+    private(set) public var revision: Int = 0
+    private(set) public var savedRevision: Int = 0
+    private(set) public var looksSaved: Bool = true
+    private(set) public var nextRequest: Int = 1
+    private(set) public var firstRequest: Int = 0
+    private(set) public var firstRevision: Int = 0
+    private(set) public var secondRequest: Int = 0
+    private(set) public var secondRevision: Int = 0
 
-    @Action("edit") public mutating func edit() {
-        require(revision < 2)
+    @Action public mutating func edit() throws {
+        try #when(revision < 2)
         revision += 1
         looksSaved = false
     }
 
-    @Action("save") public mutating func save() {
-        require(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
+    @Action public mutating func save() throws {
+        try #when(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
         if firstRequest == 0 {
             firstRequest = nextRequest
             firstRevision = revision
@@ -40,8 +39,8 @@ public struct DraftSave {
         nextRequest += 1
     }
 
-    @Action("acknowledged") public mutating func acknowledged(@In(1...4) request: Int) {
-        require(firstRequest == request || secondRequest == request)
+    @Action public mutating func acknowledged(@In(1...4) request: Int) throws {
+        try #when(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             if firstRevision > savedRevision {
                 savedRevision = firstRevision
@@ -59,8 +58,8 @@ public struct DraftSave {
         looksSaved = acknowledgeEveryEdit || savedRevision == revision
     }
 
-    @Action("retire") public mutating func retire(@In(1...4) request: Int) {
-        require(firstRequest == request || secondRequest == request)
+    @Action public mutating func retire(@In(1...4) request: Int) throws {
+        try #when(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             firstRequest = 0
             firstRevision = 0
@@ -70,7 +69,7 @@ public struct DraftSave {
         }
     }
 
-    @Invariant("truthfulBadge") public var truthfulBadge: Bool {
+    @Invariant public var truthfulBadge: Bool {
         !looksSaved || savedRevision == revision
     }
 }

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "IntEnumToggle")
+@TLAName("IntEnumToggle") @TLAModel
 struct IntEnumToggleModel {
     enum Mode: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case idle = 0
@@ -11,20 +11,20 @@ struct IntEnumToggleModel {
         static let finiteValues = allCases
     }
 
-    var mode: Mode = .idle
+    private(set) var mode: Mode = .idle
 
-    @Process("algorithm", label: "Toggle") mutating func run() async {
-        while true { await toggle() }
+    @TLAName("algorithm") @Process private static func run() async throws {
+        while true { try await toggle() }
     }
 
-    @TLAName("toggle") mutating func toggle() {
+    @TLAName("toggle") @Step private mutating func toggle() {
         mode = mode == .idle ? .active : .idle
     }
 
-    @Invariant("TypeOK") var definedMode: Bool { mode == .idle || mode == .active }
+    @TLAName("TypeOK") @Invariant var definedMode: Bool { mode == .idle || mode == .active }
 }
 
-@TLAModel(named: "StringEnumToggle")
+@TLAName("StringEnumToggle") @TLAModel
 struct StringEnumToggleModel {
     enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case on = "e\u{301}", off, alias = "é"
@@ -33,17 +33,17 @@ struct StringEnumToggleModel {
         static let finiteValues: [Self] = [.on, .off]
     }
 
-    var status: Status = .on
+    private(set) var status: Status = .on
 
-    @Process("algorithm", label: "Toggle") mutating func run() async {
-        while true { await toggle() }
+    @TLAName("algorithm") @Process private static func run() async throws {
+        while true { try await toggle() }
     }
 
-    @TLAName("toggle") mutating func toggle() {
+    @TLAName("toggle") @Step private mutating func toggle() {
         status = status == .on ? .off : .on
     }
 
-    @Invariant("TypeOK") var definedStatus: Bool {
+    @TLAName("TypeOK") @Invariant var definedStatus: Bool {
         (status == .on || status == .off) && (status.rawValue == "é" || status.rawValue == "off")
     }
 }

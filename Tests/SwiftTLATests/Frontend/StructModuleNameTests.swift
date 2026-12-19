@@ -37,22 +37,41 @@ struct StructModuleNameTests {
         #expect(machine.state.count == 6)
     }
 
-    @Test("Without an explicit module name the compiler uses the Swift declaration name", arguments: ["@TLAModel", "@TLAModel(named: nil)"])
-    func defaultModule(attribute: String) throws {
-        let model = try CompiledModel(source: source(attribute: attribute), declarationNamed: "StandardCounter")
+    @Test("Without @TLAName the compiler uses the Swift declaration name")
+    func defaultModule() throws {
+        let model = try CompiledModel(source: source(attribute: "@TLAModel"), declarationNamed: "StandardCounter")
         #expect(try model.render().tlaBundle.root.name == "StandardCounter")
     }
 
-    @Test("An invalid or nonliteral name is rejected before emitting either output", arguments: [
-        #"named: """#,
-        #"named: "bad-name""#,
-        "named: customName",
-        #"named: "One", named: "Two""#
+    @Test("@TLAName on the model struct names the module")
+    func renamedModule() throws {
+        let source = source(attribute: #"@TLAName("Published") @TLAModel"#)
+        let model = try CompiledModel(source: source, declarationNamed: "StandardCounter")
+        let module = try model.render().tlaBundle.root
+        #expect(module.name == "Published")
+        #expect(module.tla.contains("MODULE Published "))
+    }
+
+    @Test("An invalid or nonliteral module name is rejected before emitting either output", arguments: [
+        #"@TLAName("")"#,
+        #"@TLAName("bad-name")"#,
+        "@TLAName(customName)",
+        #"@TLAName("One") @TLAName("Two")"#,
+        #"@TLAName(label: "Counter")"#
     ])
-    func invalidModuleName(argument: String) {
-        #expect(throws: SourceParseDiagnostic.self) {
-            _ = try CompiledModel(source: source(attribute: "@TLAModel(\(argument))"), declarationNamed: "StandardCounter")
+    func invalidModuleName(attribute: String) throws {
+        let error = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try CompiledModel(source: source(attribute: attribute + " @TLAModel"), declarationNamed: "StandardCounter")
         }
+        #expect(error.message.contains("Give the model one TLA+ module name with one `@TLAName(\"Name\")`"))
+    }
+
+    @Test("The old module name argument is rejected with the new spelling")
+    func oldModuleNameArgument() throws {
+        let error = try #require(throws: SourceParseDiagnostic.self) {
+            _ = try CompiledModel(source: source(attribute: #"@TLAModel(named: "Published")"#), declarationNamed: "StandardCounter")
+        }
+        #expect(error.message.contains("Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name."))
     }
 
     private func source(attribute: String) -> String {
@@ -60,7 +79,7 @@ struct StructModuleNameTests {
         \(attribute)
         struct StandardCounter {
             var count = 0
-            @Action("Advance") mutating func advance() { count += 1 }
+            @TLAName("Advance") @Action mutating func advance() { count += 1 }
         }
         """
     }

@@ -5,17 +5,18 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The published stone-scale puzzle, evaluated as a configured assumption.
-@TLAModel(named: "Stones")
+@TLAName("Stones") @TLAModel
 package struct StonesModel {
     @TLAName("W") package let totalWeight: Int
     @TLAName("N") package let stoneCount: Int
 
-    static func SeqSum(_ sequence: [Int]) -> Int {
-        sequence.isEmpty ? 0 : sequence[0] + SeqSum(Array(sequence.dropFirst()))
+    @TLAName("SeqSum")
+    static func sum(_ sequence: [Int]) -> Int {
+        sequence.isEmpty ? 0 : sequence[0] + sum(Array(sequence.dropFirst()))
     }
 
     static func partitions(_ totalWeight: Int, _ stoneCount: Int) -> Set<[Int]> {
-        func Partitions(_ input: Pair<[Int], Int>) -> Set<[Int]> {
+        func extend(_ input: Pair<[Int], Int>) -> Set<[Int]> {
             guard input.first.count < stoneCount else { return Set([input.first]) }
             let maximum = input.first.isEmpty ? input.second : input.first[0]
             let candidates = (1...maximum).filter { weight in
@@ -23,17 +24,17 @@ package struct StonesModel {
                     && input.second <= weight * (stoneCount - input.first.count)
             }
             return Set(candidates.flatMap { weight in
-                Partitions(Pair(first: [weight] + input.first, second: input.second - weight))
+                extend(Pair(first: [weight] + input.first, second: input.second - weight))
             })
         }
-        return Partitions(Pair(first: [Int](), second: totalWeight))
+        return extend(Pair(first: [Int](), second: totalWeight))
     }
 
     static func weighsEveryAmount(_ partition: [Int], _ totalWeight: Int, _ stoneCount: Int) -> Bool {
         let choices = Dictionary.all(from: 1...stoneCount, to: -1...1)
         return (1...totalWeight).allSatisfy { weight in
             choices.contains { coefficients in
-                SeqSum((1...stoneCount).map { index in coefficients[index]! * partition[index - 1] }) == weight
+                sum((1...stoneCount).map { index in coefficients[index]! * partition[index - 1] }) == weight
             }
         }
     }

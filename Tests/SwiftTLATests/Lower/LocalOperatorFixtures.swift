@@ -2,16 +2,17 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
+/// An assumption that calls a recursive helper with no bound on its argument: the checker evaluates the plain Swift
+/// recursion, and the export declares the helper `RECURSIVE`.
+@TLAModel
 struct UnboundedLocalRecursionFixture: Sendable {
-    static var spec: TLASpec {
-        #spec("UnboundedLocalRecursionFixture") {
-            Assume(LetRec("SumTo", taking: Int.self,
-                { (recursion: LocalRecursion<Int, Int>, number: WithValue<Int>) in
-                    If(number == 0, then: 0,
-                        else: number.expr + recursion(number.expr - 1))
-                }, in: { recursion in recursion(4) == 10 }))
-            Validation("sum") {}.checkingDeadlock(false)
-        }
+    static func sumTo(_ number: Int) -> Int {
+        number == 0 ? 0 : number + sumTo(number - 1)
+    }
+
+    @Assumption var sum: Bool { Self.sumTo(4) == 10 }
+
+    static func scenarios() throws -> [ValidationScenario] {
+        [.init(name: "sum")]
     }
 }

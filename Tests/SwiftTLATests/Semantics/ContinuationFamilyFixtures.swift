@@ -17,8 +17,8 @@ enum ContinuationFamilyFixtures {
 
         var source: String {
             let declarations = switch variant {
-            case .plain: "var count = 0\n    var receipt = 0\n    var finished = false"
-            case .renamed: "var finished = false\n    var receipt = 0\n    var count = 0"
+            case .plain: "private(set) var count = 0\n    private(set) var receipt = 0\n    private(set) var finished = false"
+            case .renamed: "private(set) var finished = false\n    private(set) var receipt = 0\n    private(set) var count = 0"
             }
             let result = variant == .plain ? "captured" : "handoff"
             let receipt = variant == .plain ? "value + \(receiptOffset)" : "(value + \(receiptOffset))"
@@ -29,16 +29,16 @@ enum ContinuationFamilyFixtures {
                 @TLAModel
                 struct \(modelName) {
                     \(declarations)
-                    @Control var saved = \(initialSaved)
+                    private(set) var saved = \(initialSaved)
 
                     @Process
-                    mutating func run() async {
-                        let \(result) = await collect()
-                        await accept(\(result))
-                        await finish()
+                    private static func run() async throws {
+                        let \(result) = try await collect()
+                        try await accept(\(result))
+                        try await finish()
                     }
 
-                    mutating func collect() -> Progress<Int> {
+                    @Step private mutating func collect() -> Progress<Int> {
                         if count < \(pendingTurns) {
                             count += 1
                             saved += count
@@ -48,11 +48,11 @@ enum ContinuationFamilyFixtures {
                         }
                     }
 
-                    mutating func accept(_ value: Int) {
+                    @Step private mutating func accept(_ value: Int) {
                         receipt = \(receipt)
                     }
 
-                    mutating func finish() {
+                    @Step private mutating func finish() {
                         finished = true
                     }
                 }

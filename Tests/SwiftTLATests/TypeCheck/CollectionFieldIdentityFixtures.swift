@@ -7,37 +7,37 @@ enum CollectionFieldIdentityFixtures {
 
         @TLAModel
         struct CollectionIdentity {
-            var members: Swift.Set<Int> = [1, 4]
-            var values: [Int] = [2, 2]
-            var cursor: Int = oneOf(Swift.Set<Int>([1, 3]))
-            var spare: Int = 1
-            var observed: Int = 0
-            var maximum: Int = 9_223_372_036_854_775_807
-            var ready: Bool = true
+            private(set) var members: Swift.Set<Int> = [1, 4]
+            private(set) var values: [Int] = [2, 2]
+            private(set) var cursor: Int = #anyOf(Swift.Set<Int>([1, 3]))
+            private(set) var spare: Int = 1
+            private(set) var observed: Int = 0
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var ready: Bool = true
 
-            @Action("removeMember") mutating func removeMember() {
-                require(ready)
+            @Action mutating func removeMember() throws {
+                try #when(ready)
                 members.remove(cursor)
                 observed = spare
                 ready = false
             }
 
-            @Action("appendValue") mutating func appendValue() {
-                require(ready)
+            @Action mutating func appendValue() throws {
+                try #when(ready)
                 cursor = cursor + 1
                 values.append(cursor)
                 observed = spare
                 ready = false
             }
 
-            @Action("removeThenFail") mutating func removeThenFail() {
-                require(ready)
+            @Action mutating func removeThenFail() throws {
+                try #when(ready)
                 members.remove(cursor)
                 maximum = maximum + 1
             }
 
-            @Action("appendThenFail") mutating func appendThenFail() {
-                require(ready)
+            @Action mutating func appendThenFail() throws {
+                try #when(ready)
                 values.append(cursor)
                 maximum = maximum + 1
             }
@@ -69,7 +69,6 @@ enum CollectionFieldIdentityFixtures {
                 directArray.append(2)
                 print("host", directSet.sorted(), directArray)
                 for entry in starts {
-                    let before = entry.snapshot
                     let cursor = entry.state.cursor
                     let initial = Model.State(members: [1, 4], values: [2, 2], cursor: cursor, spare: 1,
                                               observed: 0, maximum: Int.max, ready: true)
@@ -84,31 +83,9 @@ enum CollectionFieldIdentityFixtures {
                     insertion.observed = 1
                     insertion.ready = false
                     let expected: [Model.Action: Model.State] = [.removeMember: removal, .appendValue: insertion]
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-
-                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
                     var destinations: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                    var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                    let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
-                        destinations[label, default: []].append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { label, reason in
-                        failures[label, default: []].append(reason)
-                        return true
-                    }
-                    precondition(found && Set(destinations.keys) == Set(expected.keys))
-                    precondition(failures == [.removeThenFail: [overflow], .appendThenFail: [overflow]])
-                    precondition(entry.snapshot == before)
-
-                    for label in [Model.Action.removeThenFail, .appendThenFail] {
-                        var rejected = entry
-                        do {
-                            try rejected.send(label)
-                            preconditionFailure("An overflowing collection action committed")
-                        } catch let reason as NativeMachineEvaluationError {
-                            precondition(reason == overflow)
-                        }
-                        precondition(rejected.snapshot == before)
+                    for label in expected.keys {
+                        destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }
                     for (label, state) in expected {
                         var sent = entry
@@ -118,7 +95,7 @@ enum CollectionFieldIdentityFixtures {
                         precondition(enabled.isEmpty)
                     }
                 }
-                print("Collection outcomes matched two starts, four commits, and four rollbacks")
+                print("Collection outcomes matched two starts and four commits")
             }
         }
         """#

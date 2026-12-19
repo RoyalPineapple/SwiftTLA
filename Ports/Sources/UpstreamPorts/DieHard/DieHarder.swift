@@ -5,14 +5,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DieHarder")
+@TLAName("DieHarder") @TLAModel
 package struct DieHarderModel {
     @TLAName("Jug") package let jugs: Set<String>
-    @TLAName("Capacity") @TLADomain(keys: \Self.jugs, values: Int.all)
+    @TLAName("Capacity")
     package let capacities: [String: Int]
     @TLAName("Goal") package let goal: Int
 
-    package var contents: [String: Int]
+    private(set) package var contents: [String: Int]
 
     init(jugs: Set<String>, capacities: [String: Int], goal: Int) {
         self.jugs = jugs
@@ -25,32 +25,32 @@ package struct DieHarderModel {
         Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug]! > 0 }
     }
 
-    @Action("FillJug") mutating func fillJug(@In(\Self.jugs) j: String) {
+    @TLAName("FillJug") @Action mutating func fillJug(@In(\Self.jugs) j: String) {
         contents[j] = capacities[j]!
     }
 
-    @Action("EmptyJug") mutating func emptyJug(@In(\Self.jugs) j: String) {
+    @TLAName("EmptyJug") @Action mutating func emptyJug(@In(\Self.jugs) j: String) {
         contents[j] = 0
     }
 
-    @Action("JugToJug") mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) {
-        require(j != k)
+    @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
+        try #when(j != k)
         if contents[j]! < capacities[k]! - contents[k]! {
             let amountPoured = contents[j]!
             contents[j] = 0
-            contents[k] = contents[k]! + amountPoured
+            contents[k]! += amountPoured
         } else {
             let amountPoured = capacities[k]! - contents[k]!
-            contents[j] = contents[j]! - amountPoured
+            contents[j]! -= amountPoured
             contents[k] = capacities[k]!
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(contents.keys) == jugs && jugs.allSatisfy { jug in contents[jug]! >= 0 }
     }
 
-    @Invariant("NotSolved") var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
+    @TLAName("NotSolved") @Invariant var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
 }
 
 package enum DieHarderChecks {
@@ -58,7 +58,7 @@ package enum DieHarderChecks {
 
     package static var mcDieHarder: Run {
         get throws {
-            try .run("MCDieHarder",
+            .run("MCDieHarder",
                      configuration: .init(jugs: ["j1", "j2"], capacities: ["j1": 3, "j2": 5], goal: 4),
                      checking: [.TypeOK],
                      expectingViolations: [.NotSolved])
@@ -67,7 +67,7 @@ package enum DieHarderChecks {
 
     package static var apDieHarder: Run {
         get throws {
-            try .run("APDieHarder",
+            .run("APDieHarder",
                      configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: ["small_OF_JUG": 3, "big_OF_JUG": 5], goal: 4),
                      checking: [.TypeOK])
         }
@@ -75,7 +75,7 @@ package enum DieHarderChecks {
 
     package static var threeJugs: Run {
         get throws {
-            try .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
+            .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
                      capacities: ["cup": 1, "flask": 2, "pot": 3], goal: 1), checking: [.TypeOK])
         }
     }

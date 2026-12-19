@@ -27,8 +27,8 @@ package struct MissionariesAndCannibalsModel {
     @TLAName("Missionaries") package let missionaries: Set<Person>
     @TLAName("Cannibals") package let cannibals: Set<Person>
 
-    @TLAName("bank_of_boat") package var boat: Bank = .east
-    @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
+    @TLAName("bank_of_boat") private(set) package var boat: Bank = .east
+    @TLAName("who_is_on_bank") private(set) package var people: [Bank: Set<Person>]
 
     init(missionaries: Set<Person>, cannibals: Set<Person>) {
         self.missionaries = missionaries
@@ -37,27 +37,27 @@ package struct MissionariesAndCannibalsModel {
     }
 
     /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
-    @Action("Next") mutating func crossRiver() {
-        let passengers = oneOf(Set.all(subsetsOf: people[boat]!))
-        require((1...2).contains(passengers.count))
+    @TLAName("Next") @Action mutating func crossRiver() throws {
+        let passengers = try #oneOf(Set.all(subsetsOf: people[boat]!))
+        try #when((1...2).contains(passengers.count))
         let other: Bank = boat == .east ? .west : .east
         let departing = people[boat]!.subtracting(passengers)
         let arriving = people[other]!.union(passengers)
-        require(departing.isSubset(of: cannibals)
+        try #when(departing.isSubset(of: cannibals)
             || departing.intersection(cannibals).count <= departing.intersection(missionaries).count)
-        require(arriving.isSubset(of: cannibals)
+        try #when(arriving.isSubset(of: cannibals)
             || arriving.intersection(cannibals).count <= arriving.intersection(missionaries).count)
         people[boat] = departing
         people[other] = arriving
         boat = other
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Set<Bank>([.east, .west]).contains(boat)
-            && Dictionary.all(from: Bank.allCases, to: Set.all(subsetsOf: missionaries.union(cannibals))).contains(people)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(people.keys) == Set(Bank.allCases)
+            && Bank.allCases.allSatisfy { bank in people[bank]!.isSubset(of: missionaries.union(cannibals)) }
     }
 
-    @Invariant("Solution") var solution: Bool { !people[.east]!.isEmpty }
+    @TLAName("Solution") @Invariant var solution: Bool { !people[.east]!.isEmpty }
 }
 
 package enum MissionariesAndCannibalsChecks {

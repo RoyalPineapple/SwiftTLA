@@ -10,7 +10,7 @@ struct ProcessPositionDomainTests {
         let expected = Set([ProcessPositionDomainFixture.Machine.Property.SmallerDomain, .OtherKey])
         #expect(try Set(machine.violatedInvariants(atLevel: 1)) == expected)
         for id in 0..<2 {
-            try machine.send(.mark(process: id))
+            try machine.step(.mark(process: id))
             #expect(try Set(machine.violatedInvariants(atLevel: id + 2)) == expected)
         }
         #expect(machine.state.observed == [0, 1])

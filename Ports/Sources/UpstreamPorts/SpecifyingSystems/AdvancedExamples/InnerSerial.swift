@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInnerSerial")
+@TLAName("MCInnerSerial") @TLAModel
 package struct InnerSerialModel {
     package enum Atom: CaseIterable {
         case p1, p2, r1, a1, v1, v2
@@ -36,16 +36,16 @@ package struct InnerSerialModel {
         package let source: Origin
     }
     package typealias QueueEntry = OneOf<Operation, ReadOperation>
-    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-    @TLAName("Reg") @TLADomain(Subsets(of: Set<Atom>([Atom.r1]))) package let registers: Set<Atom>
-    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1]))) package let addresses: Set<Atom>
-    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-    @TLAName("InitWr_1") @TLADomain(Set<Atom>([Atom.initWr])) package let initialWrite: Atom
+    @TLAName("Proc") package let processes: Set<Atom>
+    @TLAName("Reg") package let registers: Set<Atom>
+    @TLAName("Adr") package let addresses: Set<Atom>
+    @TLAName("Val") package let values: Set<Atom>
+    @TLAName("InitWr_1") package let initialWrite: Atom
     @TLAName("MaxQLen") package let maxQueueLength: Int
 
-    @TLAName("regFile") package var registerFile: [Atom: [Atom: RegisterValue]]
-    @TLAName("opQ") package var operationQueues: [Atom: [QueueEntry]]
-    @TLAName("opOrder") package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
+    @TLAName("regFile") private(set) package var registerFile: [Atom: [Atom: RegisterValue]]
+    @TLAName("opQ") private(set) package var operationQueues: [Atom: [QueueEntry]]
+    @TLAName("opOrder") private(set) package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
 
     init(processes: Set<Atom>, registers: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, initialWrite: Atom, maxQueueLength: Int) {
         self.processes = processes
@@ -54,7 +54,7 @@ package struct InnerSerialModel {
         self.values = values
         self.initialWrite = initialWrite
         self.maxQueueLength = maxQueueLength
-        registerFile = oneOf(Dictionary.all(from: processes, to: Dictionary.all(from: registers,
+        registerFile = #anyOf(Dictionary.all(from: processes, to: Dictionary.all(from: registers,
             to: Self.registerValues(addresses, values: values, operations: Set(["Free"])))))
         operationQueues = Dictionary(uniqueKeysWithValues: processes.map { process in (process, [QueueEntry]()) })
     }
@@ -97,92 +97,100 @@ package struct InnerSerialModel {
         entry.secondValue != nil ? entry.secondValue!.reg : entry.firstValue!.reg
     }
 
-    var initialValue: Atom { values.first { _ in true }! }
+    var initialValue: Atom { #choose(from: values) { _ in true } }
     var completedReads: Set<OperationID> {
         operationIDs.filter { id in operationQueues[id.proc]![id.idx - 1].secondValue != nil }
     }
 
-    private mutating func selectOrderExtension() {
+    private mutating func selectOrderExtension() throws {
         let ids = operationIDs
-        let edges = Set(ids.flatMap { first in ids.map { second in [first, second] } })
-        let total = oneOf(Set.all(subsetsOf: edges))
-        require(ids.allSatisfy { id in !total.contains([id, id]) })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in
-            first == second || total.contains([first, second]) || total.contains([second, first])
-        } })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
-            !total.contains([first, second]) || !total.contains([second, third]) || total.contains([first, third])
-        } } })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in
+        // A total order is one arrangement of the operations: each one comes before all that follow it.
+        let arrangement = try #oneOf(Self.arrangements(ids))
+        let requests = requestAt
+        let positions = Set(0..<arrangement.count)
+        let total = Set(positions.flatMap { earlier in
+            positions.filter { later in earlier < later }.map { later in [arrangement[earlier], arrangement[later]] }
+        })
+        try #when(ids.allSatisfy { first in ids.allSatisfy { second in
             first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
         } })
-        require(completedReads.allSatisfy { read in
+        try #when(completedReads.allSatisfy { read in
             !ids.contains { write in
                 let source = operationQueues[read.proc]![read.idx - 1].secondValue!.source
                 let isInitial = source == Origin.second(initialWrite)
                 let afterSource = isInitial || ids.contains { origin in
                     origin == source.firstValue! && total.contains([origin, write])
                 }
-                return requestAt[write]!.op == "Wr" && requestAt[write]!.adr == requestAt[read]!.adr
+                return requests[write]!.op == "Wr" && requests[write]!.adr == requests[read]!.adr
                     && total.contains([write, read]) && afterSource
             }
         })
-        require(operationOrder.isSubset(of: total))
-        let candidate = oneOf(Set.all(subsetsOf: total))
-        require(operationOrder.isSubset(of: candidate))
-        operationOrder = candidate
+        try #when(operationOrder.isSubset(of: total))
+        let added = try #oneOf(Set.all(subsetsOf: total.subtracting(operationOrder)))
+        operationOrder.formUnion(added)
     }
 
-    @Action("IssueRequest")
-    mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) {
-        require(registerFile[proc]![reg]!.op == "Free")
+    /// Every way to put `members` in a row.
+    private static func arrangements<Element: Hashable>(_ members: Set<Element>) -> Set<[Element]> {
+        func rows(_ remaining: Set<Element>) -> Set<[Element]> {
+            guard !remaining.isEmpty else { return Set([[]]) }
+            return Set(remaining.flatMap { last in
+                rows(remaining.subtracting([last])).map { row in row + [last] }
+            })
+        }
+        return rows(members)
+    }
+
+    @TLAName("IssueRequest") @Action
+    mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) throws {
+        try #when(registerFile[proc]![reg]!.op == "Free")
         registerFile[proc]![reg] = req
         operationQueues[proc]!.append(QueueEntry.first(Operation(req: req, reg: reg)))
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
-    @Action("RespondToWr")
-    mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+    @TLAName("RespondToWr") @Action
+    mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let current = registerFile[proc]![reg]!
-        require(current.op == "Wr")
-        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+        try #when(current.op == "Wr")
+        let offset = #choose(from: Set(0..<operationQueues[proc]!.count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
-        }!
+        }
         let id = OperationID(proc: proc, idx: offset + 1)
         let done = QueueEntry.first(Operation(req: requestAt[id]!, reg: Atom.done))
         registerFile[proc]![reg] = RegisterValue(adr: current.adr, val: current.val, op: "Free")
         operationQueues[proc]![offset] = done
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
-    @Action("RespondToRd")
-    mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+    @TLAName("RespondToRd") @Action
+    mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let req = registerFile[proc]![reg]!
-        require(req.op == "Rd")
-        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+        try #when(req.op == "Rd")
+        let offset = #choose(from: Set(0..<operationQueues[proc]!.count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
-        }!
+        }
         let writes = operationIDs.filter { write in requestAt[write]!.op == "Wr" && requestAt[write]!.adr == req.adr }
-        let sources = Set(writes.map { write in Origin.first(write) }).union(Set([Origin.second(initialWrite)]))
-        let source = oneOf(sources)
-        let value = source == Origin.second(initialWrite) ? initialValue : requestAt[writes.first { write in
+        let sources = Set(writes.map { write in Origin.first(write) }).union([Origin.second(initialWrite)])
+        let source = try #oneOf(sources)
+        let value = source == Origin.second(initialWrite) ? initialValue : requestAt[#choose(from: writes) { write in
             write == source.firstValue!
-        }!]!.val
+        }]!.val
         let reply = RegisterValue(adr: req.adr, val: value, op: "Rd")
         let done = QueueEntry.second(ReadOperation(req: reply, reg: Atom.done, source: source))
         registerFile[proc]![reg] = RegisterValue(adr: req.adr, val: value, op: "Free")
         operationQueues[proc]![offset] = done
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
-    @Action("Internal", fairness: .weak)
-    mutating func extendOperationOrder() { selectOrderExtension() }
+    @Fair @TLAName("Internal") @Action
+    mutating func extendOperationOrder() throws { try selectOrderExtension() }
 
     @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {
         .weak(anyOf: [.completeRead(proc: proc), .completeWrite(proc: proc)])
     }
 
-    @Invariant("DataInvariant") var dataInvariant: Bool {
+    @TLAName("DataInvariant") @Invariant var dataInvariant: Bool {
         let domainsMatch = Set(registerFile.keys) == processes && Set(operationQueues.keys) == processes
         let registersMatch = processes.allSatisfy { process in
             let keysMatch = Set(registerFile[process]!.keys) == registers
@@ -210,7 +218,7 @@ package struct InnerSerialModel {
             let matchesInitial = requestAt[id]!.val == initialValue
             let matchesWriter = operationIDs.contains { writer in
                 let request = requestAt[writer]!
-                return writer == read.source.firstValue! && request.op == "Wr"
+                return read.source == Origin.first(writer) && request.op == "Wr"
                     && request.adr == requestAt[id]!.adr && request.val == requestAt[id]!.val
             }
             return read.source == Origin.second(initialWrite) ? matchesInitial : matchesWriter
@@ -230,11 +238,13 @@ package struct InnerSerialModel {
 
     var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id]! == Atom.done } }
 
-    @Temporal("AlwaysResponds") func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
-        .conditional(subject.idx == -1,
-            then: .leadsTo(registerFile[subject.proc]![subject.reg]!.op != "Free", registerFile[subject.proc]![subject.reg]!.op == "Free"),
-            else: .leadsTo(operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
-                completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx))))
+    @TLAName("AlwaysResponds") @Temporal func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
+        // A register subject asks that a busy register becomes free; a queue subject that an issued operation completes.
+        .leadsTo(
+            subject.idx == -1 ? registerFile[subject.proc]![subject.reg]!.op != "Free"
+                : operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
+            subject.idx == -1 ? registerFile[subject.proc]![subject.reg]!.op == "Free"
+                : completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)))
     }
 }
 
@@ -243,7 +253,7 @@ package enum InnerSerialChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processes: [.p1, .p2], registers: [.r1], addresses: [.a1], values: [.v1, .v2], initialWrite: .initWr, maxQueueLength: 1),
                      checking: [.DataInvariant, .AlwaysResponds])
         }

@@ -7,12 +7,12 @@ import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
-/// A checked-in engine machine whose Swift expansion exceeds the default Debug reparse depth.
-@Suite("swifttla-generate preserves deep model members")
+/// The generator expands a checked-in engine model without diagnostics and reproduces the committed engine file.
+@Suite("swifttla-generate reproduces the committed engine machines")
 struct GeneratorHostNestingLimitTests {
     static let name = "InitializationCertificate"
 
-    @Test("a model whose machine nests deeper than 20 levels", .timeLimit(.minutes(1)))
+    @Test("an engine model expands without diagnostics to the committed engine file", .timeLimit(.minutes(1)))
     func deepMachine() async throws {
         // The plugin compiled this model into SwiftTLAEngineModels.
         _ = SwiftTLAEngineModels.InitializationCertificate.Machine.self
@@ -22,19 +22,14 @@ struct GeneratorHostNestingLimitTests {
         let committed = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLA/Engine/\(fileName)"), encoding: .utf8)
         let expansion = await onGeneratorStack {
             Result {
-                let members = try CompiledModel(source: source, declarationNamed: Self.name, fileName: fileName).nativeMembers()
-                let exceedsLimit = members.contains { Parser.parse(source: $0.description).hasMaximumNestingLevelOverflow }
-                let probe = "let nested = " + String(repeating: "(", count: 32) + "0" + String(repeating: ")", count: 32)
-                let probeExceedsLimit = Parser.parse(source: probe).hasMaximumNestingLevelOverflow
                 let file = Parser.parse(source: source)
                 let context = BasicMacroExpansionContext(
                     sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: fileName)])
                 let expanded = try MacroExpansionHost.expandEngineModel(file, in: context)
-                return (exceedsLimit, probeExceedsLimit, context.diagnostics.map(\.message), expanded)
+                return (context.diagnostics.map(\.message), expanded)
             }
         }
-        let (deeperThanDefault, probeExceedsLimit, messages, expanded) = try expansion.get()
-        #expect(deeperThanDefault == probeExceedsLimit)
+        let (messages, expanded) = try expansion.get()
         try #require(messages.isEmpty, "\(messages)")
         let sourceWithoutImports = expanded.components(separatedBy: "\n")
             .filter { $0 != "import SwiftTLA" && $0 != "import SwiftTLAMacros" }.joined(separator: "\n")

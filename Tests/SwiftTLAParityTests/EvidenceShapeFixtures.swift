@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 /// A model whose state holds one value of every leaf and container shape the evidence encoder writes,
 /// without a dictionary over model values. Each step changes every shape.
-@TLAModel(named: "EvidenceShapes")
+@TLAName("EvidenceShapes") @TLAModel
 struct EvidenceShapesModel {
     enum Color: CaseIterable {
         case red, green
@@ -22,20 +22,20 @@ struct EvidenceShapesModel {
 
     typealias Event = OneOf<Tick, Mark>
 
-    var step = 0
-    var flag = false
-    var label: String = "start"
-    var color: Color = .red
-    var history: [Int] = []
-    var pair: Pair<Int, Bool> = Pair(first: 0, second: false)
-    var groups: Set<Set<Int>> = [[], [1]]
-    var byIndex: [Int: Bool] = [1: false, 2: false]
-    var byName: [String: Int] = ["a": 0, "b": 0]
-    var events: Set<Event> = []
-    var last: Event = .first(Tick(kind: "tick", at: 0))
+    private(set) var step = 0
+    private(set) var flag = false
+    private(set) var label: String = "start"
+    private(set) var color: Color = .red
+    private(set) var history: [Int] = []
+    private(set) var pair: Pair<Int, Bool> = Pair(first: 0, second: false)
+    private(set) var groups: Set<Set<Int>> = [[], [1]]
+    private(set) var byIndex: [Int: Bool] = [1: false, 2: false]
+    private(set) var byName: [String: Int] = ["a": 0, "b": 0]
+    private(set) var events: Set<Event> = []
+    private(set) var last: Event = .first(Tick(kind: "tick", at: 0))
 
-    @Action("advance") mutating func advance() {
-        require(step < 3)
+    @Action mutating func advance() throws {
+        try #when(step < 3)
         step += 1
         flag = !flag
         label = flag ? "even" : "odd"
@@ -49,18 +49,18 @@ struct EvidenceShapesModel {
         last = tick
     }
 
-    @Action("paint") mutating func paint() {
-        require(step < 3 && color == .red)
+    @Action mutating func paint() throws {
+        try #when(step < 3 && color == .red)
         color = .green
         let mark = Event.second(Mark(kind: "mark", color: .green, seen: flag))
         events.insert(mark)
         last = mark
     }
 
-    @Invariant("ShortHistory") var shortHistory: Bool { history.count < 2 }
-    @Invariant("Unpainted") var unpainted: Bool { color == .red }
-    @StateView("stepAndGroups") var stepAndGroups: Pair<Int, Set<Set<Int>>> { Pair(first: step, second: groups) }
-    @StateView("parityAndEvents") var parityAndEvents: Pair<Int, Set<Event>> { Pair(first: step % 2, second: events) }
+    @TLAName("ShortHistory") @Invariant var shortHistory: Bool { history.count < 2 }
+    @TLAName("Unpainted") @Invariant var unpainted: Bool { color == .red }
+    @StateView var stepAndGroups: Pair<Int, Set<Set<Int>>> { Pair(first: step, second: groups) }
+    @StateView var parityAndEvents: Pair<Int, Set<Event>> { Pair(first: step % 2, second: events) }
 }
 
 enum EvidenceShapesChecks {

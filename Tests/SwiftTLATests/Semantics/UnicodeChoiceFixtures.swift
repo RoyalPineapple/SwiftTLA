@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel
 struct UnicodeChoice {
-    var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
-    var selected: FormalString = ""
+    private(set) var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
+    private(set) var selected: FormalString = ""
 
-    @Action("pick") mutating func pick() {
-        require(selected == "")
-        selected = candidates.first(where: { _ in true })!
+    @Action mutating func pick() throws {
+        try #when(selected == "")
+        selected = #choose(from: candidates) { _ in true }
     }
 
-    @Invariant("SelectsZ") var selectsZ: Bool { selected == "" || selected == "z" }
+    @TLAName("SelectsZ") @Invariant var selectsZ: Bool { selected == "" || selected == "z" }
 }

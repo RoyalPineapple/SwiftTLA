@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Channel")
+@TLAName("Channel") @TLAModel
 package struct ChannelModel {
     package enum Datum: String, CaseIterable {
         case d1, d2, d3
@@ -26,26 +26,26 @@ package struct ChannelModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    package var chan: Channel
+    private(set) package var chan: Channel
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        chan = oneOf(Set(dataValues.flatMap { value in
+        chan = #anyOf(Set(dataValues.flatMap { value in
             [Channel(ack: 0, rdy: 0, val: value), Channel(ack: 1, rdy: 1, val: value)]
         }))
     }
 
-    @Action("Send") mutating func send(@In(\Self.dataValues) d: Datum) {
-        require(chan.rdy == chan.ack)
+    @TLAName("Send") @Action mutating func send(@In(\Self.dataValues) d: Datum) throws {
+        try #when(chan.rdy == chan.ack)
         chan = Channel(ack: chan.ack, rdy: 1 - chan.rdy, val: d)
     }
 
-    @Action("Rcv") mutating func receive() {
-        require(chan.rdy != chan.ack)
+    @TLAName("Rcv") @Action mutating func receive() throws {
+        try #when(chan.rdy != chan.ack)
         chan = Channel(ack: 1 - chan.ack, rdy: chan.rdy, val: chan.val)
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         dataValues.contains(chan.val) && (0...1).contains(chan.rdy) && (0...1).contains(chan.ack)
     }
 }

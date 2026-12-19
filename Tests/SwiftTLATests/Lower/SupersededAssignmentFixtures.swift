@@ -1,35 +1,26 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SupersededAssignmentModel {
-    @_FixtureState struct State {
-        var count: Int = 0
-        var note: Int = 0
-        var flagged: Bool = false
-        var limit: Int
-    }
+/// One independent action writes `count` four times in its first arm. The third write overflows when `limit` is
+/// `Int.max`: the authored method then traps, while the export keeps the ordered failure history.
+@TLAModel
+struct SupersededAssignmentModel {
+    private(set) var count: Int = 0
+    private(set) var note: Int = 0
+    private(set) var flagged: Bool = false
+    private(set) var limit: Int = #anyOf(Set([9_223_372_036_854_775_806, 9_223_372_036_854_775_807]))
 
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                limit: .oneOf(SetExpr<Int>.literal(9_223_372_036_854_775_806, 9_223_372_036_854_775_807)))
-            // Independent steps permit repeated writes. A PlusCal label assigns each target only once.
-            Do(Action.advance) {
-                If(state.count == 0) {
-                    Assign(state.count, to: 3)
-                    Assign(state.note, to: 7)
-                    Assign(state.flagged, to: true)
-                    Assign(state.count, to: 4)
-                    Assign(state.count, to: state.limit + 1)
-                    Assign(state.count, to: 6)
-                } else: {
-                    Assign(state.note, to: 5)
-                }
-            }
+    // Independent steps permit repeated writes. A PlusCal label assigns each target only once.
+    @Action mutating func advance() {
+        if count == 0 {
+            count = 3
+            note = 7
+            flagged = true
+            count = 4
+            count = limit + 1
+            count = 6
+        } else {
+            note = 5
         }
     }
 }

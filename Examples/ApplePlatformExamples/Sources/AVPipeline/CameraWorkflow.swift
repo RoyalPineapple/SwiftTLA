@@ -1,18 +1,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
-@MainActor
-public protocol CameraEffects: Sendable {
-    func startCapture()
-    func capturePhoto()
-    func showPreview(item: Int)
-    func dismissPreview()
-    func removeItem(item: Int)
-    func startWriter(attempt: Int)
-    func stopWriter(attempt: Int)
-    func keepClip(attempt: Int)
-    func discardClip(attempt: Int)
+@Effects
+public enum CameraEffects: Sendable {
+    case startCapture, capturePhoto, dismissPreview
+    case showPreview(item: Int)
+    case removeItem(item: Int)
+    case startWriter(attempt: Int)
+    case stopWriter(attempt: Int)
+    case keepClip(attempt: Int)
+    case discardClip(attempt: Int)
 }
 
 @TLAModel(effects: CameraEffects.self)
@@ -28,85 +25,74 @@ public struct CameraWorkflow {
         case succeeded, failed
     }
 
-    public struct ClipResult: Hashable, Sendable {
-        public let attempt: Int
-        public let outcome: Outcome
-    }
-
     public let attemptLimit: Int
     public let mediaLimit: Int
 
-    public var phase: Phase = .starting
-    public var previewedItem = 0
-    public var currentAttempt = 0
-    public var lastSavedAttempt = 0
-    public var lastFailedAttempt = 0
+    private(set) public var phase: Phase = .starting
+    private(set) public var previewedItem = 0
+    private(set) public var currentAttempt = 0
+    private(set) public var lastSavedAttempt = 0
+    private(set) public var lastFailedAttempt = 0
 
-    var media: ClosedRange<Int> { 1...mediaLimit }
-    var attempts: ClosedRange<Int> { 1...attemptLimit }
-    var clipResults: Set<ClipResult> {
-        Set(attempts.flatMap { attempt in
-            [
-                CameraWorkflow.ClipResult(attempt: attempt, outcome: Outcome.succeeded),
-                CameraWorkflow.ClipResult(attempt: attempt, outcome: Outcome.failed)
-            ]
-        })
-    }
+    // Half-open, so a limit of 0 leaves the domain empty; the TLA+ export is `1..limit`. A limit must stay below
+    // `Int.max`, where `limit + 1` traps. Each `send` tests an argument with the range's own `contains`.
+    var media: Range<Int> { 1..<mediaLimit + 1 }
+    var attempts: Range<Int> { 1..<attemptLimit + 1 }
 
-    @Action("start") mutating func start() {
-        require(phase == .starting)
+    @Action mutating func start() throws {
+        try #when(phase == .starting)
         phase = .opening
         effects.startCapture()
     }
 
-    @Action("startFailed") mutating func startFailed() {
-        require(phase == .opening)
+    @Action mutating func startFailed() throws {
+        try #when(phase == .opening)
         phase = .starting
     }
 
-    @Action("ready") mutating func ready() {
-        require(phase == .opening)
+    @Action mutating func ready() throws {
+        try #when(phase == .opening)
         phase = .live
     }
 
-    @Action("takePhoto") mutating func takePhoto() {
-        require(phase == .live)
+    @Action mutating func takePhoto() throws {
+        try #when(phase == .live)
         phase = .takingPhoto
         effects.capturePhoto()
     }
 
-    @Action("photoFinished") mutating func photoFinished() {
-        require(phase == .takingPhoto)
+    @Action mutating func photoFinished() throws {
+        try #when(phase == .takingPhoto)
         phase = .live
     }
 
-    @Action("photoFailed") mutating func photoFailed() {
-        require(phase == .takingPhoto)
+    @Action mutating func photoFailed() throws {
+        try #when(phase == .takingPhoto)
         phase = .live
     }
 
-    @Action("record") mutating func record() {
-        require(phase == .live && currentAttempt < attemptLimit)
+    @Action mutating func record() throws {
+        try #when(phase == .live && currentAttempt < attemptLimit)
         currentAttempt += 1
         phase = .recording
         effects.startWriter(attempt: currentAttempt)
     }
 
-    @Action("stopRecording") mutating func stopRecording() {
-        require(phase == .recording)
+    @Action mutating func stopRecording() throws {
+        try #when(phase == .recording)
         phase = .stopping
         effects.stopWriter(attempt: currentAttempt)
     }
 
-    @Action("cancelRecording") mutating func cancelRecording() {
-        require(phase == .recording)
+    @Action mutating func cancelRecording() throws {
+        try #when(phase == .recording)
         phase = .cancelling
         effects.stopWriter(attempt: currentAttempt)
     }
 
-    @Action("writerFinished") mutating func writerFinished(@In(\Self.attempts) attempt: Int) {
-        require(attempt == currentAttempt)
-        require(phase == .recording || phase == .stopping || phase == .cancelling)
+    @Action mutating func writerFinished(@In(\Self.attempts) attempt: Int) throws {
+        try #when(attempt == currentAttempt)
+        try #when(phase == .recording || phase == .stopping || phase == .cancelling)
         if phase == .cancelling {
             phase = .discarding
             effects.discardClip(attempt: attempt)
@@ -116,49 +102,49 @@ public struct CameraWorkflow {
         }
     }
 
-    @Action("writerFailed") mutating func writerFailed(@In(\Self.attempts) attempt: Int) {
-        require(attempt == currentAttempt)
-        require(phase == .recording || phase == .stopping || phase == .cancelling)
+    @Action mutating func writerFailed(@In(\Self.attempts) attempt: Int) throws {
+        try #when(attempt == currentAttempt)
+        try #when(phase == .recording || phase == .stopping || phase == .cancelling)
         phase = .discarding
         effects.discardClip(attempt: attempt)
     }
 
-    @Action("saveCompleted") mutating func saveCompleted(@In(\Self.clipResults) result: ClipResult) {
-        require(result.attempt == currentAttempt)
-        require(phase == .saving)
-        if result.outcome == .succeeded {
-            lastSavedAttempt = result.attempt
+    @Action mutating func saveCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+        try #when(attempt == currentAttempt)
+        try #when(phase == .saving)
+        if outcome == .succeeded {
+            lastSavedAttempt = attempt
         } else {
-            lastFailedAttempt = result.attempt
+            lastFailedAttempt = attempt
         }
         phase = .live
     }
 
-    @Action("discardCompleted") mutating func discardCompleted(@In(\Self.clipResults) result: ClipResult) {
-        require(result.attempt == currentAttempt)
-        require(phase == .discarding)
-        if result.outcome == .failed {
-            lastFailedAttempt = result.attempt
+    @Action mutating func discardCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+        try #when(attempt == currentAttempt)
+        try #when(phase == .discarding)
+        if outcome == .failed {
+            lastFailedAttempt = attempt
         }
         phase = .live
     }
 
-    @Action("preview") mutating func preview(@In(\Self.media) item: Int) {
-        require(phase == .live)
+    @Action mutating func preview(@In(\Self.media) item: Int) throws {
+        try #when(phase == .live)
         previewedItem = item
         phase = .reviewing
         effects.showPreview(item: item)
     }
 
-    @Action("closePreview") mutating func closePreview() {
-        require(phase == .reviewing)
+    @Action mutating func closePreview() throws {
+        try #when(phase == .reviewing)
         phase = .live
         previewedItem = 0
         effects.dismissPreview()
     }
 
-    @Action("deleteItem") mutating func deleteItem(@In(\Self.media) item: Int) {
-        require(phase == .live || phase == .reviewing)
+    @Action mutating func deleteItem(@In(\Self.media) item: Int) throws {
+        try #when(phase == .live || phase == .reviewing)
         if previewedItem == item {
             phase = .live
             previewedItem = 0
@@ -167,12 +153,12 @@ public struct CameraWorkflow {
         effects.removeItem(item: item)
     }
 
-    @Invariant("busyCameraRejectsNewWork") var busyCameraRejectsNewWork: Bool {
+    @Invariant var busyCameraRejectsNewWork: Bool {
         phase == .live || !(isEnabled(.action(.takePhoto)) || isEnabled(.action(.record))
             || media.contains { item in isEnabled(.action(.preview(item: item))) })
     }
 
-    @Invariant("recordingOffersSaveAndDiscard") var recordingOffersSaveAndDiscard: Bool {
+    @Invariant var recordingOffersSaveAndDiscard: Bool {
         phase != .recording || (isEnabled(.action(.stopRecording)) && isEnabled(.action(.cancelRecording)))
     }
 
@@ -181,42 +167,35 @@ public struct CameraWorkflow {
             && attempts.contains { attempt in isEnabled(.action(.writerFailed(attempt: attempt))) }
     }
 
-    @Invariant("stopAcceptsWriterResult") var stopAcceptsWriterResult: Bool {
+    @Invariant var stopAcceptsWriterResult: Bool {
         phase != .stopping || acceptsBothWriterResults
     }
 
-    @Invariant("discardAcceptsWriterResult") var discardAcceptsWriterResult: Bool {
+    @Invariant var discardAcceptsWriterResult: Bool {
         phase != .cancelling || acceptsBothWriterResults
     }
 
-    @Invariant("cancellingDiscardsTheClip") var cancellingDiscardsTheClip: Bool {
+    @Invariant var cancellingDiscardsTheClip: Bool {
         phase != .discarding || effects.discardClip(attempt: currentAttempt).wasOnlyRequest
     }
 
-    @Invariant("savingRequestsTheClip") var savingRequestsTheClip: Bool {
+    @Invariant var savingRequestsTheClip: Bool {
         phase != .saving || effects.keepClip(attempt: currentAttempt).wasOnlyRequest
     }
 
-    @Temporal("finishingReturnsToLive") var finishingReturnsToLive: TemporalProperty {
+    @Temporal var finishingReturnsToLive: TemporalProperty {
         .alwaysStep(on: phase) { (before: Phase, after: Phase) -> Bool in
             after == Phase.live || !(before == Phase.takingPhoto || before == Phase.saving || before == Phase.discarding)
         }
     }
 
-    @Reachable("canTakePhoto") var canTakePhoto: Bool { phase == .takingPhoto }
-    @Reachable("canRecord") var canRecord: Bool { phase == .recording }
-    @Reachable("canStop") var canStop: Bool { phase == .stopping }
-    @Reachable("canDiscard") var canDiscard: Bool { phase == .cancelling }
-    @Reachable("canPreview") var canPreview: Bool { phase == .reviewing }
+    @Reachable var canTakePhoto: Bool { phase == .takingPhoto }
+    @Reachable var canRecord: Bool { phase == .recording }
+    @Reachable var canStop: Bool { phase == .stopping }
+    @Reachable var canDiscard: Bool { phase == .cancelling }
+    @Reachable var canPreview: Bool { phase == .reviewing }
 }
 
 extension CameraWorkflow.Action {
     public typealias Outcome = CameraWorkflow.Outcome
-    public typealias ClipResult = CameraWorkflow.ClipResult
-}
-
-extension CameraWorkflow.ClipResult {
-    public init(_ outcome: CameraWorkflow.Outcome, attempt: Int) {
-        self.init(attempt: attempt, outcome: outcome)
-    }
 }

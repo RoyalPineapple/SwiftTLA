@@ -27,18 +27,12 @@ struct SequenceFoldExportTests {
         import SwiftTLAMacros
 
         @TLAModel
-        enum SequenceFoldModel {
-            struct State {
-                var values: [Bool] = [true, false, true]
-                var total: Bool = false
-            }
-            enum Action: String, CaseIterable, Sendable { case fold }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.fold) {
-                        Assign(state.total, to: Fold(state.values.expr, startingWith: false) { item, total in item == total })
-                    }
-                }
+        struct SequenceFoldModel {
+            private(set) var values: [Bool] = [true, false, true]
+            private(set) var total: Bool = false
+
+            @Action mutating func fold() {
+                total = values.foldRight(false) { item, total in item == total }
             }
         }
         """
@@ -60,7 +54,7 @@ struct SequenceFoldExportTests {
     @Test("a total sequence fold is one FoldRight call with the closure, the sequence, then the base")
     func sequenceFold() throws {
         let tla = try CompiledModel(fixtureSource: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), values, FALSE)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_2_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_2_0_5_1_0_0_0_2_4_e1), values, FALSE)"))
         #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         for expansion in ["foldSuffix", "foldCombine", "foldSequence", "foldBase"] {
             #expect(!tla.contains(expansion))
@@ -70,14 +64,15 @@ struct SequenceFoldExportTests {
     @Test("the FoldRight definition takes names that the module does not declare")
     func definitionAvoidsDeclaredNames() throws {
         let source = Self.model
-            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]", with: "var seq: [Bool] = [true, false, true]\n        var op: Int = 0")
-            .replacingOccurrences(of: "state.values.expr", with: "state.seq.expr")
+            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]",
+                with: "var seq: [Bool] = [true, false, true]\n    private(set) var op: Int = 0")
+            .replacingOccurrences(of: "values.foldRight", with: "seq.foldRight")
         let tla = try CompiledModel(fixtureSource: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
         #expect(tla.contains("VARIABLES seq, op, total\n"))
         #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
         #expect(tla.contains("IN op_(seq_[x], iter(s \\ {x}))\n"))
         #expect(tla.contains("IN iter(DOMAIN seq_)\n"))
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), seq, FALSE)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, __binder_4_1_3_0_5_1_0_0_0_2_4_e1 : (item = __binder_4_1_3_0_5_1_0_0_0_2_4_e1), seq, FALSE)"))
     }
 
     @Test("Tower of Hanoi writes each of its three folds as FoldRight")
@@ -110,29 +105,26 @@ struct SequenceFoldExportTests {
         import SwiftTLAMacros
 
         @TLAModel
-        enum TotalTarget {
-            struct State { var value: Int = 0 }
-            enum Action: String, CaseIterable, Sendable { case advance }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "TotalTarget") { state in
-                    Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 3) }
-                }
+        struct TotalTarget {
+            private(set) var value: Int = 0
+
+            @Action mutating func advance() throws {
+                try #when(value == 0)
+                value = 3
             }
         }
 
         @TLAModel
-        enum ListSource {
-            struct State { var values: [Int] }
-            enum Action: String, CaseIterable, Sendable { case advance }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "ListSource") { (scope: SpecificationScope) in
-                    let state = State.initially(in: scope, values: .value([]))
-                    Do(Action.advance, when: state.values.count == 0) { Assign(state.values, to: [1, 2]) }
-                    let abstract = Instance(of: TotalTarget.Machine.self) {}
-                    let Total = Refinement(instance: abstract) {
-                        Map(\\.value, from: Fold(state.values.expr, startingWith: 0) { item, total in item + total })
-                    }
-                }
+        struct ListSource {
+            private(set) var values: [Int] = []
+
+            @Action mutating func advance() throws {
+                try #when(values.count == 0)
+                values = [1, 2]
+            }
+
+            @TLAName("Total") @Refinement var abstract: TotalTarget.State {
+                .init(value: values.foldRight(0) { item, total in item + total })
             }
         }
         """
@@ -142,7 +134,9 @@ struct SequenceFoldExportTests {
         let target = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "TotalTarget")
         let source = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "ListSource")
         let tla = try source.render(linking: [target]).tlaBundle.tla
-        #expect(tla.contains("abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
+        // Each struct refinement owns the instance `RefinementTarget_<property>`.
+        #expect(tla.contains(
+            "RefinementTarget_abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
         #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)
     }
 }
@@ -194,19 +188,17 @@ extension SequenceFoldExportTests {
         }
     }
 
-    @Test("Stock TLC and Swift agree on which modulo fold reaches a zero accumulator",
+    @Test("Stock TLC and Swift agree on which remainder fold reaches a zero accumulator",
           .enabled(if: pinnedTLCIsInstalled))
-    func reversingModuloFoldExchangesCommitAndRefusal() throws {
+    func reversingRemainderFoldExchangesCommitAndRefusal() throws {
         typealias Model = SequenceModuloDirectionMachine
         let cases: [(Model.Action, Model.Action, Model.Action)] = [
             (.prepareForward, .foldLeft, .foldRight), (.prepareBackward, .foldRight, .foldLeft)
         ]
-        for (prepare, succeeds, fails) in cases {
+        // The other fold reaches `x % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
+        for (prepare, succeeds, _) in cases {
             var machine = try Model.Machine.makeMachine()
             try machine.send(prepare)
-            let before = machine.snapshot
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(fails) }
-            #expect(machine.snapshot == before)
             try machine.send(succeeds)
             #expect(machine.state.result == 0)
         }
@@ -298,7 +290,7 @@ extension SequenceFoldExportTests {
     @Test("Fallible fold assignments and lexical bindings use one returned cell")
     func checkedFoldUsesOneCell() throws {
         let lambda = FormalLambda(parameters: ["item", "accumulated"],
-            body: .modulo(.variable("item"), .variable("accumulated")))
+            body: .swiftRemainder(.variable("item"), .variable("accumulated")))
         let fold = StateExpr.foldFunction(lambda, initial: .int(3), sequence: .variable("values"))
         let rawAssignment = try canonicalTestSpec(
             variables: [("values", .value(.tuple([.int(11), .int(8)]))), ("result", .value(.int(0)))],
@@ -332,19 +324,15 @@ extension SequenceFoldExportTests {
         #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<base, 1>>"))
     }
 
-    @Test("The intrinsic fold commits its right-to-left result or reports its reached modulo error",
+    @Test("The intrinsic fold commits its right-to-left result or reports its reached remainder error",
           .enabled(if: pinnedTLCIsInstalled))
     func checkedFoldSuccessAndFailure() throws {
         for action in [CheckedSequenceFoldMachine.Action.direct, .captured] {
             var success = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 8]))
             try success.send(action)
             #expect(success.state.result == 1) // 11 % (8 % 3)
-
-            var failure = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
-            let before = failure.snapshot
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try failure.send(action) }
-            #expect(failure.snapshot == before)
         }
+        // Input [11, 9] reaches `11 % 0`, which traps in the author's method; SequenceFoldExportTrapTests covers it.
         let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]), id: "checked-fold-success")
         #expect(count == 2, "\(output)")
 
@@ -379,3 +367,31 @@ extension SequenceFoldExportTests {
         #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
     }
 }
+
+// A remainder by zero in the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+struct SequenceFoldExportTrapTests {
+    @Test("a remainder fold that reaches a zero accumulator stops the process")
+    func remainderFoldStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceModuloDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareForward)
+            _ = try? machine?.send(.foldRight)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequenceModuloDirectionMachine.Machine.makeMachine()
+            _ = try? machine?.send(.prepareBackward)
+            _ = try? machine?.send(.foldLeft)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
+            _ = try? machine?.send(.direct)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
+            _ = try? machine?.send(.captured)
+        }
+    }
+}
+#endif

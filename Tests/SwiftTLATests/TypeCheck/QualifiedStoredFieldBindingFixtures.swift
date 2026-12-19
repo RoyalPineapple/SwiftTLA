@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct QualifiedStoredFieldBindingModel {
-    var value = 2
-    var total = 0
+    private(set) var value = 2
+    private(set) var total = 0
 
-    @Action("update")
+    @Action
     mutating func update() {
         let value = 7
         self.value = self.value + 1

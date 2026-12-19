@@ -37,6 +37,7 @@ import SwiftTLAMacros
 ///             remaining.contains, hasIndependentReadSet,
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
+@Fair
 @TLAModel
 package struct InitializationCertificate {
     package enum Location: String, CaseIterable, Sendable {
@@ -53,17 +54,17 @@ package struct InitializationCertificate {
     package let complete: [Bool]
     package let independent: [Bool]
 
-    package var position: [Int]
+    private(set) package var position: [Int]
     /// Entries admitted so far.
-    package var admitted: Int = 0
+    private(set) package var admitted: Int = 0
     /// The entry whose tie-break is certified, or zero before that starts.
-    package var cursor: Int = 0
+    private(set) package var cursor: Int = 0
     /// The variable compared with the entry at `cursor`.
-    package var candidate: Int = 0
-    package var reason: Int = 0
-    package var offendingEntry: Int = 0
-    package var offender: Int = 0
-    package var pc: Location = .admit
+    private(set) package var candidate: Int = 0
+    private(set) package var reason: Int = 0
+    private(set) package var offendingEntry: Int = 0
+    private(set) package var offender: Int = 0
+    private(set) package var pc: Location = .admit
 
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool]) {
         self.count = count
@@ -102,10 +103,8 @@ package struct InitializationCertificate {
             }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Action("admit") mutating func admit() {
-        require(pc == .admit)
+    @Action mutating func admit() throws {
+        try #when(pc == .admit)
         if admitted == entries.count {
             pc = .cover
         } else if complete[admitted] {
@@ -125,8 +124,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("cover") mutating func cover() {
-        require(pc == .cover)
+    @Action mutating func cover() throws {
+        try #when(pc == .cover)
         if entries.count == declared && (0..<declared).allSatisfy({ number in position[number] > 0 }) {
             cursor = 1
             pc = .certify
@@ -136,8 +135,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("certify") mutating func certify() {
-        require(pc == .certify)
+    @Action mutating func certify() throws {
+        try #when(pc == .certify)
         if cursor > entries.count {
             pc = .finish
         } else {
@@ -146,8 +145,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("compare") mutating func compare() {
-        require(pc == .compare)
+    @Action mutating func compare() throws {
+        try #when(pc == .compare)
         if candidate == entries[cursor - 1] {
             cursor += 1
             pc = .certify
@@ -165,17 +164,17 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         pc = .done
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action mutating func Terminating() throws {
+        try #when(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         position.count == count
             && admitted >= 0 && admitted <= entries.count
             && cursor >= 0 && cursor <= entries.count + 1
@@ -185,7 +184,7 @@ package struct InitializationCertificate {
     }
 
     // A variable's position is the admitted entry that initialized it.
-    @Invariant("positionsAreTheAdmittedEntries") var positionsAreTheAdmittedEntries: Bool {
+    @Invariant var positionsAreTheAdmittedEntries: Bool {
         (0..<count).allSatisfy { number in
             position[number] >= 0 && position[number] <= admitted
                 && (position[number] == 0 || entries[position[number] - 1] == (number + 1))
@@ -196,7 +195,7 @@ package struct InitializationCertificate {
     }
 
     // Each admitted entry needs no complete state and reads only variables of earlier entries.
-    @Invariant("eachAdmittedEntryReadsOnlyEarlierEntries") var eachAdmittedEntryReadsOnlyEarlierEntries: Bool {
+    @Invariant var eachAdmittedEntryReadsOnlyEarlierEntries: Bool {
         (0..<admitted).allSatisfy { entry in
             !complete[entry]
                 && (offsets[entry]..<offsets[(entry + 1)]).allSatisfy { read in
@@ -207,7 +206,7 @@ package struct InitializationCertificate {
 
     // The tie-break starts only on a plan that initializes each declared variable once, and
     // no certified entry comes before a variable declared earlier that was ready.
-    @Invariant("certifiedEntriesComeAfterEveryEarlierReadyVariable") var certifiedEntriesFollowEarlierReadyOnes: Bool {
+    @TLAName("certifiedEntriesComeAfterEveryEarlierReadyVariable") @Invariant var certifiedEntriesFollowEarlierReadyOnes: Bool {
         cursor == 0 || (
             admitted == entries.count && entries.count == declared
                 && (0..<declared).allSatisfy { number in position[number] > 0 }
@@ -222,7 +221,7 @@ package struct InitializationCertificate {
     }
 
     // A finished run certified every entry, or names the first offender and what it broke.
-    @Invariant("finishedRunCertifiesOrNamesTheFirstOffender") var finishedRunCertifiesOrNamesOffender: Bool {
+    @TLAName("finishedRunCertifiesOrNamesTheFirstOffender") @Invariant var finishedRunCertifiesOrNamesOffender: Bool {
         pc != .done
             || (reason == 0 && cursor == entries.count + 1)
             || (reason == 1 && offendingEntry == admitted + 1
@@ -249,7 +248,7 @@ package struct InitializationCertificate {
                 })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension InitializationCertificate.Configuration {

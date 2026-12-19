@@ -1,0 +1,48 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// `init` divides by the divisor the model starts from. `#anyOf([0, 1])` lists 0 first, so the start with divisor 0 fails
+/// in `init`, and the start with divisor 1 is a good state. A step and a claim from that state must not run `init` again:
+/// with every choice at its first value, `init` would divide by zero.
+@TLAModel
+struct DividingStartModel {
+    private(set) var divisor: Int = #anyOf([0, 1])
+    private(set) var quotient: Int
+    private(set) var steps = 0
+
+    init() { quotient = 1 / divisor }
+
+    @Action mutating func step() throws {
+        try #when(steps < 1)
+        steps += 1
+    }
+
+    @Invariant var quotientIsOne: Bool { quotient == 1 }
+}
+
+/// The same start in a process with a field its steps write: the machine loads the field and where the process
+/// stands, and runs nothing of `init`.
+@TLAModel
+struct DividingStartProcessModel {
+    private(set) var divisor: Int = #anyOf([0, 1])
+    private(set) var quotient: Int
+    private(set) var visits: Int
+
+    init() {
+        quotient = 1 / divisor
+        visits = 0
+    }
+
+    @Process private static func run() async throws {
+        try await arrive()
+        try await depart()
+    }
+
+    @Step private mutating func arrive() { visits += 1 }
+
+    @Step private mutating func depart() { visits += 1 }
+
+    @Invariant var quotientIsOne: Bool { quotient == 1 }
+
+    @Invariant var visitsFollowPosition: Bool { visits == 2 || position != .finished }
+}

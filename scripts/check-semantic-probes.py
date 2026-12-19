@@ -65,13 +65,9 @@ def cases():
         yield (f"AssignmentFamilyTests/{method}", f"Semantic probe · assignment-family-{probe} · TLC={result}")
     yield ("GraphMutationTests/waterJugMutationsPreserveAllOtherGraphFacts",
            "Semantic probe · jug-graph · mutations=rejected")
-    for receiver in ("protocol", "enum"):
-        for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
-            yield ("TransitionEffectDeliveryTests/cameraRequestParity",
-                   f"Camera discard check · {receiver} · corrupt={corrupt} · TLC={result}")
-    for wire, outcome in (("requested", "completed"), ("close", "safetyViolation")):
-        yield ("PayloadFreeDeliveryTests/formalReceiver",
-               f"Semantic probe · loan-wire-{wire} · TLC={outcome}")
+    for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
+        yield ("TransitionEffectDeliveryTests/cameraRequestParity",
+               f"Camera discard check · corrupt={corrupt} · TLC={result}")
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
@@ -89,8 +85,6 @@ def cases():
            "Semantic probe · process-transfer-after-pending · TLC=completed")
     yield ("ContinuationFamilyTests/configuredContinuations",
            "Semantic probe · continuation-family · seed=0x1107c011 · TLC=all six exact labelled step relations")
-    yield ("ContinuationFamilyMutationTests/wrongNativeContinuation",
-           "Semantic probe · continuation-wrong-native · seed=0x1107c011 · accept stored Done instead of finish")
     yield ("ContinuationFamilyMutationTests/wrongConfiguredContinuation",
            "Semantic probe · continuation-wrong-configured · seed=0x1107c011 · AuthoredContinuation rejects accept")
     for probe, result in (("exact-withdrawal", "completed"), ("short-withdrawal", "safetyViolation")):
@@ -113,9 +107,6 @@ def cases():
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")
 
-    for profile, outcome in (("strict", "completed"), ("relaxed", "livenessViolation")):
-        yield ("PlusCalFairnessSelectionTLCTests/checksSelectedFairnessAfterTranslation",
-               f"Semantic probe · pluscal-{profile} · TLC={outcome}")
     yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
            "Semantic probe · shortest-tie · states=0,2,3")
     for selection, outcome in (("negative", "safetyViolation"), ("eventual", "completed"),
@@ -124,10 +115,6 @@ def cases():
                f"Semantic probe · constrained-{selection} · TLC={outcome}")
     yield ("ConstraintBoundaryEvaluationTests/configuredTLCBoundaryFailure",
            "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
-    yield ("ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
-           "Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
-    yield ("ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
-           "Semantic probe · evaluation-boundary-overflow · native=unread prefix write 7")
     yield ("TemporalSafetyBoundaryTests/reportsConcreteExcludedArrival",
            "Semantic probe · temporal-safety-boundary · native=violated at x=3")
     for shape in ("BoundedState", "BoundedStep"):
@@ -145,13 +132,11 @@ def cases():
            "Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     yield ("AuthoredIntegerArithmeticTests/configuredSignedMatrix",
            "Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
-    yield ("WideIntegerArithmeticTests/nativeOverflow",
-           "Semantic probe · arithmetic-overflow · subtraction and multiplication retain ordered operands and preserve the snapshot")
     yield ("CheckingContextTests/threadsRunContext",
            "Semantic probe · handwritten-register-mutation · traversal-dependent")
     for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
-        yield ("PairedQueueCapacityTests/firstViolationAtCapacityThree",
-               f"Semantic probe · pair-capacity-{capacity} · {outcome}")
+        yield ("WireCapacityTests/firstViolationAtCapacityThree",
+               f"Semantic probe · wire-capacity-{capacity} · {outcome}")
 
 
 def check(log):

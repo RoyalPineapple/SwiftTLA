@@ -4,14 +4,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SimpleRegular")
+@TLAName("SimpleRegular") @TLAModel
 package struct TeachingSimpleRegularModel {
     @TLAName("N") package let processCount: Int
-    @TLAName("x") package var flags: [Int: Set<Int>]
-    @TLAName("y") package var observations: [Int: Int]
+    @TLAName("x") private(set) package var flags: [Int: Set<Int>]
+    @TLAName("y") private(set) package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
-    var everyoneFinished: Bool { processes.allSatisfy { process in isFinished(of: process) } }
+    var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
     var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
 
     init(processCount: Int) {
@@ -22,52 +22,48 @@ package struct TeachingSimpleRegularModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Process("SimpleRegular")
-    mutating func run(@In(\Self.processes) process: Int) async {
-        await beginWrite(process)
-        await finishWrite(process)
-        await readPredecessor(process)
+    @TLAName("SimpleRegular") @Process
+    private static func run(@In(\Self.processes) process: Int) async throws {
+        try await beginWrite(process)
+        try await finishWrite(process)
+        try await readPredecessor(process)
     }
 
     @TLAName("a1")
-    mutating func beginWrite(_ process: Int) {
+    @Step private mutating func beginWrite(_ process: Int) {
         flags[process] = Set([0, 1])
     }
 
     @TLAName("a2")
-    mutating func finishWrite(_ process: Int) {
+    @Step private mutating func finishWrite(_ process: Int) {
         flags[process] = Set([1])
     }
 
     @TLAName("b")
-    mutating func readPredecessor(_ process: Int) {
+    @Step private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
-        let observed = oneOf(flags[predecessor]!)
+        let observed = try #oneOf(flags[predecessor]!)
         observations[process] = observed
     }
 
     var correctOutcome: Bool { !everyoneFinished || someoneSawFlag }
 
-    @Invariant("PCorrect") var pCorrect: Bool { correctOutcome }
+    @TLAName("PCorrect") @Invariant var pCorrect: Bool { correctOutcome }
 
     var wellTyped: Bool {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                (position(of: process) == .beginWrite
-                    || position(of: process) == .finishWrite
-                    || position(of: process) == .readPredecessor
-                    || isFinished(of: process))
-                    && !flags[process]!.isEmpty && flags[process]!.isSubset(of: Set([0, 1]))
+                !flags[process]!.isEmpty && flags[process]!.isSubset(of: [0, 1])
                     && (0...1).contains(observations[process]!)
             }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && processes.allSatisfy { process in
-            (position(of: process) != .readPredecessor && !isFinished(of: process)) || flags[process]! == Set([1])
+            (position[process] != .readPredecessor && position[process] != .finished) || flags[process]! == Set([1])
         } && correctOutcome
     }
 }

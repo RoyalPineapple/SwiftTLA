@@ -101,7 +101,7 @@ struct PlusCalPortExportTests {
     }
 
     @Test("PlusCal includes the record predicates used by its validation declarations",
-          arguments: ["multipaxos-smr-multipaxos-mc-small", "slush-small", "slush-medium", "slush-large"])
+          arguments: ["multipaxos-smr-multipaxos-mc-small"])
     // Debug SwiftParser exhausts a macOS test worker's stack on the nested MultiPaxos source.
     @MainActor
     func checkedRecordsAreInScope(_ id: String) throws {

@@ -4,14 +4,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Simple")
+@TLAName("Simple") @TLAModel
 package struct TeachingSimpleModel {
     @TLAName("N") package let processCount: Int
-    @TLAName("x") package var flags: [Int: Int]
-    @TLAName("y") package var observations: [Int: Int]
+    @TLAName("x") private(set) package var flags: [Int: Int]
+    @TLAName("y") private(set) package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
-    var everyoneFinished: Bool { processes.allSatisfy { process in isFinished(of: process) } }
+    var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
     var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
 
     init(processCount: Int) {
@@ -22,42 +22,39 @@ package struct TeachingSimpleModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Process("Simple")
-    mutating func run(@In(\Self.processes) process: Int) async {
-        await raiseFlag(process)
-        await readPredecessor(process)
+    @TLAName("Simple") @Process
+    private static func run(@In(\Self.processes) process: Int) async throws {
+        try await raiseFlag(process)
+        try await readPredecessor(process)
     }
 
     @TLAName("a")
-    mutating func raiseFlag(_ process: Int) {
+    @Step private mutating func raiseFlag(_ process: Int) {
         flags[process] = 1
     }
 
     @TLAName("b")
-    mutating func readPredecessor(_ process: Int) {
+    @Step private mutating func readPredecessor(_ process: Int) {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         observations[process] = flags[predecessor]!
     }
 
     var correctOutcome: Bool { !everyoneFinished || someoneSawFlag }
 
-    @Invariant("PCorrect") var pCorrect: Bool { correctOutcome }
+    @TLAName("PCorrect") @Invariant var pCorrect: Bool { correctOutcome }
 
     var wellTyped: Bool {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                (position(of: process) == .raiseFlag
-                    || position(of: process) == .readPredecessor
-                    || isFinished(of: process))
-                    && (0...1).contains(flags[process]!) && (0...1).contains(observations[process]!)
+                (0...1).contains(flags[process]!) && (0...1).contains(observations[process]!)
             }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("Inv") var invariant: Bool {
-        wellTyped && processes.allSatisfy { process in position(of: process) == .raiseFlag || flags[process]! == 1 }
+    @TLAName("Inv") @Invariant var invariant: Bool {
+        wellTyped && processes.allSatisfy { process in position[process] == .raiseFlag || flags[process]! == 1 }
             && correctOutcome
     }
 }

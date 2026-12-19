@@ -6,13 +6,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct AddTwoModel {
-    package var x = 0
+    private(set) package var x = 0
 
-    @Action("Next") mutating func next() {
-        x = x + 2
+    @TLAName("Next") @Action mutating func next() {
+        x += 2
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { x >= 0 }
 
-    @Invariant("Even") var even: Bool { x % 2 == 0 }
+    @TLAName("Even") @Invariant var even: Bool { x % 2 == 0 }
 }

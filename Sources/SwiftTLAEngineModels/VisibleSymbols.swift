@@ -40,6 +40,7 @@ import SwiftTLAMacros
 ///
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
+@Fair
 @TLAModel
 package struct VisibleSymbols {
     package enum Location: String, CaseIterable, Sendable {
@@ -58,32 +59,32 @@ package struct VisibleSymbols {
     package let edgeChains: [Int]
 
     /// Where each module's visible symbols start in `members`: `start[m] + 1` is the first.
-    package var start: [Int]
-    package var members: [Int] = []
+    private(set) package var start: [Int]
+    private(set) package var members: [Int] = []
     /// The intern table: entry `k` is the symbol `atomCount + k`, the atom `pairAtoms[k]` joined to the
     /// symbol `pairSymbols[k]`.
-    package var pairAtoms: [Int] = []
-    package var pairSymbols: [Int] = []
+    private(set) package var pairAtoms: [Int] = []
+    private(set) package var pairSymbols: [Int] = []
     /// The module being folded.
-    package var module: Int = 0
+    private(set) package var module: Int = 0
     /// The position in `locals` of the local symbol read last.
-    package var local: Int = 0
+    private(set) package var local: Int = 0
     /// The position in `edgeTargets` of the relationship read last.
-    package var edge: Int = 0
+    private(set) package var edge: Int = 0
     /// The position in `members` of the related module's symbol read last.
-    package var member: Int = 0
+    private(set) package var member: Int = 0
     /// Whether the symbol being added came from a relationship.
-    package var fromEdge: Bool = false
+    private(set) package var fromEdge: Bool = false
     /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
     /// `position`, from the last to the first.
-    package var value: Int = 0
-    package var position: Int = 0
-    package var low: Int = 0
+    private(set) package var value: Int = 0
+    private(set) package var position: Int = 0
+    private(set) package var low: Int = 0
     /// The entry of the intern table compared last.
-    package var probe: Int = 0
+    private(set) package var probe: Int = 0
     /// The first symbol the module showed twice, or zero.
-    package var clash: Int = 0
-    package var pc: Location = .nextModule
+    private(set) package var clash: Int = 0
+    private(set) package var pc: Location = .nextModule
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int],
          edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int]) {
@@ -132,10 +133,8 @@ package struct VisibleSymbols {
             }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Action("nextModule") mutating func nextModule() {
-        require(pc == .nextModule)
+    @Action mutating func nextModule() throws {
+        try #when(pc == .nextModule)
         if module < moduleCount {
             module += 1
             start[module - 1] = members.count
@@ -148,14 +147,14 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         start[moduleCount] = members.count
         pc = .done
     }
 
-    @Action("nextLocal") mutating func nextLocal() {
-        require(pc == .nextLocal)
+    @Action mutating func nextLocal() throws {
+        try #when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
             // A step assigns each variable once, as a PlusCal label does.
@@ -170,8 +169,8 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("nextEdge") mutating func nextEdge() {
-        require(pc == .nextEdge)
+    @Action mutating func nextEdge() throws {
+        try #when(pc == .nextEdge)
         if edge < edgeOffsets[module] {
             edge += 1
             member = start[edgeTargets[edge - 1] - 1]
@@ -181,8 +180,8 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("nextMember") mutating func nextMember() {
-        require(pc == .nextMember)
+    @Action mutating func nextMember() throws {
+        try #when(pc == .nextMember)
         if member < start[edgeTargets[edge - 1]] {
             member += 1
             value = members[member - 1]
@@ -194,8 +193,8 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("qualify") mutating func qualify() {
-        require(pc == .qualify)
+    @Action mutating func qualify() throws {
+        try #when(pc == .qualify)
         if position < low {
             pc = .insert
         } else {
@@ -204,8 +203,8 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("intern") mutating func intern() {
-        require(pc == .intern)
+    @Action mutating func intern() throws {
+        try #when(pc == .intern)
         if probe == pairAtoms.count {
             pairAtoms.append(chainAtoms[position - 1])
             pairSymbols.append(value)
@@ -223,8 +222,8 @@ package struct VisibleSymbols {
         }
     }
 
-    @Action("insert") mutating func insert() {
-        require(pc == .insert)
+    @Action mutating func insert() throws {
+        try #when(pc == .insert)
         if (start[module - 1]..<members.count).contains(where: { position in
             members[position] == value
         }) {
@@ -240,11 +239,11 @@ package struct VisibleSymbols {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action mutating func Terminating() throws {
+        try #when(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         start.count == moduleCount + 1
             && module >= 0 && module <= moduleCount
             && pairAtoms.count == pairSymbols.count
@@ -260,7 +259,7 @@ package struct VisibleSymbols {
     }
 
     // Each pair is in the table once; it joins an atom to a symbol made before it.
-    @Invariant("internTableHoldsEachPairOnce") var internTableHoldsEachPairOnce: Bool {
+    @Invariant var internTableHoldsEachPairOnce: Bool {
         (0..<pairAtoms.count).allSatisfy { entry in
             pairAtoms[entry] >= 1 && pairAtoms[entry] <= atomCount
                 && pairSymbols[entry] >= 1 && pairSymbols[entry] < atomCount + (entry + 1)
@@ -272,7 +271,7 @@ package struct VisibleSymbols {
     }
 
     // A module shows each symbol once, and every symbol it shows is a known one.
-    @Invariant("eachModuleShowsEachSymbolOnce") var eachModuleShowsEachSymbolOnce: Bool {
+    @Invariant var eachModuleShowsEachSymbolOnce: Bool {
         (0..<members.count).allSatisfy { position in
             members[position] >= 1 && members[position] <= atomCount + pairAtoms.count
         }
@@ -293,7 +292,7 @@ package struct VisibleSymbols {
 
     // A folded module shows at least one symbol for each local symbol; it shows every one-atom local
     // symbol, and every symbol of a module it imports.
-    @Invariant("aFoldedModuleShowsWhatItDeclaresAndImports") var foldedModuleShowsLocalsAndImports: Bool {
+    @TLAName("aFoldedModuleShowsWhatItDeclaresAndImports") @Invariant var foldedModuleShowsLocalsAndImports: Bool {
         (1..<(1 < module ? module : 1)).allSatisfy { module in
             start[module] - start[module - 1]
                 >= localOffsets[module] - localOffsets[module - 1]
@@ -321,7 +320,7 @@ package struct VisibleSymbols {
     }
 
     // A finished run folded every module, or stopped at a symbol the module already showed.
-    @Invariant("finishedRunHasTheSymbolsOrTheFirstClash") var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
+    @Invariant var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
         pc != .done
             || (clash == 0 && module == moduleCount
                 && start[moduleCount] == members.count)
@@ -331,7 +330,7 @@ package struct VisibleSymbols {
                 })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension VisibleSymbols.Configuration {

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Echo")
+@TLAName("Echo") @TLAModel
 package struct EchoModel {
     package enum NodeID: String, CaseIterable, Sendable {
         case a, b, c
@@ -24,24 +24,18 @@ package struct EchoModel {
         @TLAName("NoNode") case value
     }
 
-    typealias Parent = OneOf<NodeID, NoNode>
+    package typealias Parent = OneOf<NodeID, NoNode>
 
     @TLAName("Node") package let nodes: Set<NodeID>
-    @TLADomain(from: \Self.nodes, { nodes in nodes })
     package let initiator: NodeID
     @TLAName("R")
-    @TLADomain(from: \Self.nodes, { nodes in
-        Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
-            nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
-        }.assuming(Set<Pair<NodeID, NodeID>>.self))
-    })
     package let edges: Set<Pair<NodeID, NodeID>>
 
-    package var inbox: [NodeID: Set<Message>]
-    @Control var parent: [NodeID: Parent]
-    @Control var children: [NodeID: Set<NodeID>]
-    @Control @TLAName("rcvd") var received: [NodeID: Int]
-    @Control @TLAName("nbrs") var neighbors: [NodeID: Set<NodeID>]
+    private(set) package var inbox: [NodeID: Set<Message>]
+    private(set) var parent: [NodeID: Parent]
+    private(set) var children: [NodeID: Set<NodeID>]
+    @TLAName("rcvd") private(set) var received: [NodeID: Int]
+    @TLAName("nbrs") private(set) var neighbors: [NodeID: Set<NodeID>]
 
     init(nodes: Set<NodeID>, initiator: NodeID, edges: Set<Pair<NodeID, NodeID>>) {
         self.nodes = nodes
@@ -84,38 +78,37 @@ package struct EchoModel {
         }, in: nodes, edges: edges, remaining: remaining - 1)
     }
 
-    @Process("Echo")
-    mutating func echo(@In(\Self.nodes) id: NodeID) async {
-        await startBroadcast(id)
-        await receiveUntilAllNeighborsReply(id)
-        await acknowledgeParent(id)
+    @TLAName("Echo") @Process
+    private static func echo(@In(\Self.nodes) id: NodeID) async throws {
+        try await startBroadcast(id)
+        try await receiveUntilAllNeighborsReply(id)
+        try await acknowledgeParent(id)
     }
 
     @TLAName("n0")
-    mutating func startBroadcast(_ id: NodeID) {
+    @Step private mutating func startBroadcast(_ id: NodeID) {
         if id == initiator {
-            let message = Message(kind: MessageKind.message, sndr: id)
-            inbox = Self.multicast(message, to: neighbors[id]!, in: inbox)
+            inbox = Self.multicast(Message(kind: .message, sndr: id), to: neighbors[id]!, in: inbox)
         }
     }
 
     @TLAName("n1")
-    mutating func receiveUntilAllNeighborsReply(_ id: NodeID) -> Progress<Void> {
+    @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
-            let message = oneOf(inbox[id]!)
+            let message = try #oneOf(inbox[id]!)
+            // Built whole so that this step assigns inbox once.
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
-                (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
+                (node, node == id ? inbox[node]!.subtracting([message]) : inbox[node]!)
             })
             if id != initiator && received[id]! == 0 {
                 assert(message.kind == .message)
                 parent[id] = Parent.first(message.sndr)
-                let forwarded = Message(kind: MessageKind.message, sndr: id)
-                let destinations = neighbors[id]!.subtracting(Set([message.sndr]))
-                inbox = Self.multicast(forwarded, to: destinations, in: networkAfterReceive)
+                let destinations = neighbors[id]!.subtracting([message.sndr])
+                inbox = Self.multicast(Message(kind: .message, sndr: id), to: destinations, in: networkAfterReceive)
             } else {
                 inbox = networkAfterReceive
             }
-            received[id] = received[id]! + 1
+            received[id]! += 1
             if message.kind == .acknowledgement {
                 children[id]!.insert(message.sndr)
             }
@@ -126,11 +119,11 @@ package struct EchoModel {
     }
 
     @TLAName("n2")
-    mutating func acknowledgeParent(_ id: NodeID) {
+    @Step private mutating func acknowledgeParent(_ id: NodeID) {
         if id != initiator {
             assert(parent[id]! != Parent.second(NoNode.value) && neighbors[id]!.contains(parent[id]!.firstValue!))
             let destination = parent[id]!.firstValue!
-            inbox[destination]!.insert(Message(kind: MessageKind.acknowledgement, sndr: id))
+            inbox[destination]!.insert(Message(kind: .acknowledgement, sndr: id))
         }
     }
 
@@ -138,26 +131,23 @@ package struct EchoModel {
         _ message: Message, to destinations: Set<NodeID>, in network: [NodeID: Set<Message>]
     ) -> [NodeID: Set<Message>] {
         Dictionary(uniqueKeysWithValues: network.keys.map { node in
-            (node, destinations.contains(node) ? network[node]!.union(Set([message])) : network[node]!)
+            (node, destinations.contains(node) ? network[node]!.union([message]) : network[node]!)
         })
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(inbox.keys) == nodes && nodes.allSatisfy { node in
             let source = parent[node]!
             return (source == Parent.second(NoNode.value) || nodes.contains { candidate in source == Parent.first(candidate) })
                 && children[node]!.isSubset(of: nodes)
                 && received[node]! >= 0 && received[node]! <= neighbors[node]!.count
                 && neighbors[node]! == Self.adjacentNodes(of: node, in: nodes, edges: edges)
-                && inbox[node]!.allSatisfy { message in
-                    (message.kind == .message || message.kind == .acknowledgement)
-                        && nodes.contains(message.sndr) && neighbors[node]!.contains(message.sndr)
-                }
+                && inbox[node]!.allSatisfy { message in nodes.contains(message.sndr) && neighbors[node]!.contains(message.sndr) }
         }
     }
 
-    @Invariant("AncestorProperties") var ancestorProperties: Bool {
-        !nodes.allSatisfy { node in isFinished(of: node) } || nodes.allSatisfy { node in
+    @TLAName("AncestorProperties") @Invariant var ancestorProperties: Bool {
+        !nodes.allSatisfy { node in position[node] == .finished } || nodes.allSatisfy { node in
             (node == initiator || Self.isAncestor(initiator, of: node, in: parent, nodes: nodes, remaining: nodes.count))
                 && !Self.isAncestor(node, of: node, in: parent, nodes: nodes, remaining: nodes.count)
         }
@@ -178,7 +168,7 @@ package enum EchoChecks {
 
     package static var mcEcho: Run {
         get throws {
-            try .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
+            .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
                 .init(first: .a, second: .b), .init(first: .b, second: .a),
                 .init(first: .a, second: .c), .init(first: .c, second: .a),
                 .init(first: .b, second: .c), .init(first: .c, second: .b)

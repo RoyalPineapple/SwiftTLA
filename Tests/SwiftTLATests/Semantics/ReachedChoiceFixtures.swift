@@ -5,21 +5,21 @@ import SwiftTLAMacros
 struct ReachedChoiceModel {
     let allowsPreparation: Bool
 
-    var ready: Bool = false
-    var choices: [Bool] = []
-    var count: Int = 0
+    private(set) var ready: Bool = false
+    private(set) var choices: [Bool] = []
+    private(set) var count: Int = 0
 
-    @Action("prepare")
-    mutating func prepare(@In(Set([false, true])) populated: Bool) {
-        require(allowsPreparation)
+    @Action
+    mutating func prepare(@In(Set([false, true])) populated: Bool) throws {
+        try #when(allowsPreparation)
         ready = true
         if populated { choices = [false, true] }
     }
 
-    @Action("step")
-    mutating func step() {
-        require(count == 0)
-        if ready, SwiftTLA.oneOf(choices) {
+    @Action
+    mutating func step() throws {
+        try #when(count == 0)
+        if ready, try #oneOf(choices) {
             count += 1
         } else {
             count += 2
@@ -29,13 +29,13 @@ struct ReachedChoiceModel {
 
 @TLAModel
 struct ChainedChoiceModel {
-    var preferred: Bool = false
-    var divisor: Int = 1
-    var first: [Bool] = []
-    var second: [Bool] = []
-    var count: Int = 0
+    private(set) var preferred: Bool = false
+    private(set) var divisor: Int = 1
+    private(set) var first: [Bool] = []
+    private(set) var second: [Bool] = []
+    private(set) var count: Int = 0
 
-    @Action("prepare")
+    @Action
     mutating func prepare(
         @In(Set([false, true])) prefer: Bool, @In(-1...1) input: Int,
         @In(0...2) firstSize: Int, @In(Set([false, true])) populateSecond: Bool
@@ -50,12 +50,12 @@ struct ChainedChoiceModel {
         if populateSecond { second = [false, true] }
     }
 
-    @Action("step")
-    mutating func step() {
-        require(count == 0)
+    @Action
+    mutating func step() throws {
+        try #when(count == 0)
         if preferred {
             count = 10
-        } else if 1 / divisor > 0, oneOf(first), SwiftTLA.oneOf(second) {
+        } else if 1 / divisor > 0, try #oneOf(first), try #oneOf(second) {
             count = 20
         } else {
             count = 30

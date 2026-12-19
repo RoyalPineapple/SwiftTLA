@@ -21,30 +21,30 @@ package struct AsynchInterfaceModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    @TLAName("val") package var value: Datum
-    @TLAName("rdy") package var ready: Int
-    @TLAName("ack") package var acknowledged: Int
+    @TLAName("val") private(set) package var value: Datum
+    @TLAName("rdy") private(set) package var ready: Int
+    @TLAName("ack") private(set) package var acknowledged: Int
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        value = oneOf(dataValues)
-        ready = oneOf(0...1)
+        value = #anyOf(dataValues)
+        ready = #anyOf(0...1)
         acknowledged = ready
     }
 
-    @Action("Send") mutating func send() {
-        require(ready == acknowledged)
-        let datum = oneOf(dataValues)
+    @TLAName("Send") @Action mutating func send() throws {
+        try #when(ready == acknowledged)
+        let datum = try #oneOf(dataValues)
         value = datum
         ready = 1 - ready
     }
 
-    @Action("Rcv") mutating func receive() {
-        require(ready != acknowledged)
+    @TLAName("Rcv") @Action mutating func receive() throws {
+        try #when(ready != acknowledged)
         acknowledged = 1 - acknowledged
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         dataValues.contains(value) && (0...1).contains(ready) && (0...1).contains(acknowledged)
     }
 }

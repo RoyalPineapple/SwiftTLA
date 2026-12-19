@@ -5,24 +5,21 @@ import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@PortModel(named: "GermanControl")
+@TLAName("GermanControl") @PortModel
 package struct APGermanControlModel {
-    @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
     package let nodes: Set<Node>
-    @TLADomain(Set<Node>([.noNode, .apNoNode]))
     package let noNode: Node
-    @TLADomain(Set<Node>([.other, .apOther]))
     package let other: Node
 
-    package var cache: [Node: CacheState]
-    @TLAName("chan1") package var requestChannel: [Node: Command]
-    @TLAName("chan2") package var responseChannel: [Node: Command]
-    @TLAName("chan3") package var acknowledgementChannel: [Node: Command]
-    @TLAName("invSet") package var awaitingInvalidation: Set<Node> = []
-    @TLAName("shrSet") package var sharers: Set<Node> = []
-    @TLAName("exGntd") package var exclusiveGranted: Bool = false
-    @TLAName("curCmd") package var currentCommand: Command = Command.empty
-    @TLAName("curPtr") package var requester: Node
+    private(set) package var cache: [Node: CacheState]
+    @TLAName("chan1") private(set) package var requestChannel: [Node: Command]
+    @TLAName("chan2") private(set) package var responseChannel: [Node: Command]
+    @TLAName("chan3") private(set) package var acknowledgementChannel: [Node: Command]
+    @TLAName("invSet") private(set) package var awaitingInvalidation: Set<Node> = []
+    @TLAName("shrSet") private(set) package var sharers: Set<Node> = []
+    @TLAName("exGntd") private(set) package var exclusiveGranted: Bool = false
+    @TLAName("curCmd") private(set) package var currentCommand: Command = Command.empty
+    @TLAName("curPtr") private(set) package var requester: Node
 
     static let requests = Set<Command>([.requestShared, .requestExclusive])
     static let grants = Set<Command>([.grantShared, .grantExclusive])
@@ -41,45 +38,45 @@ package struct APGermanControlModel {
     @Assumption var validNodes: Bool { !nodes.contains(noNode) }
     @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
 
-    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) {
-        require(requestChannel[node]! == .empty)
-        let command = oneOf(Self.requests)
-        require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
+    @TLAName("SendReq") @Action mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
+        try #when(requestChannel[node]! == .empty)
+        let command = try #oneOf(Self.requests)
+        try #when(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
         requestChannel[node] = command
     }
 
-    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) {
-        require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
+    @TLAName("RecvReq") @Action mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
+        try #when(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
         currentCommand = requestChannel[node]!
         requester = node
         requestChannel[node] = .empty
         awaitingInvalidation = sharers
     }
 
-    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
-        require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
+    @TLAName("SendInv") @Action mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
+        try #when(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
+        try #when(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node] = .invalidate
         awaitingInvalidation.remove(node)
     }
 
-    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
+    @TLAName("SendInvAck") @Action mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
+        try #when(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
         responseChannel[node] = .empty
         acknowledgementChannel[node] = .acknowledge
         cache[node] = .invalid
     }
 
-    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) {
-        require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
+    @TLAName("RecvInvAck") @Action mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
+        try #when(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node] = .empty
         sharers.remove(node)
         exclusiveGranted = false
     }
 
-    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) {
-        require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
-        require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
+    @TLAName("SendGnt") @Action mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
+        try #when(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
+        try #when(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
         sharers.insert(node)
         exclusiveGranted = currentCommand == .requestExclusive
@@ -87,33 +84,35 @@ package struct APGermanControlModel {
         requester = noNode
     }
 
-    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) {
-        require(Self.grants.contains(responseChannel[node]!))
+    @TLAName("RecvGnt") @Action mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
+        try #when(Self.grants.contains(responseChannel[node]!))
         cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
         responseChannel[node] = .empty
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: CacheState.allCases).contains(cache)
-            && Dictionary.all(from: nodes, to: [Command.empty, .requestShared, .requestExclusive]).contains(requestChannel)
-            && Dictionary.all(from: nodes, to: [Command.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel)
-            && Dictionary.all(from: nodes, to: [Command.empty, .acknowledge]).contains(acknowledgementChannel)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(cache.keys) == nodes && Set(requestChannel.keys) == nodes && Set(responseChannel.keys) == nodes
+            && Set(acknowledgementChannel.keys) == nodes && nodes.allSatisfy { node in
+                [Command.empty, .requestShared, .requestExclusive].contains(requestChannel[node]!)
+                    && [Command.empty, .invalidate, .grantShared, .grantExclusive].contains(responseChannel[node]!)
+                    && [Command.empty, .acknowledge].contains(acknowledgementChannel[node]!)
+            }
             && awaitingInvalidation.isSubset(of: nodes) && sharers.isSubset(of: nodes)
             && (currentCommand == .empty || Self.requests.contains(currentCommand))
             && (nodes.contains(requester) || requester == noNode)
     }
 
-    @Invariant("Coherence") var coherence: Bool {
+    @TLAName("Coherence") @Invariant var coherence: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             node == peer || ((cache[node]! != .exclusive || cache[peer]! == .invalid)
                 && (cache[node]! != .shared || cache[peer]! == .invalid || cache[peer]! == .shared))
         } }
     }
 
-    @Refinement("Refinement", behavior: .initialAndNext)
+    @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: GermanCMPWithMutexModel.Configuration, state: GermanCMPWithMutexModel.State) {
         get throws {
-            (configuration: try .init(nodes: nodes, noNode: noNode, other: other),
+            (configuration: .init(nodes: nodes, noNode: noNode, other: other),
              state: .init(cache: cache, requestChannel: requestChannel,
                           responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
                           awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
@@ -121,7 +120,7 @@ package struct APGermanControlModel {
         }
     }
 
-    @Symmetry("nodeSymmetry") var nodeSymmetry: Set<Node> { nodes }
+    @Symmetry var nodeSymmetry: Set<Node> { nodes }
 }
 
 package enum APGermanControlChecks {
@@ -129,7 +128,7 @@ package enum APGermanControlChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                 configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
                 checking: [.TypeOK, .Coherence])
         }
@@ -137,7 +136,7 @@ package enum APGermanControlChecks {
 
     package static var mcGermanControl: Run {
         get throws {
-            try .run("MCGermanControl",
+            .run("MCGermanControl",
                 configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Refinement],
                 symmetry: .nodeSymmetry)
@@ -146,7 +145,7 @@ package enum APGermanControlChecks {
 
     package static var singleNode: Run {
         get throws {
-            try .run("SingleNode",
+            .run("SingleNode",
                 configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Refinement], deadlock: .violated, symmetry: .nodeSymmetry)
         }

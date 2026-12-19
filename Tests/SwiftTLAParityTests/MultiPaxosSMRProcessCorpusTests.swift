@@ -42,7 +42,7 @@ struct MultiPaxosSMRProcessCorpusTests {
 
         let committed = machine.state
         for replica in [MultiPaxosSMRModel.Atom.s1, .s2, .s3] {
-            try machine.send(.rloop(process: replica))
+            try machine.step(.rloop(process: replica))
             #expect(machine.state == committed)
         }
         let completed = try machine.formalProjection(of: machine.snapshot)
@@ -55,7 +55,7 @@ struct MultiPaxosSMRProcessCorpusTests {
         let terminal = try #require(enabled.first)
         #expect(try machine.formalCall(for: terminal).name == "Terminating")
         let completedSnapshot = machine.snapshot
-        try machine.send(terminal)
+        try machine.step(terminal)
         #expect(machine.snapshot == completedSnapshot)
     }
 

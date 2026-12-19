@@ -23,8 +23,9 @@ TICKET_OFFICE_SOURCES = (
     f"{EXAMPLE}/Sources/TicketBooking/TicketOffice.swift",
     f"{EXAMPLE}/Sources/TicketBooking/TicketPurchaseSession.swift",
     f"{EXAMPLE}/Sources/TicketBooking/TicketOfficeDemo.swift",
-    "Tests/Fixtures/TicketOfficeWalkthrough/TicketOfficeWalkthrough.swift",
 )
+TICKET_OFFICE_TESTS_TARGET = "Tests/TicketOfficeWalkthroughTests"
+TICKET_OFFICE_TESTS = ("Tests/Fixtures/TicketOfficeWalkthrough/DoubleBookingWalkthrough.swift",)
 
 
 def manifest(revision):
@@ -58,12 +59,18 @@ let package = Package(
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
         ]),
         .testTarget(name: "AccessoryResetClientTests", dependencies: [
-            "AccessoryReset", .product(name: "SwiftTLA", package: "SwiftTLA")
-        ]),
-        .executableTarget(name: "TicketOfficeWalkthrough", dependencies: [
+            "AccessoryReset",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-            .product(name: "SwiftTLACompiler", package: "SwiftTLA")
+            .product(name: "SwiftTLATesting", package: "SwiftTLA")
+        ]),
+        .target(name: "TicketOfficeWalkthrough", dependencies: [
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+        ]),
+        .testTarget(name: "TicketOfficeWalkthroughTests", dependencies: [
+            "TicketOfficeWalkthrough",
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLATesting", package: "SwiftTLA")
         ])
     ]
 )
@@ -91,6 +98,8 @@ def prepare(revision, destination, fixture="accessory"):
         }
         for source in TICKET_OFFICE_SOURCES:
             sources[f"{TICKET_OFFICE_TARGET}/{Path(source).name}"] = git("show", f"{revision}:{source}")
+        for source in TICKET_OFFICE_TESTS:
+            sources[f"{TICKET_OFFICE_TESTS_TARGET}/{Path(source).name}"] = git("show", f"{revision}:{source}")
         sources["Package.swift"] = manifest(revision).encode()
     else:
         sources = tracked_fixture_sources(revision, FIXTURES[fixture])

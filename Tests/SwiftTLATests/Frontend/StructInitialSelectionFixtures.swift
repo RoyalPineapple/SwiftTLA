@@ -3,28 +3,28 @@ import SwiftTLAMacros
 
 @TLAModel
 struct InitialSelectionCounter {
-    var count: Int = oneOf(0...2)
-    var keepGoing: Bool = oneOf([false, true])
+    private(set) var count: Int = #anyOf(0...2)
+    private(set) var keepGoing: Bool = #anyOf([false, true])
 
     @SwiftTLAMacros.Initial
-    @Invariant("Allowed") var allowed: Bool { count < 2 }
+    @TLAName("Allowed") @Invariant var allowed: Bool { count < 2 }
 
-    @Invariant("BeforeTwo") var beforeTwo: Bool { count < 2 || keepGoing }
+    @TLAName("BeforeTwo") @Invariant var beforeTwo: Bool { count < 2 || keepGoing }
 
-    @Action("Advance") mutating func advance() {
-        require(count < 2)
+    @TLAName("Advance") @Action mutating func advance() throws {
+        try #when(count < 2)
         count += 1
     }
 }
 
 @TLAModel
 struct PreferredSelectionFields {
-    @TLAName("RightFormal") var right: Int = oneOf(0...1)
-    var left: Int = oneOf(0...1)
+    @TLAName("RightFormal") private(set) var right: Int = #anyOf(0...1)
+    private(set) var left: Int = #anyOf(0...1)
 
     static var initial: State { .init(right: 1, left: 0) }
 
-    @Action("copyRight") mutating func copyRight() {
+    @Action mutating func copyRight() {
         left = right
     }
 }

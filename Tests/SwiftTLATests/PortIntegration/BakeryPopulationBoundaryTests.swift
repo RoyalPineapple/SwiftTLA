@@ -81,7 +81,7 @@ struct BakeryPopulationBoundaryTests {
         let before = entry.snapshot
         let outside = BakeryModel.Action.outside(process: 1)
         #expect(try entry.enabledActions() == [outside])
-        try entry.send(outside)
+        try entry.step(outside)
         let successors = try #require(graph.transitions[before])
         #expect(successors.map(\.action) == [outside])
         #expect(successors.map(\.target) == [entry.snapshot])

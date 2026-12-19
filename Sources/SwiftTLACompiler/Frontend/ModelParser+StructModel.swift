@@ -9,8 +9,7 @@ extension ModelParser {
         _ model: StructModelSyntax, input: ParseInput, libraries: [String: ParserSession.LinkedLibrary]
     ) throws -> ParsedSource {
         let configurationFields = try AuthoredStateField.read(members: model.configurationFields,
-            ownerName: model.typeName, source: Syntax(model.model), configuration: true,
-            typeParameters: input.sourceTypes.typeParameters)
+            ownerName: model.typeName, source: Syntax(model.model), configuration: true)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
@@ -30,15 +29,17 @@ extension ModelParser {
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
         specification.preferredStart = authoredState.preferredStart
         specification.observesTransitionEffects = input.observesTransitionEffects
-        if let diagnostic = parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
+        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.enablednessDiagnostic
+            ?? parser.linkedLibraryDiagnostic
+            ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
             fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
-            processTransitionSource: ProcessTransitionSource(model: model),
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations)
+            declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
+            processProcedureCalls: parser.processProcedureCalls)
     }
 }
 
@@ -54,23 +55,22 @@ extension ParserSession {
     }
 
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
-    /// written `oneOf(s)`.
+    /// written `#anyOf(s)`.
     func structStateBinding(_ model: StructModelSyntax) throws -> AuthoredStateBinding {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        let preference = model.model.memberBlock.members.filter { member in
+        // `filter` on a syntax collection rebuilds the tree without the other members, which moves every offset, so
+        // the members are filtered as an array and keep their authored positions.
+        let preference = Array(model.model.memberBlock.members).filter { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.contains(where: { $0.name.text == "static" }),
                   let binding = variable.bindings.first else { return false }
             return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
         }
         let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
-            source: Syntax(model.model), allowsControl: true, initialType: StructModelSyntax.stateTypeName)
-        if let declaration = preference.first {
-            guard !fields.contains(where: \.isControl) else {
-                throw SourceParseDiagnostic(message: "A preferred State cannot select hidden control fields.", source: declaration)
-            }
+            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName)
+        if !preference.isEmpty {
             binding.preferredStart = try preferredStart(fields)
         }
         binding.fields = try fields.map { field in
@@ -80,7 +80,7 @@ extension ParserSession {
                     source: field.identifier)
             }
             guard let initial = field.initial ?? set else {
-                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`, "
+                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= #anyOf(values)`, "
                     + "where it is declared or in `init`.", source: field.identifier)
             }
             let domain = model.initialDomains[field.name]
@@ -106,17 +106,10 @@ extension ParserSession {
         for constant in model.constants {
             parseLocalDeclaration(constant, into: &components)
         }
-        registerTypedInstances(model.typedInstanceProperties, into: &components)
         registerAuthoredFields(into: &components)
-        if let process = model.process {
-            if let parameter = process.parameter {
-                // The family validator reports an invalid parameter type at its declaration.
-                if let element = try? sourceTypeResolver.resolve(parameter.type) {
-                    sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
-                }
-            } else {
-                sourceScope = sourceScope.extending(binding: "isFinished", to: .equal(.programCounter, .controlLocation(.done)), shape: .bool)
-            }
+        // The family validator reports an invalid parameter type at its declaration.
+        if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
+            sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
         }
         for (name, body) in model.derived {
             guard body.count == 1, let item = body.first?.item,
@@ -137,7 +130,7 @@ extension ParserSession {
                 method.modifiers.contains { $0.name.text == "mutating" }
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
-                    && StructModelSyntax.attribute(named: "Procedure", in: method.attributes) == nil
+                    && !StructModelSyntax.isProcedure(method)
                     && model.process?.names.contains(method.name.sourceIdentifierName) != true
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }
@@ -190,6 +183,12 @@ extension ParserSession {
             }
             components.fairness.append(condition)
         }
+        // `@Fair` on the struct comes after the actions' marks, where the `@Fairness` property it replaces stood when it was
+        // the model's first one, so the TLA+ text keeps its order.
+        if let next = model.nextFairness { components.fairness.append(next) }
+        // A model with state and no steps is checked on its starting states. It has no next step to wait for, so a
+        // start is not a deadlock.
+        if model.actions.isEmpty { components.checkDeadlock = false }
         for property in model.properties {
             do {
                 try registerCheckingProperty(property, model: model, into: &components)
@@ -211,18 +210,6 @@ extension ParserSession {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
         switch property.role {
-        case .postcondition:
-            guard let method = property.declaration.as(FunctionDeclSyntax.self),
-                  let summary = property.parameters.first, summary.name != "_", summary.domain == nil,
-                  StructModelSyntax.isPostconditionSummary(summary.type) else {
-                throw SourceParseDiagnostic(message: "Use one MachineValidationSummary<Machine.Property> parameter "
-                    + "for @Postcondition.", source: property.declaration)
-            }
-            let scope = sourceScope.extendingCheckingSummary(summary.name)
-            let expression = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
-                source: Syntax(property.declaration), scope: scope)
-            components.namedPostconditions.append((method.name.sourceIdentifierName, name, expression))
-            declarationLocations.properties["postconditions.\(name)", default: []].append(offset)
         case .stateView:
             guard let type = try? sourceTypeResolver.resolve(property.resultType),
                   let value = Self.singleExpression(in: property.body),
@@ -256,8 +243,6 @@ extension ParserSession {
             components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
             declarationLocations.symmetries.append(offset)
         case .fairness:
-            if model.process?.parameter != nil,
-               try Self.processFairnessOperation(property, primitives: .init(model: model.model)) != nil { return }
             if let profile = try fairnessProfile(property, model: model) {
                 components.fairnessProfiles.append(profile)
                 declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)
@@ -273,28 +258,42 @@ extension ParserSession {
                 scope = sourceScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
                 bindings = [.init(name: binder, domain: domain, generatedSwiftType: element.swiftType)]
             }
+            // A temporal claim is checked on whole behaviors: there is no one level, and no one step into the state.
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: {
+                ["Checking", "wasOnlyRequest"].contains($0.text)
+            }) {
+                throw SourceParseDiagnostic(message: "A @Temporal property is checked on whole behaviors, so it cannot read "
+                    + "`\(word.text == "Checking" ? "Checking.level" : "wasOnlyRequest")`: read it in an @Invariant instead.",
+                    source: word)
+            }
+            // The checker calls the property in every state it asks about and reads only the truth values of the leaves,
+            // so the temporal words and their nesting are the same in every state.
             guard let expression = Self.singleExpression(in: property.body),
                   let condition = decodeTemporalCondition(expression, scope: scope) else {
                 throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one temporal formula such as "
-                    + "`.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`.", source: property.body)
+                    + "`.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`. Its temporal words cannot depend on "
+                    + "the state: choose between two formulas with `.conditional(test, then: ..., else: ...)`, not `if`.",
+                    source: property.body)
             }
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
             components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings, reference: reference))
             declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
         case .actionConstraint:
-            guard let projection = property.projection,
-                  let member = Self.modelPropertyName(in: projection, model: model.typeName) else {
-                throw SourceParseDiagnostic(message: "Use a key path to a model property in @ActionConstraint.", source: property.declaration)
+            // `self.x` and `x` read the state before the step, `next.x` the state after it: `x` and `x'` in TLA+.
+            // Each `next.x` reads through a local bound to `x'`, so every place that reads a local reads it.
+            var scope = sourceScope
+            for field in authoredStateFields {
+                let reference = DeclReferenceExprSyntax(baseName: .identifier(field.field.name))
+                guard let value = sourceScope.value(for: reference) else { continue }
+                scope = scope.extending(binding: NextStateReads.boundName(field.field.name), to: .nextState(value), shape: field.type)
             }
-            let reference = DeclReferenceExprSyntax(baseName: member)
-            guard let shape = sourceScope.shape(for: reference), let value = sourceScope.value(for: reference),
-                  property.parameters.allSatisfy({ (try? sourceTypeResolver.resolve($0.type)) == shape }) else {
-                throw SourceParseDiagnostic(message: "The before and after parameters must have the projected property's type.",
-                    source: projection)
+            let reads = NextStateReads(fields: Set(authoredStateFields.map(\.field.name)))
+            let body = reads.rewrite(property.body).cast(CodeBlockItemListSyntax.self)
+            if let leftover = NextStateReads.otherUse(in: body) {
+                throw SourceParseDiagnostic(message: "In an @ActionConstraint, read the state after the step only through "
+                    + "its stored properties, as `next.name`.", source: leftover)
             }
-            let scope = sourceScope.extending(binding: property.parameters[0].name, to: value, shape: shape)
-                .extending(binding: property.parameters[1].name, to: .nextState(value), shape: shape)
-            let predicate = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+            let predicate = try parsePredicateBody(body, named: name, kind: property.role.rawValue,
                 source: Syntax(property.declaration), scope: scope)
             components.actionConstraints.append(.init(predicate, sourceOffset: offset))
         case .invariant, .reachable, .assumption, .constraint:
@@ -392,5 +391,46 @@ extension ParserSession {
               let root = path.root?.as(IdentifierTypeSyntax.self), ["Self", model].contains(root.name.text),
               let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
         return property.declName.baseName.trimmed
+    }
+}
+
+/// Rewrites each `next.x` of an `@ActionConstraint` body, where `x` is a stored state property, into one reference to a
+/// local the reader binds to `x'`. The local's name is no Swift identifier, so it never meets a name the author wrote.
+/// The rewritten text has the same length as the written one, so every node keeps its source position.
+private final class NextStateReads: SyntaxRewriter {
+    let fields: Set<String>
+
+    init(fields: Set<String>) {
+        self.fields = fields
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func boundName(_ field: String) -> String { "next." + field }
+
+    override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+        guard let base = node.base?.as(DeclReferenceExprSyntax.self), base.baseName.text == "next",
+              node.declName.argumentNames == nil, fields.contains(node.declName.baseName.sourceIdentifierName) else {
+            return super.visit(node)
+        }
+        let token = TokenSyntax.identifier(Self.boundName(node.declName.baseName.sourceIdentifierName),
+            leadingTrivia: node.leadingTrivia, trailingTrivia: node.trailingTrivia)
+        return ExprSyntax(DeclReferenceExprSyntax(baseName: token))
+    }
+
+    /// A `next` left after the rewrite: the state after the step used whole, or a property that is not stored state.
+    static func otherUse(in body: CodeBlockItemListSyntax) -> DeclReferenceExprSyntax? {
+        final class Finder: SyntaxVisitor {
+            var found: DeclReferenceExprSyntax?
+            override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+                if found == nil, node.baseName.text == "next",
+                   node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id {
+                    found = node
+                }
+                return .skipChildren
+            }
+        }
+        let finder = Finder(viewMode: .sourceAccurate)
+        finder.walk(body)
+        return finder.found
     }
 }

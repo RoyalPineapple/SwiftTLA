@@ -6,11 +6,8 @@ struct SpecializedProgramBoundaryTests {
     @Test("The publication boundary rejects a checked operand with an unknown type or a dangling state ID",
           arguments: [false, true])
     func rejectsMalformedExecutableOperand(dangling: Bool) throws {
-        let count = Var<Int>("count")
-        let model = TLASpec("SealedRead") {
-            Variable(count, 2)
-            Invariant("ReadsCount") { count.stateExpr == 2 }
-        }
+        let model = TLASpec(name: "SealedRead", variables: [.init(name: "count", initial: .int(2))], actions: [],
+            invariants: [.init(name: "ReadsCount", body: .equal(.variable("count"), .int(2)))])
         var storage = try specialized(try model.compile())
         let original = try IRProgram(sealing: storage)
         #expect(try original.renderModule().renderedModuleSource.contains("ReadsCount == (count = 2)"))
@@ -118,15 +115,14 @@ struct SpecializedProgramBoundaryTests {
 
     @Test("A linked untyped operator can specialize for both integer and Boolean operands before publication")
     func permitsLinkedPolymorphism() throws {
-        let library = TLASpec("BoundaryLibrary") {
-            FormalDefinition("Identity", parameters: [.value("value")], body: StateExpr.variable("value"))
-        }
-        let model = TLASpec("BoundaryClient") {
-            let imports = Instance("Library", of: library)
-            imports
-            Invariant("IntegerUse") { imports.call("Identity", .int(3)) == 3 }
-            Invariant("BooleanUse") { imports.call("Identity", .bool(true)) == true }
-        }
+        // A linked Swift helper has one typed signature, so the untyped operator is written in the formal core.
+        let library = TLASpec(name: "BoundaryLibrary", variables: [], actions: [], invariants: [],
+            formalOperatorDefinitions: [.init(name: "Identity", parameters: [.value("value")], body: .variable("value"))])
+        let imports = FormalModuleInstance("Library", of: library)
+        let model = TLASpec(name: "BoundaryClient", variables: [], actions: [], invariants: [
+            .init(name: "IntegerUse", body: .equal(imports.call("Identity", .int(3)), .int(3))),
+            .init(name: "BooleanUse", body: .equal(imports.call("Identity", .bool(true)), .bool(true)))
+        ], moduleInstances: [imports])
         let program = try Pipeline.typedIR(model.compile(), types: SourceTypeResolver())
         #expect(Set(program.functions.map(\.resultType)) == [.int, .bool])
         let module = try program.renderModule()

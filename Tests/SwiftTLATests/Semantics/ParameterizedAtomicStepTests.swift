@@ -10,16 +10,16 @@ struct ParameterizedAtomicStepTests {
         ("Set<Int>([])", 0), ("Set<Int>([1])", 1), ("Set<Int>([1, 1])", 1)
     ])
     func preservesLiteralSetSemantics(_ domain: String, _ count: Int) throws {
-        let source = ModelParser.parseSpecClosure(named: "LiteralDomain", try parseSpecTestClosure("""
-        { scope in
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            Do(Step.select, over: \(domain)) { member in Assign(value, to: member) }
-        }
-        """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
-        #expect(source.diagnostics.isEmpty)
-        let compilation = try source.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try CompiledModel(source: """
+            @TLAModel
+            struct LiteralDomain {
+                private(set) var value: Int = 0
+
+                @Action mutating func select(@In(\(domain)) member: Int) {
+                    value = member
+                }
+            }
+            """, declarationNamed: "LiteralDomain").program
         let action = try #require(program.behavior.actions.first)
         let binding = try #require(action.bindings.first)
         #expect(program.bindingTypes[binding.binder] == .int)
@@ -138,60 +138,5 @@ struct ParameterizedAtomicStepTests {
         #expect(Set(rendered.actions.map(\.arguments)) == Set(combinations.map { source, destination, amount in
             [.int(source), .int(destination), .int(amount)]
         }))
-    }
-
-    @Test("direct Do construction preserves the nullary form and the unary default binder")
-    func constructsNullaryAndUnaryActions() {
-        enum Label: String, CaseIterable, Sendable { case select }
-        let unbound = Do(Label.select) { Skip() }
-        #expect(unbound.bindings.isEmpty)
-        #expect(unbound.model.statements == [.skip])
-
-        let bound = Do(Label.select, over: Set<Int>([7])) { value in Assert(value > 0) }
-        #expect(bound.bindings == [.init(name: "member", domain: .value(.set([.int(7)])), generatedSwiftType: "Int")])
-        #expect(bound.model.statements == [.assert(.greaterThan(.variable("member"), .value(.int(0))))])
-    }
-
-    @Test("invalid Do domains and binder counts report the authored grammar", arguments: [
-        ("Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), Set<Int>([2]), Set<Int>([3])) { first, second, third, fourth in Skip() }",
-         "Parameterized Do requires a typed label and one through three domains after over:."),
-        ("Do(Step.select, over: Set<Int>([0])) { Skip() }",
-         "Name each Do argument once in its closure, with one name per domain."),
-        ("Do(Step.select, over: []) { member in Skip() }",
-         "Do requires a typed finite set with a resolved element type for each domain.")
-    ])
-    func explainsInvalidDomains(_ body: String, _ diagnostic: String) throws {
-        let source = ModelParser.parseSpecClosure(named: "InvalidDomains", try parseSpecTestClosure("""
-        { scope in
-            \(body)
-        }
-        """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
-        #expect(source.diagnostics.map(\.message) == [diagnostic])
-    }
-
-    @Test("parameterized steps reject malformed domains, bindings, and scheduled placement", arguments: [
-        "Do(Step.select, over: 1) { member in Skip() }",
-        "Do(Step.select, over: Set<Int>([0])) { _ in Skip() }",
-        "Do(Step.select, over: Set<Int>([0]), Set<Int>([1])) { member, member in Skip() }",
-        "Do(Step.select, over: Set<Int>([0])) { first, second in Skip() }",
-        "Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), Set<Int>([2])) { first, second in Skip() }",
-        "Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), Set<Int>([2])) { first, second, first in Skip() }",
-        "Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), selected) { first, second, third in Skip() }",
-        "Do(Step.select, over: selected) { member in Skip() }",
-        "Do(Step.select, over: Set<Int>([0])) { member in Stop() }",
-        "Algorithm(\"Scheduled\") { Do(Step.select, over: Set<Int>([0])) { member in Skip() } }"
-    ])
-    func rejectsInvalidBindings(_ body: String) throws {
-        let source = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        { scope in
-            let selected = Var<Set<Int>>("selected")
-            Variable(selected, Set<Int>([0]))
-            \(body)
-        }
-        """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
-        #expect(throws: (any Error).self) {
-            let compilation = try source.compile()
-            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        }
     }
 }

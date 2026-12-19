@@ -61,24 +61,24 @@ public func _nativeInitialCandidates<Value: Sendable>(
 }
 
 @_documentation(visibility: internal)
-public func _nativeBranchYieldBuffer<Registers: Sendable>(_ context: CheckingContext<Registers>?) -> [NativeBranchYield]? {
+@inlinable public func _nativeBranchYieldBuffer<Registers: Sendable>(_ context: CheckingContext<Registers>?) -> [NativeBranchYield]? {
     context?._recordsBranchYields == true ? [] : nil
 }
 
 @_documentation(visibility: internal)
-public func _nativeAppendBranchYield(_ yields: inout [NativeBranchYield]?, arm: Int?, retained: Bool) {
+@inlinable public func _nativeAppendBranchYield(_ yields: inout [NativeBranchYield]?, arm: Int?, retained: Bool) {
     yields?.append(.init(arm: arm, retained: retained))
 }
 
 @_documentation(visibility: internal)
-public func _nativePublishBranchYields<Registers: Sendable>(
+@inlinable public func _nativePublishBranchYields<Registers: Sendable>(
     _ context: inout CheckingContext<Registers>?, _ yields: [NativeBranchYield]?
 ) {
     if let yields { context?._appendBranchYields(yields) }
 }
 
 @_documentation(visibility: internal)
-public func _nativePublishSingleBranchYield<Registers: Sendable>(
+@inlinable public func _nativePublishSingleBranchYield<Registers: Sendable>(
     _ context: inout CheckingContext<Registers>?, arm: Int?
 ) {
     if context?._recordsBranchYields == true {

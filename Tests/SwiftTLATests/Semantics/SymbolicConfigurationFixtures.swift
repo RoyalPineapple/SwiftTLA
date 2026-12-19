@@ -1,32 +1,39 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SymbolicConfigurationModel {
-    @_FixtureState struct State { var sequence: [Int] }
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
-        @TLADomain(from: \Configuration.members, { members in Sequences(of: members) }) let input: [Int]
-        @TLADomain(IntRange(0, through: 1_000_000_000)) let limit: Int
-    }
-    enum Action: String, CaseIterable, Sendable { case append, Terminating }
+/// `limit` ranges over a large `@In` range and `input` must be a sequence of the configured `members`
+/// (`Seq(members)`), so the configuration checks membership without enumerating either domain.
+@TLAName("SymbolicConfiguration") @TLAModel
+struct SymbolicConfigurationModel {
+    @In(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
+    let input: [Int]
+    @In(0...1_000_000_000) let limit: Int
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SymbolicConfiguration") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, sequence: .value(config.input))
-            Algorithm("symbolicConfiguration", label: "SymbolicConfiguration") {
-                Invariant("Elements") { Sequences(of: config.members).contains(state.sequence) }
-                Do(Action.append) {
-                    Guard(state.sequence.count < config.limit && config.members.contains(1))
-                    state.sequence.set(state.sequence.appending(1))
-                }
-            }
-            Validation("example", label: "Example") {
-                Bind(config.members, to: Set<Int>([1, 2]))
-                Bind(config.input, to: Array<Int>([1, 2]))
-                Bind(config.limit, to: 1_000_000_000)
-            }
-        }
+    private(set) var sequence: [Int]
+
+    init(members: Set<Int>, input: [Int], limit: Int) {
+        self.members = members
+        self.input = input
+        self.limit = limit
+        sequence = input
+    }
+
+    @TLAName("symbolicConfiguration") @Process
+    private static func run() async throws {
+        try await append()
+    }
+
+    @Step private mutating func append() throws {
+        try #when(sequence.count < limit && members.contains(1))
+        sequence.append(1)
+    }
+
+    @TLAName("InputElements") @Assumption var inputElements: Bool { Array.all(of: members).contains(input) }
+
+    @TLAName("Elements") @Invariant var elements: Bool { Array.all(of: members).contains(sequence) }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("example", label: "Example", configuration: try .init(members: [1, 2], input: [1, 2], limit: 1_000_000_000),
+              checking: Set(Machine.Property.allCases))]
     }
 }

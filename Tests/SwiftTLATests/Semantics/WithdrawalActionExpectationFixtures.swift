@@ -4,10 +4,10 @@ import SwiftTLAMacros
 @TLAModel
 struct WithdrawalAccount {
     let shortDebit: Bool
-    var balance = 20
+    private(set) var balance = 20
 
-    @Action("withdraw") mutating func withdraw(@In(9...10) amount: Int) {
-        require(balance >= amount)
+    @Action mutating func withdraw(@In(9...10) amount: Int) throws {
+        try #when(balance >= amount)
         if shortDebit {
             balance -= 9
         } else {
@@ -15,5 +15,5 @@ struct WithdrawalAccount {
         }
     }
 
-    @Invariant("nonNegativeBalance") var nonNegativeBalance: Bool { balance >= 0 }
+    @Invariant var nonNegativeBalance: Bool { balance >= 0 }
 }

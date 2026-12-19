@@ -7,35 +7,35 @@ enum CompileAssumptionFixtures {
 
         @TLAModel
         struct AssumptionInsertionModel {
-            var count: Int = 0
-            var spare: Int = 47
-            var maximum: Int = 9_223_372_036_854_775_807
-            var seen: Swift.Set<Int> = [0]
-            var flags: Swift.Set<Bool> = [false]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 47
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var flags: Swift.Set<Bool> = [false]
+            private(set) var ready: Bool = true
 
-            @Action("ordered") mutating func ordered() {
-                require(ready)
+            @Action mutating func ordered() throws {
+                try #when(ready)
                 count += 1
                 seen.insert(count)
                 ready = count < 0
             }
 
-            @Action("reordered") mutating func reordered() {
-                require(ready)
+            @Action mutating func reordered() throws {
+                try #when(ready)
                 seen.insert(count)
                 count = spare
                 ready = false
             }
 
-            @Action("flag") mutating func flag() {
-                require(ready)
+            @Action mutating func flag() throws {
+                try #when(ready)
                 flags.insert(ready)
                 ready = false
             }
 
-            @Action("fails") mutating func fails() {
-                require(ready)
+            @Action mutating func fails() throws {
+                try #when(ready)
                 seen.insert(spare)
                 maximum += 1
             }
@@ -62,20 +62,11 @@ enum CompileAssumptionFixtures {
                 ordinaryFlags.insert(true)
                 print("host", ordinaryInts.sorted(), ordinaryFlags.contains(true))
 
-                var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                let found = try start.visitValidationOutcomes(checking: &context) { action, successor in
-                    arrivals[action, default: []].append(successor.snapshot)
-                    return true
-                } onEvaluationFailure: { action, failure in
-                    failures[action, default: []].append(failure)
-                    return true
-                }
-                let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
                 let successful: [Model.Action] = [.ordered, .reordered, .flag]
-                precondition(found && Set(arrivals.keys) == Set(successful))
-                precondition(failures == [.fails: [overflow]])
+                var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
+                for action in successful {
+                    arrivals[action] = try start.successors(for: action).map(\.snapshot)
+                }
                 precondition(start.snapshot == before)
 
                 for action in successful {
@@ -93,16 +84,6 @@ enum CompileAssumptionFixtures {
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(sent.snapshot == after)
                 }
-
-                var rolledBack = start
-                do {
-                    try rolledBack.send(.fails)
-                    preconditionFailure("Overflow committed")
-                } catch let failure as NativeMachineEvaluationError {
-                    precondition(failure == overflow)
-                }
-                precondition(rolledBack.snapshot == before)
-                print("overflow preserved the full snapshot")
             }
         }
         """#

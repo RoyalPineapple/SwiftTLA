@@ -2,7 +2,7 @@ import AVFoundation
 @preconcurrency import AVPipeline
 
 @MainActor
-final class CameraDriver: CameraEffects {
+final class CameraDriver {
     typealias EventSender = @MainActor (CameraWorkflow.Action) throws -> Void
     private let output = AVCaptureMovieFileOutput()
     private let media: CameraMedia
@@ -13,6 +13,21 @@ final class CameraDriver: CameraEffects {
     init(media: CameraMedia, send: @escaping EventSender) {
         self.media = media
         self.send = send
+    }
+
+    /// Does the work one request of the camera's machine asks for.
+    func perform(_ effect: CameraEffects) {
+        switch effect {
+        case .startCapture: startCapture()
+        case .capturePhoto: capturePhoto()
+        case .showPreview(let item): showPreview(item: item)
+        case .dismissPreview: dismissPreview()
+        case .removeItem(let item): removeItem(item: item)
+        case .startWriter(let attempt): startWriter(attempt: attempt)
+        case .stopWriter(let attempt): stopWriter(attempt: attempt)
+        case .keepClip(let attempt): keepClip(attempt: attempt)
+        case .discardClip(let attempt): discardClip(attempt: attempt)
+        }
     }
 
     func startCapture() {
@@ -102,23 +117,23 @@ final class CameraDriver: CameraEffects {
 
     func keepClip(attempt: Int) {
         guard let recording = recordings.removeValue(forKey: attempt) else {
-            report(.saveCompleted(result: .init(.failed, attempt: attempt)))
+            report(.saveCompleted(attempt: attempt, outcome: .failed))
             return
         }
         let destination = media.directory.appendingPathComponent(recording.file.lastPathComponent)
         do {
             try FileManager.default.moveItem(at: recording.file, to: destination)
             media.add(destination)
-            report(.saveCompleted(result: .init(.succeeded, attempt: attempt)))
+            report(.saveCompleted(attempt: attempt, outcome: .succeeded))
         } catch {
             media.diagnostic = "Could not save \(recording.file.path): \(error.localizedDescription)"
-            report(.saveCompleted(result: .init(.failed, attempt: attempt)))
+            report(.saveCompleted(attempt: attempt, outcome: .failed))
         }
     }
 
     func discardClip(attempt: Int) {
         guard let file = recordings.removeValue(forKey: attempt)?.file else {
-            report(.discardCompleted(result: .init(.failed, attempt: attempt)))
+            report(.discardCompleted(attempt: attempt, outcome: .failed))
             return
         }
         do { try FileManager.default.removeItem(at: file) }
@@ -126,10 +141,10 @@ final class CameraDriver: CameraEffects {
             // A failed writer may never have created the temporary file.
         } catch {
             media.diagnostic = "Could not remove \(file.path): \(error.localizedDescription)"
-            report(.discardCompleted(result: .init(.failed, attempt: attempt)))
+            report(.discardCompleted(attempt: attempt, outcome: .failed))
             return
         }
-        report(.discardCompleted(result: .init(.succeeded, attempt: attempt)))
+        report(.discardCompleted(attempt: attempt, outcome: .succeeded))
     }
 
     fileprivate func finished(attempt: Int, error: Error?) {

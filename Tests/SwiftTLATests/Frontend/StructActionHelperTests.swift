@@ -25,16 +25,6 @@ struct StructActionHelperTests {
         #expect(machine.state == .init(input: 13, output: 313))
     }
 
-    @Test("An unused argument can overflow before the helper disables the step")
-    func evaluatesUnusedArguments() throws {
-        var machine = try ActionHelperMachine.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.potentialOverflow)
-        }
-        #expect(machine.snapshot == before)
-    }
-
     @Test("A helper preserves a concrete union alternative and a distinct scalar argument")
     func capturesUnionArgument() throws {
         var machine = try ActionHelperUnionMachine.Machine.makeMachine()
@@ -56,7 +46,7 @@ struct StructActionHelperTests {
         let source = """
         @TLAModel struct InvalidActionHelper {
             var input = 0
-            @Action("Run") mutating func run() {
+            @TLAName("Run") @Action mutating func run() {
                 \(call)
             }
             \(helpers)

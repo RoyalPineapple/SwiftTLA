@@ -52,43 +52,31 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
 }
 
-@TLAModel(.fixture)
-enum TupleViewIdentityModel {
-    @_FixtureState struct State {
-        var ledger: FormalDictionary<Int, Int>
-        var step: Int = 0
+/// Two tuple views: one of stored fields, one with a computed member.
+@TLAModel
+struct TupleViewIdentityModel {
+    private(set) var ledger: FormalDictionary<Int, Int> = [1: 1, 2: 2]
+    private(set) var step: Int = 0
+
+    @Action mutating func advance() throws {
+        try #when(step == 0)
+        step = 1
     }
 
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, ledger: .value(FormalDictionary<Int, Int>.mapping(over: IntRange(1, through: 2)) { key in key }))
-            Do(Action.advance, when: state.step == 0) { state.step.set(1) }
-            StateView("fields", Pair.literal(state.ledger, state.step))
-            StateView("evaluated", Pair.literal(state.step + 1, state.ledger))
-        }
-    }
+    @StateView var fields: Pair<FormalDictionary<Int, Int>, Int> { Pair(first: ledger, second: step) }
+    @StateView var evaluated: Pair<Int, FormalDictionary<Int, Int>> { Pair(first: step + 1, second: ledger) }
 }
 
-@TLAModel(.fixture)
-enum TupleViewAdmissionModel {
-    @_FixtureState struct State {
-        var offsets: ZeroBasedSequence<Int>
-        var key: Int
-        var omitted: Int
+/// The view omits `omitted`, so the four starts merge into two representatives.
+@TLAModel
+struct TupleViewAdmissionModel {
+    private(set) var offsets: ZeroBasedSequence<Int> = [0: 7]
+    private(set) var key: Int = #anyOf(0...1)
+    private(set) var omitted: Int = #anyOf(0...1)
+
+    @Action mutating func stay() throws {
+        try #when(true)
     }
 
-    enum Action: String, CaseIterable, Sendable { case stay }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                offsets: .value(ZeroBasedSequence<Int>.literal(7)),
-                key: .oneOf(IntRange(0, through: 1)),
-                omitted: .oneOf(IntRange(0, through: 1)))
-            Do(Action.stay) { Assign(state.omitted, to: state.omitted) }
-            StateView("evaluated", Pair.literal(state.offsets, state.key + 1))
-        }
-    }
+    @StateView var evaluated: Pair<ZeroBasedSequence<Int>, Int> { Pair(first: offsets, second: key + 1) }
 }

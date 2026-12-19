@@ -3,7 +3,7 @@ import SwiftSyntaxBuilder
 import SwiftTLA
 
 struct SwiftStorageAssumption: Sendable {
-    enum Role: Equatable, Sendable { case state, control, configuration }
+    enum Role: Equatable, Sendable { case state, configuration }
 
     struct Source: Sendable {
         let name: String
@@ -96,7 +96,6 @@ extension SwiftBackend {
             switch field.source.role {
             case .state: storage.append("SwiftTLA._checkModelFieldTypes(\(authored), \\State.\(spelling))")
             case .configuration: storage.append("SwiftTLA._checkModelReadTypes(\(authored), \\Configuration.\(spelling))")
-            case .control: break
             }
             let type: String
             switch field.type {

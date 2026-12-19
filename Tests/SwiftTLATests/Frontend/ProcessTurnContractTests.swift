@@ -12,9 +12,9 @@ struct ProcessTurnContractTests {
         for (count, value) in [(1, 1), (2, 3)] {
             let before = machine.snapshot
             #expect(try machine.enabledActions() == [.scan])
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.record) }
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.record) }
             #expect(machine.snapshot == before)
-            try machine.send(.scan)
+            try machine.step(.scan)
             #expect(machine.state.count == count)
             #expect(machine.state.total == 0)
             let projected = try machine.formalProjection(of: machine.snapshot)
@@ -22,13 +22,13 @@ struct ProcessTurnContractTests {
             #expect(projected.value(for: saved) == .int(value))
         }
         let scanned = machine.snapshot
-        try machine.send(.scan)
+        try machine.step(.scan)
         #expect(machine.snapshot != scanned)
         #expect(try machine.enabledActions() == [.record])
         let completed = try machine.formalProjection(of: machine.snapshot)
         #expect(completed.value(for: position) == .string("Record"))
         #expect(completed.value(for: saved) == .int(3))
-        try machine.send(.record)
+        try machine.step(.record)
         #expect(machine.state.total == 3)
         let graph = try PendingScan.Machine.ValidationScenario.run("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
         #expect(graph.safetyViolations.isEmpty)
@@ -40,8 +40,8 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct AwaitedAction {
             var value = 0
-            @Process("Once") mutating func once() async { await increment() }
-            @Action("Increment") mutating func increment() { value += 1 }
+            @TLAName("Once") @Process static func once() async throws { try await increment() }
+            @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
         do {
@@ -57,8 +57,8 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct EarlyExit {
             var count = 0
-            @Process("Count") mutating func countOnce() async { await increment() }
-            mutating func increment() -> Progress<Void> {
+            @TLAName("Count") @Process static func countOnce() async throws { try await increment() }
+            @Step mutating func increment() -> Progress<Void> {
                 if count == 0 { return .pending }
                 count += 1
                 return .completed()
@@ -73,77 +73,49 @@ struct ProcessTurnContractTests {
         }
     }
 
-    @Test("An overflow rolls back this turn's writes and position but keeps the previous turn")
-    func rollbackOnFailure() throws {
-        var machine = try FailingTurn.Machine.makeMachine()
-        try machine.send(.prepare)
-        let before = machine.snapshot
-        #expect(machine.state.prepared)
-        #expect(!machine.state.started)
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.increment)
-        }
-        #expect(machine.snapshot == before)
-    }
-
-    @Test("The second transfer write either commits both changes or reports the unread debit without a successor",
-          arguments: [41, Int.max])
-    func transferAfterPending(credit: Int) throws {
+    @Test("The second transfer write commits both changes after the pending turn")
+    func transferAfterPending() throws {
         typealias Model = ProcessTransfer
+        let credit = 41
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         var machine = try Model.Machine.makeMachine(.init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
             try #require(successors.count == 1)
-            try machine.send(.prepare)
+            try machine.step(.prepare)
             #expect(machine.snapshot == successors[0].snapshot)
             #expect(machine.state == .init(prepared: prepared, credit: credit))
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string(next))
         }
 
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.settle) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.settle) }
         #expect(machine.snapshot == before)
-        if credit == 41 {
-            let successors = try machine.successors(for: .transfer)
-            try #require(successors.count == 1)
-            try machine.send(.transfer)
-            #expect(machine.snapshot == successors[0].snapshot)
-            #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
-            #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
-            try machine.send(.settle)
-            #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
-            #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
-            return
-        }
-
-        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(throws: overflow) { try machine.send(.transfer) }
-        #expect(machine.snapshot == before)
-        #expect(machine.state == .init(prepared: 2, credit: .max))
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        context.startRecordingOrderedIntAssignmentFailures()
-        var successors: [Model.Action] = []
-        var failures: [MachineActionEvaluationFailure<Model.Action>] = []
-        let found = try machine.visitValidationOutcomes(checking: &context) { action, _ in
-            successors.append(action)
-            return true
-        } onEvaluationFailure: { action, reason in
-            failures.append(.init(action: action, reason: reason))
-            return true
-        }
-        #expect(!found)
-        #expect(successors.isEmpty)
-        #expect(failures == [.init(action: .transfer, reason: overflow)])
-        #expect(machine.snapshot == before)
-
-        let observations = try #require(context.orderedIntAssignmentFailures)
-        try #require(observations.count == 1)
-        #expect(observations[0].actionOrdinal == 1)
-        #expect(observations[0].assignmentOrdinal == 2)
-        #expect(observations[0].reason == overflow)
-        #expect(observations[0].preceding == [7])
+        let successors = try machine.successors(for: .transfer)
+        try #require(successors.count == 1)
+        try machine.step(.transfer)
+        #expect(machine.snapshot == successors[0].snapshot)
+        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
+        try machine.step(.settle)
+        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
+
+    #if os(macOS) || os(Linux)
+    /// From a credit of `Int.max` the transfer turn's `credit += 1` overflows in the author's step, which stops the
+    /// process: the check catches the stop in a child process.
+    @Test("The transfer turn's overflow stops the process")
+    func transferOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? ProcessTransfer.Machine.makeMachine(.init(credit: .max)) else { return }
+            _ = try? machine.step(.prepare)
+            _ = try? machine.step(.prepare)
+            _ = try? machine.step(.transfer)
+        }
+    }
+    #endif
 
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",
           .enabled(if: pinnedTLCIsInstalled))
@@ -210,20 +182,20 @@ struct ProcessTurnContractTests {
         var machine = try InterleavedTurns.Machine.makeMachine()
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        try machine.send(.reserve(process: 1))
+        try machine.step(.reserve(process: 1))
         let first = machine.snapshot
         let firstResult = try machine.formalProjection(of: first)
         #expect(firstResult.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(0)]))
         #expect(firstResult.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("reserve")]))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.record(process: 2)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.record(process: 2)) }
         #expect(machine.snapshot == first)
-        try machine.send(.reserve(process: 2))
+        try machine.step(.reserve(process: 2))
         let bothResults = try machine.formalProjection(of: machine.snapshot)
         #expect(bothResults.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(2)]))
         #expect(bothResults.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("record")]))
-        try machine.send(.record(process: 1))
+        try machine.step(.record(process: 1))
         #expect(machine.state.total == 1)
-        try machine.send(.record(process: 2))
+        try machine.step(.record(process: 2))
         #expect(machine.state.total == 3)
     }
 

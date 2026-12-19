@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "RecordUnionSentinel")
+@TLAName("RecordUnionSentinel") @TLAModel
 package struct RecordUnionSentinelModel {
     package enum Sentinel: CaseIterable {
         @TLAName("NoBlock") case noBlock
@@ -10,28 +10,28 @@ package struct RecordUnionSentinelModel {
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: String }
     package typealias Value = OneOf<SignedBlock, Sentinel>
 
-    package var value: Value = oneOf(Set<Value>([
+    private(set) package var value: Value = #anyOf(Set<Value>([
         Value.second(Sentinel.noBlock),
         Value.first(SignedBlock(block: Block(account: "NoBlock", balance: 0), signature: "NoBlock")),
         Value.first(SignedBlock(block: Block(account: "account", balance: 3), signature: "signature"))
     ]))
 
-    @Action("create") mutating func create() {
-        require(value == Value.second(Sentinel.noBlock))
+    @Action mutating func create() throws {
+        try #when(value == Value.second(Sentinel.noBlock))
         value = Value.first(SignedBlock(block: Block(account: "NoBlock", balance: 0), signature: "NoBlock"))
     }
 
-    @Action("advance") mutating func advance() {
-        require(value != Value.second(Sentinel.noBlock))
+    @Action mutating func advance() throws {
+        try #when(value != Value.second(Sentinel.noBlock))
         let signed = value.firstValue!
-        require(signed.block.balance < 3)
+        try #when(signed.block.balance < 3)
         value = Value.first(SignedBlock(
             block: Block(account: signed.block.account, balance: signed.block.balance + 1),
             signature: signed.signature))
     }
 
-    @Action("clear") mutating func clear() {
-        require(value != Value.second(Sentinel.noBlock))
+    @Action mutating func clear() throws {
+        try #when(value != Value.second(Sentinel.noBlock))
         value = Value.second(Sentinel.noBlock)
     }
 }
@@ -42,7 +42,7 @@ extension RecordUnionSentinelModel {
     }
 }
 
-@TLAModel(named: "RecordUnionOrdering")
+@TLAName("RecordUnionOrdering") @TLAModel
 package struct RecordUnionOrderingModel {
     package struct First: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let z: Int }
     package struct Second: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let b: Int }
@@ -50,12 +50,12 @@ package struct RecordUnionOrderingModel {
     package typealias Tail = OneOf<Second, Third>
     package typealias Value = OneOf<First, Tail>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
 
-    package var value: Value = oneOf(Set<Value>([
+    private(set) package var value: Value = #anyOf(Set<Value>([
         Value.first(First(a: 2, z: 0)),
         Value.second(Tail.first(Second(a: 2, b: -1))),
         Value.second(Tail.second(Third(a: [1], c: true))),
@@ -63,15 +63,15 @@ package struct RecordUnionOrderingModel {
         Value.second(Tail.first(Second(a: 1, b: 9))),
         Value.second(Tail.second(Third(a: [], c: false)))
     ]))
-    @Control var pc: Location = .finish
+    private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
@@ -79,30 +79,30 @@ package struct RecordUnionOrderingModel {
     }
 }
 
-@TLAModel(named: "RecordUnionFieldDomain")
+@TLAName("RecordUnionFieldDomain") @TLAModel
 package struct RecordUnionFieldDomainModel {
     package struct Count: Hashable, Sendable, FormalCollectionElement { package let value: Int }
     package struct Flag: Hashable, Sendable, FormalCollectionElement { package let value: Bool }
     package typealias Value = OneOf<Count, Flag>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
 
-    package var value: Value = oneOf(Set<Value>([
+    private(set) package var value: Value = #anyOf(Set<Value>([
         Value.second(Flag(value: true)), Value.first(Count(value: 0)),
         Value.second(Flag(value: false)), Value.first(Count(value: -1))
     ]))
-    @Control var pc: Location = .finish
+    private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
@@ -110,7 +110,7 @@ package struct RecordUnionFieldDomainModel {
     }
 }
 
-@TLAModel(named: "SignedBlockAlternatives")
+@TLAName("SignedBlockAlternatives") @TLAModel
 package struct SignedBlockAlternativesModel {
     package enum NoBlock: CaseIterable {
         @TLAName("NoBlock") case value
@@ -138,12 +138,12 @@ package struct SignedBlockAlternativesModel {
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
 
-    package var value: Value = oneOf(Set<Value>([
+    private(set) package var value: Value = #anyOf(Set<Value>([
         .first(SignedBlock(
             block: .first(Genesis(type: "genesis", account: "public", balance: 2)),
             signature: Signature(data: "hash", signedWith: "private"))),
@@ -165,17 +165,17 @@ package struct SignedBlockAlternativesModel {
             signature: Signature(data: "hash", signedWith: "private"))),
         .second(NoBlock.value)
     ]))
-    package var ledger: [String: Value] = ["hash": .second(NoBlock.value)]
-    package var pending: [Value] = [.second(NoBlock.value)]
-    @Control var pc: Location = .finish
+    private(set) package var ledger: [String: Value] = ["hash": .second(NoBlock.value)]
+    private(set) package var pending: [Value] = [.second(NoBlock.value)]
+    private(set) var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {

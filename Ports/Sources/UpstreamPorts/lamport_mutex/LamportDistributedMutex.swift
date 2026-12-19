@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCLamportMutex")
+@TLAName("MCLamportMutex") @TLAModel
 package struct LamportDistributedMutexModel {
     package enum MessageKind: String, CaseIterable {
         case request = "req", acknowledgement = "ack", release = "rel"
@@ -19,11 +19,11 @@ package struct LamportDistributedMutexModel {
     @TLAName("maxClock") package let maximumClock: Int
     @TLAName("MaxNat") package let maximumNatural: Int
 
-    @TLAName("clock") package var clocks: [Int: Int]
-    @TLAName("req") package var requests: [Int: [Int: Int]]
-    @TLAName("ack") package var acknowledgements: [Int: Set<Int>]
-    package var network: [Int: [Int: [Message]]]
-    @TLAName("crit") package var inCriticalSection: Set<Int> = []
+    @TLAName("clock") private(set) package var clocks: [Int: Int]
+    @TLAName("req") private(set) package var requests: [Int: [Int: Int]]
+    @TLAName("ack") private(set) package var acknowledgements: [Int: Set<Int>]
+    private(set) package var network: [Int: [Int: [Message]]]
+    @TLAName("crit") private(set) package var inCriticalSection: Set<Int> = []
 
     init(processCount: Int, maximumClock: Int, maximumNatural: Int) {
         self.processCount = processCount
@@ -57,46 +57,46 @@ package struct LamportDistributedMutexModel {
         })
     }
 
-    @Action("Request") mutating func request(@In(\Self.processes) requester: Int) {
-        require(requests[requester]![requester]! == 0)
+    @TLAName("Request") @Action mutating func request(@In(\Self.processes) requester: Int) throws {
+        try #when(requests[requester]![requester]! == 0)
         requests[requester]![requester] = clocks[requester]!
         network[requester] = Self.broadcasting(Message(type: .request, clock: clocks[requester]!),
             from: requester, links: network[requester]!, count: processCount)
         acknowledgements[requester] = Set([requester])
     }
 
-    @Action("ReceiveRequest") mutating func receiveRequest(
+    @TLAName("ReceiveRequest") @Action mutating func receiveRequest(
         @In(\Self.processes) receiver: Int, @In(\Self.processes) sender: Int
-    ) {
-        require(receiver != sender && !network[sender]![receiver]!.isEmpty)
+    ) throws {
+        try #when(receiver != sender && !network[sender]![receiver]!.isEmpty)
         let message = network[sender]![receiver]![0]
-        require(message.type == .request)
+        try #when(message.type == .request)
         requests[receiver]![sender] = message.clock
         clocks[receiver] = (message.clock > clocks[receiver]! ? message.clock : clocks[receiver]!) + 1
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+        network[sender]![receiver]!.remove(at: 0)
         network[receiver]![sender]!.append(Message(type: .acknowledgement, clock: 0))
     }
 
-    @Action("ReceiveAck") mutating func receiveAcknowledgement(
+    @TLAName("ReceiveAck") @Action mutating func receiveAcknowledgement(
         @In(\Self.processes) receiver: Int, @In(\Self.processes) sender: Int
-    ) {
-        require(receiver != sender && !network[sender]![receiver]!.isEmpty)
-        require(network[sender]![receiver]![0].type == .acknowledgement)
-        acknowledgements[receiver] = acknowledgements[receiver]!.union([sender])
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+    ) throws {
+        try #when(receiver != sender && !network[sender]![receiver]!.isEmpty)
+        try #when(network[sender]![receiver]![0].type == .acknowledgement)
+        acknowledgements[receiver]!.insert(sender)
+        network[sender]![receiver]!.remove(at: 0)
     }
 
-    @Action("Enter") mutating func enter(@In(\Self.processes) requester: Int) {
-        require(acknowledgements[requester]! == Set(processes))
-        require(processes.allSatisfy { peer in
+    @TLAName("Enter") @Action mutating func enter(@In(\Self.processes) requester: Int) throws {
+        try #when(acknowledgements[requester]! == Set(processes))
+        try #when(processes.allSatisfy { peer in
             peer == requester || requests[requester]![peer]! == 0 || requests[requester]![requester]! < requests[requester]![peer]!
                 || (requests[requester]![requester]! == requests[requester]![peer]! && requester < peer)
         })
         inCriticalSection.insert(requester)
     }
 
-    @Action("Exit") mutating func exit(@In(\Self.processes) requester: Int) {
-        require(inCriticalSection.contains(requester))
+    @TLAName("Exit") @Action mutating func exit(@In(\Self.processes) requester: Int) throws {
+        try #when(inCriticalSection.contains(requester))
         inCriticalSection.remove(requester)
         network[requester] = Self.broadcasting(Message(type: .release, clock: 0),
             from: requester, links: network[requester]!, count: processCount)
@@ -104,18 +104,18 @@ package struct LamportDistributedMutexModel {
         acknowledgements[requester] = Set<Int>()
     }
 
-    @Action("ReceiveRelease") mutating func receiveRelease(
+    @TLAName("ReceiveRelease") @Action mutating func receiveRelease(
         @In(\Self.processes) receiver: Int, @In(\Self.processes) sender: Int
-    ) {
-        require(receiver != sender && !network[sender]![receiver]!.isEmpty)
-        require(network[sender]![receiver]![0].type == .release)
+    ) throws {
+        try #when(receiver != sender && !network[sender]![receiver]!.isEmpty)
+        try #when(network[sender]![receiver]![0].type == .release)
         requests[receiver]![sender] = 0
-        network[sender]![receiver] = Array(network[sender]![receiver]!.dropFirst())
+        network[sender]![receiver]!.remove(at: 0)
     }
 
     @Constraint var boundedClocks: Bool { processes.allSatisfy { process in clocks[process]! <= maximumClock } }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         let population = Set(processes)
         return inCriticalSection.isSubset(of: population) && Set(clocks.keys) == population && Set(requests.keys) == population
             && Set(acknowledgements.keys) == population && Set(network.keys) == population
@@ -127,10 +127,10 @@ package struct LamportDistributedMutexModel {
                     }
             }
     }
-    @Invariant("BoundedNetwork") var boundedNetwork: Bool {
+    @TLAName("BoundedNetwork") @Invariant var boundedNetwork: Bool {
         processes.allSatisfy { sender in processes.allSatisfy { receiver in network[sender]![receiver]!.count <= 3 } }
     }
-    @Invariant("Mutex") var mutex: Bool { inCriticalSection.count <= 1 }
+    @TLAName("Mutex") @Invariant var mutex: Bool { inCriticalSection.count <= 1 }
 }
 
 package enum LamportDistributedMutexChecks {

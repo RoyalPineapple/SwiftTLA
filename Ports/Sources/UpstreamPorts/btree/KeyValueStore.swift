@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "kvstore")
+@TLAName("kvstore") @TLAModel
 package struct KeyValueStoreModel {
     package enum Atom: String, CaseIterable {
         case a = "A", b = "B", c = "C"
@@ -29,11 +29,11 @@ package struct KeyValueStoreModel {
     @TLAName("NIL") package let noResult: Atom
     @TLAName("MISSING") package let missingValue: Atom
 
-    @TLAName("op") package var operation: Atom
-    @TLAName("args") package var arguments: Arguments
-    @TLAName("ret") package var result: Atom
-    @TLAName("dict") package var entries: [Atom: Atom]
-    @TLAName("state") package var phase: Phase = .ready
+    @TLAName("op") private(set) package var operation: Atom
+    @TLAName("args") private(set) package var arguments: Arguments
+    @TLAName("ret") private(set) package var result: Atom
+    @TLAName("dict") private(set) package var entries: [Atom: Atom]
+    @TLAName("state") private(set) package var phase: Phase = .ready
 
     static let operations = Set([Atom.get, Atom.insert, Atom.delete, Atom.update])
 
@@ -53,80 +53,80 @@ package struct KeyValueStoreModel {
         !values.contains(noResult) && !Self.operations.contains(noResult) && noResult != missingValue
     }
 
-    @Action("GetReq") mutating func getRequest(@In(\Self.keys) key: Atom) {
-        require(phase == .ready)
+    @TLAName("GetReq") @Action mutating func getRequest(@In(\Self.keys) key: Atom) throws {
+        try #when(phase == .ready)
         operation = .get
         arguments = Arguments.second([key])
         result = noResult
         phase = .working
     }
 
-    @Action("GetResp") mutating func getResponse() {
-        require(operation == .get)
-        let values = arguments.secondValue!
-        result = entries[values[0]]!
+    @TLAName("GetResp") @Action mutating func getResponse() throws {
+        try #when(operation == .get)
+        result = entries[arguments.secondValue![0]]!
         phase = .ready
     }
 
-    @Action("InsertReq") mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
-        require(phase == .ready)
+    @TLAName("InsertReq") @Action mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
+        try #when(phase == .ready)
         operation = .insert
         arguments = Arguments.second([key, value])
         result = noResult
         phase = .working
     }
 
-    @Action("InsertResp") mutating func insertResponse() {
-        require(operation == .insert && phase == .working)
+    @TLAName("InsertResp") @Action mutating func insertResponse() throws {
+        try #when(operation == .insert && phase == .working)
         let args = arguments.secondValue!
         let absent = entries[args[0]]! == missingValue
         result = absent ? Atom.ok : Atom.error
-        entries[args[0]] = absent ? args[1] : entries[args[0]]!
+        if absent {
+            entries[args[0]] = args[1]
+        }
         phase = .ready
     }
 
-    @Action("UpdateReq") mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
-        require(phase == .ready)
+    @TLAName("UpdateReq") @Action mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
+        try #when(phase == .ready)
         operation = .update
         arguments = Arguments.second([key, value])
         result = noResult
         phase = .working
     }
 
-    @Action("UpdateResp") mutating func updateResponse() {
-        require(operation == .update)
+    @TLAName("UpdateResp") @Action mutating func updateResponse() throws {
+        try #when(operation == .update)
         let args = arguments.secondValue!
         let present = values.contains(entries[args[0]]!)
         result = present ? Atom.ok : Atom.error
-        entries[args[0]] = present ? args[1] : entries[args[0]]!
+        if present {
+            entries[args[0]] = args[1]
+        }
         phase = .ready
     }
 
-    @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) {
-        require(phase == .ready)
+    @Fair(on: \Self.operation) @TLAName("DeleteReq") @Action mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
+        try #when(phase == .ready)
         operation = .delete
         arguments = Arguments.second([key])
         result = noResult
         phase = .working
     }
 
-    @Action("DeleteResp") mutating func deleteResponse() {
-        require(operation == .delete)
+    @TLAName("DeleteResp") @Action mutating func deleteResponse() throws {
+        try #when(operation == .delete)
         result = .ok
         phase = .ready
         entries[arguments.secondValue![0]] = missingValue
     }
 
-    @Fairness var deleteProgress: FairnessRule<Action> { .weak(.deleteRequest, on: operation) }
-
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (arguments == Arguments.first(noResult) || keys.contains { key in
             arguments == Arguments.second([key]) || values.contains { value in arguments == Arguments.second([key, value]) }
         }) && Set(entries.keys) == keys
             && keys.allSatisfy { key in values.contains(entries[key]!) || entries[key]! == missingValue }
             && (Self.operations.contains(operation) || operation == noResult)
             && (values.contains(result) || result == .ok || result == .error || result == missingValue || result == noResult)
-            && (phase == .ready || phase == .working)
     }
 }
 

@@ -48,19 +48,19 @@ struct CollectionDomainTests {
             enum Transaction: CaseIterable, Sendable { case t1, t2 }
             private static let keys = Set<Key>([.k1, .k2])
             private static let transactionIDs = Set<Transaction>([.t1, .t2])
-            @Control var readKeys: [Transaction: Set<Key>]
+            var readKeys: [Transaction: Set<Key>]
             var tx: Set<Transaction> = []
             init() {
                 readKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
             }
             private var transactions: Set<Transaction> { Self.transactionIDs }
-            @Process("SlotTest")
-            mutating func transaction(@In(\Self.transactions) id: Transaction) async {
-                await start(id)
+            @TLAName("SlotTest") @Process
+            static func transaction(@In(\Self.transactions) id: Transaction) async throws {
+                try await start(id)
             }
-            mutating func start(_ id: Transaction) {
+            @Step mutating func start(_ id: Transaction) throws {
                 tx.insert(id)
-                let reads = oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
+                let reads = try #oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
                 readKeys[id] = reads
             }
         }

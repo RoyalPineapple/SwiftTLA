@@ -210,15 +210,11 @@ struct TypedFacadeContractTests {
     }
   }
 
-  @Test("removed typed builders and malformed struct operations report source-local errors")
+  @Test("malformed struct operations report source-local errors")
   func invalidTypedDSLReportsSourceLocalDiagnostics() throws {
     let build = try buildExternalConsumer("InvalidTypedDSL")
 
     #expect(build.status != 0)
-    let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-    for line in 4...6 {
-      #expect(errors.contains { $0.contains("InvalidTypedDSL.swift:\(line):") && $0.contains("no macro named 'spec'") })
-    }
     #expect(build.output.contains("The domain of 'person' is a finite collection of the parameter's type."))
     #expect(build.output.contains("'person' has infinitely many values: write its domain"))
 

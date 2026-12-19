@@ -2,38 +2,35 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SelectedInitialStateModel {
-    @_FixtureState struct State {
-        var value: Int
-        var copy: Int
-        var neighbor: Int
-    }
-    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+/// `copy` and `neighbor` start from the chosen `value`.
+@TLAName("SelectedInitialState") @TLAModel
+struct SelectedInitialStateModel {
+    private(set) var value: Int
+    private(set) var copy: Int
+    private(set) var neighbor: Int
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SelectedInitialState") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(IntRange(0, through: 100_000)),
-                copy: .value(State.initial(\.value) + 1),
-                neighbor: .oneOf(IntRange(State.initial(\.value), through: State.initial(\.value) + 1)))
-            Algorithm("selectedInitialState", label: "SelectedInitialState") {
-                Invariant("NeighborWithinCopy") { state.neighbor <= state.copy }
-                Do(Action.advance) { state.value += 1 }
-            }
-        }
+    init() {
+        value = #anyOf(0...100_000)
+        copy = value + 1
+        neighbor = #anyOf(value...value + 1)
     }
+
+    @TLAName("selectedInitialState") @Process
+    private static func run() async throws {
+        try await advance()
+    }
+
+    @Step private mutating func advance() {
+        value += 1
+    }
+
+    @TLAName("NeighborWithinCopy") @Invariant var neighborWithinCopy: Bool { neighbor <= copy }
 }
 
-@TLAModel(.fixture)
-enum FiniteSetInitialStateModel {
-    @_FixtureState struct State { var value: Int }
-    enum Action: Hashable, Sendable {}
+/// A model with state and no steps: its states are its three starts.
+@TLAModel
+struct FiniteSetInitialStateModel {
+    private(set) var value: Int = #anyOf(Set<Int>([1, 2, 3]))
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope, value: .oneOf(Set<Int>([1, 2, 3])))
-            Invariant("TypeOK") { state.value >= 1 && state.value <= 3 }
-        }
-    }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { value >= 1 && value <= 3 }
 }

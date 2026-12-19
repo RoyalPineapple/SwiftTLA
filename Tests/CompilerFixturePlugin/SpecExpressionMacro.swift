@@ -309,22 +309,16 @@ private final class DSLRewriter: SyntaxRewriter {
                 return binding
             }
             guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-                  ["parameter", "checkingRegister"].contains(member.declName.baseName.sourceIdentifierName),
+                  member.declName.baseName.sourceIdentifierName == "parameter",
                   member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameterScope else { return binding }
-            if member.declName.baseName.sourceIdentifierName == "parameter" {
-                let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
-                guard labels.isEmpty || (labels.count == 1
-                    && labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty == false) else {
-                    context.diagnose(Diagnostic(node: Syntax(source), message: ParameterLabelDiagnostic()))
-                    return binding
-                }
+            let labels: [LabeledExprSyntax] = call.arguments.filter { $0.label?.text == "label" }
+            guard labels.isEmpty || (labels.count == 1
+                && labels.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue?.isEmpty == false) else {
+                context.diagnose(Diagnostic(node: Syntax(source), message: ParameterLabelDiagnostic()))
+                return binding
             }
             guard node.bindingSpecifier.text == "let" else {
-                if member.declName.baseName.sourceIdentifierName == "checkingRegister" {
-                    context.diagnose(Diagnostic(node: Syntax(source), message: CheckingRegisterBindingDiagnostic()))
-                } else {
-                    context.diagnose(Diagnostic(node: Syntax(source), message: ParameterBindingDiagnostic()))
-                }
+                context.diagnose(Diagnostic(node: Syntax(source), message: ParameterBindingDiagnostic()))
                 return binding
             }
             var arguments = Array(call.arguments)
@@ -572,12 +566,6 @@ private struct ParameterBindingDiagnostic: DiagnosticMessage {
     let diagnosticID = MessageID(domain: "SwiftTLA", id: "invalid-parameter-binding")
     let severity: DiagnosticSeverity = .error
     let message = "A model parameter must be an immutable named let binding in the specification scope."
-}
-
-private struct CheckingRegisterBindingDiagnostic: DiagnosticMessage {
-    let diagnosticID = MessageID(domain: "SwiftTLA", id: "invalid-checking-register-binding")
-    let severity: DiagnosticSeverity = .error
-    let message = "A checking register must be an immutable named let binding in the specification scope."
 }
 
 private struct StateBindingDiagnostic: DiagnosticMessage {

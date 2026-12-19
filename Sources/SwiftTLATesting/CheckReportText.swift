@@ -1,0 +1,116 @@
+/// The text of a `CheckReport`: the report's `description` and the issue `#check` records.
+///
+/// The outcome comes first, then what was checked under which limits, what the search reached, where a crash stopped
+/// the process, and the steps to the finding. A trace shows its starting state whole and then, at each step, only the
+/// fields the step changed, as `name: old → new`. `verbose` shows every field of every state instead.
+enum CheckReportText {
+    static func render(_ report: CheckReport, verbose: Bool) -> String {
+        var sections = [headline(report)]
+        sections.append(lines("Checked", [
+            "Claims: " + list(report.claimsChecked.map { "\($0) \(text(report.claims[$0] ?? .undetermined))" }),
+            "Left out: " + list(report.claimsLeftOut),
+            "Constraints: " + list(report.constraintsApplied),
+            "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
+            "A state with no possible step: " + (report.stoppingAllowed ? "allowed" : "a finding"),
+            "State limit: \(report.maximumStates)"
+        ]))
+        if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
+            sections.append(lines("Reached", [
+                "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
+            ]))
+        } else {
+            sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
+        }
+        if case .crashed(let crash) = report.outcome {
+            var crashLines = ["While running: " + (crash.during ?? "not known: the traced rerun did not crash")]
+            if let message = crash.message { crashLines.append("Swift said: " + message) }
+            if let file = crash.file { crashLines.append("At: " + file + (crash.line.map { ":\($0)" } ?? "")) }
+            crashLines.append("Signal: " + crash.signal)
+            sections.append(lines("Crash", crashLines))
+        }
+        if let trace = report.trace {
+            sections.append(lines("Trace", steps(trace, verbose: verbose)))
+        }
+        for name in report.witnesses.keys.sorted() {
+            if let witness = report.witnesses[name] {
+                sections.append(lines("Witness: \(name) is reached", steps(witness, verbose: verbose)))
+            }
+        }
+        return sections.joined(separator: "\n\n")
+    }
+
+    static func headline(_ report: CheckReport) -> String {
+        let model = report.model
+        switch report.outcome {
+        case .held:
+            return "\(model) held: every checked claim holds."
+        case .violated(let claim):
+            return "\(model) violated \(claim)."
+        case .stopped:
+            return "\(model) stopped: the search reached a state where no step is possible and nothing has finished."
+        case .crashed(let crash):
+            let place = crash.during.map { " in " + $0 } ?? ""
+            return "\(model) crashed\(place)" + (crash.message.map { ": " + $0 } ?? "") + "."
+        case .stateLimitReached:
+            return "\(model) did not finish: the search reached its limit of \(report.maximumStates) states."
+        case .undetermined(let claim):
+            return "\(model) left \(claim) undetermined: the checker could not decide it."
+        }
+    }
+
+    /// One numbered line for each state of the trace: `0. start: …`, then `1. action: changes`.
+    static func steps(_ trace: CheckReport.Trace, verbose: Bool) -> [String] {
+        var result: [String] = []
+        var previous: [String: String]?
+        for (index, step) in trace.steps.enumerated() {
+            let fields: String
+            if let previous, !verbose {
+                fields = changes(from: previous, to: step.state)
+            } else {
+                fields = whole(step.state)
+            }
+            // A step without an action inside a trace is a step where the state stays, in a cycle that stutters.
+            var line = "\(index). \(step.action ?? (index == 0 ? "start" : "the state stays")): \(fields)"
+            if index == trace.cycleStart { line += "  ← the cycle starts here" }
+            result.append(line)
+            previous = step.state
+        }
+        if let start = trace.cycleStart, trace.steps.count > start + 1 {
+            result.append("The last step returns to state \(start); steps \(start + 1) to \(trace.steps.count - 1) "
+                + "repeat forever.")
+        }
+        return result
+    }
+
+    static func whole(_ state: [String: String]) -> String {
+        state.isEmpty ? "no fields" : state.keys.sorted().map { "\($0): \(state[$0] ?? "")" }.joined(separator: ", ")
+    }
+
+    static func changes(from before: [String: String], to after: [String: String]) -> String {
+        let changed = Set(before.keys).union(after.keys).sorted().compactMap { name -> String? in
+            switch (before[name], after[name]) {
+            case (let old?, let new?) where old != new: "\(name): \(old) → \(new)"
+            case (nil, let new?): "\(name): \(new)"
+            case (_?, nil): "\(name): gone"
+            default: nil
+            }
+        }
+        return changed.isEmpty ? "no field changed" : changed.joined(separator: ", ")
+    }
+
+    static func text(_ result: CheckReport.ClaimResult) -> String {
+        switch result {
+        case .held: "held"
+        case .violated: "violated"
+        case .reached: "reached"
+        case .notReached: "not reached"
+        case .undetermined: "undetermined"
+        }
+    }
+
+    private static func list(_ names: [String]) -> String { names.isEmpty ? "none" : names.joined(separator: ", ") }
+
+    private static func lines(_ title: String, _ body: [String]) -> String {
+        ([title] + body.map { "  " + $0 }).joined(separator: "\n")
+    }
+}

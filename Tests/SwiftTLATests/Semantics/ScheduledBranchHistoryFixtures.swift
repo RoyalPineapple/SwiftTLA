@@ -3,25 +3,25 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScheduledBranchHistoryMatrix {
-    var mode: Int = oneOf(0...5)
-    var x: Int = 0
-    var y: Int = 0
-    var result: Int = 0
-    var zero: Int = 0
+    private(set) var mode: Int = #anyOf(0...5)
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
+    private(set) var result: Int = 0
+    private(set) var zero: Int = 0
 
-    @Action("pick") mutating func pick() {
+    @Action mutating func pick() {
         prefix()
         branches()
     }
 
-    @Action("pickTree") mutating func pickTree() {
+    @Action mutating func pickTree() throws {
         prefix()
-        let candidate = oneOf(0...1)
-        require(candidate == 0)
+        let candidate = try #oneOf(0...1)
+        try #when(candidate == 0)
         branches()
     }
 
-    @Action("plain") mutating func plain() {
+    @Action mutating func plain() {
         prefix()
     }
 

@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -30,24 +29,14 @@ struct NativeTemporalCheckingTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum UnreachableCounter {
-    @_FixtureState struct State {
-        var count: Int = 0
+/// The counter alternates between 0 and 1 forever, so a fair behaviour never reaches 2.
+@TLAModel
+struct UnreachableCounter {
+    private(set) var count: Int = 0
+
+    @Fair @Action mutating func advance() {
+        count = 1 - count
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "UnreachableCounter") { state in
-            Algorithm("counter", label: "Counter", fairness: .weak) {
-                While(Action.advance, true) {
-                    Assign(state.count, to: 1 - state.count)
-                }
-                Eventually("ReachesTwo", state.count == 2)
-            }
-        }
-    }
+    @TLAName("ReachesTwo") @Temporal var reachesTwo: TemporalProperty { .eventually(count == 2) }
 }

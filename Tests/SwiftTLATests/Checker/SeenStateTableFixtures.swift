@@ -5,16 +5,16 @@ import SwiftTLAMacros
 /// before it grows, with every interior state reached along two edges.
 @TLAModel
 struct SeenStateGrid {
-    var x: Int = 0
-    var y: Int = 0
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
 
-    @Action("right") mutating func right() {
-        require(x < 149)
+    @Action mutating func right() throws {
+        try #when(x < 149)
         x += 1
     }
 
-    @Action("up") mutating func up() {
-        require(y < 149)
+    @Action mutating func up() throws {
+        try #when(y < 149)
         y += 1
     }
 }

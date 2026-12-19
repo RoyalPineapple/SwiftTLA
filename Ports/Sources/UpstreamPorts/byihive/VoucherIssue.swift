@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "VoucherIssue")
+@TLAName("VoucherIssue") @TLAModel
 package struct VoucherIssueModel {
     package enum Voucher: CaseIterable {
         case v1, v2, v3
@@ -51,13 +51,13 @@ package struct VoucherIssueModel {
     @TLAName("H") package let holders: Set<Participant>
     @TLAName("I") package let issuers: Set<Participant>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
-    @TLAName("hState") package var holderState: [Participant: ParticipantPhase]
-    @TLAName("iState") package var issuerState: [Participant: ParticipantPhase]
-    @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-    @TLAName("vtpIPrepared") package var preparedParticipants: Set<Participant> = []
-    @TLAName("msgs") package var messages: Set<Message> = []
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: VoucherStatus]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
+    @TLAName("hState") private(set) package var holderState: [Participant: ParticipantPhase]
+    @TLAName("iState") private(set) package var issuerState: [Participant: ParticipantPhase]
+    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = .initial
+    @TLAName("vtpIPrepared") private(set) package var preparedParticipants: Set<Participant> = []
+    @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(vouchers: Set<Voucher>, holders: Set<Participant>, issuers: Set<Participant>) {
         self.vouchers = vouchers
@@ -81,108 +81,111 @@ package struct VoucherIssueModel {
     var issueMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.issue))) }
     var abortMessage: Message { Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort))) }
 
-    var allVouchersAreUnissued: Bool { Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom])).contains(voucherStatus) }
-    var allLifecyclesAreInitial: Bool { Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial])).contains(lifecyclePhase) }
+    var allVouchersAreUnissued: Bool {
+        Set(voucherStatus.keys) == vouchers && vouchers.allSatisfy { voucher in voucherStatus[voucher]! == .phantom }
+    }
+    var allLifecyclesAreInitial: Bool {
+        Set(lifecyclePhase.keys) == vouchers && vouchers.allSatisfy { voucher in lifecyclePhase[voucher]! == .initial }
+    }
 
-    @Action("VTPRcvPrepared") mutating func providerRecordsPreparedPair(
+    @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) holder: Participant,
-        @In(\Self.participants) issuer: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(transactionProviderState == ProviderPhase.initial)
-        require(messages.contains(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder))))
-        require(messages.contains(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer)))))
+        @In(\Self.participants) issuer: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(transactionProviderState == .initial)
+        try #when(messages.contains(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder))))
+        try #when(messages.contains(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer)))))
         preparedParticipants.insert(holder)
         preparedParticipants.insert(issuer)
     }
 
-    @Action("VTPIssue") mutating func providerIssue(@In(\Self.vouchers) voucher: Voucher) {
-        require(voucherStatus[voucher]! == VoucherStatus.phantom)
-        require(lifecyclePhase[voucher]! == LifecyclePhase.initial)
-        require(transactionProviderState == ProviderPhase.initial)
-        require(preparedParticipants == participants)
-        transactionProviderState = ProviderPhase.done
-        voucherStatus[voucher] = VoucherStatus.valid
-        lifecyclePhase[voucher] = LifecyclePhase.working
+    @TLAName("VTPIssue") @Action mutating func providerIssue(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher]! == .phantom)
+        try #when(lifecyclePhase[voucher]! == .initial)
+        try #when(transactionProviderState == .initial)
+        try #when(preparedParticipants == participants)
+        transactionProviderState = .done
+        voucherStatus[voucher] = .valid
+        lifecyclePhase[voucher] = .working
         messages.insert(issueMessage)
     }
 
-    @Action("VTPAbort") mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) {
-        require(voucherStatus[voucher]! == VoucherStatus.phantom)
-        require(lifecyclePhase[voucher]! == LifecyclePhase.initial)
-        require(transactionProviderState == ProviderPhase.initial)
-        transactionProviderState = ProviderPhase.done
+    @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
+        try #when(voucherStatus[voucher]! == .phantom)
+        try #when(lifecyclePhase[voucher]! == .initial)
+        try #when(transactionProviderState == .initial)
+        transactionProviderState = .done
         messages.insert(abortMessage)
     }
 
-    @Action("HPrepare") mutating func holderPrepare(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(holderState[holder]! == ParticipantPhase.waiting)
-        holderState[holder] = ParticipantPhase.prepared
+    @TLAName("HPrepare") @Action mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(holderState[holder]! == .waiting)
+        holderState[holder] = .prepared
         messages.insert(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder)))
     }
 
-    @Action("HChooseToAbort") mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(holderState[holder]! == ParticipantPhase.waiting)
-        holderState[holder] = ParticipantPhase.aborted
+    @TLAName("HChooseToAbort") @Action mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(holderState[holder]! == .waiting)
+        holderState[holder] = .aborted
     }
 
-    @Action("HRcvIssueMsg") mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) {
-        require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus))
-        require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase))
-        require(holderState[holder]! == ParticipantPhase.waiting)
-        require(messages.contains(issueMessage))
-        holderState[holder] = ParticipantPhase.holding
+    @TLAName("HRcvIssueMsg") @Action mutating func holderReceivesIssue(@In(\Self.holders) holder: Participant) throws {
+        try #when(Set(voucherStatus.keys) == vouchers)
+        try #when(Set(lifecyclePhase.keys) == vouchers)
+        try #when(holderState[holder]! == .waiting)
+        try #when(messages.contains(issueMessage))
+        holderState[holder] = .holding
     }
 
-    @Action("HRcvAbortMsg") mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(holderState[holder]! == ParticipantPhase.waiting)
-        require(messages.contains(abortMessage))
-        holderState[holder] = ParticipantPhase.aborted
+    @TLAName("HRcvAbortMsg") @Action mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(holderState[holder]! == .waiting)
+        try #when(messages.contains(abortMessage))
+        holderState[holder] = .aborted
     }
 
-    @Action("IPrepare") mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        issuerState[issuer] = ParticipantPhase.prepared
+    @TLAName("IPrepare") @Action mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(issuerState[issuer]! == .waiting)
+        issuerState[issuer] = .prepared
         messages.insert(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer))))
     }
 
-    @Action("IChooseToAbort") mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        issuerState[issuer] = ParticipantPhase.aborted
+    @TLAName("IChooseToAbort") @Action mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(issuerState[issuer]! == .waiting)
+        issuerState[issuer] = .aborted
     }
 
-    @Action("IRcvIssueMsg") mutating func issuerReceivesIssue(@In(\Self.issuers) issuer: Participant) {
-        require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus))
-        require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase))
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        require(messages.contains(issueMessage))
-        issuerState[issuer] = ParticipantPhase.issued
+    @TLAName("IRcvIssueMsg") @Action mutating func issuerReceivesIssue(@In(\Self.issuers) issuer: Participant) throws {
+        try #when(Set(voucherStatus.keys) == vouchers)
+        try #when(Set(lifecyclePhase.keys) == vouchers)
+        try #when(issuerState[issuer]! == .waiting)
+        try #when(messages.contains(issueMessage))
+        issuerState[issuer] = .issued
     }
 
-    @Action("IRcvAbortMsg") mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreUnissued)
-        require(allLifecyclesAreInitial)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        require(messages.contains(abortMessage))
-        issuerState[issuer] = ParticipantPhase.aborted
+    @TLAName("IRcvAbortMsg") @Action mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) throws {
+        try #when(allVouchersAreUnissued)
+        try #when(allLifecyclesAreInitial)
+        try #when(issuerState[issuer]! == .waiting)
+        try #when(messages.contains(abortMessage))
+        issuerState[issuer] = .aborted
     }
 
-    @Invariant("VTPTypeOK") var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.phantom, .valid])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.initial, .working])).contains(lifecyclePhase)
-            && Dictionary.all(from: holders, to: Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted])).contains(holderState)
-            && Dictionary.all(from: issuers, to: Set<ParticipantPhase>([.waiting, .prepared, .issued, .aborted])).contains(issuerState)
-            && Set<ProviderPhase>([.initial, .done]).contains(transactionProviderState)
+    @TLAName("VTPTypeOK") @Invariant var typeOK: Bool {
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers && Set(holderState.keys) == holders
+            && Set(issuerState.keys) == issuers
+            && holders.allSatisfy { holder in Set<ParticipantPhase>([.waiting, .prepared, .holding, .aborted]).contains(holderState[holder]!) }
+            && issuers.allSatisfy { issuer in Set<ParticipantPhase>([.waiting, .prepared, .issued, .aborted]).contains(issuerState[issuer]!) }
             && preparedParticipants.isSubset(of: participants)
             && messages.allSatisfy { message in
                 message == issueMessage || message == abortMessage
@@ -191,15 +194,15 @@ package struct VoucherIssueModel {
             }
     }
 
-    @Invariant("VTPConsistent") var consistent: Bool {
+    @TLAName("VTPConsistent") @Invariant var consistent: Bool {
         holders.allSatisfy { h in
             issuers.allSatisfy { i in
-                !(holderState[h]! == ParticipantPhase.holding && issuerState[i]! == ParticipantPhase.aborted)
-                    && !(holderState[h]! == ParticipantPhase.aborted && issuerState[i]! == ParticipantPhase.issued)
+                !(holderState[h]! == .holding && issuerState[i]! == .aborted)
+                    && !(holderState[h]! == .aborted && issuerState[i]! == .issued)
             }
         }
     }
-    @Refinement("VSpec")
+    @TLAName("VSpec") @Refinement
     var lifeCycle: (configuration: VoucherLifeCycleModel.Configuration, state: VoucherLifeCycleModel.State) {
         (configuration: .init(vouchers: SwiftTLA.formalProjection(vouchers)),
          state: .init(voucherStatus: SwiftTLA.formalProjection(voucherStatus), lifecyclePhase: SwiftTLA.formalProjection(lifecyclePhase)))

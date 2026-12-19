@@ -47,6 +47,7 @@ import SwiftTLAMacros
 ///
 /// A step that branches writes its array elements inside the branches: the generated run changes an
 /// array's own buffer for an element write in a branch or in a step without branches.
+@Fair
 @TLAModel
 struct BipartiteMatching {
     enum Location: String, CaseIterable, Sendable {
@@ -61,31 +62,31 @@ struct BipartiteMatching {
     let targets: [Int]
 
     /// The right vertex matched to each left vertex; zero for a left vertex with no partner.
-    var partner: [Int]
+    private(set) var partner: [Int]
     /// The left vertex matched to each right vertex; zero for a free right vertex.
-    var owner: [Int]
+    private(set) var owner: [Int]
     /// The root of the last round that read each right vertex as a candidate; zero for one never read.
-    var seen: [Int]
+    private(set) var seen: [Int]
     /// The left vertex each left vertex was last entered from; zero for one never entered from another.
-    var from: [Int]
+    private(set) var from: [Int]
     /// The right vertex each left vertex was last entered through; zero where `from` is zero.
-    var via: [Int]
+    private(set) var via: [Int]
     /// The position in `targets` of the last candidate each left vertex has read in the round that
     /// entered it last.
-    var cursor: [Int]
+    private(set) var cursor: [Int]
     /// The left vertex of the current round. Every left vertex before it has a partner.
-    var root: Int = 0
+    private(set) var root: Int = 0
     /// The left vertex whose candidates are being read; zero between two rounds.
-    var current: Int = 0
+    private(set) var current: Int = 0
     /// The candidate read last.
-    var candidate: Int = 0
+    private(set) var candidate: Int = 0
     /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
-    var walker: Int = 0
+    private(set) var walker: Int = 0
     /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
-    var gift: Int = 0
+    private(set) var gift: Int = 0
     /// The root has no augmenting path.
-    var failed: Bool = false
-    var pc: Location = .nextLeft
+    private(set) var failed: Bool = false
+    private(set) var pc: Location = .nextLeft
 
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int]) {
         self.leftCount = leftCount
@@ -112,10 +113,8 @@ struct BipartiteMatching {
             }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Action("nextLeft") mutating func nextLeft() {
-        require(pc == .nextLeft)
+    @Action mutating func nextLeft() throws {
+        try #when(pc == .nextLeft)
         if root < leftCount && !failed {
             root += 1
             cursor[root - 1] = offsets[root - 1]
@@ -126,13 +125,13 @@ struct BipartiteMatching {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action mutating func finish() throws {
+        try #when(pc == .finish)
         pc = .done
     }
 
-    @Action("scan") mutating func scan() {
-        require(pc == .scan)
+    @Action mutating func scan() throws {
+        try #when(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if current == root {
                 failed = true
@@ -160,8 +159,8 @@ struct BipartiteMatching {
         }
     }
 
-    @Action("descend") mutating func descend() {
-        require(pc == .descend)
+    @Action mutating func descend() throws {
+        try #when(pc == .descend)
         seen[candidate - 1] = root
         from[owner[candidate - 1] - 1] = current
         via[owner[candidate - 1] - 1] = candidate
@@ -170,8 +169,8 @@ struct BipartiteMatching {
         pc = .scan
     }
 
-    @Action("augment") mutating func augment() {
-        require(pc == .augment)
+    @Action mutating func augment() throws {
+        try #when(pc == .augment)
         if walker == root {
             owner[gift - 1] = walker
             partner[walker - 1] = gift
@@ -189,11 +188,11 @@ struct BipartiteMatching {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action mutating func Terminating() throws {
+        try #when(pc == .done)
     }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         partner.count == leftCount && from.count == leftCount
             && via.count == leftCount && cursor.count == leftCount
             && owner.count == rightCount && seen.count == rightCount
@@ -222,7 +221,7 @@ struct BipartiteMatching {
     // The matching is a partial injection along candidate edges: each partner is a candidate of its
     // left vertex and is owned by it, and each owned right vertex is its owner's partner, except
     // the right vertex an augmentation is about to hand on, which its old owner has given up.
-    @Invariant("matchingIsAPartialInjectionOfCandidates") var matchingIsAPartialInjectionOfCandidates: Bool {
+    @Invariant var matchingIsAPartialInjectionOfCandidates: Bool {
         (0..<leftCount).allSatisfy { left in
             partner[left] == 0
                 || (owner[partner[left] - 1] == (left + 1)
@@ -238,7 +237,7 @@ struct BipartiteMatching {
 
     // Rounds go in number order: every left vertex before the root has a partner, and every one
     // after it has none and has never been entered.
-    @Invariant("leftVerticesBeforeTheRootAreMatched") var leftVerticesBeforeTheRootAreMatched: Bool {
+    @Invariant var leftVerticesBeforeTheRootAreMatched: Bool {
         (0..<leftCount).allSatisfy { left in
             ((left + 1) >= root || partner[left] > 0)
                 && ((left + 1) <= root || (partner[left] == 0 && from[left] == 0))
@@ -249,7 +248,7 @@ struct BipartiteMatching {
     // During a search, every right vertex the round has seen is free only if it is the one being
     // handed on, and its owner was entered through it from a left vertex the round has entered,
     // which had read it: the root or the owner of another seen right vertex.
-    @Invariant("searchFollowsAlternatingPaths") var searchFollowsAlternatingPaths: Bool {
+    @Invariant var searchFollowsAlternatingPaths: Bool {
         walker != 0 || current == 0
             || (0..<rightCount).allSatisfy { right in
                 seen[right] != root || root == 0
@@ -265,7 +264,7 @@ struct BipartiteMatching {
 
     // An augmentation walks from the left vertex that found a free right vertex back to the root:
     // the walker was entered by the round, and the right vertex it takes was read by it.
-    @Invariant("augmentationWalksBackToTheRoot") var augmentationWalksBackToTheRoot: Bool {
+    @Invariant var augmentationWalksBackToTheRoot: Bool {
         walker == 0
             || ((walker == root || seen[via[walker - 1] - 1] == root)
                 && seen[gift - 1] == root
@@ -277,7 +276,7 @@ struct BipartiteMatching {
     // vertices it entered are the root and the owners of the right vertices it saw. Every
     // candidate of each of them is seen and owned, so their candidates are matched to the entered
     // vertices other than the root: one right vertex fewer than there are left vertices (Hall).
-    @Invariant("failureIsAHallViolation") var failureIsAHallViolation: Bool {
+    @Invariant var failureIsAHallViolation: Bool {
         !failed || (
             root > 0 && partner[root - 1] == 0
                 && (offsets[root - 1]..<offsets[root])
@@ -297,14 +296,14 @@ struct BipartiteMatching {
     }
 
     // A run that ends without failing matches every left vertex.
-    @Invariant("finishedRunMatchesEveryLeftVertex") var finishedRunMatchesEveryLeftVertex: Bool {
+    @Invariant var finishedRunMatchesEveryLeftVertex: Bool {
         pc != .done || failed || (
             walker == 0 && current == 0
                 && (0..<leftCount).allSatisfy { left in partner[left] > 0 }
         )
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension BipartiteMatching.Configuration {

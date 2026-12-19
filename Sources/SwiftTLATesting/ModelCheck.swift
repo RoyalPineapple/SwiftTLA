@@ -1,0 +1,140 @@
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#elseif canImport(Darwin)
+import Darwin
+#endif
+import SwiftTLA
+import Testing
+
+/// Checks every state the model can reach and returns everything the check found.
+///
+/// ```swift
+/// @Test func holds() async throws {
+///     let report = try await #check(TicketOffice.self)
+///     #expect(report.outcome == .held)
+/// }
+///
+/// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
+/// let report = try await #check(TicketOffice.self, stopping: .allowed)
+/// ```
+///
+/// The arguments come in this order, each optional: `claims:`, `stopping:`, `maximumStates:`.
+///
+/// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
+///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
+///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
+/// - `stopping:` says whether a reached state where no step is possible, and nothing has finished, is a finding
+///   (`.isFinding`, the default) or allowed (`.allowed`). A process that reached its end is finished.
+/// - `maximumStates:` is the state limit, one million when left out. The report names it.
+///
+/// The checker runs the model's own compiled methods, so an overflow, a missing dictionary key or a failed
+/// `precondition` stops the process that runs it. The check therefore runs in a child process, and such a stop is a
+/// finding: the report's outcome is `.crashed`, with what was running, Swift's message, the line it named and the
+/// trace to the state the crashing code started from. A check that does not hold records one issue at the `#check`,
+/// with the report's text, so the test fails without an assertion; the report still comes back. When no check could
+/// run, `#check` records the issue and throws `CheckReportUnavailable`. Child processes exist only on macOS and Linux.
+/// On other platforms the test records an issue and checks nothing.
+///
+/// A model with members (`@Wiring`) is checked the same way: the checker explores its system of members.
+@discardableResult @freestanding(expression)
+public macro check<Model: CheckableModel>(
+    _ model: Model.Type, claims: (Model) -> Any..., stopping: Stopping = .isFinding, maximumStates: Int = 1_000_000
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+
+/// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
+/// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
+@discardableResult @freestanding(expression)
+public macro check<Model: ModelDefinition>(
+    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., stopping: Stopping = .isFinding,
+    maximumStates: Int = 1_000_000
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+
+/// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
+/// write `try await #check(Model.self)` without using the report.
+@_documentation(visibility: internal)
+@discardableResult
+public func _checkReport(_ report: CheckReport) -> CheckReport { report }
+
+#if os(macOS) || os(Linux)
+/// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
+/// writes the call.
+///
+/// `checking` and `tracing` are the two `#expect(processExitsWith:)` calls, which Swift Testing accepts only outside
+/// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
+@_documentation(visibility: internal)
+public func _checkModel(
+    named model: String, stopping: Stopping, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
+    checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
+) async throws -> CheckReport {
+    disableErrorBacktraces()
+    let location = SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column)
+    // Without a result Swift Testing could not run the child, and it has already recorded why.
+    guard let checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    let report: CheckReport
+    switch checked.exitStatus {
+    case .exitCode(CheckChildExit.reported.rawValue):
+        guard let written = ReportOutput.report(in: checked.standardOutputContent) else {
+            Issue.record(Comment(rawValue: "The check of \(model) ended, but the child wrote no report it could read.\n"
+                + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+            throw CheckReportUnavailable(model: model)
+        }
+        report = written
+    case .signal(let signal):
+        report = await crashReport(model: model, stopping: stopping, maximumStates: maximumStates, signal: signal,
+                                   checked: checked, traced: tracing())
+    case .exitCode(CheckChildExit.failed.rawValue):
+        Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    case .exitCode(let code):
+        Issue.record(Comment(rawValue: "The check of \(model) ended with exit code \(code).\n"
+            + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    @unknown default:
+        Issue.record(Comment(rawValue: "The check of \(model) ended with \(checked.exitStatus).\n"
+            + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    }
+    if report.outcome != .held { Issue.record(Comment(rawValue: report.description), sourceLocation: location) }
+    return report
+}
+
+/// Swift Testing records a backtrace for every Swift error thrown while a test runs. The checker throws for every
+/// refused action, so a check in a test is about three times slower with it. The child reads the setting when it
+/// starts, so it must be in the environment before the child is spawned: setting it inside the child is too late.
+private func disableErrorBacktraces() {
+    let name = "SWT_SWIFT_ERROR_BACKTRACING_ENABLED"
+    // Another test's thread may read the environment at the same time, so write it only once.
+    if getenv(name).map({ String(cString: $0) }) != "0" { _ = setenv(name, "0", 1) }
+}
+
+/// The report of a check whose first child crashed, built from the traced rerun: what was running and the trace to it.
+/// Swift's message comes from the rerun when it crashed too, else from the first child.
+private func crashReport(model: String, stopping: Stopping, maximumStates: Int, signal: CInt, checked: ExitTest.Result,
+                         traced: ExitTest.Result?) -> CheckReport {
+    let crashed: Bool = if case .signal = traced?.exitStatus { true } else { false }
+    let failureText = ChildOutput(crashed ? traced?.standardErrorContent ?? [] : checked.standardErrorContent).text
+    return TraceLog(traced.map { ChildOutput($0.standardErrorContent).text } ?? "")
+        .report(model: model, stopping: stopping, maximumStates: maximumStates, signal: signalName(signal),
+                failure: RuntimeFailure(failureText), crashed: crashed)
+}
+
+private func signalName(_ signal: CInt) -> String {
+    let names: [CInt: String] = [
+        SIGILL: "SIGILL", SIGTRAP: "SIGTRAP", SIGABRT: "SIGABRT", SIGBUS: "SIGBUS", SIGFPE: "SIGFPE", SIGSEGV: "SIGSEGV"
+    ]
+    return names[signal] ?? "signal \(signal)"
+}
+#endif
+
+/// Records that this platform cannot check a model, then throws: there is no report. `#check` writes the call on
+/// platforms without child processes.
+@_documentation(visibility: internal)
+public func _recordUnsupportedModelCheck(
+    named model: String, fileID: String, filePath: String, line: Int, column: Int
+) throws -> CheckReport {
+    Issue.record(Comment(rawValue: "Model checks run on macOS and Linux test targets. \(model) was not checked here."),
+                 sourceLocation: SourceLocation(fileID: fileID, filePath: filePath, line: line, column: column))
+    throw CheckReportUnavailable(model: model)
+}

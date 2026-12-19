@@ -4,11 +4,11 @@ import SwiftTLAMacros
 
 @SharedModel
 struct PolicyGate {
-    var ready: Bool = oneOf([false, true])
-    var locked: Bool = oneOf([false, true])
+    var ready: Bool = #anyOf([false, true])
+    var locked: Bool = #anyOf([false, true])
     var admitted = false
 
-    @Action("evaluateAdmission") mutating func evaluateAdmission() {
+    @Action mutating func evaluateAdmission() {
         admitted = AdmissionPolicy.permits(ready, locked)
     }
 }

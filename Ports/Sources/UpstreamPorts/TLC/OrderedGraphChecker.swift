@@ -3,10 +3,16 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TestGraphs")
+@Fair
+@TLAName("TestGraphs") @TLAModel
 package struct OrderedGraphChecker {
     package enum Null: CaseIterable {
         case null
+    }
+
+    /// The PlusCal labels; each raw value is the upstream `pc` string.
+    package enum Label: String, CaseIterable, Sendable {
+        case scan = "init", finishScan = "initPost", dequeue = "scsr", visit = "each", trace = "trc", done = "Done"
     }
 
     package typealias Current = OneOf<Null, Int>
@@ -14,19 +20,19 @@ package struct OrderedGraphChecker {
 
     package let initials: Set<Int>
     package let violations: Set<Int>
-    @TLADomain(Sequences(of: Subsets(of: Int.all))) package let graph: [Set<Int>]
-    @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
+    package let graph: [Set<Int>]
+    package let witnesses: Set<[Int]>
     @TLAName("K") package let workers: Int
 
-    package var pc: String = "init"
-    @TLAName("S") package var s: [Int]
-    @TLAName("C") package var c: Set<Int> = []
-    package var state: Current = Current.first(Null.null)
-    package var successors: Set<Int> = []
-    package var i: Int = 1
-    package var counterexample: [Int] = []
-    @TLAName("T") package var tree: [Edge] = []
-    @TLAName("L") package var levels: [Int: Int] = [:]
+    private(set) package var pc: Label = .scan
+    @TLAName("S") private(set) package var s: [Int]
+    @TLAName("C") private(set) package var c: Set<Int> = []
+    private(set) package var state: Current = Current.first(Null.null)
+    private(set) package var successors: Set<Int> = []
+    private(set) package var i: Int = 1
+    private(set) package var counterexample: [Int] = []
+    @TLAName("T") private(set) package var tree: [Edge] = []
+    @TLAName("L") private(set) package var levels: [Int: Int] = [:]
 
     init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>], witnesses: Set<[Int]>, workers: Int) {
         self.initials = initials
@@ -34,13 +40,13 @@ package struct OrderedGraphChecker {
         self.graph = graph
         self.witnesses = witnesses
         self.workers = workers
-        s = oneOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
+        s = #anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
             initials.allSatisfy { node in permutation.contains(node) }
         })
     }
 
-    @Action("init") mutating func scan() {
-        require(pc == "init")
+    @TLAName("init") @Action mutating func scan() throws {
+        try #when(pc == .scan)
         if i <= s.count {
             let node = s[i - 1]
             state = Current.second(node)
@@ -49,48 +55,48 @@ package struct OrderedGraphChecker {
             i += 1
             if violations.contains(node) {
                 counterexample = [node]
-                pc = "trc"
+                pc = .trace
             }
         } else {
-            pc = "initPost"
+            pc = .finishScan
         }
     }
 
-    @Action("initPost") mutating func finishScan() {
-        require(pc == "initPost")
+    @TLAName("initPost") @Action mutating func finishScan() throws {
+        try #when(pc == .finishScan)
         assert(c == Set(s))
-        pc = "scsr"
+        pc = .dequeue
     }
 
-    @Action("scsr") mutating func dequeue() {
-        require(pc == "scsr")
+    @TLAName("scsr") @Action mutating func dequeue() throws {
+        try #when(pc == .dequeue)
         if s.isEmpty {
             assert(s.isEmpty)
-            pc = "Done"
+            pc = .done
         } else {
             let limit = workers <= s.count ? workers : s.count
-            let position = oneOf(1...limit)
+            let position = try #oneOf(1...limit)
             let index = position - 1
             let node = s[index]
-            let neighbors = graph[node - 1].subtracting(Set([node]))
+            let neighbors = graph[node - 1].subtracting([node])
             state = Current.second(node)
             s.remove(at: index)
             successors = neighbors.subtracting(c)
             if neighbors.isEmpty {
                 counterexample = [node]
-                pc = "trc"
+                pc = .trace
             } else {
-                pc = "each"
+                pc = .visit
             }
         }
     }
 
-    @Action("each") mutating func visit() {
-        require(pc == "each")
+    @TLAName("each") @Action mutating func visit() throws {
+        try #when(pc == .visit)
         if successors.isEmpty {
-            pc = "scsr"
+            pc = .dequeue
         } else {
-            let node = oneOf(successors)
+            let node = try #oneOf(successors)
             let parent = state.secondValue!
             successors.remove(node)
             c.insert(node)
@@ -99,29 +105,27 @@ package struct OrderedGraphChecker {
             levels.updateValue(levels[parent]! + 1, forKey: node)
             if violations.contains(node) {
                 counterexample = [parent, node]
-                pc = "trc"
+                pc = .trace
             }
         }
     }
 
-    @Action("trc") mutating func trace() {
-        require(pc == "trc")
+    @TLAName("trc") @Action mutating func trace() throws {
+        try #when(pc == .trace)
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
-            pc = "Done"
+            pc = .done
         } else {
             let incoming = tree.filter { edge in edge.second == counterexample[0] }
             counterexample = [incoming[0].first] + counterexample
         }
     }
 
-    @Action("Terminating") mutating func stop() { require(pc == "Done") }
+    @TLAName("Terminating") @Action mutating func stop() throws { try #when(pc == .done) }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == .done) }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(pc == "Done") }
-
-    @Temporal("Live") var live: TemporalProperty {
+    @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(witnesses.contains(counterexample)
             && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })), else: .always(true))
     }
@@ -129,7 +133,7 @@ package struct OrderedGraphChecker {
     var frontier: Set<Int> { Set(s) }
 
     var pendingLevel: Int {
-        pc == "init" || pc == "initPost" || (pc == "scsr" && successors.isEmpty && c == frontier)
+        pc == .scan || pc == .finishScan || (pc == .dequeue && successors.isEmpty && c == frontier)
             ? 0 : levels[state.secondValue!]! + 1
     }
 
@@ -141,7 +145,7 @@ package struct OrderedGraphChecker {
         Set(tree).union(Set(successors.map { node in Pair(first: state.secondValue!, second: node) }))
     }
 
-    @Refinement("Refinement")
+    @TLAName("Refinement") @Refinement
     var abstract: (configuration: AbstractGraphChecker.Configuration, state: AbstractGraphChecker.State) {
         (configuration: .init(initials: initials, violations: violations, graph: graph),
          state: .init(s: SwiftTLA.formalProjection(frontier), c: c, successors: SwiftTLA.formalProjection(pending),
@@ -155,7 +159,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph1: Run {
         get throws {
-            try .run("Graph1",
+            .run("Graph1",
                      configuration: .init(initials: [1, 2], violations: [4], graph: [[1, 2], [1, 3], [4], [3]], witnesses: Set<[Int]>([[2, 3, 4]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -163,7 +167,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph1a: Run {
         get throws {
-            try .run("Graph1a",
+            .run("Graph1a",
                      configuration: .init(initials: [3], violations: [1], graph: [[1, 2], [1, 3], [4], [3]], witnesses: Set<[Int]>([]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Refinement],
                      expectingViolations: [.Live])
@@ -172,7 +176,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph2: Run {
         get throws {
-            try .run("Graph2",
+            .run("Graph2",
                      configuration: .init(initials: [1, 3], violations: [2, 5], graph: [[1, 2], [1], [4, 5], [], []], witnesses: Set<[Int]>([[1, 2], [3, 5]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -180,7 +184,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph3: Run {
         get throws {
-            try .run("Graph3",
+            .run("Graph3",
                      configuration: .init(initials: [2], violations: [1], graph: [[1, 2], [2, 3], [3, 4], [1, 4]], witnesses: Set<[Int]>([[2, 3, 4, 1]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -188,7 +192,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph4: Run {
         get throws {
-            try .run("Graph4",
+            .run("Graph4",
                      configuration: .init(initials: [1, 2, 3], violations: [8], graph: [[3], [4], [5], [6], [7], [7], [8, 9], [], [4]], witnesses: Set<[Int]>([[2, 4, 6, 7, 8], [3, 5, 7, 8]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -196,7 +200,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph5: Run {
         get throws {
-            try .run("Graph5",
+            .run("Graph5",
                      configuration: .init(initials: [9], violations: [8], graph: [[4, 2], [3], [4], [5], [6], [7], [8], [9], [2]], witnesses: Set<[Int]>([[9, 2, 3, 4, 5, 6, 7, 8]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -204,7 +208,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph6: Run {
         get throws {
-            try .run("Graph6",
+            .run("Graph6",
                      configuration: .init(initials: [5], violations: [2], graph: [[2, 4, 5], [2], [1], [4], [3]], witnesses: Set<[Int]>([[5, 3, 1, 2]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -212,7 +216,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(initials: [1], violations: [50], graph: [[8, 35], [15, 46, 22, 23, 50], [20, 26, 34], [5, 18, 28, 37, 43], [18, 28], [44], [14, 29], [42, 45], [20, 49], [10, 12, 31, 47], [1, 8, 29, 30, 35, 42], [22, 31], [10, 12, 22, 27], [23, 24, 48], [9, 22, 49], [9, 35, 50], [10], [21, 25, 39], [7, 29, 33, 43], [16, 41], [], [4, 36, 39, 47], [7], [12, 22, 23], [5, 6, 39, 44], [3, 35], [10, 13, 17], [6, 25, 33, 32, 43], [23, 30, 40, 45], [23, 50], [24, 38], [19, 33], [6, 7, 14, 38, 48], [3, 9, 20], [3, 20, 41], [10, 38, 47], [21, 43], [6, 10, 36, 48], [36, 38, 39], [19, 43], [16], [29, 45], [32], [38, 39], [40], [9, 15, 16, 50], [17], [24, 31], [13, 22, 34], [35, 23, 50]], witnesses: Set<[Int]>([[1, 8, 42, 29, 30, 50], [1, 8, 45, 40, 19, 29, 30, 50], [1, 35, 20, 16, 50], [1, 35, 41, 16, 50]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -220,7 +224,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph8: Run {
         get throws {
-            try .run("Graph8",
+            .run("Graph8",
                      configuration: .init(initials: [1], violations: [], graph: [[1, 2], [2, 3], [3, 4], [4]], witnesses: Set<[Int]>([[1, 2, 3, 4]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -228,7 +232,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph9: Run {
         get throws {
-            try .run("Graph9",
+            .run("Graph9",
                      configuration: .init(initials: [1], violations: [1], graph: [[1]], witnesses: Set<[Int]>([[1]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -236,7 +240,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph10: Run {
         get throws {
-            try .run("Graph10",
+            .run("Graph10",
                      configuration: .init(initials: [], violations: [], graph: [], witnesses: Set<[Int]>([]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -244,7 +248,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph11: Run {
         get throws {
-            try .run("Graph11",
+            .run("Graph11",
                      configuration: .init(initials: [], violations: [], graph: [[], [], [], [], [], [], [], [], [], []], witnesses: Set<[Int]>([]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -252,7 +256,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph12: Run {
         get throws {
-            try .run("Graph12",
+            .run("Graph12",
                      configuration: .init(initials: [1, 2, 3], violations: [1], graph: [[], [], []], witnesses: Set<[Int]>([[1]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -260,7 +264,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graph13: Run {
         get throws {
-            try .run("Graph13",
+            .run("Graph13",
                      configuration: .init(initials: [1], violations: [], graph: [[2], [3], []], witnesses: Set<[Int]>([[1, 2, 3]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }
@@ -268,7 +272,7 @@ package enum OrderedGraphCheckerChecks {
 
     package static var graphDH: Run {
         get throws {
-            try .run("GraphDH",
+            .run("GraphDH",
                      configuration: .init(initials: [69], violations: [28, 29, 30, 62, 63, 64, 83, 84, 93, 94], graph: [[1, 15, 35, 49, 70, 86], [2, 16, 36, 50, 70, 86], [3, 17, 37, 51, 70, 86], [4, 18, 38, 52, 70, 86], [5, 15, 39, 49, 71, 88], [6, 16, 40, 50, 71, 88], [7, 17, 41, 51, 71, 88], [8, 15, 42, 49, 73, 90], [9, 16, 43, 50, 73, 90], [10, 17, 44, 51, 73, 90], [11, 15, 45, 49, 75, 92], [12, 16, 46, 50, 75, 92], [13, 17, 47, 51, 75, 92], [14, 18, 48, 52, 75, 92], [1, 15, 35, 49, 70, 86], [2, 16, 36, 50, 70, 86], [3, 17, 37, 51, 70, 86], [4, 18, 38, 52, 70, 86], [1, 19, 35, 53, 72, 87], [2, 20, 36, 54, 72, 87], [4, 21, 38, 55, 72, 87], [1, 22, 35, 56, 74, 89], [3, 23, 37, 57, 74, 89], [4, 24, 38, 58, 74, 89], [1, 25, 35, 59, 76, 91], [3, 26, 37, 60, 76, 91], [4, 27, 38, 61, 76, 91], [1, 28, 35, 62, 78, 93], [2, 29, 36, 63, 78, 93], [4, 30, 38, 64, 78, 93], [1, 31, 35, 65, 80, 95], [2, 32, 36, 66, 80, 95], [3, 33, 37, 67, 80, 95], [4, 34, 38, 68, 80, 95], [1, 31, 35, 65, 80, 95], [2, 32, 36, 66, 80, 95], [3, 33, 37, 67, 80, 95], [4, 34, 38, 68, 80, 95], [5, 31, 39, 65, 82, 97], [6, 32, 40, 66, 82, 97], [7, 33, 41, 67, 82, 97], [8, 31, 42, 65, 84, 99], [9, 32, 43, 66, 84, 99], [10, 33, 44, 67, 84, 99], [11, 31, 45, 65, 85, 101], [12, 32, 46, 66, 85, 101], [13, 33, 47, 67, 85, 101], [14, 34, 48, 68, 85, 101], [11, 15, 45, 49, 75, 92], [12, 16, 46, 50, 75, 92], [13, 17, 47, 51, 75, 92], [14, 18, 48, 52, 75, 92], [11, 19, 45, 53, 77, 94], [12, 20, 46, 54, 77, 94], [14, 21, 48, 55, 77, 94], [11, 22, 45, 56, 79, 96], [13, 23, 47, 57, 79, 96], [14, 24, 48, 58, 79, 96], [11, 25, 45, 59, 81, 98], [13, 26, 47, 60, 81, 98], [14, 27, 48, 61, 81, 98], [11, 28, 45, 62, 83, 100], [12, 29, 46, 63, 83, 100], [14, 30, 48, 64, 83, 100], [11, 31, 45, 65, 85, 101], [12, 32, 46, 66, 85, 101], [13, 33, 47, 67, 85, 101], [14, 34, 48, 68, 85, 101], [1, 15, 35, 49, 70, 86], [1, 15, 35, 49, 70, 86], [5, 15, 39, 49, 71, 88], [6, 16, 40, 50, 71, 88], [8, 15, 42, 49, 73, 90], [10, 17, 44, 51, 73, 90], [11, 15, 45, 49, 75, 92], [14, 18, 48, 52, 75, 92], [11, 19, 45, 53, 77, 94], [14, 21, 48, 55, 77, 94], [11, 22, 45, 56, 79, 96], [14, 24, 48, 58, 79, 96], [11, 25, 45, 59, 81, 98], [13, 26, 47, 60, 81, 98], [11, 28, 45, 62, 83, 100], [12, 29, 46, 63, 83, 100], [11, 31, 45, 65, 85, 101], [1, 15, 35, 49, 70, 86], [1, 19, 35, 53, 72, 87], [2, 20, 36, 54, 72, 87], [1, 22, 35, 56, 74, 89], [3, 23, 37, 57, 74, 89], [1, 25, 35, 59, 76, 91], [4, 27, 38, 61, 76, 91], [1, 28, 35, 62, 78, 93], [4, 30, 38, 64, 78, 93], [1, 31, 35, 65, 80, 95], [4, 34, 38, 68, 80, 95], [5, 31, 39, 65, 82, 97], [7, 33, 41, 67, 82, 97], [8, 31, 42, 65, 84, 99], [9, 32, 43, 66, 84, 99], [11, 31, 45, 65, 85, 101]], witnesses: Set<[Int]>([[69, 35, 31, 80, 24, 74, 10, 73, 42, 84], [69, 35, 31, 80, 24, 74, 44, 84], [69, 35, 31, 80, 24, 74, 73, 42, 84], [69, 35, 31, 80, 58, 24, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 44, 84], [69, 35, 31, 80, 58, 79, 22, 74, 73, 42, 84], [69, 35, 31, 80, 79, 22, 74, 44, 84], [69, 35, 65, 11, 92, 61, 98, 7, 88, 54, 94], [69, 35, 80, 24, 74, 44, 84], [69, 35, 80, 24, 74, 73, 42, 84], [69, 35, 80, 58, 79, 22, 74, 44, 84], [69, 35, 80, 79, 22, 74, 44, 84], [69, 49, 11, 92, 61, 98, 7, 88, 54, 94], [69, 49, 45, 31, 80, 24, 74, 44, 84], [69, 49, 92, 38, 80, 24, 74, 44, 84], [69, 49, 92, 61, 98, 7, 88, 54, 94], [69, 49, 92, 61, 98, 41, 7, 88, 54, 94]]), workers: 1),
                      checking: [.__step_assert_initPost_0, .__step_assert_scsr_0, .__step_assert_trc_0, .Termination, .Live, .Refinement])
         }

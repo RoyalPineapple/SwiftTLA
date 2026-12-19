@@ -11,11 +11,8 @@ struct GeneratedRestrictedProcessDomainTests {
         let binding = try #require(compilation.semantics.behavior.actions.first?.bindings.first)
         #expect(binding.sourceName == "process")
         #expect(binding.literalMembers == [.integer(1)])
-        let metadata = SourceTypeMetadata(enums: [.init(typeName: "Member",
-            cases: GeneratedRestrictedProcessDomain.Member.allCases.map {
-                (name: String(describing: $0), value: $0.tlaValue)
-            })])
-        let program = try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
+        // The identifiers are plain integers, so no enum metadata is needed to resolve them.
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let resolved = try #require(program.behavior.actions.first?.bindings.first)
         let type = try #require(program.bindingTypes[resolved.binder])
         #expect(resolved.domain.resultType == .set(type))

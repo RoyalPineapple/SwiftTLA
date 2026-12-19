@@ -71,9 +71,6 @@ package enum ScenarioEvidenceComparison {
         guard swift.scenario == scenario.name,
               swift.deadlockSelected == coverage.checksDeadlock,
               tlc.deadlockSelected == coverage.checksDeadlock,
-              swift.postconditionName == coverage.postconditionName,
-              tlc.postconditionName == coverage.postconditionName,
-              (coverage.postconditionName == nil || (swift.postcondition != nil && tlc.postcondition != nil)),
               Set(swift.properties.keys) == Set(coverage.selectedProperties),
               Set(tlc.properties.keys) == Set(coverage.selectedProperties) else {
             throw ValidationEvidenceComparisonError.invalidEvidence("scenario check coverage")
@@ -109,12 +106,6 @@ package enum ScenarioEvidenceComparison {
                 throw ValidationEvidenceComparisonError.invalidEvidence("scenario expected deadlock")
             }
         }
-        if let expected = scenario.postconditionExpectation {
-            guard swift.postcondition?.satisfies(expected) == true,
-                  tlc.postcondition?.satisfies(expected) == true else {
-                throw ValidationEvidenceComparisonError.invalidEvidence("scenario expected postcondition")
-            }
-        }
         return result
     }
 
@@ -140,9 +131,7 @@ package enum ScenarioEvidenceComparison {
               Set(swift.properties.keys) == Set(coverage.selectedProperties),
               Set(tlc.properties.keys) == Set(coverage.selectedProperties),
               swift.deadlockSelected == coverage.checksDeadlock,
-              tlc.deadlockSelected == coverage.checksDeadlock,
-              swift.postconditionName == nil, tlc.postconditionName == nil,
-              swift.postcondition == nil, tlc.postcondition == nil else {
+              tlc.deadlockSelected == coverage.checksDeadlock else {
             throw ValidationEvidenceComparisonError.invalidEvidence("sampled check coverage")
         }
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames,
@@ -214,8 +203,7 @@ package enum ScenarioEvidenceComparison {
             result: difference == nil ? "exact" : "different", graphCompared: false, nativeSearch: nil,
             difference: difference, initialEvaluationFailure: nil,
             properties: swift.properties, deadlock: swift.deadlock,
-            deadlockSelected: swift.deadlockSelected,
-            postconditionName: nil, postcondition: nil)
+            deadlockSelected: swift.deadlockSelected)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("comparison.json"), options: .atomic)

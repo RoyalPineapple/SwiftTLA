@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "PrintValues")
+@TLAName("PrintValues") @TLAModel
 package struct PrintValuesModel {
     package struct Pets: Hashable, Sendable {
         package let cat: Int

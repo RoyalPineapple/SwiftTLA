@@ -15,8 +15,6 @@ package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
-    package let postconditionName: String?
-    package let postcondition: ValidationVerdict?
 }
 
 package enum ValidationEvidenceComparisonError: Error, Equatable {
@@ -212,8 +210,7 @@ package enum ValidationEvidenceComparison {
               tlc.caseID == caseID, swift.scenario == scenario.name, swift.scenario == tlc.scenario,
               Set((swift.publicActions ?? []).map(\.name)) == Set((tlc.publicActions ?? [:]).keys),
               swift.maximumStates > 0, swift.maximumStates == tlc.maximumStates,
-              swift.deadlockSelected == tlc.deadlockSelected,
-              swift.postconditionName == tlc.postconditionName else {
+              swift.deadlockSelected == tlc.deadlockSelected else {
             throw ValidationEvidenceComparisonError.invalidEvidence("report identity")
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -230,9 +227,8 @@ package enum ValidationEvidenceComparison {
             difference = "exploration completion"
         } else if swift.initialEvaluationFailure != tlc.initialEvaluationFailure {
             difference = "initial evaluation failure verdict"
-        } else if swift.properties != tlc.properties || swift.deadlock != tlc.deadlock
-                    || swift.postcondition != tlc.postcondition {
-            difference = "selected property, deadlock, or postcondition verdict"
+        } else if swift.properties != tlc.properties || swift.deadlock != tlc.deadlock {
+            difference = "selected property or deadlock verdict"
         }
         let compareGraph = swift.graphComplete && tlc.graphComplete
         if difference == nil {
@@ -296,8 +292,7 @@ package enum ValidationEvidenceComparison {
             result: difference == nil ? "exact" : "different", graphCompared: compareGraph, nativeSearch: swift.search,
             difference: difference, initialEvaluationFailure: swift.initialEvaluationFailure,
             properties: swift.properties, deadlock: swift.deadlock,
-            deadlockSelected: swift.deadlockSelected,
-            postconditionName: swift.postconditionName, postcondition: swift.postcondition)
+            deadlockSelected: swift.deadlockSelected)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("comparison.json"), options: .atomic)

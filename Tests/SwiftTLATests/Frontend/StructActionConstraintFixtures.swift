@@ -4,21 +4,38 @@ import SwiftTLAMacros
 
 @TLAModel
 struct StructTransitionCounter {
-    var count = 0
-    var flipped = false
-    var observation: Pair<Int, Bool> { Pair(first: count, second: flipped) }
+    private(set) var count = 0
+    private(set) var flipped = false
 
-    @Action("Advance") mutating func advance() {
-        require(count < 2)
+    @TLAName("Advance") @Action mutating func advance() throws {
+        try #when(count < 2)
         count += 1
         flipped = !flipped
     }
 
-    @Action("Stay") mutating func stay() { require(count == 1) }
+    @TLAName("Stay") @Action mutating func stay() throws { try #when(count == 1) }
 
-    @SwiftTLAMacros.ActionConstraint(on: \Self.observation)
-    func permits(_ before: Pair<Int, Bool>, _ after: Pair<Int, Bool>) -> Bool {
-        let advanced = after.first == before.first + 1
-        return advanced && before.second != after.second && after.first < 2
+    @SwiftTLAMacros.ActionConstraint func permits(next: Self) -> Bool {
+        let advanced = next.count == count + 1
+        return advanced && flipped != next.flipped && next.count < 2
     }
+}
+
+@TLAModel
+struct TwoActionConstraints {
+    private(set) var count = 0
+
+    @Action mutating func step() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @Action mutating func jump() throws {
+        try #when(count == 0)
+        count = 2
+    }
+
+    @Constraint var belowFour: Bool { count < 4 }
+    @ActionConstraint func belowThree(next: Self) -> Bool { next.count < 3 }
+    @TLAName("Steady") @ActionConstraint func steady(next: Self) -> Bool { next.count <= self.count + 1 }
 }

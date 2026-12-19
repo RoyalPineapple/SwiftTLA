@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
@@ -6,7 +5,6 @@ import Foundation
 import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
-import SwiftTLAMacros
 import Testing
 
 @Suite("Dependent initialization output proof input")
@@ -30,31 +28,30 @@ struct DependentInitializationOutputProofTests {
 
         _ = try compiledFixture(DependentInitializationOutputProofModel.self, in: "DependentInitializationOutputProofFixtures.swift").render().tlaBundle.root.tla
 
-
-        let fallible = #spec("DependentInitializationOutputProofModel") {
-            let seed = Var<Int>("seed")
-            let choice = Var<Int>("choice")
-            Variable(seed, in: IntRange(0, through: 1))
-            Variable(choice, in: If(seed == 0,
-                    then: SetExpr<Int>.literal(0),
-                    else: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807)))
-            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
-                Do(DependentInitializationOutputProofModel.Action.finish) {
-                    Assign(choice, to: choice)
-                    Stop()
-                }
-            }
+        // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.
+        let authoredSource = try String(contentsOf: testSourceFile("DependentInitializationOutputProofFixtures.swift"), encoding: .utf8)
+        func probe(_ start: String) throws -> (compiled: MacroCompilation, model: CompiledModel) {
+            let original = "choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))"
+            try #require(authoredSource.contains(original))
+            let source = authoredSource.replacingOccurrences(of: original, with: start)
+            let declaration = try #require(Parser.parse(source: source).statements.compactMap {
+                $0.item.as(StructDeclSyntax.self)
+            }.first { $0.name.text == "DependentInitializationOutputProofModel" })
+            return (try ModelSourceCompiler.parseAndVerify(declaration),
+                try CompiledModel(fixtureSource: source, declarationNamed: "DependentInitializationOutputProofModel"))
         }
-        let fallibleProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
+
+        let fallible = try probe("choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
+        let fallibleProgram = fallible.compiled.program
         #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
         let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
-        var fallibleEmitter = SwiftEmitter(model: try MacroCompilation(program: fallibleProgram, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
+        var fallibleEmitter = SwiftEmitter(model: fallible.compiled)
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
         try #require(native.description.contains("SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"))
         let fallibleTLA = try fallibleProgram.renderModule().renderedModuleSource
-        #expect(try fallible.compile().productExport().tlaBundle.root.tla == fallibleTLA)
+        #expect(try fallible.model.render().tlaBundle.root.tla == fallibleTLA)
         #expect(fallibleTLA.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
         if !fallibleTLA.contains("__SwiftTLAInitialOverflowFailure\(choiceID.ordinal)(") {
             Issue.record("Fallible memberOf domain lost its TLA initial failure relation")
@@ -65,40 +62,17 @@ struct DependentInitializationOutputProofTests {
             #expect(!fallibleTLA.contains("__SwiftTLASelectedInitialFailureRecord"))
         }
 
-        let plainSet = #spec("DependentInitializationOutputProofModel") {
-            let seed = Var<Int>("seed")
-            let choice = Var<Int>("choice")
-            Variable(seed, in: IntRange(0, through: 1))
-            Variable(choice, in: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807))
-            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
-                Do(DependentInitializationOutputProofModel.Action.finish) {
-                    Assign(choice, to: choice)
-                    Stop()
-                }
-            }
-        }
-        let afterRange = #spec("DependentInitializationOutputProofModel") {
-            let seed = Var<Int>("seed")
-            let choice = Var<Int>("choice")
-            Variable(seed, in: IntRange(0, through: 1))
-            Variable(choice, seed + 9_223_372_036_854_775_807)
-            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
-                Do(DependentInitializationOutputProofModel.Action.finish) {
-                    Assign(choice, to: choice)
-                    Stop()
-                }
-            }
-        }
-        for (label, specification) in [
-            ("plainSet", plainSet),
-            ("afterRange", afterRange),
+        for (label, start) in [
+            ("plainSet", "choice = #anyOf(Set<Int>([seed, seed + 9_223_372_036_854_775_807]))"),
+            ("afterRange", "choice = seed + 9_223_372_036_854_775_807")
         ] {
-            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+            let specification = try probe(start)
+            let program = specification.compiled.program
             let choice = try #require(program.layout.variables.first { $0.declaration.name == "choice" }).id
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
+            var emitter = SwiftEmitter(model: specification.compiled)
             _ = try emitter.machineMembers()
             let tla = try program.renderModule().renderedModuleSource
-            #expect(try specification.compile().productExport().tlaBundle.root.tla == tla)
+            #expect(try specification.model.render().tlaBundle.root.tla == tla)
             if !tla.contains("__SwiftTLAInitialOverflowFailure\(choice.ordinal)(") {
                 Issue.record("Fallible Int initialization lost its TLA failure relation: \(label)")
             }
@@ -110,18 +84,18 @@ struct DependentInitializationOutputProofTests {
         let fixture = testSourceFile("DependentInitializationOutputProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         _ = try ModelSourceCompiler.parseAndVerify(declaration)
 
         let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
         let namedSource = authoredSource
-            .replacingOccurrences(of: "var seed: Int", with: "var seed: Seed")
-            .replacingOccurrences(of: "enum Action:", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    enum Action:")
-            .replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))", with: "seed: .oneOf(SetExpr<Seed>.literal(.zero, .one))")
-            .replacingOccurrences(of: #"State.initial(\.seed) == 0"#, with: #"State.initial(\.seed) == Seed.zero"#)
+            .replacingOccurrences(of: "var seed: Int", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    var seed: Seed")
+            .replacingOccurrences(of: "seed = #anyOf(0...1)", with: "seed = #anyOf(Set<Seed>([.zero, .one]))")
+            .replacingOccurrences(of: "seed == 0 ?", with: "seed == Seed.zero ?")
+        try #require(namedSource.contains("#anyOf(Set<Seed>") && namedSource.contains("seed == Seed.zero ?"))
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         let named = try ModelSourceCompiler.parseAndVerify(namedDeclaration)
         let namedSeed = try #require(named.program.layout.variables.first {
@@ -132,10 +106,11 @@ struct DependentInitializationOutputProofTests {
         var namedEmitter = SwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
-        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))",
-            with: "seed: .oneOf(Int.all)")
+        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = #anyOf(0...1)",
+            with: "seed = #anyOf(Int.all)")
+        try #require(mathematicalSource != authoredSource)
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
-            .statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
         let mathematical = try ModelSourceCompiler.parseAndVerify(mathematicalDeclaration)
         let mathematicalSeed = try #require(mathematical.program.layout.variables.first {
@@ -157,12 +132,12 @@ struct DependentInitializationOutputProofTests {
 
         let assumptionOnlySource = """
         @TLAModel
-        enum AssumptionOnly {
-            static var spec: TLASpec { #spec("AssumptionOnly") { Assume(true) } }
+        struct AssumptionOnly {
+            @Assumption var holds: Bool { true }
         }
         """
         let assumptionOnlyDeclaration = try #require(Parser.parse(source: assumptionOnlySource)
-            .statements.first?.item.as(EnumDeclSyntax.self))
+            .statements.first?.item.as(StructDeclSyntax.self))
         let assumptionOnly = try ModelSourceCompiler.parseAndVerify(assumptionOnlyDeclaration)
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)

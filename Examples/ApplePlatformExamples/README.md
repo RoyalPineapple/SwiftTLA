@@ -33,7 +33,7 @@ executables, not as app bundles.
 Run the **TicketOffice** scheme or the **ticket-office-example** package executable.
 Alice and Bob want seat A1. No payment service or hardware is involved.
 
-[Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check, replay and export it from the terminal.
+[Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check and replay it with `swift test`.
 
 1. Select **No reservation**. Choose **Start purchase** for Alice and then for Bob before approving either payment.
 2. **Approve** both payments. A1 shows **Double booked** and both names.
@@ -52,7 +52,7 @@ display and enabled actions for the buttons.
 The policy changes one guard in `begin`:
 
 ```swift
-require(!reserveFirst || pending.isEmpty)
+try #when(!reserveFirst || pending.isEmpty)
 ```
 
 With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
@@ -68,18 +68,20 @@ A sale is an expected terminal state, so this check leaves deadlock detection of
 ## Accessory Reset
 
 Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-example` in the package.
-The [model](Sources/AccessoryReset/AccessoryResetPair.swift) pairs a hub and an accessory in a typed `@PairBuilder` method.
+The [model](Sources/AccessoryReset/AccessoryResetPair.swift) holds a hub and an accessory as members and wires them.
 No Bluetooth hardware is involved.
 
+Connecting the accessory sends a link request to the hub. The request waits until the hub is powered.
 A hub reset can leave the accessory reporting a connection after the hub loses power.
-Once both message queues are empty, the check applies the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift).
-A connected accessory requires a powered hub. Both invariants call that policy through the same linked library.
-Replay the failure, install reset notifications, then check the same rule again.
-Installation also sends a disconnect so it can repair a connection left over from an earlier reset.
+When no message waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
+a connected accessory requires a powered hub. The claims and the app call that policy through the same linked library.
+The fix is the reset notice: once it is installed, every reset sends a link-lost notice that disconnects the accessory.
+Installing it also sends a notice, so it repairs a connection left over from an earlier reset.
+The accessory takes the notice in every state, and only a connected accessory disconnects.
 
-The hub can power on independently. Connecting the accessory sends a request to the hub.
-The checker can explore message delivery as a separate step. In the app a single send includes delivery.
-If the unpowered hub refuses the request, both machines and their queues retain their previous state.
+The [checks](Tests/ApplePlatformExamplesTests/AccessoryResetPairTests.swift) find the missed reset without the
+notice and show that the rule holds once it is installed. The app's buttons send the same inputs to the same machine
+and show whether the policy accepts the current state.
 
 ## Browse a peripheral
 
@@ -88,14 +90,14 @@ Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover
 Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
-@Action("beginDiscovery") mutating func beginDiscovery() {
-    require(phase == .connected)
+@Action mutating func beginDiscovery() throws {
+    try #when(phase == .connected)
     phase = .discovering
     effects.discoverServices()
 }
 ```
 
-The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its connected effects implementation calls CoreBluetooth after the machine enters discovery:
+The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its connected effect handler calls CoreBluetooth after the machine enters discovery:
 
 ```swift
 try session.send(.beginDiscovery)
@@ -116,16 +118,16 @@ The first command prints nearby peripherals. The second walks through the same g
 
 ### The central and a device, checked together
 
-`BluetoothLink` holds both struct models and declares two wires in its `@PairBuilder` method. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
+`BluetoothLink` holds both struct models as members and declares two wires in its `@Wiring` list. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
 
 ```swift
-Deliver(device.effects.requestLink, to: central, as: .linkRequested)
-Deliver(central.effects.connectionsLost, to: device, as: .disconnect, unaccepted: .discard)
+Wire(\.device, .requestLink, to: \.central, .linkRequested, capacity: 2)
+Wire(\.central, .connectionsLost, to: \.device, .disconnect, capacity: 2)
 ```
 
-The check tries every order of the two machines' steps and of the deliveries. It holds one rule over both: when no message waits, a device that is not disconnected needs a powered radio. Delete `effects.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the pair fails: the radio turns on, the device connects, the request is delivered, the radio resets, and the device keeps its connection.
+[The check](Tests/ApplePlatformExamplesTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps and of the deliveries. It holds one rule over both: when the model is idle, a device that is not disconnected needs a powered radio. Delete `effects.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the request is delivered, the radio resets, and the device keeps its connection.
 
-The last four lines of `--exercise` run the pair as one machine: `central poweredOff → central poweredOff · device disconnected` shows the message that crossed. The app itself has one central and many devices, and the checked pair has one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
+The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the message that crossed, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
 
 ## Capture a clip
 
@@ -133,11 +135,11 @@ Run **av-pipeline-example**. Take a photo, record a clip, then select the clip i
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Merge two sorted lists
 
-Run **sorted-merge-example**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and calls `runToCompletion(maximumSteps:)` off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step with `send` and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
+Run **sorted-merge-example**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and runs it to its end off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
 
 [SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its configuration supplies both inputs
 as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances. The process has three turns.
@@ -147,11 +149,11 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 - `finish` ends the process after the loop exits.
 
 ```swift
-@Process("SortedMerge") mutating func merge() async {
-    while await pick() {
-        await append()
+@TLAName("SortedMerge") @Process static func merge() async throws {
+    while try await pick() {
+        try await append()
     }
-    await finish()
+    try await finish()
 }
 ```
 
@@ -168,11 +170,10 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 
 ### What was checked
 
-[SortedMergeChecks.swift](Sources/MergeAlgorithm/SortedMergeChecks.swift) builds one validation run for one pair of inputs. [The tests](Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift) do the following:
+[The tests](Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift) do the following:
 
 - They check every pair of ascending lists over the values 0, 1 and 2 with at most three elements each: 400 pairs. Each run must explore all its states with no violation.
-- They check five named runs and export each one as TLA+ with the same selected checks.
-- They compare the result of `runToCompletion` with `Set(left).union(right).sorted()` on fixed inputs and on 300 inputs from a fixed seed.
+- They compare the result of a complete run with `Set(left).union(right).sorted()` on fixed inputs and on 300 inputs from a fixed seed.
 - They send one step at a time and compare the final snapshot with the snapshot of the run.
 - They check a copy of the model with one defect, a loop that stops when either input is used up. The check must report the lost values.
 
@@ -186,7 +187,7 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 
 ## Watch four sorts run
 
-Run **sort-visualizer**. The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** calls `runToCompletion(maximumSteps:)`. **Shuffle** makes a new input of 8 to 96 values.
+Run **sort-visualizer**. The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** runs the machine to its end. **Shuffle** makes a new input of 8 to 96 values.
 
 Every move is a step of a generated machine. [SortModels.swift](Sources/SortAlgorithms/SortModels.swift) holds one SwiftTLA model for each algorithm. A [run](Sources/SortAlgorithms/SortRuns.swift) owns the machine generated from one model and changes the array only with `send`. It holds no array of its own. After a move it builds a [frame](Sources/SortAlgorithms/SortFrame.swift) from the machine's state and the actions it sent: the array, the positions compared and written, the settled positions, and for merge sort the two runs and the row of merged values. The [window](Sources/SortVisualizer/SortVisualizerApp.swift) draws the frame.
 
@@ -206,8 +207,8 @@ Each model states that its cursors stay in range, that the array stays a rearran
 
 The tests are in the main package, which builds the same directory as its target `SortAlgorithmsExampleModel`:
 
-- [ArraySortingAlgorithmTests](../../Tests/SwiftTLATests/Semantics/ArraySortingAlgorithmTests.swift) check every array of at most four values taken from 0, 1 and 2 against every property of each model: 121 inputs for each algorithm. They compare `runToCompletion` with `sorted()` on fixed inputs and on 200 inputs of up to 33 values from a fixed seed. Where the pinned TLC is installed, TLC checks the exported TLA+ of one input for each algorithm and must find the same number of states.
-- [SortMoveFrameTests](../../Tests/SwiftTLATests/Semantics/SortMoveFrameTests.swift) step each run to its end on fixed inputs and on inputs from a fixed seed, including one of 96 values. The last frame must be finished and hold `input.sorted()`. Every frame must hold a rearrangement of the input, except a merge frame in a state the invariant above excludes. Every compared, written and settled position must be inside the array. The machine steps must equal the steps `runToCompletion` reports for a new machine. Four tests compare the frames of one short input with frames written by hand.
+- [ArraySortingAlgorithmTests](../../Tests/SwiftTLATests/Semantics/ArraySortingAlgorithmTests.swift) check every array of at most four values taken from 0, 1 and 2 against every property of each model: 121 inputs for each algorithm. They compare a complete run with `sorted()` on fixed inputs and on 200 inputs of up to 33 values from a fixed seed. Where the pinned TLC is installed, TLC checks the exported TLA+ of one input for each algorithm and must find the same number of states.
+- [SortMoveFrameTests](../../Tests/SwiftTLATests/Semantics/SortMoveFrameTests.swift) step each run to its end on fixed inputs and on inputs from a fixed seed, including one of 96 values. The last frame must be finished and hold `input.sorted()`. Every frame must hold a rearrangement of the input, except a merge frame in a state the invariant above excludes. Every compared, written and settled position must be inside the array. The machine steps must equal the steps a complete run of a new machine takes. Four tests compare the frames of one short input with frames written by hand.
 
 ### What the check does not cover
 
@@ -220,4 +221,4 @@ The tests are in the main package, which builds the same directory as its target
 
 From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
 
-Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts up to `Int.max`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformExamplesTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.
+Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts and roll items up to `Int.max - 1`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformExamplesTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.

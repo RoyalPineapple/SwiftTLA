@@ -14,8 +14,8 @@ struct ConstraintBoundaryCheckingTests {
         #expect(graph.transitions[target] == nil)
         #expect(try graph.trace(to: target).map { $0.state.state.count } == [0, 1, 2])
         var machine = try ConstraintReachabilityCounter.Machine.makeMachine()
-        try machine.send(.advance)
-        try machine.send(.advance)
+        try machine.step(.advance)
+        try machine.step(.advance)
         #expect(try graph.formalProjection(of: target) == machine.formalProjection(of: machine.snapshot))
         #expect(throws: EvidenceFormatError.invalidField(record: "ConstraintReachabilityCounter",
             field: "constraint-boundary counterexamples require evidence beyond the constrained graph")) {
@@ -25,11 +25,11 @@ struct ConstraintBoundaryCheckingTests {
 
     @Test("constraints restrict exploration, not application transitions or deadlock enabledness")
     func boundaryIsNotADeadlock() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 3)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 3)
         var machine = try ConstraintBoundaryCounter.Machine.makeMachine(configuration: configuration)
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(try machine.isEnabled(.advance))
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 2)
         #expect(try !machine.satisfiesStateConstraint())
 
@@ -42,7 +42,7 @@ struct ConstraintBoundaryCheckingTests {
 
     @Test("invariants still check excluded successor states and retain their full native trace")
     func boundaryViolationRetainsTrace() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration), maximumStates: 10)
         let boundary = try #require(graph.safetyViolations.keys.first)
         #expect(graph.safetyViolations[boundary] == [.invariant(.Bounded)])
@@ -52,10 +52,10 @@ struct ConstraintBoundaryCheckingTests {
         #expect(graph.safetyViolations.count == 1)
         var machine = try ConstraintBoundaryCounter.Machine.makeMachine(configuration: configuration)
         #expect(try graph.formalProjection(of: machine.snapshot) == machine.formalProjection(of: machine.snapshot))
-        try machine.send(.advance)
-        try machine.send(.advance)
+        try machine.step(.advance)
+        try machine.step(.advance)
         #expect(try graph.formalProjection(of: boundary) == machine.formalProjection(of: machine.snapshot))
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 3)
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.formalProjection(of: machine.snapshot) }
         #expect(throws: ExplorationError.traceTargetNotReachable) { try graph.trace(to: machine.snapshot) }

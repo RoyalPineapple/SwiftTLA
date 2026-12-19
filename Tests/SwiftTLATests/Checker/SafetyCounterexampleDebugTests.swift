@@ -6,7 +6,7 @@ struct SafetyCounterexampleDebugTests {
           arguments: [false, true])
     func summarizesRecordedAdmission(excludeAction: Bool) throws {
         typealias Machine = FirstStepBoundary.Machine
-        let configuration = try FirstStepBoundary.Configuration(excludeAction: excludeAction)
+        let configuration = FirstStepBoundary.Configuration(excludeAction: excludeAction)
         let run = Machine.ValidationScenario.run("boundary", configuration: configuration,
             checking: [.AtZero], deadlock: nil)
         let report = try run.checkReport(maximumStates: 2)

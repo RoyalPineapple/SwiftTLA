@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -26,8 +25,9 @@ struct GeneratedFunctionStateTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum GeneratedFunctionStateModel {
+/// `replace` maps each key to a new value once; afterwards its guard is false.
+@TLAModel
+struct GeneratedFunctionStateModel {
     enum Key: Int, CaseIterable, FiniteTLAValueDomain {
         case one = 1, two = 2
 
@@ -35,25 +35,10 @@ private enum GeneratedFunctionStateModel {
         static var defaultValue: Self { .one }
     }
 
-    @_FixtureState struct State {
-        var clock: [Key: Int]
-    }
+    private(set) var clock: [Key: Int] = [Key.one: 0, Key.two: 0]
 
-    enum Action: String, CaseIterable, Sendable {
-        case replace
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedFunctionStateModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                clock: .value([Key.one: 0, Key.two: 0]))
-
-            Do(Action.replace) {
-                Guard(state.clock[.one] == 0)
-                Assign(state.clock, to: Dictionary<Key, Int>.mapping(over: Key.all) { key in
-                    If(key == Key.one, then: 10, else: 20)
-                })
-            }
-        }
+    @Action mutating func replace() throws {
+        try #when(clock[Key.one]! == 0)
+        clock = Dictionary(uniqueKeysWithValues: Set(Key.allCases).map { key in (key, key == Key.one ? 10 : 20) })
     }
 }

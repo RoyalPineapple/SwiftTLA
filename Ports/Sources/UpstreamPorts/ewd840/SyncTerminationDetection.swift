@@ -10,45 +10,45 @@ package struct SyncTerminationDetectionModel {
     @TLAName("N") package let nodeCount: Int
     var nodes: Range<Int> { 0..<nodeCount }
 
-    package var active: [Int: Bool]
-    package var terminationDetected: Bool
+    private(set) package var active: [Int: Bool]
+    private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        terminationDetected = oneOf([false, active.values.allSatisfy { !$0 }])
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
 
-    @Action("Terminate") mutating func terminate(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @TLAName("Terminate") @Action mutating func terminate(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]!)
         active[node] = false
-        let detected = oneOf([terminationDetected, terminated])
+        let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
-    @Action("Wakeup") mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) {
-        require(active[node]!)
+    @TLAName("Wakeup") @Action mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
+        try #when(active[node]!)
         active[destination] = true
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() {
-        require(terminated)
+    @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
+        try #when(terminated)
         terminationDetected = true
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(active.keys) == Set(nodes)
     }
 
-    @Invariant("TDCorrect") var detectionIsCorrect: Bool { !terminationDetected || terminated }
+    @TLAName("TDCorrect") @Invariant var detectionIsCorrect: Bool { !terminationDetected || terminated }
 
-    @Temporal("Quiescence") var quiescence: TemporalProperty {
+    @TLAName("Quiescence") @Temporal var quiescence: TemporalProperty {
         .alwaysStep(on: terminated) { before, after in !before || after }
     }
 
-    @Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
 
 package enum SyncTerminationDetectionChecks {

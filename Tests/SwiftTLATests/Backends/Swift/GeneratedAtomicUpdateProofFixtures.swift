@@ -1,216 +1,115 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum GeneratedAtomicCopyProofModel {
-    @_FixtureState struct State {
-        var first: Int = 0
-        var second: Int = 1
-    }
+/// An action's statements run in order, so `second` copies the `first` the step has just written.
+@TLAModel
+struct GeneratedAtomicCopyProofModel {
+    private(set) var first: Int = 0
+    private(set) var second: Int = 1
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedAtomicCopyProofModel") { state in
-            Do(Action.copy) {
-                Assign(state.first, to: state.second)
-                Assign(state.second, to: state.first)
-            }
-        }
+    @Action mutating func copy() {
+        first = second
+        second = first
     }
 }
 
-@TLAModel(.fixture)
-enum RenamedAtomicCopyProofModel {
-    @_FixtureState struct State {
-        var left: Int = 0
-        var right: Int = 1
-    }
+/// The ordered copy with other field names, so a proof cannot depend on the names.
+@TLAModel
+struct RenamedAtomicCopyProofModel {
+    private(set) var left: Int = 0
+    private(set) var right: Int = 1
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RenamedAtomicCopyProofModel") { state in
-            Do(Action.copy) {
-                Assign(state.left, to: state.right)
-                Assign(state.right, to: state.left)
-            }
-        }
+    @Action mutating func copy() {
+        left = right
+        right = left
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedBooleanCaptureProofModel {
-    @_FixtureState struct State {
-        var flag: Bool = false
-        var mirror: Bool = true
-    }
+@TLAModel
+struct GeneratedBooleanCaptureProofModel {
+    private(set) var flag: Bool = false
+    private(set) var mirror: Bool = true
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedBooleanCaptureProofModel") { state in
-            Do(Action.copy) {
-                Let(state.mirror) { captured in
-                    Assign(state.flag, to: captured)
-                }
-            }
-        }
+    @Action mutating func copy() {
+        let captured = mirror
+        flag = captured
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedBooleanEqualityProofModel {
-    @_FixtureState struct State {
-        var flag: Bool = false
-        var mirror: Bool = false
-    }
+@TLAModel
+struct GeneratedBooleanEqualityProofModel {
+    private(set) var flag: Bool = false
+    private(set) var mirror: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case compare
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedBooleanEqualityProofModel") { state in
-            Do(Action.compare) {
-                Let(state.mirror == state.flag) { matches in
-                    Assign(state.flag, to: matches)
-                }
-            }
-        }
+    @Action mutating func compare() {
+        let matches = mirror == flag
+        flag = matches
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedCheckedEqualityProofModel {
-    @_FixtureState struct State {
-        var left: Int
-        var right: Int = 3
-        var matched: Bool = false
-    }
+/// `left + 1` overflows from the `Int.max` start; the export keeps its guard for that start.
+@TLAModel
+struct GeneratedCheckedEqualityProofModel {
+    private(set) var left: Int = #anyOf(Set([2, 9_223_372_036_854_775_807]))
+    private(set) var right: Int = 3
+    private(set) var matched: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case compare
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedCheckedEqualityProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                left: .oneOf(SetExpr<Int>.literal(2, 9_223_372_036_854_775_807)))
-
-            Do(Action.compare) {
-                Let(state.left + 1 == state.right) { result in
-                    Assign(state.matched, to: result)
-                }
-            }
-        }
+    @Action mutating func compare() {
+        let result = left + 1 == right
+        matched = result
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedPredicateCaptureProofModel {
-    @_FixtureState struct State {
-        var left: Int = 2
-        var right: Int = 3
-        var matched: Bool = false
-    }
+@TLAModel
+struct GeneratedPredicateCaptureProofModel {
+    private(set) var left: Int = 2
+    private(set) var right: Int = 3
+    private(set) var matched: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case compare
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedPredicateCaptureProofModel") { state in
-            Do(Action.compare) {
-                Let(!(state.left < state.right)) { result in
-                    Assign(state.matched, to: result)
-                }
-            }
-        }
+    @Action mutating func compare() {
+        let result = !(left < right)
+        matched = result
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedScalarGuardProofModel {
-    @_FixtureState struct State {
-        var left: Int
-        var right: Int = 3
-        var advanced: Bool = false
-    }
+@TLAModel
+struct GeneratedScalarGuardProofModel {
+    private(set) var left: Int = #anyOf(Set([2, 4]))
+    private(set) var right: Int = 3
+    private(set) var advanced: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedScalarGuardProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                left: .oneOf(SetExpr<Int>.literal(2, 4)))
-
-            Do(Action.advance) {
-                Guard(state.left < state.right)
-                Assign(state.advanced, to: true)
-            }
-        }
+    @Action mutating func advance() throws {
+        try #when(left < right)
+        advanced = true
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedStringGuardProofModel {
-    @_FixtureState struct State {
-        var left: FormalString
-        var right: FormalString = "alpha"
-        var advanced: Bool = false
-    }
+@TLAModel
+struct GeneratedStringGuardProofModel {
+    private(set) var left: String = #anyOf(Set(["alpha", "beta"]))
+    private(set) var right: String = "alpha"
+    private(set) var advanced: Bool = false
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedStringGuardProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                left: .oneOf(SetExpr<FormalString>.literal("alpha", "beta")))
-
-            Do(Action.advance) {
-                Guard((state.left == state.right) && (state.left == "alpha") && (state.left != "beta"))
-                Assign(state.advanced, to: true)
-            }
-        }
+    @Action mutating func advance() throws {
+        try #when((left == right) && (left == "alpha") && (left != "beta"))
+        advanced = true
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedMixedPrefixOverflowModel {
-    @_FixtureState struct State {
-        var count: Int = 0
-        var flag: Bool = false
-        var limit: Int = 9_223_372_036_854_775_807
-    }
+/// The first arm writes `count` and `flag`, then overflows: its export records both earlier writes.
+@TLAModel
+struct GeneratedMixedPrefixOverflowModel {
+    private(set) var count: Int = 0
+    private(set) var flag: Bool = false
+    private(set) var limit: Int = 9_223_372_036_854_775_807
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedMixedPrefixOverflowModel") { state in
-            Do(Action.choose) {
-                If(state.count < state.limit) {
-                    Assign(state.count, to: 7)
-                    Assign(state.flag, to: true)
-                    Assign(state.count, to: state.limit + 1)
-                } else: {
-                    Assign(state.flag, to: false)
-                }
-            }
-            Validation("validation", label: "Overflow") {}
+    @Action mutating func choose() {
+        if count < limit {
+            count = 7
+            flag = true
+            count = limit + 1
+        } else {
+            flag = false
         }
     }
 }

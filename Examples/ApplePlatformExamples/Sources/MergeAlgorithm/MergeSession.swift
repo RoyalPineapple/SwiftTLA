@@ -72,7 +72,7 @@ public final class MergeSession: ObservableObject {
         }
     }
 
-    /// Takes the one possible step with `send`, the call the model checker explores.
+    /// Takes the one possible step with `step`, the call the model checker explores.
     public func step() {
         guard var current = machine, status == .ready || status == .stepping else { return }
         do {
@@ -80,7 +80,7 @@ public final class MergeSession: ObservableObject {
                 status = .stopped(reason: "No step is possible here.")
                 return
             }
-            try current.send(action)
+            try current.step(action)
             let next = try current.enabledActions().first
             steps.append(Step(id: steps.count + 1, action: action, state: current.state, next: next))
             machine = current

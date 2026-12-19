@@ -4,25 +4,25 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "product")
+@TLAName("product") @TLAModel
 package struct GlowingProductModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    package var tee: String = "Hot"
-    package var primer: Int
-    package var longTemplate = 0
-    package var shortTemplate = 0
-    package var tinyTemplate = 0
-    package var longHybrid = 0
-    package var shortHybrid = 0
-    package var tinyHybrid = 0
-    package var longLongDouble: Int
-    package var shortLongDouble = 0
-    package var tinyShortDouble = 0
-    package var product = 0
-    package var stage: String = "init"
-    package var cycle = 0
+    private(set) package var tee: String = "Hot"
+    private(set) package var primer: Int
+    private(set) package var longTemplate = 0
+    private(set) package var shortTemplate = 0
+    private(set) package var tinyTemplate = 0
+    private(set) package var longHybrid = 0
+    private(set) package var shortHybrid = 0
+    private(set) package var tinyHybrid = 0
+    private(set) package var longLongDouble: Int
+    private(set) package var shortLongDouble = 0
+    private(set) package var tinyShortDouble = 0
+    private(set) package var product = 0
+    private(set) package var stage: String = "init"
+    private(set) package var cycle = 0
 
     init(initialDNA: Int, initialPrimer: Int) {
         self.initialDNA = initialDNA
@@ -35,14 +35,14 @@ package struct GlowingProductModel {
     var hybrids: Int { longHybrid + shortHybrid + tinyHybrid }
     var doubles: Int { longLongDouble + shortLongDouble + tinyShortDouble + product }
 
-    @Action("heat", fairness: .weak) mutating func heat() {
-        require(tee == "Hot" && (stage == "init" || stage == "extended"))
+    @Fair @Action mutating func heat() throws {
+        try #when(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrids
-        longTemplate = longTemplate + longHybrid + shortLongDouble + 2 * longLongDouble
-        shortTemplate = shortTemplate + shortHybrid + shortLongDouble + tinyShortDouble
-        tinyTemplate = tinyTemplate + tinyHybrid + tinyShortDouble + 2 * product
+        longTemplate += longHybrid + shortLongDouble + 2 * longLongDouble
+        shortTemplate += shortHybrid + shortLongDouble + tinyShortDouble
+        tinyTemplate += tinyHybrid + tinyShortDouble + 2 * product
         longHybrid = 0
         shortHybrid = 0
         tinyHybrid = 0
@@ -52,32 +52,32 @@ package struct GlowingProductModel {
         product = 0
     }
 
-    @Action("cool", fairness: .weak) mutating func cool() {
-        require(tee == "TooHot" && stage == "denatured")
+    @Fair @Action mutating func cool() throws {
+        try #when(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Action("anneal", fairness: .weak) mutating func anneal() {
-        require(tee == "Hot" && stage == "ready")
-        let long = oneOf(0...longTemplate)
-        let short = oneOf(0...shortTemplate)
-        let tiny = oneOf(0...tinyTemplate)
+    @Fair @Action mutating func anneal() throws {
+        try #when(tee == "Hot" && stage == "ready")
+        let long = try #oneOf(0...longTemplate)
+        let short = try #oneOf(0...shortTemplate)
+        let tiny = try #oneOf(0...tinyTemplate)
         let count = long + short + tiny
-        require(count >= 1 && count <= primer)
+        try #when(count >= 1 && count <= primer)
         tee = "Warm"
         stage = "annealed"
-        primer = primer - count
-        longTemplate = longTemplate - long
-        shortTemplate = shortTemplate - short
-        tinyTemplate = tinyTemplate - tiny
+        primer -= count
+        longTemplate -= long
+        shortTemplate -= short
+        tinyTemplate -= tiny
         longHybrid += long
         shortHybrid += short
         tinyHybrid += tiny
     }
 
-    @Action("extend", fairness: .weak) mutating func extend() {
-        require(tee == "Warm" && stage == "annealed")
+    @Fair @Action mutating func extend() throws {
+        try #when(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"
@@ -89,7 +89,7 @@ package struct GlowingProductModel {
         tinyHybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && cycle >= 0
             && longTemplate >= 0 && shortTemplate >= 0 && tinyTemplate >= 0
@@ -98,14 +98,14 @@ package struct GlowingProductModel {
             && Set(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
     }
 
-    @Invariant("thirdCycleProduct") var thirdCycleProduct: Bool { cycle >= 3 || product == 0 }
+    @Invariant var thirdCycleProduct: Bool { cycle >= 3 || product == 0 }
 
-    @Refinement("stagesSpec") var stages: (configuration: GlowingStagesModel.Configuration, state: GlowingStagesModel.State) {
+    @TLAName("stagesSpec") @Refinement var stages: (configuration: GlowingStagesModel.Configuration, state: GlowingStagesModel.State) {
         (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
          state: .init(tee: tee, primer: primer, dna: doubles, template: templates, hybrid: hybrids, stage: stage, cycle: cycle))
     }
 
-    @Temporal("primerDepleted") var primerDepleted: TemporalProperty { .eventually(primer == 0) }
+    @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }
 }
 
 package enum GlowingProductChecks {

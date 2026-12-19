@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import UpstreamParity
 import Testing
@@ -10,42 +9,29 @@ import SwiftTLAMacros
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
-private enum OrderedAssignmentStep: String, CaseIterable, Sendable {
-    case `switch`
-}
-
-@_TLAState
-@_FixtureState private struct OrderedTestFields {
-    var first: Int
-    var second: Int
-}
-
-@_TLAState
-@_FixtureState private struct DependentInitializerFixtureState {
-    var first: Int = 1
-    var second: Int
-}
-
-@_TLAState
-@_FixtureState private struct OrderedValidationFixtureState {
-    var value: Int = 0
-}
-
 @Suite("Ordered assignment lowering")
 struct OrderedAssignmentLoweringTests {
     @Test("A dependent initializer preserves the scheduled write in a separate action")
     func otherIntInitializerRetainsActionCheck() throws {
-        typealias State = DependentInitializerFixtureState
-        let spec = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OtherIntInitializer") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, second: .value(State.initial(\.first) * 2))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second)
+        let model = try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct OtherIntInitializer {
+                var first: Int
+                var second: Int
+
+                init() {
+                    first = 1
+                    second = first * 2
                 }
+
+                @TLAName("algorithm") @Process static func run() async throws {
+                    try await step()
+                }
+
+                @Step mutating func step() { first = second }
             }
-        }
-        let compiled = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            """, declarationNamed: "OtherIntInitializer")
+        let program = model.program
         let action = try #require(program.behavior.actions.first)
         let first = try #require(program.layout.variables.first { $0.declaration.name == "first" })
         let second = try #require(program.layout.variables.first { $0.declaration.name == "second" })
@@ -54,237 +40,14 @@ struct OrderedAssignmentLoweringTests {
             return
         }
         #expect(target == first.id && value.operation == .stateVariable(second.id))
-        let rendered = try compiled.productExport()
+        let rendered = try model.render()
         #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
-    }
-
-    @Test("A standalone #spec builds ordered Int models that compile and render")
-    func orderedIntSpecBuildsCompilableModel() throws {
-        func TLASpec(_ name: String, @SpecBuilder _ body: () -> [SpecComponent]) -> SwiftTLA.TLASpec {
-            var specification = SwiftTLA.TLASpec(name, body)
-            specification.variables.append(.init(name: "unexpected", initial: .int(99)))
-            return specification
-        }
-        func TLASpec(_ name: String, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> SwiftTLA.TLASpec {
-            var specification = SwiftTLA.TLASpec(name, scoped: body)
-            specification.variables.append(.init(name: "unexpected", initial: .int(99)))
-            return specification
-        }
-        let spec = {
-            return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-                let state = OrderedTestFields.initially(in: scope, first: .value(1),
-                    second: .value(OrderedTestFields.initial(\.first) + 2))
-                Algorithm("algorithm") {
-                    Do(OrderedAssignmentStep.`switch`) {
-                        Assign(state.first, to: state.second + 1)
-                        Assign(state.second, to: state.first)
-                    }
-                }
-            }
-        }()
-        let compiled = try spec.compile()
-        #expect(Set(compiled.layout.variables.filter { $0.declaration.origin == .source }
-            .map { $0.declaration.name }) == ["first", "second"])
-        let secondID = try #require(compiled.layout.variables.first { $0.declaration.name == "second" }).id
-        let secondInitial = try #require(compiled.semantics.behavior.initializations.first {
-            $0.variable == secondID
-        })
-        guard case .value(let secondExpression) = secondInitial.initialization else {
-            Issue.record("Expected the dependent Int initializer")
-            return
-        }
-        #expect(InitialIntFailureObservation.observesInitialInt(
-            .value(secondExpression), named: "second", layout: compiled.layout))
-        _ = try compiled.productExport()
-
-        let domainSpec = {
-            return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-                let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
-                    second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
-                        then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))))
-                Algorithm("algorithm") {
-                    Do(OrderedAssignmentStep.`switch`) {
-                        Assign(state.first, to: state.second + 1)
-                        Assign(state.second, to: state.first)
-                    }
-                }
-            }
-        }()
-        let domainCompilation = try domainSpec.compile()
-        #expect(Set(domainCompilation.layout.variables.filter { $0.declaration.origin == .source }
-            .map { $0.declaration.name }) == ["first", "second"])
-        let fallibleDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
-                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
-                    then: SetExpr<Int>.literal(0),
-                    else: SetExpr<Int>.literal(OrderedTestFields.initial(\.first) + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + OrderedTestFields.initial(\.first)))))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-        }
-        let constantDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
-                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
-                    then: SetExpr<Int>.literal(0, 1 + 2, 10 - 3 - 2, 2 + 3 * 4),
-                    else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal((-3) / 2),
-                        else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal((-3) % 2),
-                            else: SetExpr<Int>.literal(3 % (-2)))))))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-        }
-        let formalArithmeticDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-            let formalConstant: Expr<Int> = (-3) / 2
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
-                second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
-                    then: SetExpr<Int>.literal((OrderedTestFields.initial(\.first) + (-3)) / 2, (OrderedTestFields.initial(\.first) + (-3)) % 2,
-                        (OrderedTestFields.initial(\.first) + (-3)) / ((-3) / 2)),
-                    else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2),
-                        else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2),
-                            else: SetExpr<Int>.literal(Expr<Int>(3) % (-2)))))))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-        }
-        let constantInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
-                second: .value(+(-(-(1 + 2)))))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-        }
-        let boundaryInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
-                second: .value(Int.min))
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-        }
-        let domains: [(TLASpec, (prefix: String, initializer: String)?)] = [
-            (boundaryInitialSpec,
-                ("", "initial: Int.min")),
-            (domainSpec, nil),
-            (fallibleDomainSpec, nil),
-            (constantDomainSpec,
-                ("", "initiallyIn: If(first == 0, then: SetExpr<Int>.literal(0, 1 + 2, 10 - 3 - 2, 2 + 3 * 4), "
-                    + "else: If(first == 1, then: SetExpr<Int>.literal((-3) / 2), "
-                    + "else: If(first == 2, then: SetExpr<Int>.literal((-3) % 2), else: SetExpr<Int>.literal(3 % (-2)))))")),
-            (formalArithmeticDomainSpec,
-                ("let formalConstant: Expr<Int> = (-3) / 2",
-                    "initiallyIn: If(first == 0, then: SetExpr<Int>.literal((first + (-3)) / 2, (first + (-3)) % 2, (first + (-3)) / ((-3) / 2)), "
-                    + "else: If(first == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2), "
-                    + "else: If(first == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2), else: SetExpr<Int>.literal(Expr<Int>(3) % (-2)))))")),
-            (constantInitialSpec, ("", "initial: +(-(-(1 + 2)))")),
-        ]
-        for (specification, sourceDomain) in domains {
-            let program: IRProgram
-            do {
-                program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-            } catch {
-                Issue.record("Accepted Int builder failed compilation for \(sourceDomain?.initializer ?? "existing domain"): \(error)")
-                continue
-            }
-            if let sourceDomain {
-                let initializer = sourceDomain.initializer
-                let choice = initializer.hasPrefix("initiallyIn: ")
-                let value = String(initializer.dropFirst(choice ? "initiallyIn: ".count : "initial: ".count))
-                    .replacingOccurrences(of: "first", with: #"State.initial(\.first)"#)
-                let source = """
-                { (scope: SpecificationScope) in
-                    \(sourceDomain.prefix)
-                    let state = State.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
-                        second: .\(choice ? "oneOf" : "value")(\(value)))
-                    let algorithm = Algorithm {
-                        Do(Action.copy) {
-                            Assign(state.first, to: state.second + 1)
-                            Assign(state.second, to: state.first)
-                        }
-                    }
-                    algorithm
-                }
-                """
-                let parsed = try orderedSource(source).parsed
-                try #require(parsed.diagnostics.isEmpty)
-                let parsedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
-                // Keep failed source agreement from hiding later source cases in output generation.
-                _ = try parsedProgram.renderModule()
-                var parsedEmitter = SwiftEmitter(model: try MacroCompilation(program: parsedProgram, surface: GeneratedSurface(typeName: "OrderedAssignment")))
-                _ = try parsedEmitter.machineMembers()
-            }
-            _ = try program.renderModule()
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignment")))
-            let members = try emitter.machineMembers()
-            if sourceDomain?.initializer == "initial: Int.min" {
-                let initial = try #require(members.first {
-                    $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
-                })
-                try #require(initial.description.components(separatedBy: "SwiftTLA._nativeIntMinimum()").count == 2)
-            }
-        }
-    }
-
-    private func orderedSource(_ body: String, fields: [String] = ["first", "second"],
-                               actionCases: String = "case copy, finish") throws
-      -> (closure: ClosureExprSyntax, state: StructDeclSyntax, header: SpecTypeHeader, enums: [SourceEnum], parsed: TLASpec) {
-        let source = """
-        enum OrderedInt {
-            struct State {
-                \(fields.map { "var \($0): Int" }.joined(separator: "\n"))
-            }
-            enum Action: String, CaseIterable, Sendable { \(actionCases) }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) \(body)
-            }
-        }
-        """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
-        let members = declaration.memberBlock.members
-        let spec = try #require(try ModelSpecificationSyntax.find(in: members, defaultName: "OrderedInt"))
-        let header = try #require(spec.header)
-        let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
-        let state = try #require(metadata.structs["State"])
-        return (spec.closure, state, header, metadata.enums, try parsedAuthoredStateSpec(declaration))
-    }
-
-    private var sequentialSource: String {
-        """
-        { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                first: .value(1), second: .value(State.initial(\\.first) + 2))
-            let algorithm = Algorithm {
-                Do(Action.copy) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-                Do(Action.finish) {
-                    Assign(state.first, to: 0)
-                }
-            }
-            algorithm
-        }
-        """
     }
 
     /// Every model build used to run this witness inside the compiler. It now runs in tests, on the engine and
     /// example models as well as the fixtures below.
     @Test("The engine and example models' Int initializers and ordered steps agree with an independent reading",
           arguments: [
-            ("Sources/SwiftTLAEngineModels/EffectDelivery.swift", "EffectDelivery"),
             ("Sources/SwiftTLAEngineModels/ExplorationControl.swift", "ExplorationControl"),
             ("Sources/SwiftTLAEngineModels/SimulationControl.swift", "SimulationControl"),
             ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "BubbleSort"),
@@ -308,8 +71,8 @@ struct OrderedAssignmentLoweringTests {
             var cursor = 0
             var result = 0
 
-            @Action("Copy") mutating func copy() {
-                require(cursor < row.count)
+            @TLAName("Copy") @Action mutating func copy() throws {
+                try #when(cursor < row.count)
                 if cursor == 0 {
                     let saved = row[cursor]
                     let other = row[1]
@@ -325,7 +88,7 @@ struct OrderedAssignmentLoweringTests {
         try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "IndexedInt")
         let mutations = [
             ("var result = 0", "var result = 1", "variables.authoredIntInitializers"),
-            ("@Action(\"Copy\")", "@Action(\"Moved\")", "actions.authoredLabels"),
+            ("@TLAName(\"Copy\")", "@TLAName(\"Moved\")", "actions.authoredLabels"),
             ("result = saved", "result = other", "actions.Copy.authoredSyntax"),
             ("result = row[0]", "result = row[1]", "actions.Copy.authoredSyntax"),
             ("result = saved\n            cursor += 1", "cursor += 1\n            result = saved", "actions.Copy.authoredSyntax"),
@@ -365,12 +128,12 @@ struct OrderedAssignmentLoweringTests {
                 limit = input.count
             }
 
-            @Process("Order") mutating func run() async {
-                while await readNext() { await exchange() }
-                await finish()
+            @TLAName("Order") @Process static func run() async throws {
+                while try await readNext() { try await exchange() }
+                try await finish()
             }
 
-            @TLAName("Read") mutating func readNext() -> Progress<Bool> {
+            @TLAName("Read") @Step mutating func readNext() -> Progress<Bool> {
                 if limit > 1 {
                     cursor = limit - 1
                     limit -= 1
@@ -380,7 +143,7 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
 
-            @TLAName("Exchange") mutating func exchange() {
+            @TLAName("Exchange") @Step mutating func exchange() {
                 let left = items[cursor - 1]
                 let right = items[cursor]
                 items.swapAt(cursor - 1, cursor)
@@ -388,7 +151,7 @@ struct OrderedAssignmentLoweringTests {
                 result = right * 2
             }
 
-            func finish() {}
+            @Step func finish() {}
         }
         """
         let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
@@ -398,9 +161,10 @@ struct OrderedAssignmentLoweringTests {
             ("items = input", "items = otherInput", "variables.authoredArrayInitializers"),
             ("[7, 9]", "[9, 7]", "variables.authoredArrayInitializers"),
             ("limit = input.count", "limit = otherInput.count", "variables.authoredIntInitializers"),
-            ("@Process(\"Order\") ", "", "algorithms.authoredProcess"),
-            ("{ await exchange() }", "{}", "algorithms.Order.authoredLabels"),
-            ("{ await exchange() }\n        await finish()", "{ await finish() }\n        await exchange()", "algorithms.Order.authoredLabels"),
+            ("@TLAName(\"Order\") @Process ", "", "algorithms.authoredProcess"),
+            ("{ try await exchange() }", "{}", "algorithms.Order.authoredLabels"),
+            ("{ try await exchange() }\n        try await finish()", "{ try await finish() }\n        try await exchange()",
+             "algorithms.Order.authoredLabels"),
             ("@TLAName(\"Exchange\")", "@TLAName(\"Moved\")", "algorithms.Order.authoredLabels"),
             ("cursor = limit - 1\n            limit -= 1", "limit -= 1\n            cursor = limit - 1", "actions.Read.authoredSyntax"),
             (".completed(true)", ".pending", "actions.Read.authoredSyntax"),
@@ -417,209 +181,6 @@ struct OrderedAssignmentLoweringTests {
                 Issue.record("The process witness accepted \(before) changed to \(after)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path == path)
-            }
-        }
-    }
-
-    @Test("Authored sequential Int syntax agrees with its parsed initial values and ordered steps")
-    func authoredSequentialIntSyntaxRejectsDrift() throws {
-        let source = sequentialSource
-        let original = try orderedSource(source)
-        try #require(original.parsed.diagnostics.isEmpty)
-        try OrderedIntSourceWitness.verify(original.closure, parsed: original.parsed, enums: original.enums,
-            authoredState: original.state, header: original.header)
-        _ = try original.parsed.compile()
-        for secondName in ["second", "pc_1"] {
-            let controlCollisionSource = source
-                .replacingOccurrences(of: "first", with: "pc")
-                .replacingOccurrences(of: "second", with: secondName)
-            for overflow in [false, true] {
-                let authored = overflow ? controlCollisionSource.replacingOccurrences(
-                    of: " + 2", with: " + \(Int.max)") : controlCollisionSource
-                let collision = try orderedSource(authored, fields: ["pc", secondName])
-                let parsedControl = collision.parsed
-                try #require(parsedControl.diagnostics.isEmpty)
-                try OrderedIntSourceWitness.verify(collision.closure, parsed: parsedControl, enums: collision.enums,
-                    authoredState: collision.state, header: collision.header)
-                let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: parsedControl.compile()))
-                let userPC = try #require(program.layout.variables.first {
-                    $0.declaration.origin == .source && $0.declaration.name == "pc"
-                })
-                let hiddenPC = try #require(program.layout.programCounterID())
-                let hidden = try #require(program.layout.variables.first { $0.id == hiddenPC })
-                #expect(hiddenPC != userPC.id)
-                #expect(hidden.declaration.name == (secondName == "pc_1" ? "pc_2" : "pc_1"))
-                _ = try program.renderModule()
-                var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-                _ = try emitter.machineMembers()
-            }
-        }
-        for (label, literal) in [
-            ("K", "\"K\""),
-            ("__SwiftTLA_UTF8_V1__C3A9", #""__SwiftTLA_UTF8_V1__5F5F5377696674544C415F555446385F56315F5F43334139""#),
-        ] {
-            try #require(isPlusCalDeclarationName(label))
-            let cases = "case copy = \"\(label)\"; case finish"
-            let labeled = try orderedSource(source, actionCases: cases)
-            try #require(labeled.parsed.diagnostics.isEmpty)
-            try OrderedIntSourceWitness.verify(labeled.closure, parsed: labeled.parsed, enums: labeled.enums,
-                authoredState: labeled.state, header: labeled.header)
-            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: labeled.parsed.compile()))
-            let output = try program.renderModule().renderedModuleSource
-            #expect(output.contains("pc = \(literal)"))
-            if label == "K" {
-                let failingSource = source.replacingOccurrences(of: " + 2", with: " + \(Int.max)")
-                let failing = try orderedSource(failingSource, actionCases: cases)
-                try #require(failing.parsed.diagnostics.isEmpty)
-                let failingProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
-                var emitter = SwiftEmitter(model: try MacroCompilation(program: failingProgram, surface: GeneratedSurface(typeName: "OrderedInt")))
-                let initial = try #require(try emitter.machineMembers().first {
-                    $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
-                })
-                let initialLocation = try #require(failingProgram.layout.controlLocations.first { $0.sourceName == label })
-                try #require(initial.description.contains("_ControlLocation.location\(initialLocation.id.ordinal)"))
-            }
-        }
-        let addStep = source.replacingOccurrences(of: "Do(Action.finish) {", with: """
-            Do(Action.copy) { Assign(state.first, to: 5) }
-            Do(Action.finish) {
-            """)
-        let reversed = source
-            .replacingOccurrences(of: "Assign(state.first, to: state.second + 1)", with: "__FIRST__")
-            .replacingOccurrences(of: "Assign(state.second, to: state.first)",
-                with: "Assign(state.first, to: state.second + 1)")
-            .replacingOccurrences(of: "__FIRST__", with: "Assign(state.second, to: state.first)")
-        let changedSteps = [
-            source.replacingOccurrences(of: ".value(1)", with: ".value(3)"),
-            source.replacingOccurrences(of: " + 2", with: " + 3"),
-            source.replacingOccurrences(of: "Do(Action.copy)", with: "Do(Action.finish)"),
-            source.replacingOccurrences(of: "state.second + 1", with: "state.first + 1"),
-            source.replacingOccurrences(of: "Assign(state.second, to: state.first)",
-                with: "Assign(state.first, to: state.second)"),
-            reversed,
-            addStep,
-        ]
-        for escaped in ["", "Algorithm", "Do", "Assign"] {
-            func spelling(_ text: String) -> String {
-                guard !escaped.isEmpty else { return text }
-                return text.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-                    .replacingOccurrences(of: "\(escaped) {", with: "`\(escaped)` {")
-            }
-            let authored = try orderedSource(spelling(source))
-            try #require(authored.parsed.diagnostics.isEmpty)
-            _ = try authored.parsed.compile()
-            try OrderedIntSourceWitness.verify(authored.closure, parsed: authored.parsed, enums: authored.enums,
-                authoredState: authored.state, header: authored.header)
-            for (index, changed) in changedSteps.enumerated() {
-                let candidate = try parseSpecTestClosure(spelling(changed))
-                try #require(!candidate.description.utf8.elementsEqual(authored.closure.description.utf8))
-                #expect(throws: CompilationDiagnostic.self,
-                    "mutation \(index + 1), escaped identifier: \(escaped)") {
-                    try OrderedIntSourceWitness.verify(candidate, parsed: authored.parsed, enums: authored.enums,
-                        authoredState: authored.state, header: authored.header)
-                }
-            }
-        }
-    }
-
-    private func initializerSource(_ first: String, _ second: String, third: String? = nil) -> String {
-        """
-        { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, first: \(first), second: \(second)\(third.map { ", third: " + $0 } ?? ""))
-            let algorithm = Algorithm {
-                Do(Action.copy) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-            algorithm
-        }
-        """
-    }
-
-    private func verifyInitializerSource(_ body: String, fields: [String] = ["first", "second"],
-                                         against altered: String? = nil) throws -> IRProgram {
-        let input = try orderedSource(body, fields: fields)
-        let parsed = try altered.map { try orderedSource($0, fields: fields).parsed } ?? input.parsed
-        try #require(parsed.diagnostics.isEmpty)
-        try OrderedIntSourceWitness.verify(input.closure, parsed: parsed, enums: input.enums,
-                                               authoredState: input.state, header: input.header)
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
-    }
-
-    @Test("Authored Int domains preserve their choices and failures")
-    func authoredIntDomainOutcomes() throws {
-        let read = #"State.initial(\.first)"#
-        let choice = "If(\(read) == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))"
-        let source = initializerSource(".oneOf(IntRange(0, through: 1))", ".oneOf(\(choice))")
-        let program = try verifyInitializerSource(source)
-        _ = try program.renderModule()
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-        _ = try emitter.machineMembers()
-        for (old, new) in [
-            ("through: 1", "through: 2"), (" == 0", " != 0"), (read + " == 0", "0 == 0"),
-            ("then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1)",
-             "then: SetExpr<Int>.literal(0, 1), else: SetExpr<Int>.literal(0)"),
-            ("literal(0, 1)", "literal(0, 2)"), ("literal(0, 1)", "literal(0)"),
-            (choice, "SetExpr<Int>.literal(0, 1)"),
-        ] {
-            let mutant = source.replacingOccurrences(of: old, with: new)
-            try #require(mutant != source)
-            #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(source, against: mutant) }
-        }
-        let left = "\(read) + Int.max"
-        let right = "Int.max + \(read)"
-        let fallible = source.replacingOccurrences(of: "literal(0, 1)", with: "literal(\(left), \(right))")
-        for mutation in ["\(read) + 0, \(right)", "\(right), \(left)"] {
-            let changed = fallible.replacingOccurrences(of: "\(left), \(right)", with: mutation)
-            #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(fallible, against: changed) }
-        }
-    }
-
-    @Test("Authored Int literals preserve their values across radices")
-    func authoredRadixInitializers() throws {
-        for value in [-2_000_000_000, -2_000_000_001, 1_000_000_000_000_000_000, 1_000_000_000_000_000_001,
-                      1_000_000_000_999_999_999, 1_000_000_001_000_000_000,
-                      -1_000_000_000_000_000_000, -1_000_000_000_000_000_001] {
-            let program = try verifyInitializerSource(initializerSource(".value(1)", ".value(State.initial(\\.first) + \(value))"))
-            _ = try program.renderModule()
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-            _ = try emitter.machineMembers()
-        }
-        for spelling in ["0x1", "0b1", "0o1", "1_000", "-0x8000000000000000"] {
-            let second = #".value(State.initial(\.first) + 2)"#
-            let source = initializerSource(".value(\(spelling))", second)
-            _ = try verifyInitializerSource(source)
-            #expect(throws: CompilationDiagnostic.self) {
-                try verifyInitializerSource(source, against: initializerSource(".value(3)", second))
-            }
-        }
-    }
-
-    @Test("Root Int initializer sources verify, render and reject changed initializers")
-    func rootIntInitializerObservations() throws {
-        let fields = ["first", "second", "third"]
-        let cases = [
-            "7", "3 + 4", "+(-(-(3 + 4)))",
-            "Int.max", "Int.max + -1", "+Int.max",
-            "Expr(7)", "Expr(3 + 4)", "Expr(Int.max + -1)",
-            "Expr(1) + (Expr(2) + 4)", "Expr(Int.max) + 1",
-            "Expr(Int.max) + 1 + (Expr(Int.min) + -1)",
-        ]
-        for first in cases {
-            let second = #".value(State.initial(\.first))"#
-            let third = #".value(State.initial(\.second) + 1)"#
-            let source = initializerSource(".value(\(first))", second, third: third)
-            let program = try verifyInitializerSource(source, fields: fields)
-            _ = try program.renderModule()
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-            _ = try emitter.machineMembers()
-            for mutant in [
-                initializerSource(".value(8)", second, third: third),
-                initializerSource(".value(\(first))", #".value(State.initial(\.first) + 1)"#, third: third),
-                initializerSource(".value(\(first))", second, third: #".value(1 + State.initial(\.second))"#),
-            ] {
-                #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(source, fields: fields, against: mutant) }
             }
         }
     }
@@ -903,7 +464,7 @@ struct OrderedAssignmentLoweringTests {
         _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 
-    @Test("A control-free #spec loop preserves ordered source writes through both emitters")
+    @Test("A control-free process loop preserves ordered source writes through both emitters")
     func authoredLoopPreservesOrderedWrites() throws {
         let specification = try syntaxSource(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
@@ -929,7 +490,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(successors.first?.state.second == 2)
     }
 
-    @Test("A sequential Do step preserves its complete control location in both outputs")
+    @Test("A sequential process step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
         let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
@@ -963,19 +524,23 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Generated ordered Int validation retains initial failures and selected checks")
     func orderedIntValidationKeepsInitialOutcomes() throws {
-        typealias State = OrderedValidationFixtureState
-        let specification = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OrderedIntValidationOutput") { state in
-            Algorithm("algorithm") {
-                Do(OrderedAssignmentStep.`switch`) { Assign(state.value, to: state.value + 1) }
+        // The checks are selected on the rendered output, so the model needs no in-model validation.
+        let model = try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct OrderedIntValidationOutput {
+                var value = 0
+
+                @TLAName("algorithm") @Process static func run() async throws {
+                    try await step()
+                }
+
+                @Step mutating func step() { value += 1 }
+
+                @Invariant var selected: Bool { true }
+                @Invariant var omitted: Bool { false }
             }
-            let selected = Invariant { true }
-            let omitted = Invariant { false }
-            Validation("validation", label: "Check") {}
-                .checking(only: [selected]).checkingDeadlock(false)
-            Validation("all", label: "All") {}.expect(omitted, .violated)
-            Validation("none", label: "None") {}.checking(only: []).checkingDeadlock(false)
-        }
-        let rendered = try specification.compile().productExport()
+            """, declarationNamed: "OrderedIntValidationOutput")
+        let rendered = try model.render()
         let cfg = rendered.tlaBundle.cfg
         #expect(cfg.contains("INVARIANT selected\n"))
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))

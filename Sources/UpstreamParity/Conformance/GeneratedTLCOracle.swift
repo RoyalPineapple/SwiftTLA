@@ -49,8 +49,6 @@ package struct GeneratedTLCOracleReport: Codable, Sendable {
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
-    package let postconditionName: String?
-    package let postcondition: ValidationVerdict?
 }
 
 /// The bytes of the `\\* BEGIN TRANSLATION` line through the `\\* END TRANSLATION` line after the
@@ -66,11 +64,17 @@ func translationRegion(in source: String) -> Range<Int>? {
         return words.dropFirst(marker.count).first.map { $0 == " " || $0 == "\t" } ?? true
     }
     var offset = 0
+    // A marker line inside a `(* *)` comment, such as the algorithm's own, is text and marks nothing.
+    var depth = 0
     var opening: Range<Int>?
     for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
         let next = offset + line.utf8.count + 1
-        defer { offset = next }
-        guard offset >= algorithm else { continue }
+        let starts = depth
+        defer {
+            offset = next
+            depth = commentDepth(after: line, from: starts)
+        }
+        guard offset >= algorithm, starts == 0 else { continue }
         let text = line.drop(while: { $0 == " " || $0 == "\t" })
         if hasMarker("BEGIN TRANSLATION", in: text) {
             guard opening == nil else { return nil }
@@ -81,6 +85,44 @@ func translationRegion(in source: String) -> Range<Int>? {
         }
     }
     return nil
+}
+
+/// The nesting of `(* *)` comments at the end of `line`, which starts at nesting `depth`. Outside a comment, a string
+/// and a `\*` line comment hide the delimiters they hold; a TLA+ string never spans lines.
+private func commentDepth(after line: Substring, from start: Int) -> Int {
+    let bytes = Array(line.utf8)
+    let (open, star, close, quote, backslash) = (UInt8(ascii: "("), UInt8(ascii: "*"), UInt8(ascii: ")"),
+        UInt8(ascii: "\""), UInt8(ascii: "\\"))
+    var depth = start
+    var inString = false
+    var index = 0
+    while index < bytes.count {
+        let byte = bytes[index]
+        let following = index + 1 < bytes.count ? bytes[index + 1] : nil
+        if inString {
+            if byte == backslash {
+                index += 2
+                continue
+            }
+            if byte == quote { inString = false }
+        } else if byte == open, following == star {
+            depth += 1
+            index += 2
+            continue
+        } else if depth > 0 {
+            if byte == star, following == close {
+                depth -= 1
+                index += 2
+                continue
+            }
+        } else if byte == backslash, following == star {
+            break
+        } else if byte == quote {
+            inString = true
+        }
+        index += 1
+    }
+    return depth
 }
 
 /// TLC receives only generated TLA+ and never reads native checker results.
@@ -165,15 +207,12 @@ package enum GeneratedTLCOracle {
               selected == rendered.checkNames,
               scenario.checking.properties == Set(scenario.expectations.keys),
               scenario.checking.checkDeadlock == rendered.checksDeadlock,
-              scenario.postconditionName == rendered.postconditionName,
-              (scenario.postconditionExpectation != nil) == (scenario.postconditionName != nil),
               (scenario.deadlockExpectation != nil) == rendered.checksDeadlock,
               scenario.behavior == rendered.behavior else {
             throw Error.checkingMismatch
         }
         if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
-            guard selected.count == 1, selected.isSubset(of: rendered.invariantNames),
-                  rendered.postconditionName == nil else {
+            guard selected.count == 1, selected.isSubset(of: rendered.invariantNames) else {
                 throw Error.checkingMismatch
             }
             let identity: [String: Any] = [
@@ -197,8 +236,6 @@ package enum GeneratedTLCOracle {
            graphChecks.count != 1 || selected != graphChecks {
             throw Error.checkingMismatch
         }
-        if scenario.checkingMode == .decisiveCounterexample,
-           rendered.postconditionName != nil { throw Error.checkingMismatch }
         let graph = try inputIdentity(
             bundle: rendered.tlaBundle(checking: graphChecks, checkDeadlock: rendered.checksDeadlock),
             pin: pin, arguments: ["-workers", "1", "-fp", "1"], invocation: .finiteGraph)
@@ -218,11 +255,6 @@ package enum GeneratedTLCOracle {
             ? try inputIdentity(bundle: rendered.tlaBundle(checking: [], checkDeadlock: true),
                 pin: pin, arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
             : nil
-        let postconditionInput: String? = try rendered.postconditionName.map { name in
-            try inputIdentity(bundle: rendered.tlaBundle(checking: [], checkDeadlock: false,
-                postcondition: name), pin: pin,
-                arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
-        }
         var identity: [String: Any] = [
             "schema": "swifttla.oracle-cache-key-v4",
             "caseID": id,
@@ -233,7 +265,6 @@ package enum GeneratedTLCOracle {
             "fullGraph": fullGraph,
             "checks": checks,
             "deadlockInput": deadlockInput ?? NSNull(),
-            "postconditionInput": postconditionInput ?? NSNull(),
             "actions": rendered.actions.sorted {
                 ($0.sourceInvocationName, $0.renderedName) < ($1.sourceInvocationName, $1.renderedName)
             }.map {
@@ -265,8 +296,6 @@ package enum GeneratedTLCOracle {
               selected == rendered.checkNames,
               scenario.checking.properties == Set(scenario.expectations.keys),
               scenario.checking.checkDeadlock == rendered.checksDeadlock,
-              scenario.postconditionName == rendered.postconditionName,
-              (scenario.postconditionExpectation != nil) == (scenario.postconditionName != nil),
               (scenario.deadlockExpectation != nil) == rendered.checksDeadlock,
               scenario.behavior == rendered.behavior else { throw Error.checkingMismatch }
 
@@ -284,7 +313,7 @@ package enum GeneratedTLCOracle {
 
         if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
             guard selected.count == 1, let name = selected.first,
-                  rendered.invariantNames.contains(name), rendered.postconditionName == nil else {
+                  rendered.invariantNames.contains(name) else {
                 throw Error.checkingMismatch
             }
             let bundle = try rendered.tlaBundle(checking: selected,
@@ -318,8 +347,7 @@ package enum GeneratedTLCOracle {
                     arguments: arguments, invocation: .propertyCheck),
                 initialEvaluationFailure: nil,
                 properties: [name: verdict], deadlock: rendered.checksDeadlock ? .unavailable : nil,
-                deadlockSelected: rendered.checksDeadlock,
-                postconditionName: nil, postcondition: nil)
+                deadlockSelected: rendered.checksDeadlock)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
             try encoder.encode(report).write(to: directory.appendingPathComponent("oracle.json"), options: .atomic)
@@ -334,7 +362,6 @@ package enum GeneratedTLCOracle {
         guard !decisive || (graphChecks.count == 1 && selected == graphChecks) else {
             throw Error.checkingMismatch
         }
-        guard !decisive || rendered.postconditionName == nil else { throw Error.checkingMismatch }
         let graphBundle = try rendered.tlaBundle(checking: graphChecks,
                                                  checkDeadlock: rendered.checksDeadlock)
         try retainGeneratedInputs(graphBundle, in: directory.appendingPathComponent("generated"))
@@ -448,24 +475,6 @@ package enum GeneratedTLCOracle {
             deadlock = nil
         }
 
-        let postcondition: ValidationVerdict?
-        if let name = rendered.postconditionName {
-            guard !decisive else { throw Error.checkingMismatch }
-            let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false,
-                postcondition: name)
-            let retained = directory.appendingPathComponent("check-postcondition")
-            try FileManager.default.createDirectory(at: retained, withIntermediateDirectories: false)
-            try retainGeneratedInputs(bundle, in: retained.appendingPathComponent("generated"))
-            let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates,
-                timeout: timeout, tools: tools, pin: pin, workRoot: work,
-                retained: retained.appendingPathComponent("tlc"), invocation: .propertyCheck,
-                renderedActions: rendered.actions, process: process)
-            postcondition = try postconditionVerdict(name: name, outcome: outcome,
-                retained: retained.appendingPathComponent("tlc"))
-        } else {
-            postcondition = nil
-        }
-
         let report = GeneratedTLCOracleReport(
             capture: decisive ? nil : try .read(from: graphRetained),
             publicActions: interactions.isEmpty ? nil : interactions,
@@ -474,8 +483,7 @@ package enum GeneratedTLCOracle {
             graphComplete: !decisive, graphInputSHA256: graphIdentity,
             initialEvaluationFailure: initialEvaluationFailure,
             properties: properties, deadlock: deadlock,
-            deadlockSelected: rendered.checksDeadlock,
-            postconditionName: rendered.postconditionName, postcondition: postcondition)
+            deadlockSelected: rendered.checksDeadlock)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("oracle.json"), options: .atomic)

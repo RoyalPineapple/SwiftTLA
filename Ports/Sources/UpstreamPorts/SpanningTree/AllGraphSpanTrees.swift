@@ -4,7 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SpanTreeTest")
+@Fair
+@TLAName("SpanTreeTest") @TLAModel
 package struct AllGraphSpanTreesModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
@@ -14,34 +15,36 @@ package struct AllGraphSpanTreesModel {
     @TLAName("Root") package let root: Node
     @TLAName("MaxCardinality") package let maxCardinality: Int
 
-    @TLAName("Edges") package var edges: Set<Set<Node>>
-    @TLAName("mom") package var parent: [Node: Node]
-    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @TLAName("Edges") private(set) package var edges: Set<Set<Node>>
+    @TLAName("mom") private(set) package var parent: [Node: Node]
+    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int) {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
-        edges = oneOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
+        edges = #anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
         parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
     }
 
     @Assumption var validGraphInputs: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
 
-    @Action("Next") mutating func relax() {
-        let node = oneOf(nodes)
-        let neighbor = oneOf(nodes)
-        require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+    @TLAName("Next") @Action mutating func relax() throws {
+        let node = try #oneOf(nodes)
+        let neighbor = try #oneOf(nodes)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+        let lower = distanceFromRoot[neighbor]! + 1
+        let upper = distanceFromRoot[node]! - 1
+        try #when(lower <= upper)
+        let distance = try #oneOf(lower...upper)
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: nodes).contains(parent)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
             && edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 }
     }
@@ -60,8 +63,8 @@ package struct AllGraphSpanTreesModel {
         }
     }
 
-    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(postCondition) }
+    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(postCondition) }
 }
 
 package enum AllGraphSpanTreesChecks {

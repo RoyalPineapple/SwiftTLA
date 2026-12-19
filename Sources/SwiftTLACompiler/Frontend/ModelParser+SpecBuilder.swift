@@ -202,45 +202,47 @@ extension ParserSession {
         for field in configurationFields {
             let reference = ParameterReference(name: field.name, tlaName: field.tlaName, displayLabel: field.displayLabel,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
+            guard let shape = try? field.resolvedType(using: sourceTypeResolver) else {
+                components.diagnostics.append(.init(message: "Invalid Configuration input type.", source: field.identifier))
+                continue
+            }
             var domainScope = sourceScope
-            if case .expression(let index, let binder) = field.domainDependency {
-                guard let earlier = configurationParameters[configurationFields[index].name] else {
+            if let dependency = field.domainDependency {
+                guard let earlier = configurationParameters[configurationFields[dependency.input].name] else {
                     components.diagnostics.append(.init(message: "The domain input must be an earlier Configuration field.", source: field.identifier))
                     continue
                 }
-                domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
+                domainScope = domainScope.extending(binding: dependency.binder, to: .parameter(earlier.reference), shape: earlier.type)
             }
-            let domainExpression: StateExpr?
+            // A field without `@In` has no domain: its value is always given.
+            var domain: StateExpr?
             if let syntax = field.configurationDomain {
-                domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
-            } else {
-                domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
-                    guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
-                    return info.finiteValues
-                }
-            }
-            guard var domain = domainExpression,
-                  let shape = try? field.resolvedType(using: sourceTypeResolver) else {
-                components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
-                continue
-            }
-            if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
-                components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
-                continue
-            }
-            if case .keys(let index) = field.domainDependency {
-                guard let (input, _) = configurationParameters[configurationFields[index].name] else {
-                    components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
+                // `@In(values)` means what it means on a parameter: a finite collection of the field's type.
+                guard let choice = choiceDomain(syntax, scope: domainScope), choice.element == shape else {
+                    components.diagnostics.append(.init(
+                        message: "The values in `@In` on '\(field.name)' are a finite collection of the field's type.", source: syntax))
                     continue
                 }
-                domain = .functionSet(.parameter(input), domain)
+                domain = choice.domain
             }
-            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
+            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain,
+                typeModelValues: typeModelValues(of: shape)))
             configurationParameters[field.name] = (reference, shape)
             if authoredState.namesFieldsBare {
                 sourceScope = sourceScope.extending(binding: field.name, to: .parameter(reference), shape: shape)
             }
         }
+    }
+
+    /// The model values of every finite enum `type` holds, in name order.
+    func typeModelValues(of type: CompiledValueType) -> [String] {
+        var members: [CompiledValue] = []
+        var pending = [type]
+        while let type = pending.popLast() {
+            members += sourceTypeResolver.enums.declaredMembers(of: type) ?? []
+            pending.append(contentsOf: type.components)
+        }
+        return CompiledValue.modelValueNames(in: members).sorted()
     }
 
     /// Registers each authored State field as a variable and declares it in the source scope.
@@ -249,7 +251,7 @@ extension ParserSession {
         for (index, entry) in authoredStateFields.enumerated() {
             initializingStateField = index
             let field = entry.field
-            // A struct model's `oneOf(values)` takes any Swift collection, as `oneOf` in a step does.
+            // A struct model's `#anyOf(values)` takes any Swift collection, as `#oneOf` in an action does.
             let initialization = entry.isDomain
                 ? (authoredState.namesFieldsBare
                     ? choiceDomain(entry.input, scope: sourceScope)?.domain
@@ -264,7 +266,7 @@ extension ParserSession {
             let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
             components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
                 displayLabel: field.displayLabel, generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
-                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source, isControl: field.isControl))
+                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
             declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
             sourceScope = sourceScope.declaringField(authoredState.namesFieldsBare ? field.name : nil,
                 root: field.name, shape: entry.type)
@@ -344,30 +346,6 @@ extension ParserSession {
                 }
                 specBindings.statementMacros[sourceName] = macro
             } else if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-               member.declName.baseName.sourceIdentifierName == "checkingRegister",
-               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == declarationScope {
-                guard declaration.bindingSpecifier.text == "let",
-                      let type = call.arguments.first(where: { $0.label?.text == "as" })?.expression.as(MemberAccessExprSyntax.self),
-                      type.declName.baseName.sourceIdentifierName == "self", let base = type.base,
-                      let initialSyntax = call.arguments.first(where: { $0.label?.text == "initial" })?.expression,
-                      let initial = decodeTypedFacadeValue(initialSyntax, scope: sourceScope,
-                        expectedEnumType: base.trimmedDescription) else {
-                    components.diagnostics.append(.init(
-                        message: "A checking register requires a named let binding, an explicit value type, and a typed initial value.", source: binding))
-                    continue
-                }
-                do {
-                    let type = try sourceTypeResolver.resolve(base.trimmedDescription)
-                    let reference = CheckingRegisterReference(name: sourceName,
-                        sourceOffset: binding.positionAfterSkippingLeadingTrivia.utf8Offset,
-                        sourceLength: binding.trimmedDescription.utf8.count)
-                    components.checkingRegisters.append(.init(reference: reference,
-                        swiftType: base.trimmedDescription, initial: initial))
-                    sourceScope = sourceScope.extending(binding: sourceName, to: .checkingRegister(reference), shape: type)
-                } catch {
-                    components.diagnostics.append(.init(message: "Invalid checking register type: \(error)", source: binding))
-                }
-            } else if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
                member.declName.baseName.sourceIdentifierName == "parameter",
                member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == declarationScope {
                 guard declaration.bindingSpecifier.text == "let",
@@ -377,13 +355,10 @@ extension ParserSession {
                     continue
                 }
                 let typeName = base.trimmedDescription
-                let domain: StateExpr?
-                if let argument = call.arguments.first(where: { $0.label?.text == "in" }) {
-                    domain = decodeTypedFacadeValue(argument.expression, scope: sourceScope)
-                } else if typeName == "Bool" || typeName == "Swift.Bool" {
-                    domain = .setLiteral([.value(.bool(false)), .value(.bool(true))])
-                } else { domain = nil }
-                guard let domain else {
+                // A parameter without `in:` has no domain: its value is always given.
+                let written = call.arguments.first(where: { $0.label?.text == "in" })
+                let domain = written.flatMap { decodeTypedFacadeValue($0.expression, scope: sourceScope) }
+                if written != nil, domain == nil {
                     components.diagnostics.append(.init(message: "A parameter requires a supported typed legal domain.", source: binding))
                     continue
                 }
@@ -393,7 +368,8 @@ extension ParserSession {
                     let reference = ParameterReference(name: sourceName, tlaName: try requestedTLAName(call, declaration: sourceName), displayLabel: displayLabel,
                         sourceOffset: binding.positionAfterSkippingLeadingTrivia.utf8Offset,
                         sourceLength: binding.trimmedDescription.utf8.count)
-                    components.parameters.append(.init(reference: reference, swiftType: typeName, domain: domain))
+                    components.parameters.append(.init(reference: reference, swiftType: typeName, domain: domain,
+                        typeModelValues: typeModelValues(of: shape)))
                     sourceScope = sourceScope.extending(binding: sourceName, to: .parameter(reference), shape: shape)
                 } catch let diagnostic as SourceParseDiagnostic {
                     components.diagnostics.append(diagnostic)
@@ -676,7 +652,7 @@ extension ParserSession {
                     tlaName: variable.tlaName, displayLabel: variable.displayLabel,
                     generatedSwiftType: stateType.spelling,
                     resolvedValueType: stateType.resolved,
-                    origin: variable.origin, isControl: variable.isControl)
+                    origin: variable.origin)
                 // Authored fields are addressed through their receiver. A bare name can still refer to a local.
                 let localName = initializingStateField == nil ? patternName : nil
                 sourceScope = sourceScope.declaringField(localName, root: variable.name, shape: valueType)
@@ -1760,7 +1736,7 @@ extension ParserSession {
             generatedSwiftType: replacement.generatedSwiftType ?? existing.generatedSwiftType,
             resolvedValueType: replacement.resolvedValueType ?? existing.resolvedValueType,
             authoredSwiftType: replacement.authoredSwiftType ?? existing.authoredSwiftType,
-            origin: replacement.origin, isControl: replacement.isControl
+            origin: replacement.origin
         )
     }
 

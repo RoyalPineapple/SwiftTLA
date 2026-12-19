@@ -4,36 +4,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct InvariantInitialStatesTests {
-    @Test("initial-state selection rejects foreign and duplicate invariant handles")
-    func rejectsInvalidSelections() throws {
-        let owned = Invariant("Owned") { true }
-        let foreign = Invariant("Owned") { true }
-        let foreignSelection = TLASpec("ForeignSelection") {
-            owned
-            InitialStates(satisfying: foreign)
-        }
-        do {
-            _ = try foreignSelection.compile()
-            Issue.record("A foreign invariant must not select initial states")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unknownReference)
-            #expect(diagnostic.path == "initialStates")
-        }
-
-        let duplicateSelection = TLASpec("DuplicateSelection") {
-            owned
-            InitialStates(satisfying: owned)
-            InitialStates(satisfying: owned)
-        }
-        do {
-            _ = try duplicateSelection.compile()
-            Issue.record("An initial-state invariant must be selected once")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .duplicateInvariant)
-            #expect(diagnostic.path == "initialStates")
-        }
-    }
-
     @Test("an invariant selects every valid generated initial combination")
     func selectedInitialStates() throws {
         let native = try InvariantInitialStatesModel.Machine.initialMachines()

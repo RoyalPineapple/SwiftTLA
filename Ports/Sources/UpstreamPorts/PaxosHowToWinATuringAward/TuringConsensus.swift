@@ -12,15 +12,15 @@ package struct TuringConsensusModel {
 
     @TLAName("Value") package let choices: Set<Choice>
 
-    package var chosen: Set<Choice> = []
+    private(set) package var chosen: Set<Choice> = []
 
-    @Action("Next") mutating func choose() {
-        require(chosen.isEmpty)
-        let value = oneOf(choices)
+    @TLAName("Next") @Action mutating func choose() throws {
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(choices)
         chosen.insert(value)
     }
 
-    @Invariant("Inv") var inv: Bool {
+    @TLAName("Inv") @Invariant var inv: Bool {
         chosen.isSubset(of: choices) && chosen.count <= 1
     }
 }

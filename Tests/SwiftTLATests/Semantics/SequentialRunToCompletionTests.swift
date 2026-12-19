@@ -20,24 +20,19 @@ private func path(_ name: String, in report: MachineExecutionReport) -> MachineE
     report.actions.first { $0.name == name }?.path
 }
 
+private func runStep(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
+    report.actions.first { $0.name == name }?.run
+}
+
 struct SequentialRunToCompletionTests {
-    @Test("send and checking publish only the reached arm's collection write after evaluation succeeds",
-          arguments: [[3], [3, 5], [3, 5, 7]])
-    func publishesCapturedCollectionOnlyOnSuccess(input: [Int]) throws {
+    @Test("send and checking publish the reached arm's collection write", arguments: [[3, 5], [3, 5, 7]])
+    func publishesCapturedCollection(input: [Int]) throws {
         let start = try ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: input))
         var sent = start
-        if input.count == 1 {
-            let failure = NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 1)
-            #expect(throws: failure) { try start.successors(for: .advance) }
-            #expect(throws: failure) { try sent.send(.advance) }
-            #expect(sent.snapshot == start.snapshot)
-            return
-        }
-
         let successors = try start.successors(for: .advance)
         #expect(successors.count == 1)
         let checked = try #require(successors.first)
-        try sent.send(.advance)
+        try sent.step(.advance)
         #expect(checked.snapshot == sent.snapshot)
         #expect(sent.state.items == (input.count == 2 ? [3, 5] : [1, 4]))
         #expect(sent.state.observed == (input.count == 2 ? 3 : 5))
@@ -51,10 +46,10 @@ struct SequentialRunToCompletionTests {
 
         var stepped = start
         // One `add` for each element, one more `add` to leave the loop, then `record`.
-        for _ in 0...input.count { try stepped.send(.add) }
-        try stepped.send(.record)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.add) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.record) }
+        for _ in 0...input.count { try stepped.step(.add) }
+        try stepped.step(.record)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.add) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.record) }
 
         var run = start
         let steps = try run.runToCompletion(maximumSteps: input.count + 2)
@@ -75,7 +70,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtTwoArms() throws {
         var machine = try SequentialTwoArmStep.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -88,7 +83,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtTwoMembers() throws {
         var machine = try SequentialTwoMemberChoice.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -101,7 +96,7 @@ struct SequentialRunToCompletionTests {
     func stopsAtBlockedStep() throws {
         var machine = try SequentialBlockedStep.Machine.makeMachine()
         var stepped = machine
-        try stepped.send(.prepare)
+        try stepped.step(.prepare)
         #expect(throws: RunToCompletionError.deadlock(location: "wait")) { // UNCONFIRMED
             _ = try machine.runToCompletion(maximumSteps: 10)
         }
@@ -122,8 +117,8 @@ struct SequentialRunToCompletionTests {
         #expect(limited.state.value == 4)
         #expect(limited.state.rounds == 2)
         var stepped = start
-        try stepped.send(.grow)
-        try stepped.send(.grow)
+        try stepped.step(.grow)
+        try stepped.step(.grow)
         #expect(limited.snapshot == stepped.snapshot)
 
         // The run continues from where the limit stopped it: one doubling, then the step that leaves the loop.
@@ -162,25 +157,6 @@ struct SequentialRunToCompletionTests {
             return machine.snapshot
         }.value
         #expect(finished?.state.value == 8)
-    }
-
-    @Test("an overflow in a step surfaces as the checked error and keeps the state before that step")
-    func surfacesOverflow() throws {
-        typealias Machine = SequentialDoubling.Machine
-        let half = 2_305_843_009_213_693_952
-        var machine = try Machine.makeMachine(.init(value: half, rounds: 0))
-        var stepped = machine
-        try stepped.send(.grow)
-        // UNCONFIRMED: the operands and their order.
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [2 * half, 2 * half])) {
-            _ = try machine.runToCompletion(maximumSteps: 10)
-        }
-        #expect(machine.state.value == 2 * half)
-        #expect(machine.state.rounds == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [2 * half, 2 * half])) {
-            try stepped.send(.grow)
-        }
     }
 
     @Test("one sequential algorithm can run to completion; processes and control-free models cannot")
@@ -227,7 +203,8 @@ struct SequentialRunToCompletionTests {
         #expect(path("rewind", in: sets) == .straightLine(commitsInPlace: true))
 
         let arms = try emitter(SequentialTwoArmStep.self).executionReport()
-        #expect(path("fork", in: arms) == .tree(.either)) // UNCONFIRMED
+        // `if try #oneOf([true, false])` chooses a member, then tests it: a choice, not an either. It stays on the successor list.
+        #expect(path("fork", in: arms) == .straightLine(commitsInPlace: false))
         // The terminating step writes the control location twice, so it is on the tree path today.
         #expect(path("Terminating", in: arms) == .tree(.fieldWrittenTwice("pc")))
 
@@ -264,15 +241,74 @@ struct SequentialRunToCompletionTests {
         #expect(run("pick", in: between) == .send)
         #expect(run("mark", in: between) == .inline(changesInPlace: true))
 
-        // Writes in the arms of a condition change the collections in their own buffers in the run,
-        // while `send` builds the next state as a value.
+        // `apply` returns the loop's condition, so each arm commits its writes twice: once where the process loops
+        // and once where it leaves. Every new collection then has two readers, so no write changes a buffer in place.
         let writes = try emitter(ConditionalCollectionWrites.self).executionReport()
-        #expect(run("apply", in: writes) == .inline(changesInPlace: true))
+        #expect(run("apply", in: writes) == .inline(changesInPlace: false))
         #expect(path("apply", in: writes) == .straightLine(commitsInPlace: true))
 
         // Without a run, no action has a run step.
         let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
         #expect(plain.actions.allSatisfy { $0.run == nil })
+    }
+
+    @Test("a step the run takes in place writes the array in its own buffer, at one address from step to step")
+    func writesInOwnBuffer() throws {
+        typealias Machine = SequentialElementWrites.Machine
+        func address(_ machine: Machine) -> UnsafeRawPointer? {
+            machine.state.items.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
+        }
+        var machine = try Machine.makeMachine(configuration: .init(size: 8))
+        let start = address(machine)
+        // One step for each run. A step on a copy of the state writes a new buffer while the old one still holds
+        // the state before the step, so the address would change at the first step.
+        for written in 1...8 {
+            #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "write")) {
+                _ = try machine.runToCompletion(maximumSteps: 1)
+            }
+            #expect(address(machine) == start)
+            #expect(Array(machine.state.items.prefix(written)) == Array(1...written))
+        }
+        // The step that leaves the loop, then the end.
+        #expect(try machine.runToCompletion(maximumSteps: 2) == 1)
+        #expect(machine.state.items == Array(1...8))
+        #expect(address(machine) == start)
+
+        let report = try compiledFixture(SequentialElementWrites.self, in: fixtures).executionReport
+        #expect(runStep("write", in: report) == .authoredInPlace)
+    }
+
+    @Test("a step that refuses after it writes runs on a copy, and the run keeps the state before it")
+    func keepsStateBeforeLateRefusal() throws {
+        var machine = try SequentialLateRefusal.Machine.makeMachine()
+        var stepped = machine
+        try stepped.step(.prepare)
+        #expect(throws: RunToCompletionError.deadlock(location: "stall")) {
+            _ = try machine.runToCompletion(maximumSteps: 10)
+        }
+        #expect(machine.state.items == [1])
+        #expect(machine.state.value == 1)
+        #expect(machine.snapshot == stepped.snapshot)
+
+        let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
+        #expect(runStep("prepare", in: report) == .authoredInPlace)
+        #expect(runStep("stall", in: report) == .send)
+    }
+
+    @Test("the report of a model of the author's methods says which steps the run takes in place")
+    func reportsAuthoredRunSteps() throws {
+        // `pick` chooses with `try #oneOf` before it writes, so it can have two outcomes: the run sends it.
+        let between = try compiledFixture(SequentialSendBetweenInlineSteps.self, in: fixtures).executionReport
+        #expect(runStep("grow", in: between) == .authoredInPlace)
+        #expect(runStep("pick", in: between) == .send)
+        #expect(runStep("mark", in: between) == .authoredInPlace)
+        #expect(runStep("finish", in: between) == .authoredInPlace)
+        // `wait` refuses only in its first statement, before it writes.
+        let blocked = try compiledFixture(SequentialBlockedStep.self, in: fixtures).executionReport
+        #expect(runStep("wait", in: blocked) == .authoredInPlace)
+        let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
+        #expect(runStep("prepare", in: arms) == .authoredInPlace)
+        #expect(runStep("fork", in: arms) == .send)
     }
 
     @Test("the step classifier names the first thing that makes a step a tree")
@@ -305,3 +341,30 @@ struct SequentialRunToCompletionTests {
         }
     }
 }
+
+// A read before the start of the input in the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension SequentialRunToCompletionTests {
+    @Test("a read before the start of a one-element input stops the process")
+    func capturedCollectionReadStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: [3]))
+            _ = try? machine?.step(.advance)
+        }
+    }
+
+    @Test("an overflow in a step stops the process, whether the run or a step takes it")
+    func overflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            _ = try? machine?.runToCompletion(maximumSteps: 10)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            _ = try? machine?.step(.grow)
+            _ = try? machine?.step(.grow)
+        }
+    }
+}
+#endif

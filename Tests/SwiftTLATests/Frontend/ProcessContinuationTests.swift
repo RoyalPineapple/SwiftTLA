@@ -252,7 +252,7 @@ struct ProcessContinuationTests {
             #expect(try machine.enabledActions() == [action])
             let successors = try machine.successors(for: action)
             try #require(successors.count == 1)
-            try machine.send(action)
+            try machine.step(action)
             #expect(machine.snapshot == successors[0].snapshot)
             #expect(try machine.enabledActions() == [next])
             #expect(machine.state.choices == choices)
@@ -262,7 +262,7 @@ struct ProcessContinuationTests {
             #expect(formal.entries.map(\.token.description) == ["choices", "pc", "total"])
         }
         let finished = machine.snapshot
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == finished)
     }
 
@@ -296,16 +296,16 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct MergeDecision {
             var remaining = 1
-            @Process("Merge") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @TLAName("Merge") @Process static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Bool? {
+            @Step func choose() -> Bool? {
                 if remaining == 0 { return nil } else { return remaining == 1 }
             }
-            mutating func takeLeft() { remaining = 0 }
-            mutating func takeRight() { remaining = 1 }
+            @Step mutating func takeLeft() { remaining = 0 }
+            @Step mutating func takeRight() { remaining = 1 }
         }
         """
         let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
@@ -317,14 +317,14 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct OptionalLookup {
             var flags: [Int: Bool] = [1: false]
-            @Process("Lookup") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @TLAName("Lookup") @Process static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Bool? { flags[2] }
-            func takeLeft() {}
-            func takeRight() {}
+            @Step func choose() -> Bool? { flags[2] }
+            @Step func takeLeft() {}
+            @Step func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {
@@ -342,14 +342,14 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct NonBooleanDecision {
             var count = 0
-            @Process("Decide") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @TLAName("Decide") @Process static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Int? { 1 }
-            func takeLeft() {}
-            func takeRight() {}
+            @Step func choose() -> Int? { 1 }
+            @Step func takeLeft() {}
+            @Step func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {

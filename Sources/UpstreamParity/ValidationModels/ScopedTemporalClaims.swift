@@ -3,37 +3,36 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ScopedTemporalClaims {
-    @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
-    package var value = 0
-    @Control var visited: [Int: Bool]
+    package let members: Set<Int>
+    private(set) package var value = 0
+    private(set) var visited: [Int: Bool]
 
     init(members: Set<Int>) {
         self.members = members
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Process("Toggle")
-    mutating func toggler(@In(\Self.members) member: Int) async {
-        while true { await toggle(member) }
+    @Fair @TLAName("Toggle") @Process
+    private static func toggler(@In(\Self.members) member: Int) async throws {
+        while true { try await toggle(member) }
     }
 
-    @TLAName("toggle") mutating func toggle(_ member: Int) {
+    @TLAName("toggle") @Step private mutating func toggle(_ member: Int) {
         value = 1 - value
         visited[member] = true
     }
 
-    @Fairness var fairTurns: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
-    @Temporal("Recurs") func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("Recurs") @Temporal func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
         .alwaysEventually(value == member)
     }
-    @Temporal("Settles") func settles(@In(\Self.members) member: Int) -> TemporalProperty {
+    @TLAName("Settles") @Temporal func settles(@In(\Self.members) member: Int) -> TemporalProperty {
         .eventuallyAlways(visited[member]!)
     }
-    @Temporal("Bounded") var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
-    @Temporal("Responds") var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
-    @Temporal("Started") var started: TemporalProperty { .eventually(value == 1) }
+    @TLAName("Bounded") @Temporal var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
+    @TLAName("Responds") @Temporal var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
+    @TLAName("Started") @Temporal var started: TemporalProperty { .eventually(value == 1) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("All", configuration: try .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
+        [.run("All", configuration: .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
     }
 }

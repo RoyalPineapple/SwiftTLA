@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The single translated consensus step and its safety and liveness checks.
-@TLAModel(named: "Consensus")
+@TLAName("Consensus") @TLAModel
 package struct ConsensusModel {
     package enum Choice: CaseIterable {
         @TLAName("v1") case one
@@ -14,20 +14,20 @@ package struct ConsensusModel {
     }
 
     @TLAName("Value") package let choices: Set<Choice>
-    package var chosen: Set<Choice> = Set<Choice>()
+    private(set) package var chosen: Set<Choice> = Set<Choice>()
 
     @Assumption var nonemptyValues: Bool { !choices.isEmpty }
 
     // The published translation has one repeating label and no program counter.
-    @Action("Next", fairness: .weak) mutating func choose() {
-        require(chosen.isEmpty)
-        let value = oneOf(choices)
+    @Fair @TLAName("Next") @Action mutating func choose() throws {
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(choices)
         chosen.insert(value)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { chosen.isSubset(of: choices) }
-    @Invariant("Inv") var invariant: Bool { chosen.isSubset(of: choices) && chosen.count <= 1 }
-    @Temporal("Success") var success: TemporalProperty { .eventually(!chosen.isEmpty) }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { chosen.isSubset(of: choices) }
+    @TLAName("Inv") @Invariant var invariant: Bool { chosen.isSubset(of: choices) && chosen.count <= 1 }
+    @TLAName("Success") @Temporal var success: TemporalProperty { .eventually(!chosen.isEmpty) }
 }
 
 package enum ConsensusChecks {

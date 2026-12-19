@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ModelCollection2")
+@TLAName("ModelCollection2") @TLAModel
 package struct SymmetryConformanceScope2: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1
@@ -14,17 +14,17 @@ package struct SymmetryConformanceScope2: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
 
-@TLAModel(named: "ModelCollection3")
+@TLAName("ModelCollection3") @TLAModel
 package struct SymmetryConformanceScope3: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2
@@ -37,17 +37,17 @@ package struct SymmetryConformanceScope3: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
 
-@TLAModel(named: "ModelCollection4")
+@TLAName("ModelCollection4") @TLAModel
 package struct SymmetryConformanceScope4: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3
@@ -60,17 +60,17 @@ package struct SymmetryConformanceScope4: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
 
-@TLAModel(named: "ModelCollection5")
+@TLAName("ModelCollection5") @TLAModel
 package struct SymmetryConformanceScope5: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3, m4
@@ -83,12 +83,12 @@ package struct SymmetryConformanceScope5: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @TLAName("Choose") @Action mutating func choose(member: Member) throws {
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }

@@ -3,7 +3,7 @@ import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Devices")
+@TLAName("Devices") @TLAModel
 struct DeviceContract {
     enum DeviceID: String, CaseIterable, FiniteTLAValueDomain {
         case east, west
@@ -11,25 +11,24 @@ struct DeviceContract {
         static let finiteValues = allCases
     }
 
-    @TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
-    let devices: Set<DeviceID>
-    var phase: [DeviceID: Int]
+    @In(Set<Set<DeviceID>>([[.east], [.west], [.east, .west]])) let devices: Set<DeviceID>
+    private(set) var phase: [DeviceID: Int]
 
     init(devices: Set<DeviceID>) {
         self.devices = devices
         phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
     }
 
-    @Process("advance")
-    mutating func advanceDevices(@In(\Self.devices) device: DeviceID) async {
-        while true { await advance(device) }
+    @TLAName("advance") @Process
+    private static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
+        while true { try await advance(device) }
     }
 
-    @TLAName("advance") mutating func advance(_ device: DeviceID) {
+    @TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
         phase[device] = phase[device]! + 1
     }
 
-    @Invariant("NonnegativePhase") var nonnegativePhase: Bool {
+    @TLAName("NonnegativePhase") @Invariant var nonnegativePhase: Bool {
         devices.allSatisfy { device in phase[device]! >= 0 }
     }
 }
@@ -53,7 +52,7 @@ guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Termi
       try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
-try machine.send(.advance(process: .east))
+try machine.step(.advance(process: .east))
 guard machine.state.phase == [.east: 1, .west: 0] else {
     throw FixtureError.invalidTransition
 }
@@ -68,7 +67,7 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
     throw FixtureError.invalidFormalProjection
 }
 let actor = try DeviceContract.Machine.Actor(configuration: configuration)
-try await actor.send(.advance(process: .east))
+try await actor.step(.advance(process: .east))
 guard await actor.state == machine.state else {
     throw FixtureError.invalidActorTransition
 }
@@ -87,7 +86,7 @@ do {
 } catch ExplorationError.configurationMismatch {
 }
 do {
-    try singleton.send(.advance(process: .west))
+    try singleton.step(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
     guard singleton.state.phase == [.east: 0] else {

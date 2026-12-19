@@ -14,10 +14,10 @@ struct GuardedStepExecutionTests {
         for var machine in try PrioritizedStep.Machine.initialMachines() {
             let before = machine.snapshot
             if machine.state.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.select) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
-                try machine.send(.select)
+                try machine.step(.select)
                 #expect(machine.state.value == (machine.state.input == 0 ? 10 : 20))
             }
         }
@@ -38,11 +38,11 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(enter) == (entryReady == 1))
             if entryReady == 0 {
                 #expect(try machine.successors(for: enter).isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(enter) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(enter) }
                 #expect(machine.snapshot == initial.snapshot)
                 continue
             }
-            try machine.send(enter)
+            try machine.step(enter)
             #expect(machine.state.value == 1)
             let prepare = GuardedProcesses.Action.procedure_choose_prepare(process: node)
             let body = GuardedProcesses.Action.procedure_choose_body(process: node)
@@ -50,13 +50,13 @@ struct GuardedStepExecutionTests {
                 #expect(try !machine.isEnabled(.procedure_choose_prepare(process: other)))
             }
             #expect(try machine.violatedInvariants(atLevel: 2).isEmpty)
-            try machine.send(prepare)
+            try machine.step(prepare)
             #expect(machine.state.value == (bodyReady == 1 ? 3 : 1))
             if bodyReady == 1 {
                 #expect(try machine.isEnabled(prepare))
                 #expect(try !machine.isEnabled(body))
                 #expect(try machine.violatedInvariants(atLevel: 3).isEmpty)
-                try machine.send(prepare)
+                try machine.step(prepare)
                 #expect(machine.state.value == 3)
             }
             #expect(try !machine.isEnabled(prepare))
@@ -65,7 +65,7 @@ struct GuardedStepExecutionTests {
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
             #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
             #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
-                try machine.send(body)
+                try machine.step(body)
             }
             #expect(machine.snapshot == before)
             #expect(Set(graph.transitions[before, default: []].filter { $0.action == body }.map(\.target))
@@ -106,10 +106,11 @@ struct GuardedStepExecutionTests {
 
     private func checkBooleanProcedureGuard(in declaration: StructDeclSyntax) throws {
         let booleanSource = declaration.description
-            .replacingOccurrences(of: "var bodyReady: Int = oneOf(0...1)", with: "var bodyReady = true")
+            .replacingOccurrences(of: "var bodyReady: Int = #anyOf(0...1)", with: "var bodyReady = true")
             .replacingOccurrences(of: "_ divisor: Int", with: "_ divisor: Bool")
+            .replacingOccurrences(of: "choose(1)", with: "choose(true)")
+            .replacingOccurrences(of: "bodyReady == 1", with: "bodyReady")
             .replacingOccurrences(of: "divisor > 0", with: "divisor")
-            .replacingOccurrences(of: "divisor && value == 1", with: "bodyReady && divisor && value == 1")
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
         let variant = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))
@@ -135,7 +136,7 @@ struct GuardedStepExecutionTests {
         } == (ready == 1))
         #expect(visited == successors.map(\.snapshot))
         #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
-            try machine.send(.choose)
+            try machine.step(.choose)
         }
         #expect(machine.snapshot == initial)
 
@@ -147,33 +148,35 @@ struct GuardedStepExecutionTests {
             #expect(try !successor.isEnabled(.choose))
             #expect(try successor.isEnabled(.finish))
             let state = successor.state
-            try successor.send(.finish)
+            try successor.step(.finish)
             #expect(successor.state == state)
             #expect(try successor.isEnabled(.Terminating))
         }
     }
 
-    @Test("An overflowing step guard reports failure without a successor")
-    func guardOverflowMatchesGeneratedFailure() throws {
+    @Test("A step guard that can overflow commits when it holds and keeps the exported evaluation check")
+    func guardOverflowKeepsEvaluationCheck() throws {
         var successful = try CheckedGuardOverflow.Machine.makeMachine(.init(count: 1))
         let transitionBefore = successful.state
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
-
-        let failing = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
-        let before = failing.snapshot
-        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(throws: overflow) {
-            try failing.successors(for: .advance)
-        }
-        #expect(failing.snapshot == before)
-        let outcome = try MachineValidator.run(initialMachines: [failing], maximumStates: 2,
-            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-        #expect(outcome.completion == .evaluationFailure(overflow))
-        #expect(outcome.states == 1 && outcome.edges == 0)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         // TypeOK is always selected beside the evaluation check.
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
     }
 }
+
+// An overflow in the author's guard stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension GuardedStepExecutionTests {
+    @Test("A step guard that overflows stops the process")
+    func guardOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            let machine = try? CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
+            _ = try? machine?.successors(for: .advance)
+        }
+    }
+}
+#endif

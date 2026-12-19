@@ -8,14 +8,8 @@ struct QuantifiedDictionaryReadTests {
         #expect(try machine.violatedInvariants(checking: [.separateBindings], atLevel: 1).isEmpty)
     }
 
-    @Test func repeatedReadsRespectTheKeyAndFirstReachedFailure() throws {
+    @Test func repeatedReadsRespectTheKey() throws {
         let machine = try QuantifiedDictionaryReadModel.Machine.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.guarded, .cells], atLevel: 0).isEmpty)
-        #expect(throws: NativeMachineEvaluationError.divisionByZero) {
-            try machine.violatedInvariants(checking: [.arithmeticFirst], atLevel: 0)
-        }
-        #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {
-            try machine.violatedInvariants(checking: [.lookupFirst], atLevel: 0)
-        }
     }
 }

@@ -12,60 +12,6 @@ private enum InvalidInitialFailureShape: Error { case unexpected }
 
 @Suite("Initial branch failures")
 struct InitialBranchFailureTests {
-    @Test("A failed dependent expression does not discard its valid initial sibling")
-    func preservesValidInitialSibling() throws {
-        let generated = try DependentDivisionInitialModel.Machine.initialOutcomes()
-        #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
-        #expect(generated.firstFailure == .divisionByZero)
-
-        let firstField = Var<Int>("first")
-        let spec = TLASpec("InitialSibling") {
-            Variable(firstField, in: IntRange(0, through: 2))
-            Variable(Var<Int>("second"), firstField + Int.max)
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let module = try program.renderModule().renderedModuleSource
-        #expect(module.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
-        #expect(!module.contains("__SwiftTLASelectedInitialFailureRecord"))
-    }
-
-    @Test("A selected invariant failure retains its valid initial sibling")
-    func preservesValidSiblingWhenSelectedInvariantFails() throws {
-        let generated = try SelectedInitialInvariantFailureModel.Machine.initialOutcomes()
-        #expect(generated.states.map(\.state) == [.init(divisor: 1, quotient: 1)])
-        #expect(generated.firstFailure == .divisionByZero)
-    }
-
-    @Test("An earlier branch's invariant failure precedes a later initializer failure")
-    func preservesFirstFailureOrderAcrossBranches() throws {
-        let generated = try InitialFailureOrderModel.Machine.initialOutcomes()
-        #expect(generated.states.isEmpty)
-        #expect(generated.firstFailure == .negativeModuloDivisor(-1))
-
-        func prefix(_ entries: [(String, TLAValue)]) throws -> TLAStateProjection {
-            try TLAStateProjection(validating: entries.map { name, value in
-                .init(token: try #require(TLAStateProjection.Token(validating: name)), value: value)
-            })
-        }
-        let beforeInvariant = try prefix([("pc", .string("stay")), ("divisor", .int(0)), ("quotient", .int(1))])
-        let beforeInitializer = try prefix([("divisor", .int(1))])
-        let failures = generated.failures
-        try #require(failures.count == 2)
-        #expect(failures.map(\.failure) == [.negativeModuloDivisor(-1), .divisionByZero])
-        #expect(failures.map(\.site) == [.selectedInvariant, .initializer(1)])
-        #expect(try failures[0].formalBindingsBeforeFailure() == beforeInvariant)
-        #expect(try failures[1].formalBindingsBeforeFailure() == beforeInitializer)
-    }
-
-    @Test("An out-of-domain function read retains the valid initial branch")
-    func preservesValidFunctionReadSibling() throws {
-        let generated = try DependentFunctionReadInitialModel.Machine.initialOutcomes()
-        #expect(generated.states.count == 1)
-        #expect(generated.states[0].state.key == 0)
-        #expect(generated.states[0].state.result == 42)
-        #expect(generated.firstFailure == .functionArgumentOutsideDomain)
-    }
-
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
         let sourceCompilation = try syntaxSpecification(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")

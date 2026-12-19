@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInternalMemory")
+@TLAName("MCInternalMemory") @TLAModel
 package struct InternalMemoryModel {
     package enum Atom: CaseIterable {
         case p1, p2, a1, a2, a3, v1, v2
@@ -25,25 +25,25 @@ package struct InternalMemoryModel {
     }
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
-    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: Set<Atom>
-    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-    @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
+    @TLAName("Proc") package let processes: Set<Atom>
+    @TLAName("Adr") package let addresses: Set<Atom>
+    @TLAName("Val") package let values: Set<Atom>
+    @TLAName("NoVal_1") package let noValue: Atom
 
-    @TLAName("mem") package var memory: [Atom: Atom]
-    @TLAName("ctl") package var requestPhase: [Atom: String]
-    @TLAName("buf") package var messageBuffer: [Atom: Message]
-    @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
+    @TLAName("mem") private(set) package var memory: [Atom: Atom]
+    @TLAName("ctl") private(set) package var requestPhase: [Atom: String]
+    @TLAName("buf") private(set) package var messageBuffer: [Atom: Message]
+    @TLAName("memInt") private(set) package var memoryInterface: Pair<Atom, Message>
 
     init(processes: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, noValue: Atom) {
         self.processes = processes
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = oneOf(Dictionary.all(from: addresses, to: values))
+        memory = #anyOf(Dictionary.all(from: addresses, to: values))
         requestPhase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
         messageBuffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
-        memoryInterface = Pair(first: processes.first(where: { _ in true })!, second: Message.second(noValue))
+        memoryInterface = Pair(first: #choose(from: processes) { _ in true }, second: Message.second(noValue))
     }
 
     var reads: Set<Request> {
@@ -63,19 +63,19 @@ package struct InternalMemoryModel {
     }
 
     var replyValues: Set<Message> {
-        Set(values.union(Set([noValue])).map { v in Message.second(v) })
+        Set(values.union([noValue]).map { v in Message.second(v) })
     }
 
-    @Action("Req") mutating func acceptRequest(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "rdy")
-        let request = oneOf(requestMessages)
+    @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
+        try #when(requestPhase[p]! == "rdy")
+        let request = try #oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
         messageBuffer[p] = request
         requestPhase[p] = "busy"
     }
 
-    @Action("Do") mutating func serviceRequest(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "busy")
+    @TLAName("Do") @Action mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
+        try #when(requestPhase[p]! == "busy")
         let request = messageBuffer[p]!
         if writeMessages.contains(request) {
             let write = request.firstValue!.secondValue!
@@ -88,8 +88,8 @@ package struct InternalMemoryModel {
         requestPhase[p] = "done"
     }
 
-    @Action("Rsp") mutating func sendReply(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "done")
+    @TLAName("Rsp") @Action mutating func sendReply(@In(\Self.processes) p: Atom) throws {
+        try #when(requestPhase[p]! == "done")
         memoryInterface = Pair(first: p, second: messageBuffer[p]!)
         requestPhase[p] = "rdy"
     }
@@ -101,7 +101,7 @@ package struct InternalMemoryModel {
     // ISpec is the same action relation with no fairness clauses.
     @Fairness var ISpec: FairnessRule<Action> { .excluding([.serviceRequest, .sendReply]) }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         Set(memory.keys) == addresses && addresses.allSatisfy { a in values.contains(memory[a]!) }
             && Set(requestPhase.keys) == processes && Set(messageBuffer.keys) == processes
             && processes.allSatisfy { p in
@@ -110,11 +110,11 @@ package struct InternalMemoryModel {
             }
     }
 
-    @Temporal("LivenessProperty") func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
+    @TLAName("LivenessProperty") @Temporal func livenessProperty(@In(\Self.processes) p: Atom) -> TemporalProperty {
         .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! == "rdy")
     }
 
-    @Temporal("Liveness") func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
+    @TLAName("Liveness") @Temporal func liveness(@In(\Self.processes) p: Atom) -> TemporalProperty {
         .all([
             .leadsTo(requestPhase[p]! == "busy", requestPhase[p]! != "busy"),
             .leadsTo(requestPhase[p]! == "done", requestPhase[p]! != "done")
@@ -127,7 +127,7 @@ package enum InternalMemoryChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
                      checking: [.TypeInvariant],
                      fairness: .ISpec)
@@ -136,7 +136,7 @@ package enum InternalMemoryChecks {
 
     package static var live: Run {
         get throws {
-            try .run("Live",
+            .run("Live",
                      configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
                      checking: [.LivenessProperty, .Liveness])
         }

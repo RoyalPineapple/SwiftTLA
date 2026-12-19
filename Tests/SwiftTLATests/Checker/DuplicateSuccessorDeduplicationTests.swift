@@ -38,12 +38,13 @@ struct DuplicateSuccessorDeduplicationTests {
     func generatedDeduplicationIsHashBased() throws {
         let fixture = testSourceFile("DuplicateSuccessorFixtures.swift")
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DuplicateUnionSuccessorModel" })
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let source = try SwiftBackend.members(for: model).map(\.description).joined(separator: "\n")
+        // A struct model's step runs the author's method, so its successor visitor calls `_authoredStep`.
         let visitor = try #require(source.components(separatedBy: "private static func _visitSuccessors").dropFirst().first {
-            $0.contains("updates.applying(to: state)")
+            $0.contains("_authoredStep(")
         })
         #expect(visitor.contains("var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)"))
         #expect(visitor.contains("let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)"))

@@ -3,17 +3,17 @@ import SwiftTLAMacros
 
 @TLAModel(refinementTarget: true)
 struct AbstractValueModel {
-    var value: Int
+    private(set) var value: Int
 
     init() { value = 0 }
 
-    @Action("stay") mutating func stay() {}
+    @Action mutating func stay() {}
 }
 
 @TLAModel
 struct InvalidGeneratedRefinementMapping {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("stay") mutating func stay() {}
-    @Refinement("Refines") var abstract: AbstractValueModel.State { .init() }
+    @Action mutating func stay() {}
+    @TLAName("Refines") @Refinement var abstract: AbstractValueModel.State { .init() }
 }

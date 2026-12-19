@@ -5,21 +5,22 @@ import SwiftTLAMacros
 /// that passes its guard outside the domain and another inside it that fails the guard.
 @TLAModel
 struct EnablednessCounter {
-    var value = 0
+    private(set) var value = 0
 
-    var canMove: Bool { isEnabled(.next) }
+    /// Whether some action can step: each action, asked with each argument in its domain.
+    var canMove: Bool { (1...2).contains { target in isEnabled(.action(.raise(to: target))) } || isEnabled(.action(.next)) }
 
-    @Action("Raise") mutating func raise(@In(1...2) to target: Int) {
-        require(value == 0 && target > 1)
+    @TLAName("Raise") @Action mutating func raise(@In(1...2) to target: Int) throws {
+        try #when(value == 0 && target > 1)
         value = target
     }
 
-    @Action("Finish") mutating func next() {
-        require(value == 2)
+    @TLAName("Finish") @Action mutating func next() throws {
+        try #when(value == 2)
         value = 3
     }
 
-    @Invariant("Available") var available: Bool {
+    @TLAName("Available") @Invariant var available: Bool {
         canMove == (value != 3)
             && isEnabled(.action(.next)) == (value == 2)
             && isEnabled(.action(.raise(to: 2))) == (value == 0)
@@ -27,8 +28,8 @@ struct EnablednessCounter {
             && !isEnabled(.action(.raise(to: 3)))
     }
 
-    @Temporal("Progress") var progress: TemporalProperty {
-        .always(isEnabled(.next) || value == 3)
+    @TLAName("Progress") @Temporal var progress: TemporalProperty {
+        .always(canMove || value == 3)
     }
 }
 
@@ -36,14 +37,14 @@ struct EnablednessCounter {
 struct EnablednessSignal {
     enum Signal: CaseIterable, Sendable { case ready, waiting }
 
-    var gate = false
+    private(set) var gate = false
 
-    @Action("Accept") mutating func receive(from signal: Signal) {
-        require(signal == .ready && !gate)
+    @TLAName("Accept") @Action mutating func receive(from signal: Signal) throws {
+        try #when(signal == .ready && !gate)
         gate = true
     }
 
-    @Invariant("Matches") var matches: Bool {
+    @TLAName("Matches") @Invariant var matches: Bool {
         isEnabled(.action(.receive(from: .ready))) == !gate
             && !isEnabled(.action(.receive(from: .waiting)))
     }

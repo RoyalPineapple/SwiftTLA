@@ -14,10 +14,11 @@ struct AuthoredStorageTests {
         for (name, source) in members {
             #expect(!source.contains("NativeRecord"), "\(name) declares or uses a mirror record")
         }
-        // `mark` writes the note. Its successor carries the stored dictionaries themselves.
+        // `mark` writes the note. Its successor is built from the model value the author's method returned (`_next`),
+        // so it carries the stored dictionaries themselves.
         let mark = try #require(members["_visitSuccessors2"])
         let successor = try #require(mark.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
-        #expect(successor.contains("State(note: _value_note_0, counts: state.state.counts, links: state.state.links)"), "\(successor)")
+        #expect(successor.contains("State(note: _next.note, counts: _next.counts, links: _next.links)"), "\(successor)")
         let generated = members.values.joined(separator: "\n")
         #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
     }
@@ -35,8 +36,8 @@ struct AuthoredStorageTests {
 
         let composed = "é"
         let decomposed = "e\u{301}"
-        let configuration = try AuthoredStringModel.Configuration(needle: decomposed)
-        let composedConfiguration = try AuthoredStringModel.Configuration(needle: composed)
+        let configuration = AuthoredStringModel.Configuration(needle: decomposed)
+        let composedConfiguration = AuthoredStringModel.Configuration(needle: composed)
         #expect(configuration == composedConfiguration)
         #expect(Set([configuration, composedConfiguration]).count == 1)
 

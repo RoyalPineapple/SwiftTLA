@@ -364,11 +364,12 @@ package struct TypeChecker: Sendable {
         }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for parameter in inputs.layout.parameters {
-            guard let type = bindings[parameter.binder], type.resolved,
-                  let domain = inputs.semantics.behavior.parameterDomains[parameter.binder] else {
+            guard let type = bindings[parameter.binder], type.resolved else {
                 throw CompiledValueType.unresolvedDiagnostic(bindings[parameter.binder] ?? .unknown,
                     at: "parameters.\(parameter.reference.name)")
             }
+            // A parameter without a domain has no entry: its value is always given.
+            guard let domain = inputs.semantics.behavior.parameterDomains[parameter.binder] else { continue }
             do {
                 parameterDomains[parameter.binder] = try checkOperand(domain, expected: .set(type))
             } catch let diagnostic as CompilationDiagnostic {
@@ -396,10 +397,7 @@ package struct TypeChecker: Sendable {
                 expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
                 behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
                 fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") },
-                postcondition: try scenario.postcondition.map { postcondition in
-                    try postcondition.map { try checkOperand($0, expected: .bool) }
-                })
+                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") })
         }
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
@@ -553,9 +551,6 @@ package struct TypeChecker: Sendable {
             parameterDomains: parameterDomains,
             checkingRegisterInitializations: checkingRegisterInitializations,
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
-            namedPostconditions: try inputs.semantics.behavior.namedPostconditions.map { postcondition in
-                try postcondition.map { try checkOperand($0, expected: .bool) }
-            },
             validationScenarios: scenarios,
             initializations: initializations,
             initialInvariant: inputs.semantics.behavior.initialInvariant,
@@ -871,7 +866,8 @@ package struct TypeChecker: Sendable {
         let expression = checked.dropFirst().reduce(checked[0]) {
             .init(operation: .and, resultType: .bool, children: [$0, $1])
         }
-        return .init(expression: expression, enabledActions: predicate.enabledActions)
+        // The Swift emitter counts the clauses: a struct model's machine reads one authored property for each.
+        return .init(expression: expression, enabledActions: predicate.enabledActions, clauseSourceOffsets: offsets)
     }
 
     private static func contextualDiagnostic(_ context: String, causedBy cause: CompilationDiagnostic,

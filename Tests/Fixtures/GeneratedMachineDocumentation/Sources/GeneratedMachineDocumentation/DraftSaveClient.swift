@@ -45,7 +45,7 @@ public final class DraftSaveClient {
         machine = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         self.persist = persist
         self.issue = issue
-        // Plain send rebuilds decision state. It has no application receiver.
+        // Sending the journal again rebuilds decision state; its requests were issued before.
         for action in journal.actions { try machine.send(action) }
     }
 
@@ -57,16 +57,14 @@ public final class DraftSaveClient {
         case .cancelled(let request), .timedOut(let request): .retire(request: request)
         }
 
-        var requests: [DraftSaveRequest] = []
-        let staged = machine.connect { _ in { request in requests.append(request) } }
-        defer { staged.close() }
-        try staged.send(action)
+        var staged = machine
+        let requests = try staged.send(action)
 
         var updated = journal
         updated.actions.append(action)
         try persist(JSONEncoder().encode(updated))
         journal = updated
-        machine = staged.machine
+        machine = staged
         for request in requests { issue(request) }
     }
 

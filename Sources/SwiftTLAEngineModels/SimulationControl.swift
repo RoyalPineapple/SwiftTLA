@@ -25,181 +25,181 @@ struct SimulationControl {
     let traceCount: Int
     let maximumDepth: Int
 
-    var phase: Phase = .admitting
-    var outcome: Outcome = .running
-    var result: TraceResult = .none
+    private(set) var phase: Phase = .admitting
+    private(set) var outcome: Outcome = .running
+    private(set) var result: TraceResult = .none
     /// At least one initial state passed its checks and the state constraint.
-    var eligible: Bool = false
+    private(set) var eligible: Bool = false
     /// Walks that have ended with a result.
-    var tracesDone: Int = 0
+    private(set) var tracesDone: Int = 0
     /// Steps taken in the current walk.
-    var depth: Int = 0
+    private(set) var depth: Int = 0
 
     @Assumption var positiveTraceCount: Bool { traceCount > 0 }
     @Assumption var positiveMaximumDepth: Bool { maximumDepth > 0 }
 
-    @Action("admitInitial") mutating func admitInitial() {
-        require(phase == .admitting)
+    @Action mutating func admitInitial() throws {
+        try #when(phase == .admitting)
         eligible = true
     }
 
-    @Action("initialViolation") mutating func initialViolation() {
-        require(phase == .admitting)
+    @Action mutating func initialViolation() throws {
+        try #when(phase == .admitting)
         phase = .reporting
         result = .violation
     }
 
-    @Action("initialFailure") mutating func initialFailure() {
-        require(phase == .admitting)
+    @Action mutating func initialFailure() throws {
+        try #when(phase == .admitting)
         phase = .done
         outcome = .failed
     }
 
-    @Action("finishAdmission") mutating func finishAdmission() {
-        require(phase == .admitting && eligible)
+    @Action mutating func finishAdmission() throws {
+        try #when(phase == .admitting && eligible)
         phase = .ready
     }
 
-    @Action("noInitialStates") mutating func noInitialStates() {
-        require(phase == .admitting && !eligible)
+    @Action mutating func noInitialStates() throws {
+        try #when(phase == .admitting && !eligible)
         phase = .done
         outcome = .noInitialStates
     }
 
-    @Action("startTrace") mutating func startTrace() {
-        require(phase == .ready)
+    @Action mutating func startTrace() throws {
+        try #when(phase == .ready)
         phase = .walking
         result = .none
         depth = 0
     }
 
-    @Action("step") mutating func step() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action mutating func step() throws {
+        try #when(phase == .walking && depth < maximumDepth)
         depth += 1
     }
 
-    @Action("successorViolation") mutating func successorViolation() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action mutating func successorViolation() throws {
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .violation
         tracesDone += 1
     }
 
-    @Action("deadlock") mutating func deadlock() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action mutating func deadlock() throws {
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .deadlock
         tracesDone += 1
     }
 
-    @Action("deadEnd") mutating func deadEnd() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action mutating func deadEnd() throws {
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .finishing
         result = .deadEnd
     }
 
-    @Action("reachMaximumDepth") mutating func reachMaximumDepth() {
-        require(phase == .walking && depth == maximumDepth)
+    @Action mutating func reachMaximumDepth() throws {
+        try #when(phase == .walking && depth == maximumDepth)
         phase = .finishing
         result = .maximumDepth
     }
 
-    @Action("walkFailure") mutating func walkFailure() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action mutating func walkFailure() throws {
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .done
         outcome = .failed
     }
 
-    @Action("finishInconclusive") mutating func finishInconclusive() {
-        require(phase == .finishing)
+    @Action mutating func finishInconclusive() throws {
+        try #when(phase == .finishing)
         phase = .reporting
         tracesDone += 1
     }
 
-    @Action("temporalViolation") mutating func temporalViolation() {
-        require(phase == .finishing)
+    @Action mutating func temporalViolation() throws {
+        try #when(phase == .finishing)
         phase = .reporting
         result = .temporalViolation
         tracesDone += 1
     }
 
-    @Action("finishFailure") mutating func finishFailure() {
-        require(phase == .finishing)
+    @Action mutating func finishFailure() throws {
+        try #when(phase == .finishing)
         phase = .done
         outcome = .failed
     }
 
-    @Action("reportFailure") mutating func reportFailure() {
-        require(phase == .reporting)
+    @Action mutating func reportFailure() throws {
+        try #when(phase == .reporting)
         phase = .done
         outcome = .failed
     }
 
-    @Action("continueRun") mutating func continueRun() {
-        require(phase == .reporting && tracesDone < traceCount
+    @Action mutating func continueRun() throws {
+        try #when(phase == .reporting && tracesDone < traceCount
             && (result == .maximumDepth || result == .deadEnd))
         phase = .ready
     }
 
-    @Action("returnResult") mutating func returnResult() {
-        require(phase == .reporting && (tracesDone == traceCount
+    @Action mutating func returnResult() throws {
+        try #when(phase == .reporting && (tracesDone == traceCount
             || (result != .maximumDepth && result != .deadEnd)))
         phase = .done
         outcome = .returned
     }
 
-    @Invariant("bounded") var bounded: Bool {
+    @Invariant var bounded: Bool {
         tracesDone <= traceCount && depth <= maximumDepth
     }
 
-    @Invariant("doneHasOutcome") var doneHasOutcome: Bool {
+    @Invariant var doneHasOutcome: Bool {
         (phase == .done) == (outcome != .running)
     }
 
-    @Invariant("returnedHasResult") var returnedHasResult: Bool {
+    @Invariant var returnedHasResult: Bool {
         outcome != .returned || result != .none
     }
 
-    @Invariant("inconclusiveReturnCompletedEveryTrace") var inconclusiveReturnCompletedEveryTrace: Bool {
+    @Invariant var inconclusiveReturnCompletedEveryTrace: Bool {
         outcome != .returned || (result != .maximumDepth && result != .deadEnd)
             || tracesDone == traceCount
     }
 
-    @Invariant("returnWithoutWalkIsInitialViolation") var returnWithoutWalkIsInitialViolation: Bool {
+    @Invariant var returnWithoutWalkIsInitialViolation: Bool {
         outcome != .returned || tracesDone > 0 || result == .violation
     }
 
-    @Invariant("walkHasBudget") var walkHasBudget: Bool {
+    @Invariant var walkHasBudget: Bool {
         (phase != .ready && phase != .walking && phase != .finishing)
             || (eligible && tracesDone < traceCount)
     }
 
-    @Invariant("walkingHasNoResult") var walkingHasNoResult: Bool {
+    @Invariant var walkingHasNoResult: Bool {
         phase != .walking || result == .none
     }
 
-    @Invariant("maximumDepthResultIsAtTheLimit") var maximumDepthResultIsAtTheLimit: Bool {
+    @Invariant var maximumDepthResultIsAtTheLimit: Bool {
         result != .maximumDepth || depth == maximumDepth
     }
 
-    @Invariant("noInitialStatesMeansNoneEligible") var noInitialStatesMeansNoneEligible: Bool {
+    @Invariant var noInitialStatesMeansNoneEligible: Bool {
         outcome != .noInitialStates || (!eligible && tracesDone == 0)
     }
 
-    @Invariant("nextWalkFollowsOnlyAnInconclusiveOne") var nextWalkFollowsOnlyAnInconclusiveOne: Bool {
+    @Invariant var nextWalkFollowsOnlyAnInconclusiveOne: Bool {
         phase != .ready || result == .none || result == .maximumDepth || result == .deadEnd
     }
 
-    @Invariant("finishingHasStopReason") var finishingHasStopReason: Bool {
+    @Invariant var finishingHasStopReason: Bool {
         phase != .finishing || result == .maximumDepth || result == .deadEnd
     }
 
-    @Invariant("stopBeforeTheLimitIsBelowTheLimit") var stopBeforeTheLimitIsBelowTheLimit: Bool {
+    @Invariant var stopBeforeTheLimitIsBelowTheLimit: Bool {
         (result != .deadEnd && result != .deadlock && result != .violation)
             || depth < maximumDepth
     }
 
-    @Invariant("reportFollowsAWalkOrAnInitialViolation") var reportFollowsAWalkOrAnInitialViolation: Bool {
+    @Invariant var reportFollowsAWalkOrAnInitialViolation: Bool {
         phase != .reporting || tracesDone > 0 || (result == .violation && depth == 0)
     }
 }

@@ -7,18 +7,13 @@ struct TypedEmptySetTests {
 
     private static func source(integerArgument: String = "Set<Int>()") -> String {
         """
-        @TLAModel enum \(declaration) {
-            struct State { var count: Int = 0 }
-            enum Action: String, CaseIterable, Sendable { case integers, flags }
+        @TLAModel struct \(declaration) {
+            var count: Int = 0
 
             static func size<Element: Hashable>(_ members: Set<Element>) -> Int { members.count }
 
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.integers) { state.count.set(size(\(integerArgument))) }
-                    Do(Action.flags) { state.count.set(size(Swift.Set<Bool>())) }
-                }
-            }
+            @Action mutating func integers() { count = Self.size(\(integerArgument)) }
+            @Action mutating func flags() { count = Self.size(Swift.Set<Bool>()) }
         }
         """
     }

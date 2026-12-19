@@ -37,11 +37,13 @@ extension TLASpec {
     var formalOperatorDefinitions = formalOperatorDefinitions
     var authoredPlusCalAlgorithmPlan = authoredPlusCalAlgorithmPlan
 
+    // An action clears the requests and appends to them below. A process step assigns its whole list once: the parser
+    // wrote it so (`ProcessStepRequests`).
     if observesTransitionEffects {
-      guard sourceAlgorithms.isEmpty, actions.isEmpty else {
+      guard actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
-          expected: "independent actions", actual: "other action owners",
-          nextSafeAction: "Declare effectful transitions with @Action methods.")
+          expected: "@Action methods and process steps", actual: "other action owners",
+          nextSafeAction: "Request effects in @Action methods or in the steps of a @Process.")
       }
       variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
         tlaName: "requestedEffects", origin: .compiler))
@@ -132,7 +134,6 @@ extension TLASpec {
     lowered.checkingRegisters = checkingRegisters
     lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
-    lowered.namedPostconditions = namedPostconditions
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements

@@ -4,7 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCYoYoPruning")
+@Fair
+@TLAName("MCYoYoPruning") @TLAModel
 package struct YoYoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up
@@ -30,11 +31,11 @@ package struct YoYoPruningModel {
     @TLAName("Nodes") package let nodes: Set<Int>
     @TLAName("Edges") package let edges: Set<Set<Int>>
 
-    @TLAName("phase") package var phases: [Int: Direction]
-    package var incoming: [Int: Set<Int>]
-    package var outgoing: [Int: Set<Int>]
-    package var mailbox: [Int: Set<Message>]
-    package var active: [Int: Bool]
+    @TLAName("phase") private(set) package var phases: [Int: Direction]
+    private(set) package var incoming: [Int: Set<Int>]
+    private(set) package var outgoing: [Int: Set<Int>]
+    private(set) package var mailbox: [Int: Set<Message>]
+    private(set) package var active: [Int: Bool]
 
     init(nodes: Set<Int>, edges: Set<Set<Int>>) {
         self.nodes = nodes
@@ -78,11 +79,11 @@ package struct YoYoPruningModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        values.first { value in values.allSatisfy { other in value <= other } }!
+        values.min()!
     }
 
     static func value(from sender: Int, in proposals: Set<Message>) -> Int {
-        let proposal = proposals.first { $0.firstValue!.sndr == sender }!
+        let proposal = #choose(from: proposals) { $0.firstValue!.sndr == sender }
         return proposal.firstValue!.val
     }
 
@@ -92,29 +93,29 @@ package struct YoYoPruningModel {
         })
     }
 
-    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) {
-        require(active[node]! && phases[node]! == .down)
-        require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+    @TLAName("DownSource") @Action mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]! && phases[node]! == .down)
+        try #when(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
         mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) {
-        require(active[node]! && phases[node]! == .down)
-        require(!incoming[node]!.isEmpty)
+    @TLAName("DownOther") @Action mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]! && phases[node]! == .down)
+        try #when(!incoming[node]!.isEmpty)
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
-        require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
+        try #when(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
         let value = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
         mailbox = Self.deliver(Self.downMessage(from: node, value: value), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) {
-        require(active[node]! && phases[node]! == .up)
-        require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+    @TLAName("UpSource") @Action mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]! && phases[node]! == .up)
+        try #when(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
         outgoing[node] = outgoing[node]!.subtracting(rejected.union(pruned))
         incoming[node] = rejected.subtracting(pruned)
@@ -122,12 +123,12 @@ package struct YoYoPruningModel {
         phases[node] = .down
     }
 
-    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) {
-        require(active[node]! && phases[node]! == .up)
-        require(!incoming[node]!.isEmpty)
+    @TLAName("UpOther") @Action mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]! && phases[node]! == .up)
+        try #when(!incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let previous = incoming[node]!
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) && previous.contains(Self.sender(of: message)) }
         let values = Set(proposals.map { $0.firstValue!.val })
@@ -135,17 +136,17 @@ package struct YoYoPruningModel {
         let best = Set(proposals.filter { $0.firstValue!.val == minimum }.map { $0.firstValue!.sndr })
         let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
         let lone = outgoing[node]!.isEmpty && previous.count == 1
-        let keep = oneOf(Dictionary.all(from: values, to: previous).filter { assignment in
+        let keep = try #oneOf(Dictionary.all(from: values, to: previous).filter { assignment in
             values.allSatisfy { value in proposals.contains(Self.downMessage(from: assignment[value]!, value: value)) }
         })
         let nextIncoming = rejected.isEmpty
             ? (lone ? Set<Int>() : Set([keep[minimum]!])) : rejected.subtracting(pruned)
         let nextOutgoing = rejected.isEmpty
-            ? outgoing[node]!.subtracting(pruned).union(Set(values.subtracting(Set([minimum])).map { keep[$0]! }))
+            ? outgoing[node]!.subtracting(pruned).union(Set(values.subtracting([minimum]).map { keep[$0]! }))
             : outgoing[node]!.subtracting(rejected.union(pruned)).union(Set(values.map { keep[$0]! }))
         let accepted = rejected.isEmpty
         let consumed = replies.union(proposals)
-        mailbox = Swift.Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+        mailbox = Dictionary(uniqueKeysWithValues: nodes.map { recipient in
             (recipient, previous.contains(recipient)
                 ? mailbox[recipient]!.union([Self.upMessage(from: node,
                     reply: accepted && best.contains(recipient) ? Reply.yes : Reply.no,
@@ -158,9 +159,7 @@ package struct YoYoPruningModel {
         phases[node] = .down
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == nodes && Set(phases.keys) == nodes && Set(incoming.keys) == nodes
             && Set(outgoing.keys) == nodes && Set(mailbox.keys) == nodes && nodes.allSatisfy { node in
                 incoming[node]!.union(outgoing[node]!).allSatisfy { peer in edges.contains(Set([node, peer])) }
@@ -182,7 +181,7 @@ package struct YoYoPruningModel {
             }
     }
 
-    @Invariant("NeighborInv") var neighborInvariant: Bool {
+    @TLAName("NeighborInv") @Invariant var neighborInvariant: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             outgoing[node]!.contains(peer) == (incoming[peer]!.contains(node)
                 || (outgoing[peer]!.contains(node)
@@ -201,8 +200,16 @@ package struct YoYoPruningModel {
         }
     }
 
-    @Invariant("FinishIffTerminated") var finishMatchesTermination: Bool { !isEnabled(.next) == terminated }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(terminated) }
+    /// Whether some action can step: TLA+ `ENABLED Next`.
+    var canStep: Bool {
+        nodes.contains { node in
+            isEnabled(.action(.sendFromSource(node: node))) || isEnabled(.action(.forwardDownstream(node: node)))
+                || isEnabled(.action(.receiveAtSource(node: node))) || isEnabled(.action(.replyUpstream(node: node)))
+        }
+    }
+
+    @TLAName("FinishIffTerminated") @Invariant var finishMatchesTermination: Bool { !canStep == terminated }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(terminated) }
 }
 
 package enum YoYoPruningChecks {

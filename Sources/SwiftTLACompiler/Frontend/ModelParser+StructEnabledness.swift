@@ -3,37 +3,36 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension StructModelSyntax {
-    /// The compiler reads these queries from source like `oneOf`. The nested type makes
-    /// Swift check selected cases against this model's generated Action, even for an action named next.
+    /// `isEnabled(_:)` as the author's struct answers it. The nested type makes Swift check selected cases against this
+    /// model's generated Action.
+    ///
+    /// While the machine runs a step, `isEnabled(.action(...))` asks the machine whether that action could run from the
+    /// state the step started in: whether the argument is in the action's domain and some run of the action's own method
+    /// completes there, as an `ENABLED` in a TLA+ action reads the state before the step.
     static let enablednessDeclarations = """
-    private enum _EnabledStep: Swift.Sendable {
-        case next
+    private enum _EnabledStep: Sendable {
         case action(Action)
     }
-    private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch step {
+        case .action(let action): return SwiftTLA._authoredIsEnabled(action)
+        }
     }
     """
 }
 
 extension ParserSession {
-    /// Next can step when any registered action has a successor for some legal arguments.
+    /// One action can step when it has a successor for the given argument.
     /// Use the same enabled-action nodes as a step query so guards and choices run in the real step.
     func decodeStructEnabledness(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard let query = Self.onlyArgument(of: call) else {
-            return invalidEnabledness("Use isEnabled(.next) or isEnabled(.action(.step)).", at: call)
-        }
-        if let member = query.as(MemberAccessExprSyntax.self), member.base == nil,
-           member.declName.baseName.text == "next", let first = structActions.first {
-            return structActions.dropFirst().reduce(StateExpr.enabledAction(first.formalName)) {
-                .or($0, .enabledAction($1.formalName))
-            }
+            return invalidEnabledness("Use isEnabled(.action(.step)).", at: call)
         }
         guard let selection = query.as(FunctionCallExprSyntax.self),
               let member = selection.calledExpression.as(MemberAccessExprSyntax.self),
               member.base == nil, member.declName.baseName.text == "action",
               let step = Self.onlyArgument(of: selection) else {
-            return invalidEnabledness("Use .next or .action with a case of this model's Action.", at: query)
+            return invalidEnabledness("Use .action with a case of this model's Action.", at: query)
         }
         return selectedActionEnabledness(step, scope: scope)
     }
@@ -50,7 +49,7 @@ extension ParserSession {
         }
         if action.parameters.isEmpty, invocation == nil { return .enabledAction(action.formalName) }
         guard action.parameters.count <= 1 else {
-            return invalidEnabledness("Select an action with at most one parameter, or use .next for the whole relation.", at: step)
+            return invalidEnabledness("Select an action with at most one parameter.", at: step)
         }
         guard let parameter = action.parameters.first, let invocation,
               let expression = Self.onlyArgument(of: invocation, label: parameter.label),

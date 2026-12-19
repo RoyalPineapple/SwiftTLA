@@ -3,9 +3,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ActionDeclarationBindingModel {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("putFirst") mutating func putFirst() { value = 1 }
-    @Action("putSecond", fairness: SwiftTLA.ActionFairness.weak) mutating func putSecond() { value = 2 }
-    @Action("reset") mutating func reset() { value = 0 }
+    @Action mutating func putFirst() { value = 1 }
+    @Fair @Action mutating func putSecond() { value = 2 }
+    @Action mutating func reset() { value = 0 }
 }

@@ -85,7 +85,7 @@ package struct NativeTypeDeclarations: Sendable {
         case .dictionary(let key, let value):
             return !containsNominal(key) && supportsPublicValueType(key, authoredRecords: authoredRecords) && supportsPublicValueType(value, authoredRecords: authoredRecords)
         case .set(let element):
-            return !containsNominal(element) && supportsPublicValueType(element, authoredRecords: authoredRecords)
+            return supportsPublicValueType(element, authoredRecords: authoredRecords)
         case .array(let element): return supportsPublicValueType(element, authoredRecords: authoredRecords)
         case .tuple: return usesPublicTuple(type, authoredRecords: authoredRecords)
         default: return false
@@ -115,7 +115,6 @@ package struct NativeTypeDeclarations: Sendable {
                 $0.bindings.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)
             })
             pending.append(contentsOf: program.behavior.validationViews.map(\.expression))
-            pending.append(contentsOf: program.behavior.namedPostconditions.map(\.expression))
             pending.append(contentsOf: program.behavior.actions.flatMap { $0.bindings.map(\.domain) })
             pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.expression.predicates.map(\.expression) })
             pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })

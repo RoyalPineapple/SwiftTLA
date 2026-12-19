@@ -22,9 +22,6 @@ EXAMPLES = {
     GETTING_STARTED: {
         "save-badge-model": "SaveBadge.swift",
     },
-    "Documentation/DraftSaveWalkthrough.md": {
-        "draft-save-walkthrough": "DraftSaveWalkthrough.swift",
-    },
     "Documentation/CounterAndClock.md": {
         "independent-counter": "IndependentCounter.swift",
         "sequential-counter": "SequentialCounter.swift",
@@ -39,7 +36,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/Adoption.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/AuthoringGuide.md", "Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
 
 failures = []
 

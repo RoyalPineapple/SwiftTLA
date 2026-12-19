@@ -1,58 +1,49 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ReachabilityExport")
+@TLAName("ReachabilityExport") @TLAModel
 struct ReachabilityExportModel {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("counter", label: "Counter") mutating func run() async {
-        while true { await advance() }
+    @TLAName("counter") @Process private static func run() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(value < 2)
+    @TLAName("advance") @Step private mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 
-    @Reachable("Positive") var positive: Bool { value > 0 }
-    @Reachable("BeyondLimit") var beyondLimit: Bool { value > 2 }
-    @StateView("levelKey") var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
-
-    @Postcondition("TraceAccepted")
-    func traceAccepted(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 3 }
-
-    @Postcondition("TooDeep")
-    func tooDeep(_ summary: MachineValidationSummary<Machine.Property>) -> Bool { summary.maximumLevel == 4 }
+    @TLAName("Positive") @Reachable var positive: Bool { value > 0 }
+    @TLAName("BeyondLimit") @Reachable var beyondLimit: Bool { value > 2 }
+    @StateView var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
-        [
-            .run("levelView", checking: [], deadlock: nil, view: .levelKey, postcondition: .traceAccepted),
-            .run("rejectedView", checking: [], deadlock: nil, view: .levelKey, postcondition: .tooDeep, expectingPostcondition: .violated)
-        ]
+        [.run("levelView", checking: [], deadlock: nil, view: .levelKey)]
     }
 }
 
-@TLAModel(named: "FailingExport")
+@TLAName("FailingExport") @TLAModel
 struct FailingExportModel {
-    var value: Int = oneOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
-    @Action("advance") mutating func advance() {
-        require(value == 1)
+    @Action mutating func advance() throws {
+        try #when(value == 1)
         value = 2
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
-    @Invariant("BelowThree") var belowThree: Bool { value < 3 }
-    @Temporal("ReachesThree") var reachesThree: TemporalProperty { .eventually(value == 3) }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { value < 3 }
+    @TLAName("ReachesThree") @Temporal var reachesThree: TemporalProperty { .eventually(value == 3) }
 }
 
-@TLAModel(named: "CyclicExport")
+@Fair
+@TLAName("CyclicExport") @TLAModel
 struct CyclicExportModel {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("advance") mutating func advance() { value = 1 - value }
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
-    @Temporal("ReachesTwo") var reachesTwo: TemporalProperty { .eventually(value == 2) }
+    @Action mutating func advance() { value = 1 - value }
+    @TLAName("ReachesTwo") @Temporal var reachesTwo: TemporalProperty { .eventually(value == 2) }
 }
 
 struct CollidingExportSnapshot: Hashable, Sendable {

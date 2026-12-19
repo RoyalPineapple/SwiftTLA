@@ -1,264 +1,182 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ArrayValueMachine {
+/// Adopts the configured input with 3 appended, removes the first element, and drops every 2.
+@TLAModel
+struct ArrayValueMachine {
     enum Choice: CaseIterable {
         case one, two
     }
 
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<[Int]>([[Int](), [Int]([2, 1, 2])])) package let input: [Int]
+    package let input: [Int]
+
+    private(set) var row: [Int] = []
+    private(set) var choices: [Choice] = [.one, .two, .one]
+
+    @Action mutating func adopt() { row = input + [3] }
+
+    @Action mutating func remove() throws {
+        try #when(row.count > 0)
+        row.remove(at: 0)
     }
 
-    @_FixtureState struct State {
-        var row: [Int] = [Int]()
-        var choices: [Choice]
-    }
+    @Action mutating func select() { row = row.filter { element in element != 2 } }
 
-    enum Action: String, CaseIterable, Sendable {
-        case adopt
-        case remove
-        case select
-    }
+    @TLAName("Shape") @Invariant var shape: Bool { row.count <= 4 && choices.count == 3 && choices[0] == .one }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ArrayValueMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                choices: .value(Array<Choice>([.one, .two, .one])))
-
-            Do(Action.adopt) { Assign(state.row, to: config.input.appending(3)) }
-            Do(Action.remove) {
-                Guard(state.row.count > 0)
-                Assign(state.row, to: state.row.removing(at: 1.expr))
-            }
-            Do(Action.select) { Assign(state.row, to: state.row.selecting { element in element != 2 }) }
-            Invariant("Shape") { state.row.count <= 4 && state.choices.count == 3 && state.choices[1.expr] == Choice.one }
-            Validation("empty", label: "Empty") { Bind(config.input, to: Array<Int>([])) }
-            Validation("repeated", label: "Repeated") { Bind(config.input, to: Array<Int>([2, 1, 2])) }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(input: []), checking: [.Shape]),
+            .run("repeated", label: "Repeated", configuration: .init(input: [2, 1, 2]), checking: [.Shape])
+        ]
     }
 }
 
-@TLAModel(.fixture)
-enum ArrayAppendReadMachine {
-    @_FixtureState struct State {
-        var sequence: [Int] = [Int]()
-        var result: Int = 0
+/// `pop` reads the element that `push` appended.
+@TLAModel
+struct ArrayAppendReadMachine {
+    private(set) var sequence: [Int] = []
+    private(set) var result = 0
+
+    @Action mutating func push() throws {
+        try #when(sequence.count == 0)
+        sequence.append(42)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case push
-        case pop
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ArrayAppendReadMachine") { state in
-            Do(Action.push) {
-                Guard(state.sequence.count == 0)
-                Assign(state.sequence, to: state.sequence.appending(42))
-            }
-            Do(Action.pop) {
-                Guard(state.sequence.count > 0)
-                Assign(state.result, to: state.sequence[1.expr])
-            }
-        }
+    @Action mutating func pop() throws {
+        try #when(sequence.count > 0)
+        result = sequence[0]
     }
 }
 
-@TLAModel(.fixture)
-enum ArrayReadOutsideDomainMachine {
-    @_FixtureState struct State {
-        var sequence: [Int] = [Int]()
-        var result: Int = 0
-    }
+/// `read` reads the first element of an empty array.
+@TLAModel
+struct ArrayReadOutsideDomainMachine {
+    private(set) var sequence: [Int] = []
+    private(set) var result = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case read
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ArrayReadOutsideDomainMachine") { state in
-            Do(Action.read) { Assign(state.result, to: state.sequence[1.expr]) }
-        }
-    }
+    @Action mutating func read() { result = sequence[0] }
 }
 
-@TLAModel(.fixture)
-enum SequenceEditBoundsMachine {
-    @_FixtureState struct State {
-        var row: [Int]
-        var position: Int
-    }
+/// Removes at `position` and keeps `position + 1` elements. Position 2 is past the end of `[4, 5]`.
+@TLAModel
+struct SequenceEditBoundsMachine {
+    private(set) var row: [Int] = [4, 5]
+    private(set) var position: Int = #anyOf(1...2)
 
-    enum Action: String, CaseIterable, Sendable {
-        case remove
-        case prefix
-    }
+    @Action mutating func remove() { row.remove(at: position) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequenceEditBoundsMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                row: .value(Array<Int>([4, 5])),
-                position: .oneOf(IntRange(2, through: 3)))
-
-            Do(Action.remove) { Assign(state.row, to: state.row.removing(at: state.position)) }
-            Do(Action.prefix) { Assign(state.row, to: state.row.prefix(length: state.position)) }
-        }
-    }
+    @Action mutating func prefix() { row = row.prefix(length: position + 1) }
 }
 
-@TLAModel(.fixture)
-enum EmptySequenceReadMachine {
-    @_FixtureState struct State {
-        var sequence: [Int] = [Int]()
-        var head: Int = 0
-        var tail: [Int] = [Int]()
-    }
+/// `readHead` reads the first element of an empty array.
+@TLAModel
+struct EmptySequenceReadMachine {
+    private(set) var sequence: [Int] = []
+    private(set) var head = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case readHead
-        case readTail
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "EmptySequenceReadMachine") { state in
-            Do(Action.readHead) { Assign(state.head, to: state.sequence.head()) }
-            Do(Action.readTail) { Assign(state.tail, to: state.sequence.tail()) }
-        }
-    }
+    @Action mutating func readHead() { head = sequence[0] }
 }
 
-@TLAModel(.fixture)
-enum ArrayPredicateSearchMachine {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
+/// Filters, maps and searches the configured input with `1 % element`, which divides by a zero element.
+@TLAModel
+struct ArrayPredicateSearchMachine {
+    package let input: [Int]
+
+    private(set) var values: [Int]
+    private(set) var found = false
+    private(set) var kept: [Int] = []
+    private(set) var matches: [Bool] = []
+
+    init(input: [Int]) {
+        self.input = input
+        values = input
     }
 
-    @_FixtureState struct State {
-        var values: [Int]
-        var found: Bool = false
-        var kept: [Int] = [Int]()
-        var matches: [Bool]
+    @Action mutating func filter() { kept = values.filter { divisor in 1 % divisor == 0 } }
+
+    @Action mutating func map() {
+        matches = values.filter { value in value != 2 }.map { value in 1 % value == 0 }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case filter
-        case map
-        case search
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ArrayPredicateSearchMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                values: .value(config.input),
-                matches: .value([Bool]()))
-
-            Do(Action.filter) {
-                state.kept.set(state.values.filter { divisor in 1.modulo(divisor) == 0 })
-            }
-            Do(Action.map) {
-                state.matches.set(state.values.filter { $0 != 2 }.map { 1.modulo($0) == 0 })
-            }
-            Do(Action.search) {
-                state.found.set(state.values.contains(where: { 1.modulo($0) == 0 }))
-            }
-        }
-    }
+    @Action mutating func search() { found = values.contains { divisor in 1 % divisor == 0 } }
 }
 
-@TLAModel(.fixture)
-enum SequenceDirectionMachine {
-    @_FixtureState struct State {
-        var values: [Int] = [1, 2, 3]
-        var result: Int = 0
-    }
+/// Folds `values` from the left with `reduce` and from the right with `foldRight`.
+@TLAModel
+struct SequenceDirectionMachine {
+    private(set) var values: [Int] = [1, 2, 3]
+    private(set) var result = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case subtractLeft, subtractRight, prepareOverflow, prepareReversedOverflow, sumLeft, sumRight
-    }
+    @Action mutating func subtractLeft() { result = values.reduce(10) { accumulated, item in accumulated - item } }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.subtractLeft) { state.result.set(state.values.reduce(10) { $0 - $1 }) }
-            Do(Action.subtractRight) { state.result.set(state.values.foldRight(10) { $0 - $1 }) }
-            Do(Action.prepareOverflow) { state.values.set([Int.max, 1, -1]) }
-            Do(Action.prepareReversedOverflow) { state.values.set([-1, 1, Int.max]) }
-            Do(Action.sumLeft) { state.result.set(state.values.reduce(0) { sum, item in sum + item }) }
-            Do(Action.sumRight) { state.result.set(state.values.foldRight(0) { item, sum in item + sum }) }
-        }
-    }
+    @Action mutating func subtractRight() { result = values.foldRight(10) { item, accumulated in item - accumulated } }
+
+    @Action mutating func prepareOverflow() { values = [Int.max, 1, -1] }
+
+    @Action mutating func prepareReversedOverflow() { values = [-1, 1, Int.max] }
+
+    @Action mutating func sumLeft() { result = values.reduce(0) { sum, item in sum + item } }
+
+    @Action mutating func sumRight() { result = values.foldRight(0) { item, sum in item + sum } }
 }
 
-@TLAModel(.fixture)
-enum SequenceModuloDirectionMachine {
-    @_FixtureState struct State {
-        var values: [Int] = [1, 2, 3]
-        var result: Int = -1
-    }
+/// A remainder fold reaches a zero accumulator in one direction only.
+@TLAModel
+struct SequenceModuloDirectionMachine {
+    private(set) var values: [Int] = [1, 2, 3]
+    private(set) var result = -1
 
-    enum Action: String, CaseIterable, Sendable {
-        case prepareForward, prepareBackward, foldLeft, foldRight
-    }
+    @Action mutating func prepareForward() { values = [2, 3, 4] }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.prepareForward) { state.values.set([2, 3, 4]) }
-            Do(Action.prepareBackward) { state.values.set([4, 3, 2]) }
-            Do(Action.foldLeft) { state.result.set(state.values.reduce(3) { accumulated, item in item.modulo(accumulated) }) }
-            Do(Action.foldRight) { state.result.set(state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) }) }
-        }
-    }
+    @Action mutating func prepareBackward() { values = [4, 3, 2] }
+
+    @Action mutating func foldLeft() { result = values.reduce(3) { accumulated, item in item % accumulated } }
+
+    @Action mutating func foldRight() { result = values.foldRight(3) { item, accumulated in item % accumulated } }
 }
 
-@TLAModel(.fixture)
-enum FlagFoldMachine {
-    @_FixtureState struct State {
-        var flags: [Bool] = [true, false]
-        var forward: Bool = false
-        var backward: Bool = false
-        var finished: Bool = false
+/// The two traversals of `[true, false]` give different results.
+@TLAModel
+struct FlagFoldMachine {
+    private(set) var flags: [Bool] = [true, false]
+    private(set) var forward = false
+    private(set) var backward = false
+    private(set) var finished = false
+
+    @Action mutating func scan() throws {
+        try #when(!finished)
+        forward = flags.reduce(false) { seen, flag in !seen && flag }
+        backward = flags.foldRight(false) { flag, seen in !seen && flag }
+        finished = true
     }
 
-    enum Action: String, CaseIterable, Sendable { case scan }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.scan, when: !state.finished) {
-                state.forward.set(state.flags.reduce(false) { seen, flag in !seen && flag })
-                state.backward.set(state.flags.foldRight(false) { flag, seen in !seen && flag })
-                state.finished.set(true)
-            }
-            Invariant("Directions") { !state.finished || (!state.forward && state.backward) }
-        }
-    }
+    @TLAName("Directions") @Invariant var directions: Bool { !finished || (!forward && backward) }
 }
 
-@TLAModel(.fixture)
-enum CheckedSequenceFoldMachine {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(8, through: 11))) let input: [Int]
+/// A remainder fold over the configured input, once direct and once through a local.
+@TLAModel
+struct CheckedSequenceFoldMachine {
+    let input: [Int]
+
+    private(set) var values: [Int]
+    private(set) var result = 0
+
+    init(input: [Int]) {
+        self.input = input
+        values = input
     }
 
-    @_FixtureState struct State {
-        var values: [Int]
-        var result: Int = 0
+    @Action mutating func direct() throws {
+        try #when(result == 0)
+        result = values.foldRight(3) { item, accumulated in item % accumulated }
     }
 
-    enum Action: String, CaseIterable, Sendable { case direct, captured }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope, values: .value(config.input))
-            Do(Action.direct, when: state.result == 0) {
-                state.result.set(state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) })
-            }
-            Do(Action.captured, when: state.result == 0) {
-                let folded: Expr<Int> = state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) }
-                state.result.set(folded)
-            }
-            Invariant("CorrectFold") { state.result == 0 || state.result == 1 }
-        }
+    @Action mutating func captured() throws {
+        try #when(result == 0)
+        let folded = values.foldRight(3) { item, accumulated in item % accumulated }
+        result = folded
     }
+
+    @TLAName("CorrectFold") @Invariant var correctFold: Bool { result == 0 || result == 1 }
 }

@@ -115,14 +115,14 @@ struct ExactExplorationEvidenceTests {
 
 @TLAModel
 struct ExactExplorationCounter {
-    var value: Int = oneOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 
-    @Invariant("Bounded") var bounded: Bool { value <= 2 }
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
-    @StateView("parity") var parity: Int { value % 2 }
+    @TLAName("Bounded") @Invariant var bounded: Bool { value <= 2 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
+    @StateView var parity: Int { value % 2 }
 }

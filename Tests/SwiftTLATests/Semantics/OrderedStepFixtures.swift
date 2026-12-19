@@ -1,280 +1,189 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum OrderedAlgorithmCopyProofModel {
-    @_FixtureState struct State {
-        var first: Int = 1
-        var second: Int = 2
-    }
+/// One turn repeated forever. The second write reads the first write's value.
+@TLAModel
+struct OrderedAlgorithmCopyProofModel {
+    private(set) var first = 1
+    private(set) var second = 2
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedAlgorithmCopyProofModel") { state in
-            Algorithm("algorithm", label: "OrderedAlgorithmCopyProofModel") {
-                While(Action.copy, true) {
-                    Assign(state.first, to: state.second)
-                    Assign(state.second, to: state.first)
-                }
-            }
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        while true {
+            try await copy()
         }
+    }
+
+    @Step private mutating func copy() {
+        first = second
+        second = first
     }
 }
 
-@TLAModel(.fixture)
-enum SequentialCopyProofModel {
-    @_FixtureState struct State {
-        var first: Int = 1
-        var second: Int = 2
+/// Copies once, then restores the start, then ends.
+@TLAModel
+struct SequentialCopyProofModel {
+    private(set) var first = 1
+    private(set) var second = 2
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await copy()
+        try await finish()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-        case finish
-        case Terminating
+    @Step private mutating func copy() {
+        first = second
+        second = first
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialCopyProofModel") { state in
-            Algorithm("algorithm", label: "SequentialCopyProofModel") {
-                Do(Action.copy) {
-                    Assign(state.first, to: state.second)
-                    Assign(state.second, to: state.first)
-                }
-                Do(Action.finish) {
-                    Assign(state.first, to: 1)
-                    Assign(state.second, to: 2)
-                }
-            }
-        }
+    @Step private mutating func finish() {
+        first = 1
+        second = 2
     }
 }
 
-@TLAModel(.fixture)
-enum SequentialDependentIntInitialProofModel {
-    @_FixtureState struct State {
-        var first: Int = 1
-        var second: Int
+/// `second` starts from a sum over `first`'s start.
+@TLAModel
+struct SequentialDependentIntInitialProofModel {
+    private(set) var first = 1
+    private(set) var second: Int
+
+    init() {
+        second = (first + 2) + 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialDependentIntInitialProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                second: .value((State.initial(\.first) + 2) + 1))
-            Algorithm("algorithm") {
-                Do(Action.advance) {
-                    Assign(state.first, to: state.second + 1)
-                }
-            }
-        }
+    @Step private mutating func advance() { first = second + 1 }
+}
+
+/// Independent steps: their writes compose in order. A turn of a process is a PlusCal label, which assigns each
+/// variable at most once.
+@TLAName("OrderedCopy") @TLAModel
+struct OrderedCopyModel {
+    private(set) var x = 1
+    private(set) var y = 0
+
+    @Action mutating func copy() throws {
+        try #when(x == 1)
+        x += 1
+        y = x
+    }
+
+    @Action mutating func repeatWrites() throws {
+        try #when(x == 2)
+        x += 1
+        x += 1
     }
 }
 
-@TLAModel(.fixture)
-enum OrderedCopyModel {
-    @_FixtureState struct State {
-        var x: Int = 1
-        var y: Int = 0
-    }
+/// Two writes of the same value: each later read takes the write just before it.
+@TLAModel
+struct EqualWriteReadModel {
+    private(set) var source = 0
+    private(set) var earlier = 0
+    private(set) var later = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy
-        case repeatWrites
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedCopy") { state in
-            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
-            // label, which assigns each variable at most once.
-            Do(Action.copy, when: state.x == 1) {
-                Assign(state.x, to: state.x + 1)
-                Assign(state.y, to: state.x)
-            }
-            Do(Action.repeatWrites, when: state.x == 2) {
-                state.x += 1
-                state.x += 1
-            }
-        }
+    @Action mutating func copy() {
+        source = 7
+        earlier = source
+        source = 7
+        later = source
     }
 }
 
-@TLAModel(.fixture)
-enum EqualWriteReadModel {
-    @_FixtureState struct State {
-        var source: Int = 0
-        var earlier: Int = 0
-        var later: Int = 0
+/// The second addition overflows.
+@TLAName("NestedAdditionOverflow") @TLAModel
+struct NestedAdditionOverflowModel {
+    private(set) var count = 9_223_372_036_854_775_806
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    enum Action: String, CaseIterable, Sendable { case copy }
+    @Step private mutating func advance() { count = (count + 1) + 1 }
+}
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.copy) {
-                Assign(state.source, to: 7)
-                Assign(state.earlier, to: state.source)
-                Assign(state.source, to: 7)
-                Assign(state.later, to: state.source)
-            }
-        }
+/// The choice reads the value the step wrote before it, so only 2 passes the guard.
+@TLAName("OrderedGuard") @TLAModel
+struct OrderedGuardModel {
+    private(set) var value = 0
+    private(set) var copied = 0
+
+    @Action mutating func choose() throws {
+        value = 1
+        let candidate = try #oneOf(1...2)
+        try #when(candidate > value)
+        value = candidate
+        copied = value
     }
 }
 
-@TLAModel(.fixture)
-enum NestedAdditionOverflowModel {
-    @_FixtureState struct State {
-        var count: Int = 9_223_372_036_854_775_806
-    }
+/// The guard reads the value the step wrote before it, so the step never runs.
+@TLAName("OrderedBlocked") @TLAModel
+struct OrderedBlockedModel {
+    private(set) var value = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "NestedAdditionOverflow") { state in
-            Algorithm("algorithm", label: "NestedAdditionOverflow") {
-                Do(Action.advance) {
-                    Assign(state.count, to: (state.count + 1) + 1)
-                }
-            }
-        }
+    @Action mutating func advance() throws {
+        value = 1
+        try #when(value == 0)
+        value = 2
     }
 }
 
-@TLAModel(.fixture)
-enum OrderedGuardModel {
-    @_FixtureState struct State {
-        var value: Int = 0
-        var copied: Int = 0
+/// The assertion reads the value the turn wrote before it.
+@TLAName("OrderedAssertion") @TLAModel
+struct OrderedAssertionModel {
+    private(set) var value = 0
+
+    @TLAName("orderedAssertion") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedGuard") { state in
-            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
-            // label, which assigns each variable at most once.
-            Do(Action.choose) {
-                Assign(state.value, to: 1)
-                Choose(1...2) { candidate in
-                    Guard(candidate > state.value)
-                    Assign(state.value, to: candidate)
-                }
-                Assign(state.copied, to: state.value)
-            }
-        }
+    @Step private mutating func advance() {
+        value = 1
+        assert(value == 1)
     }
 }
 
-@TLAModel(.fixture)
-enum OrderedBlockedModel {
-    @_FixtureState struct State {
-        var value: Int = 0
+/// The assertion fails in the first turn: Swift stops the process there.
+@TLAName("FailingAssertion") @TLAModel
+struct FailingAssertionModel {
+    private(set) var value = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await check()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedBlocked") { state in
-            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
-            // label, which assigns each variable at most once.
-            Do(Action.advance) {
-                Assign(state.value, to: 1)
-                Guard(state.value == 0)
-                Assign(state.value, to: 2)
-            }
-        }
+    @Step private func check() {
+        assert(value == 1)
     }
 }
 
-@TLAModel(.fixture)
-enum OrderedAssertionModel {
-    @_FixtureState struct State {
-        var value: Int = 0
-    }
+/// A `let` keeps the value it read, and an inner `let` built from it keeps its own.
+@TLAName("SavedStepValue") @TLAModel
+struct SavedStepValueModel {
+    private(set) var count = 1
+    private(set) var copied = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedAssertion") { state in
-            Algorithm("orderedAssertion", label: "OrderedAssertion") {
-                Do(Action.advance) {
-                    Assign(state.value, to: 1)
-                    Assert(state.value == 1)
-                }
-            }
+    @Action mutating func advance() {
+        count = 2
+        let saved = count
+        count = 3
+        if count == 3 {
+            let incremented = saved + 1
+            count = 4
+            copied = incremented
+        } else {
+            copied = -1
         }
-    }
-}
-
-@TLAModel(.fixture)
-enum FailingAssertionModel {
-    @_FixtureState struct State {
-        var value: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case check
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FailingAssertion") { state in
-            Algorithm("algorithm", label: "Check") {
-                Do(Action.check) {
-                    Assert(state.value == 1)
-                    Stop()
-                }
-            }
-        }
-    }
-}
-
-@TLAModel(.fixture)
-enum SavedStepValueModel {
-    @_FixtureState struct State {
-        var count: Int = 1
-        var copied: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SavedStepValue") { state in
-            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
-            // label, which assigns each variable at most once.
-            Do(Action.advance) {
-                Assign(state.count, to: 2)
-                let saved: Expr<Int> = state.count.expr
-                Assign(state.count, to: 3)
-                If(state.count == 3) {
-                    let saved = saved + 1
-                    Assign(state.count, to: 4)
-                    Assign(state.copied, to: saved)
-                } else: {
-                    Assign(state.copied, to: -1)
-                }
-                Assert(saved == 2)
-            }
-        }
+        assert(saved == 2)
     }
 }

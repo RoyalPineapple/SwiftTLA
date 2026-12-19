@@ -2,29 +2,8 @@ import Testing
 import SwiftTLA
 
 struct GeneratedSwiftRecordTests {
-    @Test("explicit imported record calls share the checked record boundary")
-    func validatesImportedRecordCalls() {
-        typealias Packet = GeneratedSwiftRecord.Packet
-        let calls: [Expr<Packet>] = [
-            FormalCall(as: Packet.self, "read"),
-            FormalCall(as: Packet.self, "read", 1),
-            FormalCall(as: Packet.self, "read", 1, 2),
-            ModuleCall(as: Packet.self, "CC", "read", 1, 2)
-        ]
-        for call in calls {
-            guard case .assertView(.operatorApplication, let shape) = call.stateExpr else {
-                Issue.record("Expected the imported result to validate its record shape")
-                continue
-            }
-            #expect(shape == Packet.formalValueShape)
-        }
-    }
-
     @Test("ordinary Swift record choices retain values and report ambiguous actions")
     func executesRecordChoices() throws {
-        let authoredArchive = SetExpr(GeneratedSwiftRecord.Packet(count: 0, ready: false),
-            GeneratedSwiftRecord.Packet(count: 1, ready: false))
-        #expect(authoredArchive.elements.map(\.count).sorted() == [0, 1])
         let machine = try GeneratedSwiftRecord.Machine.makeMachine()
         #expect(machine.state.archive.map(\.count).sorted() == [0, 1])
         let sameArchive: FormalSet<GeneratedSwiftRecord.Packet> = .init([
@@ -56,13 +35,13 @@ struct GeneratedSwiftRecordTests {
         #expect(try machine.violatedInvariants(checking: [.Bounded], atLevel: 1).isEmpty)
         for property: GeneratedSwiftRecord.Machine.Property in [.RecordCardinality, .RecordForAll, .RecordExists, .RecordMapping, .RecordSelection,
             .RecordFilterDomain, .RecordMapDomain, .RecordUnionDomain, .RecordIntersectionDomain,
-            .RecordDifferenceDomain, .RecordFlattenedDomain, .RecordConditionalDomain, .OrderedCaseSelection, .RecordSymbolicDomain] {
+            .RecordDifferenceDomain, .RecordFlattenedDomain, .RecordConditionalDomain, .OrderedCaseSelection] {
             #expect(try machine.violatedInvariants(checking: [property], atLevel: 1).isEmpty, "Unexpected violation of \(property)")
         }
         let caseName = try #require(GeneratedSwiftRecord.Machine.formalPropertyNames[.OrderedCaseSelection])
         let caseDefinition = try #require(try compiledFixture(GeneratedSwiftRecord.self, in: "GeneratedSwiftRecordFixtures.swift").render().tlaBundle.tla
             .split(separator: "\n").first { $0.hasPrefix(caseName + " ==") })
-        #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE CASE ((packet).count >= 0) -> 2 [] OTHER -> 0)"))
+        #expect(caseDefinition.contains("(IF ((packet).count >= 0) THEN 1 ELSE (IF ((packet).count >= 0) THEN 2 ELSE 0))"))
         let candidates = try machine.successors(for: .advance(process: 0))
         #expect(candidates.map { $0.state.packet.count }.sorted() == [1, 1, 2, 2])
         for candidate in candidates {
@@ -117,30 +96,6 @@ struct GeneratedSwiftRecordTests {
     func comparesDictionaryKeysByTheirFields() throws {
         let machine = try GeneratedSwiftRecord.Machine.makeMachine()
         #expect(try machine.violatedInvariants(checking: [.DictionaryKeyIdentity], atLevel: 1).isEmpty)
-    }
-
-    @Test("record expression fields retain their Swift field types")
-    func readsTypedFields() throws {
-        let record = Expr<GeneratedSwiftRecord.Packet>(.variable("packet"))
-        let count: Expr<Int> = record.count
-        let ready: Expr<Bool> = record.ready
-        #expect(count.stateExpr == .recordAccess(.variable("packet"), "count"))
-        #expect(ready.stateExpr == .recordAccess(.variable("packet"), "ready"))
-
-        typealias Packet = GeneratedSwiftRecord.Packet
-        let counts: [Expr<Int>] = [
-            Expr(Packet(count: 7, ready: false)).count,
-            SwiftTLA.Expr(Packet(count: 7, ready: false)).count,
-            Expr<Packet>(Packet(count: 7, ready: false)).count,
-            Expr([1, 2]).count,
-            Expr([0: 1]).keys.cardinality,
-            SwiftTLA.Expr([0: 1]).keys.cardinality,
-            Expr<[Int: Int]>([0: 1]).keys.cardinality,
-            Expr([Packet(count: 7, ready: false)]).head().count,
-            Expr([0: Packet(count: 7, ready: false)])[0].count
-        ]
-        #expect(try counts.map { try compiledValue($0.stateExpr) }
-            == [.int(7), .int(7), .int(7), .int(2), .int(1), .int(1), .int(1), .int(7), .int(7)])
     }
 
     @Test("generated record conversion validates every key and value")

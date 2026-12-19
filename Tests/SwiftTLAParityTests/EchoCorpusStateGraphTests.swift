@@ -61,30 +61,30 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo advances the last receive and completion on separate labeled turns")
     func receiveAndCompletionTurns() throws {
-        let configuration = try EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
             edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
         var machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        try machine.send(.startBroadcast(process: .b))
+        try machine.step(.startBroadcast(process: .b))
         #expect(try machine.enabledActions() == [.startBroadcast(process: .a)])
 
-        try machine.send(.startBroadcast(process: .a))
-        try machine.send(.receiveUntilAllNeighborsReply(process: .b))
+        try machine.step(.startBroadcast(process: .a))
+        try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let received = try machine.formalProjection(of: machine.snapshot)
         #expect(received.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n1")]))
         #expect(machine.state.inbox[.b]?.isEmpty == true)
         let inboxAfterReceive = machine.state.inbox
 
-        try machine.send(.receiveUntilAllNeighborsReply(process: .b))
+        try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let readyToAcknowledge = try machine.formalProjection(of: machine.snapshot)
         #expect(readyToAcknowledge.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n2")]))
         #expect(machine.state.inbox == inboxAfterReceive)
-        try machine.send(.acknowledgeParent(process: .b))
+        try machine.step(.acknowledgeParent(process: .b))
         #expect(try machine.enabledActions() == [.receiveUntilAllNeighborsReply(process: .a)])
 
-        try machine.send(.receiveUntilAllNeighborsReply(process: .a))
-        try machine.send(.receiveUntilAllNeighborsReply(process: .a))
-        try machine.send(.acknowledgeParent(process: .a))
+        try machine.step(.receiveUntilAllNeighborsReply(process: .a))
+        try machine.step(.receiveUntilAllNeighborsReply(process: .a))
+        try machine.step(.acknowledgeParent(process: .a))
         let completed = try machine.formalProjection(of: machine.snapshot)
         #expect(completed.value(for: pc) == .function([.string("a"): .string("Done"), .string("b"): .string("Done")]))
         let machineActions = try machine.enabledActions()
@@ -119,7 +119,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo node membership controls its process and communication domains")
     func configuredNodeDomain() throws {
-        let configuration = try EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -143,7 +143,7 @@ struct EchoCorpusStateGraphTests {
         asymmetric.remove(.init(first: .b, second: .a))
         let disconnected: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a)]
         for edges in [selfLoop, asymmetric, disconnected] {
-            let configuration = try EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
+            let configuration = EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
             #expect(throws: ExplorationError.assumptionViolated) {
                 try ReachabilityGraph(
                     initialMachines: EchoModel.Machine.initialMachines(configuration: configuration), maximumStates: 100

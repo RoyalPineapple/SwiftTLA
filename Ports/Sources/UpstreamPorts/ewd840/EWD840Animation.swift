@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD840_anim")
+@TLAName("EWD840_anim") @TLAModel
 package struct EWD840AnimationModel {
     package enum Color: String, CaseIterable {
         case white
@@ -21,64 +21,64 @@ package struct EWD840AnimationModel {
     }
 
     package struct AnimationHistory: Hashable, Sendable {
-        package let lastSender: Int
-        package let lastRecipient: Int
-        package let action: AnimationAction
+        package var lastSender: Int
+        package var lastRecipient: Int
+        package var action: AnimationAction
     }
 
     @TLAName("N") package let nodeCount: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var tpos: Int
-    package var tcolor: Color = .black
-    package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var tpos: Int
+    private(set) package var tcolor: Color = .black
+    private(set) package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
         tpos = nodeCount - 1
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
-    @Action("AnimInitiateProbe") mutating func animInitiateProbe() {
-        require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+    @TLAName("AnimInitiateProbe") @Action mutating func animInitiateProbe() throws {
+        try #when(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .initiateProbe)
+        history.action = .initiateProbe
     }
 
-    @Action("AnimPassToken") mutating func animPassToken(@In(\Self.nodes) i: Int) {
-        require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+    @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
+        try #when(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .passToken)
+        history.action = .passToken
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
-    @Action("AnimSendMsg") mutating func animSendMsg(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
-        let recipient = oneOf(nodes)
-        require(recipient != i)
+    @TLAName("AnimSendMsg") @Action mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
+        try #when(active[i]!)
+        let recipient = try #oneOf(nodes)
+        try #when(recipient != i)
         active[recipient] = true
         if recipient > i { color[i] = .black }
         history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
     }
 
-    @Action("AnimDeactivate") mutating func animDeactivate(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
+    @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
+        try #when(active[i]!)
         active[i] = false
-        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
+        history.action = .deactivate
     }
 
     var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
-    @Invariant("AnimInv") var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
+    @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
 }
 
 package enum EWD840AnimationChecks {

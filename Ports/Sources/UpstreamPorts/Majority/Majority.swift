@@ -5,7 +5,8 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
-@TLAModel(named: "Majority")
+@Fair
+@TLAName("Majority") @TLAModel
 package struct MajorityModel {
     package enum Element: CaseIterable {
         case A, B, C
@@ -14,22 +15,22 @@ package struct MajorityModel {
     @TLAName("Value") package let choices: Set<Element>
     @TLAName("bound") package let maximumLength: Int
 
-    @TLAName("seq") package var votes: [Element]
-    @TLAName("i") package var nextVote = 1
-    @TLAName("cand") package var candidate: Element
-    @TLAName("cnt") package var balance = 0
+    @TLAName("seq") private(set) package var votes: [Element]
+    @TLAName("i") private(set) package var nextVote = 1
+    @TLAName("cand") private(set) package var candidate: Element
+    @TLAName("cnt") private(set) package var balance = 0
 
     init(choices: Set<Element>, maximumLength: Int) {
         self.choices = choices
         self.maximumLength = maximumLength
-        votes = oneOf(Array.all(of: choices, counts: 0...maximumLength))
-        candidate = oneOf(choices)
+        votes = #anyOf(Array.all(of: choices, counts: 0...maximumLength))
+        candidate = #anyOf(choices)
     }
 
     @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }
 
-    @Action("Next") mutating func next() {
-        require(nextVote <= votes.count)
+    @TLAName("Next") @Action mutating func next() throws {
+        try #when(nextVote <= votes.count)
         let vote = votes[nextVote - 1]
         if balance == 0 {
             candidate = vote
@@ -37,25 +38,23 @@ package struct MajorityModel {
         } else if candidate == vote {
             balance += 1
         } else {
-            balance = balance - 1
+            balance -= 1
         }
         nextVote += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         votes.count <= maximumLength && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0
             && choices.contains(candidate) && votes.allSatisfy { vote in choices.contains(vote) }
     }
 
-    @Invariant("Correct") var correct: Bool {
+    @TLAName("Correct") @Invariant var correct: Bool {
         nextVote <= votes.count || choices.allSatisfy { value in
             2 * votes.filter { $0 == value }.count <= votes.count || value == candidate
         }
     }
 
-    @Invariant("Inv") var inductiveInvariant: Bool {
+    @TLAName("Inv") @Invariant var inductiveInvariant: Bool {
         let positions = 0..<(nextVote - 1)
         let candidateOccurrences = positions.filter { votes[$0] == candidate }.count
         return balance <= candidateOccurrences

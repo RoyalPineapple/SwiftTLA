@@ -1,41 +1,41 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "UnitCounter")
+@TLAName("UnitCounter") @TLAModel
 package struct RefinementUnitCounter {
-    package var value = 0
+    private(set) package var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 }
 
 @TLAModel
 package struct RefinementScenarioCounter {
-    @TLADomain(IntRange(1, through: 2)) package let stride: Int
-    package var count = 0
+    package let stride: Int
+    private(set) package var count = 0
 
-    @Process("Loop") mutating func loop() async {
-        while true { await advance() }
+    @TLAName("Loop") @Process private static func loop() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(count < 2)
+    @TLAName("advance") @Step private mutating func advance() throws {
+        try #when(count < 2)
         count += stride
     }
 
-    @Invariant("bounded") var bounded: Bool { count <= 3 }
+    @Invariant var bounded: Bool { count <= 3 }
 
-    @Refinement("UnitSteps") @TLAName(label: "Unit-step behavior")
+    @TLAName("UnitSteps") @Refinement @TLAName(label: "Unit-step behavior")
     var unitSteps: RefinementUnitCounter.State { .init(value: count) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("unitSteps", label: "Unit steps", configuration: try .init(stride: 1),
+            .run("unitSteps", label: "Unit steps", configuration: .init(stride: 1),
                  checking: properties, deadlock: .violated),
-            .run("skippedStep", label: "Skipped step", configuration: try .init(stride: 2),
+            .run("skippedStep", label: "Skipped step", configuration: .init(stride: 2),
                  checking: properties, expectingViolations: [.UnitSteps], deadlock: .violated)
         ]
     }

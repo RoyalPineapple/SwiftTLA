@@ -15,51 +15,49 @@ package struct PrisonerSingleSwitchModel {
     @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
 
     /// Upstream `Counter == CHOOSE p \in Prisoner : TRUE`.
-    var designatedCounter: String { prisoners.first(where: { _ in true })! }
+    var designatedCounter: String { #choose(from: prisoners) { _ in true } }
     var otherPrisoners: Set<String> { prisoners.subtracting(Set<String>([designatedCounter])) }
     var signalLimit: Int { initialLightIsUnknown ? 2 : 1 }
     var victoryThreshold: Int { initialLightIsUnknown ? 2 * prisoners.count - 1 : prisoners.count }
 
-    package var count: Int = 1
-    package var announced: Bool = false
-    package var signalled: [String: Int]
-    package var light: Light
-    @TLAName("has_visited") package var visitedPrisoners: Set<String> = Set<String>()
+    private(set) package var count: Int = 1
+    private(set) package var announced: Bool = false
+    private(set) package var signalled: [String: Int]
+    private(set) package var light: Light
+    @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = []
 
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners
         self.initialLightIsUnknown = initialLightIsUnknown
-        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([prisoners.first(where: { _ in true })!]))
+        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([#choose(from: prisoners) { _ in true }]))
             .map { prisoner in (prisoner, 0) })
-        light = oneOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
+        light = #anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
-    @Action("WardenAction", fairness: .weakForEach)
+    @Fair(.each) @TLAName("WardenAction") @Action
     mutating func visitSwitchRoom(@In(\Self.prisoners) prisoner: String) {
         if prisoner == designatedCounter {
             if light == .on {
                 light = .off
-                count = count + 1
+                count += 1
             }
             announced = count >= victoryThreshold
         } else if light == .off && signalled[prisoner]! < signalLimit {
             light = .on
-            signalled[prisoner] = signalled[prisoner]! + 1
+            signalled[prisoner]! += 1
         }
         visitedPrisoners.insert(prisoner)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
-            && Set<Bool>([false, true]).contains(announced)
-            && Dictionary.all(from: otherPrisoners, to: 0...2).contains(signalled)
-            && Set<Light>([.off, .on]).contains(light)
+            && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]!) }
             && visitedPrisoners.isSubset(of: prisoners)
     }
 
-    @Invariant("VictoryOK") var victoryOK: Bool { !announced || visitedPrisoners == prisoners }
+    @TLAName("VictoryOK") @Invariant var victoryOK: Bool { !announced || visitedPrisoners == prisoners }
 
-    @Temporal("Terminating") var terminating: TemporalProperty { .eventually(announced) }
+    @TLAName("Terminating") @Temporal var terminating: TemporalProperty { .eventually(announced) }
 }
 
 package enum PrisonerSingleSwitchChecks {

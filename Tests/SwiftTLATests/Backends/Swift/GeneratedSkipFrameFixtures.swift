@@ -1,21 +1,14 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum GeneratedSkipFrameModel {
-    @_FixtureState struct State {
-        var value: Int = 0
+/// `stay` changes nothing, so its successor keeps every variable.
+@TLAModel
+struct GeneratedSkipFrameModel {
+    private(set) var value: Int = 0
+
+    @Action mutating func stay() throws {
+        try #when(true)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedSkipFrameModel") { state in
-            Do(Action.stay) { Skip() }
-            Invariant("Preserved") { state.value == 0 }
-        }
-    }
+    @TLAName("Preserved") @Invariant var preserved: Bool { value == 0 }
 }

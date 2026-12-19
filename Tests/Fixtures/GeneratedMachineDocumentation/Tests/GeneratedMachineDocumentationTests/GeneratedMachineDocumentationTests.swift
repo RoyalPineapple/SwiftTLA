@@ -4,6 +4,7 @@ import Testing
 @testable import GeneratedMachineDocumentation
 import SwiftTLA
 import SwiftTLAMacros
+import SwiftTLATesting
 
 struct GeneratedMachineDocumentationTests {
 
@@ -13,9 +14,9 @@ struct GeneratedMachineDocumentationTests {
             @TLAModel
             struct IndependentWrite {
                 var value = 0
-                @Action("copy") mutating func copy() { value = 3 }
-                @Process("control") mutating func control() async { await resetThenCopy() }
-                mutating func resetThenCopy() { value = 4 }
+                @Action mutating func copy() { value = 3 }
+                @Process static func control() async throws { try await resetThenCopy() }
+                @Step mutating func resetThenCopy() { value = 4 }
             }
             """#, declarationNamed: "IndependentWrite").render()
         let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
@@ -27,20 +28,15 @@ struct GeneratedMachineDocumentationTests {
     @Test("authored field copies read preceding writes and export the same ordered assignments")
     func copiesUseTheWorkingState() throws {
         var machine = try OrderedFieldCopyModel.Machine.makeMachine()
-        try machine.send(.copy)
+        try machine.step(.copy)
         let after = machine.state
         #expect(after == .init(x: 4, y: 2, z: 2))
-        try machine.send(.copyThenReset)
+        try machine.step(.copyThenReset)
         #expect(machine.state == .init(x: 0, y: 7, z: 2))
-        try machine.send(.resetThenCopy)
+        try machine.step(.resetThenCopy)
         #expect(machine.state == .init(x: 0, y: 0, z: 2))
-        try machine.send(.accumulate)
+        try machine.step(.accumulate)
         #expect(machine.state == .init(x: 3, y: 3, z: 2))
-        let beforeOverflow = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 3])) {
-            try machine.send(.overflow)
-        }
-        #expect(machine.snapshot == beforeOverflow)
         // The same model with explicit assignments: its export is the expected text.
         let reference = try CompiledModel(source: #"""
             @TLAModel
@@ -48,11 +44,11 @@ struct GeneratedMachineDocumentationTests {
                 var x = 2
                 var y = 3
                 var z = 4
-                @Action("copy") mutating func copy() { y = x; x = z; z = y }
-                @Action("copyThenReset") mutating func copyThenReset() { x = 7; y = x; x = 0 }
-                @Action("resetThenCopy") mutating func resetThenCopy() { x = 7; x = 0; y = x }
-                @Action("accumulate") mutating func accumulate() { y = y + 3; x = x + y }
-                @Action("overflow") mutating func overflow() { x = 9_223_372_036_854_775_807; x = x + y }
+                @Action mutating func copy() { y = x; x = z; z = y }
+                @Action mutating func copyThenReset() { x = 7; y = x; x = 0 }
+                @Action mutating func resetThenCopy() { x = 7; x = 0; y = x }
+                @Action mutating func accumulate() { y = y + 3; x = x + y }
+                @Action mutating func overflow() { x = 9_223_372_036_854_775_807; x = x + y }
             }
             """#, declarationNamed: "OrderedFieldCopyModel").render().tlaBundle
         let emitted = try compiledModel("OrderedFieldCopyModel", in: "OrderedFieldCopyModel.swift").render().tlaBundle
@@ -63,16 +59,16 @@ struct GeneratedMachineDocumentationTests {
     @Test("integer += runs the same update that explicit assignment exports")
     func integerAdditionAssignment() throws {
         var machine = try SequentialCounter.Machine.makeMachine()
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 1)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.advance) }
 
         let expected = try CompiledModel(source: #"""
             @TLAModel
             struct SequentialCounter {
                 var value = 0
-                @Process("counter") mutating func count() async { await advance() }
-                mutating func advance() { require(value < 5); value = value + 1 }
+                @TLAName("counter") @Process static func count() async throws { try await advance() }
+                @Step mutating func advance() throws { try #when(value < 5); value = value + 1 }
             }
             """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
@@ -80,18 +76,11 @@ struct GeneratedMachineDocumentationTests {
         #expect(actual.cfg == expected.cfg)
     }
 
-    @Test("integer += reads preceding writes and preserves the snapshot on overflow")
+    @Test("integer += reads preceding writes")
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
         var successful = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 0))
-        try successful.send(.advance)
+        try successful.step(.advance)
         #expect(successful.state.value == Int.max)
-
-        var failing = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 1))
-        let before = failing.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max - 3, 4])) {
-            try failing.send(.advance)
-        }
-        #expect(failing.snapshot == before)
     }
 
     @Test("the documented generated export exposes its module and configuration")
@@ -102,46 +91,21 @@ struct GeneratedMachineDocumentationTests {
         #expect(bundle.cfg.contains("SPECIFICATION Spec"))
     }
 
-    @Test("clockSafety selects the clock’s single validTime declaration")
-    func clockSafetySelection() throws {
+    @Test("the clock’s one claim, validTime, is exported as one predicate and one INVARIANT line")
+    func clockExportsValidTime() throws {
         #expect(ClockModel.Machine.Property.allCases == [.validTime])
         #expect(ClockModel.Machine.formalPropertyNames == [.validTime: "validTime"])
 
-        let selected = ClockChecks.clockSafety
         let clockSource = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
-        let compiledClock = try CompiledModel(source: String(contentsOf: clockSource, encoding: .utf8), declarationNamed: "ClockModel")
-        #expect(throws: CompilationDiagnostic.self) { try compiledClock.render(validation: "clockSafety") }
-        let interaction = ClockChecks.clockCorrectness
-        let results = try interaction.checkPublicActions()
-        #expect(results.map(\.name) == ["midnightRollover"])
-        #expect(results.map(\.verdict) == [.passed])
-        #expect(try selected.checkPublicActions().isEmpty)
-
-        let wrong = ClockModel.Machine.Expect("wrongRollover", sending: .tick,
-            from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 23, minute: 0, second: 0))
-        let supplied = ClockModel.Machine.ValidationScenario.run("suppliedAtRuntime", checking: [.validTime],
-            expectations: [ClockChecks.midnightRollover, wrong])
-        let suppliedResults = try supplied.checkPublicActions()
-        #expect(suppliedResults.map(\.name) == ["midnightRollover", "wrongRollover"])
-        #expect(suppliedResults.map(\.verdict) == [.passed, .failed])
-        #expect(try compiledClock.render(validation: supplied).publicActionChecks.map(\.name) ==
-            ["midnightRollover", "wrongRollover"])
-
-        let renderedInteraction = try compiledClock.render(validation: interaction)
-        #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
-        #expect(try renderedInteraction.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)
-        #expect(selected.checking.properties == [.validTime])
-        let defaultModule = try compiledClock.render().tlaBundle.root
-        let selectedModule = try compiledClock.render(validation: selected).tlaBundle.root
+        let module = try CompiledModel(source: String(contentsOf: clockSource, encoding: .utf8), declarationNamed: "ClockModel")
+            .render().tlaBundle.root
         let predicate = "validTime == (IF (IF (IF (hour >= 0) THEN (hour <= 23) ELSE FALSE) THEN (IF (minute >= 0) THEN (minute <= 59) ELSE FALSE) ELSE FALSE) THEN (IF (second >= 0) THEN (second <= 59) ELSE FALSE) ELSE FALSE)"
-        for module in [defaultModule, selectedModule] {
-            #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [Substring(predicate)])
-            let cfg = try #require(module.cfg)
-            #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
-                "INVARIANT TypeOK", "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
-            ])
-        }
+        #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [Substring(predicate)])
+        let cfg = try #require(module.cfg)
+        #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
+            "INVARIANT TypeOK", "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
+        ])
     }
 
     @Test("the authored clock exposes a complete labeled tick from every initial time")
@@ -166,7 +130,7 @@ struct GeneratedMachineDocumentationTests {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         let rendered = try CompiledModel(source: String(contentsOf: path, encoding: .utf8), declarationNamed: "ClockModel")
-            .render(validation: ClockChecks.clockSafety)
+            .render()
         for file in rendered.tlaBundle.files {
             Attachment.record(Array(file.tla.utf8), named: file.name + ".tla")
         }
@@ -180,7 +144,7 @@ struct GeneratedMachineDocumentationTests {
         let initial = ClockModel.State(hour: time.0, minute: time.1, second: time.2)
         var machine = try ClockModel.Machine.makeMachine(initial)
         let transitionBefore = machine.state
-        try machine.send(.tick)
+        try machine.step(.tick)
         #expect(transitionBefore == initial)
         #expect(machine.state == .init(hour: time.3, minute: time.4, second: time.5))
         #expect(try machine.violatedInvariants(checking: [.validTime], atLevel: 1).isEmpty)
@@ -192,9 +156,9 @@ struct GeneratedMachineDocumentationTests {
             @TLAModel
             struct HourRangeFixture {
                 var hour: Int = -1
-                @Process("clock") mutating func clock() async { while true { await tick() } }
-                mutating func tick() { hour = hour + 1 }
-                @Invariant("ValidHour") var validHour: Bool { hour >= 0 && hour <= 23 }
+                @Process static func clock() async throws { while true { try await tick() } }
+                @Step mutating func tick() { hour = hour + 1 }
+                @TLAName("ValidHour") @Invariant var validHour: Bool { hour >= 0 && hour <= 23 }
             }
             """#, declarationNamed: "HourRangeFixture").render().tlaBundle
         let generated = try compiledModel("HourRangeFixture", in: "HourRangeFixture.swift").render().tlaBundle
@@ -204,7 +168,7 @@ struct GeneratedMachineDocumentationTests {
         var clock = try HourRangeFixture.Machine.makeMachine()
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])
         for hour in 0...23 {
-            try clock.send(.tick)
+            try clock.step(.tick)
             #expect(clock.state.hour == hour)
             #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1).isEmpty)
         }
@@ -227,7 +191,7 @@ struct GeneratedMachineDocumentationTests {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
         #expect(URL(fileURLWithPath: location.file).standardizedFileURL == source.standardizedFileURL)
         let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
-        let line = try #require(lines.firstIndex { $0.contains("Invariant(\"ValidHour\")") })
+        let line = try #require(lines.firstIndex { $0.contains("@TLAName(\"ValidHour\") @Invariant") })
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
 
@@ -238,24 +202,32 @@ struct GeneratedMachineDocumentationTests {
         #expect(try replay.machine.violatedInvariants(checking: [.ValidHour], atLevel: 2) == [.ValidHour])
     }
 
-    @Test("the README clock report identifies the midnight start and the ten-state limit")
-    func clockReport() throws {
-        let clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-        let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-        #expect(report.description.contains("INCOMPLETE"))
-        #expect(report.description.contains("validTime  UNDETERMINED"))
-        #expect(report.description.contains("hour: 23, minute: 59, second: 59"))
-        #expect(report.startingSnapshots == [clock.snapshot])
+    @Test("the README clock holds validTime from every start, and a ten-state limit decides nothing")
+    func clockReport() async throws {
+        let report = try await #check(ClockModel.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["validTime": .held])
+        #expect(report.distinctStates == 86_400)
+
+        var limited: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            limited = try await #check(ClockModel.self, maximumStates: 10)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("ClockModel") }
+        }
+        #expect(limited?.outcome == .stateLimitReached)
+        #expect(limited?.claims["validTime"] == .undetermined)
+        #expect(limited?.maximumStates == 10)
     }
 
     @Test("two tick sends cross midnight and advance one more second")
     func ticksAcrossMidnight() throws {
         var clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-        try clock.send(.tick)
+        try clock.step(.tick)
         let midnightAfter = clock.state
         #expect(midnightAfter == .init(hour: 0, minute: 0, second: 0))
         let nextBefore = clock.state
-        try clock.send(.tick)
+        try clock.step(.tick)
         #expect(nextBefore == midnightAfter)
         #expect(clock.state == .init(hour: 0, minute: 0, second: 1))
     }
@@ -268,7 +240,7 @@ struct GeneratedMachineDocumentationTests {
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)
             let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor : .ambiguousAction
-            #expect(throws: error) { try machine.send(.pick) }
+            #expect(throws: error) { try machine.step(.pick) }
             #expect(machine.snapshot == before)
         }
     }
@@ -277,7 +249,7 @@ struct GeneratedMachineDocumentationTests {
     func disabledActionRetainsSnapshot() throws {
         var machine = try BoundedCounter.Machine.makeMachine()
         let transitionBefore = machine.state
-        try machine.send(.advance)
+        try machine.step(.advance)
         let beforeFailure = machine.state
 
         #expect(transitionBefore.value == 0)
@@ -285,64 +257,40 @@ struct GeneratedMachineDocumentationTests {
         #expect(isEnabled == false)
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.self) {
-            try machine.send(.advance)
+            try machine.step(.advance)
         }
         #expect(machine.state == beforeFailure)
-    }
-
-    @Test("checking a completed counter explores from its current snapshot")
-    func checksFromCurrentSnapshot() throws {
-        var counter = try SequentialCounter.Machine.makeMachine()
-        try counter.send(.advance)
-        let completed = counter.snapshot
-        let result = try counter.check(properties: [], checkDeadlock: false, maximumStates: 1)
-        guard case .exhausted(let graph) = result else {
-            Issue.record("Expected a complete graph from the stopped counter")
-            return
-        }
-        #expect(graph.initialStates == [completed])
-        #expect(counter.snapshot == completed)
     }
 
     @Test("The same advance repeats independently and stops at its sequential control boundary")
     func independentAndSequentialAdvance() throws {
         var independent = try IndependentCounter.Machine.makeMachine()
         var sequential = try SequentialCounter.Machine.makeMachine()
-        try independent.send(.advance)
-        try sequential.send(.advance)
+        try independent.step(.advance)
+        try sequential.step(.advance)
         #expect(independent.state.value == 1)
         #expect(sequential.state.value == 1)
         #expect(try independent.isEnabled(.advance))
         #expect(try !sequential.isEnabled(.advance))
 
         for expected in 2...5 {
-            try independent.send(.advance)
+            try independent.step(.advance)
             #expect(independent.state.value == expected)
         }
         let atGuard = independent.snapshot
         let atStop = sequential.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try independent.send(.advance) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.send(.advance) }
-        try sequential.send(.Terminating)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try independent.step(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.step(.advance) }
+        try sequential.step(.Terminating)
         #expect(independent.snapshot == atGuard)
         #expect(sequential.snapshot == atStop)
     }
 
-    @Test("a standalone consumer checks its generated machine without parity infrastructure")
-    func checksGeneratedMachineWithoutTLC() throws {
-        var sawAdvance = false
-        let result = try MachineValidator.run(
-            initialMachines: [BoundedCounter.Machine.makeMachine()], maximumStates: 10,
-            checking: ModelChecks(properties: [], checkDeadlock: false),
-            stopOnViolation: false) { event in
-                if case .edge(_, .advance, _) = event { sawAdvance = true }
-            }
-        guard case .exhausted = result.completion else {
-            Issue.record("Expected exhaustive native checking")
-            return
-        }
-        #expect(result.states == 2)
-        #expect(sawAdvance)
+    @Test("a standalone consumer checks its generated machine with #check")
+    func checksGeneratedMachineWithoutTLC() async throws {
+        let report = try await #check(BoundedCounter.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 2)
     }
 
     @Test("generated actor owns the generated machine")

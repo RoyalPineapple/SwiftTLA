@@ -12,7 +12,7 @@ struct GeneratedPairPatternTests {
     func generatedMachineRejectsAmbiguousPairSelection() throws {
         var machine = try GeneratedPairPattern.Machine.makeMachine()
         do {
-            try machine.send(.choose)
+            try machine.step(.choose)
             Issue.record("Expected ambiguous action")
         } catch GeneratedMachineError.ambiguousAction {
         } catch {
@@ -25,7 +25,7 @@ struct GeneratedPairPatternTests {
             #expect(try successor.enabledActions() == [.Terminating])
             var terminal = successor
             let transitionBefore = terminal.state
-            try terminal.send(.Terminating)
+            try terminal.step(.Terminating)
             #expect(transitionBefore == terminal.state)
             #expect(terminal.snapshot == successor.snapshot)
             #expect(try successor.successors(for: .choose).isEmpty)

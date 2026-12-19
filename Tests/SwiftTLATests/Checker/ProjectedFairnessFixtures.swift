@@ -8,33 +8,44 @@ struct ProjectedProgress {
         var noise: Int
     }
 
-    var position: Position = Position(progress: 0, noise: 0)
+    private(set) var position: Position = Position(progress: 0, noise: 0)
 
-    @Action("toggle") mutating func toggle() {
+    @Action mutating func toggle() {
         position.noise = 1 - position.noise
     }
 
-    @Action("advance") mutating func advance() {
-        require(position.progress == 0)
+    @Action mutating func advance() throws {
+        try #when(position.progress == 0)
         position.progress = 1
     }
 
     @Fairness var weakProgress: FairnessRule<Action> { .weak(.next, on: position.progress) }
     @Fairness var strongProgress: FairnessRule<Action> { .strong(.next, on: position.progress) }
     @Fairness var keepNoise: FairnessRule<Action> { .weak(.next, preserving: position.noise) }
-    @Temporal("Complete") var complete: TemporalProperty { .eventually(position.progress == 1) }
+    @TLAName("Complete") @Temporal var complete: TemporalProperty { .eventually(position.progress == 1) }
 }
 
 @TLAModel
 struct ProjectedStuttering {
-    var progress: Int = 0
-    var noise: Int = 0
+    private(set) var progress: Int = 0
+    private(set) var noise: Int = 0
 
-    @Action("toggle") mutating func toggle() {
+    @Fair(on: \Self.progress) @Action mutating func toggle() {
         noise = 1 - noise
     }
 
-    @Fairness var weakProgress: FairnessRule<Action> { .weak(.toggle, on: progress) }
-    @Fairness var strongProgress: FairnessRule<Action> { .strong(.toggle, on: progress) }
-    @Temporal("Changed") var changed: TemporalProperty { .eventually(noise == 1) }
+    @TLAName("Changed") @Temporal var changed: TemporalProperty { .eventually(noise == 1) }
+}
+
+// One action carries one fairness, so strong fairness on the same unchanged projection is its own model.
+@TLAModel
+struct StronglyProjectedStuttering {
+    private(set) var progress: Int = 0
+    private(set) var noise: Int = 0
+
+    @Fair(.strong, on: \Self.progress) @Action mutating func toggle() {
+        noise = 1 - noise
+    }
+
+    @TLAName("Changed") @Temporal var changed: TemporalProperty { .eventually(noise == 1) }
 }

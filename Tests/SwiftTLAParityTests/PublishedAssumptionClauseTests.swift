@@ -38,9 +38,8 @@ struct PublishedAssumptionClauseTests {
         let machine = try PaxosCommitModel.Machine.makeMachine(
             configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
         #expect(try machine.assumptionsHold())
-        // The published configuration domain already excludes disjoint quorums.
-        #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            try PaxosCommitModel.Configuration(quorums: [[.a1], [.a2]])
-        }
+        // The published assumption excludes disjoint quorums.
+        let disjoint = try PaxosCommitModel.Machine.makeMachine(configuration: .init(quorums: [[.a1], [.a2]]))
+        #expect(try !disjoint.assumptionsHold())
     }
 }

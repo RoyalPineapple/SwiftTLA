@@ -3,16 +3,16 @@ import SwiftTLAMacros
 
 @TLAModel
 struct First {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Invariant("Safe") var safe: Bool { count >= 0 }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("Safe") @Invariant var safe: Bool { count >= 0 }
 }
 
 @TLAModel
 struct Second {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Invariant("Safe") var safe: Bool { count >= 0 }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("Safe") @Invariant var safe: Bool { count >= 0 }
 }
 
 let foreignProperty: First.Machine.Property = Second.Machine.Property.Safe
@@ -25,64 +25,64 @@ let wrongPredicate: TemporalProperty = .eventually(1)
 
 @TLAModel
 struct UndefinedTemporalProperty {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Temporal("Undefined") var temporal: TemporalProperty
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("Undefined") @Temporal private(set) var temporal: TemporalProperty
 }
 
 @TLAModel
 struct WrongReachabilityPredicate {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Reachable("WrongType") var reachable: Bool { 1 }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("WrongType") @Reachable var reachable: Bool { 1 }
 }
 
 @TLAModel
 struct UndefinedReachability {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Reachable("Undefined") var reachable: Bool
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("Undefined") @Reachable private(set) var reachable: Bool
 }
 
 @TLAModel
 struct EmptyInvariantLabel {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @TLAName(label: "") @Invariant("Empty") var empty: Bool { true }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName(label: "") @TLAName("Empty") @Invariant var empty: Bool { true }
 }
 
 @TLAModel
 struct InterpolatedReachabilityLabel {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @TLAName(label: "Goal \(1)") @Reachable("Interpolated") var interpolated: Bool { true }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName(label: "Goal \(1)") @TLAName("Interpolated") @Reachable var interpolated: Bool { true }
 }
 
 @TLAModel(refinementTarget: true)
 struct AbstractLabelTarget {
-    var value = 0
-    @Action("stay") mutating func stay() {}
+    private(set) var value = 0
+    @Action mutating func stay() {}
 }
 
 @TLAModel
 struct EmptyRefinementLabel {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @TLAName(label: "") @Refinement("Empty") var abstract: AbstractLabelTarget.State { .init(value: count) }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName(label: "") @TLAName("Empty") @Refinement var abstract: AbstractLabelTarget.State { .init(value: count) }
 }
 
 @TLAModel
 struct InterpolatedRefinementLabel {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @TLAName(label: "Claim \(1)") @Refinement("Interpolated") var abstract: AbstractLabelTarget.State { .init(value: count) }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName(label: "Claim \(1)") @TLAName("Interpolated") @Refinement var abstract: AbstractLabelTarget.State { .init(value: count) }
 }
 
 @TLAModel
 struct UndefinedComposedProperty {
-    var count = 0
-    @Action("step") mutating func step() { count += 1 }
-    @Temporal("Undefined") var temporal: TemporalProperty { .conditional(true, then: .always(true)) }
+    private(set) var count = 0
+    @Action mutating func step() { count += 1 }
+    @TLAName("Undefined") @Temporal var temporal: TemporalProperty { .conditional(true, then: .always(true)) }
 }
 
 let wrongConditionalGuard: TemporalProperty = .conditional(1, then: .always(true), else: .always(false))

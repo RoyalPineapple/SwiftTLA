@@ -6,13 +6,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream proof example's unbounded sequence-summing algorithm.
-@TLAModel(named: "SumSequence")
+@Fair
+@TLAName("SumSequence") @TLAModel
 package struct SumSequenceModel {
     @TLAName("Values") package let values: Set<Int>
 
-    package var seq: [Int]
-    package var sum = 0
-    package var n = 1
+    private(set) package var seq: [Int]
+    private(set) package var sum = 0
+    private(set) package var n = 1
 
     var wellTyped: Bool {
         Array.all(of: values).contains(seq) && n >= 1 && n <= seq.count + 1
@@ -20,7 +21,7 @@ package struct SumSequenceModel {
 
     init(values: Set<Int>) {
         self.values = values
-        seq = oneOf(Array.all(of: values))
+        seq = #anyOf(Array.all(of: values))
     }
 
     @TLAName("SeqSum")
@@ -28,13 +29,13 @@ package struct SumSequenceModel {
         current.isEmpty ? 0 : current[0] + sequenceSum(Array(current.dropFirst()))
     }
 
-    @Process("SumSequence")
-    mutating func sumSequence() async {
-        await accumulate()
+    @TLAName("SumSequence") @Process
+    private static func sumSequence() async throws {
+        try await accumulate()
     }
 
     @TLAName("a")
-    mutating func accumulate() -> Progress<Void> {
+    @Step private mutating func accumulate() -> Progress<Void> {
         if n <= seq.count {
             sum += seq[n - 1]
             n += 1
@@ -44,14 +45,12 @@ package struct SumSequenceModel {
         }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
-
-    @Invariant("Inv") var invariant: Bool {
-        wellTyped && sum == Self.sequenceSum(seq.prefix(length: n - 1)) && (!isFinished || n == seq.count + 1)
+    @TLAName("Inv") @Invariant var invariant: Bool {
+        wellTyped && sum == Self.sequenceSum(seq.prefix(length: n - 1)) && (position != .finished || n == seq.count + 1)
     }
 
-    @Invariant("PCorrect") var correctness: Bool { !isFinished || sum == Self.sequenceSum(seq) }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @TLAName("PCorrect") @Invariant var correctness: Bool { position != .finished || sum == Self.sequenceSum(seq) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }

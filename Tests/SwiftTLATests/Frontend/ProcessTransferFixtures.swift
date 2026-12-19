@@ -3,19 +3,19 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ProcessTransfer {
-    var prepared = 0
-    var debit = 8
-    var credit: Int = oneOf(Set<Int>([41, 9_223_372_036_854_775_807]))
-    var settled = 0
+    private(set) var prepared = 0
+    private(set) var debit = 8
+    private(set) var credit: Int = #anyOf(Set<Int>([41, 9_223_372_036_854_775_807]))
+    private(set) var settled = 0
 
-    @Process("Payment")
-    mutating func moveFunds() async {
-        await prepare()
-        await transfer()
-        await settle()
+    @TLAName("Payment") @Process
+    private static func moveFunds() async throws {
+        try await prepare()
+        try await transfer()
+        try await settle()
     }
 
-    mutating func prepare() -> Progress<Void> {
+    @Step private mutating func prepare() -> Progress<Void> {
         if prepared == 0 {
             prepared = 1
             return .pending
@@ -25,10 +25,10 @@ struct ProcessTransfer {
         }
     }
 
-    mutating func transfer() {
+    @Step private mutating func transfer() {
         debit = 7
         credit += 1
     }
 
-    mutating func settle() { settled = 1 }
+    @Step private mutating func settle() { settled = 1 }
 }

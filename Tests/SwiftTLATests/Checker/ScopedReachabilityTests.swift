@@ -49,51 +49,6 @@ struct ScopedReachabilityTests {
         }
     }
 
-    @Test("missing, duplicate, bare, and non-Boolean definitions fail compilation", arguments: 0..<4)
-    func rejectsInvalidDefinition(variant: Int) throws {
-        let definition = ["", "let goal = Reachable { true }\ngoal\ngoal", "let goal = Reachable()", "let goal = Reachable { 1 }"][variant]
-        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        {
-            \(definition)
-            let check = Validation(label: "Check") {}.expect(goal, .satisfied)
-            check
-        }
-        """))
-        #expect(throws: (any Error).self) {
-            let compiled = try spec.compile()
-            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        }
-    }
-
-    private enum Step: String, CaseIterable, Sendable { case visit }
-
-    @Test("direct builders retain reachability identity through sequential lowering")
-    func retainsIdentity() throws {
-        let goal = Reachable("Goal") { true }
-        let spec = TLASpec("Sequential") {
-            Algorithm("Worker") {
-                Do(Step.visit) { Skip() }
-                goal
-            }
-            Validation("Check") {}.checking(only: [goal])
-        }
-        let compiled = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        #expect(program.behavior.reachabilityProperties.map(\.name) == ["Goal"])
-        #expect(program.behavior.validationScenarios.count == 1)
-    }
-
-    @Test("equal names cannot substitute a foreign reachability handle")
-    func rejectsForeignIdentity() throws {
-        let own = Reachable("Goal") { true }
-        let foreign = Reachable("Goal") { true }
-        let spec = TLASpec("Foreign") {
-            own
-            Validation("Check") {}.expect(foreign, .satisfied)
-        }
-        #expect(throws: (any Error).self) { try spec.compile() }
-    }
-
     @Test("Swift rejects non-Boolean and undefined reachability declarations")
     func rejectsInvalidSwiftUsage() throws {
         let build = try buildExternalConsumer("InvalidModelProperty")

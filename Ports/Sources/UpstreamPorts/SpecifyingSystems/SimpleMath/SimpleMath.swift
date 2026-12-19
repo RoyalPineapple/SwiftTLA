@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SimpleMath")
+@TLAName("SimpleMath") @TLAModel
 package struct SimpleMathModel {
     package enum Atom: CaseIterable {
         case a, b, c, d, e, f, g
@@ -33,11 +33,11 @@ package struct SimpleMathModel {
     @Assumption var setIdentity: Bool { Set([1, 2, 2, 3, 3, 3]) == Set([3, 1, 1, 2]) }
 
     @Assumption var unionAndIntersection: Bool {
-        Set([1, 2]).union(Set([2, 3, 4])) == Set([5, 4, 3, 2, 1]).intersection(Set([1, 2, 3, 4]))
+        Set([1, 2]).union([2, 3, 4]) == Set([5, 4, 3, 2, 1]).intersection([1, 2, 3, 4])
     }
 
-    @Assumption var subset: Bool { Set([1, 3]).isSubset(of: Set([3, 2, 1])) }
-    @Assumption var difference: Bool { Set([a, b, c]).subtracting(Set([c])) == Set([a, b]) }
+    @Assumption var subset: Bool { Set([1, 3]).isSubset(of: [3, 2, 1]) }
+    @Assumption var difference: Bool { Set([a, b, c]).subtracting([c]) == Set([a, b]) }
 
     @Assumption var mixedMembership: Bool {
         let ab = Set([a, b])

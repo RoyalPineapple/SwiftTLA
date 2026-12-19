@@ -5,28 +5,28 @@ import SwiftTLAMacros
 @TLAModel
 public struct TicketOffice {
     public let reserveFirst: Bool
-    public var pending: Set<Int> = []
-    public var booked: Set<Int> = []
+    private(set) public var pending: Set<Int> = []
+    private(set) public var booked: Set<Int> = []
 
     static let buyers = 1...2
 
-    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
-        require(booked.isEmpty)
-        require(!pending.contains(buyer))
-        require(!reserveFirst || pending.isEmpty)
+    @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
+        try #when(booked.isEmpty)
+        try #when(!pending.contains(buyer))
+        try #when(!reserveFirst || pending.isEmpty)
         pending.insert(buyer)
     }
 
-    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) {
-        require(pending.contains(buyer))
+    @Action mutating func approve(@In(Self.buyers) buyer: Int) throws {
+        try #when(pending.contains(buyer))
         pending.remove(buyer)
         booked.insert(buyer)
     }
 
-    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) {
-        require(pending.contains(buyer))
+    @Action mutating func decline(@In(Self.buyers) buyer: Int) throws {
+        try #when(pending.contains(buyer))
         pending.remove(buyer)
     }
 
-    @Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
+    @Invariant var oneSeat: Bool { booked.count <= 1 }
 }

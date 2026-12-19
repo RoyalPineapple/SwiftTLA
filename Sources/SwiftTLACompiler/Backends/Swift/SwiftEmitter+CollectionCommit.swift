@@ -184,7 +184,7 @@ struct CollectionWrite {
                      .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate,
                      .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                      .and, .or, .not, .ifThenElse, .recordLiteral, .variantLiteral, .recordAccess, .except,
-                     .functionApply, .tupleAppend, .tupleLength, .tupleHead,
+                     .functionApply, .tupleLiteral, .tupleAppend, .tupleConcatenate, .tupleLength, .tupleHead,
                      .tupleDynamicAccess, .tupleReplacing, .tupleSwapping,
                      .in, .domain, .setLiteral, .union, .setDifference: break
                 default: return nil

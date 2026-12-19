@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD998Chan")
+@TLAName("EWD998Chan") @TLAModel
 package struct EWD998SequenceChannel {
     package enum Color: String, CaseIterable, Sendable {
         case white, black
@@ -15,21 +15,21 @@ package struct EWD998SequenceChannel {
     package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: Color }
     @TLAName("N") package let n: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var counter: [Int: Int]
-    package var inbox: [Int: [Message]]
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var counter: [Int: Int]
+    private(set) package var inbox: [Int: [Message]]
 
     init(n: Int) {
         self.n = n
-        active = oneOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        inbox = oneOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
+        inbox = #anyOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
     }
 
     static func initialInbox(_ count: Int, tokenHolder: Int) -> [Int: [Message]] {
-        let token: Message = OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: Color.black))
+        let token = Message.second(Token(type: "tok", q: 0, color: Color.black))
         return Dictionary(uniqueKeysWithValues: (0..<count).map { node in
             (node, node == tokenHolder ? [token] : [Message]())
         })
@@ -39,49 +39,49 @@ package struct EWD998SequenceChannel {
     var passers: Range<Int> { 1..<n }
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiate() {
-        let index = oneOf(0..<inbox[0]!.count)
+    @TLAName("InitiateProbe") @Action mutating func initiate() throws {
+        let index = try #oneOf(0..<inbox[0]!.count)
         let message = inbox[0]![index]
-        require(message.secondValue != nil)
+        try #when(message.secondValue != nil)
         let token = message.secondValue!
-        require(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
-        inbox[n - 1]!.append(OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: .white)))
+        try #when(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
+        inbox[n - 1]!.append(Message.second(Token(type: "tok", q: 0, color: .white)))
         inbox[0]!.remove(at: index)
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func pass(@In(\Self.passers) i: Int) {
-        require(!active[i]!)
-        let index = oneOf(0..<inbox[i]!.count)
+    @TLAName("PassToken") @Action mutating func pass(@In(\Self.passers) i: Int) throws {
+        try #when(!active[i]!)
+        let index = try #oneOf(0..<inbox[i]!.count)
         let message = inbox[i]![index]
-        require(message.secondValue != nil)
+        try #when(message.secondValue != nil)
         let token = message.secondValue!
         let forwarded = Token(type: "tok", q: token.q + counter[i]!, color: color[i]! == .black ? .black : token.color)
-        inbox[i - 1]!.append(OneOf<Payload, Token>.second(forwarded))
+        inbox[i - 1]!.append(Message.second(forwarded))
         inbox[i]!.remove(at: index)
         color[i] = .white
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiate, .pass]) }
 
-    @Action("SendMsg") mutating func send(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
-        let recipient = oneOf(nodes.filter { $0 != i })
-        counter[i] = counter[i]! + 1
-        inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
+    @TLAName("SendMsg") @Action mutating func send(@In(\Self.nodes) i: Int) throws {
+        try #when(active[i]!)
+        let recipient = try #oneOf(nodes.filter { $0 != i })
+        counter[i]! += 1
+        inbox[recipient]!.append(Message.first(Payload(type: "pl")))
     }
 
-    @Action("RecvMsg") mutating func receive(@In(\Self.nodes) i: Int) {
-        let index = oneOf(0..<inbox[i]!.count)
-        require(inbox[i]![index].firstValue != nil)
-        counter[i] = counter[i]! - 1
+    @TLAName("RecvMsg") @Action mutating func receive(@In(\Self.nodes) i: Int) throws {
+        let index = try #oneOf(0..<inbox[i]!.count)
+        try #when(inbox[i]![index].firstValue != nil)
+        counter[i]! -= 1
         color[i] = .black
         active[i] = true
         inbox[i]!.remove(at: index)
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
+    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
+        try #when(active[i]!)
         active[i] = false
     }
 
@@ -105,23 +105,22 @@ package struct EWD998SequenceChannel {
     static func wellTyped(_ message: Message) -> Bool {
         let carriesToken = message.secondValue != nil
         return carriesToken
-            ? message.secondValue!.type == "tok" && Color.allCases.contains(message.secondValue!.color)
+            ? message.secondValue!.type == "tok"
             : message.firstValue!.type == "pl"
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(counter.keys) == Set(nodes)
             && Set(color.keys) == Set(nodes) && Set(inbox.keys) == Set(nodes)
-            && tokenPositions.count == 1 && nodes.allSatisfy { node in
-                Color.allCases.contains(color[node]!) && inbox[node]!.allSatisfy { message in Self.wellTyped(message) }
-            }
+            && tokenPositions.count == 1
+            && nodes.allSatisfy { node in inbox[node]!.allSatisfy { message in Self.wellTyped(message) } }
     }
 
-    var tokenPosition: Pair<Int, Int> { tokenPositions.first { _ in true }! }
+    var tokenPosition: Pair<Int, Int> { #choose(from: tokenPositions) { _ in true } }
     var token: Token { inbox[tokenPosition.first]![tokenPosition.second].secondValue! }
     var projectedToken: RingToken { RingToken(pos: tokenPosition.first, q: token.q, color: token.color) }
 
-    @Refinement("EWD998Spec") var abstract: (
+    @TLAName("EWD998Spec") @Refinement var abstract: (
         configuration: SafraTerminationDetectionModel.Configuration, state: SafraTerminationDetectionModel.State
     ) {
         (configuration: .init(n: n),

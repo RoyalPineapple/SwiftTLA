@@ -5,21 +5,21 @@ import SwiftTLAMacros
 package struct CheckedAdditionPrefixInitialModel {
     private static let maximum = 9_223_372_036_854_775_807
 
-    package var first = 1
-    package var second: Int
-    package var last: Int
+    private(set) package var first = 1
+    private(set) package var second: Int
+    private(set) package var last: Int
 
     init() {
         second = first + 2
         last = second + Self.maximum
     }
 
-    @Process("algorithm", label: "CheckedAdditionPrefixInitial")
-    mutating func run() async {
-        await stay()
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await stay()
     }
 
-    @TLAName("stay") mutating func stay() {
+    @TLAName("stay") @Step private mutating func stay() {
         first = last
         second = last
         last = first

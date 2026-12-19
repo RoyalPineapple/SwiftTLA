@@ -85,7 +85,7 @@ struct FieldIdentitySourceAction: Sendable {
             switch statement {
             case .when(let value, nil, false):
                 guard let call = syntax.as(FunctionCallExprSyntax.self),
-                      ModelPrimitive.require.call(in: call.calledExpression) != nil else { return nil }
+                      ModelPrimitive.when.call(in: call.calledExpression) != nil else { return nil }
                 operation = .guardValue(value)
             case .set(.root(let target), let value):
                 if let call = syntax.as(FunctionCallExprSyntax.self) {

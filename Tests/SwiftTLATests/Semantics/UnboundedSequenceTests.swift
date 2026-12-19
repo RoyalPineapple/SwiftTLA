@@ -8,7 +8,7 @@ struct UnboundedSequenceTests {
         for input in [[], [1, 2], Array(repeating: 2, count: 10_000)] {
             var machine = try UnboundedSequenceModel.Machine.makeMachine(.init(sequence: input))
             #expect(machine.state.sequence == input)
-            try machine.send(.append)
+            try machine.step(.append)
             #expect(machine.state.sequence == input + [1])
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
@@ -26,14 +26,14 @@ struct UnboundedSequenceTests {
 
     @Test("Sequence membership does not enumerate the sequence universe")
     func membershipAndEnumeration() throws {
-        let domain = Sequences(of: Set<Int>([1, 2]))
+        let domain = StateExpr.sequenceSet(.setLiteral([.int(1), .int(2)]))
         for input in [[], [1, 2], Array(repeating: 1, count: 100)] {
-            #expect(try evaluateClosed(domain.contains(input).stateExpr) == .bool(true))
+            #expect(try evaluateClosed(.in(.value(input.tlaValue), domain)) == .bool(true))
         }
-        #expect(try evaluateClosed(domain.contains([3]).stateExpr) == .bool(false))
+        #expect(try evaluateClosed(.in(.value([3].tlaValue), domain)) == .bool(false))
         #expect(throws: EvalError.nonEnumerableSequenceDomain) {
-            try evaluateClosed(domain.stateExpr)
+            try evaluateClosed(domain)
         }
-        #expect(try evaluateClosed(Sequences(of: Set<Int>([])).stateExpr) == .set([.tuple([])]))
+        #expect(try evaluateClosed(.sequenceSet(.setLiteral([]))) == .set([.tuple([])]))
     }
 }

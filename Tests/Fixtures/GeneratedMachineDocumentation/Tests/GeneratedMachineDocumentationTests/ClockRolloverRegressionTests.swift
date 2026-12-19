@@ -9,7 +9,7 @@ struct ClockRolloverRegressionTests {
         // This regression can run without exploring the clock or rebuilding a counterexample.
         var clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
         let expected = try ClockModel.Machine.makeMachine(.init(hour: 0, minute: 0, second: 0))
-        try clock.send(.tick)
+        try clock.step(.tick)
 
         #expect(clock.snapshot == expected.snapshot)
         #expect(try clock.violatedInvariants(checking: [.validTime], atLevel: 2).isEmpty)

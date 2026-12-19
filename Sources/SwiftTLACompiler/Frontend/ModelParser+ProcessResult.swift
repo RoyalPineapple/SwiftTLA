@@ -29,10 +29,10 @@ extension ParserSession {
             guard let value = decodeTypedFacadeValue(payload, scope: scope),
                   let location = ProcessResultStorage(expression: value),
                   location.indexed == (process.parameter != nil),
-                  let field = authoredStateFields.first(where: { $0.field.name == location.root && $0.field.isControl }),
+                  let field = authoredStateFields.first(where: { $0.field.name == location.root }),
                   resultStorageType(field.type, process: process) == type,
                   action.resultKind != .optional || !location.indexed || payload.is(ForceUnwrapExprSyntax.self) else {
-                let expected = process.parameter == nil ? "a @Control field" : "a @Control dictionary entry indexed by this process ID"
+                let expected = process.parameter == nil ? "a state field" : "a state dictionary entry indexed by this process ID"
                 throw SourceParseDiagnostic(message: "Return the result directly from \(expected). Use `!` when a dictionary "
                     + "read in the value branch must succeed.", source: payload)
             }

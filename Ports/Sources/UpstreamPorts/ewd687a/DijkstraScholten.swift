@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD687a")
+@TLAName("EWD687a") @TLAModel
 package struct DijkstraScholtenModel {
     package enum Node: CaseIterable {
         @TLAName("Leader") case leader
@@ -13,16 +13,16 @@ package struct DijkstraScholtenModel {
     }
     @TLAName("Procs") package let processes: Set<Node>
     @TLAName("Leader") package let leader: Node
-    @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(Set<[Node]>.self)))
+    @TLAName("Edges")
     package let edges: Set<[Node]>
     @TLAName("MaxCounter") package let counterLimit: Int
 
-    package var active: [Node: Bool]
-    @TLAName("msgs") package var messages: [[Node]: Int]
-    @TLAName("acks") package var acknowledgments: [[Node]: Int]
-    @TLAName("sentUnacked") package var awaitingAcknowledgment: [[Node]: Int]
-    @TLAName("rcvdUnacked") package var awaitingReply: [[Node]: Int]
-    @TLAName("upEdge") package var parentEdge: [Node: [Node]]
+    private(set) package var active: [Node: Bool]
+    @TLAName("msgs") private(set) package var messages: [[Node]: Int]
+    @TLAName("acks") private(set) package var acknowledgments: [[Node]: Int]
+    @TLAName("sentUnacked") private(set) package var awaitingAcknowledgment: [[Node]: Int]
+    @TLAName("rcvdUnacked") private(set) package var awaitingReply: [[Node]: Int]
+    @TLAName("upEdge") private(set) package var parentEdge: [Node: [Node]]
 
     init(processes: Set<Node>, leader: Node, edges: Set<[Node]>, counterLimit: Int) {
         self.processes = processes
@@ -34,10 +34,10 @@ package struct DijkstraScholtenModel {
         acknowledgments = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingAcknowledgment = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingReply = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting(Set([leader])).map { node in (node, [Node]()) })
+        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting([leader]).map { node in (node, [Node]()) })
     }
 
-    var others: Set<Node> { processes.subtracting(Set([leader])) }
+    var others: Set<Node> { processes.subtracting([leader]) }
     @Assumption var validLeader: Bool { processes.contains(leader) }
     @Assumption var validEdges: Bool {
         edges.allSatisfy { edge in processes.contains(edge[0]) && others.contains(edge[1]) && edge[0] != edge[1] }
@@ -50,56 +50,56 @@ package struct DijkstraScholtenModel {
         }
     }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.processes) process: Node) {
-        require(active[process]!)
-        let peer = oneOf(processes)
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.processes) process: Node) throws {
+        try #when(active[process]!)
+        let peer = try #oneOf(processes)
         let edge = [process, peer]
-        require(edges.contains(edge))
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! + 1
-        messages[edge] = messages[edge]! + 1
+        try #when(edges.contains(edge))
+        awaitingAcknowledgment[edge]! += 1
+        messages[edge]! += 1
     }
 
-    @Action("SendAck") mutating func sendAcknowledgment(@In(\Self.processes) process: Node) {
-        let peer = oneOf(processes)
+    @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
+        let peer = try #oneOf(processes)
         let edge = [peer, process]
-        require(edges.contains(edge))
-        require(awaitingReply[edge]! > 0)
+        try #when(edges.contains(edge))
+        try #when(awaitingReply[edge]! > 0)
         // Test neutrality after the acknowledgment using the pre-step counters.
         let neutralAfterAck = awaitingReply[edge]! == 1 && !active[process]! && edges.allSatisfy { other in
             (other[1] != process || other == edge || awaitingReply[other]! == 0)
                 && (other[0] != process || awaitingAcknowledgment[other]! == 0)
         }
-        require(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
+        try #when(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
         if neutralAfterAck { parentEdge[process] = [Node]() }
-        awaitingReply[edge] = awaitingReply[edge]! - 1
-        acknowledgments[edge] = acknowledgments[edge]! + 1
+        awaitingReply[edge]! -= 1
+        acknowledgments[edge]! += 1
     }
 
-    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.processes) process: Node) {
-        let peer = oneOf(processes)
+    @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
+        let peer = try #oneOf(processes)
         let edge = [peer, process]
-        require(edges.contains(edge))
-        require(messages[edge]! > 0)
+        try #when(edges.contains(edge))
+        try #when(messages[edge]! > 0)
         if Self.neutral(process, active: active, edges: edges,
                         awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
             parentEdge[process] = edge
         }
-        messages[edge] = messages[edge]! - 1
-        awaitingReply[edge] = awaitingReply[edge]! + 1
+        messages[edge]! -= 1
+        awaitingReply[edge]! += 1
         active[process] = true
     }
 
-    @Action("RcvAck") mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) {
-        let peer = oneOf(processes)
+    @TLAName("RcvAck") @Action mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) throws {
+        let peer = try #oneOf(processes)
         let edge = [process, peer]
-        require(edges.contains(edge))
-        require(acknowledgments[edge]! > 0)
-        acknowledgments[edge] = acknowledgments[edge]! - 1
-        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
+        try #when(edges.contains(edge))
+        try #when(acknowledgments[edge]! > 0)
+        acknowledgments[edge]! -= 1
+        awaitingAcknowledgment[edge]! -= 1
     }
 
-    @Action("Idle") mutating func becomeIdle(@In(\Self.processes) process: Node) {
-        require(active[process]!)
+    @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
+        try #when(active[process]!)
         active[process] = false
     }
 
@@ -114,7 +114,7 @@ package struct DijkstraScholtenModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == processes && Set(parentEdge.keys) == others && Set(messages.keys) == edges
             && Set(acknowledgments.keys) == edges && Set(awaitingAcknowledgment.keys) == edges && Set(awaitingReply.keys) == edges
             && edges.allSatisfy { edge in
@@ -125,7 +125,7 @@ package struct DijkstraScholtenModel {
             }
     }
 
-    @Invariant("CountersConsistent") var countersConsistent: Bool {
+    @TLAName("CountersConsistent") @Invariant var countersConsistent: Bool {
         edges.allSatisfy { edge in awaitingAcknowledgment[edge]! == awaitingReply[edge]! + acknowledgments[edge]! + messages[edge]! }
     }
 
@@ -137,22 +137,32 @@ package struct DijkstraScholtenModel {
         processes.allSatisfy { node in !active[node]! } && edges.allSatisfy { edge in messages[edge]! == 0 }
     }
 
-    @Invariant("TreeWithRoot") var treeWithRoot: Bool {
+    @TLAName("TreeWithRoot") @Invariant var treeWithRoot: Bool {
         attached.allSatisfy { node in
             !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
                 && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
         }
-        // Every nonempty subset of attached nodes needs a parent outside it to reach the root.
-        && Set.all(subsetsOf: attached).allSatisfy { subset in
-            subset.isEmpty || subset.contains { node in !subset.contains(parentEdge[node]![0]) }
-        }
+        // Every nonempty subset of attached nodes needs a parent outside it: following parents reaches the root.
+        && Self.rooted(Set<Node>(), attached: attached, parentEdge: parentEdge, leader: leader, remaining: attached.count) == attached
     }
-    @Invariant("DT1Inv") var dt1: Bool {
+
+    /// The attached nodes whose parent chain reaches `leader` in at most `remaining` more steps than `reached`. A chain
+    /// that reaches the leader at all does so in `attached.count` steps; one that never does stays in a subset of
+    /// attached nodes whose parents are all inside it.
+    static func rooted(
+        _ reached: Set<Node>, attached: Set<Node>, parentEdge: [Node: [Node]], leader: Node, remaining: Int
+    ) -> Set<Node> {
+        remaining == 0 ? reached : Self.rooted(attached.filter { node in
+            parentEdge[node]![0] == leader || reached.contains(parentEdge[node]![0])
+        }, attached: attached, parentEdge: parentEdge, leader: leader, remaining: remaining - 1)
+    }
+
+    @TLAName("DT1Inv") @Invariant var dt1: Bool {
         !rootIdle || others.allSatisfy { node in
             Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
         }
     }
-    @Temporal("DT2") var dt2: TemporalProperty { .leadsTo(terminated, rootIdle) }
+    @TLAName("DT2") @Temporal var dt2: TemporalProperty { .leadsTo(terminated, rootIdle) }
 }
 
 package enum DijkstraScholtenChecks {
@@ -160,7 +170,7 @@ package enum DijkstraScholtenChecks {
 
     package static var counters: Run {
         get throws {
-            try .run("Counters",
+            .run("Counters",
                      configuration: .init(processes: [.leader, .p1, .p2, .p3], leader: .leader, edges: [[.leader, .p1], [.p1, .p2], [.p2, .p1], [.p2, .p3]], counterLimit: 3),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv, .DT2],
                      deadlock: nil)
@@ -169,7 +179,7 @@ package enum DijkstraScholtenChecks {
 
     package static var twoProcesses: Run {
         get throws {
-            try .run("TwoProcesses",
+            .run("TwoProcesses",
                      configuration: .init(processes: [.leader, .p3], leader: .leader, edges: [[.leader, .p3]], counterLimit: 4),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv, .DT2],
                      deadlock: nil)
@@ -183,7 +193,7 @@ package enum DijkstraScholtenChecks {
     // forever violates DT2.
     package static var unfairTwoProcesses: Run {
         get throws {
-            try .run("UnfairTwoProcesses",
+            .run("UnfairTwoProcesses",
                      configuration: .init(processes: [.leader, .p3], leader: .leader, edges: [[.leader, .p3]], counterLimit: 4),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv],
                      expectingViolations: [.DT2],

@@ -1,37 +1,30 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-private enum IdentitySensitiveSymmetryModel {
-
-    enum Member: String, FiniteTLAValueDomain {
+/// The symmetry permutes `a` and `b`, but the invariant tells them apart, so reducing by it would hide the failure.
+@TLAModel
+struct IdentitySensitiveSymmetryModel {
+    enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case a, b
         static var defaultValue: Self { .a }
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    @_FixtureState struct State {
-        var member: Member
+    private(set) var member: Member = .a
+
+    @TLAName("members") @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
+    @Step private mutating func advance() {
+        member = .b
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                member: .value(Member.a))
-            Symmetry("members", Set(Member.all))
-            Algorithm("algorithm") {
-                Do(Action.advance) { Assign(state.member, to: Member.b) }
-                Invariant("staysA") { state.member == Member.a }
-            }
-        }
-    }
+    @Invariant var staysA: Bool { member == .a }
 }
 
 @Suite("symmetry must not hide counterexamples")

@@ -7,27 +7,20 @@ struct RefinementBindingLiteralTests {
     /// `Node.other` encodes to the model value `other` (`.constant`). The abstract model's `other` field is a `Node`.
     private static let source = #"""
         @TLAModel
-        enum ConstantBindingModel {
+        struct ConstantBindingModel {
             enum Node: CaseIterable {
                 case n1, other
             }
-            struct State { var owner: Node = Node.n1 }
-            enum Action: String, CaseIterable, Sendable { case hand }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.hand) { state.owner.set(Node.other) }
-                    let abstract = Instance(of: AbstractOwnerModel.Machine.self) {
-                        Bind(\.other, to: Node.other)
-                    }
-                    Refinement("Refinement", instance: abstract) {
-                        Map(\.owner, from: state.owner)
-                    }
-                }
+            var owner: Node = Node.n1
+            @Action mutating func hand() { owner = Node.other }
+            @TLAName("Refinement") @Refinement
+            var refinement: (configuration: AbstractOwnerModel.Configuration, state: AbstractOwnerModel.State) {
+                (configuration: .init(other: Node.other), state: .init(owner: owner))
             }
         }
         """#
 
-    @Test("Bind(to:) passes a constant-encoded enum literal as the enum, not as a model value")
+    @Test("A refinement configuration passes a constant-encoded enum literal as the enum, not as a model value")
     func bindsConstantEncodedEnumLiteral() throws {
         let swift = try CompiledModel(fixtureSource: Self.source, declarationNamed: "ConstantBindingModel")
             .nativeMembers().map(\.description).joined(separator: "\n")

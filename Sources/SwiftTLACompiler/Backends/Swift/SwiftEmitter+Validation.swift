@@ -16,6 +16,11 @@ extension SwiftEmitter {
         let displayProjections = zip(identifiers, displayNames).map {
             ".\($0.0): \(String(reflecting: $0.1))"
         }.joined(separator: ",\n")
+        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
+        let swiftNameProjections = properties.compactMap { property -> String? in
+            guard let swiftName = swiftNames[property.declaration.name] ?? swiftNames[property.formalName] else { return nil }
+            return ".\(propertyCases[property.id]!): \(String(reflecting: swiftName))"
+        }
         let locations = properties.compactMap { property -> String? in
             guard property.declaration.kind == .invariant,
                   let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
@@ -31,6 +36,9 @@ extension SwiftEmitter {
         public static var propertyDisplayNames: [Property: \(nativeStringType)] {
             [\(identifiers.isEmpty ? ":" : displayProjections)]
         }
+        public static var claimSwiftNames: [Property: \(nativeStringType)] {
+            [\(swiftNameProjections.isEmpty ? ":" : swiftNameProjections.joined(separator: ",\n"))]
+        }
         """)
         if !locations.isEmpty {
             declarations += try nativeDeclarations("""
@@ -40,6 +48,14 @@ extension SwiftEmitter {
             """)
         }
         return declarations
+    }
+
+    /// The Swift name of the `@StateView` property the view at validation index `index` reads, when the machine loads the
+    /// author's struct. Nil for a view a scenario writes inline, and for one that keeps its generated evaluation.
+    private func authoredViewProperty(at index: Int) -> String? {
+        let named = index - program.behavior.validationScenarios.count
+        guard model.loadsAuthoredState, program.behavior.namedViews.indices.contains(named) else { return nil }
+        return model.surface.authoredStruct?.views[program.behavior.namedViews[named].name]
     }
 
     private func viewAdmissionSource() -> String {
@@ -77,7 +93,6 @@ extension SwiftEmitter {
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
         var needsViewAdmission = false
-        var postconditionCases: [String] = []
         for (index, view) in program.behavior.validationViews {
             let previousCheckingLevelName = checkingLevelName
             checkingLevelName = "level"
@@ -97,16 +112,31 @@ extension SwiftEmitter {
             needsViewAdmission = needsViewAdmission || checksAdmission
             // The validator supplies level one to admitted starts. Successor probes start at level two.
             let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
-            let (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
-                let value = try emitter.expression(view, state: "machine.snapshot.")
-                return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
+            // A named view of a model that steps through its methods reads the author's own `@StateView` property. The
+            // author's value becomes the generated value type the way an authored state field does.
+            let identityProjections: [String]
+            let identityValue: String
+            let projections: [String]
+            let projected: String
+            if let property = authoredViewProperty(at: index) {
+                let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
+                let convert = "let _view = try SwiftTLA._nativeCheckedProjection(_model.`\(property)`) as \(try swiftType(view.resultType))"
+                identityProjections = ["let _model = try Machine._authoredModel(machine.snapshot\(arguments))", convert]
+                identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
+                projections = ["let _model = try Machine._authoredModel(snapshot\(arguments))", convert]
+                projected = "_view"
+            } else {
+                (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
+                    let value = try emitter.expression(view, state: "machine.snapshot.")
+                    return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
+                }
+                (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
+                    try emitter.expression(view, state: "snapshot.")
+                }
             }
             let identityStatements = admission + identityProjections
             let identity = identityStatements.isEmpty
                 ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
-            let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
-                try emitter.expression(view, state: "snapshot.")
-            }
             let slots = view.children.compactMap { child -> Int? in
                 guard case .stateVariable(let id) = child.operation,
                       program.variableTypes[id] == child.resultType else { return nil }
@@ -156,12 +186,6 @@ extension SwiftEmitter {
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
-        for postcondition in program.behavior.validationPostconditions {
-            let previousCheckingDiameterName = checkingDiameterName
-            checkingDiameterName = "summary.maximumLevel"
-            defer { checkingDiameterName = previousCheckingDiameterName }
-            postconditionCases.append("case \(postcondition.index): return \(try expression(postcondition.expression, state: ""))")
-        }
         for (index, scenario) in program.behavior.validationScenarios.enumerated() {
             let bindings = try program.layout.parameters.map { parameter in
                 guard let value = scenario.bindings[parameter.binder] else {
@@ -176,9 +200,6 @@ extension SwiftEmitter {
                 scenario.expectations[property.id].map { ".\(identifier): .\($0.rawValue)" }
             }.joined(separator: ", ")
             let deadlock = scenario.deadlockExpectation.map { ".\($0.rawValue)" } ?? "nil"
-            let postcondition = scenario.postcondition.map {
-                "(index: \(index), name: \(String(reflecting: $0.name)), expectation: .\($0.expectation.rawValue))"
-            } ?? "nil"
             let symmetry = scenario.symmetry.map { String(reflecting: "Symm\($0.variableName)") } ?? "nil"
             let profileName = scenario.fairnessProfileIndex.map {
                 String(reflecting: program.behavior.fairnessProfiles[$0].name)
@@ -208,7 +229,6 @@ extension SwiftEmitter {
                 selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
                 selectedFairnessProfileName: \(profileName),
                 selectedView: \(scenario.view == nil ? "nil" : String(index)),
-                selectedPostcondition: \(postcondition),
                 expectations: [\(expectations.isEmpty ? ":" : expectations)],
                 deadlockExpectation: \(deadlock))
             """)
@@ -252,7 +272,7 @@ extension SwiftEmitter {
             ? "Machine.Expect._checkAll(interactions) { \(makeInteractionMachine) }"
             : """
             interactions.map {
-                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.send($1) }, state: { $0.state })
+                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.step($1) }, state: { $0.state })
             }
             """
         let interactions = model.supportsPublicActions ? """
@@ -286,32 +306,6 @@ extension SwiftEmitter {
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
-            let postconditions = program.behavior.namedPostconditions
-            let postconditionType: String
-            if postconditions.isEmpty {
-                postconditionType = ""
-            } else {
-                let cases = postconditions.enumerated().map {
-                    "case `\($0.element.swiftName)` = \(program.behavior.validationScenarios.count + $0.offset)"
-                }.joined(separator: "\n")
-                let names = postconditions.map {
-                    "case .`\($0.swiftName)`: return \(String(reflecting: $0.name))"
-                }.joined(separator: "\n")
-                postconditionType = """
-                public enum Postcondition: \(nativeIntType), Sendable {
-                    \(cases)
-                    fileprivate var formalName: \(nativeStringType) {
-                        switch self {
-                        \(names)
-                        }
-                    }
-                }
-                """
-            }
-            let postconditionOption = postconditions.isEmpty ? ""
-                : ", postcondition: Postcondition? = nil, expectingPostcondition: SwiftTLA.ValidationExpectation = .satisfied"
-            let postconditionSelection = postconditions.isEmpty ? "nil"
-                : "postcondition.map { (index: $0.rawValue, name: $0.formalName, expectation: expectingPostcondition) }"
             let searchParameter = canFreeze ? ", freezing: SwiftTLA.FreezeOnFirstHit<Machine.State>? = nil" : ""
             let searchArgument = canFreeze ? ", globalFreeze: freezing?.policy" : ""
             let options = (viewNames.isEmpty ? "" : ", view: View? = nil")
@@ -320,13 +314,12 @@ extension SwiftEmitter {
                 + (model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")
             let fairnessDeclaration = profiles.isEmpty ? ""
                 : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }"
-            let runOptions = options + postconditionOption
             let runInputs = "_ name: \(nativeStringType), label: \(nativeStringType)? = nil, "
                 + (hasConfiguration ? "configuration: Configuration, " : "")
             peerAPI = """
             \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
-            \(fairnessDeclaration)\(postconditionType.isEmpty ? "" : "\n" + postconditionType)
+            \(fairnessDeclaration)
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else { return nil }
@@ -334,13 +327,12 @@ extension SwiftEmitter {
             }
             public static func run(\(runInputs)checking: \(set)<Property>,
                 expectingViolations: \(set)<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(runOptions)) -> Self {
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(options)) -> Self {
                 Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
-                    selectedPostcondition: \(postconditionSelection),
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock\(searchArgument), isExternal: true)
             }
@@ -371,9 +363,6 @@ extension SwiftEmitter {
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?
-            fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
-            public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
-            public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
@@ -382,15 +371,6 @@ extension SwiftEmitter {
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
             public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
-
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
-                guard case .exhausted = summary.completion else { return nil }
-                switch selectedPostcondition?.index {
-                \(postconditionCases.joined(separator: "\n"))
-                case nil: return nil
-                default: throw ExplorationError.configurationMismatch
-                }
-            }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
                 \(sampledInitialOutcomes)

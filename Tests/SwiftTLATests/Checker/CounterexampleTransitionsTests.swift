@@ -97,15 +97,12 @@ struct CounterexampleTransitionsTests {
             return
         }
         let step = try #require(witness.transitions.last)
-        let replay = try witness.replay(from: start) { machine, action in try machine.send(action) }
+        let replay = try witness.replay(from: start) { machine, action in try machine.step(action) }
         #expect(step.action == .finish)
         #expect(step.id == 2)
         #expect(step.recordedYields.map(\.retained) == [true, false])
         #expect(step.recordedYields == replay.yields(at: step.id))
         #expect(step.hasCompleteYieldEvidence == replay.hasCompleteYieldEvidence(at: step.id))
-        let arm = try #require(step.recordedYields.first?.arm)
-        #expect(step.sourceLocation == witness.branch(at: step.id))
-        #expect(step.sourceLocation == ConstrainedReplayCounter.Machine.authoredBranchLocations[arm])
     }
 
     private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])

@@ -1,44 +1,37 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ScopedInvariantMachine {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) package let nodes: Set<Int>
+/// Each member of `nodes` visits again and again; `visited` is each member's own flag.
+@TLAModel
+struct ScopedInvariantMachine {
+    let nodes: Set<Int>
+
+    private(set) var value: Int = 0
+    private(set) var visited: [Int: Bool]
+
+    init(nodes: Set<Int>) {
+        self.nodes = nodes
+        visited = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, false) })
     }
 
-    @_FixtureState struct State {
-        var value: Int = 0
+    @TLAName("visits") @Process
+    private static func run(@In(\Self.nodes) member: Int) async throws {
+        while true { try await visit(member) }
     }
 
-    enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
+    @TLAName("visit") @Step private mutating func visit(_ member: Int) {
+        visited[member] = true
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ScopedInvariantMachine") { state, config in
-            let top = Invariant { true }
-            Algorithm("visits", label: "Visits") {
+    @Invariant var top: Bool { true }
+    @Invariant var stable: Bool { value == 0 }
+    @Invariant var unvisited: Bool { nodes.allSatisfy { member in !visited[member]! } }
 
-                let stable = Invariant { state.value == 0 }
-                Each(config.nodes, scoped: { member, process in
-                    let visited = process.localVar(_name: "visited", initial: false)
-                    Do(Action.Label.visit) {
-                        Assign(visited, to: true)
-                        Goto(Action.Label.visit)
-                    }
-                    let unvisited = Invariant { visited == false }
-                    Validation("all", label: "All") {
-                        Bind(config.nodes, to: [1, 2])
-                    }.expect(unvisited, .violated)
-                })
-                Validation("selected", label: "Selected") {
-                    Bind(config.nodes, to: [1, 2])
-                }.checking(only: [stable, top])
-            }
-
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("all", label: "All", configuration: .init(nodes: [1, 2]), checking: [.stable, .top],
+                 expectingViolations: [.unvisited]),
+            .run("selected", label: "Selected", configuration: .init(nodes: [1, 2]), checking: [.stable, .top])
+        ]
     }
 }

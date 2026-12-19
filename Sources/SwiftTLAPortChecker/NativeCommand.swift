@@ -261,9 +261,6 @@ private func seconds(_ nanoseconds: UInt64) -> String {
 private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
     var parts = report.properties.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.rawValue)" }
     if let deadlock = report.deadlock { parts.append("deadlock=\(deadlock.rawValue)") }
-    if let name = report.postconditionName, let verdict = report.postcondition {
-        parts.append("\(name)=\(verdict.rawValue)")
-    }
     if let initial = report.initialEvaluationFailure { parts.append("initialEvaluationFailure=\(initial.rawValue)") }
     return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
 }

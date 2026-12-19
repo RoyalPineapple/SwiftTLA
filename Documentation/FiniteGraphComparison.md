@@ -7,8 +7,7 @@ and native checker. An application can generate and check a machine without TLC,
 the upstream examples, this pipeline, or GitHub Actions.
 
 The authored ports live in the `Ports` Swift package. The `tlc-validate` checker
-uses their registered scenarios for native and TLC comparisons and for PlusCal
-export. Validation infrastructure owns the TLC bridge, evidence caches, and hosted comparison.
+uses their registered scenarios for native and TLC comparisons. Validation infrastructure owns the TLC bridge, evidence caches, and hosted comparison.
 It consumes generated machines, rendered TLA+ bundles, and native check events.
 It does not define transitions, property predicates, or native check results.
 SwiftTLA does not depend on these targets.
@@ -72,7 +71,7 @@ hosted matrix without a manually maintained workflow list.
 Four limits apply to every result from this pipeline.
 
 **Property agreement is verdict-level.** Both jobs compare the verdict of each
-selected invariant, property, deadlock check, and postcondition by name. They
+selected invariant, property, and deadlock check by name. They
 do not compare the predicates themselves or their value in each state. A port
 invariant, or a miscompiled invariant, that is weaker than upstream's but still
 holds on every reachable state produces the same "satisfied" verdict and
@@ -159,7 +158,7 @@ export can contain several behavior operators even when a run selects one.
 
 The [camera effects comparison](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift)
 is an application-only control. It checks `discardClip` against the authored
-invariant for the protocol and enum receivers. It also checks the legitimate
+invariant for the camera's enum of effects. It also checks the legitimate
 `keepClip` request substituted at the same destination and requires the
 resulting violation. This comparison uses generated execution and pinned TLC.
 Its scope ends at the modeled request. The application and failure-history

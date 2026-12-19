@@ -3,21 +3,21 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ViewedHistoryReport {
-    var phase = 0
-    var history = 0
+    private(set) var phase = 0
+    private(set) var history = 0
 
-    @Action("advance") mutating func advance() {
-        require(history < 2)
+    @Action mutating func advance() throws {
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
 
-    @ActionConstraint(on: \Self.history) func boundsHistory(_ before: Int, _ after: Int) -> Bool { after <= 2 }
-    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
-    @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
-    @Reachable("historyAtOne") var historyAtOne: Bool { history == 1 }
-    @Reachable("historyAtTwo") var historyAtTwo: Bool { history == 2 }
-    @StateView("phaseKey") var phaseIdentity: Int { phase }
+    @ActionConstraint func boundsHistory(next: Self) -> Bool { next.history <= 2 }
+    @Invariant var historyBelowTwo: Bool { history < 2 }
+    @Invariant var historyAtZero: Bool { history == 0 }
+    @Reachable var historyAtOne: Bool { history == 1 }
+    @Reachable var historyAtTwo: Bool { history == 2 }
+    @TLAName("phaseKey") @StateView var phaseIdentity: Int { phase }
 }
 
 extension ViewedHistoryReport {
@@ -27,36 +27,36 @@ extension ViewedHistoryReport {
 
 @TLAModel
 struct ConstraintReport {
-    var value: Int = oneOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
-    @Action("stateExcluded") mutating func stateExcluded() {
-        require(value == 0)
+    @Action mutating func stateExcluded() throws {
+        try #when(value == 0)
         value = 2
     }
 
-    @Action("actionExcluded") mutating func actionExcluded() {
-        require(value == 0)
+    @Action mutating func actionExcluded() throws {
+        try #when(value == 0)
         value = 3
     }
 
     @Constraint var admitted: Bool { value == 0 }
-    @ActionConstraint(on: \Self.value) func allowed(_ before: Int, _ after: Int) -> Bool { after != 3 }
+    @ActionConstraint func allowed(next: Self) -> Bool { next.value != 3 }
 }
 
 @TLAModel
 struct BrokenMidnightReport {
-    var hour: Int = 23
-    var minute: Int = 59
-    var second: Int = 59
+    private(set) var hour: Int = 23
+    private(set) var minute: Int = 59
+    private(set) var second: Int = 59
 
-    @Action("tick") mutating func tick() {
-        require(minute == 59 && second == 59)
+    @Action mutating func tick() throws {
+        try #when(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0
     }
 
-    @Invariant("validTime") var validTime: Bool {
+    @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }

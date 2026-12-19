@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel
 package struct PublishedSpanTreeModel {
     package enum Node: CaseIterable {
@@ -15,8 +16,8 @@ package struct PublishedSpanTreeModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
     @TLAName("Edges") package let edges: Set<Set<Node>>
 
-    @TLAName("mom") package var parent: [Node: Node]
-    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @TLAName("mom") private(set) package var parent: [Node: Node]
+    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int, edges: Set<Set<Node>>) {
         self.nodes = nodes
@@ -27,18 +28,22 @@ package struct PublishedSpanTreeModel {
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n == root ? 0 : maxCardinality) })
     }
 
-    @Action("Next") mutating func relax() {
-        let n = oneOf(nodes)
-        let m = oneOf(nodes)
-        require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
-        let distance = oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
-        distanceFromRoot[n] = distance
-        parent[n] = m
+    @TLAName("Next") @Action mutating func relax() throws {
+        let node = try #oneOf(nodes)
+        let neighbor = try #oneOf(nodes)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+        let lower = distanceFromRoot[neighbor]! + 1
+        let upper = distanceFromRoot[node]! - 1
+        try #when(lower <= upper)
+        let distance = try #oneOf(lower...upper)
+        distanceFromRoot[node] = distance
+        parent[node] = neighbor
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: nodes).contains(parent)
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { n in distanceFromRoot[n]! >= 0 }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
     }
 
     var postCondition: Bool {
@@ -53,10 +58,8 @@ package struct PublishedSpanTreeModel {
         }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
+    @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(!isEnabled(.action(.relax))) }
 }
 
 package enum PublishedSpanTreeChecks {

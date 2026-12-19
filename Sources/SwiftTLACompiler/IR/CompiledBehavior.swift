@@ -2,6 +2,7 @@ import SwiftTLA
 /// The transition relation and its properties, shared by compiler stages and backends.
 package struct CompiledBehavior: Sendable {
     package let checkDeadlock: Bool
+    /// The domain of each parameter that states one with `@In`. A parameter without one is always given.
     package let parameterDomains: [BinderID: IRExpr]
     package let checkingRegisterInitializations: [CheckingRegisterID: IRExpr]
     package var namedViews: [(name: String, expression: IRExpr)] = []
@@ -10,15 +11,6 @@ package struct CompiledBehavior: Sendable {
             scenario.view.map { (index, $0) }
         }
         return inline + namedViews.enumerated().map { (validationScenarios.count + $0.offset, $0.element.expression) }
-    }
-    package var namedPostconditions: [CompiledNamedPostcondition] = []
-    package var validationPostconditions: [(index: Int, name: String, expression: IRExpr)] {
-        let inline: [(index: Int, name: String, expression: IRExpr)] = validationScenarios.enumerated().compactMap { index, scenario in
-            scenario.postcondition.map { (index, $0.name, $0.expression) }
-        }
-        return inline + namedPostconditions.enumerated().map {
-            (validationScenarios.count + $0.offset, $0.element.name, $0.element.expression)
-        }
     }
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
@@ -74,24 +66,15 @@ package struct CompiledBehavior: Sendable {
             let value = try expression(view.expression, root, .view)
             return (view.name, value)
         }
-        let postconditions = try mode.map(namedPostconditions) { postcondition in
-            let value = try expression(postcondition.expression, root, .postcondition)
-            return mode.assemble(postcondition) {
-                .init(swiftName: postcondition.swiftName, name: postcondition.name, expression: value)
-            }
-        }
         let scenarios = try mode.map(validationScenarios) { scenario in
             let scope = IRStructuralScope(.scenario(scenario.name))
             let bindings = try mode.mapValues(scenario.bindings) { try expression($0, scope, .value) }
             let view = try scenario.view.map { try expression($0, scope, .view) }
-            let postcondition = try scenario.postcondition.map { postcondition in
-                try postcondition.map { try expression($0, scope, .postcondition) }
-            }
             return mode.assemble(scenario) {
                 .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                     bindings: bindings, expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
                     behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
-                    fairnessProfileIndex: scenario.fairnessProfileIndex, view: view, postcondition: postcondition)
+                    fairnessProfileIndex: scenario.fairnessProfileIndex, view: view)
             }
         }
         let initializations = try mode.map(initializations) { entry in
@@ -142,7 +125,7 @@ package struct CompiledBehavior: Sendable {
         let assume = try assume.map { try $0.map { try expression($0, root, .condition) } }
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
-                checkingRegisterInitializations: registerInitializations, namedViews: views, namedPostconditions: postconditions,
+                checkingRegisterInitializations: registerInitializations, namedViews: views,
                 validationScenarios: scenarios, initializations: initializations, initialInvariant: initialInvariant, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
@@ -150,16 +133,6 @@ package struct CompiledBehavior: Sendable {
         }
     }
 
-}
-
-package struct CompiledNamedPostcondition: Sendable {
-    package let swiftName: String
-    package let name: String
-    package let expression: IRExpr
-
-    package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
-        try .init(swiftName: swiftName, name: name, expression: transform(expression))
-    }
 }
 
 package struct CompiledFairnessProfile: Sendable {
@@ -181,17 +154,6 @@ package struct CompiledValidationScenario: Sendable {
     package let symmetry: SymmetrySet?
     package let fairnessProfileIndex: Int?
     package let view: IRExpr?
-    let postcondition: CompiledValidationPostcondition?
-}
-
-struct CompiledValidationPostcondition: Sendable {
-    let name: String
-    let expectation: ValidationExpectation
-    let expression: IRExpr
-
-    func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
-        try .init(name: name, expectation: expectation, expression: transform(expression))
-    }
 }
 
 extension CompiledFairnessCondition {

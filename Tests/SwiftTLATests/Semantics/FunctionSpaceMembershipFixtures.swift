@@ -1,71 +1,52 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ConfiguredFunctionDomainModel {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 2)) package let size: Int
+/// Starts from every total function from the configured keys `0..<size` to {0, 1}; with no keys, the one empty
+/// function.
+@TLAModel
+struct ConfiguredFunctionDomainModel {
+    let size: Int
+
+    private(set) var values: [Int: Int]
+
+    init(size: Int) {
+        self.size = size
+        values = #anyOf(Dictionary.all(from: 0..<size, to: Set([0, 1])))
     }
 
-    @_FixtureState struct State {
-        var values: [Int: Int]
-    }
+    @Action mutating func keep() throws { try #when(true) }
 
-    enum Action: String, CaseIterable, Sendable {
-        case keep
-        case Terminating
-    }
+    @Invariant var total: Bool { Dictionary.all(from: 0..<size, to: Set([0, 1])).contains(values) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionDomainModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                values: .oneOf(Functions(
-                    from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
-
-            Algorithm("worker", label: "Worker") {
-                Do(Action.keep) { Assign(state.values, to: state.values) }
-                Invariant("total") { Functions(from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1])).contains(state.values) }
-            }
-            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
+            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [.total])
+        ]
     }
 }
 
-@TLAModel(.fixture)
-enum ConfiguredFunctionMappingModel {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 2)) package let size: Int
+/// Starts from functions built over the configured keys: one reads its key, the other ignores it.
+@TLAModel
+struct ConfiguredFunctionMappingModel {
+    let size: Int
+
+    private(set) var values: [Int: Int]
+    private(set) var constants: [Int: Int]
+
+    init(size: Int) {
+        self.size = size
+        values = Dictionary(uniqueKeysWithValues: (0..<size).map { key in (key, key + size) })
+        constants = Dictionary(uniqueKeysWithValues: (0..<size).map { key in (key, -1) })
     }
 
-    @_FixtureState struct State {
-        var values: [Int: Int]
-        var constants: [Int: Int]
-    }
+    @Action mutating func keep() throws { try #when(true) }
 
-    enum Action: String, CaseIterable, Sendable {
-        case keep
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionMappingModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                values: .value(Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: config.size - 1)) { key in key + config.size }),
-                constants: .value(Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: config.size - 1)) { _ in -1 }))
-
-            Algorithm("worker", label: "Worker") {
-                Do(Action.keep) {
-                    Assign(state.values, to: state.values)
-                    Assign(state.constants, to: state.constants)
-                }
-            }
-            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(size: 0), checking: []),
+            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [])
+        ]
     }
 }
 
@@ -79,45 +60,20 @@ enum CollidingFunctionKey: Hashable, TLAValueType {
     }
 }
 
-@TLAModel(.fixture)
-enum FunctionSpaceMembershipModel {
-    enum Key: String, CaseIterable, FiniteTLAValueDomain { case first, second, third }
+/// Asks whether a function belongs to a function space. `candidateFailure` builds its candidate with a division by zero.
+@TLAModel
+struct FunctionSpaceMembershipModel {
+    enum Key: String, CaseIterable { case first, second, third }
 
-    @_FixtureState struct State {
-        var result: Bool = false
-        var zero: Int = 0
+    private(set) var result = false
+    private(set) var zero = 0
+
+    @Action mutating func accepted() {
+        result = Dictionary.all(from: Key.allCases, to: Set([0, 1])).contains([Key.first: 0, Key.second: 0, Key.third: 0])
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case accepted
-        case candidateFailure
-        case largeAccepted
-        case integerRangeAccepted
-        case integerRangeRejected
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.accepted) {
-                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([0, 1]))
-                    .contains(Function<Key, Int>.mapping { _ in 0 }))
-            }
-            Do(Action.candidateFailure) {
-                Assign(state.result, to: Functions(from: Key.all, to: Set<Int>([]))
-                    .contains(Function<Key, Int>.mapping { _ in 1 / state.zero }))
-            }
-            Do(Action.largeAccepted) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 99), to: Set<Int>([0, 1]))
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 99)) { _ in 0 }))
-            }
-            Do(Action.integerRangeAccepted) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 2)) { _ in 0 }))
-            }
-            Do(Action.integerRangeRejected) {
-                Assign(state.result, to: Functions(from: IntRange(0, through: 2), to: Int.all)
-                    .contains(Dictionary<Int, Int>.mapping(over: IntRange(0, through: 1)) { _ in 0 }))
-            }
-        }
+    @Action mutating func candidateFailure() {
+        result = Dictionary.all(from: Key.allCases, to: Set<Int>())
+            .contains([Key.first: 1 / zero, Key.second: 1 / zero, Key.third: 1 / zero])
     }
 }

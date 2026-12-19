@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -23,27 +22,12 @@ struct QuintupleValueTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum QuintupleValueModel {
-    @_FixtureState struct State {
-        var value: Quintuple<Int, Bool, FormalString, Int, Bool>
-    }
+@TLAName("QuintupleValue") @TLAModel
+struct QuintupleValueModel {
+    private(set) var value: Quintuple<Int, Bool, String, Int, Bool> = Quintuple(first: 0, second: false, third: "open", fourth: 1, fifth: true)
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "QuintupleValue") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .value(Quintuple(
-                first: 0, second: false, third: "open", fourth: 1, fifth: true)))
-
-            Do(Action.advance) {
-                Assign(state.value, to: Quintuple.literal(
-                    state.value.first() + 1, state.value.second(), state.value.third(),
-                    state.value.fourth() + 1, state.value.fifth()))
-            }
-        }
+    @Action mutating func advance() {
+        value = Quintuple(first: value.first + 1, second: value.second, third: value.third,
+            fourth: value.fourth + 1, fifth: value.fifth)
     }
 }

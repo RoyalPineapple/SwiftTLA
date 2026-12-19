@@ -5,7 +5,7 @@ import SwiftTLA
 func runGeneratedMachineTesting() throws {
     var machine = try BoundedCounter.Machine.makeMachine()
     let transitionBefore = machine.state
-    try machine.send(.advance)
+    try machine.step(.advance)
     let beforeFailure = machine.state
 
     assert(transitionBefore.value == 0)
@@ -15,7 +15,7 @@ func runGeneratedMachineTesting() throws {
 
     var rejected = false
     do {
-        try machine.send(.advance)
+        try machine.step(.advance)
     } catch is GeneratedMachineError {
         rejected = true
     }

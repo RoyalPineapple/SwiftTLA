@@ -6,10 +6,9 @@ struct SymmetricBoundaryTests {
     func preservesConstraintsAndRefinementAcrossActors() throws {
         typealias Model = SymmetricBoundary
         typealias Run = Model.Machine.ValidationScenario
-        let config = Model.Configuration(includeFailure: false)
         let checking: Set<Run.Property> = [.Nonnegative, .Reached, .ProgressMapping]
-        let full = try Run.run("complete", configuration: config, checking: checking, deadlock: nil).checkReport(maximumStates: 4)
-        let reduced = try Run.run("stageOnly", configuration: config, checking: checking, deadlock: nil, view: .stageOnly)
+        let full = try Run.run("complete", checking: checking, deadlock: nil).checkReport(maximumStates: 4)
+        let reduced = try Run.run("stageOnly", checking: checking, deadlock: nil, view: .stageOnly)
             .checkReport(maximumStates: 4)
         #expect(full.coverage.stopReason == .exhausted && reduced.coverage.stopReason == .exhausted)
         #expect(full.coverage.propertyResults[.ProgressMapping]?.observed == .satisfied)
@@ -25,7 +24,7 @@ struct SymmetricBoundaryTests {
             Issue.record("Expected complete coverage of the four executable snapshots")
             return
         }
-        let starts = try Model.Machine.initialMachines(configuration: config)
+        let starts = try Model.Machine.initialMachines()
         #expect(Set(starts.map(\.state.owner)) == [.a, .b])
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
         #expect(graph.transitions.count == 4)
@@ -58,22 +57,6 @@ struct SymmetricBoundaryTests {
             var context = CheckingContext(registers: try start.initialCheckingRegisters())
             #expect(try !admitted.satisfiesActionConstraint(to: returned, checking: &context))
             #expect(graph.transitions[admitted.snapshot]?.isEmpty == true)
-        }
-    }
-
-    @Test("Permuting actors also permutes a failing invocation without changing its failure or rollback")
-    func preservesFailureUnderActorExchange() throws {
-        let starts = try SymmetricBoundary.Machine.initialMachines(configuration: .init(includeFailure: true))
-        #expect(Set(starts.map(\.state.owner)) == [.a, .b])
-        for initial in starts {
-            var machine = initial
-            let member = machine.state.owner
-            try machine.send(.advance(member: member))
-            let before = machine.snapshot
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) {
-                try machine.send(.fault(member: member))
-            }
-            #expect(machine.snapshot == before)
         }
     }
 }

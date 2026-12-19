@@ -174,7 +174,6 @@ struct SwiftEmitter {
     private var nextMembershipPredicate = 0
     var checkingContextName: String?
     var checkingLevelName: String?
-    var checkingDiameterName: String?
     var printTOutputName: String?
     var sourceNominalPrefix: String?
 
@@ -310,7 +309,12 @@ struct SwiftEmitter {
     }
 
     private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
-        guard model.authoredHeader?.state != nil, stateMemberNames[id] != nil, let type = program.variableTypes[id],
+        stateMemberNames[id] == nil ? nil : storageProjection(id)
+    }
+
+    /// How the author's stored property `id` differs from the type generated code computes with, whether or not State shows it.
+    private func storageProjection(_ id: VariableID) -> AuthoredStateProjection? {
+        guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
               let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
         if case .builder = authored { return nil }
         let computed = computedSwiftType(type)
@@ -1386,8 +1390,7 @@ struct SwiftEmitter {
             }
             return "(try { () throws -> \(nativeIntType) in guard let level = \(context)?.level else { throw NativeMachineEvaluationError.checkingContextRequired }; return level }())"
         case .checkingDiameter:
-            guard let checkingDiameterName else { throw unsupported("checking diameter outside a postcondition") }
-            return checkingDiameterName
+            throw unsupported("checking diameter")
         case .stutteringStep:
             guard state != "nextState." else { throw unsupported("nested successor-state read") }
             let before = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)

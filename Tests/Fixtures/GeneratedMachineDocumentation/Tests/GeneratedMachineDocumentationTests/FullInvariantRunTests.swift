@@ -23,7 +23,7 @@ struct FullInvariantRun<Machine: StateMachine> {
         let scope = report.coverage
         guard !invariants.isEmpty, invariants.isSubset(of: Set(Machine.invariantProperties)),
               report.checking.properties == invariants, Set(scope.propertyResults.keys) == invariants,
-              scope.deadlockResult == nil, scope.postconditionResult == nil, scope.publicActions.isEmpty
+              scope.deadlockResult == nil, scope.publicActions.isEmpty
         else { return .selection }
         guard scope.propertyResults.values.allSatisfy({ $0.expected == .satisfied }) else {
             return .expectedViolation

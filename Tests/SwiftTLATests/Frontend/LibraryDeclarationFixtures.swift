@@ -4,22 +4,22 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
 private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
 
 @PortModel
 struct LibraryCounterModel {
-    var count: Int = oneOf(Set([0, Int.max]))
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() { count = CounterLibrary.advance(count) }
+    @Action mutating func advance() { count = CounterLibrary.advance(count) }
 }
 
 @PortModel
 struct NestedLibraryModel {
-    var flag = false
+    private(set) var flag = false
 
-    @Action("advance") mutating func advance() {
-        require(!flag)
+    @Action mutating func advance() throws {
+        try #when(!flag)
         flag = NestedOuterLibrary.outer(flag)
     }
 }
@@ -27,7 +27,7 @@ struct NestedLibraryModel {
 @PortModel
 struct ConfiguredLibraryModel {
     let amount: Int
-    var count = 0
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() { count = CounterLibrary.advance(amount) }
+    @Action mutating func advance() { count = CounterLibrary.advance(amount) }
 }

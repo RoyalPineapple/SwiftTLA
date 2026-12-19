@@ -1,0 +1,98 @@
+import SwiftTLA
+import SwiftTLACompiler
+import Testing
+
+@Suite("@In on a configuration field states its values as @In on a parameter does")
+struct ConfigurationInDomainTests {
+    @Test("@In(0...2) on a configuration field explores the graph of the same field without @In", arguments: 0...2)
+    func sameGraphAsPlainField(route: Int) throws {
+        let written = try InRouteCounter.Machine.makeMachine(configuration: .init(route: route))
+            .checkReport(properties: [.withinRoute], checkDeadlock: false, maximumStates: 10)
+        let plain = try PlainRouteCounter.Machine.makeMachine(configuration: .init(route: route))
+            .checkReport(properties: [.withinRoute], checkDeadlock: false, maximumStates: 10)
+        // UNVERIFIED: route + 1 states, 0 through route, by hand.
+        #expect(written.context.traversal?.distinctStates == route + 1)
+        #expect(written.context.traversal?.distinctStates == plain.context.traversal?.distinctStates)
+        guard case .exhausted = written.outcome, case .exhausted = plain.outcome else {
+            Issue.record("Expected both graphs to be exhausted without a violation")
+            return
+        }
+    }
+
+    @Test("a configuration value outside @In is refused; a field without @In takes any given value")
+    func refusesValueOutsideDomain() {
+        #expect(throws: (any Error).self) { _ = try InRouteCounter.Configuration(route: 3) }
+        #expect(PlainRouteCounter.Configuration(route: 3).route == 3)
+    }
+
+    @Test("a configuration field without @In exports as a CONSTANT with its value and no ASSUME")
+    func plainFieldExportsWithoutAssumption() throws {
+        let model = try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct Capacities {
+                let capacity: [String: Int]
+                @In(0...2) let route: Int
+                private(set) var value = 0
+                @Action mutating func stay() throws { try #when(value == 0) }
+            }
+            """, declarationNamed: "Capacities")
+        let configuration = try projection([("capacity", .function([.string("cup"): .int(3)])), ("route", .int(1))])
+        let bundle = try model.render(configuration: configuration).tlaBundle
+        let lines = bundle.tla.split(separator: "\n").map(String.init)
+        #expect(lines.contains { $0.hasPrefix("CONSTANT") && $0.contains("capacity") }, "\(bundle.tla)")
+        #expect(!lines.contains { $0.hasPrefix("ASSUME capacity") }, "\(bundle.tla)")
+        // UNVERIFIED: the spelling of the range, as `@In(0...2)` on a parameter writes it.
+        #expect(lines.contains("ASSUME route \\in 0..2"), "\(bundle.tla)")
+    }
+
+    @Test("an Int configuration field without @In keeps the export on configured Int64 words")
+    func plainIntFieldUsesConfiguredInt64() throws {
+        let model = try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct PlainLimit {
+                let limit: Int
+                private(set) var value = 0
+                @Action mutating func step() throws {
+                    try #when(value < limit)
+                    value += 1
+                }
+            }
+            """, declarationNamed: "PlainLimit")
+        let configuration = try projection([("limit", .int(2))])
+        let bundle = try model.render(configuration: configuration).tlaBundle
+        // UNVERIFIED: the given value is written as a word in the configuration, so no domain is needed.
+        #expect(bundle.usesConfiguredInt64, "\(bundle.tla)")
+        #expect(!bundle.tla.contains("ASSUME limit"), "\(bundle.tla)")
+    }
+
+    @Test("@In(\\Self.nodes) takes the members of an earlier configuration field")
+    func keyPathToEarlierField() throws {
+        let machine = try InLeaderElection.Machine.makeMachine(configuration: .init(nodes: [1, 2], leader: 2))
+        let report = try machine.checkReport(properties: [.leaderIsANode], checkDeadlock: false, maximumStates: 10)
+        // UNVERIFIED: not elected, then elected.
+        #expect(report.context.traversal?.distinctStates == 2)
+        #expect(throws: (any Error).self) { _ = try InLeaderElection.Configuration(nodes: [1, 2], leader: 3) }
+    }
+
+    @Test("the reader names what is wrong with @In on a model field", arguments: [
+        ("@In([\"a\"]) let route: Int", "The values in `@In` on 'route' are a finite collection of the field's type."),
+        ("@In(\\Self.later) let route: Int\n    let later: Set<Int>", "names an earlier configuration field"),
+        ("let route: Int\n    @In(0...2) private(set) var extra = 0", "A state `var` starts at its value")
+    ])
+    func rejectsMisplacedOrMistypedDomain(fields: String, message: String) {
+        let source = """
+            @TLAModel
+            struct Misdeclared {
+                \(fields)
+                private(set) var value = 0
+                @Action mutating func stay() throws { try #when(value == 0) }
+            }
+            """
+        do {
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "Misdeclared")
+            Issue.record("A model with a misdeclared @In compiled")
+        } catch {
+            #expect(String(describing: error).contains(message), "\(error)")
+        }
+    }
+}

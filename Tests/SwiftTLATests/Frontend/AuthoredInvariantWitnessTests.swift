@@ -11,7 +11,7 @@ struct AuthoredInvariantWitnessTests {
         typealias Machine = InvariantSourceModel.Machine
         let initial = try Machine.makeMachine()
         var safe = initial
-        try safe.send(.choose(selection: 1))
+        try safe.step(.choose(selection: 1))
         #expect(safe.state.result == 1)
 
         let report = try initial.checkReport(properties: [.Safe, .Nonnegative], checkDeadlock: false, maximumStates: 4)
@@ -31,11 +31,8 @@ struct AuthoredInvariantWitnessTests {
         #expect(declaration.fileID == #fileID)
         #expect(!report.description.contains(#filePath))
         #expect(witness.invariantLocation(for: .Nonnegative) == nil)
-        #expect(try text(at: declaration, in: source) == #"Invariant("Safe", label: "Below two") { state.result < 2 }"#)
-        let arm = try #require(witness.branch(at: 1))
-        #expect(arm.fileID == declaration.fileID)
-        #expect(witness.branch(at: 0) == nil)
-        #expect(try text(at: arm, in: source) == "When(selection == 2)")
+        #expect(try text(at: declaration, in: source)
+            == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
     }
 
     @Test("Replay rejects the right action label with a different enabled argument")
@@ -55,7 +52,7 @@ struct AuthoredInvariantWitnessTests {
         let wrongArgument = Machine.Action.choose(selection: 1)
         try #require(try start.isEnabled(wrongArgument))
         var alternate = start
-        try alternate.send(wrongArgument)
+        try alternate.step(wrongArgument)
         try #require(alternate.state.result == 1 && alternate.snapshot != arrival)
 
         var trace = witness.trace
@@ -110,58 +107,6 @@ struct AuthoredInvariantWitnessTests {
         #expect(explicit.description == "Model.swift:5:8")
     }
 
-    @Test("the pair and each member contribute their own invariant coordinates to the checked interleaving")
-    func locatesPairAndMemberInvariants() throws {
-        typealias Pair = LendingDeskWithoutRecall
-        typealias Machine = Pair.Interleaving
-        let fixture = testSourceFile("PairedMachineCheckingFixtures.swift")
-        let source = try String(contentsOf: fixture, encoding: .utf8)
-        let module = #fileID.prefix { $0 != "/" }
-        let fileID = "\(module)/\(fixture.lastPathComponent)"
-        let original = try CompiledModel(source: source, declarationNamed: "LendingDeskWithoutRecall",
-            fileName: fixture.path, fileID: fileID)
-        let moved = try CompiledModel(source: "\n\n" + source, declarationNamed: "LendingDeskWithoutRecall",
-            fileName: fixture.path, fileID: fileID)
-        #expect(original.program.identity == moved.program.identity)
-
-        let cases: [(Machine.Property, String, String)] = [
-            (.HeldBookNeedsOpenDesk, "HeldBookNeedsOpenDesk", """
-                Always("HeldBookNeedsOpenDesk") {
-                            !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
-                        }
-                """),
-            (.DeskHasKnownPhase, "DeskHasKnownPhase", #"Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }"#),
-            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .closed || phase == .open }"#),
-            (.borrower_HasKnownPhase, "borrower_HasKnownPhase",
-                #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }"#)
-        ]
-        let locations = Machine.authoredInvariantLocations
-        #expect(Set(locations.keys) == Set(cases.map(\.0)))
-        let originalMembers = try original.nativeMembers().map(\.description).joined(separator: "\n")
-        let movedMembers = try moved.nativeMembers().map(\.description).joined(separator: "\n")
-        for (property, name, spelling) in cases {
-            let range = try #require(locations[property])
-            let excerpt = try text(at: range, in: source, file: fixture.path)
-            #expect(excerpt == spelling)
-            let file = String(reflecting: range.file)
-            let columns = "column: \(range.column), endLine: "
-            #expect(range.fileID == fileID)
-            let end = "endColumn: \(range.endColumn), fileID: \(String(reflecting: fileID)))"
-            #expect(originalMembers.contains(".\(name): .init(file: \(file), line: \(range.line), \(columns)\(range.endLine), \(end)"))
-            #expect(movedMembers.contains(".\(name): .init(file: \(file), line: \(range.line + 2), \(columns)\(range.endLine + 2), \(end)"))
-        }
-
-        let report = try Pair.Machine.makeMachine().checkReport(
-            properties: [.HeldBookNeedsOpenDesk], checkDeadlock: true, maximumStates: 10_000)
-        guard case .counterexample(let witness) = report.outcome else {
-            Issue.record("Expected the missing recall to violate the pair invariant")
-            return
-        }
-        let range = try #require(locations[.HeldBookNeedsOpenDesk])
-        #expect(witness.invariantLocation(for: .HeldBookNeedsOpenDesk) == range)
-        #expect(report.description.contains("Authored invariant (at build): \(range)"))
-    }
-
     private func text(at location: AuthoredBranchLocation, in source: String, file: String = #filePath) throws -> String {
         #expect(location.file == file)
         let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
@@ -176,26 +121,15 @@ struct AuthoredInvariantWitnessTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum InvariantSourceModel {
-    @_FixtureState struct State {
-        var result: Int = 0
+/// Choosing 2 takes the `else` arm and breaks `Safe`; the witness locates both the claim and that arm.
+@TLAModel
+struct InvariantSourceModel {
+    private(set) var result: Int = 0
+
+    @Action mutating func choose(@In(1...2) selection: Int) {
+        if selection == 1 { result = 1 } else { result = 2 }
     }
 
-    enum Action: Hashable, Sendable {
-        case choose(selection: Int)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.Label.choose, over: Set<Int>([1, 2])) { selection in
-                Either {
-                    When(selection == 1) { state.result.set(1) }
-                    When(selection == 2) { state.result.set(2) }
-                }
-            }
-            Invariant("Safe", label: "Below two") { state.result < 2 }
-            Invariant("Nonnegative") { state.result >= 0 }
-        }
-    }
+    @TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }
+    @TLAName("Nonnegative") @Invariant var nonnegative: Bool { result >= 0 }
 }

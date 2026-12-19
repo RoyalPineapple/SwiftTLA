@@ -1,12 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(refinementTarget: true, named: "AbstractPairCounter")
+@TLAName("AbstractPairCounter") @TLAModel(refinementTarget: true)
 struct NativePairCounterTarget {
-    var value: Pair<Int, Int> = Pair(first: 0, second: 0)
+    private(set) var value: Pair<Int, Int> = Pair(first: 0, second: 0)
 
-    @Action("advance") mutating func advance() {
-        require(value.first < 2)
+    @Action mutating func advance() throws {
+        try #when(value.first < 2)
         value = Pair(first: value.first + 1, second: 0)
     }
 
@@ -15,152 +15,150 @@ struct NativePairCounterTarget {
 
 @TLAModel
 struct NativeRefinementCounter {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() {
-        require(count < 4)
+    @Action mutating func advance() throws {
+        try #when(count < 4)
         count += 1
     }
 
-    @Refinement("Refines") var counter: NativePairCounterTarget.State {
+    @TLAName("Refines") @Refinement var counter: NativePairCounterTarget.State {
         .init(value: Pair(first: count / 2, second: 0))
     }
 }
 
-@TLAModel(refinementTarget: true, named: "AbstractCounter")
+@TLAName("AbstractCounter") @TLAModel(refinementTarget: true)
 struct NativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 }
 
 @TLAModel
 struct InvalidNativeRefinement {
-    var count: Int = oneOf(0...1)
+    private(set) var count: Int = #anyOf(0...1)
 
-    @Action("advance") mutating func advance() {
-        require(count < 2)
+    @Action mutating func advance() throws {
+        try #when(count < 2)
         count += 2
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { count < 2 }
-    @Temporal("ReachesFour") var reachesFour: TemporalProperty { .eventually(count == 4) }
-    @Refinement("Refines") var counter: NativeCounterTarget.State { .init(value: count) }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { count < 2 }
+    @TLAName("ReachesFour") @Temporal var reachesFour: TemporalProperty { .eventually(count == 4) }
+    @TLAName("Refines") @Refinement var counter: NativeCounterTarget.State { .init(value: count) }
 }
 
-@TLAModel(refinementTarget: true, named: "FairAbstractCounter")
+@Fair
+@TLAName("FairAbstractCounter") @TLAModel(refinementTarget: true)
 struct FairNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
-
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
 @TLAModel
 struct FairNativeRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() {
-        require(count < 2)
+    @Action mutating func advance() throws {
+        try #when(count < 2)
         count += 1
     }
 
-    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
+    @TLAName("Refines") @Refinement var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel
 struct FairConcreteRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() {
-        require(count < 2)
+    @Action mutating func advance() throws {
+        try #when(count < 2)
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
-    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
+    @TLAName("Refines") @Refinement var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel
 struct StoppedConcreteRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("advance") mutating func advance() {
-        require(count < 1)
+    @Action mutating func advance() throws {
+        try #when(count < 1)
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
-    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
+    @TLAName("Refines") @Refinement var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
-@TLAModel(refinementTarget: true, named: "EnablednessAbstract")
+@Fair
+@TLAName("EnablednessAbstract") @TLAModel(refinementTarget: true)
 struct EnablednessCounterTarget {
-    var enabled = true
+    private(set) var enabled = true
 
-    @Action("advance") mutating func advance() {
-        require(enabled)
+    @Action mutating func advance() throws {
+        try #when(enabled)
         enabled = false
     }
-
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
+@Fair
 @TLAModel
 struct EnablednessNativeRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("ready") mutating func ready() {
-        require(count < 1)
+    @Action mutating func ready() throws {
+        try #when(count < 1)
         count += 1
     }
 
-    @Action("advance") mutating func advance() {
-        require(isEnabled(.action(.ready)))
+    @Action mutating func advance() throws {
+        try #when(isEnabled(.action(.ready)))
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
-    @Refinement("Refines") var counter: EnablednessCounterTarget.State {
+    @TLAName("Refines") @Refinement var counter: EnablednessCounterTarget.State {
         .init(enabled: isEnabled(.action(.advance)))
     }
 }
 
-@TLAModel(refinementTarget: true, named: "RejectedAbstractAssumption")
+@TLAName("RejectedAbstractAssumption") @TLAModel(refinementTarget: true)
 struct RejectedNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("disabled") mutating func disabled() { require(false) }
+    @Action mutating func disabled() throws { try #when(false) }
     @Assumption var valid: Bool { false }
 }
 
 @TLAModel
 struct RejectedAbstractAssumptionRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("disabled") mutating func disabled() { require(false) }
-    @Refinement("Refines") var counter: RejectedNativeCounterTarget.State { .init(value: count) }
+    @Action mutating func disabled() throws { try #when(false) }
+    @TLAName("Refines") @Refinement var counter: RejectedNativeCounterTarget.State { .init(value: count) }
 }
 
-@TLAModel(refinementTarget: true, named: "UnrestrictedAbstract")
+@TLAName("UnrestrictedAbstract") @TLAModel(refinementTarget: true)
 struct UnrestrictedNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("disabled") mutating func disabled() { require(false) }
+    @Action mutating func disabled() throws { try #when(false) }
 }
 
 @TLAModel
 struct RejectedConcreteAssumptionRefinement {
-    var count = 0
+    private(set) var count = 0
 
-    @Action("disabled") mutating func disabled() { require(false) }
+    @Action mutating func disabled() throws { try #when(false) }
     @Assumption var valid: Bool { false }
-    @Refinement("Refines") var counter: UnrestrictedNativeCounterTarget.State { .init(value: count) }
+    @TLAName("Refines") @Refinement var counter: UnrestrictedNativeCounterTarget.State { .init(value: count) }
 }

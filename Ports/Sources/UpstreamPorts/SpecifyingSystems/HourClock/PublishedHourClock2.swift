@@ -4,15 +4,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "PublishedHourClock2")
+@TLAName("PublishedHourClock2") @TLAModel
 package struct PublishedHourClock2Model {
-    package var hr: Int = oneOf(1...12)
+    private(set) package var hr: Int = #anyOf(1...12)
 
-    @Action("HCnxt") mutating func tick() {
+    @TLAName("HCnxt") @Action mutating func tick() {
         hr = hr == 12 ? 1 : hr + 1
     }
 
-    @Refinement("HC2", behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
+    @TLAName("HC2") @Refinement(behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
         .init(hr: hr)
     }
 }

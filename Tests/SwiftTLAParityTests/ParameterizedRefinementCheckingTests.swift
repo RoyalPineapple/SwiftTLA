@@ -12,14 +12,14 @@ struct ParameterizedRefinementCheckingTests {
             let abstract = try #require(bundle.imports.first { $0.name == "ParameterizedAbstractCounter" })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
             #expect(abstract.tla.contains("CONSTANTS Limit"))
-            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- (limit + 1), abstractValue <- count"))
+            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- ((limit + 1)), abstractValue <- (count)"))
         }
     }
 
     @Test("native refinement checks each configured abstract limit")
     func checksMappedAbstractParameters() throws {
         for limit in 1...2 {
-            let configuration = try ParameterizedRefinementCounter.Configuration(limit: limit)
+            let configuration = ParameterizedRefinementCounter.Configuration(limit: limit)
             let machines = try ParameterizedRefinementCounter.Machine.initialMachines(configuration: configuration)
             let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 10)
             #expect(graph.initialStates.map(\.state.count) == [limit + 1])

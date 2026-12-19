@@ -4,8 +4,10 @@ import Testing
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-private enum DescribedIntegerState {
+/// The model's own `Int`, `String` and support-type names shadow Swift's and SwiftTLA's, so generated code must spell
+/// every library type it uses in full.
+@TLAModel
+struct DescribedIntegerState {
     typealias InitialEvaluationOutcomes = Int
     typealias InitialEvaluationFailure = Int
     typealias TLAStateProjection = Int
@@ -17,128 +19,101 @@ private enum DescribedIntegerState {
         var description: Swift.String { self == .low ? "Low priority" : "High priority" }
     }
     enum String: Swift.String, CaseIterable { case advance }
-    @_FixtureState(shadowedInt: true) struct State {
-        var rank: Int
-        var literal: Swift.Int = 1
+
+    private(set) var rank: Int = Int.low
+    private(set) var literal: Swift.Int = 1
+
+    @TLAName("describedIntegerState") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    enum Action: Swift.String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                rank: .value(Int.low))
-            Algorithm("describedIntegerState", label: "DescribedIntegerState") {
-                Do(Action.advance) {
-                    Assign(state.rank, to: Int.high)
-                    Assign(state.literal, to: state.literal + 1)
-                }
-            }
-        }
+    @Step private mutating func advance() {
+        rank = Int.high
+        literal += 1
     }
 }
 
-@TLAModel(.fixture)
-private enum BoundedExecutionCounter {
+/// The model's own `Bool` shadows Swift's.
+@TLAModel
+struct BoundedExecutionCounter {
     enum Bool: String, CaseIterable { case advance }
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    private(set) var count: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("boundedExecutionCounter", label: "BoundedExecutionCounter") {
-                While(Action.advance, true) {
-                    Guard(state.count < 3)
-                    Assign(state.count, to: state.count + 1)
-                }
-            }
+    @TLAName("boundedExecutionCounter") @Process
+    private static func run() async throws {
+        while true {
+            try await advance()
         }
+    }
+
+    @Step private mutating func advance() throws {
+        try #when(count < 3)
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-private enum SavedValueExecutionSwap {
+/// The model's own `Swift` shadows the standard library's module name.
+@TLAModel
+struct SavedValueExecutionSwap {
     enum Swift: String, CaseIterable { case swap }
-    @_FixtureState struct State {
-        var left: Int = 1
-        var right: Int = 2
-    }
 
-    enum Action: String, CaseIterable, Sendable {
-        case swap
-    }
+    private(set) var left: Int = 1
+    private(set) var right: Int = 2
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("savedValueExecutionSwap", label: "SavedValueExecutionSwap") {
-                While(Swift.swap, true) {
-                    let originalLeft = state.left
-                    Assign(state.left, to: state.right)
-                    Assign(state.right, to: originalLeft)
-                }
-            }
+    @TLAName("savedValueExecutionSwap") @Process
+    private static func run() async throws {
+        while true {
+            try await swap()
         }
+    }
+
+    @Step private mutating func swap() {
+        let originalLeft = left
+        left = right
+        right = originalLeft
     }
 }
 
-@TLAModel(.fixture)
-private enum ConstrainedExecutionChoice {
-    @_FixtureState struct State {
-        var selected: Int = 0
-    }
+@TLAModel
+struct ConstrainedExecutionChoice {
+    private(set) var selected: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case select
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("constrainedExecutionChoice", label: "ConstrainedExecutionChoice") {
-                While(Action.select, true) {
-                    Choose(1...3) { choice in
-                        Assign(state.selected, to: choice.expr)
-                    }
-                }
-                StateConstraint(state.selected <= 1)
-            }
+    @TLAName("constrainedExecutionChoice") @Process
+    private static func run() async throws {
+        while true {
+            try await select()
         }
     }
+
+    @Step private mutating func select() throws {
+        let chosen = try #oneOf(1...3)
+        selected = chosen
+    }
+
+    @Constraint var withinOne: Bool { selected <= 1 }
 }
 
-@TLAModel(.fixture)
-private enum AmbiguousExecutionChoice {
-    @_FixtureState struct State {
-        var selected: Int
-    }
+@TLAModel
+struct AmbiguousExecutionChoice {
+    private(set) var selected: Int = #anyOf(0...1)
 
-    enum Action: String, CaseIterable, Sendable {
-        case select
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                selected: .oneOf(IntRange(0, through: 1)))
-            Algorithm("ambiguousExecutionChoice", label: "AmbiguousExecutionChoice") {
-                While(Action.select, true) {
-                    Guard(state.selected < 2)
-                    Choose(1...3) { choice in
-                        Assign(state.selected, to: choice.expr)
-                    }
-                }
-                StateConstraint(state.selected <= 2)
-                Invariant("BelowTwo") { state.selected < 2 }
-            }
+    @TLAName("ambiguousExecutionChoice") @Process
+    private static func run() async throws {
+        while true {
+            try await select()
         }
     }
+
+    @Step private mutating func select() throws {
+        try #when(selected < 2)
+        let chosen = try #oneOf(1...3)
+        selected = chosen
+    }
+
+    @Constraint var withinTwo: Bool { selected <= 2 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { selected < 2 }
 }
 
 @Suite("Generated transition contracts")
@@ -157,7 +132,7 @@ struct NativeMachineExecutionTests {
         let initialLiteral: Swift.Int = machine.state.literal
         #expect(initialLiteral == 1)
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(1))
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.rank == .high)
         let nextLiteral: Swift.Int = machine.state.literal
         #expect(nextLiteral == 2)
@@ -177,13 +152,13 @@ struct NativeMachineExecutionTests {
             if expected < 3 {
                 let before = machine.state
                 let transitionBefore = machine.state
-                try machine.send(.advance)
+                try machine.step(.advance)
                 #expect(transitionBefore == before)
             }
         }
         let before = machine.state
         do {
-            try machine.send(.advance)
+            try machine.step(.advance)
             Issue.record("A disabled action must fail")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         #expect(machine.state == before)
@@ -208,7 +183,7 @@ struct NativeMachineExecutionTests {
         var machine = try SavedValueExecutionSwap.Machine.makeMachine()
         for _ in 0..<2 {
             let before = machine.state
-            try machine.send(.swap)
+            try machine.step(.swap)
             #expect(machine.state.left == before.right)
             #expect(machine.state.right == before.left)
         }
@@ -222,11 +197,11 @@ struct NativeMachineExecutionTests {
         #expect(try machine.enabledActions() == [.select])
         #expect(try Set(machine.successors(for: .select).map { $0.state.selected }) == [1, 2, 3])
         do {
-            try machine.send(.select)
+            try machine.step(.select)
             Issue.record("All three executable choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         let prior = machine.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.send(.select) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.step(.select) }
         #expect(machine.snapshot == prior && machine.state.selected == 0)
         let graph = try ReachabilityGraph(initialMachines: ConstrainedExecutionChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map { $0.state.selected }) == [0, 1])
@@ -261,13 +236,13 @@ struct NativeMachineExecutionTests {
             if nativeNext.isEmpty {
                 disabled.insert(source)
                 do {
-                    try sending.send(.select)
+                    try sending.step(.select)
                     Issue.record("A disabled action must fail")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 #expect(sending.state == machine.state)
             } else {
                 do {
-                    try sending.send(.select)
+                    try sending.step(.select)
                     Issue.record("An ambiguous action must fail")
                 } catch GeneratedMachineError.ambiguousAction {}
                 #expect(sending.state == machine.state)

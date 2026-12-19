@@ -47,17 +47,17 @@ private struct GrowthSample: Sendable {
                 """
             } + [add]
         }
-        let branches = flags.map { "var \($0): Bool = oneOf(Set([false, true]))" }.joined(separator: "\n")
-        let statements = (["require(ready)"] + body).joined(separator: "\n")
+        let branches = flags.map { "private(set) var \($0): Bool = #anyOf(Set([false, true]))" }.joined(separator: "\n")
+        let statements = (["try #when(ready)"] + body).joined(separator: "\n")
         let steps = actions.map { name in
-            let annotation = axis == .actions ? "" : "@Action(\"\(name)\") "
-            return "\(annotation)mutating func \(name)() {\n\(statements)\n}"
+            let annotation = axis == .actions ? "@Step private " : "@Action "
+            return "\(annotation)mutating func \(name)() throws {\n\(statements)\n}"
         }.joined(separator: "\n")
         let process: String
         if axis == .actions {
-            let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
+            let turns = actions.map { "try await \($0)()" }.joined(separator: "\n")
             process = """
-                @Process("growth") mutating func run() async {
+                @TLAName("growth") @Process private static func run() async throws {
                     \(turns)
                 }
                 """
@@ -70,8 +70,8 @@ private struct GrowthSample: Sendable {
 
             @TLAModel
             struct GrowthMachine {
-                var value: Int = oneOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
-                var ready: Bool = oneOf(Set([false, true]))
+                private(set) var value: Int = #anyOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
+                private(set) var ready: Bool = #anyOf(Set([false, true]))
                 \(branches)
                 \(process)
                 \(steps)
@@ -93,7 +93,7 @@ private struct GrowthSample: Sendable {
         let terminating = try machine.isEnabled(.Terminating)
         let enabledAfterLast = try actions.filter { try machine.isEnabled($0) }
         precondition(terminating && enabledAfterLast.isEmpty)
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         precondition(machine.snapshot == done)
         var ran = entry
         let completed = try ran.runToCompletion(maximumSteps: actions.count)
@@ -131,28 +131,18 @@ private struct GrowthSample: Sendable {
                             edges.append((label, next.snapshot))
                             return true
                         }
-                        try machine.send(action)
+                        try machine.step(action)
                         precondition(found && edges.count == 1 && edges[0].0 == action && edges[0].1 == machine.snapshot)
                         precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
                     }
                     \#(terminalCheck)
 
-                    var failed = try start(Int.max, ready: true, branch: branch)
-                    let beforeFailure = failed.snapshot
-                    let increment = \#(axis == .forks ? "branch ? 1 : 2" : "1")
-                    do {
-                        try failed.send(first)
-                        preconditionFailure("overflow must refuse the transition")
-                    } catch let error as NativeMachineEvaluationError {
-                        precondition(error == .integerOverflow(.addition, operands: [Int.max, increment]))
-                    }
-                    precondition(failed.snapshot == beforeFailure)
                     var disabled = try start(Int.max, ready: false, branch: branch)
                     let beforeDisabled = disabled.snapshot
                     let enabled = try disabled.isEnabled(first)
                     precondition(!enabled)
                     do {
-                        try disabled.send(first)
+                        try disabled.step(first)
                         preconditionFailure("the disabled guard must suppress overflow")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(disabled.snapshot == beforeDisabled)
@@ -187,7 +177,7 @@ import SwiftTLA
 func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine.Machine]) throws {
     for index in machines.indices {
         var machine = machines[index]
-        for action in actions { try machine.send(action) }
+        for action in actions { try machine.step(action) }
         machines[index] = machine
     }
 }

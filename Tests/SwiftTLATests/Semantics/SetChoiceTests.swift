@@ -3,15 +3,14 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SetChoiceTests {
-    @Test("Formal selection accepts ordinary Swift sets without erasing element types")
+    @Test("Formal selection picks the member that passes the test and fails on an empty set")
     func selectsFromOrdinarySet() throws {
-        let values = Set<Int>([3, 1, 2])
-        let minimum: Expr<Int> = Select(from: values) { candidate in
-            ForAll(in: values) { other in candidate.expr <= other.expr }
-        }
-        #expect(try evaluateClosed(minimum.stateExpr) == .int(1))
-        let empty: Expr<Int> = Select(from: Set<Int>([])) { _ in true }
-        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(empty.stateExpr) }
+        let values = StateExpr.setLiteral([.int(3), .int(1), .int(2)])
+        let minimum = StateExpr.choose(values, "candidate",
+            .forAll(values, "other", .lessOrEqual(.variable("candidate"), .variable("other"))))
+        #expect(try evaluateClosed(minimum) == .int(1))
+        let empty = StateExpr.choose(.setLiteral([]), "candidate", .bool(true))
+        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(empty) }
     }
 
     @Test("configured Swift sets retain nondeterministic choices under one action label")

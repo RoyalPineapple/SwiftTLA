@@ -3,7 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "RandomAccessFile")
+@TLAName("RandomAccessFile") @TLAModel
 package struct RandomAccessFileModel {
     package enum Byte: CaseIterable {
         @TLAName("A") case a
@@ -15,10 +15,10 @@ package struct RandomAccessFileModel {
         package let elems: [Byte]
     }
     @TLAName("MaxOffset") package let maxOffset: Int
-    @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
+    @TLAName("Symbols") package let symbols: Set<Byte>
 
-    @TLAName("file_content") package var content: FileArray = FileArray(elems: [])
-    @TLAName("file_pointer") package var pointer = 0
+    @TLAName("file_content") private(set) package var content: FileArray = FileArray(elems: [])
+    @TLAName("file_pointer") private(set) package var pointer = 0
 
     var bytes: Set<Byte> { symbols.union([Byte.arbitrary]) }
     var offsets: ClosedRange<Int> { 0...maxOffset }
@@ -26,40 +26,40 @@ package struct RandomAccessFileModel {
         Set(Array.all(of: bytes, counts: 1...maxOffset).map { FileArray(elems: $0) })
     }
 
-    @Action("Seek") mutating func seek(@In(\Self.offsets) offset: Int) {
+    @TLAName("Seek") @Action mutating func seek(@In(\Self.offsets) offset: Int) {
         pointer = offset
     }
 
-    @Action("SetLength") mutating func setLength(@In(\Self.offsets) length: Int) {
+    @TLAName("SetLength") @Action mutating func setLength(@In(\Self.offsets) length: Int) throws {
         // Truncating past the cursor fixes it at EOF. The published spec permits any offset otherwise.
-        let nextPointer = oneOf(offsets)
-        require(content.elems.count <= length || pointer <= length || nextPointer == length)
+        let nextPointer = try #oneOf(offsets)
+        try #when(content.elems.count <= length || pointer <= length || nextPointer == length)
         content = FileArray(elems: (0..<length).map { index in
             index < content.elems.count ? content.elems[index] : Byte.arbitrary
         })
         pointer = nextPointer
     }
 
-    @Action("Read") mutating func read(@In(\Self.arguments) data: FileArray) {
-        require(pointer + data.elems.count <= content.elems.count)
-        require((0..<data.elems.count).allSatisfy { index in
+    @TLAName("Read") @Action mutating func read(@In(\Self.arguments) data: FileArray) throws {
+        try #when(pointer + data.elems.count <= content.elems.count)
+        try #when((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == content.elems[pointer + index]
         })
-        pointer = pointer + data.elems.count
+        pointer += data.elems.count
     }
 
-    @Action("Write") mutating func write(@In(\Self.arguments) data: FileArray) {
-        require(pointer + data.elems.count <= maxOffset)
+    @TLAName("Write") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
+        try #when(pointer + data.elems.count <= maxOffset)
         let end = pointer + data.elems.count
         let length = content.elems.count >= end ? content.elems.count : end
         content = FileArray(elems: (0..<length).map { index in
             index >= pointer && index < end ? data.elems[index - pointer]
                 : index < content.elems.count ? content.elems[index] : Byte.arbitrary
         })
-        pointer = pointer + data.elems.count
+        pointer += data.elems.count
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Array.all(of: bytes).contains(content.elems) && content.elems.count <= maxOffset && offsets.contains(pointer)
     }
 }
@@ -67,7 +67,7 @@ package struct RandomAccessFileModel {
 package enum RandomAccessFileChecks {
     package static var fileContract: RandomAccessFileModel.Machine.ValidationScenario {
         get throws {
-            try .run("FileContract",
+            .run("FileContract",
                 configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
         }
     }

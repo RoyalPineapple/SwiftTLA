@@ -6,9 +6,9 @@ struct InvalidTypedDSLUnknownField {
     enum CarID: String, FiniteTLAValueDomain { case one }
     struct Car: Hashable, Sendable { var floor: Int }
 
-    var cars: [CarID: Car] = [CarID.one: Car(floor: 0)]
+    private(set) var cars: [CarID: Car] = [CarID.one: Car(floor: 0)]
 
-    @Action("advance") mutating func advance() {
+    @Action mutating func advance() {
         cars[.one]!.person = 2
     }
 }

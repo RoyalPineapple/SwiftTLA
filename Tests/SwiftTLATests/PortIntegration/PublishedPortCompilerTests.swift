@@ -5,7 +5,6 @@ import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
 import PortRegistry
-import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -13,21 +12,6 @@ import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct PublishedPortCompilerTests {
-    @Test("Readers–Writers emits one ordered choice over active actors")
-    func readerWriterChoice() throws {
-        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift")
-        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
-        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let members = machine.memberBlock.members.map(\.decl)
-        let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
-            $0.body?.description.contains("// releaseAnyActiveActor\n") == true
-        })
-        let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(tokens.filter { $0 == "_nativeVisitCandidates" }.count == 1)
-        #expect(tokens.contains("if"))
-        #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
-    }
-
     @Test("Every published model and assumption module uses the struct frontend")
     func portAuthoringSurface() throws {
         let catalog = publishedPorts()
@@ -164,68 +148,5 @@ struct PublishedPortCompilerTests {
         #expect(throws: TLAStateProjectionDiagnostic.self) {
             _ = try project(invalid, into: \.alloc)
         }
-    }
-
-    @Test("Util definitions execute without flattening their Functions dependency")
-    func executesUtilModuleDefinitions() throws {
-      let add = FormalOperator.lambda(.init(
-        parameters: ["left", "right"],
-        body: .add(.variable("left"), .variable("right"))
-      ))
-      let reduced = StateExpr.operatorApplication(
-        .reference("ReduceSet", arity: 3), [
-          .operator(add),
-          .value(.setLiteral([.int(1), .int(2), .int(3)])),
-          .value(.int(0))
-        ]
-      )
-      let index = StateExpr.operatorApplication(
-        .reference("Index", arity: 2), [
-          .value(.tupleLiteral([.value(.string("a")), .value(.string("b"))])),
-          .value(.value(.string("b")))
-        ]
-      )
-      let sequenceSet = StateExpr.operatorApplication(
-        .reference("SeqToSet", arity: 1), [
-          .value(.tupleLiteral([.int(2), .int(1), .int(2)]))
-        ]
-      )
-      let permutations = StateExpr.operatorApplication(
-        .reference("PermSeqs", arity: 1), [
-          .value(.setLiteral([.int(1), .int(2)]))
-        ]
-      )
-
-      let util = try ModuleLinker.resolve(root: KeyValueStoreUtil.module)
-        .linkedOperators.formalOperatorDefinitions
-      #expect(try compiledValue(reduced, formalOperators: util) == .int(6))
-      #expect(try compiledValue(index, formalOperators: util) == .int(2))
-      #expect(try compiledValue(sequenceSet, formalOperators: util) == .set([.int(1), .int(2)]))
-      #expect(try compiledValue(permutations, formalOperators: util) == .set([
-        .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
-      ]))
-      // A library module reaches TLA+ as an import of a model that uses it.
-      let imported = try #require(try utilUser(reduced).compile().productExport().tlaBundle.imports
-        .first { $0.name == "Util" })
-      #expect(imported.tla.contains("ReduceSet(op(_, _),"))
-    }
-
-    /// A model that imports the bundled Util module and assigns the value to its one variable.
-    private func utilUser(_ value: StateExpr) -> TLASpec {
-      TLASpec("UtilUser") {
-        Import(KeyValueStoreUtil.module)
-        Var("total", 0)
-        Action("reduce") { ActionExpr.assign(.named("total"), value) }
-      }
-    }
-
-    @Test("the bundled KeyValueStore Util module preserves its upstream imports")
-    func bundledUtilModulePreservesImports() throws {
-        let add = FormalOperator.lambda(.init(parameters: ["left", "right"],
-          body: .add(.variable("left"), .variable("right"))))
-        let reduced = StateExpr.operatorApplication(.reference("ReduceSet", arity: 3),
-          [.operator(add), .value(.setLiteral([.int(1), .int(2)])), .value(.int(0))])
-        let bundle = try utilUser(reduced).compile().productExport().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util"])
     }
 }

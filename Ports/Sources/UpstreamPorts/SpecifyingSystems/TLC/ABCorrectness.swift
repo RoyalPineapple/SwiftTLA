@@ -12,40 +12,40 @@ package struct ABCorrectnessModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    @TLAName("sBit") package var senderBit: Int
-    @TLAName("sAck") package var acknowledgedBit: Int
-    @TLAName("rBit") package var receiverBit: Int
-    package var sent: Datum
-    @TLAName("rcvd") package var receivedValue: Datum
+    @TLAName("sBit") private(set) package var senderBit: Int
+    @TLAName("sAck") private(set) package var acknowledgedBit: Int
+    @TLAName("rBit") private(set) package var receiverBit: Int
+    private(set) package var sent: Datum
+    @TLAName("rcvd") private(set) package var receivedValue: Datum
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        senderBit = oneOf(0...1)
+        senderBit = #anyOf(0...1)
         acknowledgedBit = senderBit
         receiverBit = senderBit
-        sent = oneOf(dataValues)
-        receivedValue = oneOf(dataValues)
+        sent = #anyOf(dataValues)
+        receivedValue = #anyOf(dataValues)
     }
 
-    @Action("CSndNewValue") mutating func send(value: Datum) {
-        require(dataValues.contains(value))
-        require(acknowledgedBit == senderBit)
+    @TLAName("CSndNewValue") @Action mutating func send(value: Datum) throws {
+        try #when(dataValues.contains(value))
+        try #when(acknowledgedBit == senderBit)
         sent = value
         senderBit = 1 - senderBit
     }
 
-    @Action("CRcvMsg", fairness: .weak) mutating func receive() {
-        require(receiverBit != senderBit)
+    @Fair @TLAName("CRcvMsg") @Action mutating func receive() throws {
+        try #when(receiverBit != senderBit)
         receiverBit = senderBit
         receivedValue = sent
     }
 
-    @Action("CRcvAck", fairness: .weak) mutating func acknowledge() {
-        require(receiverBit != acknowledgedBit)
+    @Fair @TLAName("CRcvAck") @Action mutating func acknowledge() throws {
+        try #when(receiverBit != acknowledgedBit)
         acknowledgedBit = receiverBit
     }
 
-    @Invariant("TypeInv") var typeInvariant: Bool {
+    @TLAName("TypeInv") @Invariant var typeInvariant: Bool {
         (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
             && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }

@@ -4,18 +4,18 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "stages")
+@TLAName("stages") @TLAModel
 package struct GlowingStagesModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    package var tee: String = "Hot"
-    package var primer: Int
-    package var dna: Int
-    package var template = 0
-    package var hybrid = 0
-    package var stage: String = "init"
-    package var cycle = 0
+    private(set) package var tee: String = "Hot"
+    private(set) package var primer: Int
+    private(set) package var dna: Int
+    private(set) package var template = 0
+    private(set) package var hybrid = 0
+    private(set) package var stage: String = "init"
+    private(set) package var cycle = 0
 
     init(initialDNA: Int, initialPrimer: Int) {
         self.initialDNA = initialDNA
@@ -24,34 +24,37 @@ package struct GlowingStagesModel {
         dna = initialDNA
     }
 
-    @Action("heat", fairness: .weak) mutating func heat() {
-        require(tee == "Hot" && (stage == "init" || stage == "extended"))
+    @Fair @Action mutating func heat() throws {
+        try #when(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrid
-        template = template + hybrid + 2 * dna
+        template += hybrid + 2 * dna
         dna = 0
         hybrid = 0
     }
 
-    @Action("cool", fairness: .weak) mutating func cool() {
-        require(tee == "TooHot" && stage == "denatured")
+    @Fair @Action mutating func cool() throws {
+        try #when(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Action("anneal", fairness: .weak) mutating func anneal() {
-        require(tee == "Hot" && stage == "ready")
-        let count = oneOf(1...(primer < template ? primer : template))
+    @Fair @Action mutating func anneal() throws {
+        try #when(tee == "Hot" && stage == "ready")
+        // `1..natMin(primer, template)` is empty in TLA+ when the minimum is 0; a Swift range would stop the process there.
+        let limit = primer < template ? primer : template
+        try #when(limit >= 1)
+        let count = try #oneOf(1...limit)
         tee = "Warm"
         stage = "annealed"
-        primer = primer - count
-        template = template - count
+        primer -= count
+        template -= count
         hybrid += count
     }
 
-    @Action("extend", fairness: .weak) mutating func extend() {
-        require(tee == "Warm" && stage == "annealed")
+    @Fair @Action mutating func extend() throws {
+        try #when(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"
@@ -59,18 +62,18 @@ package struct GlowingStagesModel {
         hybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0 && cycle >= 0
             && Set(["init", "ready", "annealed", "extended", "denatured"]).contains(stage)
     }
 
-    @Refinement("cleanSpec") var clean: (configuration: GlowingCleanModel.Configuration, state: GlowingCleanModel.State) {
+    @TLAName("cleanSpec") @Refinement var clean: (configuration: GlowingCleanModel.Configuration, state: GlowingCleanModel.State) {
         (configuration: .init(initialDNA: initialDNA, initialPrimer: initialPrimer),
          state: .init(tee: tee, primer: primer, dna: dna, template: template, hybrid: hybrid))
     }
 
-    @Temporal("primerDepleted") var primerDepleted: TemporalProperty { .eventually(primer == 0) }
+    @Temporal var primerDepleted: TemporalProperty { .eventually(primer == 0) }
 }
 
 package enum GlowingStagesChecks {

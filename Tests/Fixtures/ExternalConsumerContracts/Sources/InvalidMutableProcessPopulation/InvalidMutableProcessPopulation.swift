@@ -1,14 +1,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "InvalidMutableProcessPopulation")
+@TLAName("InvalidMutableProcessPopulation") @TLAModel
 struct InvalidMutableProcessPopulationModel {
-    var activeDevices: Set<String> = ["east", "west"]
+    private(set) var activeDevices: Set<String> = ["east", "west"]
 
-    @Process("algorithm")
-    mutating func visit(@In(\Self.activeDevices) device: String) async {
-        await advance(device)
+    @TLAName("algorithm") @Process
+    private static func visit(@In(\Self.activeDevices) device: String) async throws {
+        try await advance(device)
     }
 
-    mutating func advance(_ device: String) {}
+    @Step private mutating func advance(_ device: String) {}
 }

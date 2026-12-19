@@ -11,7 +11,7 @@ struct CounterexampleReplayTests {
     func onlyMachinesWithDispatchCanReplayBySending() throws {
         var actionable = try Machine.makeMachine(.init(value: 0), configuration: .init(route: 0))
         let initialSnapshot = actionable.snapshot
-        try actionable.send(.enter)
+        try actionable.step(.enter)
         #expect(actionable.snapshot != initialSnapshot)
 
         let actionless: Any = try FiniteSetInitialStateModel.Machine.makeMachine(.init(value: 2))
@@ -46,13 +46,8 @@ struct CounterexampleReplayTests {
         #expect(replay.hasCompleteYieldEvidence(at: 2))
         #expect(!replay.hasCompleteYieldEvidence(at: 3))
         #expect(replay.yields(at: 2).map(\.retained) == [true, false])
-        let coalesced = try #require(replay.yields(at: 2).last?.arm)
         for index in 2...3 {
-            let yields = replay.yields(at: index)
-            let retained = try #require(yields.first(where: \.retained)?.arm)
-            #expect(retained != coalesced)
-            #expect(Machine.authoredBranchLocations[retained] == witness.branch(at: index))
-            #expect(Machine.authoredBranchLocations[retained] != Machine.authoredBranchLocations[coalesced])
+            #expect(replay.yields(at: index).contains { $0.retained })
         }
     }
 
@@ -112,7 +107,7 @@ struct CounterexampleReplayTests {
     }
 
     @Test("public replay carries checked yields after the action constraint rejects an earlier probe")
-    func replaysAfterStatefulActionConstraint() throws {
+    func replaysAfterActionConstraint() throws {
         typealias Constrained = ConstrainedReplayCounter.Machine
         let start = try Constrained.makeMachine()
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
@@ -122,13 +117,14 @@ struct CounterexampleReplayTests {
         #expect(witness.violations == [.invariant(.Safe)])
 
         var checking = CheckingContext(registers: try start.initialCheckingRegisters())
-        let first = try #require(try start.successors(for: .advance, checking: &checking).first)
-        #expect(try !start.satisfiesActionConstraint(to: first, checking: &checking))
-        #expect(checking.registers.inspections == 1)
+        let probe = try #require(try start.successors(for: .probe, checking: &checking).first)
+        #expect(try !start.satisfiesActionConstraint(to: probe, checking: &checking))
+        let advance = try #require(try start.successors(for: .advance, checking: &checking).first)
+        #expect(try start.satisfiesActionConstraint(to: advance, checking: &checking))
 
         var sent: [Constrained.Action] = []
         let replay = try witness.replay(from: start) { machine, action in
-            try machine.send(action)
+            try machine.step(action)
             sent.append(action)
         }
         #expect(replay.dispatch == .callerSupplied)
@@ -138,10 +134,6 @@ struct CounterexampleReplayTests {
         #expect(replay.hasCompleteYieldEvidence(at: 2))
         let yields = replay.yields(at: 2)
         #expect(yields.map(\.retained) == [true, false])
-        let retained = try #require(yields.first?.arm)
-        let coalesced = try #require(yields.last?.arm)
-        #expect(retained != coalesced)
-        #expect(Constrained.authoredBranchLocations[retained] == witness.branch(at: 2))
     }
 
     @Test("a callback installing predicted snapshots cannot claim public dispatch")
@@ -149,11 +141,11 @@ struct CounterexampleReplayTests {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
         let witness = try counterexample(from: start)
         var afterEnter = start
-        try afterEnter.send(.enter)
+        try afterEnter.step(.enter)
         var afterFirstAdvance = afterEnter
-        try afterFirstAdvance.send(.advance)
+        try afterFirstAdvance.step(.advance)
         var afterSecondAdvance = afterFirstAdvance
-        try afterSecondAdvance.send(.advance)
+        try afterSecondAdvance.step(.advance)
         var snapshots = [afterEnter, afterFirstAdvance, afterSecondAdvance].makeIterator()
 
         let replay = try witness.replay(from: start) { machine, _ in
@@ -170,7 +162,7 @@ struct CounterexampleReplayTests {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
         let witness = try counterexample(from: start)
         var entered = start
-        try entered.send(.enter)
+        try entered.step(.enter)
         #expect(entered.state == start.state)
         #expect(entered.snapshot != start.snapshot)
         do {
@@ -185,11 +177,11 @@ struct CounterexampleReplayTests {
             Issue.record("Expected the different starting configuration to be rejected")
         } catch CounterexampleReplayError.configurationMismatch(step: 0) {}
 
-        try otherConfiguration.send(.enter)
+        try otherConfiguration.step(.enter)
         #expect(otherConfiguration.snapshot == entered.snapshot)
         do {
             _ = try witness.replay(from: start, sending: { machine, action in
-                try machine.send(action)
+                try machine.step(action)
                 machine = otherConfiguration
             })
             Issue.record("Expected the substituted configuration to be rejected after the first send")
@@ -203,7 +195,7 @@ struct CounterexampleReplayTests {
         #expect(try start.replay(witness).snapshot == witness.trace.last?.state)
 
         var entered = start
-        try entered.send(.enter)
+        try entered.step(.enter)
         let alternatives = try entered.successors(for: .advance)
         #expect(alternatives.map(\.state.value) == [1, 1])
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
@@ -224,19 +216,6 @@ struct CounterexampleReplayTests {
         } catch CounterexampleReplayError.ambiguousAction(step: 2) {}
     }
 
-    @Test("a coalesced branch cannot replace the retained branch in a witness")
-    func rejectsCrossedEqualYield() throws {
-        let start = try Machine.makeMachine(configuration: .init(route: 0))
-        var witness = try counterexample(from: start)
-        let replay = try witness.replay(from: start)
-        let coalesced = try #require(replay.yields(at: 2).last?.arm)
-        witness.branchIDs[2] = coalesced
-        do {
-            _ = try witness.replay(from: start)
-            Issue.record("Expected the different authored arm to be rejected despite equal snapshots")
-        } catch CounterexampleReplayError.branchEvidenceMismatch(step: 2) {}
-    }
-
     private func counterexample(from machine: Machine) throws -> SafetyCounterexample<Machine> {
         try counterexample(in: machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10))
     }
@@ -250,36 +229,41 @@ struct CounterexampleReplayTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum PublicReplayCounter {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Int>([0, 1, 2])) let route: Int
-    }
+/// Control starts at `enter`, which changes no field, then loops at `advance`. `advance` has two arms at
+/// distinct source locations that add one to `value`. Route 1 refuses the second arm. Route 2 sends the
+/// second arm to `alternate`, which returns to `advance`, so the two arms reach distinct hidden positions.
+@TLAModel
+struct PublicReplayCounter {
+    let route: Int
 
-    @_FixtureState struct State { var value: Int }
-    enum Action: String, CaseIterable, Sendable { case enter, advance, alternate }
+    private(set) var value = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope, value: .value(0))
-            Algorithm("advanceValue") {
-                Do(Action.enter) { Goto(Action.advance) }
-                Do(Action.advance) {
-                    Either {
-                        When(state.value < 2) {
-                            state.value += 1
-                            Goto(Action.advance)
-                        }
-                        When(state.value < 2) {
-                            Guard(config.route != 1)
-                            state.value += 1
-                            If(config.route == 2) { Goto(Action.alternate) } else: { Goto(Action.advance) }
-                        }
-                    }
-                }
-                Do(Action.alternate) { Goto(Action.advance) }
+    @TLAName("advanceValue") @Process private static func process() async throws {
+        try await enter()
+        while true {
+            if try await advance() {
+                try await alternate()
             }
-            Invariant("Safe") { state.value < 2 }
         }
     }
+
+    @Step private func enter() {}
+
+    /// Returns whether control goes to `alternate`.
+    @Step private mutating func advance() throws -> Bool {
+        try #when(value < 2)
+        let arm = try #oneOf(1...2)
+        if arm == 1 {
+            value += 1
+            return false
+        } else {
+            try #when(route != 1)
+            value += 1
+            return route == 2
+        }
+    }
+
+    @Step private func alternate() {}
+
+    @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
 }

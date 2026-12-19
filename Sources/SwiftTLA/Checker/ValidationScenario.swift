@@ -127,8 +127,6 @@ public protocol ModelValidationScenario: Sendable {
     var behavior: ModelBehavior { get }
     var expectations: [Property: ValidationExpectation] { get }
     var deadlockExpectation: ValidationExpectation? { get }
-    var postconditionName: String? { get }
-    var postconditionExpectation: ValidationExpectation? { get }
     func initialMachines() throws -> [Machine]
     func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine>
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
@@ -162,7 +160,6 @@ public protocol ModelValidationScenario: Sendable {
         observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
     func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection
-    func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool?
 }
 
 /// One call to TLC PrintT or Print, in evaluation order.
@@ -226,11 +223,6 @@ extension ModelValidationScenario {
     public var selectedFairnessProfileName: String? { nil }
     public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
     public func checkPublicActions() throws -> [PublicActionResult] { [] }
-    public var postconditionName: String? { nil }
-    public var postconditionExpectation: ValidationExpectation? { nil }
-
-    public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool? { nil }
-
     public func runValidation(maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
@@ -332,9 +324,6 @@ extension ModelValidationScenario {
     public func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let initial = try initialMachines()
-        let postcondition = postconditionName.map {
-            (name: $0, expected: postconditionExpectation ?? .satisfied, evaluate: postconditionSatisfied(after:))
-        }
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
             startingSelection: startingSelection, enumeratesAllInitialStates: enumeratesAllInitialStates && !usesSampledInitialStates,
@@ -342,7 +331,7 @@ extension ModelValidationScenario {
         return try CheckReport(initial: initial, checking: checking.comparingStates(using: stateComparison), maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
-                                                         postcondition: postcondition, publicActions: checkPublicActions()),
+                                                         publicActions: checkPublicActions()),
                                      search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,
                                               run: search(initial, maximumStates: maximumStates)))
     }
@@ -438,7 +427,6 @@ package struct ValidationDeclaration: SpecComponent {
     package var checkingModeSelections: [ValidationCheckingMode] = []
     package var symmetrySelections: [SymmetryReference] = []
     package var viewSelections: [StateExpr] = []
-    package var postconditionSelections: [(name: String?, condition: StateExpr, expected: ValidationExpectation)] = []
 
     package init(name: String, displayLabel: String? = nil, bindings: [ValidationBinding]) {
         self.name = name
@@ -509,14 +497,6 @@ package struct ValidationDeclaration: SpecComponent {
     public func viewing<Value: TLAValueType>(_ value: some TypedExpression<Value>) -> Self {
         var copy = self
         copy.viewSelections.append(value.stateExpr)
-        return copy
-    }
-
-    /// Checks a model-checking result after the configured exploration completes.
-    public func postcondition(_ condition: some TypedExpression<Bool>, name: String? = nil,
-        expecting expected: ValidationExpectation = .satisfied) -> Self {
-        var copy = self
-        copy.postconditionSelections.append((name, condition.stateExpr, expected))
         return copy
     }
 }

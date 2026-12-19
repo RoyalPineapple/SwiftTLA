@@ -101,12 +101,28 @@ struct NestedComposableMacroConformanceTests {
         #expect(build.output.contains("unregistered Swift type MutableReferenceState"))
     }
 
-    @Test("@TLAModel rejects dynamic formal module names")
+    @Test("@TLAName on a model rejects a dynamic module name")
     func modelWithDynamicFormalModuleNameDoesNotTypeCheck() throws {
         let build = try buildExternalConsumer("InvalidDynamicModelName")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("Use a string literal containing a valid TLA+ module name in @TLAModel(named:)."))
+        #expect(build.output.contains("Give the model one TLA+ module name with one `@TLAName(\"Name\")`"))
+    }
+
+    @Test("A leftover module name argument is a compile error that shows @TLAName")
+    func modelNameArgumentDoesNotTypeCheck() throws {
+        let build = try buildExternalConsumer("InvalidModelNameArgument")
+
+        #expect(build.status != 0)
+        #expect(build.output.contains("Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name."))
+    }
+
+    @Test("A leftover process name argument is a compile error that shows @TLAName")
+    func processNameArgumentDoesNotTypeCheck() throws {
+        let build = try buildExternalConsumer("InvalidProcessNameArgument")
+
+        #expect(build.status != 0)
+        #expect(build.output.contains("Write @TLAName(\"Name\") @Process to give the process another TLA+ name."))
     }
 
     @Test("@TLAModel rejects class and actor declarations")

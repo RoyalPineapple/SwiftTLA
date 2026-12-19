@@ -18,7 +18,9 @@ import SwiftTLA
 /// SwiftSyntax's `expand(macroSpecs:)` reparses generated members at its default nesting limit. The bounded
 /// engine generator delegates the other roles to SwiftSyntax and writes the model's formatted members directly.
 package enum MacroExpansionHost {
-    fileprivate static let modelConformances: [TypeSyntax] = ["ModelDefinition", "StateMachine", "ConfiguredGeneratedModel"]
+    fileprivate static let modelConformances: [TypeSyntax] = [
+        "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel"
+    ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
     package struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
@@ -67,6 +69,10 @@ package enum MacroExpansionHost {
     package struct VariantValueMacro: VariantValueExpansion {}
     package struct SharedTypeMacro: SharedTypeExpansion {}
     package struct LibraryMacro: LibraryExpansion {}
+    package struct WhenMacro: WhenExpansion {}
+    package struct OneOfMacro: OneOfExpansion {}
+    package struct AnyOfMacro: AnyOfExpansion {}
+    package struct ChooseMacro: ChooseExpansion {}
 
     package static let macros: [String: MacroSpec] = [
         "TLAModel": MacroSpec(type: ModelMacro.self, conformances: modelConformances),
@@ -78,14 +84,11 @@ package enum MacroExpansionHost {
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
-        "TLAInstance": MacroSpec(type: FormalNameMacro.self),
-        "Control": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Process": MacroSpec(type: FormalNameMacro.self),
-        "Procedure": MacroSpec(type: FormalNameMacro.self),
-        "Postcondition": MacroSpec(type: FormalNameMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
+        "Step": MacroSpec(type: FormalNameMacro.self),
         "Invariant": MacroSpec(type: FormalNameMacro.self),
         "Initial": MacroSpec(type: FormalNameMacro.self),
         "Refinement": MacroSpec(type: FormalNameMacro.self),
@@ -95,9 +98,16 @@ package enum MacroExpansionHost {
         "Constraint": MacroSpec(type: FormalNameMacro.self),
         "ActionConstraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
+        "Wiring": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
-        "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
-        "TLAEffects": MacroSpec(type: EffectsMacro.self),
+        "Fair": MacroSpec(type: FormalNameMacro.self),
+        "Unfair": MacroSpec(type: FormalNameMacro.self),
+        "In": MacroSpec(type: ConfigurationDomainMacro.self),
+        "Effects": MacroSpec(type: EffectsMacro.self),
+        "when": MacroSpec(type: WhenMacro.self),
+        "oneOf": MacroSpec(type: OneOfMacro.self),
+        "anyOf": MacroSpec(type: AnyOfMacro.self),
+        "choose": MacroSpec(type: ChooseMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [
             "TLALinked", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue"
         ]),
@@ -138,6 +148,20 @@ extension MacroExpansionHost {
         return source
     }
 
+    /// The `@TLAModel` attribute of an engine model. A `@Fair` mark may stand beside it and no other attribute.
+    private static func modelAttribute(of declaration: any DeclGroupSyntax) -> AttributeSyntax? {
+        var model: AttributeSyntax?
+        for element in declaration.attributes {
+            guard case .attribute(let attribute) = element else { return nil }
+            switch attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text {
+            case "TLAModel" where model == nil: model = attribute
+            case "Fair": continue
+            default: return nil
+            }
+        }
+        return model
+    }
+
     /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, and optional extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
@@ -145,8 +169,7 @@ extension MacroExpansionHost {
         let declarations = file.statements.dropFirst(imports.count)
         guard let original = declarations.first?.item.asProtocol(DeclGroupSyntax.self),
               original.is(StructDeclSyntax.self) || original.is(EnumDeclSyntax.self),
-              original.attributes.count == 1, case .attribute(let attribute)? = original.attributes.first,
-              attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel",
+              let attribute = Self.modelAttribute(of: original),
               declarations.dropFirst().allSatisfy({ $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true }) else {
             throw EngineExpansionError.unsupportedLayout
         }

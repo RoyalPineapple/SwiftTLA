@@ -4,17 +4,17 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Boulanger")
+@TLAName("Boulanger") @TLAModel
 package struct BoulangerModel {
     @TLAName("N") package let processCount: Int
     @TLAName("MaxNat") package let maximumNatural: Int
 
-    @TLAName("num") package var numbers: [Int: Int]
-    @TLAName("flag") package var choosing: [Int: Bool]
-    @Control var unchecked: [Int: Set<Int>]
-    @Control @TLAName("max") var maxima: [Int: Int]
-    @Control @TLAName("nxt") var nextMembers: [Int: Int]
-    @Control var previous: [Int: Int]
+    @TLAName("num") private(set) package var numbers: [Int: Int]
+    @TLAName("flag") private(set) package var choosing: [Int: Bool]
+    private(set) var unchecked: [Int: Set<Int>]
+    @TLAName("max") private(set) var maxima: [Int: Int]
+    @TLAName("nxt") private(set) var nextMembers: [Int: Int]
+    private(set) var previous: [Int: Int]
 
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
@@ -33,45 +33,45 @@ package struct BoulangerModel {
     @Assumption var validMaximum: Bool { maximumNatural >= 0 }
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
-    @Process("Boulanger")
-    mutating func boulanger(@In(\Self.processes) id: Int) async {
+    @Fair @TLAName("Boulanger") @Process
+    private static func boulanger(@In(\Self.processes) id: Int) async throws {
         while true {
-            await outside(id)
-            await beginChoosing(id)
-            let maximum = await findMaximum(id)
-            await chooseTicket(id, above: maximum)
-            await finishChoosing(id)
-            while let peer = await selectPeer(id) {
-                guard await waitForTicket(id, peer: peer) else { break }
+            try await outside(id)
+            try await beginChoosing(id)
+            let maximum = try await findMaximum(id)
+            try await chooseTicket(id, above: maximum)
+            try await finishChoosing(id)
+            while let peer = try await selectPeer(id) {
+                guard try await waitForTicket(id, peer: peer) else { break }
             }
-            await criticalSection(id)
-            await releaseTicket(id)
+            try await criticalSection(id)
+            try await releaseTicket(id)
         }
     }
 
     @TLAName("ncs")
-    func outside(_ id: Int) {}
+    @Unfair @Step private func outside(_ id: Int) {}
 
     @TLAName("e1")
-    mutating func beginChoosing(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
         } else {
             choosing[id] = true
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             maxima[id] = 0
             return .completed()
         }
     }
 
     @TLAName("e2")
-    mutating func findMaximum(_ id: Int) -> Progress<Int> {
+    @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
         if unchecked[id]!.isEmpty {
             return .completed(maxima[id]!)
         } else {
-            let other = oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             unchecked[id]!.remove(other)
             if numbers[other]! > maxima[id]! {
                 maxima[id] = numbers[other]!
@@ -81,10 +81,10 @@ package struct BoulangerModel {
     }
 
     @TLAName("e3")
-    mutating func chooseTicket(_ id: Int, above maximum: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
+        let retry = try #oneOf(Set([false, true]))
         if retry {
-            let ticket = oneOf(tickets)
+            let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {
@@ -94,40 +94,39 @@ package struct BoulangerModel {
     }
 
     @TLAName("e4")
-    mutating func finishChoosing(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
         } else {
             choosing[id] = false
-            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting(Set([id]))
+            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting([id])
             return .completed()
         }
     }
 
     @TLAName("w1")
-    mutating func selectPeer(_ id: Int) -> Int? {
+    @Step private mutating func selectPeer(_ id: Int) throws -> Int? {
         if unchecked[id]!.isEmpty {
             return nil
         } else {
-            let other = oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             nextMembers[id] = other
-            require(!choosing[other]!)
+            try #when(!choosing[other]!)
             previous[id] = -1
             return nextMembers[id]!
         }
     }
 
     @TLAName("w2")
-    mutating func waitForTicket(_ id: Int, peer other: Int) -> Progress<Bool> {
+    @Step private mutating func waitForTicket(_ id: Int, peer other: Int) -> Progress<Bool> {
         let mine = numbers[id]!
         let theirs = numbers[other]!
         let observed = previous[id]!
         if theirs == 0 || mine < theirs || (mine == theirs && id < other) || (observed != -1 && theirs != observed) {
-            let remaining = unchecked[id]!.subtracting(Set([other]))
-            unchecked[id] = remaining
-            return .completed(!remaining.isEmpty)
+            unchecked[id]!.remove(other)
+            return .completed(!unchecked[id]!.isEmpty)
         } else {
             previous[id] = theirs
             return .pending
@@ -135,13 +134,13 @@ package struct BoulangerModel {
     }
 
     @TLAName("cs")
-    func criticalSection(_ id: Int) {}
+    @Step private func criticalSection(_ id: Int) {}
 
     @TLAName("exit")
-    mutating func releaseTicket(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
+        let retry = try #oneOf(Set([false, true]))
         if retry {
-            let ticket = oneOf(tickets)
+            let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {
@@ -150,71 +149,70 @@ package struct BoulangerModel {
         }
     }
 
-    @Fairness var fairScheduling: FairnessRule<Action> {
-        .weakForEachProcess(excluding: [.outside])
-    }
-
     @Constraint var withinTicketBound: Bool {
         processes.allSatisfy { id in numbers[id]! < maximumNatural }
     }
 
-    @Invariant("MutualExclusion") var mutualExclusion: Bool {
+    @TLAName("MutualExclusion") @Invariant var mutualExclusion: Bool {
         processes.allSatisfy { first in
             processes.allSatisfy { second in
-                first == second || !(position(of: first) == .criticalSection && position(of: second) == .criticalSection)
+                first == second || !(position[first] == .criticalSection && position[second] == .criticalSection)
             }
         }
     }
 
     var validState: Bool {
-        Dictionary.all(from: processes, to: tickets).contains(numbers)
-            && Dictionary.all(from: processes, to: Set([false, true])).contains(choosing)
-            && Dictionary.all(from: processes, to: Set.all(subsetsOf: processes)).contains(unchecked)
-            && Dictionary.all(from: processes, to: tickets).contains(maxima)
-            && Dictionary.all(from: processes, to: processes).contains(nextMembers)
-            && Dictionary.all(from: processes, to: -1...maximumNatural).contains(previous)
+        Set(numbers.keys) == Set(processes) && Set(choosing.keys) == Set(processes) && Set(unchecked.keys) == Set(processes)
+            && Set(maxima.keys) == Set(processes) && Set(nextMembers.keys) == Set(processes) && Set(previous.keys) == Set(processes)
             && processes.allSatisfy { id in
-                position(of: id) == .outside || position(of: id) == .beginChoosing
-                    || position(of: id) == .findMaximum || position(of: id) == .chooseTicket
-                    || position(of: id) == .finishChoosing || position(of: id) == .selectPeer
-                    || position(of: id) == .waitForTicket || position(of: id) == .criticalSection
-                    || position(of: id) == .releaseTicket
+                tickets.contains(numbers[id]!)
+                    && unchecked[id]!.isSubset(of: Set(processes))
+                    && tickets.contains(maxima[id]!)
+                    && processes.contains(nextMembers[id]!)
+                    && (-1...maximumNatural).contains(previous[id]!)
+            }
+            && processes.allSatisfy { id in
+                position[id] == .outside || position[id] == .beginChoosing
+                    || position[id] == .findMaximum || position[id] == .chooseTicket
+                    || position[id] == .finishChoosing || position[id] == .selectPeer
+                    || position[id] == .waitForTicket || position[id] == .criticalSection
+                    || position[id] == .releaseTicket
             }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool { validState }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { validState }
 
-    @Invariant("Inv") var inductiveInvariant: Bool {
+    @TLAName("Inv") @Invariant var inductiveInvariant: Bool {
         validState && processes.allSatisfy { id in
-            let waiting = position(of: id) == .selectPeer || position(of: id) == .waitForTicket
-            let critical = position(of: id) == .criticalSection
-            let inactiveTicket = !(position(of: id) == .outside || position(of: id) == .beginChoosing
-                || position(of: id) == .findMaximum) || numbers[id]! == 0
-            let activeTicket = !(position(of: id) == .finishChoosing || waiting || critical) || numbers[id]! != 0
-            let choosingFlag = !(position(of: id) == .findMaximum || position(of: id) == .chooseTicket) || choosing[id]!
+            let waiting = position[id] == .selectPeer || position[id] == .waitForTicket
+            let critical = position[id] == .criticalSection
+            let inactiveTicket = !(position[id] == .outside || position[id] == .beginChoosing
+                || position[id] == .findMaximum) || numbers[id]! == 0
+            let activeTicket = !(position[id] == .finishChoosing || waiting || critical) || numbers[id]! != 0
+            let choosingFlag = !(position[id] == .findMaximum || position[id] == .chooseTicket) || choosing[id]!
             let next = nextMembers[id]!
-            let distinctNext = position(of: id) != .waitForTicket || next != id
-            let excludesSelf = !(waiting || position(of: id) == .findMaximum) || !unchecked[id]!.contains(id)
-            let peerObserved = (position(of: next) == .findMaximum && !unchecked[next]!.contains(id))
-                || position(of: next) == .chooseTicket
-            let observedMaximum = !(position(of: id) == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
-            let nextCompeting = position(of: next) == .finishChoosing || position(of: next) == .selectPeer
-                || position(of: next) == .waitForTicket || position(of: next) == .criticalSection
-            let changedTicket = position(of: id) == .waitForTicket && previous[id]! != -1
+            let distinctNext = position[id] != .waitForTicket || next != id
+            let excludesSelf = !(waiting || position[id] == .findMaximum) || !unchecked[id]!.contains(id)
+            let peerObserved = (position[next] == .findMaximum && !unchecked[next]!.contains(id))
+                || position[next] == .chooseTicket
+            let observedMaximum = !(position[id] == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
+            let nextCompeting = position[next] == .finishChoosing || position[next] == .selectPeer
+                || position[next] == .waitForTicket || position[next] == .criticalSection
+            let changedTicket = position[id] == .waitForTicket && previous[id]! != -1
                 && previous[id]! != numbers[next]! && nextCompeting
             return inactiveTicket && activeTicket && choosingFlag && distinctNext && excludesSelf && observedMaximum
                 && processes.allSatisfy { other in
                     let passed = waiting && !unchecked[id]!.contains(other)
                     let mine = numbers[id]!
                     let theirs = numbers[other]!
-                    let idle = position(of: other) == .outside || position(of: other) == .beginChoosing
-                        || position(of: other) == .releaseTicket
+                    let idle = position[other] == .outside || position[other] == .beginChoosing
+                        || position[other] == .releaseTicket
                     let laterMaximum = maxima[other]! >= mine || (other > id && maxima[other]! + 1 == mine)
-                    let scanning = position(of: other) == .findMaximum && (unchecked[other]!.contains(id) || laterMaximum)
-                    let selecting = position(of: other) == .chooseTicket && laterMaximum
-                    let peerWaiting = position(of: other) == .selectPeer || position(of: other) == .waitForTicket
+                    let scanning = position[other] == .findMaximum && (unchecked[other]!.contains(id) || laterMaximum)
+                    let selecting = position[other] == .chooseTicket && laterMaximum
+                    let peerWaiting = position[other] == .selectPeer || position[other] == .waitForTicket
                     let laterTicket = mine < theirs || (mine == theirs && id < other)
-                    let competing = (position(of: other) == .finishChoosing || peerWaiting) && laterTicket
+                    let competing = (position[other] == .finishChoosing || peerWaiting) && laterTicket
                         && (!peerWaiting || unchecked[other]!.contains(id))
                     let firstTicket = mine == 1 && id < other
                     let before = mine > 0 && (idle || scanning || selecting || competing || firstTicket)

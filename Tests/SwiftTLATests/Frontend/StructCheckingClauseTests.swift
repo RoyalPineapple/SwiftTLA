@@ -9,7 +9,7 @@ struct StructCheckingClauseTests {
     @Test("A symmetry pair permutes its configured sets independently")
     func independentSymmetry() throws {
         let model = try compiledFixture(IndependentSymmetryCounter.self, in: fixture)
-        let configuration = try IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
+        let configuration = IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
         let bundle = try model.render(configuration: configuration).tlaBundle
         #expect(bundle.tla.contains("Symmindividual == Permutations(clients) \\union Permutations(keys)"))
         #expect(!bundle.cfg.contains("SYMMETRY"))
@@ -70,7 +70,7 @@ struct StructCheckingClauseTests {
             var n = 0
             var empty: Bool { n == 0 }
             @Assumption var legal: Bool { empty }
-            @Action("Inc") mutating func inc() { n += 1 }
+            @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }
         """
         do {
@@ -94,7 +94,7 @@ struct StructCheckingClauseTests {
         @TLAModel struct Bad {
             var n = 0
             \(rule)
-            @Action("Inc") mutating func inc() { n += 1 }
+            @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {

@@ -14,8 +14,8 @@ package struct VoucherLifeCycleModel {
     package enum Phase: String, CaseIterable { case initial = "init", working, done }
     @TLAName("V") package let vouchers: Set<Voucher>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: Status]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: Phase]
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: Status]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: Phase]
 
     init(vouchers: Set<Voucher>) {
         self.vouchers = vouchers
@@ -23,38 +23,37 @@ package struct VoucherLifeCycleModel {
         lifecyclePhase = Dictionary(uniqueKeysWithValues: vouchers.map { v in (v, Phase.initial) })
     }
 
-    @Action("Issue") mutating func issue(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
+    @TLAName("Issue") @Action mutating func issue(v: Voucher) throws {
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
         voucherStatus[v] = .valid
         lifecyclePhase[v] = .working
     }
 
-    @Action("Transfer") mutating func transfer(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid)
+    @TLAName("Transfer") @Action mutating func transfer(v: Voucher) throws {
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid)
     }
 
-    @Action("Redeem") mutating func redeem(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+    @TLAName("Redeem") @Action mutating func redeem(v: Voucher) throws {
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .redeemed
         lifecyclePhase[v] = .done
     }
 
-    @Action("Cancel") mutating func cancel(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+    @TLAName("Cancel") @Action mutating func cancel(v: Voucher) throws {
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .cancelled
         lifecyclePhase[v] = .done
     }
 
-    @Invariant("VTypeOK") var typeOK: Bool {
-        Dictionary.all(from: vouchers, to: Set<Status>([.phantom, .valid, .redeemed, .cancelled])).contains(voucherStatus)
-            && Dictionary.all(from: vouchers, to: Set<Phase>([.initial, .working, .done])).contains(lifecyclePhase)
+    @TLAName("VTypeOK") @Invariant var typeOK: Bool {
+        Set(voucherStatus.keys) == vouchers && Set(lifecyclePhase.keys) == vouchers
     }
 
-    @Invariant("VConsistent") var consistent: Bool {
+    @TLAName("VConsistent") @Invariant var consistent: Bool {
         vouchers.allSatisfy { v in
             (lifecyclePhase[v]! == .done && (voucherStatus[v]! == .redeemed || voucherStatus[v]! == .cancelled))
                 || (lifecyclePhase[v]! == .initial && voucherStatus[v]! == .phantom)
