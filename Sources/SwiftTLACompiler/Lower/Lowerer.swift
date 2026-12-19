@@ -192,6 +192,9 @@ struct Lowerer {
         var parameterDomains: [BinderID: IRExpr] = [:]
         // A parameter without a domain has no entry: its value is always given.
         for (declaration, parameter) in zip(spec.parameters, layout.parameters) {
+            // The module names every member of the parameter's finite types, so each one is a declared model value.
+            try validateValue(.set(Set(declaration.typeModelValues.map(TLAValue.constant))),
+                at: "parameters.\(declaration.reference.name).type")
             guard let domain = declaration.domain else { continue }
             parameterDomains[parameter.binder] = try lower(domain,
                 at: "parameters.\(declaration.reference.name).domain", scope: rootScope)

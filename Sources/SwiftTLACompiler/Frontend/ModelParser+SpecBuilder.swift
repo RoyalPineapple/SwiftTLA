@@ -225,12 +225,24 @@ extension ParserSession {
                 }
                 domain = choice.domain
             }
-            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
+            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain,
+                typeModelValues: typeModelValues(of: shape)))
             configurationParameters[field.name] = (reference, shape)
             if authoredState.namesFieldsBare {
                 sourceScope = sourceScope.extending(binding: field.name, to: .parameter(reference), shape: shape)
             }
         }
+    }
+
+    /// The model values of every finite enum `type` holds, in name order.
+    func typeModelValues(of type: CompiledValueType) -> [String] {
+        var members: [CompiledValue] = []
+        var pending = [type]
+        while let type = pending.popLast() {
+            members += sourceTypeResolver.enums.declaredMembers(of: type) ?? []
+            pending.append(contentsOf: type.components)
+        }
+        return CompiledValue.modelValueNames(in: members).sorted()
     }
 
     /// Registers each authored State field as a variable and declares it in the source scope.
@@ -356,7 +368,8 @@ extension ParserSession {
                     let reference = ParameterReference(name: sourceName, tlaName: try requestedTLAName(call, declaration: sourceName), displayLabel: displayLabel,
                         sourceOffset: binding.positionAfterSkippingLeadingTrivia.utf8Offset,
                         sourceLength: binding.trimmedDescription.utf8.count)
-                    components.parameters.append(.init(reference: reference, swiftType: typeName, domain: domain))
+                    components.parameters.append(.init(reference: reference, swiftType: typeName, domain: domain,
+                        typeModelValues: typeModelValues(of: shape)))
                     sourceScope = sourceScope.extending(binding: sourceName, to: .parameter(reference), shape: shape)
                 } catch let diagnostic as SourceParseDiagnostic {
                     components.diagnostics.append(diagnostic)
