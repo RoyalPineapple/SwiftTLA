@@ -1,0 +1,42 @@
+name: Exported TLA+
+
+# The committed TLA+ export of the example models must match their Swift sources, and the pinned
+# TLC must report for each module what Tests/SwiftTLAGateTests/Exported.expected says.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exported-tla-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Exported TLA+ is fresh and TLC agrees
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch the pinned TLC and Java
+        env:
+          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+          FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
+      - name: Check the export and run TLC
+        env:
+          FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
+        run: |
+          set -euo pipefail
+          swift --version
+          export TLC_JAR="$FINITE_GRAPH_TOOL_ROOT/downloads/stock-tlc/tla2tools.jar"
+          JAVA="$(find "$FINITE_GRAPH_TOOL_ROOT" -path '*/bin/java' -type f | head -1)"
+          test -x "$JAVA"
+          export JAVA
+          scripts/check-exported-tla.sh

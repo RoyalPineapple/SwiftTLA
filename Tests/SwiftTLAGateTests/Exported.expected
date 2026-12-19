@@ -1,0 +1,7 @@
+# What TLC must report for each exported module: `ok <distinct states>` or `violates <invariant>`.
+# The numbers for ok rows were counted separately from TLC; see the pull request that added them.
+Counter ok 11
+Divider ok 17
+DividerUnguarded violates divide_defined
+Seats ok 2
+SeatsAmbiguous violates take_defined

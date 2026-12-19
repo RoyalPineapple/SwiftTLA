@@ -1,0 +1,142 @@
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+/// Step bodies to checked statements.
+struct StmtReader {
+    let expressions: ExprReader
+
+    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            var result: [Stmt] = []
+            for item in block { result += try statement(item, &inner) }
+            return result
+        }
+    }
+
+    private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        let at = expressions.span(item)
+        if let declaration = item.item.as(VariableDeclSyntax.self) {
+            guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
+                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
+            else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
+            var expected: ModelType?
+            if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
+            let read = try expressions.read(value, &scope, expecting: expected)
+            return [.local(scope.bind(name, read.type, at: at), read, at)]
+        }
+        var expression = item.item.as(ExprSyntax.self)
+        if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
+        guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
+        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+
+        if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
+            guard macro.arguments.count == 1, let only = macro.arguments.first, only.label == nil, macro.trailingClosure == nil else {
+                throw expressions.refuse(macro, "Write `try #when(condition)`.")
+            }
+            return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
+        }
+        if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
+        if let infix = expression.as(InfixOperatorExprSyntax.self) {
+            let target = try field(infix.leftOperand, scope)
+            if infix.operator.is(AssignmentExprSyntax.self) {
+                return [.assign(target.id, try expressions.read(infix.rightOperand, &scope, expecting: target.type), at)]
+            }
+            if let token = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator, let op = Subset.compound[token.text] {
+                let old = Expr.field(target.id, target.type, at: expressions.span(infix.leftOperand))
+                let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)
+                do { return [.assign(target.id, try Expr.apply(op, [old, operand], at: at), at)] } catch {
+                    throw expressions.refuse(infix, "This does not type-check in the subset: \(error.description).")
+                }
+            }
+        }
+        if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+            let base = access.base, access.declName.baseName.text == "append", let only = call.arguments.first, call.arguments.count == 1 {
+            let target = try field(base, scope)
+            let old = Expr.field(target.id, target.type, at: expressions.span(base))
+            let element = try expressions.read(only.expression, &scope, expecting: target.type.element)
+            do { return [.assign(target.id, try Expr.apply(.arrayAppending, [old, element], at: at), at)] } catch {
+                throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
+            }
+        }
+        throw expressions.refuse(item, "This kind of statement is not in the subset.")
+    }
+
+    private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> Stmt {
+        let at = expressions.span(node)
+        guard node.conditions.count == 1, let only = node.conditions.first else {
+            throw expressions.refuse(node.conditions, "An `if` has one condition in the subset; join several with `&&`.")
+        }
+        var otherwise: [Stmt] = []
+        switch node.elseBody {
+        case .none: break
+        case .codeBlock(let block): otherwise = try read(block.statements, &scope)
+        case .ifExpr(let chained): otherwise = [try branch(chained, &scope)]
+        }
+        switch only.condition {
+        case .expression(let condition):
+            let test = try expressions.read(condition, &scope, expecting: .bool)
+            return .branch(test, then: try read(node.body.statements, &scope), else: otherwise, at)
+        case .optionalBinding(let binding):
+            // `if let x = optional { ... }`: test for a value, then name it inside the arm.
+            let pattern = binding.pattern.as(IdentifierPatternSyntax.self)
+            guard binding.bindingSpecifier.tokenKind == .keyword(.let), let name = pattern?.identifier.text else {
+                throw expressions.refuse(binding, "Write `if let name = optional`.")
+            }
+            let source = binding.initializer?.value ?? ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
+            let optional = try expressions.read(source, &scope)
+            do {
+                let empty = try Expr.apply(.optionalIsNil, [optional], at: at)
+                let value = try Expr.apply(.optionalUnwrap, [optional], at: at)
+                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                    let id = inner.bind(name, value.type, at: expressions.span(binding))
+                    return [.local(id, value, at)] + (try read(node.body.statements, &inner))
+                }
+                return .branch(try Expr.apply(.not, [empty], at: at), then: then, else: otherwise, at)
+            } catch let error as Expr.Malformed {
+                throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
+            } catch let error as Refusal {
+                throw error
+            } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
+        default:
+            throw expressions.refuse(only, "This kind of condition is not in the subset.")
+        }
+    }
+
+    /// The property an assignment changes: `name` or `self.name`.
+    private func field(_ node: ExprSyntax, _ scope: Scope) throws(Refusal) -> (id: FieldID, type: ModelType) {
+        var name: String?
+        if let reference = node.as(DeclReferenceExprSyntax.self) { name = reference.baseName.text }
+        if let access = node.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            name = access.declName.baseName.text
+        }
+        guard let name, let (id, type) = scope.field(name) else {
+            throw expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
+        }
+        return (id, type)
+    }
+}
+
+/// Written types to model types.
+struct TypeReader {
+    let expressions: ExprReader
+
+    func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let optional = node.as(OptionalTypeSyntax.self) {
+            let wrapped = try read(optional.wrappedType)
+            guard !wrapped.isOptional else { throw expressions.refuse(node, "An optional of an optional is not in the subset.") }
+            return .optional(wrapped)
+        }
+        if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
+        if let named = node.as(IdentifierTypeSyntax.self) {
+            switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
+            case ("Int", nil): return .int
+            case ("Bool", nil): return .bool
+            case ("String", nil): return .string
+            case ("Set", .type(let element)?): return .set(try read(element))
+            case ("Array", .type(let element)?): return .array(try read(element))
+            default: break
+            }
+        }
+        throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+    }
+}

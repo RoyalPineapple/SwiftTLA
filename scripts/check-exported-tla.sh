@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Checks the committed TLA+ export of the example models.
+#
+#   1. The committed files are what the sources give now.
+#   2. TLC, an independent tool, reports for each module what Exported.expected says.
+#
+# TLC_JAR and JAVA name the pinned TLC and a Java to run it; without TLC_JAR only step 1 runs.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MODELS="$ROOT/Tests/SwiftTLAGateTests/Models"
+EXPORTED="$ROOT/Tests/SwiftTLAGateTests/Exported"
+EXPECTED="$ROOT/Tests/SwiftTLAGateTests/Exported.expected"
+cd "$ROOT"
+swift run swifttla-export --check --output "$EXPORTED" "$MODELS"
+if [ -z "${TLC_JAR:-}" ]; then
+    echo "TLC_JAR is not set: the exported modules were not run through TLC"
+    exit 0
+fi
+JAVA="${JAVA:-java}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+failed=0
+checked=0
+while read -r name verdict detail; do
+    case "$name" in ''|'#'*) continue ;; esac
+    cp "$EXPORTED/$name.tla" "$EXPORTED/$name.cfg" "$WORK/"
+    log="$WORK/$name.log"
+    (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$name.tla" > "$log" 2>&1) || true
+    if grep -q "Model checking completed. No error has been found." "$log"; then
+        actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
+    elif grep -q "Invariant .* is violated" "$log"; then
+        actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "The invariant of .* is equal to FALSE" "$log"; then
+        # TLC's wording when the invariant does not read the state at all.
+        actual="violates $(sed -n 's/.*The invariant of \([A-Za-z0-9_]*\) is equal to FALSE.*/\1/p' "$log" | head -1)"
+    else
+        actual="failed"
+    fi
+    if [ "$actual" = "$verdict $detail" ]; then
+        echo "$name: $actual"
+    else
+        echo "$name: expected '$verdict $detail', TLC says '$actual'" >&2
+        tail -20 "$log" >&2
+        failed=1
+    fi
+    checked=$((checked + 1))
+done < "$EXPECTED"
+count=$(find "$EXPORTED" -name '*.tla' | wc -l | tr -d ' ')
+if [ "$checked" != "$count" ]; then
+    echo "$count modules are exported but $checked have an expectation in Exported.expected" >&2
+    failed=1
+fi
+exit "$failed"

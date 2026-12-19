@@ -55,6 +55,21 @@ let package = Package(
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], exclude: ["Goldens"], swiftSettings: settings),
+        // The only refuser: Swift source in, checked model or diagnostics out.
+        .target(name: "SwiftTLAGate", dependencies: [
+            "SwiftTLACheckedModel",
+            .product(name: "SwiftOperators", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ], swiftSettings: settings),
+        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGate", "SwiftTLAExport", "SwiftTLACheckedModel"],
+            exclude: ["Models", "Exported", "Exported.expected"], swiftSettings: settings),
+        // Writes the committed .tla and .cfg files; `--check` is what CI runs.
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGate", "SwiftTLAExport"], swiftSettings: settings),
+        .plugin(name: "ExportTLA", capability: .command(
+            intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
+            permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
+            dependencies: ["swifttla-export"]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),

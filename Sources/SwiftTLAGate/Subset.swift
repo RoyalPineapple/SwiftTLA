@@ -1,0 +1,40 @@
+import SwiftTLACheckedModel
+
+/// The accepted subset, as tables. A Swift operator or member that is not a row here is refused.
+enum Subset {
+    /// `a op b`, tried in order; the first row whose operation takes the operand types wins.
+    static let infix: [String: [Op]] = [
+        "+": [.intAdd], "-": [.intSubtract], "*": [.intMultiply], "/": [.intDivide], "%": [.intRemainder],
+        "<": [.intLess], "<=": [.intLessOrEqual], ">": [.intGreater], ">=": [.intGreaterOrEqual],
+        "==": [.equal], "!=": [.notEqual], "&&": [.and], "||": [.or], "...": [.closedRange]
+    ]
+
+    static let prefix: [String: Op] = ["!": .not, "-": .intNegate]
+
+    /// `x += e` and friends: the operation applied to the old value.
+    static let compound: [String: Op] = ["+=": .intAdd, "-=": .intSubtract, "*=": .intMultiply, "/=": .intDivide, "%=": .intRemainder]
+
+    /// `base.name`, by the kind of `base`.
+    static func property(_ name: String, on type: ModelType) -> Op? {
+        switch (type, name) {
+        case (.set, "count"): .setCount
+        case (.set, "isEmpty"): .setIsEmpty
+        case (.array, "count"): .arrayCount
+        default: nil
+        }
+    }
+
+    /// `base.name(argument)`, by the kind of `base`.
+    static func method(_ name: String, on type: ModelType) -> Op? {
+        switch (type, name) {
+        case (.set, "contains"): .setContains
+        case (.set, "union"): .setUnion
+        case (.set, "intersection"): .setIntersection
+        case (.set, "subtracting"): .setSubtracting
+        default: nil
+        }
+    }
+
+    /// `base.name { element in condition }`.
+    static let closures: [String: Expr.Quantifier] = ["allSatisfy": .allSatisfy, "contains": .containsWhere, "filter": .filter]
+}

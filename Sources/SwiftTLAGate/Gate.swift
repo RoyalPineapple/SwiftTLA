@@ -1,0 +1,57 @@
+import SwiftOperators
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+/// The only place a model is accepted or refused.
+///
+/// Swift source goes in. For each `@TLAModel` struct, either a checked `Model` comes out or one
+/// or more diagnostics do, each at the authored code it is about. The macro and the export
+/// command both call this, so they cannot disagree about what the subset is.
+public enum Gate {
+    public struct Result: Sendable {
+        public let models: [Model]
+        public let diagnostics: [Diagnostic]
+    }
+
+    public static func check(source: String, file: String) -> Result {
+        let parsed = Parser.parse(source: source)
+        // Fold `a + b * c` into a tree once, with Swift's own precedence table.
+        let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
+        let tree = folded.as(SourceFileSyntax.self) ?? parsed
+        let locations = SourceLocationConverter(fileName: file, tree: tree)
+        var models: [Model] = []
+        var diagnostics: [Diagnostic] = []
+        for item in tree.statements {
+            guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
+            var reader = ModelReader(file: file)
+            if let model = reader.read(declaration) { models.append(model) }
+            diagnostics += reader.refusals.map { Diagnostic($0, locations) }
+        }
+        return Result(models: models, diagnostics: diagnostics)
+    }
+}
+
+/// A refusal shown to the author.
+public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
+    public let message: String
+    public let span: SourceSpan
+    public let line: Int
+    public let column: Int
+
+    init(_ refusal: Refusal, _ locations: SourceLocationConverter) {
+        message = refusal.message
+        span = refusal.span
+        let location = locations.location(for: AbsolutePosition(utf8Offset: refusal.span.utf8.lowerBound))
+        line = location.line
+        column = location.column
+    }
+
+    public var description: String { "\(span.file):\(line):\(column): error: \(message)" }
+}
+
+/// Why a piece of Swift is outside the subset, and where it is.
+struct Refusal: Error {
+    let message: String
+    let span: SourceSpan
+}
