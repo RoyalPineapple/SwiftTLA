@@ -697,36 +697,3 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         Self(property: property, name: name, kind: .temporal(formula))
     }
 }
-
-/// A check of a system: the claims it selects, with what each is expected to do.
-public struct SystemValidationScenario<Spec: SystemSpecification>: ModelValidationScenario {
-    public typealias Machine = SystemMachine<Spec>
-    public typealias Property = Spec.Property
-
-    public let name: String
-    public let displayName: String
-    public let checkingMode: ValidationCheckingMode
-    public let behavior: ModelBehavior
-    public let expectations: [Property: ValidationExpectation]
-    public let deadlockExpectation: ValidationExpectation?
-
-    public static var modelDeclarationName: String { Spec.name }
-    public var compilationIdentity: String { "system " + Spec.name }
-
-    public var checking: ModelChecks<Property> {
-        .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
-    }
-
-    public var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
-
-    public func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
-
-    public static func run(_ name: String, label: String? = nil, checking: Set<Property>,
-                           expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
-                           checkingMode: ValidationCheckingMode = .exhaustive,
-                           behavior: ModelBehavior = .specification) -> Self {
-        Self(name: name, displayName: label ?? name, checkingMode: checkingMode, behavior: behavior,
-            expectations: _nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-            deadlockExpectation: deadlock)
-    }
-}

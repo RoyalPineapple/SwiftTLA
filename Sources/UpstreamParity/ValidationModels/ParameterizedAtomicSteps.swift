@@ -25,12 +25,12 @@ package struct ParameterizedAtomicSteps: Sendable {
 }
 
 extension ParameterizedAtomicSteps {
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Empty", configuration: .init(members: []), checking: properties, deadlock: .violated),
-            .run("One", configuration: .init(members: [0]), checking: properties),
-            .run("Two", configuration: .init(members: [0, 1]), checking: properties)
+            .init("Empty", configuration: .init(members: []), checking: properties, deadlock: .violated),
+            .init("One", configuration: .init(members: [0]), checking: properties),
+            .init("Two", configuration: .init(members: [0, 1]), checking: properties)
         ]
     }
 }

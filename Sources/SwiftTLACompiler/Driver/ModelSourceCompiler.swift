@@ -486,7 +486,7 @@ public struct CompiledModel: Sendable {
         try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
     }
 
-    public func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
+    package func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
         guard scenario.compilationIdentity == compilation.program.identity.value,
               scenario.modelDeclarationName == compilation.typeName else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
@@ -497,7 +497,7 @@ public struct CompiledModel: Sendable {
     }
 
     /// Projects the authored typed expectations from the compiled Swift scenario.
-    public func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
+    package func render<Scenario: ModelValidationScenario>(validation scenario: Scenario, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
         guard scenario.compilationIdentity == compilation.program.identity.value,
               emitsMachine(Scenario.Machine.self) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,

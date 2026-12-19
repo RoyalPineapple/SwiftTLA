@@ -527,7 +527,7 @@ package struct ShortestTraceSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA._PublicActionChecking {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -621,154 +621,40 @@ package struct ShortestTraceSearch {
                 .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 351, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 363, column: 5, endLine: 370, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
-            public typealias Machine = ShortestTraceSearch.Machine
-            public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-                "ShortestTraceSearch"
-            }
-            public typealias Property = ShortestTraceSearch.Machine.Property
-            public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "818d5240d3bd0d704163558078c15673a694217fe19138bcb266dfc0757d5bef"
-            }
-            public let name: SwiftTLA.TLAValue.StringLiteralType
-            public let displayName: SwiftTLA.TLAValue.StringLiteralType
-            public let configuration: Configuration
-                let interactions: [Machine.Expect]
-            private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "level")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.level)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.parent)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.parentEdge)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.queue)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, value: SwiftTLA._nativeFormalInt(state.admitted)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "head")!, value: SwiftTLA._nativeFormalInt(state.head)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "found")!, value: SwiftTLA.TLAValue.bool(state.found)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.trace)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.traceEdges)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try ShortestTraceSearch.Machine._nativeFormalValue1(state.pc))])
-            }
-            public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
-            }
-            public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                Machine.Expect._checkAll(interactions) {
-                    try Machine.makeMachine($0, configuration: configuration)
-                }
-            }
-            public var checking: ModelChecks<Property> {
-                .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
-            }
-            public let checkingMode: ValidationCheckingMode
-            public let behavior: ModelBehavior
-            public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let expectations: [Property: ValidationExpectation]
-            public let deadlockExpectation: ValidationExpectation?
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "ShortestTraceSearch"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "818d5240d3bd0d704163558078c15673a694217fe19138bcb266dfc0757d5bef"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
 
-
-
-
-            fileprivate var isExternal = false
-            public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
-                guard isExternal else {
-                return nil
-            }
-                return try configuration.formalParameters()
-            }
-            public static func run(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration, checking: Set<Property>,
-                expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification, expectations: [Machine.Expect] = []) -> Self {
-                Self(name: name, displayName: label ?? name, configuration: configuration,
-                    interactions: expectations,
-                    checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil,
-                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-                    deadlockExpectation: deadlock, isExternal: true)
-            }
-
-            public var selectedViewOperator: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedView.map {
-                    "__SwiftTLAView" + SwiftTLA.TLAValue.StringLiteralType($0)
-                }
-            }
-            public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
-                selectedView != nil
-            }
-            public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
-                !usesSampledInitialStates
-            }
-
-            public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-
-                return try ShortestTraceSearch.Machine.initialOutcomes(configuration: configuration)
-            }
-            public func initialMachines() throws -> [ShortestTraceSearch.Machine] {
-                let outcome = try initialOutcomes()
-                return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-            }
-            public var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-                Machine.formalPropertyNames
-            }
-            public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-
-                case nil:
-                    return try machine.fairnessConditions()
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func runValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                try runValidation(initialOutcomes: .init(states: initialMachines, failures: []),
-                    maximumStates: maximumStates, checking: checking,
-                    stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-            }
-            public func runValidation(initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Machine>, maximumStates: SwiftTLA.TLAValue.IntegerLiteralType,
-                checking: ModelChecks<Property>, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func captureValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
-                atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "level")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.level)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.parent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.parentEdge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.queue)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, value: SwiftTLA._nativeFormalInt(state.admitted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "head")!, value: SwiftTLA._nativeFormalInt(state.head)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "found")!, value: SwiftTLA.TLAValue.bool(state.found)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.trace)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, value: try ShortestTraceSearch.Machine._nativeFormalValue0(state.traceEdges)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try ShortestTraceSearch.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
             }
         }
         public struct CheckingRegisters: Sendable {

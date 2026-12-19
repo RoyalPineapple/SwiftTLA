@@ -192,3 +192,22 @@ enum ReportOutput {
         return try? JSONDecoder().decode(CheckReport.self, from: Data(text[start.upperBound..<stop.lowerBound].utf8))
     }
 }
+
+extension CheckReport {
+    /// What the check found that the test did not expect, as the first lines of its issue, or nil when the check went as
+    /// expected: every claim held, except that each claim of `failing` failed (violated, or not reached).
+    func surprise(failing: Set<String>) -> String? {
+        if failing.isEmpty { return outcome == .held ? nil : "" }
+        switch outcome {
+        case .crashed, .stopped, .stateLimitReached: return ""
+        case .undetermined(let claim) where !failing.contains(claim): return ""
+        default: break
+        }
+        let unexpected = claims.filter { $0.value == .violated && !failing.contains($0.key) }.keys.sorted()
+        let missing = failing.filter { claims[$0] != .violated && claims[$0] != .notReached }.sorted()
+        var lines: [String] = []
+        if !unexpected.isEmpty { lines.append("Failed, and not named in `failing:`: \(unexpected.joined(separator: ", ")).") }
+        if !missing.isEmpty { lines.append("Named in `failing:`, but did not fail: \(missing.joined(separator: ", ")).") }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n") + "\n\n"
+    }
+}

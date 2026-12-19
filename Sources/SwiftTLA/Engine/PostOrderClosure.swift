@@ -443,7 +443,7 @@ package struct PostOrderClosure {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA._PublicActionChecking {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -510,154 +510,40 @@ package struct PostOrderClosure {
                 .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 262, column: 5, endLine: 275, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 280, column: 5, endLine: 300, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
-            public typealias Machine = PostOrderClosure.Machine
-            public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-                "PostOrderClosure"
-            }
-            public typealias Property = PostOrderClosure.Machine.Property
-            public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "7182f9b5ee30504eba156c9630e15cdc4e601387f724b06e7006b53a6228cac9"
-            }
-            public let name: SwiftTLA.TLAValue.StringLiteralType
-            public let displayName: SwiftTLA.TLAValue.StringLiteralType
-            public let configuration: Configuration
-                let interactions: [Machine.Expect]
-            private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.discovered)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.onStack)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cursor)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.foundBy)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.stack)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.preorder)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.order)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.edges)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cycle)),
-                        .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try PostOrderClosure.Machine._nativeFormalValue1(state.pc))])
-            }
-            public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
-            }
-            public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                Machine.Expect._checkAll(interactions) {
-                    try Machine.makeMachine($0, configuration: configuration)
-                }
-            }
-            public var checking: ModelChecks<Property> {
-                .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
-            }
-            public let checkingMode: ValidationCheckingMode
-            public let behavior: ModelBehavior
-            public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let expectations: [Property: ValidationExpectation]
-            public let deadlockExpectation: ValidationExpectation?
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "PostOrderClosure"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "7182f9b5ee30504eba156c9630e15cdc4e601387f724b06e7006b53a6228cac9"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
 
-
-
-
-            fileprivate var isExternal = false
-            public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
-                guard isExternal else {
-                return nil
-            }
-                return try configuration.formalParameters()
-            }
-            public static func run(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration, checking: Set<Property>,
-                expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification, expectations: [Machine.Expect] = []) -> Self {
-                Self(name: name, displayName: label ?? name, configuration: configuration,
-                    interactions: expectations,
-                    checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil,
-                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-                    deadlockExpectation: deadlock, isExternal: true)
-            }
-
-            public var selectedViewOperator: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedView.map {
-                    "__SwiftTLAView" + SwiftTLA.TLAValue.StringLiteralType($0)
-                }
-            }
-            public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
-                selectedView != nil
-            }
-            public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
-                !usesSampledInitialStates
-            }
-
-            public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-
-                return try PostOrderClosure.Machine.initialOutcomes(configuration: configuration)
-            }
-            public func initialMachines() throws -> [PostOrderClosure.Machine] {
-                let outcome = try initialOutcomes()
-                return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-            }
-            public var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-                Machine.formalPropertyNames
-            }
-            public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-
-                case nil:
-                    return try machine.fairnessConditions()
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func runValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                try runValidation(initialOutcomes: .init(states: initialMachines, failures: []),
-                    maximumStates: maximumStates, checking: checking,
-                    stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-            }
-            public func runValidation(initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Machine>, maximumStates: SwiftTLA.TLAValue.IntegerLiteralType,
-                checking: ModelChecks<Property>, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-                emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func captureValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
-                stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
-                fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
-            public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
-                atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.discovered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.onStack)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cursor)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.foundBy)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.stack)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.preorder)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.order)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.edges)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cycle)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try PostOrderClosure.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
             }
         }
         public struct CheckingRegisters: Sendable {

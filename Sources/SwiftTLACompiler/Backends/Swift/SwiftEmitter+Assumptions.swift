@@ -18,7 +18,6 @@ extension SwiftEmitter {
         defer { expressionFragments = nil }
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
-        let parameterCall = configured ? "configuration: configuration" : ""
         let substitutions = Dictionary(uniqueKeysWithValues: try program.layout.parameters.map { parameter in
             let field = parameter.reference.name
             return (parameter.binder, try nativeConfigurationValue("configuration.`\(field)`",
@@ -42,46 +41,12 @@ extension SwiftEmitter {
                 prints: _evaluatedValues)
         }
         """)
-        let scenarios = try program.behavior.validationScenarios.map { scenario -> String in
-            guard scenario.expectations.isEmpty, scenario.deadlockExpectation == nil else {
-                throw unsupported("assumption-only validation cannot select state or deadlock checks")
-            }
-            let bindings = try program.layout.parameters.map { parameter -> String in
-                guard let value = scenario.bindings[parameter.binder] else {
-                    throw unsupported("missing assumption scenario binding: \(parameter.reference.name)")
-                }
-                let field = parameter.reference.name
-                let native = try expression(value, state: "")
-                let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
-                return "\(field): \(authored)"
-            }.joined(separator: ", ")
-            return "ValidationScenario(name: \(String(reflecting: scenario.name)), displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name))\(configured ? ", configuration: try Configuration(\(bindings))" : ""))"
+        guard program.behavior.validationScenarios.isEmpty else {
+            throw unsupported("an inline validation scenario of an assumption-only module")
         }
-        let catalog = scenarios.isEmpty ? "" : """
-        public static func validationScenarios() throws -> [ValidationScenario] {
-            [\(scenarios.joined(separator: ",\n"))]
-        }
-        """
         declarations += try fragments.declarations("""
-        public struct ValidationScenario: AssumptionValidationScenario {
-            public var modelDeclarationName: String { \(String(reflecting: model.typeName)) }
-            public var compilationIdentity: String { \(String(reflecting: program.identity.value)) }
-            public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-                try \(configured ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
-            }
-            public init(name: String, displayName: String? = nil\(configured ? ", configuration: Configuration" : "")) {
-                self.name = name
-                self.displayName = displayName ?? name
-                \(configured ? "self.configuration = configuration" : "")
-            }
-            public let name: \(nativeStringType)
-            public let displayName: \(nativeStringType)
-            \(configured ? "public let configuration: Configuration" : "")
-            public func evaluateAssumptions() throws -> AssumptionEvaluation {
-                try \(model.machineTypeName).evaluateAssumptions(\(parameterCall))
-            }
-        }
-        \(catalog)
+        public static var _modelDeclarationName: String { \(String(reflecting: model.typeName)) }
+        public static var _compilationIdentity: String { \(String(reflecting: program.identity.value)) }
         """)
         declarations += try sharedHelperDeclarations()
         return declarations

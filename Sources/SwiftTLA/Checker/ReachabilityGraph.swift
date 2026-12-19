@@ -92,6 +92,34 @@ public protocol StateMachine: Sendable {
     func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws
     @_documentation(visibility: internal)
     static var _recordsArrivalCheckingRegisters: Bool { get }
+    /// The model's declaration name and the identity of its compiled program, as the TLA+ export names them.
+    @_documentation(visibility: internal)
+    static var _modelDeclarationName: String { get }
+    @_documentation(visibility: internal)
+    static var _compilationIdentity: String { get }
+    /// The names of the model's `@StateView` properties. A view's position in this list selects it.
+    @_documentation(visibility: internal)
+    static var _viewNames: [String] { get }
+    /// The names of the model's `@Fairness` groups. A group's position in this list selects it.
+    @_documentation(visibility: internal)
+    static var _fairnessGroupNames: [String] { get }
+    @_documentation(visibility: internal)
+    func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>]
+    /// The search in which the view at `view` decides when two states are the same.
+    @_documentation(visibility: internal)
+    static func _search(
+        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
+        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Snapshot, Action>],
+        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
+    @_documentation(visibility: internal)
+    static func _capture(
+        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
+        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property>
+    /// The view's value at `snapshot`, as the TLA+ export writes it.
+    @_documentation(visibility: internal)
+    func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection
 }
 
 extension StateMachine {
@@ -109,6 +137,38 @@ extension StateMachine {
     public static var stateConstraintNames: [String] { [] }
     public static var actionConstraintNames: [String] { [] }
     public static var claimSwiftNames: [Property: String] { [:] }
+
+    @_documentation(visibility: internal)
+    public static var _modelDeclarationName: String { String(describing: Self.self) }
+    @_documentation(visibility: internal)
+    public static var _compilationIdentity: String { "" }
+    @_documentation(visibility: internal)
+    public static var _viewNames: [String] { [] }
+    @_documentation(visibility: internal)
+    public static var _fairnessGroupNames: [String] { [] }
+    @_documentation(visibility: internal)
+    public func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>] {
+        throw ExplorationError.configurationMismatch
+    }
+    @_documentation(visibility: internal)
+    public static func _search(
+        view: Int, initialOutcomes: InitialEvaluationOutcomes<Self>, maximumStates: Int,
+        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Snapshot, Action>],
+        emit: (MachineValidationEvent<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
+        throw ExplorationError.configurationMismatch
+    }
+    @_documentation(visibility: internal)
+    public static func _capture(
+        view: Int, initialMachines: [Self], maximumStates: Int, checking: ModelChecks<Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool, fairness: [MachineFairnessCondition<Snapshot, Action>],
+        observe: (MachineValidationObservation<Self>) throws -> Void) throws -> MachineValidationSummary<Property> {
+        throw ExplorationError.configurationMismatch
+    }
+    @_documentation(visibility: internal)
+    public func _viewProjection(_ view: Int, of snapshot: Snapshot, atLevel level: Int) throws -> TLAStateProjection {
+        throw ExplorationError.configurationMismatch
+    }
 
     /// A machine that does not name its fields shows its whole state as one field, `state`.
     public func describeFieldsForReport(_ snapshot: Snapshot) throws -> [(name: String, value: String)] {
@@ -170,6 +230,31 @@ public protocol GeneratedModelMachine: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
     var state: State { get }
+    /// The machines a check starts from: every legal start of `configuration`, or a random sample of them when
+    /// `sampled` and the model draws its starts from random subsets.
+    @_documentation(visibility: internal)
+    static func _starts(configuration: Configuration, sampled: Bool) throws -> InitialEvaluationOutcomes<Self>
+    /// Whether the model draws its starts from random subsets, so a simulation can sample them.
+    @_documentation(visibility: internal)
+    static var _samplesStarts: Bool { get }
+}
+
+extension GeneratedModelMachine {
+    @_documentation(visibility: internal)
+    public static func _starts(configuration: Configuration, sampled: Bool) throws -> InitialEvaluationOutcomes<Self> {
+        throw ExplorationError.configurationMismatch
+    }
+    @_documentation(visibility: internal)
+    public static var _samplesStarts: Bool { false }
+}
+
+/// A generated machine whose model declares public-action expectations (`Expect`).
+@_documentation(visibility: internal)
+public protocol _PublicActionChecking: GeneratedModelMachine where State: Sendable {
+    static func _formalInteractions(_ interactions: [PublicActionExpectation<State, Action>]) throws
+        -> [FormalPublicActionContract]
+    static func _checkInteractions(_ interactions: [PublicActionExpectation<State, Action>],
+                                   configuration: Configuration) throws -> [PublicActionResult]
 }
 
 /// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
