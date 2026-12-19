@@ -32,7 +32,11 @@ package struct PublishedSpanTreeModel {
         let n = try #oneOf(nodes)
         let m = try #oneOf(nodes)
         try #when(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
-        let distance = try #oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
+        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+        let lower = distanceFromRoot[m]! + 1
+        let upper = distanceFromRoot[n]! - 1
+        try #when(lower <= upper)
+        let distance = try #oneOf(lower...upper)
         distanceFromRoot[n] = distance
         parent[n] = m
     }

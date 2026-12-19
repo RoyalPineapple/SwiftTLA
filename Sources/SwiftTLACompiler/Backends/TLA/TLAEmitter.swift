@@ -183,6 +183,27 @@ private enum OrderedEvaluationSite {
         }
     }
 
+    /// The same site inside `LET name == value IN ...`, for a site whose guard or operands read a let binder.
+    func bound(_ name: String, to value: TLASpelling) -> Self {
+        func bind(_ text: TLASpelling) -> TLASpelling { "(LET \(name) == \(value) IN \(text))" }
+        switch self {
+        case .choice(let guard_): return .choice(guard_: bind(guard_))
+        case .noMatchingCase(let guard_): return .noMatchingCase(guard_: bind(guard_))
+        case .arithmetic(let operation, let guard_, let operands):
+            return .arithmetic(operation: operation, guard_: bind(guard_), operands: bind(operands))
+        case .divisionByZero(let guard_, let divisor):
+            return .divisionByZero(guard_: bind(guard_), divisor: bind(divisor))
+        case .negativeModuloDivisor(let guard_, let divisor):
+            return .negativeModuloDivisor(guard_: bind(guard_), divisor: bind(divisor))
+        case .functionArgumentOutsideDomain(let guard_):
+            return .functionArgumentOutsideDomain(guard_: bind(guard_))
+        case .sequenceIndexOutOfBounds(let guard_, let operands):
+            return .sequenceIndexOutOfBounds(guard_: bind(guard_), operands: bind(operands))
+        case .emptySequence(let guard_):
+            return .emptySequence(guard_: bind(guard_))
+        }
+    }
+
     func selected(by predicate: TLASpelling, whenTrue: Bool) -> Self {
         let guarded: TLASpelling = whenTrue
             ? "(IF \(predicate) THEN \(guard_) ELSE TRUE)"
@@ -2066,6 +2087,16 @@ struct TLAEmitter {
                 let predicate = TLASpelling(try stateSource(value.children[0], stateNames: stateNames))
                 return condition + selected.map { $0.selected(by: predicate, whenTrue: true) }
                     + unselected.map { $0.selected(by: predicate, whenTrue: false) }
+            case .letValue(let binder, _):
+                // Swift evaluates the bound value first, so its sites come first. Sites of the body can read the
+                // binder, so each is spelled inside the same LET.
+                guard value.children.count == 2,
+                      let bound = try collect(value.children[0]),
+                      let body = try collect(value.children[1]) else { return nil }
+                guard !body.isEmpty else { return bound }
+                let name = try binderName(binder)
+                let rendered = TLASpelling(try stateSource(value.children[0], stateNames: stateNames))
+                return bound + body.map { $0.bound(name, to: rendered) }
             case .and, .or:
                 guard value.children.count == 2,
                       let left = try collect(value.children[0]),

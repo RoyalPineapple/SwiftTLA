@@ -12,7 +12,7 @@ struct ParameterizedRefinementCheckingTests {
             let abstract = try #require(bundle.imports.first { $0.name == "ParameterizedAbstractCounter" })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
             #expect(abstract.tla.contains("CONSTANTS Limit"))
-            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- (limit + 1), abstractValue <- count"))
+            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- ((limit + 1)), abstractValue <- (count)"))
         }
     }
 

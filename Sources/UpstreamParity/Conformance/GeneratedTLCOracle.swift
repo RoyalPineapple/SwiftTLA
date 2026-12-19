@@ -64,11 +64,17 @@ func translationRegion(in source: String) -> Range<Int>? {
         return words.dropFirst(marker.count).first.map { $0 == " " || $0 == "\t" } ?? true
     }
     var offset = 0
+    // A marker line inside a `(* *)` comment, such as the algorithm's own, is text and marks nothing.
+    var depth = 0
     var opening: Range<Int>?
     for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
         let next = offset + line.utf8.count + 1
-        defer { offset = next }
-        guard offset >= algorithm else { continue }
+        let starts = depth
+        defer {
+            offset = next
+            depth = commentDepth(after: line, from: starts)
+        }
+        guard offset >= algorithm, starts == 0 else { continue }
         let text = line.drop(while: { $0 == " " || $0 == "\t" })
         if hasMarker("BEGIN TRANSLATION", in: text) {
             guard opening == nil else { return nil }
@@ -79,6 +85,44 @@ func translationRegion(in source: String) -> Range<Int>? {
         }
     }
     return nil
+}
+
+/// The nesting of `(* *)` comments at the end of `line`, which starts at nesting `depth`. Outside a comment, a string
+/// and a `\*` line comment hide the delimiters they hold; a TLA+ string never spans lines.
+private func commentDepth(after line: Substring, from start: Int) -> Int {
+    let bytes = Array(line.utf8)
+    let (open, star, close, quote, backslash) = (UInt8(ascii: "("), UInt8(ascii: "*"), UInt8(ascii: ")"),
+        UInt8(ascii: "\""), UInt8(ascii: "\\"))
+    var depth = start
+    var inString = false
+    var index = 0
+    while index < bytes.count {
+        let byte = bytes[index]
+        let following = index + 1 < bytes.count ? bytes[index + 1] : nil
+        if inString {
+            if byte == backslash {
+                index += 2
+                continue
+            }
+            if byte == quote { inString = false }
+        } else if byte == open, following == star {
+            depth += 1
+            index += 2
+            continue
+        } else if depth > 0 {
+            if byte == star, following == close {
+                depth -= 1
+                index += 2
+                continue
+            }
+        } else if byte == backslash, following == star {
+            break
+        } else if byte == quote {
+            inString = true
+        }
+        index += 1
+    }
+    return depth
 }
 
 /// TLC receives only generated TLA+ and never reads native checker results.

@@ -42,7 +42,10 @@ package struct GlowingStagesModel {
 
     @Fair @Action mutating func anneal() throws {
         try #when(tee == "Hot" && stage == "ready")
-        let count = try #oneOf(1...(primer < template ? primer : template))
+        // `1..natMin(primer, template)` is empty in TLA+ when the minimum is 0; a Swift range would stop the process there.
+        let limit = primer < template ? primer : template
+        try #when(limit >= 1)
+        let count = try #oneOf(1...limit)
         tee = "Warm"
         stage = "annealed"
         primer = primer - count

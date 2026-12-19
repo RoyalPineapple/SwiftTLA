@@ -42,22 +42,22 @@ struct ChangRobertsCorpusContractTests {
         #expect(start.value(for: token) == .function([.int(1): .string("n0"), .int(2): .string("n0")]))
         #expect(try ring.formalCall(for: .sendIDIfInitiator(process: 1)) == .init(name: "n0", arguments: [.int(1)]))
         #expect(try ring.formalCall(for: .processIncomingID(process: 2)) == .init(name: "n1", arguments: [.int(2)]))
-        try ring.send(.sendIDIfInitiator(process: 1))
+        try ring.step(.sendIDIfInitiator(process: 1))
         #expect(ring.state.messages == [1: [], 2: [1]])
         let oneStarted = try ring.formalProjection(of: ring.snapshot)
         #expect(oneStarted.value(for: token) == .function([.int(1): .string("n1"), .int(2): .string("n0")]))
         let beforeBlocked = ring.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try ring.send(.processIncomingID(process: 2)) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try ring.step(.processIncomingID(process: 2)) }
         #expect(ring.snapshot == beforeBlocked)
 
-        try ring.send(.sendIDIfInitiator(process: 2))
-        try ring.send(.processIncomingID(process: 2))
+        try ring.step(.sendIDIfInitiator(process: 2))
+        try ring.step(.processIncomingID(process: 2))
         #expect(ring.state.messages == [1: [1], 2: []])
         #expect(ring.state.status == [1: .candidate, 2: .lost])
         let relayed = try ring.formalProjection(of: ring.snapshot)
         #expect(relayed.value(for: token) == .function([.int(1): .string("n1"), .int(2): .string("n1")]))
 
-        try ring.send(.processIncomingID(process: 1))
+        try ring.step(.processIncomingID(process: 1))
         #expect(ring.state.messages == [1: [], 2: []])
         #expect(ring.state.status == [1: .won, 2: .lost])
         #expect(try ring.enabledActions().isEmpty)
@@ -70,9 +70,9 @@ struct ChangRobertsCorpusContractTests {
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
             $0.state.initiators == [1: true]
         })
-        try ring.send(.sendIDIfInitiator(process: 1))
+        try ring.step(.sendIDIfInitiator(process: 1))
         #expect(ring.state.messages == [1: [7]])
-        try ring.send(.processIncomingID(process: 1))
+        try ring.step(.processIncomingID(process: 1))
         #expect(ring.state.messages == [1: []])
         #expect(ring.state.status == [1: .won])
         #expect(try ring.enabledActions().isEmpty)
