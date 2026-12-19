@@ -27,7 +27,7 @@ package struct ConditionalTemporalClaims {
         .conditional(value == 0, then: .eventually(value == 1), else: .eventually(value == 2))
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("mergedPaths", label: "Merged paths", checking: [.startsHere], expectingViolations: [.missesOtherInitial])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("mergedPaths", label: "Merged paths", checking: [.startsHere], expectingViolations: [.missesOtherInitial])]
     }
 }

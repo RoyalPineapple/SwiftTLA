@@ -27,12 +27,12 @@ package struct ScopedReachabilityClaims {
     @TLAName("EitherOwns") @Reachable var eitherOwns: Bool { owner == 0 || owner == 1 }
     @TLAName("Initial") @Reachable var initial: Bool { true }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Exclusive", configuration: .init(members: [0, 1]), checking: properties, expectingViolations: [.AllOwn]),
-            .run("Empty", configuration: .init(members: []), checking: properties),
-            .run("Selected", configuration: .init(members: [0, 1]), checking: [.AllVisited])
+            .init("Exclusive", configuration: .init(members: [0, 1]), checking: properties, expectingViolations: [.AllOwn]),
+            .init("Empty", configuration: .init(members: []), checking: properties),
+            .init("Selected", configuration: .init(members: [0, 1]), checking: [.AllVisited])
         ]
     }
 }

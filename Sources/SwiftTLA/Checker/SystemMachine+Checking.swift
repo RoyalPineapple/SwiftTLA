@@ -2,6 +2,11 @@
 // its fairness and its reports. Built-in claims ask `SystemScheduling` too.
 
 extension SystemMachine {
+    @_documentation(visibility: internal)
+    public static var _modelDeclarationName: String { Spec.name }
+    @_documentation(visibility: internal)
+    public static var _compilationIdentity: String { "system " + Spec.name }
+
     // MARK: Starting
 
     /// Every combination of the boxes' initial states, with every queue empty.

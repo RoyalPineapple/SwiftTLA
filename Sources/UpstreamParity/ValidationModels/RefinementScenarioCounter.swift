@@ -30,12 +30,12 @@ package struct RefinementScenarioCounter {
     @TLAName("UnitSteps") @Refinement @TLAName(label: "Unit-step behavior")
     var unitSteps: RefinementUnitCounter.State { .init(value: count) }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("unitSteps", label: "Unit steps", configuration: .init(stride: 1),
+            .init("unitSteps", label: "Unit steps", configuration: .init(stride: 1),
                  checking: properties, deadlock: .violated),
-            .run("skippedStep", label: "Skipped step", configuration: .init(stride: 2),
+            .init("skippedStep", label: "Skipped step", configuration: .init(stride: 2),
                  checking: properties, expectingViolations: [.UnitSteps], deadlock: .violated)
         ]
     }

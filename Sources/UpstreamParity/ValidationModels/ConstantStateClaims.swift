@@ -18,12 +18,12 @@ package struct ConstantStateClaims {
     @Reachable var absentWitness: Bool { false }
     @Reachable var configuredWitness: Bool { enabled }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
+    package static func scenarios() -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Enabled", configuration: .init(enabled: true), checking: properties,
+            .init("Enabled", configuration: .init(enabled: true), checking: properties,
                 expectingViolations: [.falseInvariant, .absentWitness]),
-            .run("Disabled", configuration: .init(enabled: false), checking: properties,
+            .init("Disabled", configuration: .init(enabled: false), checking: properties,
                 expectingViolations: [.falseInvariant, .absentWitness, .configuredWitness])
         ]
     }

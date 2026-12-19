@@ -23,10 +23,10 @@ package struct NonEmptySubsetSelectionModel: Sendable {
         try #when(pc == .done)
     }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("twoMembers", configuration: .init(members: [1, 2]), checking: []),
-            .run("threeMembers", configuration: .init(members: [1, 2, 3]), checking: [])
+            .init("twoMembers", configuration: .init(members: [1, 2]), checking: []),
+            .init("threeMembers", configuration: .init(members: [1, 2, 3]), checking: [])
         ]
     }
 }
