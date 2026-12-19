@@ -567,7 +567,7 @@ struct SimulationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA.SystemMemberMachine {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
@@ -2149,6 +2149,122 @@ struct SimulationControl {
             case location17 = 17
             case location18 = 18
         }
+        public typealias SystemModel = SimulationControl
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var admitInitial: SwiftTLA.SystemAction<Action> {
+                .init(Action.admitInitial)
+            }
+            public var initialViolation: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialViolation)
+            }
+            public var initialFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialFailure)
+            }
+            public var finishAdmission: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishAdmission)
+            }
+            public var noInitialStates: SwiftTLA.SystemAction<Action> {
+                .init(Action.noInitialStates)
+            }
+            public var startTrace: SwiftTLA.SystemAction<Action> {
+                .init(Action.startTrace)
+            }
+            public var inspectAction: _SystemCall_inspectAction<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .inspectAction = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var step: SwiftTLA.SystemAction<Action> {
+                .init(Action.step)
+            }
+            public var successorViolation: SwiftTLA.SystemAction<Action> {
+                .init(Action.successorViolation)
+            }
+            public var deadlock: SwiftTLA.SystemAction<Action> {
+                .init(Action.deadlock)
+            }
+            public var deadEnd: SwiftTLA.SystemAction<Action> {
+                .init(Action.deadEnd)
+            }
+            public var reachMaximumDepth: SwiftTLA.SystemAction<Action> {
+                .init(Action.reachMaximumDepth)
+            }
+            public var walkFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.walkFailure)
+            }
+            public var finishInconclusive: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishInconclusive)
+            }
+            public var temporalViolation: SwiftTLA.SystemAction<Action> {
+                .init(Action.temporalViolation)
+            }
+            public var finishFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishFailure)
+            }
+            public var reportFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.reportFailure)
+            }
+            public var continueRun: SwiftTLA.SystemAction<Action> {
+                .init(Action.continueRun)
+            }
+            public var returnResult: SwiftTLA.SystemAction<Action> {
+                .init(Action.returnResult)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var inspectAction: Self {
+                Self()
+            }
+        }
+        /// `inspectAction` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_inspectAction<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(raw _a0: SwiftTLA.TLAValue.BooleanLiteralType, violation _a1: SwiftTLA.TLAValue.BooleanLiteralType, hasEligible _a2: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.inspectAction(raw: _a0, violation: _a1, hasEligible: _a2))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_inspectAction<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+            public typealias inspectAction = (raw: SwiftTLA.TLAValue.BooleanLiteralType, violation: SwiftTLA.TLAValue.BooleanLiteralType, hasEligible: SwiftTLA.TLAValue.BooleanLiteralType)
+            public static func _decode_inspectAction(
+                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
+            ) throws -> inspectAction {
+                try (raw: SwiftTLA._systemDeliveryValue(_arguments, 0), violation: SwiftTLA._systemDeliveryValue(_arguments, 1), hasEligible: SwiftTLA._systemDeliveryValue(_arguments, 2))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> SimulationControl {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: SimulationControl) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -2364,7 +2480,7 @@ extension SimulationControl.State: SwiftTLA._AuthoredModelState {
 extension SimulationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension SimulationControl: SwiftTLA.ModelDefinition {
+extension SimulationControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension SimulationControl {

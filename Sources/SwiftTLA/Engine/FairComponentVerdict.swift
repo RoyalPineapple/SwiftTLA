@@ -358,7 +358,7 @@ package struct FairComponentVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA.SystemMemberMachine {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -1229,45 +1229,61 @@ package struct FairComponentVerdict {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: FairComponentVerdict.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try FairComponentVerdict.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try FairComponentVerdict.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
             case location1 = 1
             case location2 = 2
             case location3 = 3
+        }
+        public typealias SystemModel = FairComponentVerdict
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var checkStrong: SwiftTLA.SystemAction<Action> {
+                .init(Action.checkStrong)
+            }
+            public var reduce: SwiftTLA.SystemAction<Action> {
+                .init(Action.reduce)
+            }
+            public var checkAll: SwiftTLA.SystemAction<Action> {
+                .init(Action.checkAll)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> FairComponentVerdict {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: FairComponentVerdict) throws -> Self {
+            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: FairComponentVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairComponentVerdict {
+            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1394,7 +1410,7 @@ extension FairComponentVerdict.State: SwiftTLA._AuthoredModelState {
 extension FairComponentVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension FairComponentVerdict: SwiftTLA.ModelDefinition {
+extension FairComponentVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FairComponentVerdict {

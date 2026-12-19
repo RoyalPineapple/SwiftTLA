@@ -261,8 +261,8 @@ struct StuckVisit {
 
 @TLAModel
 struct FinishingVisitSystem {
-    private(set) var visit = FinishingVisit()
-    private(set) var doorbell = Doorbell()
+    @Child private(set) var visit = FinishingVisit()
+    @Child private(set) var doorbell = Doorbell()
 
     @Wiring var wires: Wires<Self> {
         Ignored(\.visit, .arrived)
@@ -272,8 +272,8 @@ struct FinishingVisitSystem {
 
 @TLAModel
 struct StuckVisitSystem {
-    private(set) var visit = StuckVisit()
-    private(set) var doorbell = Doorbell()
+    @Child private(set) var visit = StuckVisit()
+    @Child private(set) var doorbell = Doorbell()
 
     @Wiring var wires: Wires<Self> {
         Ignored(\.visit, .arrived)

@@ -442,7 +442,7 @@ struct BipartiteMatching {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA.SystemMemberMachine {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
@@ -1594,6 +1594,60 @@ struct BipartiteMatching {
             case location4 = 4
             case location5 = 5
         }
+        public typealias SystemModel = BipartiteMatching
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var nextLeft: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextLeft)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var descend: SwiftTLA.SystemAction<Action> {
+                .init(Action.descend)
+            }
+            public var augment: SwiftTLA.SystemAction<Action> {
+                .init(Action.augment)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> BipartiteMatching {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: BipartiteMatching) throws -> Self {
+            Self(execution: Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: BipartiteMatching, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> BipartiteMatching {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1691,7 +1745,7 @@ extension BipartiteMatching.State: SwiftTLA._AuthoredModelState {
 extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension BipartiteMatching: SwiftTLA.ModelDefinition {
+extension BipartiteMatching: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension BipartiteMatching {

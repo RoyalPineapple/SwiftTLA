@@ -406,7 +406,7 @@ package struct DependencyOrder {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA.SystemMemberMachine {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
@@ -1636,6 +1636,72 @@ package struct DependencyOrder {
             case location8 = 8
             case location9 = 9
         }
+        public typealias SystemModel = DependencyOrder
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var check: SwiftTLA.SystemAction<Action> {
+                .init(Action.check)
+            }
+            public var place: SwiftTLA.SystemAction<Action> {
+                .init(Action.place)
+            }
+            public var advance: SwiftTLA.SystemAction<Action> {
+                .init(Action.advance)
+            }
+            public var startCycle: SwiftTLA.SystemAction<Action> {
+                .init(Action.startCycle)
+            }
+            public var enterPath: SwiftTLA.SystemAction<Action> {
+                .init(Action.enterPath)
+            }
+            public var follow: SwiftTLA.SystemAction<Action> {
+                .init(Action.follow)
+            }
+            public var copy: SwiftTLA.SystemAction<Action> {
+                .init(Action.copy)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> DependencyOrder {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: DependencyOrder) throws -> Self {
+            Self(execution: Snapshot(state: State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1759,7 +1825,7 @@ extension DependencyOrder.State: SwiftTLA._AuthoredModelState {
 extension DependencyOrder.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension DependencyOrder: SwiftTLA.ModelDefinition {
+extension DependencyOrder: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension DependencyOrder {

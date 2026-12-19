@@ -682,7 +682,7 @@ package struct FairCycleSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA.SystemMemberMachine {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
@@ -2066,39 +2066,7 @@ package struct FairCycleSearch {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: FairCycleSearch.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try FairCycleSearch.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try FairCycleSearch.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -2111,6 +2079,72 @@ package struct FairCycleSearch {
             case location7 = 7
             case location8 = 8
             case location9 = 9
+        }
+        public typealias SystemModel = FairCycleSearch
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var start: SwiftTLA.SystemAction<Action> {
+                .init(Action.start)
+            }
+            public var take: SwiftTLA.SystemAction<Action> {
+                .init(Action.take)
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var complete: SwiftTLA.SystemAction<Action> {
+                .init(Action.complete)
+            }
+            public var discover: SwiftTLA.SystemAction<Action> {
+                .init(Action.discover)
+            }
+            public var revisit: SwiftTLA.SystemAction<Action> {
+                .init(Action.revisit)
+            }
+            public var startCycle: SwiftTLA.SystemAction<Action> {
+                .init(Action.startCycle)
+            }
+            public var walk: SwiftTLA.SystemAction<Action> {
+                .init(Action.walk)
+            }
+            public var extendCycle: SwiftTLA.SystemAction<Action> {
+                .init(Action.extendCycle)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+
+        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
+        /// them for its `pendingDeliveries`.
+        public enum _DeliveryValues {
+
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> FairCycleSearch {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: FairCycleSearch) throws -> Self {
+            Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, nextStatus: _model.nextStatus, nextVisited: _model.nextVisited, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: FairCycleSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairCycleSearch {
+            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2257,7 +2291,7 @@ extension FairCycleSearch.State: SwiftTLA._AuthoredModelState {
 extension FairCycleSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension FairCycleSearch: SwiftTLA.ModelDefinition {
+extension FairCycleSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FairCycleSearch {
