@@ -21,12 +21,3 @@ package struct HourClockModel {
 
     @TLAName("HCini") @Invariant var validHour: Bool { (1...12).contains(hr) }
 }
-
-package enum HourClockChecks {
-    package typealias Run = HourClockModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        checking: [.HCini])
-
-    package static let scenarios = [upstream]
-}

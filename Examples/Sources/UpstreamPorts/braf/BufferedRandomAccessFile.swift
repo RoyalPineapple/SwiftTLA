@@ -159,15 +159,3 @@ package struct BufferedRandomAccessFileModel {
         }
     }
 }
-
-package enum BufferedRandomAccessFileChecks {
-    package typealias Run = BufferedRandomAccessFileModel.Machine.ValidationScenario
-
-    package static var bufferedFile: Run {
-        get throws {
-            .run("BufferedFile",
-                configuration: .init(maxOffset: 3, bufferSize: 2, symbols: [.a, .b]),
-                checking: [.TypeOK, .Inv1, .Inv3, .Inv4, .Inv5, .Safety], symmetry: .symbolSymmetry)
-        }
-    }
-}

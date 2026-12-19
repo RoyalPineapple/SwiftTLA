@@ -27,8 +27,3 @@ package struct SplitCounter {
         .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
     }
 }
-
-package enum SplitCounterChecks {
-    package typealias Run = SplitCounter.Machine.ValidationScenario
-    package static let upstream = Run.run("Upstream", checking: [], expectingViolations: [.Refinement], deadlock: nil)
-}

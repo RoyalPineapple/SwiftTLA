@@ -235,15 +235,3 @@ package struct WriteThroughCacheModel {
         }
     }
 }
-
-package enum WriteThroughCacheChecks {
-    package typealias Run = WriteThroughCacheModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(queueLimit: 1, processes: [.p1, .p2], addresses: [.a1], values: [.v1, .v2], noValue: .noVal),
-                     checking: [.TypeInvariant, .Coherence, .LM_Inner_TypeInvariant, .LM_Inner_ISpec])
-        }
-    }
-}

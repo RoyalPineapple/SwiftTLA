@@ -53,11 +53,3 @@ package struct ReachabilityAssumptions {
             }
     }
 }
-
-package enum ReachabilityAssumptionsChecks {
-    package typealias Run = ReachabilityAssumptions.ValidationScenario
-
-    package static let allGraphs = Run(name: "AllGraphs", configuration: .init(nodes: [.n1, .n2, .n3], samples: 0))
-    package static let twoNodes = Run(name: "TwoNodes", configuration: .init(nodes: [.n2, .n4], samples: 0))
-    package static let randomGraphs = Run(name: "RandomGraphs", configuration: .init(nodes: [.n1, .n2, .n3, .n4], samples: 5))
-}

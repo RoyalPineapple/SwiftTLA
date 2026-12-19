@@ -66,24 +66,3 @@ package struct AllGraphSpanTreesModel {
     @TLAName("Safety") @Temporal var safety: TemporalProperty { .always(isEnabled(.action(.relax)) || postCondition) }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(postCondition) }
 }
-
-package enum AllGraphSpanTreesChecks {
-    package typealias Run = AllGraphSpanTreesModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(nodes: [.n1, .n2, .n3, .n4], root: .n1, maxCardinality: 5),
-        checking: [.TypeOK, .Safety, .Liveness],
-        deadlock: nil)
-
-    package static let threeNodes = Run.run("ThreeNodes",
-        configuration: .init(nodes: [.n1, .n2, .n3], root: .n1, maxCardinality: 3),
-        checking: [.TypeOK, .Safety, .Liveness],
-        deadlock: nil)
-
-    package static let fiveNodes = Run.run("FiveNodes",
-        configuration: .init(nodes: [.n1, .n2, .n3, .n4, .n5], root: .n1, maxCardinality: 5),
-        checking: [.TypeOK, .Safety, .Liveness],
-        deadlock: nil)
-
-    package static let scenarios = [upstream, threeNodes, fiveNodes]
-}

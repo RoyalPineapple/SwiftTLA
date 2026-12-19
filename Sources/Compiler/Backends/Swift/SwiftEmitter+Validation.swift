@@ -136,7 +136,10 @@ extension SwiftEmitter {
                     try emitter.expression(view, state: "snapshot.")
                 }
             }
-            let identityStatements = admission + identityProjections
+            // The search's identity closure is static, so it reads the configuration of the machine it is given.
+            let readsConfiguration = hasConfiguration && (identityProjections + [identityValue]).contains { $0.contains("configuration") }
+            let identityStatements = admission + (readsConfiguration ? ["let configuration = machine.configuration"] : [])
+                + identityProjections
             let identity = identityStatements.isEmpty
                 ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
             let slots = view.children.compactMap { child -> Int? in

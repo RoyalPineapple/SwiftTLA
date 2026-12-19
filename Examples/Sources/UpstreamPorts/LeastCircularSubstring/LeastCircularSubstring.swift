@@ -117,16 +117,3 @@ package struct LeastCircularSubstringModel {
         }
     }
 }
-
-package enum LeastCircularSubstringChecks {
-    package typealias Run = LeastCircularSubstringModel.Machine.ValidationScenario
-
-    package static let small = run("Small", alphabetSize: 2, maximumLength: 6)
-    package static let medium = run("Medium", alphabetSize: 3, maximumLength: 8)
-    package static let scenarios = [small, medium]
-
-    private static func run(_ name: String, alphabetSize: Int, maximumLength: Int) -> Run {
-        .run(name, configuration: .init(alphabetSize: alphabetSize, maximumLength: maximumLength),
-             checking: [.TypeInvariant, .Correctness])
-    }
-}

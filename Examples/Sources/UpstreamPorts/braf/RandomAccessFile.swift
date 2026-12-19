@@ -63,12 +63,3 @@ package struct RandomAccessFileModel {
         Array.all(of: bytes).contains(content.elems) && content.elems.count <= maxOffset && offsets.contains(pointer)
     }
 }
-
-package enum RandomAccessFileChecks {
-    package static var fileContract: RandomAccessFileModel.Machine.ValidationScenario {
-        get throws {
-            .run("FileContract",
-                configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
-        }
-    }
-}
