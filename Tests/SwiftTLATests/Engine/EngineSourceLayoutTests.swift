@@ -50,6 +50,47 @@ struct EngineSourceLayoutTests {
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
     }
 
+    @Test("An engine model may carry its @Effects enum in its file")
+    func modelWithEffects() throws {
+        let expanded = try Self.expand("""
+            @TLAModel(effects: PingerOut.self)
+            struct Pinger {
+                private(set) var sent = 0
+                @Action mutating func go() throws {
+                    try #when(sent < 2)
+                    sent += 1
+                    effects.ping()
+                }
+            }
+
+            @Effects
+            enum PingerOut { case ping }
+            """)
+        #expect(!expanded.contains("@Effects"))
+        #expect(expanded.contains("struct PingerOutRequests"))
+        #expect(expanded.contains("struct Machine"))
+    }
+
+    @Test("An engine model with @Child members and wiring expands to its system machine")
+    func modelWithMembers() throws {
+        let expanded = try Self.expand("""
+            @TLAModel
+            struct PingPair {
+                @Child private(set) var pinger = Pinger()
+                @Child private(set) var ponger = Ponger()
+
+                @Wiring var wires: Wires<Self> {
+                    Wire(\\.pinger, .ping, to: \\.ponger, .hear)
+                    Passthrough(\\.pinger, .go)
+                }
+            }
+            """)
+        for marker in ["@TLAModel", "@Child", "@Wiring"] {
+            #expect(!expanded.contains(marker))
+        }
+        #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
+    }
+
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")
     func sharedDeclarations() throws {
         let expanded = try Self.expand("""
