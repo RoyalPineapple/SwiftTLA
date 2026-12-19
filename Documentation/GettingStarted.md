@@ -200,7 +200,7 @@ A `@Reachable` claim is `.reached` when the search reached it, with its trace in
 
 ## Next steps
 
-- [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L104-L114) to see how an app distinguishes successive recording attempts and their callbacks.
+- [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
 - [Compare independent steps and algorithms](ModelAuthoring.md#independent-atomic-steps) to choose when order belongs in the model.
 - [Check several models together](CheckingMachinesTogether.md) when one model's outputs are another's inputs.

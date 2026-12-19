@@ -87,21 +87,21 @@ final class LiveConfigurationSessionTests: XCTestCase {
         .init(action: .record, phase: .recording, attempt: 1, requests: ["startWriter 1"]),
         .init(action: .stopRecording, phase: .stopping, attempt: 1, requests: ["stopWriter 1"]),
         .init(action: .writerFinished(attempt: 1), phase: .saving, attempt: 1, requests: ["keepClip 1"]),
-        .init(action: .saveCompleted(result: .init(.succeeded, attempt: 1)), phase: .live, attempt: 1, saved: 1),
+        .init(action: .saveCompleted(attempt: 1, outcome: .succeeded), phase: .live, attempt: 1, saved: 1),
         // Discard Recording.
         .init(action: .record, phase: .recording, attempt: 2, saved: 1, requests: ["startWriter 2"]),
         .init(action: .cancelRecording, phase: .cancelling, attempt: 2, saved: 1, requests: ["stopWriter 2"]),
         .init(action: .writerFinished(attempt: 2), phase: .discarding, attempt: 2, saved: 1, requests: ["discardClip 2"]),
-        .init(action: .discardCompleted(result: .init(.succeeded, attempt: 2)), phase: .live, attempt: 2, saved: 1),
+        .init(action: .discardCompleted(attempt: 2, outcome: .succeeded), phase: .live, attempt: 2, saved: 1),
         // The writer fails, and the temporary file cannot be removed.
         .init(action: .record, phase: .recording, attempt: 3, saved: 1, requests: ["startWriter 3"]),
         .init(action: .stopRecording, phase: .stopping, attempt: 3, saved: 1, requests: ["stopWriter 3"]),
         .init(action: .writerFailed(attempt: 3), phase: .discarding, attempt: 3, saved: 1, requests: ["discardClip 3"]),
-        .init(action: .discardCompleted(result: .init(.failed, attempt: 3)), phase: .live, attempt: 3, saved: 1, failed: 3),
+        .init(action: .discardCompleted(attempt: 3, outcome: .failed), phase: .live, attempt: 3, saved: 1, failed: 3),
         // The save fails.
         .init(action: .record, phase: .recording, attempt: 4, saved: 1, failed: 3, requests: ["startWriter 4"]),
         .init(action: .writerFinished(attempt: 4), phase: .saving, attempt: 4, saved: 1, failed: 3, requests: ["keepClip 4"]),
-        .init(action: .saveCompleted(result: .init(.failed, attempt: 4)), phase: .live, attempt: 4, saved: 1, failed: 4),
+        .init(action: .saveCompleted(attempt: 4, outcome: .failed), phase: .live, attempt: 4, saved: 1, failed: 4),
         // The roll: play an item, close it, delete the item on show, delete another from Live.
         .init(action: .preview(item: 2), phase: .reviewing, attempt: 4, saved: 1, failed: 4, previewed: 2,
               requests: ["showPreview 2"]),
@@ -121,7 +121,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let clock = ContinuousClock()
         let start = clock.now
         let session = try CameraWorkflow.Machine.live().connect { effect, _ in requests.record(effect) }
-        XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max, mediaLimit: .max))
+        XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
             // The app enables a control by asking the machine.
@@ -140,8 +140,8 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let before = session.machine.snapshot
         try session.send(.record)
         for late: CameraWorkflow.Action in [
-            .writerFinished(attempt: 4), .writerFailed(attempt: 0), .saveCompleted(result: .init(.succeeded, attempt: 5)),
-            .discardCompleted(result: .init(.failed, attempt: .max)), .preview(item: 0), .deleteItem(item: -1)
+            .writerFinished(attempt: 4), .writerFailed(attempt: 0), .saveCompleted(attempt: 5, outcome: .succeeded),
+            .discardCompleted(attempt: .max, outcome: .failed), .preview(item: 0), .deleteItem(item: -1)
         ] {
             XCTAssertFalse(try session.machine.isEnabled(late), "\(late)")
             XCTAssertThrowsError(try session.send(late), "\(late)")
