@@ -138,7 +138,7 @@ struct GeneratedSwiftRecord {
             && Packet(count: 7, ready: false).count == 7
             && [1, 2].count == 2
             && [0: 1].keys.count == 1
-            && history.first!.count == packet.count
+            && history[0].count == packet.count
             && [0: Packet(count: 7, ready: false)][0]!.count == 7
     }
 

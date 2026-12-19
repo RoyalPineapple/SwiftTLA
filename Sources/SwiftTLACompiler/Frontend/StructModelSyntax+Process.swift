@@ -129,7 +129,7 @@ extension StructModelSyntax {
                 var _swiftTLAPosition: [\(member): Position] = [:]
                 /// Where each member of the process family stands: the step it awaits next, or `.finished`.
                 var position: [\(member): Position] { _swiftTLAPosition }
-                private var positionDomain: Swift.Set<\(member)> { Swift.Set(_swiftTLAPosition.keys) }
+                private var positionDomain: Set<\(member)> { Set(_swiftTLAPosition.keys) }
                 """
             } else {
                 let start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"

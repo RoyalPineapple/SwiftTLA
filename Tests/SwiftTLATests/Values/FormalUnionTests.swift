@@ -21,9 +21,13 @@ struct RecordUnionFieldModel {
         let q: Int
     }
 
+    struct Count: Hashable {
+        let n: Int
+    }
+
     struct Payload: Hashable {
         let type: String
-        let src: OneOf<Token, Int>
+        let src: OneOf<Token, Count>
     }
 
     private(set) var message: OneOf<Token, Payload> = OneOf<Token, Payload>.first(Token(type: "tok", q: 1))
@@ -33,7 +37,7 @@ struct RecordUnionFieldModel {
         try #when(message.firstValue != nil)
         let token = message.firstValue!
         queue.append(Pair(first: 1, second: OneOf<Token, Int>.first(token)))
-        message = OneOf<Token, Payload>.second(Payload(type: "pl", src: OneOf<Token, Int>.first(Token(type: "original", q: 2))))
+        message = OneOf<Token, Payload>.second(Payload(type: "pl", src: OneOf<Token, Count>.first(Token(type: "original", q: 2))))
     }
 
     @Action mutating func hasTokenFields() throws { try #when(message.firstValue != nil) }
