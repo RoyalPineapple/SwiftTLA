@@ -13,6 +13,34 @@ struct StmtReader {
         }
     }
 
+    /// An action that says no leaves the model as it was: `try #when` after an assignment would
+    /// throw out of a `mutating func` that has already changed `self`, and the app would keep
+    /// the half-made change. So every `#when` comes before the first assignment on its path.
+    static func lateWhen(in body: [Stmt]) -> Refusal? {
+        var assigned = false
+        return lateWhen(body, &assigned)
+    }
+
+    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool) -> Refusal? {
+        for statement in body {
+            switch statement {
+            case .when(_, let at):
+                if assigned { return Refusal(message: whenAfterAssignment, span: at) }
+            case .assign: assigned = true
+            case .local: break
+            case .branch(_, let then, let otherwise, _):
+                var inThen = assigned
+                var inElse = assigned
+                if let found = lateWhen(then, &inThen) ?? lateWhen(otherwise, &inElse) { return found }
+                assigned = inThen || inElse
+            }
+        }
+        return nil
+    }
+
+    static let whenAfterAssignment =
+        "`try #when` comes before the first assignment: an action that says no must leave the model unchanged."
+
     private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         if let declaration = item.item.as(VariableDeclSyntax.self) {
@@ -26,6 +54,9 @@ struct StmtReader {
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
+        if item.item.is(ThrowStmtSyntax.self) {
+            throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
+        }
         guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
 

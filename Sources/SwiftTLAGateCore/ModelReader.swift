@@ -432,6 +432,7 @@ struct ModelReader {
                     fairness = mark.argumentList?.first?.expression.trimmedDescription == ".strong" ? .strong : .weak
                 }
                 let read = try statements.read(body.statements, &scope)
+                if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try rename(function.attributes, expressions)), parameters: parameters,
                         fairness: fairness, body: read, span: expressions.span(function)))
