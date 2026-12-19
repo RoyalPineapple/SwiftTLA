@@ -291,16 +291,9 @@ struct ModelReader {
         }
         for (index, body, node, tla) in pending {
             do throws(Refusal) {
-                // One expression, with or without `return`.
-                var value = body.first?.item.as(ExprSyntax.self)
-                if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
-                guard body.count == 1, let value else { throw expressions.refuse(node, "A helper is one expression in the subset.") }
                 let declared = scope.helpers[index]
                 scope.parameters = signatures[index] ?? []
-                let read = try expressions.read(value, &scope, expecting: declared.result)
-                guard read.type == declared.result else {
-                    throw expressions.refuse(value, "`\(declared.name)` is \(declared.result) but this is \(read.type).")
-                }
+                let read = try HelperReader(expressions: expressions).value(of: body, &scope, giving: declared.result, at: node)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 helpers[index] = .init(name: Name(declared.name, tla: tla), parameters: parameters, value: read, span: expressions.span(node))
             } catch { refusals.append(error) }

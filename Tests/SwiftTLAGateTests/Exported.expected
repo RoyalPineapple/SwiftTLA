@@ -9,6 +9,8 @@ Divider ok 17
 DividerUnguarded violates divide_defined
 Lift ok 24
 LiftUnfair violates theCallIsServed
+Parcel ok 183
+ParcelUnguarded violates eachIsSmall_defined
 Printer ok 55
 PrinterUnguarded violates print_defined
 Seats ok 2

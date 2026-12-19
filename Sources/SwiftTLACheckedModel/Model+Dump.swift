@@ -112,6 +112,8 @@ extension Model {
             "\(op.rawValue)(\(operands.map { text($0, parameters) }.joined(separator: ", ")))"
         case .conditional(let condition, let yes, let no):
             "conditional(\(text(condition, parameters)), \(text(yes, parameters)), \(text(no, parameters)))"
+        case .binding(let variable, let value, let body):
+            "let(\(locals[variable.index].name.swift) = \(text(value, parameters)), \(text(body, parameters)))"
         case .quantified(let quantifier, let variable, let collection, let body):
             "\(quantifier.rawValue)(\(locals[variable.index].name.swift) in \(text(collection, parameters)), \(text(body, parameters)))"
         }

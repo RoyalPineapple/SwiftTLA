@@ -201,6 +201,12 @@ final class Translator {
             return Translated(
                 tla: .ifThenElse(test.tla, taken.tla, other.tla),
                 defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
+        case .binding(let variable, let value, let body):
+            let held = try self.expression(value, scope), rest = try self.expression(body, scope)
+            let name = names.locals[variable.index]
+            return Translated(
+                tla: .letIn(name, held.tla, rest.tla),
+                defined: Defined.all([held.defined, Defined.binding(name, held.tla, rest.defined)]))
         case .quantified(let quantifier, let variable, let collection, let body):
             let domain = try members(collection, scope)
             let inner = try self.expression(body, scope)

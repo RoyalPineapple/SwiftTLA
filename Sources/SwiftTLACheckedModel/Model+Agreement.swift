@@ -133,6 +133,11 @@ extension Model {
             try check(condition, parameters: parameters)
             try check(yes, parameters: parameters)
             try check(no, parameters: parameters)
+        case .binding(let variable, let value, let body):
+            try check(value, parameters: parameters)
+            try check(body, parameters: parameters)
+            let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
+            try require(declared == value.type, "local \(variable.index) is not \(value.type)")
         case .quantified(_, let variable, let collection, let body):
             try check(collection, parameters: parameters)
             try check(body, parameters: parameters)
@@ -165,6 +170,7 @@ extension Expr {
         case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
+        case .binding(_, let value, let body): [value, body]
         case .recordField(let base, _): [base]
         case .recordWith(let base, _, let value): [base, value]
         case .conditional(let condition, let yes, let no): [condition, yes, no]

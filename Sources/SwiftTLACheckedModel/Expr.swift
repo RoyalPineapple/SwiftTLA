@@ -44,6 +44,8 @@ public struct Expr: Hashable, Sendable {
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
+        /// `let name = value` in front of the rest of a helper's body.
+        case binding(LocalID, value: Expr, body: Expr)
         /// `xs.allSatisfy { x in p }`, `xs.contains { x in p }`, `xs.filter { x in p }`, and
         /// `#choose(from: xs) { x in p }`, which traps unless exactly one element matches.
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
@@ -166,6 +168,11 @@ public struct Expr: Hashable, Sendable {
         guard condition.type == .bool else { throw Malformed(description: "a condition is bool, not \(condition.type)") }
         guard yes.type == no.type else { throw Malformed(description: "the arms differ: \(yes.type) and \(no.type)") }
         return Expr(.conditional(condition, yes, no), yes.type, span)
+    }
+
+    /// `body` with the local holding `value`.
+    public static func binding(_ variable: LocalID, value: Expr, body: Expr, at span: SourceSpan) -> Expr {
+        Expr(.binding(variable, value: value, body: body), body.type, span)
     }
 
     public static func quantified(
