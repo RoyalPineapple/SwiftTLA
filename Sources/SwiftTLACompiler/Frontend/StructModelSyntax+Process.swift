@@ -130,6 +130,10 @@ extension StructModelSyntax {
                 /// Where each member of the process family stands: the step it awaits next, or `.finished`.
                 var position: [\(member): Position] { _swiftTLAPosition }
                 private var positionDomain: Set<\(member)> { Set(_swiftTLAPosition.keys) }
+                /// The step the machine takes once every member has finished: it changes nothing.
+                mutating func _swiftTLATerminating() throws {
+                    try SwiftTLA._when(_swiftTLAPosition.values.allSatisfy { $0 == .finished })
+                }
                 """
             } else {
                 let start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
@@ -137,6 +141,10 @@ extension StructModelSyntax {
                 var _swiftTLAPosition: Position = .\(start)
                 /// Where the process stands: the step it awaits next, or `.finished`.
                 var position: Position { _swiftTLAPosition }
+                /// The step the machine takes once the process has finished: it changes nothing.
+                mutating func _swiftTLATerminating() throws {
+                    try SwiftTLA._when(_swiftTLAPosition == .finished)
+                }
                 """
             }
             return source

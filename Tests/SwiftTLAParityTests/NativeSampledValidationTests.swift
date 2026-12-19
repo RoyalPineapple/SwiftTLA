@@ -18,6 +18,14 @@ struct NativeSampledValidationTests {
         try #require(TraceReplayInitialFailure.scenarios().first { $0.name == name })
     }
 
+    @Test("a simulation cannot be silently replaced by exhaustive graph search")
+    func graphRunnerRejectsSimulation() throws {
+        let scenario = try sampledScenario()
+        #expect(throws: NativeValidationRunnerError.unavailable("simulation requires sampled validation")) {
+            _ = try NativeScenarioRun(scenario, maximumStates: 1)
+        }
+    }
+
     @Test("sampled native checking retains a complete initial invariant witness")
     func initialInvariantWitness() throws {
         let scenario = try sampledScenario()

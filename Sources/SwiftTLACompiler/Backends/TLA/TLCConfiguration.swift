@@ -116,7 +116,7 @@ package struct TLCConfiguration: Equatable, Sendable {
 
     func selecting(
         _ checks: Set<String>, checkDeadlock: Bool, behavior: ModelBehavior? = nil,
-        specificationName: String? = nil, initialName: String? = nil) throws -> Self {
+        specificationName: String? = nil) throws -> Self {
         if assumptionsOnly && (!checks.isEmpty || checkDeadlock) {
             throw CompilationDiagnostic(
                 code: .unknownReference, stage: .rendering, path: "TLC configuration",
@@ -135,13 +135,8 @@ package struct TLCConfiguration: Equatable, Sendable {
             )
         }
         let selectedBehavior = behavior ?? self.behavior
-        let start: TLCStart
-        if selectedBehavior == .initialAndNext, let initialName {
-            start = .initialAndNext(initial: initialName, next: "Next")
-        } else {
-            start = behavior == nil && specificationName == nil ? self.start
-                : TLCStart(behavior: selectedBehavior, specificationName: specificationName ?? self.specificationName)
-        }
+        let start = behavior == nil && specificationName == nil ? self.start
+            : TLCStart(behavior: selectedBehavior, specificationName: specificationName ?? self.specificationName)
         return Self(start: start, behavior: selectedBehavior,
             specificationName: specificationName ?? self.specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,

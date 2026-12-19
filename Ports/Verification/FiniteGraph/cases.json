@@ -1813,7 +1813,7 @@
       "sourceModel": "bakery",
       "scenario": "MCBakery",
       "module": "bakery/MCBakery.tla",
-      "configuration": "bakery/MCBakery.cfg",
+      "configuration": "bakery/MCBakerySpec.cfg",
       "imports": ["bakery/Bakery.tla", "boulanger/TLAPS.tla"],
       "dependencies": [
         {"importingModule": "MCBakery", "importedModule": "Bakery"},
@@ -1828,7 +1828,7 @@
         "symmetryReduction": "disabled"
       },
       "moduleSHA256": "e30e4fc5558357406b890b3249eda6ec0ec7d5e191b1469adc3774990c1fbe25",
-      "cfgSHA256": "27204f5e0a0a6dc62748f1148d7aa65ed0a8d7e1cb0bf9daf59beee57246c8f5",
+      "cfgSHA256": "f65de7f65105a6270a347bac7a37b5e39416ab439b0adbbd6d48d1cd1381c397",
       "timeoutSeconds": 1800
     },
     {

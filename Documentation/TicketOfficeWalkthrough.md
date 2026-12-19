@@ -66,8 +66,8 @@ payment service.
 `#check` starts from the empty office and tries purchases, approvals and
 declines for Alice (buyer 1) and Bob (buyer 2) in every order. It checks the
 model's one claim, `oneSeat`: at most one buyer holds a confirmed booking. The
-search stops at a finding or at 32 states. `stopping: .allowed` is passed
-because a sold seat can legitimately be the end.
+search stops at a finding or at 32 states. The office has no process, so a
+state where no step can run, such as a sold seat, is no finding.
 
 Read the printed report from the outcome, `.violated("oneSeat")`, to the last
 step of its trace. Both buyers start before the first approval. The test sends

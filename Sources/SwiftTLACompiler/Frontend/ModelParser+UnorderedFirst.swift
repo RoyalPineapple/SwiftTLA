@@ -74,9 +74,6 @@ extension ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
         let name = member.declName.baseName.sourceIdentifierName
-        if let input = configurationParameter(expression, in: scope)?.reference {
-            return configurationFieldType(named: name, input: input)
-        }
         // `self.members` in a struct model names the configuration field even where a local shadows `members`.
         guard authoredState.namesFieldsBare, base.baseName.tokenKind == .keyword(.self),
               let input = configurationParameters[name]?.reference else { return nil }

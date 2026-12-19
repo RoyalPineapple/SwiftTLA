@@ -55,7 +55,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
     /// The claim marks. A claim is read, never run as a step.
     static let claimMarks: Set<String> = [
         "Invariant", "Reachable", "Temporal", "Constraint", "ActionConstraint", "Assumption", "StateView", "Symmetry",
-        "Refinement", "Initial"
+        "Refinement"
     ]
 
     func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> ExprSyntax {

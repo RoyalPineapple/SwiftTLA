@@ -208,9 +208,11 @@ struct OneStepBodyTests {
                 $0.name.text == "_visitSuccessors" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
             }
             try #require(routers.count == 1)
+            // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
+            let stepped = model.program.behavior.actions
             let runners = machine.authoredStepRunners
-            #expect(Set(runners.keys) == Set(actions.map { "_visitSuccessors\($0.id.ordinal)" }), "\(runners)")
-            for action in actions {
+            #expect(Set(runners.keys) == Set(stepped.map { "_visitSuccessors\($0.id.ordinal)" }), "\(runners)")
+            for action in stepped {
                 let ordinal = action.id.ordinal
                 #expect(runners["_visitSuccessors\(ordinal)"] == 1, "\(action.declaration.name)")
                 #expect(MachineFunctions.calls(routers[0], "_visitSuccessors\(ordinal)"), "\(action.declaration.name)")
@@ -267,7 +269,8 @@ struct OneStepBodyTests {
                 .first { $0.name.text == "Machine" })
             let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
             let runners = machine.authoredStepRunners
-            let actions = compiled.program.behavior.actions.filter { !$0.isTermination }
+            // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
+            let actions = compiled.program.behavior.actions
             #expect(Set(runners.keys) == Set(actions.map { "_visitSuccessors\($0.id.ordinal)" }), "\(model) \(runners)")
             for action in actions {
                 #expect(runners["_visitSuccessors\(action.id.ordinal)"] == 1, "\(model) \(action.declaration.name)")

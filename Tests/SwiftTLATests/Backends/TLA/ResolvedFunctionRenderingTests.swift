@@ -57,7 +57,10 @@ struct ResolvedFunctionRenderingTests {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
             #expect(diagnostic.path == "export.UnsupportedClosure")
         }
-        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "UnsupportedClosure")))
+        // The machine of the authored struct whose stored state is `count`.
+        var surface = GeneratedSurface(typeName: "UnsupportedClosure")
+        surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [], state: ["count"], actions: [:])
+        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains("Resolve the complete module closure before typed export."))
@@ -118,7 +121,10 @@ struct ResolvedFunctionRenderingTests {
         #expect(lines.contains { $0 == "__SwiftTLAOverflowOperands0 == \(call).operands" })
         #expect(lines.contains(#"__SwiftTLAOverflowOperation0 == "addition""#))
 
-        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ResolvedCalls")))
+        // The machine of the authored struct: `count` is its stored state, `advance` its @Action method.
+        var surface = GeneratedSurface(typeName: "ResolvedCalls")
+        surface.authoredStruct = GeneratedSurface.AuthoredStruct(inputs: [], state: ["count"], actions: ["advance": .init(labels: [])])
+        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains(".compile("))

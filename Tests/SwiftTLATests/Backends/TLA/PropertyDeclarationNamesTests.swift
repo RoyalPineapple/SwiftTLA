@@ -6,50 +6,6 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct PropertyDeclarationNamesTests {
-    @Test("refinement binding names supply distinct identities despite equal labels",
-        arguments: ["firstClaim", "Len", "Spec", "WF_claim", "SF_claim", "_1", "TRUE", "FALSE", "BOOLEAN", "STRING"])
-    func derivesRefinementNames(name: String) throws {
-        let first = try labelledRefinements("label: \"Shared label\"", firstName: name).compile()
-        let second = try labelledRefinements("label: \"Changed label\"", firstName: name).compile()
-        #expect(first.identity == second.identity)
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: first))
-        #expect(program.layout.refinementProperties.map(\.declaration.name) == [name, "secondClaim"])
-        #expect(program.refinements.map(\.name).allSatisfy { !["Len", "Spec"].contains($0) })
-        if let expected = ["WF_claim": "_WF_claim", "SF_claim": "_SF_claim", "_1": "v_1",
-                           "TRUE": "TRUE__2", "FALSE": "FALSE__2", "BOOLEAN": "BOOLEAN__2", "STRING": "STRING__2"][name] {
-            #expect(program.refinements.first?.name == expected)
-        }
-        #expect(Set(program.refinements.map(\.id)).count == 2)
-        #expect(program.refinements.map { program.layout.propertyDisplayName($0.id) } == ["Shared label", "Shared label"])
-        let module = try program.renderModule()
-        #expect(module.configuration.refinements == program.refinements.map(\.name))
-        #expect(!module.renderedModuleSource.contains("Shared label"))
-    }
-
-    private func labelledRefinements(_ arguments: String, firstName: String = "firstClaim") throws -> TLASpec {
-        ModelParser.parseSpecClosure(named: "RefinementLabels", try parseSpecTestClosure("""
-        {
-            let abstract = TLASpec("Abstract") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                SwiftTLA.Action("stay") { value.stays }
-            }
-            let count = Var<Int>("count")
-            Variable(count, 0)
-            SwiftTLA.Action("stay") { count.stays }
-            let first = Instance("First", of: abstract)
-            first
-            let second = Instance("Second", of: abstract)
-            second
-            let \(firstName) = Refinement(instance: first,
-                mappings: [.init(Var<Int>("value"), from: count)], \(arguments))
-            \(firstName)
-            let secondClaim = Refinement(instance: second,
-                mappings: [.init(Var<Int>("value"), from: count)], label: "Shared label")
-            secondClaim
-        }
-        """))
-    }
 
     @Test("model checking declarations reject invalid display labels during Swift compilation")
     func rejectsInvalidSwiftLabels() throws {
@@ -101,7 +57,7 @@ struct PropertyDeclarationNamesTests {
     @Test("property binding names preserve selections independently of labels",
         arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
-        func compiled(_ label: String) throws -> LoweredModule {
+        func compiled(_ label: String) throws -> CompiledModel {
             // The model needs an action to hold state; `stay` changes nothing.
             let claim = kind == "Always"
                 ? "@Temporal var \(name): TemporalProperty { .always(count == 0) }"
@@ -113,10 +69,11 @@ struct PropertyDeclarationNamesTests {
                 @Action mutating func stay() throws { try #when(true) }
                 @TLAName(label: "\(label)") \(claim)
             }
-            """, declarationNamed: "LabelIdentity").specification
+            """, declarationNamed: "LabelIdentity")
         }
-        let first = try compiled("First label")
-        #expect(first.identity == (try compiled("Second label")).identity)
+        let model = try compiled("First label")
+        let first = model.specification
+        #expect(first.identity == (try compiled("Second label")).specification.identity)
         let queries = (first.semantics.behavior.invariants + first.semantics.behavior.reachabilityProperties).map(\.predicate)
             + first.semantics.behavior.temporalProperties.flatMap { $0.expression.predicates }
         #expect(queries.count == 1)
@@ -130,8 +87,8 @@ struct PropertyDeclarationNamesTests {
         let formalName = try #require(selected.first)
         #expect(!["Len", "Spec"].contains(formalName))
         #expect(module.renderedModuleSource.contains("\(formalName) =="))
-        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "LabelIdentity")))
-        let nativeNames = try emitter.propertyIdentityDeclarations().map(\.description).joined(separator: "\n")
+        // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
+        let nativeNames = try model.nativeMembers().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
         #expect(module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
     }

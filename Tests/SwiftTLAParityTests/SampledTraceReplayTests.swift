@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import Testing
 import SwiftTLA

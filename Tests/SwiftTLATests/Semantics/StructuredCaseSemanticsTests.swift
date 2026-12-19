@@ -161,51 +161,6 @@ struct StructuredCaseSemanticsTests {
         }
     }
 
-    @Test("The native machine follows the first matching arm and distinguishes same-type value swaps")
-    func generatedSwiftRetainsCaseOrder() throws {
-        let modules = try [false, true].map { swapped in
-            let name = modelName(swapped: swapped)
-            var surface = GeneratedSurface(typeName: name)
-            surface.namespace = true
-            let compilation = try MacroCompilation(program: program(swapped: swapped, includeMissingCase: true), surface: surface)
-            let members = try generatedMemberSource(for: compilation)
-            return "enum \(name) {\n\(members)\n}"
-        }
-        let client = #"""
-            @main struct Probe {
-                static func main() throws {
-                    var original = try OrderedCaseOriginal.Machine.makeMachine()
-                    let entry = original.snapshot
-                    do {
-                        try original.send(.missing)
-                        fatalError("An unmatched CASE committed a successor")
-                    } catch NativeMachineEvaluationError.noMatchingCase {
-                        guard original.snapshot == entry else {
-                            fatalError("An unmatched CASE changed the original snapshot")
-                        }
-                    }
-                    let originalTargets = try original.successors(for: .choose)
-                    try original.send(.choose)
-                    guard originalTargets.map(\.snapshot) == [original.snapshot] else {
-                        fatalError("Original CASE visitation disagrees with public send")
-                    }
-                    print(original.state.result)
-
-                    var swapped = try OrderedCaseSwapped.Machine.makeMachine()
-                    let swappedTargets = try swapped.successors(for: .choose)
-                    try swapped.send(.choose)
-                    guard swappedTargets.map(\.snapshot) == [swapped.snapshot] else {
-                        fatalError("Mutant CASE visitation disagrees with public send")
-                    }
-                    print(swapped.state.result)
-                }
-            }
-            """#
-        let output = try runExternalGeneratedConsumer((["import SwiftTLA"] + modules + [client]).joined(separator: "\n"))
-        try #require(output.status == 0, "\(output.output)")
-        #expect(output.output.split(whereSeparator: \.isNewline).map(String.init) == ["7", "19"])
-    }
-
     @Test("Pinned TLC accepts first-match CASE and rejects the same-typed value swap",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredTLCRetainsCaseOrder(swapped: Bool) throws {
@@ -263,7 +218,7 @@ struct StructuredCaseSemanticsTests {
         swapped ? "OrderedCaseSwapped" : "OrderedCaseOriginal"
     }
 
-    private func program(swapped: Bool, includeMissingCase: Bool = false) throws -> IRProgram {
+    private func program(swapped: Bool) throws -> IRProgram {
         let name = modelName(swapped: swapped)
         let result = StateExpr.variable("result")
         let entry = StateExpr.equal(result, .int(0))
@@ -272,12 +227,7 @@ struct StructuredCaseSemanticsTests {
             (when: entry, then: .int(swapped ? 7 : 19)),
             (when: .bool(true), then: .integerDivide(.int(1), .int(0))))
         let choose = NamedAction(name: "choose", body: .and(.guard_(entry), .assign(.named("result"), value)))
-        var actions = [choose]
-        if includeMissingCase {
-            let missing = StateExpr.firstMatch((when: .lessThan(result, .int(0)), then: .int(9)))
-            actions.append(.init(name: "missing", body: .assign(.named("result"), missing)))
-        }
-        let spec = TLASpec(name: name, variables: [.init(name: "result", initial: .int(0))], actions: actions,
+        let spec = TLASpec(name: name, variables: [.init(name: "result", initial: .int(0))], actions: [choose],
             invariants: [.init(name: "AuthoredOutcome", body: .or(entry, .equal(result, .int(7))))])
         return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
     }

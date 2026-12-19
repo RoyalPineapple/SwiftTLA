@@ -1,5 +1,8 @@
 // The animation records probe, token, message, and deactivation events in Dijkstra’s termination
 // detector.
+// Upstream AnimInv reads TLCGet("level"), the position of a state in its simulated trace. The port keeps that position
+// in `level`: 1 at the start and one more after every step. Under the published simulation, where every trace starts at
+// an initial state and takes one action per step, `level` equals TLCGet("level") in each state.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/EWD840_anim.tla
 
 import SwiftTLA
@@ -33,6 +36,7 @@ package struct EWD840AnimationModel {
     private(set) package var tpos: Int
     private(set) package var tcolor: Color = .black
     private(set) package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
+    private(set) package var level: Int = 1
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
@@ -50,6 +54,7 @@ package struct EWD840AnimationModel {
         tcolor = .white
         color[0] = .white
         history.action = .initiateProbe
+        level += 1
     }
 
     @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
@@ -58,6 +63,7 @@ package struct EWD840AnimationModel {
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
         history.action = .passToken
+        level += 1
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
@@ -69,16 +75,18 @@ package struct EWD840AnimationModel {
         active[recipient] = true
         if recipient > i { color[i] = .black }
         history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
+        level += 1
     }
 
     @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
         try #when(active[i]!)
         active[i] = false
         history.action = .deactivate
+        level += 1
     }
 
     var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
-    @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
+    @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || level < 20 }
 }
 
 package enum EWD840AnimationChecks {

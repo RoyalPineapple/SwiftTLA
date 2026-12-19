@@ -10,8 +10,8 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (40 closed, 55 open, 26 retired)
-- Rows naming at least one test: 44
+- Rows: 121 (39 closed, 55 open, 27 retired)
+- Rows naming at least one test: 43
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -37,6 +37,7 @@ These IDs are retained for historical reference.
 - `I5u` The independent configured output check was removed in f183fef. Current renderer and fairness-outcome tests cover selected clauses, while the historical row concerned rejection of mutations to the complete action list, strength and frame.
 - `I5af` The guarding test (preservesScalarLoopFiltersAndRejectsUnsupportedBodies) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it.
 - `I5ag` The guarding test (preservesScalarLoopFiltersAndRejectsUnsupportedBodies) parsed #spec builder closures (AlgorithmBuilderParsingTests); the builder and its reader were removed with it.
+- `I5al` The guarding tests (parseStaticFirstMatchWithFallback, parseStaticFirstMatchNoFallback) decoded builder StateExpr text through ModelParser.decodeStateExpr (StateExprStaticCallTests); the test hook and the #spec builder reader were removed with them.
 - `I5am` The guarding test (StateExprMemberAccessTests.scopedRawMembers) decoded builder `Expr` source; the builder and its reader were removed with it.
 - `I5an` The guarding test (StateExprMemberAccessTests.scopedRawMembers) decoded builder `Expr` source; the builder and its reader were removed with it.
 - `M0d` The complete initial-output reader and its corrupted zero-variable initial function control were removed in f183fef. Current assumption-only tests check state-free export.
@@ -99,7 +100,7 @@ These IDs are retained for historical reference.
 | `I5ai` | Preserve string identity across raw enum values and checked string views. | open | 0/0 |  | Whole row is open: Preserve string identity across raw enum values and checked string views. |
 | `I5aj` | Carry raw fairness enabledness through constrained exploration and checking. | closed | 1/1 | ledger-tests | Projection meaning/evaluation, view quotient adequacy, record/string identity and source/TLA/kernel correspondence remain open; this wiring repair completes no six-link proof row. |
 | `I5ak` | Encode ordered case selection explicitly in TLA output. | closed | 2/2 | ledger-tests | I5al repairs the known scalar route and I5am repairs the known source-scope/record-count handoff; other decoder routes remain open. |
-| `I5al` | Preserve inferred scalar `Expr(...)` operands during source decoding. | closed | 2/2 | ledger-tests | Context-dependent wrapper type recovery, other undecodable case operands, general source-name binding and parser resources remain open. |
+| `I5al` | Preserve inferred scalar `Expr(...)` operands during source decoding. | retired | 0/0 |  | Context-dependent wrapper type recovery, other undecodable case operands, general source-name binding and parser resources remain open. |
 | `I5am` | Carry source values and shapes through raw expression decoding. | retired | 0/0 |  | Values and shapes use that same frame; generic source/implementation correspondence is still open. |
 | `I5an` | Preserve known `Expr` wrapper shapes before source member and selector queries. | retired | 0/0 |  | General contextual inference, opaque aliases, binding/overload interpretation, value conversion and source/IR/Swift/TLA/helper/kernel composition remain open. |
 | `I5ao` | Reduce repeated native dispatcher stack storage for ordinary expression traversal. | closed | 1/1 | ledger-tests | General resource bounds, emitted-code equivalence and whole-language preservation still require proof. |
@@ -150,7 +151,7 @@ These IDs are retained for historical reference.
 | `M7.1` | Complete value identity, representation, equality and canonical order for all accepted value types. | open | 0/0 |  | Whole row is open: Complete value identity, representation, equality and canonical order for all accepted value types. |
 | `M7.2` | Complete the remaining arithmetic, comparisons, Boolean operations, conditionals and calls. | open | 0/0 |  | Whole row is open: Complete the remaining arithmetic, comparisons, Boolean operations, conditionals and calls. |
 | `M7.3` | Complete collections, domains, queries, quantifiers, selection, folds and random operators. | open | 0/0 |  | Whole row is open: Complete collections, domains, queries, quantifiers, selection, folds and random operators. |
-| `M7.4` | Complete parameterized, expression and membership initialization, constraints and selected initial invariants. | open | 0/0 |  | Whole row is open: Complete parameterized, expression and membership initialization, constraints and selected initial invariants. |
+| `M7.4` | Complete parameterized, expression and membership initialization and constraints. | open | 0/0 |  | Whole row is open: Complete parameterized, expression and membership initialization and constraints. |
 | `M7.5` | Complete all eight accepted action constructors through arbitrary action-tree composition. | open | 0/0 |  | Whole row is open: Complete all eight accepted action constructors through arbitrary action-tree composition. |
 | `M7.6` | Complete all accepted algorithm statements and envelopes. | open | 0/0 |  | Whole row is open: Complete all accepted algorithm statements and envelopes. |
 | `M7.7` | Complete every accepted checking mode and modifier. | open | 12/12 | ledger-tests | Whole row is open: Complete every accepted checking mode and modifier. |

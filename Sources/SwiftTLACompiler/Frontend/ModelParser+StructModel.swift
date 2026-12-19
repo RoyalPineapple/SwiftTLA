@@ -12,7 +12,7 @@ extension ModelParser {
             ownerName: model.typeName, source: Syntax(model.model), configuration: true)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
-                linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
+                linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
                 modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
@@ -35,8 +35,7 @@ extension ModelParser {
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
-            fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
+            authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
             processProcedureCalls: parser.processProcedureCalls)
@@ -100,7 +99,6 @@ extension ParserSession {
         authoredActionNames = [:]
         declarationLocations.properties = [:]
         declarationLocations.symmetries = []
-        specBindings = .init()
         sourceScope = .empty
         registerConfigurationParameters(into: &components)
         for constant in model.constants {
@@ -258,13 +256,10 @@ extension ParserSession {
                 scope = sourceScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
                 bindings = [.init(name: binder, domain: domain, generatedSwiftType: element.swiftType)]
             }
-            // A temporal claim is checked on whole behaviors: there is no one level, and no one step into the state.
-            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: {
-                ["Checking", "wasOnlyRequest"].contains($0.text)
-            }) {
+            // A temporal claim is checked on whole behaviors: there is no one step into the state.
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
                 throw SourceParseDiagnostic(message: "A @Temporal property is checked on whole behaviors, so it cannot read "
-                    + "`\(word.text == "Checking" ? "Checking.level" : "wasOnlyRequest")`: read it in an @Invariant instead.",
-                    source: word)
+                    + "`wasOnlyRequest`: read it in an @Invariant instead.", source: word)
             }
             // The checker calls the property in every state it asks about and reads only the truth values of the leaves,
             // so the temporal words and their nesting are the same in every state.
@@ -311,9 +306,6 @@ extension ParserSession {
                 let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
                 components.invariants.append(.init(name: name, body: body, reference: reference))
                 invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
-                if property.selectsInitial {
-                    components.initialInvariantSelections.append(reference)
-                }
                 declarationLocations.properties["invariants.\(name)", default: []].append(offset)
             }
         }
@@ -361,9 +353,7 @@ extension ParserSession {
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
         }
-        swiftAssumptionAction = action.formalName
-        defer { swiftAssumptionAction = nil }
-        guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope,
+        guard let statements = parseAlgorithmStatements(action.body, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                 message: algorithmParseFailure ?? "The action's body is not a supported atomic step.", source: action.function))
@@ -375,9 +365,6 @@ extension ParserSession {
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
-        }
-        if let source = FieldIdentitySourceAction(action, ordinal: components.sourceAtomicSteps.count, statements: statements) {
-            fieldIdentitySourceActions.append(source)
         }
         authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(

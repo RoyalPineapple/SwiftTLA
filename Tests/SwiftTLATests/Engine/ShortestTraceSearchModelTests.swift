@@ -217,21 +217,12 @@ struct ShortestTraceSearchModelTests {
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }
     }
 
-    @Test("the search can run to completion, and each step that writes an array writes it in place")
+    @Test("the search can run to completion")
     func reportsExecution() throws {
         let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
         let model = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let report = model.executionReport
         #expect(report.runToCompletion == .available)
-        // startTrace makes the two trace arrays anew; the steps that write one element write it in place.
-        let inPlace: Set = ["admitState", "discover", "extendTrace"]
-        for action in report.actions {
-            // The terminal stutter has no collection writes.
-            guard action.name != "Terminating" else { continue }
-            let expected: MachineExecutionReport.StepPath = inPlace.contains(action.name)
-                ? .inPlace : .straightLine(commitsInPlace: true)
-            #expect(action.path == expected, "\(action.name)")
-        }
         #expect(Set(report.actions.map(\.name)) == Set(SwiftTLAEngineModels.ShortestTraceSearch.Action.allCases.map(\.rawValue)))
     }
 

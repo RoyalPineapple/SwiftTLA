@@ -195,25 +195,6 @@ struct SpecificationSourceAuthorityTests {
         }
     }
 
-    @Test("Enum initializers preserve explicit owners and reject ambiguous shorthand", arguments: [false, true])
-    func enumInitializersRequireUniqueOwners(_ reversed: Bool) throws {
-        let declarations: [SourceEnum] = [
-            .init(typeName: "First", cases: [("ready", .int(1)), ("onlyFirst", .int(2))]),
-            .init(typeName: "Second", cases: [("ready", .int(3)), ("onlySecond", .int(4))])
-        ]
-        let parser = ParserSession(sourceTypes: .init(enums: reversed ? Array(declarations.reversed()) : declarations))
-        func expression(_ source: String) throws -> ExprSyntax {
-            try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-        }
-        #expect(parser.parseInitialExpr(try expression("First.ready")) == .int(1))
-        #expect(parser.parseInitialExpr(try expression("Second.ready")) == .int(3))
-        #expect(parser.parseInitialExpr(try expression(".onlyFirst")) == .int(2))
-        #expect(parser.parseInitialExpr(try expression("First.onlySecond")) == nil)
-        #expect(parser.parseInitialExpr(try expression("Missing.ready")) == nil)
-        #expect(parser.parseInitialExpr(try expression(".ready")) == nil)
-        #expect(parser.algorithmParseFailure?.contains("ambiguous") == true)
-    }
-
     @Test("Qualified Swift and SwiftTLA inheritance preserves nominal type metadata", arguments: [
         ("Swift.Int, SwiftTLA.TLAValueType", "Int, TLAValueType"),
         ("Swift.String, Swift.CaseIterable", "String, CaseIterable"),

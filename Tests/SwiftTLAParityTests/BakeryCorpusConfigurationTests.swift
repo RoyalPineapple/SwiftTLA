@@ -12,13 +12,15 @@ struct BakeryCorpusConfigurationTests {
         })
     }
 
-    @Test("MCBakery enumerates the pinned ISpec initial-state population")
+    @Test("MCBakery starts from Init with weak fairness for each baker outside ncs")
     func publishedInitialPopulation() throws {
         let scenario = BakeryChecks.mcBakery
         let starts = try scenario.initialMachines()
-        #expect(starts.count == 655_200)
+        #expect(starts.count == 1)
 
         let start = try #require(starts.first)
+        #expect(start.state.numbers == [1: 0, 2: 0])
+        #expect(start.state.choosing == [1: false, 2: false])
         let conditions = try start.fairnessConditions()
         #expect(conditions.count == 2)
         for id in 1...2 {
@@ -32,24 +34,7 @@ struct BakeryCorpusConfigurationTests {
         }
     }
 
-    @Test("one-baker inductive starts retain scanning, pending and completed control")
-    func oneProcessInductiveStarts() throws {
-        let starts = try BakeryChecks.oneProcess.initialMachines()
-        #expect(starts.count == 84)
-
-        let action = BakeryModel.Action.findMaximum(process: 1)
-        let scans = try starts.filter { try $0.isEnabled(action) }
-        #expect(scans.count == 8)
-        let next = try scans.flatMap { try $0.successors() }
-        #expect(next.count == scans.count)
-        #expect(next.allSatisfy { $0.action == action })
-        #expect(try next.filter { try $0.machine.isEnabled(action) }.count == 4)
-        #expect(try next.filter { try $0.machine.isEnabled(.chooseTicket(process: 1)) }.count == 4)
-        #expect(try next.first?.machine.formalCall(for: action).description == "e2(1)")
-        #expect(try starts.allSatisfy { try !$0.isEnabled(.waitForTicket(process: 1)) })
-    }
-
-    @Test("MCBakery selects invariant-defined initial states and its published checks")
+    @Test("MCBakery binds the published constants and checks")
     func publishedConfiguration() throws {
         let scenario = BakeryChecks.mcBakery
         #expect(scenario.name == "MCBakery")
@@ -60,8 +45,7 @@ struct BakeryCorpusConfigurationTests {
         #expect(Set(rendered.checkNames) == ["MutualExclusion", "TypeOK", "Inv"])
         #expect(!rendered.checksDeadlock)
         let configuration = try #require(rendered.tlaBundle.root.cfg)
-        #expect(configuration.contains("INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE"))
+        #expect(configuration.contains("CHECK_DEADLOCK FALSE"))
         #expect(!configuration.contains("PROPERTY"))
-        #expect(rendered.tlaBundle.root.tla.contains("/\\ Inv"))
     }
 }

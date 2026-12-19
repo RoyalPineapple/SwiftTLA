@@ -32,7 +32,7 @@ extension SwiftBackend {
         guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName)) }
         guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
             throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
-                + "no Configuration, no @Process, and no read of `Checking.level`. A member may have a @Process.",
+                + "no Configuration and no @Process. A member may have a @Process.",
                 source: system.source)
         }
         return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))

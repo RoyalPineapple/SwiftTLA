@@ -39,6 +39,10 @@ public protocol StateMachine: Sendable {
     /// names none.
     static var claimSwiftNames: [Property: String] { get }
     static var checksDeadlock: Bool { get }
+    /// Whether the model has a `@Process`. `#check` reports a stop, a reached state where no step can run, only for such
+    /// a model: a model with no process never stops that way, and a state where every process has finished takes its
+    /// finishing step to itself.
+    static var hasProcess: Bool { get }
     static var hasActionConstraint: Bool { get }
     static var hasStateConstraintForReport: Bool? { get }
     /// The names of the model's `@Constraint` properties, in source order. Empty when the machine names none.
@@ -98,6 +102,7 @@ extension StateMachine {
     public static var _recordsArrivalCheckingRegisters: Bool { false }
 
     public static var wireQueueCapacity: Int? { nil }
+    public static var hasProcess: Bool { false }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }

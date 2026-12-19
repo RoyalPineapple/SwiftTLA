@@ -6,7 +6,7 @@ import SwiftTLATesting
 import Testing
 
 @Test func theSavedBadgeTellsTheTruth() async throws {
-    let report = try await #check(SaveBadge.self, stopping: .allowed, maximumStates: 64)
+    let report = try await #check(SaveBadge.self, maximumStates: 64)
 
     print(report)
     #expect(report.outcome == .held)
@@ -36,7 +36,7 @@ struct SaveBadgeEvidenceTests {
     func saveBadgeCounterexampleReplays() async throws {
         var found: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
-            found = try await #check(GeneratedMachineDocumentation.SaveBadge.self, stopping: .allowed, maximumStates: 64)
+            found = try await #check(GeneratedMachineDocumentation.SaveBadge.self, maximumStates: 64)
         } matching: { issue in
             issue.comments.contains { $0.rawValue.contains("violated honestBadge") }
         }
@@ -44,7 +44,6 @@ struct SaveBadgeEvidenceTests {
         #expect(report.outcome == .violated("honestBadge"))
         #expect(report.claims == ["honestBadge": .violated])
         #expect(report.maximumStates == 64)
-        #expect(report.stoppingAllowed)
         let trace = try #require(report.trace)
         #expect(trace.steps.map(\.action) == [nil, "edit", "save", "edit", "finished"])
         #expect(trace.steps.last?.state == [
@@ -66,7 +65,7 @@ struct SaveBadgeEvidenceTests {
     func saveBadgeStateLimitIsInconclusive() async throws {
         var found: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
-            found = try await #check(RepairedSaveBadge.self, stopping: .allowed, maximumStates: 1)
+            found = try await #check(RepairedSaveBadge.self, maximumStates: 1)
         } matching: { issue in
             issue.comments.contains { $0.rawValue.contains("RepairedSaveBadge") }
         }

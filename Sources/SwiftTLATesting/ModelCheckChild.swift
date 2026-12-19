@@ -23,20 +23,20 @@ enum CheckChildExit: CInt {
 /// `#check` calls it inside the first child.
 @_documentation(visibility: internal)
 public func _runCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], stopping: Stopping, maximumStates: Int,
+    named model: String, claims selection: [String], maximumStates: Int,
     _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection)
         let initial = try initialMachines()
-        // A model that never checks for a stop (it has no steps) is not asked to here either.
-        let stopping: Stopping = Machine.checksDeadlock ? stopping : .allowed
+        // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
+        // possible. A state where every process has finished steps to itself, so it is never a stop.
         let search = try SwiftTLA.CheckReport(initial: initial,
-            checking: ModelChecks(properties: claims.checked, checkDeadlock: stopping == .isFinding),
+            checking: ModelChecks(properties: claims.checked, checkDeadlock: Machine.hasProcess),
             maximumStates: maximumStates, behavior: .specification, fairness: { try $0.fairnessConditions() },
             search: (identity: .fullSnapshot, viewOperator: nil,
                      run: ReachabilityGraph.search(initial, maximumStates: maximumStates)))
-        let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims, stopping: stopping)
+        let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -50,7 +50,7 @@ public func _runCheckInChild<Machine: StateMachine>(
 /// child, only after the first one crashed, so it is written to be plain rather than fast.
 @_documentation(visibility: internal)
 public func _runTracedCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], stopping _: Stopping, maximumStates: Int,
+    named model: String, claims selection: [String], maximumStates: Int,
     _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
@@ -60,15 +60,6 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
     } catch {
         finishChild(.failed, message: "\(model) could not be traced: \(error)")
     }
-}
-
-/// Whether a reached state where no step is possible, and nothing has finished, is a finding. A process that reached
-/// its end is finished: its last state steps to itself, so it is never such a state.
-public enum Stopping: String, Sendable, Codable {
-    /// Such a state is a finding: the check ends `.stopped`. The default.
-    case isFinding
-    /// Such a state is allowed, as for a model whose steps are meant to run out.
-    case allowed
 }
 
 /// The claims of a check: the ones `claims:` names, by Swift name, or every claim of the model.
@@ -118,7 +109,7 @@ extension CheckReport {
     /// The report of the checker's search: its outcome, its counts and the checker's own traces.
     /// `machine` is one of the check's machines: each describes the snapshot it is given the same way.
     init<Machine: StateMachine>(model: String, search: SwiftTLA.CheckReport<Machine>, describedBy machine: Machine,
-                                claims selection: ClaimSelection<Machine>, stopping: Stopping) throws {
+                                claims selection: ClaimSelection<Machine>) throws {
         let name = ClaimSelection<Machine>.name
         let goals = Set(Machine.reachabilityProperties)
         var claims: [String: ClaimResult] = [:]
@@ -163,7 +154,7 @@ extension CheckReport {
                   constraintsApplied: Machine.stateConstraintNames + Machine.actionConstraintNames,
                   fairnessAssumed: coverage.context.fairnessResolution == .resolved
                       ? coverage.context.traversalFairness.map(\.reportDescription) : [],
-                  stoppingAllowed: stopping == .allowed, maximumStates: search.maximumStates,
+                  maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses)
     }

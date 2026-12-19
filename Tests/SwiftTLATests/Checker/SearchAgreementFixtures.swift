@@ -38,18 +38,6 @@ struct SearchAgreementLimitBeforeViolation {
     @TLAName("Never") @Reachable var never: Bool { value == 3 }
 }
 
-/// A two-state cycle returns to the initial state at behavior length three.
-@TLAModel
-struct SearchAgreementLevelBoundedCycle {
-    private(set) var value: Int = 0
-
-    @Action mutating func flip() {
-        value = 1 - value
-    }
-
-    @TLAName("BeforeThirdLevel") @Invariant var beforeThirdLevel: Bool { Checking.level < 3 }
-}
-
 /// Two of the three states match the reachability goal.
 @TLAModel
 struct SearchAgreementRepeatedGoal {
