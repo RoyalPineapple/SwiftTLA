@@ -52,7 +52,7 @@ struct DraftSaveTests {
         let report = try start.checkReport(properties: [invariant], checkDeadlock: false, maximumStates: 2_048)
         #expect(report.coverage.propertyResults[invariant]?.observed == .satisfied)
 
-        let actor = try await DraftSave.Machine.Actor(state, configuration: configuration)
+        let actor = try await DraftSave.Machine.Actor(state, configuration: configuration) { _, _, _ in }
         try await actor.send(edit)
         let actorState = await actor.state
         #expect(actorState.revision == 1)

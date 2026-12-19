@@ -54,9 +54,9 @@ needs a handler, which gets each output with the state after its step and an
 inbox to send inputs back.
 
 ```swift
-let actor = try await BoundedCounter.Machine.Actor()
+let actor = try await IndependentCounter.Machine.Actor()
 try await actor.send(.advance)
-let seeded = try await BoundedCounter.Machine.Actor(.init(value: 0))
+let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
 
 let actorState = await actor.state
 let seededState = await seeded.state
