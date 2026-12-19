@@ -90,8 +90,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// the inside steps in flight inside each child. A running system takes them after the run of an input, on their own.
     public static var _systemInFlightInsideSteps: Set<Int> {
         let members = Spec.members
-        var numbers = Set(Spec.wires.indices.filter { members[Spec.wires[$0].sender].isPeer
-            || members[Spec.wires[$0].receiver].isPeer }.map { $0 + 1 })
+        var numbers: Set<Int> = []
+        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isPeer || members[wire.receiver].isPeer {
+            numbers.insert(index + 1)
+        }
         var offset = Spec.wires.count
         for member in members {
             if member.isPeer {
