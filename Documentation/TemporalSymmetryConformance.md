@@ -68,7 +68,9 @@ Native graph artifacts remain available even if the TLC toolchain is unavailable
 The native checker finds the states reachable from the triggers without crossing
 the response. For each witness it finds a prefix from a checked start to a trigger,
 then searches the response-free graph from that trigger to the cycle. Both searches
-use `ShortestTraceSearch`. Prefix reconstruction uses the original labeled edge
+use `ShortestTraceSearch`. The cycle through each candidate state comes from
+`FairCycleSearch`: the shortest fair closed walk, then the first in state order
+and action order. Prefix reconstruction uses the original labeled edge
 position, including after filtering edges. Edges compare by action and then target,
 with input order breaking ties between parallel edges. Among candidate witnesses,
 the checker compares prefix length, cycle length, state sequence, and action sequence.

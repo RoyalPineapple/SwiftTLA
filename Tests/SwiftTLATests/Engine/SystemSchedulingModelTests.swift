@@ -179,6 +179,39 @@ struct SystemSchedulingModelTests {
 
     // MARK: The decisions, written out by hand
 
+    @Test("A request goes to its first matching wire, otherwise its first matching output, otherwise nowhere")
+    func requestRoutingIsTheRule() {
+        let masks: [[Bool]] = [[], [false], [true], [false, false], [false, true], [true, false], [true, true]]
+        for wires in masks {
+            for outputs in masks {
+                let expected = wires.firstIndex(of: true).map { $0 + 1 }
+                    ?? outputs.firstIndex(of: true).map { -($0 + 1) } ?? 0
+                #expect(SystemScheduling.requestRoute(wireMatches: wires, passthroughMatches: outputs) == expected)
+            }
+        }
+    }
+
+    @Test("Only an unfinished process with no successor stops a process model")
+    func stoppingIsTheRule() {
+        for successor in [false, true] {
+            #expect(SystemScheduling.isStopped(hasSuccessor: successor, hasProcess: false, unfinishedProcess: false) == !successor)
+            #expect(SystemScheduling.isStopped(hasSuccessor: successor, hasProcess: true, unfinishedProcess: true) == !successor)
+            #expect(!SystemScheduling.isStopped(hasSuccessor: successor, hasProcess: true, unfinishedProcess: false))
+        }
+        #expect(SystemScheduling.checksStopping(hasProcess: true))
+        #expect(!SystemScheduling.checksStopping(hasProcess: false))
+    }
+
+    @Test("An overtake without spending an earlier position violates the scheduler's progress claim")
+    func overtakingWithoutProgressIsRejected() throws {
+        let configuration = Self.processesOnly(3, oldestFirst: true)
+        var state = try Machine.makeMachine(configuration: configuration).state
+        state.overtaken[2] = 1
+        let incorrect = Machine._machineForRefinement(state, configuration: configuration)
+        #expect(try incorrect.violatedInvariants(checking: [.overtakingUsesEarlierPositions], atLevel: 1)
+            == [.overtakingUsesEarlierPositions])
+    }
+
     @Test("A delivery waits on an empty queue, delivers what its receiver takes, and drops a refused message only on a discarding wire")
     func deliveryIsTheRule() {
         for queued in 0...2 {
@@ -345,6 +378,8 @@ struct SystemSchedulingModelTests {
         for claim in ["enabledStepRuns", "onlyAnEnabledStepIsPicked", "quietExactlyWhenNothingIsEnabled",
                       "idleSystemIsQuiet",
                       "firstInFirstOut", "removedOnlyByAcceptanceOrDiscard", "queueWithinCapacity",
+                      "routingChoosesFirstMatch", "stoppingIsTheRule", "overtakingUsesEarlierPositions",
+                      "oldestFirstChoosesEarliest",
                       "insideSendsAreAdmitted"] {
             #expect(bundle.root.tla.contains(claim))
         }

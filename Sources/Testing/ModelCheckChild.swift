@@ -29,10 +29,9 @@ public func _runCheckInChild<Machine: StateMachine>(
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection)
         let initial = try initialMachines()
-        // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
-        // possible. A state where every process has finished steps to itself, so it is never a stop.
+        // The scheduling model selects stopping checks and distinguishes process completion from a blocked process.
         let search = try SwiftTLA.CheckReport(initial: initial,
-            checking: ModelChecks(properties: claims.checked, checkDeadlock: Machine.hasProcess),
+            checking: ModelChecks(properties: claims.checked, checkDeadlock: Machine._checksStopping),
             maximumStates: maximumStates, behavior: .specification, fairness: { try $0.fairnessConditions() },
             search: (identity: .fullSnapshot, viewOperator: nil,
                      run: ReachabilityGraph.search(initial, maximumStates: maximumStates)))

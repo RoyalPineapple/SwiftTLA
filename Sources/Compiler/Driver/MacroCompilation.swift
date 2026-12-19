@@ -70,7 +70,7 @@ package struct GeneratedSurface: Sendable {
         package var isGeneric = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
-        /// The process function, when the machine can run it to learn which turn follows a turn.
+        /// The process function and the continuations the parser resolved for both backends.
         package var process: Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         /// A claim missing here keeps its generated evaluation.
@@ -111,6 +111,8 @@ package struct GeneratedSurface: Sendable {
             /// author's method, the field that holds the value, or nil for a parameter the machine fills itself.
             /// The parser reads this from the program it lowers; the syntax alone does not say where a value waits.
             package var handed: [String: [HandedValue?]] = [:]
+            /// Where each step result leads, by the formal name of the step. Resolved by ProcessFlow.
+            package var destinations: [String: TurnDestinations] = [:]
             /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures.
             package var procedures: ProcedureCalls?
         }
@@ -125,6 +127,14 @@ package struct GeneratedSurface: Sendable {
         package var action: String
         /// The argument label of each parameter of the author's method, `nil` for `_`.
         package var labels: [String?]
+    }
+
+    /// The destinations of a turn, from the same continuations as the formal step. Nil means the process returned.
+    package struct TurnDestinations: Sendable {
+        package var completed: String?
+        package var onTrue: String?
+        package var onFalse: String?
+        package var onNil: String?
     }
 
     /// The calls of a process with procedures. Each procedure is awaited at one place and each step too, so the turn a

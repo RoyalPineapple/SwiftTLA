@@ -5,19 +5,6 @@ package enum AlgorithmAssignmentTargetPolicy {
 }
 
 extension AlgorithmStatementModel {
-    package func replacingProcessLocalFamily(
-        named name: String,
-        with replacement: StateExpr
-    ) -> AlgorithmStatementModel {
-        mappingExpressions(avoidingCaptureOf: replacement) {
-            $0.replacingProcessLocalFamily(named: name, with: replacement)
-        }
-    }
-
-    package func replacingCurrentProcess(with replacement: StateExpr) -> AlgorithmStatementModel {
-        mappingExpressions(avoidingCaptureOf: replacement) { $0.replacingCurrentProcess(with: replacement) }
-    }
-
     package func mappingExpressions(_ transform: (StateExpr) -> StateExpr) -> AlgorithmStatementModel {
         mappingExpressions(avoidingCaptureOf: nil, transform)
     }

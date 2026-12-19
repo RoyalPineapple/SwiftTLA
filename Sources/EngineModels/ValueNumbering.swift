@@ -91,6 +91,19 @@ package struct ValueNumbering {
             }
     }
 
+    /// The node whose children include position `position` of `targets`, searching from node `from` on.
+    func owner(of position: Int, from: Int) -> Int {
+        offsets[from] > position ? from : owner(of: position, from: from + 1)
+    }
+
+    /// The cost of numbered node `member` after pricing its children up to position `through` of `targets`: one,
+    /// then each child's class cost added, capped at four after each child.
+    func priced(_ member: Int, through: Int) -> Int {
+        let before = through == offsets[member - 1] ? 1 : priced(member, through: through - 1)
+        let sum = through == offsets[member - 1] ? 1 : before + costs[value[targets[through - 1] - 1] - 1]
+        return sum < 4 ? sum : 4
+    }
+
     @Action mutating func admit() throws {
         try #when(pc == .admit)
         if admitted < roots.count {
@@ -234,6 +247,14 @@ package struct ValueNumbering {
         }
     }
 
+    // The table is a bijection between keys and their class numbers. At completion each class has a representative.
+    @Invariant var classesHaveDistinctKeys: Bool {
+        classes.keys.allSatisfy { key in
+            classes.keys.filter { other in classes[other, default: 0] == classes[key, default: 0] }.count == 1
+        }
+        && (pc != .done || (1..<counts.count + 1).allSatisfy { number in value.contains(number) })
+    }
+
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
     @Invariant var childrenAreNumberedFirst: Bool {
@@ -271,6 +292,29 @@ package struct ValueNumbering {
                                     .allSatisfy { edge in value[targets[edge] - 1] > 0 })))
                 }
         )
+    }
+
+    // A class's cost is the cost of its key: zero without children, else one plus each child's cost, capped at
+    // four after each child. Every numbered node of a class has the same key, so any one of them gives it.
+    @Invariant var costsAreTheCostsOfTheKeys: Bool {
+        (0..<order.count).allSatisfy { position in
+            let member = order[position]
+            let expected = offsets[member - 1] == offsets[member] ? 0 : priced(member, through: offsets[member])
+            return costs[value[member - 1] - 1] == expected
+        }
+    }
+
+    // When the run ends, a class's use count is the number of times the walk met one of its nodes: each time a
+    // root names it, and each time a visited node has it as a child. A node met while still open gets no class, so
+    // no meeting is lost.
+    @Invariant var finishedRunCountsEveryUse: Bool {
+        pc != .done || (1..<counts.count + 1).allSatisfy { number in
+            let fromRoots = (0..<roots.count).filter { position in value[roots[position] - 1] == number }.count
+            let fromChildren = (0..<targets.count).filter { position in
+                visited[owner(of: position, from: 1) - 1] && value[targets[position] - 1] == number
+            }.count
+            return counts[number - 1] == fromRoots + fromChildren
+        }
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

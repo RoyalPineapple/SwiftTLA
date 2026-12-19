@@ -204,11 +204,35 @@ package struct VisibleSymbols {
         pc = .done
     }
 
+    /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
+    /// first, or zero when it is not qualified by them.
+    func stripped(_ symbol: Int, from: Int, end: Int) -> Int {
+        from == end ? symbol
+            : (symbol > atomCount && pairAtoms[symbol - atomCount - 1] == chainAtoms[from]
+                ? stripped(pairSymbols[symbol - atomCount - 1], from: from + 1, end: end) : 0)
+    }
+
+    /// How many symbols the relationships of `folded` before position `edge` contribute, in order.
+    func importedCount(_ folded: Int, before edge: Int) -> Int {
+        edge == edgeOffsets[folded - 1] ? 0
+            : importedCount(folded, before: edge - 1) + start[edgeTargets[edge - 1]]
+                - start[edgeTargets[edge - 1] - 1]
+    }
+
+    func matchesLocal(_ symbol: Int, at position: Int) -> Bool {
+        let last = chainOffsets[locals[position]] - 1
+        return stripped(symbol, from: chainOffsets[locals[position] - 1], end: last) == chainAtoms[last]
+    }
+
+    func matchesImport(_ symbol: Int, edge: Int, at imported: Int) -> Bool {
+        stripped(symbol, from: chainOffsets[edgeChains[edge] - 1], end: chainOffsets[edgeChains[edge]])
+            == members[imported]
+    }
+
     mutating func nextLocal() throws {
         try SwiftTLA._when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
-            // A step assigns each variable once, as a PlusCal label does.
             let last = chainOffsets[locals[local - 1]]
             value = chainAtoms[last - 1]
             position = last - 1
@@ -341,44 +365,55 @@ package struct VisibleSymbols {
             })
     }
 
-    // A folded module shows at least one symbol for each local symbol; it shows every one-atom local
-    // symbol, and every symbol of a module it imports.
-    var foldedModuleShowsLocalsAndImports: Bool {
-        (1..<(1 < module ? module : 1)).allSatisfy { module in
-            start[module] - start[module - 1]
-                >= localOffsets[module] - localOffsets[module - 1]
-                && (localOffsets[module - 1]..<localOffsets[module])
-                    .allSatisfy { position in
-                        chainOffsets[locals[position]]
-                            != chainOffsets[locals[position] - 1] + 1
-                            || (start[module - 1]..<start[module])
-                                .contains { member in
-                                    members[member]
-                                        == chainAtoms[chainOffsets[locals[position]] - 1]
-                                }
-                    }
-                && (edgeOffsets[module - 1]..<edgeOffsets[module])
-                    .allSatisfy { edge in
-                        chainOffsets[edgeChains[edge] - 1]
-                            != chainOffsets[edgeChains[edge]]
-                            || (start[edgeTargets[edge] - 1]..<start[edgeTargets[edge]])
-                                .allSatisfy { imported in
-                                    (start[module - 1]..<start[module])
-                                        .contains { member in members[member] == members[imported] }
-                                }
-                    }
+    // Each module's output is the prefix of its locals followed by its qualified imports, in declaration order.
+    // Once a module completes, the prefix must be the whole list, including the final module of a successful run.
+    var foldedModuleShowsExactly: Bool {
+        (1..<module + 1).allSatisfy { folded in
+            let first = start[folded - 1]
+            let end = folded == module ? members.count : start[folded]
+            let localCount = localOffsets[folded] - localOffsets[folded - 1]
+            let expectedEnd = first + localCount + importedCount(folded, before: edgeOffsets[folded])
+            let complete = folded < module || (clash == 0 && (pc == .nextModule || pc == .finish || pc == .done))
+            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
+                let output = first + position - localOffsets[folded - 1]
+                return output >= end || matchesLocal(members[output], at: position)
+            }
+            let showsRelated = (edgeOffsets[folded - 1]..<edgeOffsets[folded]).allSatisfy { relationship in
+                let relatedFirst = start[edgeTargets[relationship] - 1]
+                let outputFirst = first + localCount + importedCount(folded, before: relationship)
+                return (relatedFirst..<start[edgeTargets[relationship]]).allSatisfy { imported in
+                    let output = outputFirst + imported - relatedFirst
+                    return output >= end || matchesImport(members[output], edge: relationship, at: imported)
+                }
+            }
+            return showsLocals && showsRelated && end <= expectedEnd && (!complete || end == expectedEnd)
         }
     }
 
-    // A finished run folded every module, or stopped at a symbol the module already showed.
+    // A clash is the next symbol in that ordered list and appears in its already emitted, distinct prefix.
+    // The local or relationship cursor identifies the origin of the clash reported by the runtime.
+    var clashIsFirstDuplicate: Bool {
+        clash == 0 || (module >= 1 && clash == value
+            && (start[module - 1]..<members.count).contains { position in members[position] == clash }
+            && (fromEdge ? isNextImportedClash : isNextLocalClash))
+    }
+
+    var isNextLocalClash: Bool {
+        local > localOffsets[module - 1] && local <= localOffsets[module]
+            && members.count == start[module - 1] + local - localOffsets[module - 1] - 1
+            && matchesLocal(clash, at: local - 1)
+    }
+
+    var isNextImportedClash: Bool {
+        edge > edgeOffsets[module - 1] && edge <= edgeOffsets[module]
+            && member > start[edgeTargets[edge - 1] - 1] && member <= start[edgeTargets[edge - 1]]
+            && members.count == start[module - 1] + localOffsets[module] - localOffsets[module - 1]
+                + importedCount(module, before: edge - 1) + member - start[edgeTargets[edge - 1] - 1] - 1
+            && matchesImport(clash, edge: edge - 1, at: member - 1)
+    }
+
     var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
-        pc != .done
-            || (clash == 0 && module == moduleCount
-                && start[moduleCount] == members.count)
-            || (clash > 0 && module >= 1 && clash == value
-                && (start[module - 1]..<members.count).contains { member in
-                    members[member] == clash
-                })
+        pc != .done || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
     }
 
     var terminates: TemporalProperty { .eventually(pc == .done) }
@@ -497,7 +532,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
+            "b055459cfcb2bd26db09faf01ce741a159cfc1ffed0da89d176c6fc1fc20a833"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -529,7 +564,8 @@ package struct VisibleSymbols {
             case cursorsStayInRange
             case internTableHoldsEachPairOnce
             case eachModuleShowsEachSymbolOnce
-            case aFoldedModuleShowsWhatItDeclaresAndImports
+            case foldedModuleShowsExactlyItsLocalsAndRelatedSymbols
+            case clashIsFirstDuplicate
             case finishedRunHasTheSymbolsOrTheFirstClash
             case terminates
         }
@@ -537,7 +573,8 @@ package struct VisibleSymbols {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .internTableHoldsEachPairOnce: "internTableHoldsEachPairOnce",
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
-                .aFoldedModuleShowsWhatItDeclaresAndImports: "aFoldedModuleShowsWhatItDeclaresAndImports",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactlyItsLocalsAndRelatedSymbols",
+                .clashIsFirstDuplicate: "clashIsFirstDuplicate",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
@@ -545,7 +582,8 @@ package struct VisibleSymbols {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .internTableHoldsEachPairOnce: "internTableHoldsEachPairOnce",
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
-                .aFoldedModuleShowsWhatItDeclaresAndImports: "aFoldedModuleShowsWhatItDeclaresAndImports",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactlyItsLocalsAndRelatedSymbols",
+                .clashIsFirstDuplicate: "clashIsFirstDuplicate",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
@@ -553,16 +591,18 @@ package struct VisibleSymbols {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .internTableHoldsEachPairOnce: "internTableHoldsEachPairOnce",
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
-                .aFoldedModuleShowsWhatItDeclaresAndImports: "foldedModuleShowsLocalsAndImports",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactly",
+                .clashIsFirstDuplicate: "clashIsFirstDuplicate",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 246, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 262, column: 5, endLine: 271, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 274, column: 5, endLine: 291, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 295, column: 5, endLine: 320, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 323, column: 5, endLine: 331, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 270, column: 5, endLine: 283, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 286, column: 5, endLine: 295, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 298, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 319, column: 5, endLine: 340, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 344, column: 5, endLine: 348, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 364, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine
@@ -571,7 +611,7 @@ package struct VisibleSymbols {
             }
             public typealias Property = VisibleSymbols.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
+                "b055459cfcb2bd26db09faf01ce741a159cfc1ffed0da89d176c6fc1fc20a833"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1631,14 +1671,18 @@ package struct VisibleSymbols {
         }
         private static func _invariant3(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`foldedModuleShowsLocalsAndImports`
+            return _model.`foldedModuleShowsExactly`
         }
         private static func _invariant4(in state: Snapshot, model _model: VisibleSymbols,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`clashIsFirstDuplicate`
+        }
+        private static func _invariant5(in state: Snapshot, model _model: VisibleSymbols,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
         }
         public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .aFoldedModuleShowsWhatItDeclaresAndImports, .finishedRunHasTheSymbolsOrTheFirstClash]
+            [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols, .clashIsFirstDuplicate, .finishedRunHasTheSymbolsOrTheFirstClash]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1654,10 +1698,13 @@ package struct VisibleSymbols {
             if SwiftTLA._nativeSetContains(checking, .eachModuleShowsEachSymbolOnce), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .eachModuleShowsEachSymbolOnce)
             }
-            if SwiftTLA._nativeSetContains(checking, .aFoldedModuleShowsWhatItDeclaresAndImports), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .aFoldedModuleShowsWhatItDeclaresAndImports)
+            if SwiftTLA._nativeSetContains(checking, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .clashIsFirstDuplicate), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .clashIsFirstDuplicate)
+            }
+            if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedRunHasTheSymbolsOrTheFirstClash)
             }
             return result
@@ -1668,7 +1715,7 @@ package struct VisibleSymbols {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal5(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal6(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1679,7 +1726,7 @@ package struct VisibleSymbols {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result

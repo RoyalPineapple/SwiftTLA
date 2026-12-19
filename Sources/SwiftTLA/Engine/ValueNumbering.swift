@@ -138,6 +138,19 @@ package struct ValueNumbering {
             }
     }
 
+    /// The node whose children include position `position` of `targets`, searching from node `from` on.
+    func owner(of position: Int, from: Int) -> Int {
+        offsets[from] > position ? from : owner(of: position, from: from + 1)
+    }
+
+    /// The cost of numbered node `member` after pricing its children up to position `through` of `targets`: one,
+    /// then each child's class cost added, capped at four after each child.
+    func priced(_ member: Int, through: Int) -> Int {
+        let before = through == offsets[member - 1] ? 1 : priced(member, through: through - 1)
+        let sum = through == offsets[member - 1] ? 1 : before + costs[value[targets[through - 1] - 1] - 1]
+        return sum < 4 ? sum : 4
+    }
+
     mutating func admit() throws {
         try SwiftTLA._when(pc == .admit)
         if admitted < roots.count {
@@ -281,6 +294,14 @@ package struct ValueNumbering {
         }
     }
 
+    // The table is a bijection between keys and their class numbers. At completion each class has a representative.
+    var classesHaveDistinctKeys: Bool {
+        classes.keys.allSatisfy { key in
+            classes.keys.filter { other in classes[other, default: 0] == classes[key, default: 0] }.count == 1
+        }
+        && (pc != .done || (1..<counts.count + 1).allSatisfy { number in value.contains(number) })
+    }
+
     // A node is numbered only after its children: every child of a numbered node has a class
     // that was there before the node's own.
     var childrenAreNumberedFirst: Bool {
@@ -318,6 +339,29 @@ package struct ValueNumbering {
                                     .allSatisfy { edge in value[targets[edge] - 1] > 0 })))
                 }
         )
+    }
+
+    // A class's cost is the cost of its key: zero without children, else one plus each child's cost, capped at
+    // four after each child. Every numbered node of a class has the same key, so any one of them gives it.
+    var costsAreTheCostsOfTheKeys: Bool {
+        (0..<order.count).allSatisfy { position in
+            let member = order[position]
+            let expected = offsets[member - 1] == offsets[member] ? 0 : priced(member, through: offsets[member])
+            return costs[value[member - 1] - 1] == expected
+        }
+    }
+
+    // When the run ends, a class's use count is the number of times the walk met one of its nodes: each time a
+    // root names it, and each time a visited node has it as a child. A node met while still open gets no class, so
+    // no meeting is lost.
+    var finishedRunCountsEveryUse: Bool {
+        pc != .done || (1..<counts.count + 1).allSatisfy { number in
+            let fromRoots = (0..<roots.count).filter { position in value[roots[position] - 1] == number }.count
+            let fromChildren = (0..<targets.count).filter { position in
+                visited[owner(of: position, from: 1) - 1] && value[targets[position] - 1] == number
+            }.count
+            return counts[number - 1] == fromRoots + fromChildren
+        }
     }
 
     var terminates: TemporalProperty { .eventually(pc == .done) }
@@ -422,7 +466,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "bcef5c04a8ef4ae7a2f68db4f47387e1082054c92d1ba8b05aba341f4ea715e6"
+            "a3405709289e3239445acee9431bca76c5d4511880c7a483e7345f0be9bd9c49"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -446,45 +490,60 @@ package struct ValueNumbering {
             case cursorsStayInRange
             case walkIsAPathOfOpenNodes
             case classesAreTheKeysOfNumberedNodes
+            case classesHaveDistinctKeys
             case childrenAreNumberedFirst
             case costsAreCapped
             case finishedRunNumbersEveryEligibleNode
+            case costsAreTheCostsOfTheKeys
+            case finishedRunCountsEveryUse
             case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .walkIsAPathOfOpenNodes: "walkIsAPathOfOpenNodes",
                 .classesAreTheKeysOfNumberedNodes: "classesAreTheKeysOfNumberedNodes",
+                .classesHaveDistinctKeys: "classesHaveDistinctKeys",
                 .childrenAreNumberedFirst: "childrenAreNumberedFirst",
                 .costsAreCapped: "costsAreCapped",
                 .finishedRunNumbersEveryEligibleNode: "finishedRunNumbersEveryEligibleNode",
+                .costsAreTheCostsOfTheKeys: "costsAreTheCostsOfTheKeys",
+                .finishedRunCountsEveryUse: "finishedRunCountsEveryUse",
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .walkIsAPathOfOpenNodes: "walkIsAPathOfOpenNodes",
                 .classesAreTheKeysOfNumberedNodes: "classesAreTheKeysOfNumberedNodes",
+                .classesHaveDistinctKeys: "classesHaveDistinctKeys",
                 .childrenAreNumberedFirst: "childrenAreNumberedFirst",
                 .costsAreCapped: "costsAreCapped",
                 .finishedRunNumbersEveryEligibleNode: "finishedRunNumbersEveryEligibleNode",
+                .costsAreTheCostsOfTheKeys: "costsAreTheCostsOfTheKeys",
+                .finishedRunCountsEveryUse: "finishedRunCountsEveryUse",
                 .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.cursorsStayInRange: "cursorsStayInRange",
                 .walkIsAPathOfOpenNodes: "walkIsAPathOfOpenNodes",
                 .classesAreTheKeysOfNumberedNodes: "classesAreTheKeysOfNumberedNodes",
+                .classesHaveDistinctKeys: "classesHaveDistinctKeys",
                 .childrenAreNumberedFirst: "childrenAreNumberedFirst",
                 .costsAreCapped: "costsAreCapped",
                 .finishedRunNumbersEveryEligibleNode: "finishedRunNumbersEveryEligibleNode",
+                .costsAreTheCostsOfTheKeys: "costsAreTheCostsOfTheKeys",
+                .finishedRunCountsEveryUse: "finishedRunCountsEveryUse",
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 191, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 205, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 218, column: 5, endLine: 235, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 239, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 250, column: 5, endLine: 254, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
-                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 258, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 204, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 218, column: 5, endLine: 227, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 231, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesHaveDistinctKeys: .init(file: "ValueNumbering.swift", line: 251, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 260, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 271, column: 5, endLine: 275, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 279, column: 5, endLine: 295, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreTheCostsOfTheKeys: .init(file: "ValueNumbering.swift", line: 299, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunCountsEveryUse: .init(file: "ValueNumbering.swift", line: 310, column: 5, endLine: 318, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ValueNumbering.Machine
@@ -493,7 +552,7 @@ package struct ValueNumbering {
             }
             public typealias Property = ValueNumbering.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "bcef5c04a8ef4ae7a2f68db4f47387e1082054c92d1ba8b05aba341f4ea715e6"
+                "a3405709289e3239445acee9431bca76c5d4511880c7a483e7345f0be9bd9c49"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1455,18 +1514,30 @@ package struct ValueNumbering {
         }
         private static func _invariant3(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`childrenAreNumberedFirst`
+            return _model.`classesHaveDistinctKeys`
         }
         private static func _invariant4(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`costsAreCapped`
+            return _model.`childrenAreNumberedFirst`
         }
         private static func _invariant5(in state: Snapshot, model _model: ValueNumbering,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`costsAreCapped`
+        }
+        private static func _invariant6(in state: Snapshot, model _model: ValueNumbering,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedRunNumbersEveryEligibleNode`
         }
+        private static func _invariant7(in state: Snapshot, model _model: ValueNumbering,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`costsAreTheCostsOfTheKeys`
+        }
+        private static func _invariant8(in state: Snapshot, model _model: ValueNumbering,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`finishedRunCountsEveryUse`
+        }
         public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .walkIsAPathOfOpenNodes, .classesAreTheKeysOfNumberedNodes, .childrenAreNumberedFirst, .costsAreCapped, .finishedRunNumbersEveryEligibleNode]
+            [.cursorsStayInRange, .walkIsAPathOfOpenNodes, .classesAreTheKeysOfNumberedNodes, .classesHaveDistinctKeys, .childrenAreNumberedFirst, .costsAreCapped, .finishedRunNumbersEveryEligibleNode, .costsAreTheCostsOfTheKeys, .finishedRunCountsEveryUse]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1482,14 +1553,23 @@ package struct ValueNumbering {
             if SwiftTLA._nativeSetContains(checking, .classesAreTheKeysOfNumberedNodes), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .classesAreTheKeysOfNumberedNodes)
             }
-            if SwiftTLA._nativeSetContains(checking, .childrenAreNumberedFirst), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .classesHaveDistinctKeys), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .classesHaveDistinctKeys)
+            }
+            if SwiftTLA._nativeSetContains(checking, .childrenAreNumberedFirst), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .childrenAreNumberedFirst)
             }
-            if SwiftTLA._nativeSetContains(checking, .costsAreCapped), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .costsAreCapped), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .costsAreCapped)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunNumbersEveryEligibleNode), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .finishedRunNumbersEveryEligibleNode), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedRunNumbersEveryEligibleNode)
+            }
+            if SwiftTLA._nativeSetContains(checking, .costsAreTheCostsOfTheKeys), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .costsAreTheCostsOfTheKeys)
+            }
+            if SwiftTLA._nativeSetContains(checking, .finishedRunCountsEveryUse), try !Self._invariant8(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .finishedRunCountsEveryUse)
             }
             return result
         }
@@ -1499,7 +1579,7 @@ package struct ValueNumbering {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal6(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal9(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1510,7 +1590,7 @@ package struct ValueNumbering {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal9(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result

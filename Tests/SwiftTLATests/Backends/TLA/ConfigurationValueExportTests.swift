@@ -144,7 +144,7 @@ struct ConfigurationValueExportTests {
             let rendered = try render(input.value, closedConstant: closedConstant)
             let selected = try rendered.selectingChecks(ModelChecks<String>(properties: []),
                 formalPropertyNames: [:], fairnessProfile: "Profile")
-            let bundles = [rendered.tlaBundle, try rendered.plusCalBundle(), try selected.plusCalBundle()]
+            let bundles = [rendered.tlaBundle, selected.tlaBundle]
             for bundle in bundles {
                 #expect(bundle.cfg.contains("CONSTANT Input <- __SwiftTLAParameter__0\n"))
                 #expect(!bundle.cfg.contains("CONSTANT Input ="))
@@ -161,15 +161,15 @@ struct ConfigurationValueExportTests {
             TLAModuleSource(name: "ConfigurationValue", extends: [], body: [
                 "CONSTANTS Input, JugAlias", "\(parameter) == TRUE", "Spec == TRUE", "ProfileSpec == TRUE"])
         }
-        return try RenderedSpecification(_generatedModule: source(parameter: "__SwiftTLAParameter0"),
+        // The module already declares two prefixes of the configured operator's name, so the operator takes the third.
+        return try RenderedSpecification(_generatedModule: source(parameter: "__SwiftTLAParameter_0"),
             compilationIdentity: "configuration-value",
             declarations: [.constant("JugAlias", .constant("Jug"))] + (closedConstant ? [.constant("Input", value)] : []),
             _generatedConstants: closedConstant ? [ConstantDecl("Input", value)] : [], checkDeadlock: true,
             _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: [],
             invariants: [], reachabilityProperties: [], properties: [], refinements: [], symmetry: [],
-            actions: [], _generatedPlusCal: .success(source(parameter: "__SwiftTLAParameter0")),
-            _generatedPlusCalProfiles: ["Profile": .success(source(parameter: "__SwiftTLAParameter_0"))],
+            actions: [],
             _generatedParameters: closedConstant ? [] : [(name: "Input", value: value)],
             _generatedFairnessProfileOperators: ["Profile": "ProfileSpec"])
     }

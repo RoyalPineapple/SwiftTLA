@@ -3,10 +3,10 @@ import Testing
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-/// Each `Do` step is one PlusCal label, and a `Macro` is a PlusCal macro. A model that SwiftTLA accepts
-/// must export PlusCal that the official translator accepts, so it obeys the translator's rules for
-/// labels, macros and procedures (PlusCal manual 3.4, 3.5, 3.7).
-@Suite("PlusCal translator rules")
+/// Each `Do` step is one atomic step, and a `Macro` is inlined into a step. A step keeps the PlusCal
+/// manual's rules for labels, macros and procedures (3.4, 3.5, 3.7): it assigns a variable at most once on
+/// each path, and no statement follows a control transfer.
+@Suite("PlusCal labeling rules")
 struct PlusCalTranslatorRuleTests {
     private enum ProcedureName: String, CaseIterable {
         case work

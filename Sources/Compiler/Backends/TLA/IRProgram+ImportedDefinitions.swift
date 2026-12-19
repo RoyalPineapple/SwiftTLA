@@ -18,9 +18,6 @@ struct ImportedInstance: Sendable {
     let module: String
     /// Keep resolved operands until the importing module chooses its exported names.
     let instance: CompiledModuleInstance
-    /// Whether a substitution reads a state variable. The PlusCal module writes its INSTANCE lines before the
-    /// algorithm declares the variables, so such an instance is not written there.
-    let readsState: Bool
 }
 
 /// Modules whose operators TLC replaces by Java code when the CommunityModules jar is on its class path.
@@ -113,8 +110,7 @@ extension CompiledTypeInputs {
             guard let declared = layout.moduleInstances.first(where: { $0.id == instance.id }),
                   instance.arguments.allSatisfy({ isPlain($0.value) }) else { continue }
             instances[instance.id] = .init(formalName: declared.formalName, module: declared.moduleName,
-                instance: instance,
-                readsState: instance.arguments.contains { readsState($0.value) })
+                instance: instance)
         }
         return instances
     }

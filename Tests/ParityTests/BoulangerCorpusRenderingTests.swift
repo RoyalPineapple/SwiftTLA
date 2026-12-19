@@ -5,7 +5,7 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct BoulangerCorpusRenderingTests {
-    @Test("Boulanger exports its process labels, fairness, and published checks")
+    @Test("Boulanger exports its process labels and published checks")
     func processFormalExport() throws {
 
         let scenario = BoulangerChecks.mcBoulanger
@@ -15,12 +15,10 @@ struct BoulangerCorpusRenderingTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == ["TypeOK", "Inv", "MutualExclusion"])
         #expect(rendered.checksDeadlock)
-        let module = try rendered.plusCalBundle().root.tla
-        #expect(module.contains("fair process"))
+        let module = rendered.tlaBundle.root.tla
         #expect(module.contains("StateConstraint =="))
         #expect(module.contains("MutualExclusion =="))
         #expect(module.contains("w2"))
-        #expect(module.contains("ncs:-"))
         #expect(module.contains("TypeOK =="))
         #expect(module.contains("Inv =="))
         #expect(!module.contains("LocalTypeOK"))

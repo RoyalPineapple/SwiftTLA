@@ -38,7 +38,7 @@ extension ModelParser {
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
-            processProcedureCalls: parser.processProcedureCalls)
+            processProcedureCalls: parser.processProcedureCalls, processDestinations: parser.processDestinations)
     }
 }
 

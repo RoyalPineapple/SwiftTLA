@@ -142,7 +142,6 @@ struct CompiledModule: Sendable {
     let semantics: CompiledSemantics
     let refinements: [CompiledRefinement]
     let generatedRefinements: [CompiledGeneratedModelRefinement]
-    let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
     let requiredStandardModules: Set<StandardModule>
     let definitionsBeforeInstances: [Int]
     let definitionsAfterInstances: [Int]
@@ -201,26 +200,6 @@ enum ExportGraph {
         let successors = names.map { name in edges.filter { $0.importing == name }.compactMap { numbers[$0.imported] } }
         let reached = try reached(successors: successors, from: directImports.compactMap { numbers[$0] })
         return Set(names.indices.filter { reached[$0] }.map { names[$0] })
-    }
-
-    /// The functions of the PlusCal `define` section, callees first. A defined function stays when it does
-    /// not reach itself and no function outside the section reaches it: everything reached in one or more
-    /// calls from outside leaves (`ShortestTraceSearch`, goal 0). The section is then acyclic, and is
-    /// written in post-order from each member in number order (`PostOrderClosure`).
-    static func defineSection(callees: [[Int]], defined: Set<Int>) throws -> [Int] {
-        guard !defined.isEmpty else { return [] }
-        let nodes = callees.indices.map { $0 + 1 }
-        let cycles = try CallCycles(successors: callees.map { $0.map { $0 - 1 } })
-        let candidates = defined.sorted().filter { !cycles.recursive.contains($0 - 1) }
-        let outside = Set(nodes).subtracting(candidates).sorted()
-        let calledFromOutside = try reached(successors: callees, from: outside.flatMap { callees[$0 - 1] })
-        let section = candidates.filter { !calledFromOutside[$0 - 1] }
-        let members = Set(section)
-        let placement = try PostOrderClosure.run(.init(
-            successors: nodes.map { members.contains($0) ? callees[$0 - 1].filter(members.contains) : [] },
-            roots: section))
-        precondition(placement.cycle.isEmpty, "A define section without self-reaching functions is acyclic")
-        return placement.order
     }
 }
 
@@ -349,16 +328,6 @@ public struct LoweredModule: Sendable {
     var bindings: CompiledBindingTable { module.bindings }
     var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
-    var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { module.authoredAlgorithm?.plan }
-    /// The module's own definitions that the author placed in the PlusCal `define` section.
-    var plusCalDefineOperators: Set<OperatorID> {
-        guard let order = module.authoredAlgorithm?.declarations else { return [] }
-        let definitions = semantics.operators.formalDefinitionIDs.prefix(moduleMetadata.formalDefinitionCount)
-        return Set(order.define.compactMap { reference -> OperatorID? in
-            guard case .definition(let index) = reference, definitions.indices.contains(index) else { return nil }
-            return definitions[index]
-        })
-    }
     let module: CompiledModule
     let imports: [CompiledModule]
     let provenance: TLAModuleBundle.Provenance

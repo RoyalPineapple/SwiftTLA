@@ -744,17 +744,6 @@ struct TLAEmitterTests {
         #expect(dependencies.map(\.importedModule) == ["Left", "Support", "Right", "Support"])
     }
 
-    @Test("authored PlusCal export requires one canonical Algorithm root")
-    func authoredPlusCalRejectsNonAlgorithmRoot() throws {
-        let compilation = try TLASpec(
-            name: "DirectOnly", variables: [], actions: [], invariants: []
-        ).compile()
-
-        #expect(throws: CompilationDiagnostic.self) {
-            try compilation.productExport().plusCalBundle()
-        }
-    }
-
     @Test("compilation rejects malformed CASE expressions")
     func compilationRejectsMalformedCases() {
         let cases: [(StateExpr, String)] = [

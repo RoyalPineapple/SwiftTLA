@@ -2,7 +2,7 @@ import Foundation
 import Crypto
 import SwiftTLA
 
-/// TLA+ output and declaration text shared with authored PlusCal rendering.
+/// TLA+ output and declaration text of one rendered module.
 package struct RenderedActionFailureSite: Sendable, Equatable {
     package let predicate: String
     package let operation: String?
@@ -15,24 +15,15 @@ package struct RenderedModule: Sendable, Equatable {
     package var importedOwnership: [TLAModuleBundle.OwnershipEntry] = []
     package var dependencies: [TLAModuleBundle.ModuleDependency] = []
     package let moduleName: String
-    let moduleNames: [String: String]
     package let source: TLAModuleSource
     package var renderedModuleSource: String { source.text }
     package let constantValues: [ConstantDecl]
-    let localDefinitions: [String]
     package let evaluationFailureDeclarations: [String]
     package let initialEvaluationFailure: String?
     package let initialEvaluationFailureRecord: String?
     package let configuration: TLCConfiguration
     package let renderedActions: [RenderedAction]
     package let symbolicActions: [ActionID]
-    let definitions: [String]
-    let instances: [TLAModuleSource.Section]
-    let refinements: [String]
-    let properties: [PropertyID: String]
-    let constraint: String?
-    let actionConstraint: String?
-    let specificationDefinitions: [RenderedSpecificationDefinition]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
     package var actionFailureOperators: [String: String] = [:]
@@ -86,7 +77,6 @@ struct DirectModuleOutput {
     let initialFailureRecord: String?
     let actionFailures: [String: String]
     let orderedActionFailures: [String: [RenderedActionFailureSite]]
-    var specificationDefinitions: [RenderedSpecificationDefinition] = []
 }
 
 struct DirectModuleAction: Sendable {

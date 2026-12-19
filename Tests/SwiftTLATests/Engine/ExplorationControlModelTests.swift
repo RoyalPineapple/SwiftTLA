@@ -13,9 +13,27 @@ struct ExplorationControlModelTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
+        #expect(graph.temporalResults[.terminates]?.status == .satisfied)
         // Every way a run ends is reachable: the model is not vacuous.
         let outcomes = Set(graph.transitions.keys.map(\.state.outcome))
         #expect(outcomes == Set(ExplorationControl.Outcome.allCases))
         print("ExplorationControl: budget \(budget), \(graph.transitions.count) states")
     }
+
+    @Test("termination rejects a stalled expansion even when deadlock checking is disabled")
+    func rejectsStalledExpansion() throws {
+        let configuration = ExplorationControl.Configuration(budget: 2)
+        let initial = try ExplorationControl.Machine.makeMachine(configuration: configuration)
+        var state = initial.state
+        state.phase = .expanding
+        state.discovered = 1
+        state.layerEnd = 1
+        state.head = 2
+        state.failureRecorded = true
+        let stalled = ExplorationControl.Machine._machineForRefinement(state, configuration: configuration)
+        let graph = try ReachabilityGraph(initialMachines: [stalled], maximumStates: 8,
+            checking: .init(properties: [.terminates], checkDeadlock: false))
+        #expect(graph.temporalResults[.terminates]?.status == .violated)
+    }
+
 }

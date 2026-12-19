@@ -70,17 +70,7 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("\(marker) <- \(marker)"))
         #expect(cfgLines.contains("CONSTANT \(marker) = \(marker)"))
         #expect(try #require(module.imports.first).tla.contains("CONSTANTS \([limitName, "Marker", marker].sorted().joined(separator: ", "))\n"))
-        let plusCalSource = try #require(try program.renderAuthoredPlusCal(declarations: module))
-        let plusCal = plusCalSource.text
-        #expect(plusCal.contains(rootDeclaration))
-        #expect(plusCal.contains("Abstract == INSTANCE \(rootName)__Refinement0"))
-        #expect(plusCal.contains("\(limitName) <- -2"))
-        #expect(plusCal.contains("Marker <- \(marker)"))
-        #expect(plusCal.contains("\(marker) <- \(marker)"))
-        let instancePosition = try #require(plusCal.range(of: "Abstract == INSTANCE"))
-        let claimPosition = try #require(plusCal.range(of: "Refines == Abstract!Spec"))
-        #expect(instancePosition.lowerBound < claimPosition.lowerBound)
-        try validateBundle(module, name: program.moduleName, identity: program.identity, plusCal: plusCalSource)
+        try validateBundle(module, name: program.moduleName, identity: program.identity)
     }
 
     @Test("specialization substitutes parameters through nested refinement mappings")
@@ -216,7 +206,7 @@ struct RefinementExportTests {
         try validateBundle(module, name: program.moduleName, identity: program.identity)
     }
 
-    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity, plusCal: TLAModuleSource? = nil) throws {
+    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity) throws {
         let configuration = module.configuration
         let rendered = try RenderedSpecification(_generatedModule: module.source,
             compilationIdentity: identity.value, declarations: configuration.declarations,
@@ -227,7 +217,6 @@ struct RefinementExportTests {
             invariants: configuration.invariants,
             reachabilityProperties: configuration.reachabilityProperties, properties: configuration.properties,
             refinements: configuration.refinements, symmetry: configuration.symmetry, actions: module.renderedActions,
-            _generatedPlusCal: plusCal.map { .success($0) },
             _generatedImports: try module.imports.map { imported in
                 let owner = try #require(module.importedOwnership.first { $0.moduleName == imported.name })
                 return (imported.name, imported.tla, owner.structuralPath)
@@ -235,11 +224,5 @@ struct RefinementExportTests {
             _generatedDependencies: module.dependencies.map { ($0.importingModule, $0.importedModule, $0.structuralPath) })
         try rendered.tlaBundle.validateDeclaredClosure()
         #expect(rendered.tlaBundle.imports == module.imports)
-        if plusCal != nil {
-            let authored = try rendered.plusCalBundle()
-            try authored.validateDeclaredClosure()
-            #expect(authored.imports == module.imports)
-            #expect(authored.root.cfg == rendered.tlaBundle.root.cfg)
-        }
     }
 }

@@ -60,7 +60,6 @@ extension IRProgram {
                 throw CompiledValueType.diagnostic("configuration", "supply the declared parameters exactly once or select a validation")
             }
         }
-        // PlusCal export parses nested expressions even when the caller supplied only a configuration.
         let rendered = try AuthoredSwiftSource.withCompilerStack {
             try renderUnlinked(scenario: scenario, configuration: configuration,
                 derivingKeySymmetry: derivingKeySymmetry, globalFreeze: globalFreeze)
@@ -130,7 +129,7 @@ extension IRProgram {
         try IREvaluator(variableValues: [:], operators: .init(), functions: functions, bindings: bindings).evaluate(expression)
     }
 
-    // Release the module and PlusCal rendering temporaries before descending into a refinement target.
+    // Release the module rendering temporaries before descending into a refinement target.
     private func renderUnlinked(
         scenario: CompiledValidationScenario?, configuration: TLAStateProjection?, derivingKeySymmetry: Bool,
         globalFreeze: GlobalFreeze?
@@ -206,26 +205,14 @@ extension IRProgram {
                 }
             }
         }
-        let plusCalDeclarations = try globalFreeze != nil && authoredAlgorithm != nil
-            ? renderModule(globalFreeze: nil, givenParameters: given) : module
-        func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<TLAModuleSource, CompilationDiagnostic>? {
-            do {
-                return try renderAuthoredPlusCal(declarations: plusCalDeclarations, fairnessProfile: profile,
-                    givenParameters: given).map { .success($0) }
-            } catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
-        }
-        var plusCalModule = try plusCal(nil)
-        var profiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:]
-        for profile in behavior.fairnessProfiles { profiles[profile.name] = try plusCal(profile) }
         let config = module.configuration
         var source = module.source
         // A model that declares its own symmetry, links a refinement or is a refinement's target keeps it;
         // an assumption module has no graph to reduce.
-        let plusCalSources = ([plusCalModule] + Array(profiles.values)).compactMap { try? $0?.get() }
         var symmetry = derivingKeySymmetry && moduleMetadata.symmetrySets.isEmpty && refinements.isEmpty
             && generatedRefinements.isEmpty && !config.assumptionsOnly && !source.declaresConfiguredInt64
             ? DerivedKeySymmetry.derive(parameters: parameters, keys: keys, typeParameters: typeParameters,
-                fixed: exportedModelValueNames, sources: ([source] + plusCalSources).map(\.text))
+                fixed: exportedModelValueNames, sources: [source.text])
             : nil
         // The definitions read TLC's `Permutations`, so each module they join extends TLC, unless a name TLC
         // exports could clash with one of its own.
@@ -234,21 +221,11 @@ extension IRProgram {
                 .isDisjoint(with: StandardModule.tlc.exportedDeclarationNames) else { return nil }
             return module.extending(StandardModule.tlc.rawValue)
         }
-        if symmetry != nil, extendingTLC(source) == nil || plusCalSources.contains(where: { extendingTLC($0) == nil }) {
+        if symmetry != nil, extendingTLC(source) == nil {
             symmetry = nil
         }
         if let symmetry {
-            // The PlusCal modules share the root's configuration, so they define the operator it selects.
-            func adding(_ module: TLAModuleSource) throws -> TLAModuleSource {
-                try (extendingTLC(module) ?? module).appending(symmetry.definitions)
-            }
-            func adding(_ result: Result<TLAModuleSource, CompilationDiagnostic>) throws -> Result<TLAModuleSource, CompilationDiagnostic> {
-                guard case .success(let module) = result else { return result }
-                return .success(try adding(module))
-            }
-            source = try adding(source)
-            plusCalModule = try plusCalModule.map { try adding($0) }
-            profiles = try profiles.mapValues { try adding($0) }
+            source = try (extendingTLC(source) ?? source).appending(symmetry.definitions)
             if let classes = symmetry.classes { parameters.append(classes) }
         }
         func allModelValues(_ members: Set<TLAValue>) -> Bool {
@@ -277,7 +254,7 @@ extension IRProgram {
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
             symmetry: explicitSymmetries + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
-            viewOperators: config.viewOperators, actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
+            viewOperators: config.viewOperators, actions: actions,
             _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
             _generatedParameters: parameters, _generatedImports: try module.imports.map { file in
                 guard let owner = module.importedOwnership.first(where: { $0.moduleName == file.name }) else {

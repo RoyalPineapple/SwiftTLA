@@ -48,7 +48,7 @@ package struct DeclarationLocations: Sendable {
     }
 
     func processDomainOffset(for diagnosticPath: String) -> Int? {
-        let prefix = "authoredPlusCal.processes["
+        let prefix = "processes["
         guard diagnosticPath.hasPrefix(prefix),
               let close = diagnosticPath.firstIndex(of: "]"),
               let index = Int(diagnosticPath[diagnosticPath.index(diagnosticPath.startIndex,
@@ -115,6 +115,8 @@ package final class ParserSession {
     var procedureStepArguments: [String: [StateExpr]] = [:]
     /// Where the calls of the process stand at each turn inside a procedure.
     var processProcedureCalls: GeneratedSurface.ProcedureCalls?
+    var processContinuations: [String: ProcessFlow.Continuations] = [:]
+    var processDestinations: [String: GeneratedSurface.TurnDestinations] = [:]
     var declarationLocations = DeclarationLocations()
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     var branchLocations: [Int: String] = [:]
@@ -3829,6 +3831,7 @@ package enum ModelParser {
         var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
         /// Where the calls of the process stand at each turn inside a procedure.
         var processProcedureCalls: GeneratedSurface.ProcedureCalls?
+        var processDestinations: [String: GeneratedSurface.TurnDestinations] = [:]
     }
 
     /// Parses one model and throws the first source diagnostic.

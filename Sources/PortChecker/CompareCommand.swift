@@ -24,7 +24,7 @@ func runCompare(arguments: [String]) -> Never {
         if arguments.count == 9, arguments[0] == "spool-tlc",
            arguments[1] == "--kind", arguments[3] == "--case",
            arguments[5] == "--input", arguments[7] == "--output",
-           ["native", "upstream", "reference", "pluscal-next"].contains(arguments[2].replacingOccurrences(of: "-unnamed", with: "")) {
+           ["native", "upstream", "reference"].contains(arguments[2].replacingOccurrences(of: "-unnamed", with: "")) {
             let actions = try spoolActions(caseID: arguments[4], kind: arguments[2].replacingOccurrences(of: "-unnamed", with: ""))
             try ValidationEvidenceComparison.writeTLCSpool(
                 URL(fileURLWithPath: arguments[6]).standardizedFileURL,

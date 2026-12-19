@@ -19,9 +19,8 @@ struct DiningPhilosophersCorpusStateGraphTests {
         let fairness = try #require(rendered.tlaBundle.tla.split(separator: "\n").first { $0.contains("WF_<<") })
         let frame = try #require(fairness.firstMatch(of: #/WF_<<([^>]+)>>/#))
         #expect(frame.output.1.split(separator: ", ").sorted() == ["forks", "pc", "philosopher"])
-        #expect(fairness.contains(#"\A _process \in 1..NP: "#))
-        #expect(fairness.contains(#"(Loop(_process) \/ Think(_process) \/ Eat(_process))"#))
-        #expect(try rendered.plusCalBundle().tla.contains("fair process"))
+        #expect(fairness.contains(#"\A process \in 1..NP: "#))
+        #expect(fairness.contains(#"(Loop(process) \/ Think(process) \/ Eat(process))"#))
     }
 
     @Test("every Dining Philosophers graph edge replays through application dispatch")

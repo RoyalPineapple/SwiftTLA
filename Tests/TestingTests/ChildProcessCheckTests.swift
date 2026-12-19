@@ -82,6 +82,25 @@ struct ChildProcessCheckTests {
         #expect(report.distinctStates == 3)
     }
 
+    @Test("a wired model whose process finishes is not stopped")
+    func finishedWiredProcess() async throws {
+        let report = try await #check(FinishingVisitSystem.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 9)
+    }
+
+    @Test("a wired model whose process cannot finish is stopped")
+    func stuckWiredProcess() async throws {
+        var stopped: CheckReport?
+        try await withKnownIssue {
+            stopped = try await #check(StuckVisitSystem.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("StuckVisitSystem stopped:") }
+        }
+        #expect(stopped?.outcome == .stopped)
+        #expect(stopped?.trace?.steps.last?.state["visit.visits"] == "1")
+    }
+
     @Test("a process that has not finished, where no step can run, is a finding with the trace to it")
     func stuckProcess() async throws {
         var stopped: CheckReport?

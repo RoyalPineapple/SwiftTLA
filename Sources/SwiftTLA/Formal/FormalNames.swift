@@ -25,12 +25,6 @@ private let tlaReservedWords: Set<String> = [
 // Reserve these in allocations without restricting source names or raw values.
 package let tlaPredefinedIdentifierNames: Set<String> = ["TRUE", "FALSE", "BOOLEAN", "STRING"]
 
-private let plusCalReservedWords: Set<String> = [
-    "algorithm", "assert", "await", "begin", "call", "define", "do", "either", "else",
-    "elsif", "end", "fair", "goto", "if", "macro", "or", "print", "procedure", "process",
-    "return", "skip", "then", "variable", "variables", "when", "while", "with"
-]
-
 package func isTLADeclarationName(_ name: String) -> Bool {
     isFormalIdentifier(name) && tlaReservedWords.contains(name) == false
 }
@@ -59,14 +53,8 @@ package func tlaDeclarationStem(_ name: String) -> String {
     return "v\(name)"
 }
 
-package func isPlusCalDeclarationName(_ name: String) -> Bool {
-    isTLADeclarationName(name) && plusCalReservedWords.contains(name) == false
-}
-
 /// Names of the invariants the compiler generates for authored assertions. An algorithm assertion
-/// (`Assert` in a PlusCal step) and an atomic step assertion (`Do { ... }`) are both checked by TLC
-/// as invariants of the generated module, where a published PlusCal model checks them as `Assert`
-/// inside its transitions.
+/// and an atomic step assertion (`Do { ... }`) are both checked by TLC as invariants of the generated module.
 package enum CompilerAssertionName {
     package static func algorithm(ordinal: Int) -> String { "__pcal_assert_\(ordinal)" }
     package static func step(label: String, ordinal: Int) -> String { "__step_assert_\(label)_\(ordinal)" }

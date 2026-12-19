@@ -37,31 +37,6 @@ struct SpecializedProgramBoundaryTests {
         }
     }
 
-    @Test("A PlusCal exit cannot jump to a declared label owned by a different procedure")
-    func rejectsForeignControlOwner() throws {
-        let model = try compiledFixture(ScopedControlProjectionMachine.self, in: "ScopedControlProjectionFixtures.swift")
-        var storage = try specialized(model.specification)
-        _ = try IRProgram(sealing: storage)
-        let plan = try #require(storage.authoredAlgorithm)
-        let source = try #require(plan.sequentialSteps.last)
-        let target = try #require(plan.procedures.flatMap(\.steps).first?.label)
-        let sourceLocation = try #require(storage.layout.controlLocation(source.label))
-        let targetLocation = try #require(storage.layout.controlLocation(target))
-        try #require(sourceLocation.owner != targetLocation.owner)
-        let altered = CompiledAuthoredPlusCalStep(label: source.label, statements: [.goto(target)], loopCondition: source.loopCondition)
-        storage.authoredAlgorithm = .init(algorithmName: plan.algorithmName, name: plan.name, sequentialFairness: plan.sequentialFairness,
-            shared: plan.shared, procedures: plan.procedures, processes: plan.processes,
-            sequentialSteps: Array(plan.sequentialSteps.dropLast()) + [altered], properties: plan.properties,
-            translatorOwnedPropertyNames: plan.translatorOwnedPropertyNames)
-        do {
-            _ = try IRProgram(sealing: storage)
-            Issue.record("Published an exit to a declaration owned by another procedure")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "authoredPlusCal.sequentialSteps")
-            #expect(diagnostic.actual == "exit \(target.ordinal) belongs to a different or missing control owner")
-        }
-    }
-
     @Test("A local call retains lexical argument identity, and publication rejects an omitted argument")
     func bindsLexicalArguments() throws {
         let local = LocalOperator("Between", parameters: ["n"], body: .and(

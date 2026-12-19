@@ -285,8 +285,8 @@
     "id": "compile-time-order-reversed-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Engine/DependencyOrder.swift",
-    "find": "SwiftTLA._nativeSequenceAppendInPlace(&_value_order_2, _element0)",
-    "replace": "_value_order_2.insert(_element0, at: 0)",
+    "find": "        order.append(candidate)",
+    "replace": "        order.insert(candidate, at: 0)",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. The edit is in `place`'s one step body, which the run, send and the checker all take. The compiler itself runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests (the hand-written ordering) and generate-engine-machines.sh --check catch it too."
@@ -295,8 +295,8 @@
     "id": "compile-time-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Engine/DependencyOrder.swift",
-    "find": "SwiftTLA._nativeSequenceAppendInPlace(&_value_cycle_8, _element1)",
-    "replace": "_ = _element1",
+    "find": "            cycle.append(candidate)\n            pc = .finish",
+    "replace": "            pc = .finish",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The committed machine the lowerer runs does not close the cycle it reports: `copy`'s one step body drops the final append of the first declaration, so a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness in DependencyOrderModelTests. The checker takes the same body, so the model's own check explores the edited step; generate-engine-machines.sh --check also catches it."
@@ -305,8 +305,8 @@
     "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
     "construct": "warm algorithm run by the liveness checker: strongly connected components",
     "file": "Sources/SwiftTLA/Engine/StronglyConnectedComponents.swift",
-    "find": "SwiftTLA._nativeSequenceReplaceInPlace(&_value_lowlink_1, at: _key0, with: _element0)",
-    "replace": "_ = (_key0, _element0)",
+    "find": "            lowlink[parent[current - 1] - 1] = lowlink[current - 1]\n",
+    "replace": "",
     "expect_layer": "tests",
     "expect_test": "StronglyConnectedComponentsModelTests",
     "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. The edit is in the step's one body, which the run, send and the checker all take. The witness tests run the machine and compare it with the hand-written Tarjan search."
@@ -325,8 +325,8 @@
     "id": "export-root-without-behavior-writes-an-empty-module",
     "construct": "export: a root that declares only definitions",
     "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                || behavior.assume != nil || authoredAlgorithm != nil else {\n",
-    "replace": "                || behavior.assume != nil || authoredAlgorithm != nil || true else {\n",
+    "find": "                || behavior.assume != nil else {\n",
+    "replace": "                || behavior.assume != nil || true else {\n",
     "expect_layer": "tests",
     "expect_test": "TLAModuleBundleTests",
     "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
@@ -369,7 +369,7 @@
     "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
     "expect_layer": "tests",
     "expect_test": "FormalOperatorTests",
-    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
+    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses."
   },
   {
     "id": "compiled-model-arm-lines-from-the-declaration",
@@ -395,8 +395,8 @@
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Engine/PostOrderClosure.swift",
-    "find": "SwiftTLA._nativeSequenceAppendInPlace(&_value_cycle_12, _element1)",
-    "replace": "_ = _element1",
+    "find": "            cycle.append(candidate)\n            pc = .finish",
+    "replace": "            pc = .finish",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
     "why": "The generated copy step omits the repeated candidate that closes a cycle. The generated engine reports A -> B instead of A -> B -> A, which disagrees with the recursive-search witness."
@@ -405,31 +405,11 @@
     "id": "visible-symbols-local-not-recorded-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: visible symbol fold",
     "file": "Sources/SwiftTLA/Engine/VisibleSymbols.swift",
-    "find": "                        _next1 = ___atomic_4_58\n                        _next14 = ___atomic_5_59",
-    "replace": "                        _next1 = Array(___atomic_4_58.dropLast())\n                        _next14 = ___atomic_5_59",
+    "find": "            members.append(value)\n            pc = .nextLocal",
+    "replace": "            pc = .nextLocal",
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
     "why": "The generated insert step drops the appended symbol on the local-declaration branch. A duplicate local or imported symbol can then go undetected, contrary to the independent symbol fold."
-  },
-  {
-    "id": "pluscal-module-omits-called-instance",
-    "construct": "named instance called by name in a model with a PlusCal algorithm",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "instances.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
-    "replace": "instances.filter { _ in false }.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleByNameExportTests",
-    "why": "The PlusCal module calls Math!AddBase by name like the direct module, so it must declare Math == INSTANCE ... itself; without the line SANY rejects the PlusCal module."
-  },
-  {
-    "id": "pluscal-prelude-instance-reads-state",
-    "construct": "named instance whose substitution reads a state variable, in a model with a PlusCal algorithm",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                    || (!imported.readsState && !translatorNames.contains(imported.formalName))\n",
-    "replace": "                    || !translatorNames.contains(imported.formalName)\n",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleByNameExportTests",
-    "why": "The PlusCal module writes INSTANCE lines in its prelude, before the translation declares the variables; WITH Base <- value there names an undeclared variable."
   },
   {
     "id": "lowering-keeps-uncalled-procedures",
@@ -445,8 +425,8 @@
     "id": "fold-export-swaps-base-and-sequence",
     "construct": "TLA+ renderer: sequence fold printed as FoldRight",
     "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "schedule([.expression(fold.body), .text(\", \"), .expression(fold.sequence), .text(\", \"),\n                                  .expression(fold.initial), .text(\")\")])",
-    "replace": "schedule([.expression(fold.body), .text(\", \"), .expression(fold.initial), .text(\", \"),\n                                  .expression(fold.sequence), .text(\")\")])",
+    "find": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.sequence), .text(\", \"),\n                                  .expression(fold.initial), .text(\")\")])",
+    "replace": "schedule([head, .expression(fold.body), .text(\", \"), .expression(fold.initial), .text(\", \"),\n                                  .expression(fold.sequence), .text(\")\")])",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
     "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
@@ -473,13 +453,13 @@
   },
   {
     "id": "key-subsets-assert-concrete-shape",
-    "construct": "an inferred configuration power set over sequences of generic keys",
-    "file": "Sources/Compiler/Frontend/AuthoredStateSyntax.swift",
-    "find": "if identifier.name.text == \"Set\", !inferred, ModelTypeParameters.mentions(element, typeParameters) {",
-    "replace": "if identifier.name.text == \"Set\", inferred, ModelTypeParameters.mentions(element, typeParameters) {",
+    "construct": "a configuration set of sequences of generic keys has a symbolic element type",
+    "file": "Sources/Compiler/Frontend/ModelParser+StructDeclarations.swift",
+    "find": "            var domainScope = sourceScope\n",
+    "replace": "            if case .set(.array(.parameter(_))) = shape,\n               (try? sourceTypeResolver.formalShape(for: field.type).isSupported) != true {\n                components.diagnostics.append(.init(message: \"Invalid Configuration input type.\", source: field.identifier))\n                continue\n            }\n            var domainScope = sourceScope\n",
     "expect_layer": "tests",
     "expect_test": "KeyTypeParameterTests",
-    "why": "The implicit domain for Set<[Key]> tries to assert a concrete shape for the symbolic key type, rejecting the supported Configuration field before the model can run."
+    "why": "A configuration field Set<[Key]> has a resolved symbolic type but no concrete formal view shape. Requiring a supported concrete shape rejects the field before the model can run, as the former implicit-domain shape assertion did. KeyTypeParameterTests exercise the supported field in KeyedChains."
   },
   {
     "id": "enabled-action-closure-skips-transitive-reads",
@@ -535,8 +515,8 @@
     "id": "fold-export-prints-fold-left",
     "construct": "TLA+ renderer: sequence fold printed as FoldRight",
     "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "parts.append(.text(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
-    "replace": "parts.append(.text(\"FoldLeft(LAMBDA",
+    "find": "let head = StateRenderingTask.text(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
+    "replace": "let head = StateRenderingTask.text(\"FoldLeft(LAMBDA",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
     "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
@@ -635,8 +615,8 @@
     "id": "typeok-drops-a-record-field",
     "construct": "TLA+ export: TypeOK from the state variables' resolved types",
     "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
-    "find": "let names = fields.map { Operand.literal(.string($0.name)) }",
-    "replace": "let names = fields.dropLast().map { Operand.literal(.string($0.name)) }",
+    "find": "let names = try fields.map { try Operand.literal(.string($0.name)) }",
+    "replace": "let names = try fields.dropLast().map { try Operand.literal(.string($0.name)) }",
     "expect_layer": "tests",
     "expect_test": "ExportedTypeOKTests",
     "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
@@ -702,16 +682,6 @@
     "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
   },
   {
-    "id": "define-section-keeps-function-called-from-outside",
-    "construct": "compile-time algorithm run by the export: PlusCal define section (ShortestTraceSearch, PostOrderClosure)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "let section = candidates.filter { !calledFromOutside[$0 - 1] }",
-    "replace": "let section = candidates",
-    "expect_layer": "tests",
-    "expect_test": "PlusCalDefineSectionTests",
-    "why": "A function that a definition outside the define section calls stays in the section. The translator writes define after every other definition, so the outside caller names a function declared after it and SANY rejects the PlusCal module."
-  },
-  {
     "id": "import-closure-drops-direct-imports",
     "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
     "file": "Sources/Compiler/IR/LoweredModule.swift",
@@ -765,8 +735,8 @@
     "id": "bipartite-matching-owned-candidate-not-seen-in-committed-machine",
     "construct": "conformance algorithm run by the trace parser: bipartite matching",
     "file": "Sources/SwiftTLA/Engine/BipartiteMatching.swift",
-    "find": "            _value_pc_12 = _next12\n            SwiftTLA._nativeSequenceReplaceInPlace(&_value_seen_2, at: _key2, with: _element2)",
-    "replace": "            _value_pc_12 = _next12\n            _ = (_key2, _element2)",
+    "find": "        seen[candidate - 1] = root\n        from[owner[candidate - 1] - 1] = current",
+    "replace": "        from[owner[candidate - 1] - 1] = current",
     "expect_layer": "tests",
     "expect_test": "BipartiteMatchingModelTests",
     "why": "The step `descend` of the committed machine the TLC trace parser runs no longer marks an owned candidate as seen before it enters the candidate's owner. A round can then enter the same left vertex again through the same right vertex, so the search loops until its step limit or finds a different matching from the hand-written augmenting-path search, and a failed round is no longer a Hall violation. The edit is in the step's one body, which the run, send and the checker all take: the witness tests (step limit, owners against the hand-written search) and the model check (failureIsAHallViolation, searchFollowsAlternatingPaths) both see it. generate-engine-machines.sh --check does too."
@@ -985,21 +955,11 @@
     "id": "resolved-call-skips-checked-overflow",
     "construct": "The checked arithmetic operation in a resolved callback of a recursive fold",
     "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands)",
+    "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands.text)",
     "replace": "let failure = result",
     "expect_layer": "tests",
     "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
     "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
-  },
-  {
-    "id": "checked-helper-definition-left-in-pluscal-translation",
-    "construct": "A checked helper called from an authored PlusCal guard",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
-    "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
-    "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator. Its test, PlusCalEmitterTests/checkedGuardRetainsItsDefinition, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal translation code it mutates."
   },
   {
     "id": "typed-empty-boolean-set-loses-its-element",
@@ -1062,16 +1022,6 @@
     "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
   },
   {
-    "id": "pluscal-define-omits-transitive-outside-reachability",
-    "construct": "PlusCal definition placement around a mutually recursive call graph",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "        let section = candidates.filter { !calledFromOutside[$0 - 1] }",
-    "replace": "        _ = calledFromOutside\n        let section = candidates",
-    "expect_layer": "tests",
-    "expect_test": "PlusCalDefineSectionTests/excludesCalleesOfMutualRecursion",
-    "why": "The SCC excludes the recursive pair, but its acyclic callees must also move before the algorithm. The nonrecursive caller of the pair must remain in define, together with the independent definitions in their original order."
-  },
-  {
     "id": "resolved-call-graph-ignores-domain-guard",
     "construct": "Resolved function recursion and PlusCal placement through domain guards",
     "file": "Sources/Compiler/Specialize/CallCycles.swift",
@@ -1132,26 +1082,6 @@
     "why": "A stored enum can now supply custom Swift equality or hashing. The source control adds exactly one override to the accepted enum fixture per run and requires the resolved type diagnostic."
   },
   {
-    "id": "pluscal-drops-translator-termination-definition",
-    "construct": "selected Termination operator in an exported PlusCal translation",
-    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
-    "find": "guard declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
-    "replace": "guard !declaration.names.contains(\"Termination\"),\n                  declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
-    "expect_layer": "tests",
-    "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
-    "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
-  },
-  {
-    "id": "pluscal-embedded-spec-retains-default-fairness",
-    "construct": "fairness profile in a PlusCal file and its bundled translation",
-    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
-    "find": "body[baseline] = try InspectedSection(definition.source(named: \"Spec\"))",
-    "replace": "_ = (baseline, definition)",
-    "expect_layer": "tests",
-    "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
-    "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
-  },
-  {
     "id": "tuple-view-start-skips-admission",
     "construct": "Validation of externally supplied typed tuple VIEW starts",
     "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Validation.swift",
@@ -1160,26 +1090,6 @@
     "expect_layer": "tests",
     "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
     "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
-  },
-  {
-    "id": "pluscal-assert-omits-tlc",
-    "construct": "Nested PlusCal assertion",
-    "file": "Sources/Compiler/Lower/Lowerer.swift",
-    "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
-    "replace": "case .assert(let expression):",
-    "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
-  },
-  {
-    "id": "inlined-pluscal-next-drops-label",
-    "construct": "Official translator single action correspondence",
-    "file": "Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift",
-    "find": "emittedBaseName: \"Next\",\n                arguments: [], renderedName: action.renderedName",
-    "replace": "emittedBaseName: action.emittedBaseName,\n                arguments: [], renderedName: action.renderedName",
-    "expect_layer": "tests",
-    "expect_test": "ValidationEvidenceComparisonTests/inlinedPlusCalNext",
-    "why": "The official translator writes Next for a single loop. Requiring the local action spelling rejects its matching edge before comparison."
   },
   {
     "id": "corpus-check-bypasses-selected-view",
@@ -1415,8 +1325,8 @@
     "id": "checked-sequence-fold-stores-base",
     "construct": "TLA+ checked intrinsic fold: successful assignment uses the returned cell",
     "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
-    "find": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
-    "replace": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
+    "find": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
+    "replace": "let success: TLASpelling = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
     "why": "A successful combination stores the starting value in the outcome cell instead of its actual result. The emitted action then picks up the wrong value despite running the same guard. The right-to-left success oracle expects 11 % (8 % 3) = 1, and the zero-divisor case depends on the inner combination producing zero."
@@ -1463,13 +1373,13 @@
   },
   {
     "id": "control-label-preserves-reserved-spelling",
-    "construct": "PlusCal control label and translated operator identity",
+    "construct": "Control label and exported action identity",
     "file": "Sources/Compiler/Lower/DeclTable.swift",
     "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
     "expect_test": "",
-    "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal control-label code it mutates."
+    "why": "A unique control label can still be illegal as a TLA+ operator name. The exported action and its jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer; the seed needs an owning test."
   },
   {
     "id": "view-redirect-admitted-as-concrete-edge",
@@ -1635,7 +1545,7 @@
     "id": "excluded-arrival-skips-evaluation-check",
     "construct": "evaluation at a reached constraint boundary",
     "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }\n",
+    "find": "                if !inspected { try checkArrivalEvaluation(machine, atLevel: level) }\n",
     "replace": "",
     "expect_layer": "tests",
     "expect_test": "ConstraintBoundaryEvaluationTests/reportsFailureOnExcludedSuccessor",
