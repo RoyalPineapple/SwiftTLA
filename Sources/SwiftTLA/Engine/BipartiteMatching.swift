@@ -1040,10 +1040,11 @@ struct BipartiteMatching {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1066,10 +1067,11 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1092,10 +1094,11 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1118,10 +1121,11 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1144,10 +1148,11 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1170,10 +1175,11 @@ struct BipartiteMatching {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1207,7 +1213,7 @@ struct BipartiteMatching {
             }
             var found = false
             do {
-                let failures = try _visitSuccessors(for: action, checking: &run) { execution in
+                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &run) { execution in
                     found = true
                     if try !visit(Self(execution: execution, configuration: configuration)) {
                         throw _StopSuccessorTraversal()
@@ -1245,7 +1251,7 @@ struct BipartiteMatching {
         }
         private func _successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?) throws -> [Snapshot] {
             var result: [Snapshot] = []
-            let failures = try _visitSuccessors(for: action, checking: &context) {
+            let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
@@ -1253,27 +1259,32 @@ struct BipartiteMatching {
             }
             return result
         }
-        private func _visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?,
+        private func _loadedModel() -> Swift.Result<BipartiteMatching, any Swift.Error> {
+            Swift.Result(catching: {
+                    try Self._authoredModel(_execution, configuration: configuration)
+                })
+        }
+        private func _visitSuccessors(for action: Action, model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .nextLeft:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .finish:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .scan:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .descend:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .augment:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1288,7 +1299,7 @@ struct BipartiteMatching {
             var context: CheckingContext<CheckingRegisters>?
             var match: Self?
             do {
-                let failures = try _visitSuccessors(for: action, checking: &context) { execution in
+                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) { execution in
                     if SwiftTLA._nativeEqual(execution, target) {
                         match = Self(execution: execution, configuration: configuration)
                         throw _StopSuccessorTraversal()
@@ -1302,7 +1313,7 @@ struct BipartiteMatching {
             }
             return nil
         }
-        private func _visitActionCandidates(_ visit: (Action) throws -> Void) throws {
+        private func _visitActionCandidates(model _loaded: Swift.Result<BipartiteMatching, any Swift.Error>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextLeft)
@@ -1331,7 +1342,7 @@ struct BipartiteMatching {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates {
+            try _visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1355,13 +1366,14 @@ struct BipartiteMatching {
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                       onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
+            let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1386,7 +1398,7 @@ struct BipartiteMatching {
                         }
                     }
                 }
-                try _visitActionCandidates(_visitAction)
+                try _visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1399,7 +1411,7 @@ struct BipartiteMatching {
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
             return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitSuccessors(for: action, checking: &context, visit)
+                try _visitSuccessors(for: action, model: _loadedModel(), checking: &context, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
@@ -1507,32 +1519,32 @@ struct BipartiteMatching {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant0(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`cursorsStayInRange`
         }
-        private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant1(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`matchingIsAPartialInjectionOfCandidates`
         }
-        private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant2(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`leftVerticesBeforeTheRootAreMatched`
         }
-        private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant3(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`searchFollowsAlternatingPaths`
         }
-        private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant4(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`augmentationWalksBackToTheRoot`
         }
-        private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant5(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`failureIsAHallViolation`
         }
-        private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant6(in state: Snapshot, model _model: BipartiteMatching,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedRunMatchesEveryLeftVertex`
         }
         public static var invariantProperties: [Property] {
@@ -1540,25 +1552,28 @@ struct BipartiteMatching {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: _execution, atLevel: level, configuration: configuration) {
+            let _loaded: Swift.Result<BipartiteMatching, any Swift.Error> = Swift.Result(catching: {
+                    try Self._authoredModel(_execution, configuration: configuration)
+                })
+            if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
             }
-            if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), try !Self._invariant1(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .matchingIsAPartialInjectionOfCandidates), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .matchingIsAPartialInjectionOfCandidates)
             }
-            if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), try !Self._invariant2(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .leftVerticesBeforeTheRootAreMatched), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .leftVerticesBeforeTheRootAreMatched)
             }
-            if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), try !Self._invariant3(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .searchFollowsAlternatingPaths), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .searchFollowsAlternatingPaths)
             }
-            if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), try !Self._invariant4(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .augmentationWalksBackToTheRoot), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .augmentationWalksBackToTheRoot)
             }
-            if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .failureIsAHallViolation), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .failureIsAHallViolation)
             }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .finishedRunMatchesEveryLeftVertex), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedRunMatchesEveryLeftVertex)
             }
             return result
