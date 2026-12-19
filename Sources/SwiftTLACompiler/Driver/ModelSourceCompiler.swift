@@ -273,15 +273,18 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
+        inPlaceSteps: Set<String>? = nil,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
+        // Read from the authored source before its `try`s are blanked: they mark where a step can refuse or throw.
+        let inPlaceSteps = inPlaceSteps ?? declaration.as(StructDeclSyntax.self).map { InPlaceStepSyntax.methods(of: $0) } ?? []
         if let throwing = ThrowingActionSyntax(declaration) {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                compile: compile)
+                inPlaceSteps: inPlaceSteps, compile: compile)
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
         // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
@@ -310,7 +313,7 @@ package enum ModelSourceCompiler {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
             return (try MacroCompilation(program: program,
-                surface: surface(of: read, declaration: declaration, resolver: resolver)), evidence)
+                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -320,7 +323,7 @@ package enum ModelSourceCompiler {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -358,6 +361,7 @@ package enum ModelSourceCompiler {
             surface.authoredStruct = authored.generatedMachineFacts
             surface.authoredStruct?.process?.handed = facts.processHandedValues
             surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
+            for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {

@@ -219,3 +219,57 @@ struct SequentialSendBetweenInlineSteps {
 
     @Step private func finish() {}
 }
+
+/// Writes one element of an array at each step. A run that takes the step on the state it holds writes the element in
+/// the array's own buffer, so the buffer the start allocated stays the one the state holds.
+@TLAModel
+struct SequentialElementWrites {
+    let size: Int
+
+    private(set) var items: [Int]
+    private(set) var cursor = 0
+
+    init(size: Int) {
+        self.size = size
+        items = Array(repeating: 0, count: size)
+    }
+
+    @TLAName("writes") @Process
+    private static func run() async throws {
+        while try await write() {}
+    }
+
+    @Step private mutating func write() -> Bool {
+        if cursor < size {
+            items[cursor] = cursor + 1
+            cursor += 1
+            return true
+        } else {
+            return false
+        }
+    }
+}
+
+/// The second step writes, then refuses. None of its writes may land: the run keeps the state before it.
+@TLAModel
+struct SequentialLateRefusal {
+    private(set) var items: [Int] = []
+    private(set) var value = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await stall()
+    }
+
+    @Step private mutating func prepare() {
+        items.append(1)
+        value = 1
+    }
+
+    @Step private mutating func stall() throws {
+        items.append(2)
+        value = 2
+        try #when(value > 2)
+    }
+}

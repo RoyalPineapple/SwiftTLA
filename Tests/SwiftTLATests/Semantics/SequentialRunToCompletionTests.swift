@@ -20,6 +20,10 @@ private func path(_ name: String, in report: MachineExecutionReport) -> MachineE
     report.actions.first { $0.name == name }?.path
 }
 
+private func runStep(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
+    report.actions.first { $0.name == name }?.run
+}
+
 struct SequentialRunToCompletionTests {
     @Test("send and checking publish the reached arm's collection write", arguments: [[3, 5], [3, 5, 7]])
     func publishesCapturedCollection(input: [Int]) throws {
@@ -246,6 +250,65 @@ struct SequentialRunToCompletionTests {
         // Without a run, no action has a run step.
         let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
         #expect(plain.actions.allSatisfy { $0.run == nil })
+    }
+
+    @Test("a step the run takes in place writes the array in its own buffer, at one address from step to step")
+    func writesInOwnBuffer() throws {
+        typealias Machine = SequentialElementWrites.Machine
+        func address(_ machine: Machine) -> UnsafeRawPointer? {
+            machine.state.items.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
+        }
+        var machine = try Machine.makeMachine(configuration: .init(size: 8))
+        let start = address(machine)
+        // One step for each run. A step on a copy of the state writes a new buffer while the old one still holds
+        // the state before the step, so the address would change at the first step.
+        for written in 1...8 {
+            #expect(throws: RunToCompletionError.stepLimitExceeded(limit: 1, location: "write")) {
+                _ = try machine.runToCompletion(maximumSteps: 1)
+            }
+            #expect(address(machine) == start)
+            #expect(Array(machine.state.items.prefix(written)) == Array(1...written))
+        }
+        // The step that leaves the loop, then the end.
+        #expect(try machine.runToCompletion(maximumSteps: 2) == 1)
+        #expect(machine.state.items == Array(1...8))
+        #expect(address(machine) == start)
+
+        let report = try compiledFixture(SequentialElementWrites.self, in: fixtures).executionReport
+        #expect(runStep("write", in: report) == .authoredInPlace)
+    }
+
+    @Test("a step that refuses after it writes runs on a copy, and the run keeps the state before it")
+    func keepsStateBeforeLateRefusal() throws {
+        var machine = try SequentialLateRefusal.Machine.makeMachine()
+        var stepped = machine
+        try stepped.step(.prepare)
+        #expect(throws: RunToCompletionError.deadlock(location: "stall")) {
+            _ = try machine.runToCompletion(maximumSteps: 10)
+        }
+        #expect(machine.state.items == [1])
+        #expect(machine.state.value == 1)
+        #expect(machine.snapshot == stepped.snapshot)
+
+        let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
+        #expect(runStep("prepare", in: report) == .authoredInPlace)
+        #expect(runStep("stall", in: report) == .send)
+    }
+
+    @Test("the report of a model of the author's methods says which steps the run takes in place")
+    func reportsAuthoredRunSteps() throws {
+        // `pick` chooses with `try #oneOf` before it writes, so it can have two outcomes: the run sends it.
+        let between = try compiledFixture(SequentialSendBetweenInlineSteps.self, in: fixtures).executionReport
+        #expect(runStep("grow", in: between) == .authoredInPlace)
+        #expect(runStep("pick", in: between) == .send)
+        #expect(runStep("mark", in: between) == .authoredInPlace)
+        #expect(runStep("finish", in: between) == .authoredInPlace)
+        // `wait` refuses only in its first statement, before it writes.
+        let blocked = try compiledFixture(SequentialBlockedStep.self, in: fixtures).executionReport
+        #expect(runStep("wait", in: blocked) == .authoredInPlace)
+        let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
+        #expect(runStep("prepare", in: arms) == .authoredInPlace)
+        #expect(runStep("fork", in: arms) == .send)
     }
 
     @Test("the step classifier names the first thing that makes a step a tree")

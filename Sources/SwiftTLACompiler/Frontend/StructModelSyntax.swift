@@ -104,6 +104,7 @@ package struct StructModelSyntax {
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: stateFields.compactMap { identifier($0)?.sourceIdentifierName },
             actions: Dictionary(methods) { first, _ in first }, process: processFacts,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
         facts.constraints = claimNames(.constraint).map(\.swiftName)
         facts.actionConstraints = claimNames(.actionConstraint).map(\.swiftName)

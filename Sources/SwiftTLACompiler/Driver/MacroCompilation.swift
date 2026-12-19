@@ -54,12 +54,19 @@ package struct GeneratedSurface: Sendable {
             /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
             /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
             package var domains: [String?] = []
+            /// Every point at which the method can refuse or throw comes before its first write, and it makes no choice
+            /// (`InPlaceStepSyntax`). A run to completion takes such a step on the state it holds, in place.
+            package var refusesBeforeWriting = false
         }
 
         /// The configuration inputs in the order the struct's initializer takes them.
         package var inputs: [String]
         /// The stored state properties that `State` holds, in the order `State`'s initializer takes them.
         package var state: [String]
+        /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
+        /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
+        /// the collection, so that the struct is the buffer's only holder.
+        package var emptyValues: [String: String] = [:]
         /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
         /// the struct, the loading one too, so the machine gives it a value to choose.
         package var defaultsChoose = false
