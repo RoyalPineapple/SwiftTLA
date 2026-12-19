@@ -1512,6 +1512,8 @@ extension SwiftEmitter {
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         // A step inside a procedure takes what its procedure was passed, which the turn alone fixes. No binding carries it.
         if let turn = procedureTurn(of: action) { return (turn.turn.name, turn.turn.labels) }
+        // A process's `Terminating` step is the stutter after it finished, which the expansion writes as a method.
+        if program[action].isTermination, authored.process != nil { return ("_swiftTLATerminating", []) }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
         // A turn's parameter that takes a value an earlier turn returned has no binding: the step reads the value from the state.
         let handed = authored.process?.handed[name]?.compactMap { $0 }.count ?? 0
