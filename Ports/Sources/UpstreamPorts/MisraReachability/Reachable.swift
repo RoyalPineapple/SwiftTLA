@@ -31,21 +31,27 @@ package struct ReachableModel {
     @Assumption var validRoot: Bool { nodes.contains(start) }
 
     var root: Set<Node> { Set([start]) }
-    var successors: [Node: Set<Node>] {
-        #choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
+    var successors: [Node: Set<Node>] { Self.leastSuccessors(nodes) }
+
+    /// `CHOOSE succ \in [Nodes -> {2-node sets}] : TRUE` picks the least function. The candidates share one domain,
+    /// so the least function holds the least 2-node set at each node: the two least nodes.
+    static func leastSuccessors(_ nodes: Set<Node>) -> [Node: Set<Node>] {
+        let first = #choose(from: nodes) { _ in true }
+        let pair = Set([first, #choose(from: nodes.subtracting(Set([first]))) { _ in true }])
+        return Dictionary(uniqueKeysWithValues: nodes.map { node in (node, pair) })
     }
 
-    static func followsEdges(_ path: [Node], in graph: [Node: Set<Node>]) -> Bool {
-        (1..<path.count).allSatisfy { index in graph[path[index - 1]]!.contains(path[index]) }
-    }
-
+    /// The nodes at the end of a path of at most `nodes.count` nodes that starts in `starts`.
     static func reachableFrom(_ starts: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>) -> Set<Node> {
-        let paths = Array.all(of: nodes, counts: 1...nodes.count)
-        return nodes.filter { end in
-            paths.contains { path in
-                starts.contains(path[0]) && path[path.count - 1] == end && Self.followsEdges(path, in: graph)
-            }
-        }
+        Self.closure(of: nodes.filter { node in starts.contains(node) }, in: graph, nodes: nodes, remaining: nodes.count)
+    }
+
+    /// Adds the successors of `reached`, `remaining` times. A node that is reachable at all is reachable in fewer
+    /// than `nodes.count` steps, so `nodes.count` rounds reach every node.
+    static func closure(of reached: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>, remaining: Int) -> Set<Node> {
+        remaining == 0 ? reached : Self.closure(of: nodes.filter { next in
+            reached.contains(next) || reached.contains { from in graph[from]!.contains(next) }
+        }, in: graph, nodes: nodes, remaining: remaining - 1)
     }
 
     @TLAName("a") @Action mutating func processFrontierOrFinish() throws {

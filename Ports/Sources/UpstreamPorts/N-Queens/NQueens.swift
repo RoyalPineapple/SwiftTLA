@@ -14,13 +14,16 @@ package struct NQueensModel {
 
     var columns: ClosedRange<Int> { 1...boardSize }
     var completeSolutions: Set<[Int]> {
-        Array.all(of: columns, counts: [boardSize]).filter { placement in
-            (0..<(boardSize - 1)).allSatisfy { row in
-                ((row + 1)..<boardSize).allSatisfy { other in
-                    placement[row] != placement[other]
-                        && placement[row] - placement[other] != row - other
-                        && placement[other] - placement[row] != row - other
-                }
+        Array.all(of: columns, counts: [boardSize]).filter { placement in Self.noQueenAttacks(placement, boardSize) }
+    }
+
+    /// No two of the `boardSize` queens share a column or a diagonal.
+    static func noQueenAttacks(_ placement: [Int], _ boardSize: Int) -> Bool {
+        (0..<(boardSize - 1)).allSatisfy { row in
+            ((row + 1)..<boardSize).allSatisfy { other in
+                placement[row] != placement[other]
+                    && placement[row] - placement[other] != row - other
+                    && placement[other] - placement[row] != row - other
             }
         }
     }
@@ -64,8 +67,11 @@ package struct NQueensModel {
         }
     }
 
+    /// `sols \subseteq Solutions` tests each solution; only a finished search lists every solution.
     @TLAName("Invariant") @Invariant var correctSolutions: Bool {
-        solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
+        solutions.allSatisfy { placement in
+            placement.count == boardSize && Array.all(of: columns).contains(placement) && Self.noQueenAttacks(placement, boardSize)
+        } && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
     }
 
     @TLAName("NoSolutions") @Invariant var noSolutions: Bool { solutions.isEmpty }

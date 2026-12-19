@@ -142,11 +142,21 @@ package struct DijkstraScholtenModel {
             !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
                 && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
         }
-        // Every nonempty subset of attached nodes needs a parent outside it to reach the root.
-        && Set.all(subsetsOf: attached).allSatisfy { subset in
-            subset.isEmpty || subset.contains { node in !subset.contains(parentEdge[node]![0]) }
-        }
+        // Every nonempty subset of attached nodes needs a parent outside it: following parents reaches the root.
+        && Self.rooted(Set<Node>(), attached: attached, parentEdge: parentEdge, leader: leader, remaining: attached.count) == attached
     }
+
+    /// The attached nodes whose parent chain reaches `leader` in at most `remaining` more steps than `reached`. A chain
+    /// that reaches the leader at all does so in `attached.count` steps; one that never does stays in a subset of
+    /// attached nodes whose parents are all inside it.
+    static func rooted(
+        _ reached: Set<Node>, attached: Set<Node>, parentEdge: [Node: [Node]], leader: Node, remaining: Int
+    ) -> Set<Node> {
+        remaining == 0 ? reached : Self.rooted(attached.filter { node in
+            parentEdge[node]![0] == leader || reached.contains(parentEdge[node]![0])
+        }, attached: attached, parentEdge: parentEdge, leader: leader, remaining: remaining - 1)
+    }
+
     @TLAName("DT1Inv") @Invariant var dt1: Bool {
         !rootIdle || others.allSatisfy { node in
             Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)

@@ -12,17 +12,17 @@ package struct ReachabilityAssumptions {
     @TLAName("Nodes") package let nodes: Set<Node>
     @TLAName("RandomSuccCount") package let samples: Int
 
-    static func FollowsEdges(_ path: [Node], _ graph: [Node: Set<Node>]) -> Bool {
-        (0..<(path.count - 1)).allSatisfy { i in graph[path[i]]!.contains(path[i + 1]) }
+    /// The nodes at the end of a path of at most `nodes.count` nodes that starts in `starts`.
+    static func ReachableFrom(_ starts: Set<Node>, _ graph: [Node: Set<Node>], _ nodes: Set<Node>) -> Set<Node> {
+        Closure(nodes.filter { node in starts.contains(node) }, graph, nodes, nodes.count)
     }
 
-    static func ReachableFrom(_ starts: Set<Node>, _ graph: [Node: Set<Node>], _ nodes: Set<Node>) -> Set<Node> {
-        let paths = Array.all(of: nodes, counts: 1...nodes.count)
-        return nodes.filter { end in
-            paths.contains { path in
-                starts.contains(path[0]) && path[path.count - 1] == end && FollowsEdges(path, graph)
-            }
-        }
+    /// Adds the successors of `reached`, `remaining` times. A node that is reachable at all is reachable in fewer
+    /// than `nodes.count` steps.
+    static func Closure(_ reached: Set<Node>, _ graph: [Node: Set<Node>], _ nodes: Set<Node>, _ remaining: Int) -> Set<Node> {
+        remaining == 0 ? reached : Closure(nodes.filter { next in
+            reached.contains(next) || reached.contains { from in graph[from]!.contains(next) }
+        }, graph, nodes, remaining - 1)
     }
 
     static func CheckGraph(_ graph: [Node: Set<Node>], _ nodes: Set<Node>) -> Bool {

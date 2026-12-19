@@ -79,12 +79,15 @@ package struct KVsnapModel {
 
     private static func transactionValue(_ id: Transaction) -> Value { Value.first(id) }
 
+    /// `CHOOSE f \in [1..Cardinality(S) -> S] : Range(f) = S` picks the least such function: the least member
+    /// first, then the least ordering of the rest.
     private static func sequence(of operations: Set<Operation>) -> [Operation] {
-        let end = operations.count + 1
-        let ordering = #choose(from: Dictionary.all(from: 1..<end, to: operations)) { candidate in
-            Set(candidate.values).count == operations.count
+        func ordered(_ remaining: Set<Operation>) -> [Operation] {
+            guard !remaining.isEmpty else { return [] }
+            let first = #choose(from: remaining) { _ in true }
+            return [first] + ordered(remaining.subtracting(Set([first])))
         }
-        return (1..<end).map { position in ordering[position]! }
+        return ordered(operations)
     }
 
     // MARK: - Util
