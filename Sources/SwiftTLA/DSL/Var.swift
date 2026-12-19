@@ -277,12 +277,6 @@ extension StateExpr {
   public func appending(_ element: StateExpr) -> StateExpr { .tupleAppend(self, element) }
   public func concatenating(_ other: StateExpr) -> StateExpr { .tupleConcatenate(self, other) }
   public func at(_ index: Int) -> StateExpr { .tupleAccess(self, index) }
-  public func integerDivided(by divisor: some StateExprConvertible) -> StateExpr {
-    .integerDivide(self, divisor.stateExpr)
-  }
-  public func modulo(_ divisor: some StateExprConvertible) -> StateExpr {
-    .modulo(self, divisor.stateExpr)
-  }
 
   public static func set(_ elements: [some StateExprConvertible]) -> StateExpr {
     .setLiteral(elements.map(\.stateExpr))

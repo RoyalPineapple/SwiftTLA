@@ -13,7 +13,7 @@ struct FieldIdentityArgumentSource {
 
 extension SwiftEmitter {
     func fieldIdentityArgument(_ action: ActionID) -> FieldIdentityArgumentSource? {
-        guard let parameter = model.fieldIdentityPlans[action]?.parameter else { return nil }
+        guard authoredMethod(of: action) == nil, let parameter = model.fieldIdentityPlans[action]?.parameter else { return nil }
         return .init(name: parameter.local, marker: parameter.site(in: action))
     }
 

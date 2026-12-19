@@ -147,7 +147,7 @@ public enum ZSequences {
 
   /// The bounded set of zero-indexed sequences over `elements`.
   ///
-  /// `Import(ZSequences.module, configuring: ...)` supplies the finite `Nat`
+  /// `ZSequences.boundedNaturalNumbers(through:)` supplies the finite `Nat`
   /// domain used by the upstream `ZSeq` definition.
   public static func sequences<Domain: FormalSetValue>(
     over elements: some TypedExpression<Domain>

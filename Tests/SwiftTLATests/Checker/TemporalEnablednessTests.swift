@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TemporalEnablednessTests {
-    @Test("Temporal guards skip unused enabledness reads but demanded reads still fail")
+    @Test("Temporal guards skip unused enabledness reads")
     func respectsGuardEvaluation() throws {
         let machine = try GuardedEnabledness.Machine.makeMachine()
         let properties = try machine.temporalProperties()
@@ -14,10 +14,5 @@ struct TemporalEnablednessTests {
             }
             #expect(try predicate(machine.snapshot, machine.snapshot))
         }
-        guard case .always(let demanded) = try #require(properties[.demanded]) else {
-            Issue.record("Expected an always predicate")
-            return
-        }
-        #expect(throws: (any Error).self) { try demanded(machine.snapshot, machine.snapshot) }
     }
 }

@@ -4,8 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Upstream: specifications/Chameneos/Chameneos.tla
-@TLAModel(named: "Chameneos")
+@TLAName("Chameneos") @TLAModel
 package struct ChameneosModel {
     package enum Hue: String, CaseIterable {
         case blue, red, yellow
@@ -28,9 +27,9 @@ package struct ChameneosModel {
     @TLAName("Faded") package let faded: FadedToken
     @TLAName("MeetingPlaceEmpty") package let empty: EmptyMeetingPlace
 
-    package var chameneoses: [Int: CreatureState]
-    package var meetingPlace: WaitingPlace
-    package var numMeetings: Int = 0
+    private(set) package var chameneoses: [Int: CreatureState]
+    private(set) package var meetingPlace: WaitingPlace
+    private(set) package var numMeetings: Int = 0
 
     static let initialColors = Set<Hue>([.blue, .red, .yellow])
     var creatureIDs: ClosedRange<Int> { 1...creatureCount }
@@ -42,7 +41,7 @@ package struct ChameneosModel {
         self.creatureCount = creatureCount
         self.faded = faded
         self.empty = empty
-        chameneoses = oneOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
+        chameneoses = #anyOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
             Pair(first: Color.first(Hue.blue), second: 0),
             Pair(first: Color.first(Hue.red), second: 0),
             Pair(first: Color.first(Hue.yellow), second: 0),
@@ -52,9 +51,9 @@ package struct ChameneosModel {
 
     @Assumption var validPopulation: Bool { meetingLimit > 0 && creatureCount > 0 }
 
-    @Action("Next") mutating func next() {
-        let creature = oneOf(creatureIDs)
-        require(chameneoses[creature]!.first != fadedColor)
+    @TLAName("Next") @Action mutating func next() throws {
+        let creature = try #oneOf(creatureIDs)
+        try #when(chameneoses[creature]!.first != fadedColor)
         // A later Next must choose a different creature to complete the meeting.
         if meetingPlace == emptyPlace {
             if numMeetings < meetingLimit {
@@ -63,13 +62,13 @@ package struct ChameneosModel {
                 chameneoses[creature] = Pair(first: fadedColor, second: chameneoses[creature]!.second)
             }
         } else {
-            require(meetingPlace != WaitingPlace.first(creature))
+            try #when(meetingPlace != WaitingPlace.first(creature))
             let waiting = meetingPlace.firstValue!
             let myColor = chameneoses[creature]!.first.firstValue!
             let otherColor = chameneoses[waiting]!.first.firstValue!
-            let newColor = myColor == otherColor ? myColor : Self.initialColors.first(where: { color in
+            let newColor = myColor == otherColor ? myColor : #choose(from: Self.initialColors) { color in
                 color != myColor && color != otherColor
-            })!
+            }
             meetingPlace = emptyPlace
             chameneoses[creature] = Pair(first: Color.first(newColor), second: chameneoses[creature]!.second + 1)
             chameneoses[waiting] = Pair(first: Color.first(newColor), second: chameneoses[waiting]!.second + 1)
@@ -77,19 +76,14 @@ package struct ChameneosModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(chameneoses.keys) == Set(creatureIDs)
-            && creatureIDs.allSatisfy { id in
-                let color = chameneoses[id]!.first
-                return (color == Color.first(Hue.blue) || color == Color.first(Hue.red)
-                    || color == Color.first(Hue.yellow) || color == fadedColor)
-                    && (0...meetingLimit).contains(chameneoses[id]!.second)
-            }
+            && creatureIDs.allSatisfy { id in (0...meetingLimit).contains(chameneoses[id]!.second) }
             && (meetingPlace == emptyPlace || creatureIDs.contains { id in meetingPlace == WaitingPlace.first(id) })
     }
 
     // Each meeting increments two personal counts and one shared count.
-    @Invariant("SumMet") var sumMet: Bool {
+    @TLAName("SumMet") @Invariant var sumMet: Bool {
         let meetings = (1...creatureCount).map { id in chameneoses[id]!.second }
         let total = meetings.foldRight(0) { count, accumulated in count + accumulated }
         return numMeetings != meetingLimit || total == 2 * meetingLimit

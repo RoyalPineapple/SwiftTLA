@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "VoteProof")
+@TLAName("VoteProof") @TLAModel
 package struct PublishedVoteProofModel {
     package enum Proposal: CaseIterable {
         @TLAName("v1") case one
@@ -15,29 +15,22 @@ package struct PublishedVoteProofModel {
         case a1, a2, a3
     }
 
-    @TLAName("Value") package let value: Set<Proposal>
-    @TLAName("Acceptor") package let acceptor: Set<Voter>
-    @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
-    @TLAName("Quorum") @TLADomain(Set<Set<Set<Voter>>>([
-            Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
-        ])) package let quorum: Set<Set<Voter>>
+    @TLAName("Value") package let proposals: Set<Proposal>
+    @TLAName("Acceptor") package let voters: Set<Voter>
+    @TLAName("Ballot") package let ballots: Set<Int>
+    @TLAName("Quorum") package let quorums: Set<Set<Voter>>
 
-    package var votes: [Voter: Set<Pair<Int, Proposal>>]
-    package var maxBal: [Voter: Int]
+    private(set) package var votes: [Voter: Set<Pair<Int, Proposal>>]
+    private(set) package var maxBal: [Voter: Int]
 
-    init(value: Set<Proposal>, acceptor: Set<Voter>, ballot: Set<Int>, quorum: Set<Set<Voter>>) {
-        self.value = value
-        self.acceptor = acceptor
-        self.ballot = ballot
-        self.quorum = quorum
-        votes = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
-        maxBal = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, -1) })
+    init(proposals: Set<Proposal>, voters: Set<Voter>, ballots: Set<Int>, quorums: Set<Set<Voter>>) {
+        self.proposals = proposals
+        self.voters = voters
+        self.ballots = ballots
+        self.quorums = quorums
+        votes = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
+        maxBal = Dictionary(uniqueKeysWithValues: voters.map { voter in (voter, -1) })
     }
-
-    var voters: Set<Voter> { acceptor }
-    var proposals: Set<Proposal> { value }
-    var ballots: Set<Int> { ballot }
-    var quorums: Set<Set<Voter>> { quorum }
 
     @Assumption var votersExist: Bool { !voters.isEmpty }
     @Assumption var proposalsExist: Bool { !proposals.isEmpty }
@@ -80,14 +73,14 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(votes.keys) == voters && Set(maxBal.keys) == voters && voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { vote in ballots.contains(vote.first) && proposals.contains(vote.second) }
                 && (maxBal[voter]! == -1 || ballots.contains(maxBal[voter]!))
         }
     }
 
-    @Invariant("VInv1") var oneVotePerBallot: Bool {
+    @TLAName("VInv1") @Invariant var oneVotePerBallot: Bool {
         voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { first in
                 votes[voter]!.allSatisfy { second in first.first != second.first || first.second == second.second }
@@ -95,13 +88,13 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("VInv2") var safeVotes: Bool {
+    @TLAName("VInv2") @Invariant var safeVotes: Bool {
         voters.allSatisfy { voter in
             votes[voter]!.allSatisfy { vote in Self.safeAt(vote.first, vote.second, quorums, proposals, votes, maxBal) }
         }
     }
 
-    @Invariant("VInv3") var consistentVotes: Bool {
+    @TLAName("VInv3") @Invariant var consistentVotes: Bool {
         voters.allSatisfy { voter in
             voters.allSatisfy { peer in
                 votes[voter]!.allSatisfy { first in
@@ -111,7 +104,7 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Invariant("VInv4") var votesWithinPromise: Bool {
+    @TLAName("VInv4") @Invariant var votesWithinPromise: Bool {
         voters.allSatisfy { voter in
             ballots.allSatisfy { round in
                 maxBal[voter]! >= round || proposals.allSatisfy { proposal in
@@ -121,30 +114,30 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Action("acceptor") mutating func acceptor(@In(\Self.voters) acceptor: Voter) {
-        let round = oneOf(ballots)
-        if oneOf([true, false]) {
-            require(round > maxBal[acceptor]!)
+    @Action mutating func acceptor(@In(\Self.voters) acceptor: Voter) throws {
+        let round = try #oneOf(ballots)
+        if try #oneOf([true, false]) {
+            try #when(round > maxBal[acceptor]!)
             maxBal[acceptor] = round
         } else {
-            let proposal = oneOf(proposals)
-            require(maxBal[acceptor]! <= round)
-            require(proposals.allSatisfy { candidate in
+            let proposal = try #oneOf(proposals)
+            try #when(maxBal[acceptor]! <= round)
+            try #when(proposals.allSatisfy { candidate in
                 !votes[acceptor]!.contains(Pair(first: round, second: candidate))
             })
-            require(voters.subtracting(Set([acceptor])).allSatisfy { peer in
+            try #when(voters.subtracting([acceptor]).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
                     !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
                 }
             })
-            require(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
+            try #when(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
             votes[acceptor]!.insert(Pair(first: round, second: proposal))
             maxBal[acceptor] = round
         }
     }
 
     // Raising a ballot or casting a vote short of a quorum can leave Consensus's view unchanged.
-    @Refinement("Refines", behavior: .initialAndNext)
+    @TLAName("Refines") @Refinement(behavior: .initialAndNext)
     var consensus: (configuration: ConsensusModel.Configuration, state: ConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(proposals)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
@@ -155,8 +148,9 @@ package enum PublishedVoteProofChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
-                     configuration: .init(value: [.one, .two], acceptor: [.a1, .a2, .a3], ballot: [0, 1, 2], quorum: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
+            .run("published",
+                     configuration: .init(proposals: [.one, .two], voters: [.a1, .a2, .a3], ballots: [0, 1, 2],
+                                          quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
                      checking: [.TypeOK, .VInv1, .VInv2, .VInv3, .VInv4, .Refines],
                      deadlock: nil)
         }

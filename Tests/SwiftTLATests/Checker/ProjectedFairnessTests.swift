@@ -46,19 +46,23 @@ struct ProjectedFairnessTests {
         #expect(witness.cycleActions == [nil])
         let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("  /\\ WF_(progress)(toggle)\n"))
-        #expect(tla.contains("  /\\ SF_(progress)(toggle)\n"))
+
+        let strongMachine = try StronglyProjectedStuttering.Machine.makeMachine()
+        let strongGraph = try ReachabilityGraph(initialMachines: [strongMachine], maximumStates: 10,
+            checking: .init(properties: [.Changed], checkDeadlock: false))
+        #expect(strongGraph.transitions.count == 2)
+        let strongResult = try #require(strongGraph.temporalResults[.Changed])
+        #expect(strongResult.status == .violated)
+        let strongWitness = try #require(strongResult.witness)
+        #expect(strongWitness.cycle == [strongMachine.snapshot, strongMachine.snapshot])
+        #expect(strongWitness.cycleActions == [nil])
+        let strongTLA = try compiledFixture(StronglyProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
+            .render().tlaBundle.tla
+        #expect(strongTLA.contains("  /\\ SF_(progress)(toggle)\n"))
     }
 
     @Test("fairness arguments must name a resolved current-state projection")
     func parserArguments() throws {
-        let parser = ParserSession()
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "progress", to: .variable("progress"), shape: .int)
-        let valid: ExprSyntax = "WeakFairnessNext(on: progress)"
-        #expect(parser.decodeFairness(try #require(valid.as(FunctionCallExprSyntax.self)), scope: scope)
-            == .projected(.weakFairnessNext, .variable("progress")))
-        for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
-            #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
-        }
         var local = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
         local.fairness = [.projected(.weakFairnessNext, .letIn([
             LocalOperator("Selected", body: .variable("progress"))

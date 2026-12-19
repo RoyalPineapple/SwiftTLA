@@ -15,6 +15,7 @@ let package = Package(
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
+        .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
@@ -34,6 +35,16 @@ let package = Package(
         ], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
+        ], swiftSettings: settings),
+        // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
+        // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], swiftSettings: settings),
+        .testTarget(name: "SwiftTLATestingTests", dependencies: [
+            "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLAStandardLibraries", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             swiftSettings: settings),
@@ -142,19 +153,17 @@ let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
     && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
 if hasPorts {
     package.targets += [
-        .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
-            path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             path: "Ports/Sources/GermanProtocolTypes", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules", "GermanProtocolTypes",
+            "SwiftTLA", "SwiftTLAModelExpansion", "GermanProtocolTypes",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Ports/Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
-        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamParity"],
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "GermanProtocolTypes", "UpstreamModelPlugin"],
+            path: "Ports/Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "GermanProtocolTypes", "UpstreamParity"],
             path: "Ports/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
             path: "Ports/Sources/TLCValidate"),
@@ -165,7 +174,7 @@ if hasPorts {
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker",
-            "UpstreamPorts", "UpstreamFormalModules",
+            "UpstreamPorts",
             "UpstreamParity",
             "SwiftTLAModelExpansion", "PortTestScope",
             "SwiftTLACompiler",
@@ -205,7 +214,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
     ], path: "Tests/LibraryFixturePlugin", swiftSettings: settings))
-    let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
+    let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "CompilerFixtures",
@@ -216,6 +225,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax")

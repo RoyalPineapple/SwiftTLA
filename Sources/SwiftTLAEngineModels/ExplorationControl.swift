@@ -16,154 +16,154 @@ struct ExplorationControl {
     /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
     let budget: Int
 
-    var phase: Phase = .admitting
-    var outcome: Outcome = .running
+    private(set) var phase: Phase = .admitting
+    private(set) var outcome: Outcome = .running
     /// States inserted so far. Each has an id below this count.
-    var discovered: Int = 0
+    private(set) var discovered: Int = 0
     /// The next state to expand.
-    var head: Int = 0
+    private(set) var head: Int = 0
     /// One past the last state of the current layer.
-    var layerEnd: Int = 0
+    private(set) var layerEnd: Int = 0
     /// Layers started. Initial states are at level one.
-    var level: Int = 0
+    private(set) var level: Int = 0
     /// A source has been taken and its successors are being visited.
-    var visiting: Bool = false
+    private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
-    var failureRecorded: Bool = false
+    private(set) var failureRecorded: Bool = false
 
     @Assumption var positiveBudget: Bool { budget > 0 }
 
-    @Action("admitInitial") mutating func admitInitial() {
-        require(phase == .admitting && discovered < budget)
+    @Action mutating func admitInitial() throws {
+        try #when(phase == .admitting && discovered < budget)
         discovered += 1
     }
 
-    @Action("initialOverBudget") mutating func initialOverBudget() {
-        require(phase == .admitting && discovered == budget)
+    @Action mutating func initialOverBudget() throws {
+        try #when(phase == .admitting && discovered == budget)
         phase = .done
         outcome = .stateLimit
     }
 
-    @Action("initialViolation") mutating func initialViolation() {
-        require(phase == .admitting)
+    @Action mutating func initialViolation() throws {
+        try #when(phase == .admitting)
         phase = .done
         outcome = .violation
     }
 
-    @Action("initialReachability") mutating func initialReachability() {
-        require(phase == .admitting)
+    @Action mutating func initialReachability() throws {
+        try #when(phase == .admitting)
         phase = .done
         outcome = .reachability
     }
 
-    @Action("initialEvaluationFailure") mutating func initialEvaluationFailure() {
-        require(phase == .admitting)
+    @Action mutating func initialEvaluationFailure() throws {
+        try #when(phase == .admitting)
         phase = .done
         outcome = .evaluationFailure
     }
 
-    @Action("finishAdmission") mutating func finishAdmission() {
-        require(phase == .admitting && discovered > 0)
+    @Action mutating func finishAdmission() throws {
+        try #when(phase == .admitting && discovered > 0)
         phase = .expanding
     }
 
-    @Action("noInitialStates") mutating func noInitialStates() {
-        require(phase == .admitting && discovered == 0)
+    @Action mutating func noInitialStates() throws {
+        try #when(phase == .admitting && discovered == 0)
         phase = .done
         outcome = .noInitialStates
     }
 
-    @Action("startLayer") mutating func startLayer() {
-        require(phase == .expanding && !visiting
+    @Action mutating func startLayer() throws {
+        try #when(phase == .expanding && !visiting
             && head == layerEnd && head < discovered)
         level += 1
         layerEnd = discovered
     }
 
-    @Action("takeSource") mutating func takeSource() {
-        require(phase == .expanding && !visiting && head < layerEnd)
+    @Action mutating func takeSource() throws {
+        try #when(phase == .expanding && !visiting && head < layerEnd)
         head += 1
         visiting = true
     }
 
-    @Action("discoverSuccessor") mutating func discoverSuccessor() {
-        require(phase == .expanding && visiting && discovered < budget)
+    @Action mutating func discoverSuccessor() throws {
+        try #when(phase == .expanding && visiting && discovered < budget)
         discovered += 1
     }
 
-    @Action("successorOverBudget") mutating func successorOverBudget() {
-        require(phase == .expanding && visiting && discovered == budget)
+    @Action mutating func successorOverBudget() throws {
+        try #when(phase == .expanding && visiting && discovered == budget)
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
-    @Action("successorViolation") mutating func successorViolation() {
-        require(phase == .expanding && visiting)
+    @Action mutating func successorViolation() throws {
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .violation
         visiting = false
     }
 
-    @Action("successorReachability") mutating func successorReachability() {
-        require(phase == .expanding && visiting)
+    @Action mutating func successorReachability() throws {
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
-    @Action("successorEvaluationFailure") mutating func successorEvaluationFailure() {
-        require(phase == .expanding && visiting)
+    @Action mutating func successorEvaluationFailure() throws {
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
-    @Action("recordEvaluationFailure") mutating func recordEvaluationFailure() {
-        require(phase != .done && !failureRecorded)
+    @Action mutating func recordEvaluationFailure() throws {
+        try #when(phase != .done && !failureRecorded)
         failureRecorded = true
     }
 
-    @Action("finishSource") mutating func finishSource() {
-        require(phase == .expanding && visiting)
+    @Action mutating func finishSource() throws {
+        try #when(phase == .expanding && visiting)
         visiting = false
     }
 
-    @Action("exhaust") mutating func exhaust() {
-        require(phase == .expanding && !visiting && head == discovered
+    @Action mutating func exhaust() throws {
+        try #when(phase == .expanding && !visiting && head == discovered
             && !failureRecorded)
         phase = .done
         outcome = .exhausted
     }
 
-    @Action("exhaustAfterFailure") mutating func exhaustAfterFailure() {
-        require(phase == .expanding && !visiting
+    @Action mutating func exhaustAfterFailure() throws {
+        try #when(phase == .expanding && !visiting
             && head == discovered && failureRecorded)
         phase = .done
         outcome = .evaluationFailure
     }
 
-    @Invariant("ordered") var ordered: Bool {
+    @Invariant var ordered: Bool {
         head <= layerEnd && layerEnd <= discovered && discovered <= budget
     }
 
-    @Invariant("doneHasOutcome") var doneHasOutcome: Bool {
+    @Invariant var doneHasOutcome: Bool {
         (phase == .done) == (outcome != .running)
     }
 
-    @Invariant("everyLayerIsNonempty") var everyLayerIsNonempty: Bool {
+    @Invariant var everyLayerIsNonempty: Bool {
         level <= discovered
     }
 
-    @Invariant("exhaustedMeansNothingPending") var exhaustedMeansNothingPending: Bool {
+    @Invariant var exhaustedMeansNothingPending: Bool {
         outcome != .exhausted || head == discovered
     }
 
-    @Invariant("exhaustedMeansNoRecordedFailure") var exhaustedMeansNoRecordedFailure: Bool {
+    @Invariant var exhaustedMeansNoRecordedFailure: Bool {
         outcome != .exhausted || !failureRecorded
     }
 
-    @Invariant("visitingOnlyWhileExpanding") var visitingOnlyWhileExpanding: Bool {
+    @Invariant var visitingOnlyWhileExpanding: Bool {
         !visiting || phase == .expanding
     }
 }

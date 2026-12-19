@@ -14,20 +14,16 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0")
     ],
     targets: [
-        .target(name: "UpstreamFormalModules", dependencies: [
-            .product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
-        ],
-            path: "Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         .target(name: "GermanProtocolTypes", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA")],
             swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            .product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"), "UpstreamFormalModules", "GermanProtocolTypes",
+            .product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"), "GermanProtocolTypes",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA"), "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamModelPlugin"],
-            path: "Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
-        .target(name: "PortRegistry", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), "UpstreamPorts", "UpstreamFormalModules", "GermanProtocolTypes",
+        .target(name: "UpstreamPorts", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA"), "GermanProtocolTypes", "UpstreamModelPlugin"],
+            path: "Sources/UpstreamPorts", exclude: ["AGENTS.md"], swiftSettings: settings),
+        .target(name: "PortRegistry", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), "UpstreamPorts", "GermanProtocolTypes",
             .product(name: "SwiftTLAStandardLibraries", package: "SwiftTLA"),
             .product(name: "SwiftTLAPortChecker", package: "SwiftTLA")]),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry",

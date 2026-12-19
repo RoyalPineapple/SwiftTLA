@@ -1,60 +1,45 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Independent Do permits a later write to supersede the append. A PlusCal label cannot write items twice.
-@TLAModel(.fixture)
-enum ConditionalCapturedCollection {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(0, through: 9))) package let input: [Int]
-    }
+/// The append runs first, then the arm may replace the whole array; the read after the arm reaches past the start of
+/// a one-element input.
+@TLAModel
+struct ConditionalCapturedCollection {
+    package let input: [Int]
 
-    @_FixtureState struct State {
-        var input: [Int]
-        var items: [Int] = [1]
-        var observed: Int = 0
-    }
+    private(set) var items: [Int] = [1]
+    private(set) var observed = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ConditionalCapturedCollection") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, input: .value(config.input))
-            Do(Action.advance) {
-                state.items.append(4)
-                If(state.input.count == 2) {
-                    Assign(state.items, to: state.input)
-                }
-                Assign(state.observed, to: state.input[state.input.count - 1])
-            }
+    @Action mutating func advance() {
+        items.append(4)
+        if input.count == 2 {
+            items = input
         }
+        observed = input[input.count - 2]
     }
 }
 
 /// Sums the configured input one element at a step, then appends the total to a log.
 @TLAModel
 struct SequentialInputSum {
-    @TLADomain(Array.all(of: -1...3)) package let input: [Int]
+    package let input: [Int]
 
-    var pending: [Int]
-    var total = 0
-    var log: [Int] = []
+    private(set) var pending: [Int]
+    private(set) var total = 0
+    private(set) var log: [Int] = []
 
     init(input: [Int]) {
         self.input = input
         pending = input
     }
 
-    @Process("sum", label: "SequentialInputSum")
-    mutating func run() async {
-        while await add() {}
-        await record()
+    @TLAName("sum") @Process
+    private static func run() async throws {
+        while try await add() {}
+        try await record()
     }
 
-    mutating func add() -> Bool {
+    @Step private mutating func add() -> Bool {
         if pending.isEmpty {
             return false
         } else {
@@ -64,21 +49,21 @@ struct SequentialInputSum {
         }
     }
 
-    mutating func record() { log.append(total) }
+    @Step private mutating func record() { log.append(total) }
 }
 
 /// Doubles `value` three times. The larger start overflows on the second doubling.
 @TLAModel
 struct SequentialDoubling {
-    var value: Int = oneOf(Set([1, 2_305_843_009_213_693_952]))
-    var rounds = 0
+    private(set) var value: Int = #anyOf(Set([1, 2_305_843_009_213_693_952]))
+    private(set) var rounds = 0
 
-    @Process("doubling", label: "SequentialDoubling")
-    mutating func run() async {
-        while await grow() {}
+    @TLAName("doubling") @Process
+    private static func run() async throws {
+        while try await grow() {}
     }
 
-    mutating func grow() -> Bool {
+    @Step private mutating func grow() -> Bool {
         if rounds < 3 {
             value += value
             rounds += 1
@@ -90,32 +75,23 @@ struct SequentialDoubling {
 }
 
 /// The second step has two arms, and both can run.
-@TLAModel(.fixture)
-enum SequentialTwoArmStep {
-    @_FixtureState struct State {
-        var value: Int = 0
+@TLAModel
+struct SequentialTwoArmStep {
+    private(set) var value = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await fork()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case prepare
-        case fork
-        case Terminating
-    }
+    @Step private mutating func prepare() { value = 1 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialTwoArmStep") { state in
-            Algorithm("algorithm", label: "SequentialTwoArmStep") {
-                Do(Action.prepare) {
-                    Assign(state.value, to: 1)
-                }
-                Do(Action.fork) {
-                    Either {
-                        Assign(state.value, to: 2)
-                    } or: {
-                        Assign(state.value, to: 3)
-                    }
-                }
-            }
+    @Step private mutating func fork() throws {
+        if try #oneOf([true, false]) {
+            value = 2
+        } else {
+            value = 3
         }
     }
 }
@@ -123,18 +99,18 @@ enum SequentialTwoArmStep {
 /// The second step chooses one of two members.
 @TLAModel
 struct SequentialTwoMemberChoice {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("algorithm", label: "SequentialTwoMemberChoice")
-    mutating func run() async {
-        await prepare()
-        await pick()
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await pick()
     }
 
-    mutating func prepare() { value = 1 }
+    @Step private mutating func prepare() { value = 1 }
 
-    mutating func pick() {
-        let selected = oneOf(2...3)
+    @Step private mutating func pick() throws {
+        let selected = try #oneOf(2...3)
         value = selected
     }
 }
@@ -142,113 +118,158 @@ struct SequentialTwoMemberChoice {
 /// The second step waits for a value the first step never writes.
 @TLAModel
 struct SequentialBlockedStep {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("algorithm", label: "SequentialBlockedStep")
-    mutating func run() async {
-        await prepare()
-        await wait()
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await wait()
     }
 
-    mutating func prepare() { value = 1 }
+    @Step private mutating func prepare() { value = 1 }
 
-    mutating func wait() {
-        require(value > 1)
+    @Step private mutating func wait() throws {
+        try #when(value > 1)
         value = 0
     }
 }
 
 /// Each step reads one script entry and changes a collection in one arm of a condition. An entry past the
-/// end of `items` fails in its arm, and a large entry overflows `total` after the arms.
-@TLAModel(.fixture)
-enum ConditionalCollectionWrites {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let script: [Int]
+/// end of `items` traps in its arm, and a large entry overflows `total` after the arms.
+@Fair @TLAModel
+struct ConditionalCollectionWrites {
+    let script: [Int]
+
+    private(set) var items: [Int] = [5, 6, 7]
+    private(set) var seen: Set<Int> = []
+    private(set) var counts: [Int: Int] = [:]
+    private(set) var cursor = 0
+    private(set) var total = 0
+
+    @TLAName("ConditionalCollectionWrites") @Process
+    private static func run() async throws {
+        while try await apply() {}
     }
 
-    @_FixtureState struct State {
-        var items: [Int] = [5, 6, 7]
-        var seen: Set<Int> = Set<Int>()
-        var counts: [Int: Int] = [:]
-        var cursor: Int = 0
-        var total: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case apply
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ConditionalCollectionWrites") { state, config in
-            Algorithm("ConditionalCollectionWrites", fairness: .weak) {
-                While(Action.apply, state.cursor < config.script.count) {
-                    state.cursor += 1
-                    If(config.script[state.cursor] > 10) {
-                        // A position past the end of `items` fails here.
-                        state.items[config.script[state.cursor] - 10].set(state.total)
-                        Assign(state.seen, to: state.seen.inserting(config.script[state.cursor]))
-                    }.ElseIf(config.script[state.cursor] > 5) {
-                        state.items.swapAt(config.script[state.cursor] - 5, state.items.count)
-                        Assign(state.counts,
-                               to: state.counts.updatingValue(state.items[1], forKey: config.script[state.cursor]))
-                    }.ElseIf(config.script[state.cursor] > 0) {
-                        state.items.append(state.total)
-                        Assign(state.seen, to: state.seen.removing(config.script[state.cursor] + 10))
-                    } else: {
-                        // The whole value, in the arm beside the in-place writes of the same variable.
-                        Assign(state.items, to: state.items.appending(state.total).appending(state.cursor))
-                    }
-                    state.total += config.script[state.cursor]
-                }
+    @Step private mutating func apply() -> Bool {
+        if cursor < script.count {
+            cursor += 1
+            let entry = script[cursor - 1]
+            if entry > 10 {
+                items[entry - 11] = total
+                seen.insert(entry)
+            } else if entry > 5 {
+                items.swapAt(entry - 6, items.count - 1)
+                counts[entry] = items[0]
+            } else if entry > 0 {
+                items.append(total)
+                seen.remove(entry + 10)
+            } else {
+                // The whole value, in the arm beside the element writes of the same variable.
+                items = items + [total, cursor]
             }
+            total += entry
+            return true
+        } else {
+            return false
         }
     }
 }
 
 /// `pick` has two arms, of which one can run, so the run sends it. The steps around it append to and
 /// write `items` in its own buffer, before and after the machine's state takes the run's locals.
-@TLAModel(.fixture)
-enum SequentialSendBetweenInlineSteps {
-    @_FixtureState struct State {
-        var items: [Int] = [Int]()
-        var rounds: Int = 0
-    }
+@TLAModel
+struct SequentialSendBetweenInlineSteps {
+    private(set) var items: [Int] = []
+    private(set) var rounds = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case grow
-        case finish
-        case pick
-        case mark
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialSendBetweenInlineSteps") { state in
-            Algorithm("SequentialSendBetweenInlineSteps", fairness: .weak) {
-                While(Action.grow, state.rounds < 4) {
-                    state.items.append(state.rounds)
-                    Goto(Action.pick)
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.pick) {
-                    Either {
-                        Guard(state.rounds % 2 == 0)
-                        state.items.append(10)
-                    } or: {
-                        Guard(state.rounds % 2 == 1)
-                        Assign(state.items, to: state.items.appending(20))
-                    }
-                }
-                Do(Action.mark) {
-                    state.items[1].set(state.rounds)
-                    state.rounds += 1
-                    Goto(Action.grow)
-                }
-            }
+    @TLAName("SequentialSendBetweenInlineSteps") @Process
+    private static func run() async throws {
+        while try await grow() {
+            try await pick()
+            try await mark()
         }
+        try await finish()
+    }
+
+    @Step private mutating func grow() -> Bool {
+        if rounds < 4 {
+            items.append(rounds)
+            return true
+        } else {
+            return false
+        }
+    }
+
+    @Step private mutating func pick() throws {
+        let arm = try #oneOf(1...2)
+        if arm == 1 {
+            try #when(rounds % 2 == 0)
+            items.append(10)
+        } else {
+            try #when(rounds % 2 == 1)
+            items = items + [20]
+        }
+    }
+
+    @Step private mutating func mark() {
+        items[0] = rounds
+        rounds += 1
+    }
+
+    @Step private func finish() {}
+}
+
+/// Writes one element of an array at each step. A run that takes the step on the state it holds writes the element in
+/// the array's own buffer, so the buffer the start allocated stays the one the state holds.
+@TLAModel
+struct SequentialElementWrites {
+    let size: Int
+
+    private(set) var items: [Int]
+    private(set) var cursor = 0
+
+    init(size: Int) {
+        self.size = size
+        items = Array(repeating: 0, count: size)
+    }
+
+    @TLAName("writes") @Process
+    private static func run() async throws {
+        while try await write() {}
+    }
+
+    @Step private mutating func write() -> Bool {
+        if cursor < size {
+            items[cursor] = cursor + 1
+            cursor += 1
+            return true
+        } else {
+            return false
+        }
+    }
+}
+
+/// The second step writes, then refuses. None of its writes may land: the run keeps the state before it.
+@TLAModel
+struct SequentialLateRefusal {
+    private(set) var items: [Int] = []
+    private(set) var value = 0
+
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await prepare()
+        try await stall()
+    }
+
+    @Step private mutating func prepare() {
+        items.append(1)
+        value = 1
+    }
+
+    @Step private mutating func stall() throws {
+        items.append(2)
+        value = 2
+        try #when(value > 2)
     }
 }

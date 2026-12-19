@@ -200,7 +200,6 @@ struct NativeReportClientTests {
         #expect(report.searchIdentity == .fullSnapshot)
         #expect(report.propertyResults.isEmpty)
         #expect(report.deadlockResult == nil)
-        #expect(report.postconditionResult == nil)
         #expect(report.publicActions.isEmpty)
         #expect(report.selectionSummary == .noRequirements)
     }

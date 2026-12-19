@@ -21,7 +21,7 @@ struct CheckReportTests {
     @Test("A state-limit report keeps the actual behavior and supplied starts")
     func incompleteScope() throws {
         let scenario = ReachabilityCounter.Machine.ValidationScenario.run("bounded",
-            configuration: try .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
+            configuration: .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
         let report = try scenario.checkReport(maximumStates: 1)
         guard case .incomplete = report.outcome else {
             Issue.record("\(report)")
@@ -67,7 +67,7 @@ struct CheckReportTests {
     @Test("A reached boundary match counts the evaluated state-constraint rejection")
     func reportsStateConstraintRejections() throws {
         let scenario = ReachabilityCounter.Machine.ValidationScenario.run("boundary",
-            configuration: try .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
+            configuration: .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 2)
         #expect(report.context.hasStateConstraint == true)
         #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
@@ -104,29 +104,10 @@ struct CheckReportTests {
         #expect(limited.context.traversal?.distinctStates == 1)
     }
 
-    @Test("A simulation selection reports actual sampled starts even when invoking graph traversal")
-    func selectedInitialSampling() throws {
-        typealias Machine = FiniteRandomSubsetInitialModel.Machine
-        let sample = Machine.ValidationScenario.run("sample", checking: [], deadlock: nil,
-            checkingMode: .simulation(traces: 1, maximumDepth: 1))
-        let full = Machine.ValidationScenario.run("full", checking: [], deadlock: nil)
-        let sampledReport = try sample.checkReport(maximumStates: 8)
-        let fullReport = try full.checkReport(maximumStates: 8)
-        #expect(sampledReport.context.startingSelection == .sampledCandidates)
-        #expect(Set(sampledReport.startingSnapshots.map(\.state.chosen)).count == 2)
-        #expect(fullReport.context.startingSelection == .configuredCandidates)
-        #expect(Set(fullReport.startingSnapshots.map(\.state.chosen)) == [1, 2, 3])
-        var generator = SystemRandomNumberGenerator()
-        let simulation = try sample.simulationReport(using: &generator)
-        #expect(simulation.startingSelection == .sampledCandidates)
-        #expect(Set(simulation.startingSnapshots.map(\.state.chosen)).count == 2)
-        #expect(simulation.completedTraces == 1)
-    }
-
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
     func goalIntent() throws {
         typealias Machine = ReachabilityCounter.Machine
-        let configuration = try ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
+        let configuration = ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
         let standard = try Machine.makeMachine(configuration: configuration)
             .checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
         let required = Machine.ValidationScenario.run("required", configuration: configuration,
@@ -185,7 +166,7 @@ struct CheckReportTests {
         #expect(path.map(\.action) == [nil, .stepToOne])
         #expect(path.map(\.state.state.value) == [0, 1])
         var machine = try Machine.makeMachine()
-        try machine.send(.stepToOne)
+        try machine.step(.stepToOne)
         #expect(machine.snapshot == path.last?.state)
 
         #expect(report.coverage.goals[.FirstSuccessor] == .reached(atConstraintBoundary: nil))
@@ -202,7 +183,7 @@ struct CheckReportTests {
     @Test("An interrupted goal trace follows actual discoveries to the first matched arrival")
     func interruptedGoalDiscoveryPath() throws {
         typealias Machine = ReachabilityCounter.Machine
-        let configuration = try ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
+        let configuration = ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
         var machine = try Machine.makeMachine(configuration: configuration)
         let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
         guard case .incomplete = report.outcome, case .reached(let path, nil)? = report.goals[.Target] else {
@@ -214,7 +195,7 @@ struct CheckReportTests {
         #expect(path.map(\.state.state.count) == [0, 1, 2])
         #expect(path.first?.state == machine.snapshot)
         for step in path.dropFirst() {
-            try machine.send(#require(step.action))
+            try machine.step(#require(step.action))
             #expect(machine.snapshot == step.state)
         }
     }
@@ -259,7 +240,7 @@ struct CheckReportTests {
     @Test("A selected expected deadlock is met by a decisive deadlock")
     func deadlockExpectation() throws {
         typealias Machine = RefinementScenarioCounter.Machine
-        let scenario = Machine.ValidationScenario.run("expectedDeadlock", configuration: try .init(stride: 1),
+        let scenario = Machine.ValidationScenario.run("expectedDeadlock", configuration: .init(stride: 1),
             checking: [], deadlock: .violated)
         let expected = try scenario.checkReport(maximumStates: 10)
         let initial = try #require(try scenario.initialMachines().first)
@@ -280,37 +261,5 @@ struct CheckReportTests {
         #expect(expected.deadlockResult?.observed == .violated)
         #expect(expected.deadlockResult?.expected == .violated)
         #expect(unexpected.deadlockResult?.expected == .satisfied)
-    }
-
-    @Test("A selected postcondition uses the summary of the actual exhausted search")
-    func postconditionOutcome() throws {
-        let scenarios = CheckingPostconditionModel.scenarios()
-        let complete = try #require(scenarios.first { $0.postconditionName == "ExpectedDiameter" })
-        let rejected = try #require(scenarios.first { $0.postconditionName == "RejectedDiameter" })
-        for (scenario, verdict) in [(complete, ValidationExpectation.satisfied), (rejected, .violated)] {
-            let report = try scenario.checkReport(maximumStates: 10)
-            guard case .exhausted = report.outcome else {
-                Issue.record("\(report)")
-                return
-            }
-            #expect(report.postconditionResult?.name == scenario.postconditionName)
-            #expect(report.postconditionResult?.result.observed == verdict)
-            #expect(report.postconditionResult?.result.expected == verdict)
-            #expect(report.selectionSummary == .metWithinScope)
-        }
-
-        typealias Scenario = CheckingPostconditionModel.Machine.ValidationScenario
-        let mislabelled = Scenario.run("Wrong expectation", checking: [], deadlock: nil,
-            postcondition: .expectedDiameter, expectingPostcondition: .violated)
-        let mismatched = try mislabelled.checkReport(maximumStates: 10)
-        #expect(mismatched.postconditionResult?.result.observed == .satisfied)
-        #expect(mismatched.selectionSummary == .failed)
-
-        let report = try complete.checkReport(maximumStates: 1)
-        let result = try #require(report.postconditionResult)
-        #expect(result.name == "ExpectedDiameter")
-        #expect(result.result.expected == .satisfied)
-        #expect(result.result.observed == nil)
-        #expect(report.selectionSummary == .undetermined)
     }
 }

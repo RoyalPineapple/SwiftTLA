@@ -5,7 +5,7 @@ import Testing
 struct ViewIdentityTests {
     @Test("a configured view uses one typed identity for native exploration and TLC export")
     func configuredQuotient() throws {
-        let scenario = try #require(ViewIdentityCounter.Machine.validationScenarios().first)
+        let scenario = try #require(ViewIdentityCounter.scenarios().first)
         #expect(scenario.usesView)
         let rendered = try compiledFixture(ViewIdentityCounter.self, in: "ViewIdentityFixtures.swift").render(validation: scenario).tlaBundle
         #expect(try #require(rendered.root.cfg).contains("VIEW __SwiftTLAView0"))
@@ -37,7 +37,7 @@ struct ViewIdentityTests {
 
     @Test("a view containing the checking level retains revisits at later depths")
     func levelSensitiveView() throws {
-        let scenario = try #require(ViewIdentityCounter.Machine.validationScenarios().first {
+        let scenario = try #require(ViewIdentityCounter.scenarios().first {
             $0.name == "levelSensitive"
         })
         let rendered = try compiledFixture(ViewIdentityCounter.self, in: "ViewIdentityFixtures.swift").render(validation: scenario).tlaBundle

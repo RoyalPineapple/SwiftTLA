@@ -121,7 +121,7 @@ public struct FormalAliasStateModel {
         public static let finiteValues: [Self] = [.on, .off]
     }
 
-    public var status: Status = .on
+    private(set) public var status: Status = .on
 
-    @Action("turnOff") mutating func turnOff() { status = .off }
+    @Action mutating func turnOff() { status = .off }
 }

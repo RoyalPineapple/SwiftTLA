@@ -16,28 +16,28 @@ package struct TokenRingModel {
     var nodes: Range<Int> { 0..<nodeCount }
     var passers: Range<Int> { 1..<nodeCount }
 
-    @TLAName("c") package var counters: [Int: Int]
+    @TLAName("c") private(set) package var counters: [Int: Int]
 
     init(nodeCount: Int, counterModulus: Int) {
         self.nodeCount = nodeCount
         self.counterModulus = counterModulus
-        counters = oneOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
+        counters = #anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
-    @Action("CreateToken") mutating func createToken() {
-        require(counters[0]! == counters[nodeCount - 1]!)
+    @TLAName("CreateToken") @Action mutating func createToken() throws {
+        try #when(counters[0]! == counters[nodeCount - 1]!)
         counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) i: Int) {
-        require(counters[i]! != counters[i - 1]!)
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) i: Int) throws {
+        try #when(counters[i]! != counters[i - 1]!)
         counters[i] = counters[i - 1]!
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: 0..<counterModulus).contains(counters)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(counters.keys) == Set(nodes) && nodes.allSatisfy { node in (0..<counterModulus).contains(counters[node]!) }
     }
 
     /// Upstream `UniqueToken`: the counters read c, ..., c, c - 1, ..., c - 1 for some split, modulo M.
@@ -48,7 +48,7 @@ package struct TokenRingModel {
         }
     }
 
-    @Temporal("Stab") var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
+    @TLAName("Stab") @Temporal var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
 }
 
 package enum TokenRingChecks {

@@ -38,7 +38,9 @@ extension ParserSession {
             throw .init(message: "@Refinement requires one computed instance property returning the target State.", source: property)
         }
         let projection = try StateProjection(result: result, expression: expression)
-        var name = identifier.sourceIdentifierName
+        // A refinement is named by its property. `@TLAName("Name")` gives it another name in TLA+.
+        if let leftover = StructModelSyntax.writtenName(in: attribute, owner: "claim", by: "property") { throw leftover }
+        let name = try StructModelSyntax.formalName(in: property.attributes, swiftName: identifier.sourceIdentifierName)
         var behavior = ModelBehavior.specification
         if let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) {
             var labels = Set<String>()
@@ -47,14 +49,11 @@ extension ParserSession {
                 guard labels.insert(key).inserted else {
                     throw .init(message: "Duplicate @Refinement argument.", source: argument)
                 }
-                if key.isEmpty, let literal = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                   !literal.isEmpty {
-                    name = literal
-                } else if key == "behavior", let member = argument.expression.as(MemberAccessExprSyntax.self),
+                if key == "behavior", let member = argument.expression.as(MemberAccessExprSyntax.self),
                           member.base == nil, let selected = ModelBehavior(rawValue: member.declName.baseName.text) {
                     behavior = selected
                 } else {
-                    throw .init(message: "Use a literal refinement name and .specification or .initialAndNext.", source: argument)
+                    throw .init(message: "Use @Refinement(behavior: .specification) or @Refinement(behavior: .initialAndNext).", source: argument)
                 }
             }
         }

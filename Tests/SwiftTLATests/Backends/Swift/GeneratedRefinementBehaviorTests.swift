@@ -7,57 +7,9 @@ import UpstreamParity
 @Suite("Generated refinement behavior")
 struct GeneratedRefinementBehaviorTests {
 
-    @Test("generated refinement imports bind the target's closed finite constants")
-    func retainsAbstractFiniteConstants() throws {
-        let configuration = try FairRefinementTarget.Configuration(N: 1)
-        let initial = try #require(try FairRefinementTarget.Machine.initialMachines(configuration: configuration).first)
-        #expect(initial.state.value == 0)
-        let target = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift").render(configuration: configuration)
-        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let constants = [("EnabledValue", "TRUE", "EnabledValue"), ("FiniteValues", "{1, 2}", "FiniteValues"),
-                         ("TextValue", #""left = right""#, "TextValue")]
-        for (name, value, _) in constants {
-            try #require(target.tlaBundle.cfg.contains("CONSTANT \(name) = \(value)\n"))
-        }
-        func importing(_ source: RenderedSpecification, name: String) throws -> RenderedSpecification {
-            try source.linkingGeneratedRefinement(name, instance: "finite", target: target, behavior: .initialAndNext,
-                parameters: [("N", "1")], state: [("value", concreteField)])
-        }
-        let rendered = try importing(
-            compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true)), name: "FiniteSafety")
-        let repeated = try importing(rendered, name: "FiniteSafetyAgain")
-        let authored = try rendered.plusCalBundle()
-        for (name, value, symbol) in constants {
-            for bundle in [rendered.tlaBundle, authored] {
-                #expect(bundle.tla.contains("\(name) <- (\(symbol))"))
-                #expect(bundle.cfg.contains("CONSTANT \(symbol) = \(value)\n"))
-            }
-            #expect(repeated.tlaBundle.cfg.split(separator: "\n").filter {
-                $0 == "CONSTANT \(symbol) = \(value)"
-            }.count == 1)
-        }
-        for (name, value) in [("Minimum", "-1"), ("QuotedText", #""a\"b""#)] {
-            for bundle in [target.tlaBundle, rendered.tlaBundle, authored, repeated.tlaBundle] {
-                let binding = try #require(bundle.cfg.split(separator: "\n").first {
-                    $0.hasPrefix("CONSTANT \(name) <- ")
-                })
-                let definition = binding.dropFirst("CONSTANT \(name) <- ".count)
-                #expect(bundle.root.tla.contains("\(definition) == \(value)\n"))
-                #expect(!bundle.cfg.contains("CONSTANT \(name) ="))
-            }
-            #expect(rendered.tlaBundle.root.tla.contains("\(name) <- (\(name))"))
-            #expect(repeated.tlaBundle.cfg.split(separator: "\n").filter {
-                $0.hasPrefix("CONSTANT \(name) <- ")
-            }.count == 1)
-        }
-        #expect(repeated.tlaBundle.tla.split(separator: "\n").filter {
-            $0.hasPrefix("finite == INSTANCE ")
-        }.count == 1)
-    }
-
     @Test("generated refinement imports retain abstract model values in the root module and configuration")
     func retainsAbstractModelValues() throws {
-        let configuration = try ArrayValueMachine.Configuration(input: [])
+        let configuration = ArrayValueMachine.Configuration(input: [])
         let initial = try #require(try ArrayValueMachine.Machine.initialMachines(configuration: configuration).first)
         #expect(initial.state.row.isEmpty)
         #expect(initial.state.choices == [.one, .two, .one])
@@ -139,9 +91,9 @@ struct GeneratedRefinementBehaviorTests {
             .render(configuration: ConfiguredSequenceDomainMachine.Configuration(members: [], lengths: [0]))
         let mapped = try source.linkingGeneratedRefinement("SequenceSafety", instance: "sequences",
             target: sequences, behavior: .initialAndNext, parameters: [("members", "{}"), ("lengths", "{0}")],
-            state: [("zeroBased", "[k \\in {} |-> 0]"), ("sorted", "<<>>"), ("row", "<<>>")])
+            state: [("sorted", "<<>>"), ("row", "<<>>")])
         #expect(mapped.tlaBundle.root.tla.contains(
-            "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>), ([k \\in {} |-> 0])>>"))
+            "SequenceSafety == sequences!Init /\\ [][sequences!Next]_<<(<<>>), (<<>>)>>"))
 
         let binding = try compiledFixture(ConfiguredAlgorithmBindingMachine.self, in: "ConfiguredSequenceFixtures.swift")
             .render(configuration: ConfiguredAlgorithmBindingMachine.Configuration(limit: 1))
@@ -177,36 +129,40 @@ struct GeneratedRefinementBehaviorTests {
         #expect(linked.tlaBundle.imports == rendered.tlaBundle.imports)
         #expect(linked.tlaBundle.provenance == rendered.tlaBundle.provenance)
         #expect(throws: CompilationDiagnostic.self) { try model.render(configuration: config) }
-        #expect(rendered.tlaBundle.root.tla.contains("Full == abstract!Spec"))
+        // Each struct refinement owns the instance `RefinementTarget_<property>`.
+        #expect(rendered.tlaBundle.root.tla.contains("Full == RefinementTarget_full!Spec"))
         #expect(rendered.tlaBundle.root.tla.contains(
-            "Safety == abstract!Init /\\ [][abstract!Next]_(value)"))
-        let instances = rendered.tlaBundle.root.tla.split(separator: "\n").filter {
-            $0.hasPrefix("abstract == INSTANCE ")
+            "Safety == RefinementTarget_safety!Init /\\ [][RefinementTarget_safety!Next]_(value)"))
+        for instance in ["RefinementTarget_full", "RefinementTarget_safety"] {
+            #expect(rendered.tlaBundle.root.tla.split(separator: "\n").filter {
+                $0.hasPrefix("\(instance) == INSTANCE ")
+            }.count == 1)
         }
-        #expect(instances.count == 1)
 
         let fairTarget = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
             .render(configuration: FairRefinementTarget.Configuration(N: 1))
-        let shifted = try rendered.linkingGeneratedRefinement("ShiftedSafety", instance: "abstract", target: fairTarget,
+        // Linking under an instance name the model already owns renames the new instance.
+        let shifted = try rendered.linkingGeneratedRefinement("ShiftedSafety", instance: "RefinementTarget_safety", target: fairTarget,
             behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", "(value + 1)")])
         let shiftedInstances = shifted.tlaBundle.root.tla.split(separator: "\n").filter {
             $0.contains(" == INSTANCE FairRefinementTarget ")
         }
-        #expect(shiftedInstances.count == 2)
-        #expect(Set(shiftedInstances.map { $0.components(separatedBy: " == ")[0] }).count == 2)
-        #expect(shifted.tlaBundle.root.tla.contains("Safety == abstract!Init /\\ [][abstract!Next]_(value)"))
+        #expect(shiftedInstances.count == 3)
+        #expect(Set(shiftedInstances.map { $0.components(separatedBy: " == ")[0] }).count == 3)
+        #expect(shifted.tlaBundle.root.tla.contains(
+            "Safety == RefinementTarget_safety!Init /\\ [][RefinementTarget_safety!Next]_(value)"))
         #expect(shifted.tlaBundle.root.tla.contains("_((value + 1))"))
 
-        let repeated = try shifted.linkingGeneratedRefinement("RepeatedSafety", instance: "abstract", target: fairTarget,
+        let repeated = try shifted.linkingGeneratedRefinement("RepeatedSafety", instance: "RefinementTarget_safety", target: fairTarget,
             behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", "(value + 1)")])
         #expect(repeated.tlaBundle.root.tla.split(separator: "\n").filter {
             $0.contains(" == INSTANCE FairRefinementTarget ")
         } == shiftedInstances)
         if case .compiled(_, let ownership, let dependencies) = repeated.tlaBundle.provenance {
-            #expect(ownership.filter { $0.structuralPath == ["abstract"] }.count == 1)
-            #expect(ownership.filter { $0.structuralPath == ["abstract_"] }.count == 1)
-            #expect(dependencies.filter { $0.structuralPath == ["abstract"] }.count == 1)
-            #expect(dependencies.filter { $0.structuralPath == ["abstract_"] }.count == 1)
+            for path in ["RefinementTarget_safety", "RefinementTarget_safety_"] {
+                #expect(ownership.filter { $0.structuralPath == [path] }.count == 1)
+                #expect(dependencies.filter { $0.structuralPath == [path] }.count == 1)
+            }
         } else {
             Issue.record("Generated refinement exports must retain compiled provenance")
         }

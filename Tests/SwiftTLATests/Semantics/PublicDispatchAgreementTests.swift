@@ -43,14 +43,6 @@ struct PublicDispatchAgreementTests {
             if action == .choose {
                 let retained = [[], [true], [true, false], [true, true]][mode]
                 #expect(yields.map(\.retained) == retained)
-                if mode >= 2 {
-                    let origins = yields.compactMap(\.arm)
-                    #expect(Set(origins).count == 2)
-                    let locations = origins.compactMap { Choice.Machine.authoredBranchLocations[$0] }
-                    #expect(Set(locations.map(\.line)).count == 2)
-                }
-            } else {
-                #expect(yields.allSatisfy { $0.arm == nil })
             }
 
             var app = entry

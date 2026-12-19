@@ -733,7 +733,7 @@ struct ValidationEvidenceComparisonTests {
         let forged = GeneratedTLCOracleReport(capture: try .init(in: reference),
             schema: "swifttla.generated-tlc-oracle", caseID: "fixture", scenario: "Fixture", maximumStates: 2,
             graphComplete: true, graphInputSHA256: "wrong producer", initialEvaluationFailure: nil,
-            properties: [:], deadlock: nil, deadlockSelected: false, postconditionName: nil, postcondition: nil)
+            properties: [:], deadlock: nil, deadlockSelected: false)
         let forgedReceipt = reference.appendingPathComponent("oracle.json")
         try JSONEncoder().encode(forged).write(to: forgedReceipt)
         #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: reference-graph")) {
@@ -772,8 +772,7 @@ struct ValidationEvidenceComparisonTests {
         let prior = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
             graphCompared: true, difference: nil, generatedProperties: [:], referenceProperties: [:],
-            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false,
-            generatedPostcondition: nil, referencePostcondition: nil, postconditionSelected: false)
+            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
         let report = root.appendingPathComponent("comparison.json")
         let priorBytes = try JSONEncoder().encode(prior)
         try priorBytes.write(to: report)
@@ -844,8 +843,7 @@ struct ValidationEvidenceComparisonTests {
             schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
             graphCompared: true, difference: nil,
             generatedProperties: ["Safe": .satisfied], referenceProperties: ["Safe": .satisfied],
-            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false,
-            generatedPostcondition: nil, referencePostcondition: nil, postconditionSelected: false)
+            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
         let report = root.appendingPathComponent("comparison.json")
         try JSONEncoder().encode(prior).write(to: report)
         #expect(try UpstreamTLCParity.recompareCached(

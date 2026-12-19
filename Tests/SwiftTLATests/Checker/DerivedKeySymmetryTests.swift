@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -125,7 +127,7 @@ struct DerivedKeySymmetryTests {
             var replay = initial
             for step in trace.dropFirst() {
                 let action = try #require(step.action)
-                try replay.send(action)
+                try replay.step(action)
                 #expect(replay.snapshot == step.state)
             }
             #expect(replay.snapshot == snapshot)
@@ -196,49 +198,37 @@ struct DerivedKeySymmetryTests {
         // compiler rejects the model, so no export holds such a literal. If this is ever accepted, add a
         // symmetry test with this model: `k0` must be in no class.
         let source = """
-            enum KeyedHandoff<Key: TLAKey> {
-                struct Configuration: Sendable {
-                    let keys: Set<Key>
+            @TLAModel
+            struct KeyedHandoff<Key: TLAKey> {
+                let keys: Set<Key>
+
+                var handled: Set<Key> = []
+
+                @TLAName("KeyedHandoff") @Process
+                static func run(@In(\\Self.keys) member: Key) async throws {
+                    try await enter(member)
+                    try await handle(member)
                 }
 
-                struct State {
-                    var handled: Set<Key> = []
+                @Step func enter(_ member: Key) {}
+
+                mutating func handle(_ key: Key) async {
+                    await insert(key)
                 }
 
-                enum Step: String, CaseIterable { case enter, handle }
-                enum Routine: String, CaseIterable { case handle }
-
-                enum Action: Hashable, Sendable {
-                    case enter(process: Key)
-                    case procedure_handle_handle(process: Key)
-                    case Terminating
+                @Step mutating func insert(_ key: Key) {
+                    handled.insert(key)
                 }
 
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self, configuration: Configuration.self,
-                          named: "KeyedHandoff") { state, config in
-                        Algorithm("KeyedHandoff") {
-                            let handled = state.handled
-                            Procedure(Routine.handle, parameters: Key.self) { key in
-                                Do(Step.handle) {
-                                    Assign(handled, to: handled.inserting(key))
-                                    Return()
-                                }
-                            }
-                            Each(config.keys) { member in
-                                Do(Step.enter) { Call(Routine.handle, with: member) }
-                            }
-                        }
-                        Invariant("handledIsConfigured") { state.handled.isSubset(of: config.keys) }
-                    }
-                }
+                @Invariant var handledIsConfigured: Bool { handled.isSubset(of: keys) }
             }
             """
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(source))
+            let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("a procedure with a Key parameter compiled; add a derived-symmetry test for it")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedTypeParameterOperation, "\(diagnostic)")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.contains("Use an Int, Bool or String procedure parameter"), "\(diagnostic)")
         }
     }
 

@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct IsolationCounter {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 
-    @Invariant("belowThree") var belowThree: Bool { value < 3 }
+    @Invariant var belowThree: Bool { value < 3 }
 }
 
 public nonisolated struct CounterObservation: Sendable {

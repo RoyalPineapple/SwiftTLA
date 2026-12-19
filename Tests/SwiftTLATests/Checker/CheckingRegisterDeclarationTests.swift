@@ -20,49 +20,9 @@ struct CheckingRegisterDeclarationTests {
             != alphaKey(repeated, bindingNames: [], preservingEvaluation: true))
     }
 
-    @Test("Register declarations retain typed identities and symbolic initializers")
-    func retainsDeclarations() throws {
-        let spec = try checkingRegisterDeclarationSpec()
-        #expect(spec.checkingRegisters.map { $0.reference.name } == ["firstFreeze", "found"])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let freeze = try #require(program.layout.checkingRegisters.first)
-        let parameter = try #require(program.layout.parameters.first)
-        #expect(freeze.reference == spec.checkingRegisters[0].reference)
-        #expect(freeze.reference.sourceSpan.location != .unavailable)
-        #expect(program.checkingRegisterTypes[freeze.id] == .int)
-        #expect(program.behavior.checkingRegisterInitializations[freeze.id]?.operation == .boundValue(parameter.binder))
-        #expect(program.layout.variables.map { $0.declaration.name } == ["value"])
-        let module = try program.renderModule().renderedModuleSource
-        #expect(module.contains("TLC"))
-        #expect(module.contains("ASSUME TLCSet(0, \(program.binderNames[parameter.binder]!))"))
-        #expect(module.contains("ASSUME TLCSet(1, FALSE)"))
-    }
-
-    @Test("Native generation emits typed register storage and configuration-based initialization")
-    func emitsTypedStorage() throws {
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: checkingRegisterDeclarationSpec().compile()))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InitializedCheckingRegisters")))
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(generated.contains("public var firstFreeze: \(nativeIntType)"))
-        #expect(generated.contains("public var found: \(nativeBoolType)"))
-        #expect(generated.contains("firstFreeze: configuration.`initialFreeze`"))
-        #expect(generated.contains("found: false"))
-        #expect(!Parser.parse(source: "struct InitializedCheckingRegisters {\n\(generated)\n}").hasError)
-    }
-
-    @Test("A typed register registers its own reference and initial value")
-    func declaresTypedHandles() throws {
-        let scope = SpecificationScope()
-        let register = scope.checkingRegister(as: Int.self, initial: 999, _name: "freeze")
-        let declaration = try #require(scope.checkingRegisters.first)
-        #expect(scope.checkingRegisters.count == 1)
-        #expect(declaration.reference == register.reference)
-        #expect(declaration.initial == .value(.int(999)))
-    }
-
     @Test("Register initializer types are checked before native generation")
     func rejectsWrongType() throws {
-        var spec = TLASpec("WrongRegisterType") {}
+        var spec = TLASpec(name: "WrongRegisterType", variables: [], actions: [], invariants: [])
         spec.checkingRegisters = [.init(reference: .init(name: "freeze"), swiftType: "Int", initial: .value(.bool(false)))]
         #expect(throws: CompilationDiagnostic.self) {
             try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))

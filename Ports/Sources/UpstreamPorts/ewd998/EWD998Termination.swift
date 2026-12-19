@@ -5,19 +5,19 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/ewd998/AsyncTerminationDetection.tla and its N = 4 configuration.
-@TLAModel(named: "AsyncTerminationDetection")
+@TLAName("AsyncTerminationDetection") @TLAModel
 package struct EWD998TerminationModel {
     @TLAName("N") package let nodeCount: Int
 
-    package var active: [Int: Bool]
-    @TLAName("pending") package var pendingMessages: [Int: Int]
-    package var terminationDetected: Bool
+    private(set) package var active: [Int: Bool]
+    @TLAName("pending") private(set) package var pendingMessages: [Int: Int]
+    private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
         pendingMessages = Dictionary(uniqueKeysWithValues: (0..<nodeCount).map { node in (node, 0) })
-        terminationDetected = oneOf([false, active.values.allSatisfy { !$0 }])
+        terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
@@ -26,41 +26,40 @@ package struct EWD998TerminationModel {
     @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
     @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node]! <= 3 } }
 
-    @Action("Terminate") mutating func deactivateNode(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @TLAName("Terminate") @Action mutating func deactivateNode(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]!)
         active[node] = false
-        let detected = oneOf([terminationDetected, terminated])
+        let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) {
-        require(active[sender]!)
-        pendingMessages[receiver] = pendingMessages[receiver]! + 1
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) throws {
+        try #when(active[sender]!)
+        pendingMessages[receiver]! += 1
     }
 
-    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.nodes) node: Int) {
-        require(pendingMessages[node]! > 0)
+    @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) node: Int) throws {
+        try #when(pendingMessages[node]! > 0)
         active[node] = true
-        pendingMessages[node] = pendingMessages[node]! - 1
+        pendingMessages[node]! -= 1
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() {
-        require(terminated)
+    @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
+        try #when(terminated)
         terminationDetected = true
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
-            && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(active.keys) == Set(nodes) && nodes.allSatisfy { node in pendingMessages[node]! >= 0 }
     }
 
-    @Invariant("Safe") var safe: Bool { !terminationDetected || terminated }
+    @TLAName("Safe") @Invariant var safe: Bool { !terminationDetected || terminated }
 
-    @Temporal("Quiescence") var quiescence: TemporalProperty {
+    @TLAName("Quiescence") @Temporal var quiescence: TemporalProperty {
         .alwaysStep(on: terminated) { before, after in !before || after }
     }
 
-    @Temporal("Live") var live: TemporalProperty { .leadsTo(terminated, terminationDetected) }
+    @TLAName("Live") @Temporal var live: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
 
 package enum EWD998TerminationChecks {

@@ -61,8 +61,7 @@ struct UpstreamScenarioCoverageTests {
             generatedProperties: properties, referenceProperties: properties,
             generatedDeadlock: deadlockSelected ? .satisfied : nil,
             referenceDeadlock: deadlockSelected ? .satisfied : nil,
-            deadlockSelected: deadlockSelected,
-            generatedPostcondition: nil, referencePostcondition: nil, postconditionSelected: false)
+            deadlockSelected: deadlockSelected)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try JSONEncoder().encode(report).write(to: url)
         return url

@@ -35,14 +35,14 @@ struct DiningPhilosophersCorpusStateGraphTests {
         for (source, edges) in graph.transitions {
             var machine = initial
             for step in try graph.trace(to: source).dropFirst() {
-                try machine.send(#require(step.action))
+                try machine.step(#require(step.action))
                 #expect(machine.snapshot == step.state)
             }
             #expect(machine.snapshot == source)
             #expect(try Set(machine.enabledActions()) == Set(edges.map(\.action)))
             for edge in edges {
                 var successor = machine
-                try successor.send(edge.action)
+                try successor.step(edge.action)
                 #expect(successor.snapshot == edge.target)
             }
         }

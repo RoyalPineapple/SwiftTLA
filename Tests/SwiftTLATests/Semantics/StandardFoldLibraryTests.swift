@@ -11,11 +11,6 @@ struct StandardFoldLibraryTests {
         #expect(machine.state.total == -35)
         try machine.send(.empty)
         #expect(machine.state.total == 5)
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 3])) {
-            try machine.send(.overflow)
-        }
-        #expect(machine.snapshot == before)
     }
 
     @Test("Direct Swift uses the same choose, map and combine order")
@@ -160,3 +155,17 @@ extension StandardFoldLibraryTests {
         #expect(try model.render().tlaBundle.root.tla.contains("LET RECURSIVE iter(_)"))
     }
 }
+
+// An overflow in the fold's mapping stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension StandardFoldLibraryTests {
+    @Test("a fold whose mapping overflows stops the process")
+    func overflowingFoldStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? StandardFoldLibraryModel.Machine.makeMachine()
+            _ = try? machine?.send(.overflow)
+        }
+    }
+}
+#endif

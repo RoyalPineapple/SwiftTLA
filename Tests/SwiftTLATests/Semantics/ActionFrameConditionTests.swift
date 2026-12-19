@@ -106,15 +106,4 @@ struct ActionFrameConditionTests {
         #expect(ActionNormalization.complete(.and(write, .and(disabled, assignment)),
             variables: variables) == .and(write, disabled))
     }
-
-    @Test("a conflicting conjunction leaves an alternative generated transition enabled")
-    func conflictingConjunctionDoesNotAbortAlternative() throws {
-        let machine = try ConjunctiveFrameModel.makeMachine()
-        #expect(try !machine.isEnabled(.blocked))
-        #expect(try machine.successors(for: .blocked).isEmpty)
-        #expect(try machine.isEnabled(.choose))
-        let successors = try machine.successors(for: .choose)
-        #expect(successors.count == 1)
-        #expect(successors.first?.state.value == 0)
-    }
 }

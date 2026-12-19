@@ -5,14 +5,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct BoundedCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("boundedCounter") mutating func count() async {
-        await advance()
+    @TLAName("boundedCounter") @Process private static func count() async throws {
+        try await advance()
     }
 
-    mutating func advance() {
-        require(value < 1)
+    @Step private mutating func advance() throws {
+        try #when(value < 1)
         value += 1
     }
 }

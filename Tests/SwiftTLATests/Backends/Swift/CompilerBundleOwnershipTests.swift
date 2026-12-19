@@ -23,40 +23,6 @@ struct CompilerBundleOwnershipTests {
     #expect(!closure.entries.contains { $0.module.name == unrelated.name })
   }
 
-  @Test("closure retains import configuration and instance argument edges")
-  func closureRetainsEdgePayloads() throws {
-    let library = TLASpec(name: "Library", variables: [], formalParameters: [.init("Base")], actions: [], invariants: [])
-    let root = TLASpec("Root") {
-      Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
-      Instance("Library", of: library, with: [ModuleArgument("Base", value: 1)])
-    }
-    let closure = try ModuleLinker.resolve(root: root)
-
-    #expect(closure.edges.contains { if case .importModule(let configuration) = $0.kind { configuration == ZSequences.boundedNaturalNumbers(through: 2) } else { false } })
-    #expect(closure.edges.contains { if case .namedInstance("Library", let arguments) = $0.kind { arguments == [ModuleArgument("Base", value: 1)] } else { false } })
-  }
-
-  @Test("an imported module plan uses its linked incoming configuration")
-  func importedModulePlanUsesLinkedIncomingConfiguration() throws {
-    let configuration = ZSequences.boundedNaturalNumbers(through: 2)
-    let root = TLASpec("Root") {
-      Import(ZSequences.module, configuring: configuration)
-      Var("count", 0)
-      Action("stay") { ActionExpr.unchanged(.named("count")) }
-    }
-
-    let closure = try ModuleLinker.resolve(root: root)
-    let imported = try #require(closure.entries.first { $0.module.name == ZSequences.module.name })
-    let context = try closure.planContext(for: imported)
-    let bundle = try root.compile().productExport().tlaBundle
-
-    #expect(context.closure.entries.map(\.module.name) == ["ZSequences"])
-    #expect(context.incomingModuleParameters == configuration.replacements)
-    #expect(bundle.imports.first?.tla.contains("Nat") == true)
-    #expect(bundle.root.tla.contains("ZSequencesNat == 0..2"))
-    #expect(try #require(bundle.root.cfg).contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
-  }
-
   @Test("same-name modules with different sources block compilation")
   func conflictingModuleSourcesBlockCompilation() throws {
     let first = TLASpec(
@@ -162,19 +128,6 @@ struct CompilerBundleOwnershipTests {
     }
 
     try expectLinkDiagnostic(.duplicateFormalModuleSymbol, from: root)
-  }
-
-  @Test("invalid parameters and unresolved configuration replacements block compilation")
-  func invalidParametersAndReplacementsBlockCompilation() throws {
-    let invalidParameter = TLASpec(name: "Invalid", variables: [], formalParameters: [.init("")], actions: [], invariants: [])
-    let invalidReplacement = TLASpec("Root") {
-      Import(ZSequences.module, configuring: .init(moduleName: "ZSequences", replacements: [
-        .init(operatorName: "Missing", definitionName: "MissingValue", expression: .int(0))
-      ]))
-    }
-
-    try expectLinkDiagnostic(.invalidFormalModuleParameter, from: invalidParameter)
-    try expectLinkDiagnostic(.unresolvedFormalModuleReplacement, from: invalidReplacement)
   }
 
   @Test("replacement targets are structural free module symbols, not binders")

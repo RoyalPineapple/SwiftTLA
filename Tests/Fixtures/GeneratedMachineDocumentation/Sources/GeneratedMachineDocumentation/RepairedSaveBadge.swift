@@ -3,32 +3,32 @@ import SwiftTLAMacros
 
 @TLAModel
 struct RepairedSaveBadge {
-    var edited: Int = 0  // The revision on screen
-    var sent: Int = 0    // The revision we asked to save
-    var saved: Int = 0   // The last revision confirmed on disk
-    var saving: Bool = false
-    var clean: Bool = true
+    private(set) var edited: Int = 0  // The revision on screen
+    private(set) var sent: Int = 0    // The revision we asked to save
+    private(set) var saved: Int = 0   // The last revision confirmed on disk
+    private(set) var saving: Bool = false
+    private(set) var clean: Bool = true
 
-    @Action("edit") mutating func edit() {
-        require(edited < 2)
+    @Action mutating func edit() throws {
+        try #when(edited < 2)
         edited += 1
         clean = false
     }
 
-    @Action("save") mutating func save() {
-        require(!saving && !clean)
+    @Action mutating func save() throws {
+        try #when(!saving && !clean)
         sent = edited
         saving = true
     }
 
-    @Action("finished") mutating func finished() {
-        require(saving)
+    @Action mutating func finished() throws {
+        try #when(saving)
         saved = sent
         saving = false
         clean = sent == edited
     }
 
-    @Invariant("honestBadge") var honestBadge: Bool {
+    @Invariant var honestBadge: Bool {
         !clean || saved == edited
     }
 }

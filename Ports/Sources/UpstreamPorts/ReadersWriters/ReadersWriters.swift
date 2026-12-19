@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "ReadersWriters")
+@TLAName("ReadersWriters") @TLAModel
 package struct ReadersWritersModel {
     package enum RequestKind: String, CaseIterable {
         case read, write
@@ -19,56 +19,56 @@ package struct ReadersWritersModel {
     // The AP instance exposes StopActivity(actor). MC observes the enclosing Stop action.
     package let exposeStoppingActor: Bool
 
-    package var readers: Set<Int> = []
-    package var writers: Set<Int> = []
-    @TLAName("waiting") package var requestQueue: [Request] = []
+    private(set) package var readers: Set<Int> = []
+    private(set) package var writers: Set<Int> = []
+    @TLAName("waiting") private(set) package var requestQueue: [Request] = []
 
     var actors: ClosedRange<Int> { 1...actorCount }
 
     // TryRead puts the actor in line. ReadOrWrite records when access begins.
-    @Action("TryRead", fairness: .weakForEach) mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) {
-        let request = Request(kind: RequestKind.read, actor: actor)
-        require(!requestQueue.contains(request))
+    @Fair(.each) @TLAName("TryRead") @Action mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
+        let request = Request(kind: .read, actor: actor)
+        try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
-    @Action("TryWrite", fairness: .weakForEach) mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) {
-        let request = Request(kind: RequestKind.write, actor: actor)
-        require(!requestQueue.contains(request))
+    @Fair(.each) @TLAName("TryWrite") @Action mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
+        let request = Request(kind: .write, actor: actor)
+        try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
-    @Action("ReadOrWrite", fairness: .weak) mutating func grantNextRequest() {
-        require(!requestQueue.isEmpty && writers.isEmpty)
+    @Fair @TLAName("ReadOrWrite") @Action mutating func grantNextRequest() throws {
+        try #when(!requestQueue.isEmpty && writers.isEmpty)
         let request = requestQueue[0]
         if request.kind == .read {
             readers.insert(request.actor)
         } else {
-            require(request.kind == .write && readers.isEmpty)
+            try #when(readers.isEmpty)
             writers.insert(request.actor)
         }
-        requestQueue = Array(requestQueue.dropFirst())
+        requestQueue.remove(at: 0)
     }
 
-    @Action("Stop", fairness: .weak) mutating func releaseAnyActiveActor() {
-        require(!exposeStoppingActor)
-        let actor = oneOf(readers.union(writers))
+    @Fair @TLAName("Stop") @Action mutating func releaseAnyActiveActor() throws {
+        try #when(!exposeStoppingActor)
+        let actor = try #oneOf(readers.union(writers))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 
-    @Action("StopActivity") mutating func releaseActor(@In(\Self.actors) actor: Int) {
-        require(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
+    @TLAName("StopActivity") @Action mutating func releaseActor(@In(\Self.actors) actor: Int) throws {
+        try #when(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         readers.isSubset(of: Set(actors)) && writers.isSubset(of: Set(actors))
             && requestQueue.allSatisfy { request in actors.contains(request.actor) }
     }
-    @Invariant("Safety") var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
+    @TLAName("Safety") @Invariant var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
 
-    @Temporal("Liveness") func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
+    @TLAName("Liveness") @Temporal func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
         .all([
             .alwaysEventually(readers.contains(actor)), .alwaysEventually(writers.contains(actor)),
             .alwaysEventually(!readers.contains(actor)), .alwaysEventually(!writers.contains(actor))

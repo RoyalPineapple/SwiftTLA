@@ -1,22 +1,23 @@
-import Foundation
-@testable import SwiftTLA
-import SwiftTLACompilerSupport
+import SwiftTLA
 import Testing
 import UpstreamPorts
 
 struct GlowingProductCorpusFailureTests {
-    @Test("Annealing reports the first failing choice and commits none of its preceding writes")
-    func orderedAnnealingFailure() throws {
-        let state = GlowingProductModel.Machine.State(tee: "Hot", primer: 2, longTemplate: 1,
-            shortTemplate: 2, tinyTemplate: 0, longHybrid: Int.max, shortHybrid: Int.max - 1,
-            tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
-            product: 0, stage: "ready", cycle: 0)
-        var machine = GlowingProductModel.Machine._machineForRefinement(state,
-            configuration: .init(initialDNA: 5, initialPrimer: 5))
-        // (0, 2, 0) fails before (1, 0, 0), whose addition has different operands.
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max - 1, 2])) {
-            try machine.send(.anneal)
+    #if os(macOS) || os(Linux)
+    /// Annealing adds the chosen strands to the hybrid counts, which already stand near `Int.max`. The author's
+    /// `+=` overflows, which stops the process: the check catches the stop in a child process.
+    @Test("Annealing past Int.max stops the process")
+    func annealingOverflow() async {
+        await #expect(processExitsWith: .failure) {
+            let state = GlowingProductModel.Machine.State(tee: "Hot", primer: 2, longTemplate: 1,
+                shortTemplate: 2, tinyTemplate: 0, longHybrid: Int.max, shortHybrid: Int.max - 1,
+                tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
+                product: 0, stage: "ready", cycle: 0)
+            var machine = GlowingProductModel.Machine._machineForRefinement(state,
+                configuration: .init(initialDNA: 5, initialPrimer: 5))
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? machine.send(.anneal)
         }
-        #expect(machine.state == state)
     }
+    #endif
 }

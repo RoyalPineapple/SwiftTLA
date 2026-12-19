@@ -1,7 +1,7 @@
 /// A source-faithful port of the TLA+ Community Modules `Functions` module.
 ///
 /// The module provides function predicates and folds. It is a source
-/// dependency: `Import(FunctionsModule.module)` writes both `Functions.tla` and
+/// dependency: a model that imports `FunctionsModule.module` gets both `Functions.tla` and
 /// its `Folds.tla` dependency beside the consuming module for TLC.
 public enum FunctionsModule {
     /// The `Functions.tla` source module.

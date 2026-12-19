@@ -1,23 +1,23 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SelectedChecks")
+@TLAName("SelectedChecks") @TLAModel
 struct SelectedChecksModel {
-    var value: Int = oneOf(Set([0, 1]))
+    private(set) var value: Int = #anyOf(Set([0, 1]))
 
-    @Process("Advance") mutating func loop() async {
-        while true { await advance() }
+    @TLAName("Advance") @Process private static func loop() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(value == 0)
+    @TLAName("advance") @Step private mutating func advance() throws {
+        try #when(value == 0)
         value = 1
     }
 
-    @Invariant("Safe") var safe: Bool { value >= 0 }
-    @Invariant("InitiallyZero") var initiallyZero: Bool { value == 0 }
-    @Reachable("Reached") var reached: Bool { value == 1 }
-    @Temporal("StaysZero") var staysZero: TemporalProperty { .always(value == 0) }
+    @TLAName("Safe") @Invariant var safe: Bool { value >= 0 }
+    @TLAName("InitiallyZero") @Invariant var initiallyZero: Bool { value == 0 }
+    @TLAName("Reached") @Reachable var reached: Bool { value == 1 }
+    @TLAName("StaysZero") @Temporal var staysZero: TemporalProperty { .always(value == 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -31,24 +31,24 @@ struct SelectedChecksModel {
     }
 }
 
-@TLAModel(named: "UnselectedPredicate")
+@TLAName("UnselectedPredicate") @TLAModel
 struct UnselectedPredicateModel {
     enum Location: String, CaseIterable { case wait; case done = "Done" }
 
-    var divisor = 0
-    @Control var pc: Location = .wait
+    private(set) var divisor = 0
+    private(set) var pc: Location = .wait
 
-    @Action("wait") mutating func wait() {
-        require(pc == .wait && divisor < 0)
+    @Action mutating func wait() throws {
+        try #when(pc == .wait && divisor < 0)
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
-    @Invariant("UndefinedInvariant") var undefinedInvariant: Bool { 1 / divisor == 0 }
-    @Reachable("UndefinedGoal") var undefinedGoal: Bool { 1 / divisor == 0 }
-    @Temporal("UndefinedTemporal") var undefinedTemporal: TemporalProperty { .always(1 / divisor == 0) }
+    @TLAName("UndefinedInvariant") @Invariant var undefinedInvariant: Bool { 1 / divisor == 0 }
+    @TLAName("UndefinedGoal") @Reachable var undefinedGoal: Bool { 1 / divisor == 0 }
+    @TLAName("UndefinedTemporal") @Temporal var undefinedTemporal: TemporalProperty { .always(1 / divisor == 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("graphOnly", label: "Graph only", checking: [], deadlock: nil)]

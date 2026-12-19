@@ -8,7 +8,7 @@ struct EffectSessionOnActorTests {
     @Test("one step's requests arrive on the session's actor in issue order, after the commit")
     func requestsArriveOnTheActorInIssueOrder() async throws {
         let worker = DeliveryWorker()
-        _ = try await worker.connectGeneratedMachine()
+        try await worker.connectGeneratedMachine()
 
         try await worker.send(.begin)
 
@@ -18,93 +18,54 @@ struct EffectSessionOnActorTests {
         #expect(await worker.stage == 1)
     }
 
-    @Test("an action a receiver's closure sends from another task steps and delivers on the session's actor")
+    @Test("an action sent from another task through the actor steps and delivers on the session's actor")
     func responseFromAnotherTaskArrivesOnTheActor() async throws {
         let worker = DeliveryWorker()
-        let respond = try await worker.connectGeneratedMachine()
+        try await worker.connectGeneratedMachine()
         try await worker.send(.begin)
 
-        try await Task.detached { try await respond(.reply) }.value
+        try await Task.detached { try await worker.send(.reply) }.value
 
         #expect(await worker.records.map(\.command) == begun + [.close])
         #expect(await worker.records.map(\.stage) == [1, 1, 1, 2])
         #expect(await worker.stage == 2)
     }
 
-    @Test("a step runs on the session's actor, also for an action sent from another task")
-    func stepRunsOnTheActor() async throws {
-        let worker = DeliveryWorker()
-        let respond = try await worker.connectCounter()
-
-        try await worker.sendCounter(.begin)
-        try await Task.detached { try await respond(.reply) }.value
-        // The main actor is one more place that is not the worker.
-        try await Task { @MainActor in try await respond(.reply) }.value
-
-        // Each step checked that it ran on the worker.
-        #expect(await worker.steps == 3)
-        #expect(await worker.count == 3)
-    }
-
-    @Test("responses sent in order from one task are taken in that order")
+    @Test("actions sent in order from one task are taken in that order")
     func responsesKeepTheirOrder() async throws {
         let worker = DeliveryWorker()
-        let respond = try await worker.connectGeneratedMachine()
+        try await worker.connectGeneratedMachine()
 
         // `reply` is enabled only after `begin`: the other order would throw.
         try await Task.detached {
-            try await respond(.begin)
-            try await respond(.reply)
+            try await worker.send(.begin)
+            try await worker.send(.reply)
         }.value
 
         #expect(await worker.records.map(\.command) == begun + [.close])
     }
 
-    @Test("a response the machine cannot accept throws to its sender and changes nothing")
+    @Test("an action the machine cannot accept throws to its sender and changes nothing")
     func unacceptedResponseThrowsAndChangesNothing() async throws {
         let worker = DeliveryWorker()
-        let respond = try await worker.connectGeneratedMachine()
+        try await worker.connectGeneratedMachine()
 
-        await #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try await respond(.reply) }
+        await #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try await worker.send(.reply) }
 
         #expect(await worker.stage == 0)
         #expect(await worker.records.isEmpty)
     }
 
-    @Test("the receiver's send closure throws a cancellation error after the actor releases the session")
-    func sendClosureThrowsCancellationAfterRelease() async throws {
-        let worker = DeliveryWorker()
-        let respond = try await worker.connectGeneratedMachine()
-
-        await worker.release()
-
-        await #expect(throws: CancellationError.self) { try await respond(.begin) }
-        #expect(await worker.records.isEmpty)
-    }
-
-    @Test("a protocol receiver with no actor of its own is called on the session's actor, in issue order")
-    func protocolReceiverIsCalledOnTheActor() async throws {
-        let worker = DeliveryWorker()
-        await worker.connectSignals()
-
-        try await worker.sendSignals(.begin)
-        try await worker.sendSignals(.begin)
-
-        // The forwarder traps when a request arrives off the worker.
-        #expect(await worker.records.map(\.command) == [1, 2, 2, 3].map { .open(channel: $0) })
-    }
-
-    @Test("a closed session refuses a direct send and a late reply, and its machine stays readable")
+    @Test("a closed session refuses a send, and its machine stays readable")
     func closedSessionRefusesEverySend() async throws {
         let worker = DeliveryWorker()
-        let respond = try await worker.connectGeneratedMachine()
+        try await worker.connectGeneratedMachine()
         try await worker.send(.begin)
 
         await worker.close()
 
         // `reply` is enabled in this state: only the close refuses it.
         await #expect(throws: CancellationError.self) { try await worker.send(.reply) }
-        await #expect(throws: CancellationError.self) { try await respond(.reply) }
         #expect(await worker.stage == 1)
         #expect(await worker.records.map(\.command) == begun)
 
@@ -148,7 +109,7 @@ struct EffectSessionOnActorTests {
         let machine = try #require(await worker.machine)
 
         let log = DeliveryLog()
-        let session = machine.connect { _ in { command in log.record(command) } }
+        let session = machine.connect { command, _ in log.record(command) }
         log.readStage = { session.machine.state.stage }
         try session.send(.reply)
 

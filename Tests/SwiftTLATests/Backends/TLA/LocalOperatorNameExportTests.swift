@@ -98,22 +98,35 @@ struct LocalOperatorNameExportTests {
 
     @Test("a model with an algorithm uses the local name in both modules")
     func exportsLocalNameBesideAnAlgorithm() throws {
-        let count = Var<Int>("count")
-        let spec = TLASpec("LocalSteps") {
-            Variable(count, 0)
-            FormalDefinition("Outer", parameters: [.value("input", typeName: "Int")], body: StateExpr.letIn([
-                LocalOperator("Inner", parameters: ["n"], body: .add(.variable("n"), .variable("input")))
-            ], call("Inner", .int(1))))
-            Algorithm("LocalSteps") {
-                Do(TestControlLabel.advance) { Assign(count, to: FormalCall(as: Int.self, "Outer", count)) }
+        // UNVERIFIED-TEXT: the expectation was written for the builder spelling of this model.
+        let source = """
+            @TLAModel
+            struct LocalSteps {
+                private(set) var count = 0
+
+                @TLAName("LocalSteps") @Process
+                private static func run() async throws {
+                    try await advance()
+                }
+
+                @Step private mutating func advance() {
+                    count = Self.Outer(count)
+                }
+
+                static func Outer(_ input: Int) -> Int {
+                    func Inner(_ n: Int) -> Int { n + input }
+                    return Inner(1)
+                }
             }
-        }
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            """
+        let program = try CompiledModel(fixtureSource: source, declarationNamed: "LocalSteps").program
         let module = try program.renderModule()
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        for text in [module.renderedModuleSource, plusCal] {
+        // The PlusCal translation writes each declaration before the algorithm's translation as its own section,
+        // so a blank line separates the RECURSIVE line from its definition there.
+        for (text, separator) in [(module.renderedModuleSource, "\n"), (plusCal, "\n\n")] {
             #expect(text.contains(
-                "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
+                "\nRECURSIVE Outer(_)\(separator)Outer(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
             #expect(!text.contains("resolvedFunction"))
         }
     }

@@ -10,16 +10,17 @@ import SwiftTLAMacros
 /// The input is an assumption: `seq` is selected from the finite set of
 /// nondecreasing sequences. Each midpoint probe and the final exit use the
 /// published label `a`.
-@TLAModel(named: "BinarySearch")
+@Fair
+@TLAName("BinarySearch") @TLAModel
 package struct BinarySearchModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
 
-    @TLAName("seq") package var sortedValues: [Int]
-    @TLAName("val") package var searchValue: Int
-    package var low = 1
-    package var high: Int
-    package var result = 0
+    @TLAName("seq") private(set) package var sortedValues: [Int]
+    @TLAName("val") private(set) package var searchValue: Int
+    private(set) package var low = 1
+    private(set) package var high: Int
+    private(set) package var result = 0
 
     var containsValue: Bool { sortedValues.contains(searchValue) }
     var wellTyped: Bool {
@@ -36,20 +37,20 @@ package struct BinarySearchModel {
     init(values: Set<Int>, maximumSequenceLength: Int) {
         self.values = values
         self.maximumSequenceLength = maximumSequenceLength
-        sortedValues = oneOf(Array.allSorted(of: values, counts: 1...maximumSequenceLength))
-        searchValue = oneOf(values)
+        sortedValues = #anyOf(Array.allSorted(of: values, counts: 1...maximumSequenceLength))
+        searchValue = #anyOf(values)
         high = sortedValues.count
     }
 
     @Assumption var validLength: Bool { maximumSequenceLength >= 0 }
 
-    @Process("BinarySearch")
-    mutating func search() async {
-        await probeMidpointOrFinish()
+    @TLAName("BinarySearch") @Process
+    private static func search() async throws {
+        try await probeMidpointOrFinish()
     }
 
     @TLAName("a")
-    mutating func probeMidpointOrFinish() -> Progress<Void> {
+    @Step private mutating func probeMidpointOrFinish() -> Progress<Void> {
         if low <= high && result == 0 {
             let mid = (low + high) / 2
             let middleValue = sortedValues[mid - 1]
@@ -66,22 +67,20 @@ package struct BinarySearchModel {
         }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
-
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && (result == 0 || (sortedValues.count > 0 && sortedValues[result - 1] == searchValue))
-            && (isFinished || (containsValue ? (low...high).contains { index in sortedValues[index - 1] == searchValue }
+            && (position == .finished || (containsValue ? (low...high).contains { index in sortedValues[index - 1] == searchValue }
                 : result == 0))
-            && (!isFinished || result != 0 || !containsValue)
+            && (position != .finished || result != 0 || !containsValue)
     }
 
-    @Invariant("resultCorrect") var resultCorrect: Bool {
-        !isFinished || (containsValue ? sortedValues[result - 1] == searchValue : result == 0)
+    @Invariant var resultCorrect: Bool {
+        position != .finished || (containsValue ? sortedValues[result - 1] == searchValue : result == 0)
     }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum BinarySearchChecks {

@@ -81,37 +81,6 @@ struct ConditionalTemporalTests {
         #expect(rendered.tlaBundle.tla.contains("ELSE (IF (value = 1) THEN"))
     }
 
-    @Test("malformed temporal conditions fail compilation", arguments: [
-        ".conditional(1, then: .always(true), else: .always(false))",
-        ".conditional(true, then: .always(true))",
-        ".conditional(true, then: .eventually(1), else: .always(false))",
-        ".all([.always(true), .unknown(false)])"
-    ])
-    func rejectsMalformedCondition(_ expression: String) throws {
-        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        {
-            Temporal("claim", \(expression))
-            let check = Validation(label: "Check") {}
-            check
-        }
-        """))
-        #expect(throws: (any Error).self) {
-            let compiled = try spec.compile()
-            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        }
-    }
-
-    @Test("composed temporal properties require a complete, uniquely registered declaration", arguments: [
-        "let claim = Temporal()",
-        "let claim = Temporal(.always(true))\nclaim\nclaim",
-        "Validation(\"Selected\") {}.checking(only: [claim])",
-        "Validation(\"Expected\") {}.expect(claim, .satisfied)"
-    ])
-    func rejectsInvalidRegistration(_ declaration: String) throws {
-        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("{ \(declaration) }"))
-        #expect(throws: (any Error).self) { try spec.compile() }
-    }
-
     @Test("Swift rejects incomplete composed properties and non-Boolean temporal predicates")
     func rejectsInvalidSwiftUsage() throws {
         let build = try buildExternalConsumer("InvalidModelProperty")
@@ -121,22 +90,5 @@ struct ConditionalTemporalTests {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing composed temporal rejection: \(errors.joined(separator: "\n"))")
         }
-    }
-
-    @Test("every composed temporal constructor accepts typed Boolean handles")
-    func typedConstructors() {
-        let predicate = Var<Bool>("ready")
-        let conditions: [TemporalCondition<Expr<Bool>>] = [
-            .always(predicate), .eventually(predicate), .alwaysEventually(predicate),
-            .eventuallyAlways(predicate), .leadsTo(predicate, true),
-            .conditional(predicate, then: .always(true), else: .eventually(false))
-        ]
-        let expected: [TemporalCondition<StateExpr>] = [
-            .always(.variable("ready")), .eventually(.variable("ready")),
-            .alwaysEventually(.variable("ready")), .eventuallyAlways(.variable("ready")),
-            .leadsTo(.variable("ready"), .bool(true)),
-            .conditional(.variable("ready"), then: .always(.bool(true)), else: .eventually(.bool(false)))
-        ]
-        #expect(conditions.map { $0.map(\.stateExpr) } == expected)
     }
 }

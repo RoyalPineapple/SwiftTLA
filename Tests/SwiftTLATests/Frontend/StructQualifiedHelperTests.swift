@@ -29,7 +29,7 @@ struct StructQualifiedHelperTests {
         let source = """
         @TLAModel struct QualifiedCycle {
             var value = 0
-            @Action("Advance") mutating func advance() { value = Self.recur(value) }
+            @TLAName("Advance") @Action mutating func advance() { value = Self.recur(value) }
             static func recur(_ value: Int) -> Int { Self.apply(value) { Self.recur($0 - 1) } }
             static func apply(_ value: Int, _ step: (Int) -> Int) -> Int { step(value) }
         }

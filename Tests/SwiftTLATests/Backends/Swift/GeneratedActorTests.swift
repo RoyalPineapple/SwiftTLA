@@ -1,39 +1,22 @@
-import CompilerFixtures
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-private enum ActorCounter {
-    private enum Process: String, FiniteTLAValueDomain {
-        case only
+/// A process with one turn: `advance` counts once, then the process finishes.
+@TLAModel
+struct ActorCounter {
+    private(set) var count: Int = 0
 
-        static var defaultValue: Self { .only }
-        static let finiteValues: [Self] = [.only]
+    @TLAName("actorCounter") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ActorCounter") { state in
-            Algorithm("actorCounter", label: "ActorCounter") {
-                Each(Process.all) { _ in
-                    Do(Action.advance, when: state.count < 1) {
-                        Assign(state.count, to: state.count + 1)
-                        Stop()
-                    }
-                }
-            }
-        }
+    @Step private mutating func advance() throws {
+        try #when(count < 1)
+        count += 1
     }
 }
 

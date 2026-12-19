@@ -7,20 +7,20 @@ import SwiftTLAMacros
 /// consumer only when they differ, so the reachable pairs are (0,0), (1,0), (1,1), (0,1): 4 states, 4 transitions.
 @TLAModel
 struct StructHandshake {
-    var p = 0
-    var c = 0
+    private(set) var p = 0
+    private(set) var c = 0
 
-    @Action("ProducerStep") mutating func produce() {
-        require(p == c)
+    @TLAName("ProducerStep") @Action mutating func produce() throws {
+        try #when(p == c)
         p = 1 - p
     }
 
-    @Action("ConsumerStep") mutating func consume() {
-        require(p != c)
+    @TLAName("ConsumerStep") @Action mutating func consume() throws {
+        try #when(p != c)
         c = 1 - c
     }
 
-    @Invariant("Inv") var inv: Bool {
+    @TLAName("Inv") @Invariant var inv: Bool {
         (0...1).contains(p) && (0...1).contains(c)
     }
 }
@@ -39,28 +39,28 @@ struct StructTokens {
     let limit: Int
     static let amounts = 1...2
 
-    var tokens: [Holder: Int] = [.left: 0, .right: 0]
+    private(set) var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
-    @Action("Give") mutating func give(from giver: Holder) {
-        require(tokens[giver]! > 0)
-        let taker = oneOf(Set(Holder.allCases))
-        require(taker != giver)
-        require(tokens[taker]! < limit)
+    @TLAName("Give") @Action mutating func give(from giver: Holder) throws {
+        try #when(tokens[giver]! > 0)
+        let taker = try #oneOf(Set(Holder.allCases))
+        try #when(taker != giver)
+        try #when(tokens[taker]! < limit)
         tokens[giver] = tokens[giver]! - 1
         tokens[taker] = tokens[taker]! + 1
     }
 
-    @Action("Mint") mutating func mint(to holder: Holder, @In(amounts) amount: Int) {
-        require(tokens[holder]! + amount <= limit)
+    @TLAName("Mint") @Action mutating func mint(to holder: Holder, @In(amounts) amount: Int) throws {
+        try #when(tokens[holder]! + amount <= limit)
         tokens[holder] = tokens[holder]! + amount
     }
 
-    @Action("Burn") mutating func burn(from holder: Holder) {
-        require(tokens[holder]! > 0)
+    @TLAName("Burn") @Action mutating func burn(from holder: Holder) throws {
+        try #when(tokens[holder]! > 0)
         tokens[holder] = tokens[holder]! - 1
     }
 
-    @Invariant("Bounded") var bounded: Bool {
+    @TLAName("Bounded") @Invariant var bounded: Bool {
         tokens.keys.allSatisfy { tokens[$0]! >= 0 && tokens[$0]! <= limit }
     }
 }
@@ -74,19 +74,19 @@ struct StructBallots {
     let maxBallot: Int
     var laterBallots: ClosedRange<Int> { 1...maxBallot }
 
-    var ballot = 0
+    private(set) var ballot = 0
 
-    @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) {
-        require(next > ballot)
+    @TLAName("Raise") @Action mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
+        try #when(next > ballot)
         ballot = next
     }
 
-    @Action("Restart") mutating func restart() {
-        require(ballot == maxBallot)
+    @TLAName("Restart") @Action mutating func restart() throws {
+        try #when(ballot == maxBallot)
         ballot = 0
     }
 
-    @Invariant("Bounded") var bounded: Bool {
+    @TLAName("Bounded") @Invariant var bounded: Bool {
         laterBallots.contains(ballot) || ballot == 0
     }
 }
@@ -100,21 +100,21 @@ struct StructBallots {
 @TLAModel
 struct StructCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = #anyOf(0...start)
     }
 
-    @Action("Tick", fairness: .weak) mutating func tick() {
-        require(count > 0)
+    @Fair @TLAName("Tick") @Action mutating func tick() throws {
+        try #when(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 
-    @Temporal("Down") var down: TemporalProperty {
+    @TLAName("Down") @Temporal var down: TemporalProperty {
         .alwaysStep(on: count) { old, new in new < old }
     }
 }
@@ -122,98 +122,95 @@ struct StructCountdown {
 @TLAModel
 struct StructUnfairCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = #anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @TLAName("Tick") @Action mutating func tick() throws {
+        try #when(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
 /// The countdown with weak fairness on the whole model (TLA+ `WF_vars(Next)`): `Done` holds again.
+@Fair
 @TLAModel
 struct StructNextFairCountdown {
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = #anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @TLAName("Tick") @Action mutating func tick() throws {
+        try #when(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
-@TLAModel
+@SwiftTLAMacros.Fair @TLAModel
 struct QualifiedNextFairCountdown {
-    @SwiftTLAMacros.Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = #anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @TLAName("Tick") @Action mutating func tick() throws {
+        try #when(count > 0)
         count = count - 1
     }
 
-    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+    @TLAName("Done") @Temporal var done: TemporalProperty { .eventually(count == 0) }
 }
 
 @TLAModel
 struct HashCollisionCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("Advance") mutating func advance() {
-        require(value < 2)
+    @TLAName("Advance") @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 
-    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
 }
 
-/// `first(where:)!` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
+/// `#choose(from:) { }` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
 /// members in. TLC chooses the first satisfying member in its own value order, so over {2, 3, 5, 9} with `> 2` that
 /// is 3.
 @TLAModel
 struct StructCanonicalChoice {
     let members: Set<Int>
-    var chosen = 0
+    private(set) var chosen = 0
 
-    @Action("Choose") mutating func choose() {
-        require(chosen == 0)
-        chosen = members.first(where: { $0 > 2 })!
+    @TLAName("Choose") @Action mutating func pick() throws {
+        try #when(chosen == 0)
+        chosen = #choose(from: members) { $0 > 2 }
     }
 }
 
-/// `oneOf` in a step has one successor per member. A simulation picks among them by position, so the positions
+/// `#oneOf` in a step has one successor per member. A simulation picks among them by position, so the positions
 /// must be the same for every instance of the same set, or one seed replays as different traces.
 @TLAModel
 struct StructCanonicalPick {
     let members: Set<Int>
-    var picked = 0
+    private(set) var picked = 0
 
-    @Action("Pick") mutating func pick() {
-        require(picked == 0)
-        let member = oneOf(members)
+    @TLAName("Pick") @Action mutating func pick() throws {
+        try #when(picked == 0)
+        let member = try #oneOf(members)
         picked = member
     }
 }

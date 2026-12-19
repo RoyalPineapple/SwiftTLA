@@ -24,16 +24,27 @@ public protocol StateMachine: Sendable {
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
-    /// Maximum messages per queue of a composed pair, when the machine exposes that bound.
-    static var pairQueueCapacity: Int? { get }
+    /// The largest capacity of a wire of a model with wires, which bounds every queue. Nil without a wire.
+    static var wireQueueCapacity: Int? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
+    /// The state at `snapshot` field by field, as a check report shows it: each field's name and its value as Swift
+    /// prints it, in the order of `describeForReport`.
+    func describeFieldsForReport(_ snapshot: Snapshot) throws -> [(name: String, value: String)]
     func formalCall(for action: Action) throws -> FormalActionCall
     static var formalPropertyNames: [Property: String] { get }
     static var propertyDisplayNames: [Property: String] { get }
+    /// The Swift name of each claim the author wrote as a property or method of the model: `noDoubleSale`, and
+    /// `phone.paired` for a claim of a member. `#check` selects claims and names them by it. Empty when the machine
+    /// names none.
+    static var claimSwiftNames: [Property: String] { get }
     static var checksDeadlock: Bool { get }
     static var hasActionConstraint: Bool { get }
     static var hasStateConstraintForReport: Bool? { get }
+    /// The names of the model's `@Constraint` properties, in source order. Empty when the machine names none.
+    static var stateConstraintNames: [String] { get }
+    /// The names of the model's `@ActionConstraint` methods, in source order. Empty when the machine names none.
+    static var actionConstraintNames: [String] { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self,
@@ -86,10 +97,18 @@ extension StateMachine {
     @_documentation(visibility: internal)
     public static var _recordsArrivalCheckingRegisters: Bool { false }
 
-    public static var pairQueueCapacity: Int? { nil }
+    public static var wireQueueCapacity: Int? { nil }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
+    public static var stateConstraintNames: [String] { [] }
+    public static var actionConstraintNames: [String] { [] }
+    public static var claimSwiftNames: [Property: String] { [:] }
+
+    /// A machine that does not name its fields shows its whole state as one field, `state`.
+    public func describeFieldsForReport(_ snapshot: Snapshot) throws -> [(name: String, value: String)] {
+        [(name: "state", value: try describeForReport(snapshot))]
+    }
 
     @_documentation(visibility: internal)
     public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }
@@ -123,14 +142,19 @@ public protocol GeneratedModelConfiguration: Hashable, GeneratedModelFields {
     func formalParameters() throws -> TLAStateProjection
 }
 
+/// A model `#check` can check: a model of its own (`ModelDefinition`) or a model with members (`SystemMemberModel`).
+/// Its machine is the one the checker explores.
+public protocol CheckableModel {
+    associatedtype Machine: StateMachine
+}
+
 /// The public types chosen by an executable model declaration.
-public protocol ModelDefinition: Sendable {
+public protocol ModelDefinition: CheckableModel, Sendable where Machine: GeneratedModelMachine, Machine.State == State,
+    Machine.Action == Action, Machine.Configuration == Configuration, Machine.Effects == Effects {
     associatedtype State: Hashable & GeneratedModelFields
     associatedtype Action: Hashable & Sendable
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
-    associatedtype Machine: GeneratedModelMachine where Machine.State == State, Machine.Action == Action,
-        Machine.Configuration == Configuration, Machine.Effects == Effects
 }
 
 /// A machine's `State` carries no conformance requirement here. An authored state gets its conformances from a
@@ -640,6 +664,12 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     package func contains(_ snapshot: Machine.Snapshot) -> Bool { ids.index(forKey: snapshot) != nil }
 
+    /// The actions of the edges that leave `snapshot`: the actions possible there. None for a state outside the graph.
+    package func actions(leaving snapshot: Machine.Snapshot) -> ArraySlice<Machine.Action> {
+        guard let source = ids[snapshot] else { return [] }
+        return actions[offsets[source]..<offsets[source + 1]]
+    }
+
     package func forEachEdge(_ body: (Machine.Snapshot, Machine.Action, Machine.Snapshot) throws -> Void) rethrows {
         for source in snapshots.indices {
             for position in offsets[source]..<offsets[source + 1] {
@@ -984,7 +1014,7 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
             for (action, expected) in zip(actions, snapshots) {
                 try Task.checkCancellation()
                 step += 1
-                if let action { try applyReplayAction(action, to: &current, step: step) { try $0.send($1) } }
+                if let action { try applyReplayAction(action, to: &current, step: step) { try $0.step($1) } }
                 guard current.hasSameConfiguration(as: machine) else {
                     throw CounterexampleReplayError.configurationMismatch(step: step)
                 }

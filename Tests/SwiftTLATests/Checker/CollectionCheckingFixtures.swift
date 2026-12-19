@@ -1,155 +1,107 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
 struct SetStepMachine {
-    var seen: Set<Int> = []
+    private(set) var seen: Set<Int> = []
 
-    @Action("add") mutating func add() {
+    @Action mutating func add() {
         seen.insert(1)
     }
 
-    @Action("remove") mutating func remove() {
-        require(seen.contains(1))
+    @Action mutating func remove() throws {
+        try #when(seen.contains(1))
         seen.remove(1)
     }
 
-    @Invariant("bounded") var bounded: Bool { seen.isEmpty || seen.contains(1) }
+    @Invariant var bounded: Bool { seen.isEmpty || seen.contains(1) }
 }
 
 @TLAModel
 struct ArrayStepMachine {
-    var values: [Int] = []
+    private(set) var values: [Int] = []
 
-    @Action("append") mutating func append() {
-        require(values.count < 2)
+    @Action mutating func append() throws {
+        try #when(values.count < 2)
         values.append(1)
     }
 
-    @Invariant("bounded") var bounded: Bool { values.count <= 2 }
+    @Invariant var bounded: Bool { values.count <= 2 }
 }
 
 @TLAModel
 struct SequenceConcatenationMachine {
-    var front: [Int] = [1]
-    var back: [Int] = [2, 2]
+    private(set) var front: [Int] = [1]
+    private(set) var back: [Int] = [2, 2]
 
-    @Action("combine") mutating func combine() {
-        require(front.count == 1)
+    @Action mutating func combine() throws {
+        try #when(front.count == 1)
         front = front + back
     }
 
-    @Invariant("bounded") var bounded: Bool { front.count <= 3 && back.count == 2 }
+    @Invariant var bounded: Bool { front.count <= 3 && back.count == 2 }
 }
 
 @TLAModel
 struct FallibleSequenceConcatenationMachine {
-    var front: [Int] = [1]
-    var back: [Int] = [2, 2]
-    var frontLength: Int = oneOf(1...2)
-    var backLength: Int = oneOf(2...3)
+    private(set) var front: [Int] = [1]
+    private(set) var back: [Int] = [2, 2]
+    private(set) var frontLength: Int = #anyOf(1...2)
+    private(set) var backLength: Int = #anyOf(2...3)
 
-    @Action("combine") mutating func combine() {
+    @Action mutating func combine() {
         front = front.prefix(length: frontLength) + back.prefix(length: backLength)
     }
 }
 
-@TLAModel(.fixture)
-enum FallibleSequenceAppendMachine {
-    @_FixtureState struct State {
-        var values: [Int]
-        var length: Int
-    }
+/// The prefix of `values` through `length`, then 3. A length beyond the array is invalid: only length 1 runs.
+@TLAModel
+struct FallibleSequenceAppendMachine {
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = #anyOf(1...2)
 
-    enum Action: String, CaseIterable, Sendable {
-        case append
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceAppendMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([Int]([1])),
-                length: .oneOf(IntRange(1, through: 2)))
-
-            Do(Action.append) {
-                Assign(state.values, to: state.values.prefix(length: state.length).appending(3))
-            }
-        }
+    @Action mutating func append() {
+        values = values.prefix(length: length)
+        values.append(3)
     }
 }
 
 @TLAModel
 struct FallibleSequenceLengthMachine {
-    var values: [Int] = [1]
-    var length: Int = oneOf(1...2)
-    var result: Int = 0
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = #anyOf(1...2)
+    private(set) var result: Int = 0
 
-    @Action("measure") mutating func measure() {
+    @Action mutating func measure() {
         result = values.prefix(length: length).count
     }
 }
 
-@TLAModel(.fixture)
-enum FallibleSequenceHeadMachine {
-    @_FixtureState struct State {
-        var values: [Int]
-        var length: Int
-        var result: Int = 0
+/// The first entry of the prefix of `values` through `length`. Length 0 has no first entry and length 2 exceeds the
+/// array, so only length 1 runs.
+@TLAModel
+struct FallibleSequenceHeadMachine {
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = #anyOf(0...2)
+    private(set) var result: Int = 0
+
+    static func firstEntry(_ entries: [Int]) -> Int {
+        entries[0]
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case readHead
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceHeadMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([Int]([1])),
-                length: .oneOf(IntRange(0, through: 2)))
-
-            Do(Action.readHead) {
-                Assign(state.result, to: state.values.prefix(length: state.length).head())
-            }
-        }
+    @Action mutating func readHead() {
+        result = Self.firstEntry(values.prefix(length: length))
     }
 }
 
 @TLAModel
 struct FiniteInitialStepMachine {
-    var phase: Int = oneOf(Set<Int>([1, 2]))
+    private(set) var phase: Int = #anyOf(Set<Int>([1, 2]))
 
-    @Action("prepare") mutating func prepare() {
-        require(phase == 1)
+    @Action mutating func prepare() throws {
+        try #when(phase == 1)
         phase = 2
     }
 
-    @Invariant("knownPhase") var knownPhase: Bool { phase == 1 || phase == 2 }
-}
-
-@TLAModel
-struct OrderedCollectionCommitFailure {
-    @TLADomain(IntRange(0, through: 1)) package let start: Int
-
-    var queue: [Int] = [3, 5]
-    var entries: [Int: Int] = [0: 11, 1: 13]
-    var divisor: Int
-    var number: Int = Int.max
-
-    init(start: Int) {
-        self.start = start
-        divisor = start
-    }
-
-    @Action("advance") mutating func advance() {
-        queue.append(1)
-        divisor = 1 / divisor
-        number += 1
-    }
-
-    @Action("replace") mutating func replace() {
-        entries[0] = 99
-        divisor = 1 / divisor
-        number += 1
-    }
+    @Invariant var knownPhase: Bool { phase == 1 || phase == 2 }
 }

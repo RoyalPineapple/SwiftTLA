@@ -46,37 +46,19 @@ struct AssignmentFamilyTests {
         }
     }
 
-    @Test("The generated client observes authored assignments, initializer prefixes and a paired stale read")
+    @Test("The generated client observes authored assignments and initializer prefixes")
     func generatedClient() throws {
-        let turns = try Self.turns.get()
         let expanded = try expand(AssignmentFamilyFixtures.turns, fileName: "Turns.swift")
-        let decoder = try AssignmentFamilyBindings.swift(expanded) { try actionOrdinal($0, in: turns) }
-        let mutant = try AssignmentFamilyBindings.swift(decoder.replacingReadWithFirstWrite()) {
-            try actionOrdinal($0, in: turns)
-        }
-        try assertReads(decoder, mutant)
 
-        // Compile all three generated bodies in one external client, with no compiler imported by the client.
-        let originalName = "AssignmentFamilyModel"
-        let mutantName = "WrongAssignmentFamilyModel"
-        let renamedMutant = mutant.text.replacingOccurrences(of: originalName, with: mutantName)
+        // Compile both generated bodies in one external client, with no compiler imported by the client.
         let initialization = try expand(AssignmentFamilyFixtures.initialization, fileName: "Initialization.swift")
         let output = try runExternalGeneratedConsumer(files: [
-            ("Turns.swift", decoder.text), ("WrongTurns.swift", renamedMutant),
-            ("Initialization.swift", initialization), ("Client.swift", Self.client)
+            ("Turns.swift", expanded), ("Initialization.swift", initialization), ("Client.swift", Self.client)
         ])
         try #require(output.status == 0, "\(output.output)")
         var expected = try Self.successfulTurns.map { name, turn in
             "\(name)=\(try committed(turn).description),\(Expected.entryTail)"
         }
-        expected += try [
-            "wrongEqualWrites=\(committed(Expected.wrongEqualWrites).description),\(Expected.entryTail)",
-            "wrongDifferentWrites=\(committed(Expected.wrongDifferentWrites).description),\(Expected.entryTail)"
-        ]
-        let (assignment, operands, preserved) = try overflow()
-        let prefix = Expected.overflow.writes.map(\.value).map(String.init).joined(separator: ",")
-        let reason = operands.map(String.init).joined(separator: ",")
-        expected.append("overflow=\(assignment):\(reason):\(prefix):\(preserved.description),\(Expected.entryTail)")
 
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
               case .overflow(let initializer, _, let initialOperands) = Expected.initialOverflow.outcome else {

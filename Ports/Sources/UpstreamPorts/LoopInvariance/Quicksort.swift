@@ -4,14 +4,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Quicksort")
+@Fair
+@TLAName("Quicksort") @TLAModel
 package struct QuicksortModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
 
-    @TLAName("seq") package var sequence: [Int]
-    @TLAName("seq0") package var originalSequence: [Int]
-    @TLAName("U") package var pendingRanges: Set<Set<Int>>
+    @TLAName("seq") private(set) package var sequence: [Int]
+    @TLAName("seq0") private(set) package var originalSequence: [Int]
+    @TLAName("U") private(set) package var pendingRanges: Set<Set<Int>>
 
     var originalIndices: Set<Int> { Set(1...originalSequence.count) }
     var currentIndices: Set<Int> { Set(1...sequence.count) }
@@ -36,7 +37,7 @@ package struct QuicksortModel {
     init(values: Set<Int>, maximumSequenceLength: Int) {
         self.values = values
         self.maximumSequenceLength = maximumSequenceLength
-        sequence = oneOf(Array.all(of: values, counts: 1...maximumSequenceLength))
+        sequence = #anyOf(Array.all(of: values, counts: 1...maximumSequenceLength))
         originalSequence = sequence
         pendingRanges = Set([Set(1...sequence.count)])
     }
@@ -59,49 +60,50 @@ package struct QuicksortModel {
             }
     }
 
-    @Process("Quicksort")
-    mutating func sort() async {
-        await partitionOrRemoveSingleton()
+    @TLAName("Quicksort") @Process
+    private static func sort() async throws {
+        try await partitionOrRemoveSingleton()
     }
 
     @TLAName("a")
-    mutating func partitionOrRemoveSingleton() -> Progress<Void> {
+    @Step private mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
         if pendingRanges.isEmpty {
             return .completed()
         } else {
-            let range = oneOf(pendingRanges)
+            let range = try #oneOf(pendingRanges)
             if range.count == 1 {
                 pendingRanges.remove(range)
             } else {
-                let lower = range.first(where: { value in range.allSatisfy { other in value <= other } })!
-                let upper = range.first(where: { value in range.allSatisfy { other in value >= other } })!
-                let pivot = oneOf(lower..<(upper))
-                let next = oneOf(Array.all(of: values, counts: sequence.count...sequence.count).filter { candidate in
+                let lower = range.min()!
+                let upper = range.max()!
+                let pivot = try #oneOf(lower..<upper)
+                let next = try #oneOf(Array.all(of: values, counts: sequence.count...sequence.count).filter { candidate in
                     Self.partitionMatches(candidate, sequence, range, pivot, values)
                 })
                 sequence = next
-                pendingRanges = pendingRanges.subtracting(Set([range]))
-                    .union(Set([Set(lower...pivot), Set((pivot + 1)...upper)]))
+                // One assignment: a step may change a variable once.
+                pendingRanges = pendingRanges.subtracting([range]).union([Set(lower...pivot), Set((pivot + 1)...upper)])
             }
             return .pending
         }
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
 
-    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
-
-    @Invariant("PCorrect") var resultCorrect: Bool {
-        !isFinished || (permutation && currentIndices.allSatisfy { left in
-            ((left + 1)...sequence.count).allSatisfy { right in sequence[left - 1] <= sequence[right - 1] }
+    @TLAName("PCorrect") @Invariant var resultCorrect: Bool {
+        position != .finished || (permutation && currentIndices.allSatisfy { left in
+            currentIndices.allSatisfy { right in left >= right || sequence[left - 1] <= sequence[right - 1] }
         })
     }
 
-    @Invariant("Inv") var invariant: Bool {
-        wellTyped && (!isFinished || pendingRanges.isEmpty) && permutation
+    @TLAName("Inv") @Invariant var invariant: Bool {
+        wellTyped && (position != .finished || pendingRanges.isEmpty) && permutation
             && Set(completedAndPendingRanges.flatMap { range in range }) == originalIndices
             && completedAndPendingRanges.allSatisfy { range in
-                originalIndices.contains { lower in originalIndices.contains { upper in range == Set(lower...upper) } }
+                // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+                originalIndices.contains { lower in
+                    originalIndices.contains { upper in lower <= upper ? range == Set(lower...upper) : range.isEmpty }
+                }
                     && completedAndPendingRanges.allSatisfy { other in
                         range == other || (range.intersection(other).isEmpty && range.allSatisfy { left in
                             other.allSatisfy { right in left >= right || sequence[left - 1] <= sequence[right - 1] }
@@ -110,7 +112,7 @@ package struct QuicksortModel {
             }
     }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum QuicksortChecks {

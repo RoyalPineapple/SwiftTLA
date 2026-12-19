@@ -1,30 +1,36 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
+/// Each configured member publishes once. `value` holds each member's own local: it starts at the member plus 10, so
+/// `Family` holds until that member publishes.
+@TLAName("ConfiguredLocalFamily") @TLAModel
 struct ConfiguredLocalFamilyModel: Sendable {
-    enum Step: String, CaseIterable { case publish }
+    let members: Set<Int>
 
-    static var spec: TLASpec {
-        #spec("ConfiguredLocalFamily") { scope in
-            let members = scope.parameter(as: Set<Int>.self,
-                in: Set<Set<Int>>([Set<Int>([]), Set<Int>([7]), Set<Int>([2, 5])]))
-            Algorithm("publish", label: "Publish") {
-                Each(members, scoped: { member, process in
-                    let value = process.localVar(initial: member + 10)
-                    let family = value.family(for: Int.self)
-                    let familyValid = family.keys == members
-                        && ForAll(in: members) { other in family[other] == other + 10 }
-                    Do(Step.publish) {
-                        Assign(value, to: member + 11)
-                    }
-                    Invariant("Family") { familyValid }
-                })
-            }
-            Validation("empty", label: "Empty") { Bind(members, to: Set<Int>([])) }
-            Validation("one", label: "One") { Bind(members, to: Set<Int>([7])) }
-            Validation("sparse", label: "Sparse") { Bind(members, to: Set<Int>([2, 5])) }
-        }
+    private(set) var value: [Int: Int]
+
+    init(members: Set<Int>) {
+        self.members = members
+        value = Dictionary(uniqueKeysWithValues: members.map { member in (member, member + 10) })
+    }
+
+    @TLAName("publish") @Process
+    private static func run(@In(\Self.members) member: Int) async throws {
+        try await publish(member)
+    }
+
+    @Step private mutating func publish(_ member: Int) { value[member] = member + 11 }
+
+    @TLAName("Family") @Invariant var family: Bool {
+        Set(value.keys) == members && members.allSatisfy { other in value[other]! == other + 10 }
+    }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("empty", label: "Empty", configuration: .init(members: []), checking: properties),
+            .run("one", label: "One", configuration: .init(members: [7]), checking: properties),
+            .run("sparse", label: "Sparse", configuration: .init(members: [2, 5]), checking: properties)
+        ]
     }
 }

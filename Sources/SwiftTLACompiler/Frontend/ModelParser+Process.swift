@@ -10,66 +10,159 @@ extension ParserSession {
     ) throws {
         let population = try process.parameter.map { try parameterDomain($0, model: model.typeName) }
         let procedures = try authoredProcessProcedures(model)
-        let calls = Dictionary(uniqueKeysWithValues: procedures.map { ($0.source.swiftName, $0) })
+        let calls = Dictionary(uniqueKeysWithValues: procedures.map { procedure in
+            let labels = procedure.source.parameters.map { parameter -> String? in
+                parameter.syntax.firstName.text == "_" ? nil : parameter.syntax.firstName.sourceIdentifierName
+            }
+            return (procedure.source.swiftName,
+                ProcessFlow.Callee(name: procedure.source.name, parameterLabels: labels, parameterTypes: procedure.types))
+        })
+        // Each procedure is awaited at one place, so the step a process stands at also says which calls it is inside.
+        let bodies = ([process.function] + procedures.map(\.source.function)).compactMap(\.body)
+        for procedure in procedures {
+            let count = bodies.reduce(0) { $0 + ProcessFlow.awaitCounts(in: $1.statements)[procedure.source.swiftName, default: 0] }
+            guard count <= 1 else {
+                throw SourceParseDiagnostic(message: "Await each procedure at one place.", source: procedure.source.function.name)
+            }
+        }
         let steps = try lowerProcessTurns(process, actions: model.actions.filter(\.isProcessTurn),
             processType: population?.element, procedures: calls, helpers: helpers, captures: captures)
-        let declarations = try procedures.map { procedure -> AlgorithmComponentModel in
+        let procedureSteps = try procedures.map { procedure -> [AlgorithmStepModel] in
             let source = procedure.source
-            let steps: [AlgorithmStepModel]
-            if source.isAsync {
-                let names = Set(source.turns.map(\.swiftName))
-                let flow = StructModelSyntax.ProcessMethod(function: source.function, name: source.name, parameter: nil, names: names)
-                steps = try lowerProcessTurns(flow, actions: source.turns, processType: nil, procedures: calls,
-                    parameters: procedure.parameters, owner: source.name, helpers: helpers, captures: captures)
-            } else {
-                let action = source.turns[0]
-                let label = AlgorithmLabelModel(name: action.formalName)
-                let scope = procedure.parameters.reduce(sourceScope) { scope, parameter in
-                    scope.extending(binding: parameter.key, to: parameter.value.expression, shape: parameter.value.type)
-                }
-                let paths = ProcessFlow.Continuations(pending: [.goto(label)], completed: [.return],
-                    onTrue: [], onFalse: [], onNil: nil)
-                let statements = try processBody(action, scope: scope, helpers: helpers, forwarded: nil,
-                    paths: paths, procedures: [:])
-                if let conflict = captures.reorderedRead(in: statements) {
-                    throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
-                        source: action.function)
-                }
-                recordProcessTurn(action, procedure: source.name)
-                steps = [.init(label: label, statements: statements)]
-            }
-            return .procedure(.init(name: source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
+            let flow = StructModelSyntax.ProcessMethod(function: source.function, name: source.name, parameter: nil,
+                names: Set(source.turns.map(\.swiftName)))
+            return try lowerProcessTurns(flow, actions: source.turns, processType: nil, procedures: calls,
+                parameters: procedure.parameters, owner: source.name, helpers: helpers, captures: captures)
+        }
+        let declarations = zip(procedures, procedureSteps).map { procedure, steps -> AlgorithmComponentModel in
+            .procedure(.init(name: procedure.source.name, parameters: procedure.slots, components: steps.map(AlgorithmComponentModel.step)))
+        }
+        if !procedures.isEmpty {
+            processProcedureCalls = procedureCalls(process: steps,
+                procedures: zip(procedures, procedureSteps).map { (procedure: $0, steps: $1) })
         }
         let instructions = steps.map(AlgorithmComponentModel.step)
         if let population, let parameter = process.parameter {
-            let (fairness, excluded) = try processFairness(model)
+            let (fairness, excluded) = processFairness(process, model: model)
             declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
                 ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
             let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
                 fairness: fairness, components: instructions, resolvedElementType: population.element, fairnessExcludedLabels: excluded)
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + [.process(family)])))
         } else if declarations.isEmpty, steps.count == 1, let step = steps.first,
                   step.statements.last == .goto(step.label),
-                  !model.definitionNodes.contains(where: { $0.tokens(viewMode: .sourceAccurate).contains { $0.text == "isFinished" } }) {
+                  !model.definitionNodes.contains(where: Self.readsFinishedPosition) {
             let loop = AlgorithmStepModel(label: step.label, statements: Array(step.statements.dropLast()),
                 loopCondition: .value(.bool(true)))
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: [.step(loop)])))
         } else {
-            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name, displayLabel: process.displayLabel,
+            components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + instructions)))
         }
     }
 
+    /// Where the calls stand at each step inside a procedure, as the formal steps leave them. A call pushes a frame with
+    /// the procedure, the step after the calling step, and every parameter slot as it was; then it sets the callee's
+    /// slots to the arguments. A return restores the frame. Each procedure is awaited at one place, so following the calls
+    /// from the process function gives each procedure one stack and one set of slot values. A slot starts at its
+    /// initial value, and outside every call it holds that value again.
+    /// Nil when the calls do not follow that shape, so the machine keeps the generated step.
+    private func procedureCalls(
+        process: [AlgorithmStepModel], procedures: [(procedure: AuthoredProcessProcedure, steps: [AlgorithmStepModel])]
+    ) -> GeneratedSurface.ProcedureCalls? {
+        typealias Value = GeneratedSurface.ProcedureValue
+        func value(_ expression: StateExpr, in slots: [String: Value]) -> Value? {
+            switch expression {
+            case .currentProcess: .process
+            case .value(.int(let number)): .int(number)
+            case .value(.bool(let flag)): .bool(flag)
+            case .value(.string(let text)): .string(text)
+            case .variable(let root): slots[root]
+            default: nil
+            }
+        }
+        var initial: [String: Value] = [:]
+        for slot in procedures.flatMap({ $0.procedure.slots }) {
+            // Two procedures that name a slot alike would share it. Keep the generated step for them.
+            guard initial[slot.root] == nil, let start = value(slot.initial, in: [:]) else { return nil }
+            initial[slot.root] = start
+        }
+        var contexts: [String: GeneratedSurface.ProcedureContext] = [:]
+        var called: Set<String> = []
+        var work: [(owner: String?, steps: [AlgorithmStepModel], frames: [GeneratedSurface.ProcedureFrame], slots: [String: Value])]
+            = [(nil, process, [], initial)]
+        while let item = work.popLast() {
+            let (owner, steps, frames, slots) = item
+            func action(_ step: AlgorithmStepModel) -> String {
+                owner.map { "procedure.\($0).\(step.label.name)" } ?? step.label.name
+            }
+            for (index, step) in steps.enumerated() {
+                if owner != nil {
+                    let arguments = procedureStepArguments[action(step)]?.map { value($0, in: slots) }
+                    guard let arguments, arguments.allSatisfy({ $0 != nil }) else { return nil }
+                    contexts[action(step)] = .init(frames: frames, slots: slots, arguments: arguments.compactMap { $0 })
+                }
+                for (target, arguments) in Self.procedureCallStatements(in: step.statements) {
+                    // A call returns to the step listed after the calling step, or to the end after the last one.
+                    let returns = steps.indices.contains(index + 1) ? action(steps[index + 1]) : nil
+                    guard called.insert(target).inserted, owner == nil || returns != nil,
+                          let callee = procedures.first(where: { $0.procedure.source.name == target }),
+                          callee.procedure.slots.count == arguments.count else { return nil }
+                    var inner = slots
+                    for (slot, argument) in zip(callee.procedure.slots, arguments) {
+                        guard let passed = value(argument, in: slots) else { return nil }
+                        inner[slot.root] = passed
+                    }
+                    let frame = GeneratedSurface.ProcedureFrame(procedure: target, returnAction: returns, slots: slots)
+                    work.append((target, callee.steps, [frame] + frames, inner))
+                }
+            }
+        }
+        guard called.count == procedures.count else { return nil }
+        return .init(initialSlots: initial, contexts: contexts)
+    }
+
+    /// The calls one step makes, each once. A step whose paths reach one call in more than one branch repeats it.
+    private static func procedureCallStatements(in statements: [AlgorithmStatementModel]) -> [(target: String, arguments: [StateExpr])] {
+        var seen: Set<String> = []
+        var result: [(target: String, arguments: [StateExpr])] = []
+        func walk(_ statements: [AlgorithmStatementModel]) {
+            for statement in statements {
+                switch statement {
+                case .call(let target, let arguments):
+                    if seen.insert(target).inserted { result.append((target, arguments)) }
+                case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): walk(body)
+                case .ifElse(_, let yes, let no), .either(let yes, let no):
+                    walk(yes)
+                    walk(no)
+                default: break
+                }
+            }
+        }
+        walk(statements)
+        return result
+    }
+
+    /// Whether `node` names `.finished`, the position after the process function returns. A process with one step that
+    /// always loops becomes one looping step only when nothing reads `.finished`.
+    private static func readsFinishedPosition(_ node: Syntax) -> Bool {
+        var previous: TokenSyntax?
+        for token in node.tokens(viewMode: .sourceAccurate) {
+            if token.text == "finished", previous?.tokenKind == .period { return true }
+            previous = token
+        }
+        return false
+    }
+
     private func lowerProcessTurns(
         _ process: StructModelSyntax.ProcessMethod, actions: [StructModelSyntax.ActionMethod], processType: CompiledValueType?,
-        procedures: [String: AuthoredProcessProcedure], parameters: [String: ProcessFlow.Value] = [:], owner: String? = nil,
+        procedures: [String: ProcessFlow.Callee], parameters: [String: ProcessFlow.Value] = [:], owner: String? = nil,
         helpers: StructActionHelpers, captures: StructHelperCaptures
     ) throws -> [AlgorithmStepModel] {
         guard let body = process.function.body else { return [] }
         let immediateBooleanResults = ProcessFlow.immediateBooleanResultSteps(in: body.statements)
-        var returnSites: [AlgorithmLabelModel: ([AlgorithmStatementModel], FunctionDeclSyntax)] = [:]
         var turns: [String: ProcessFlow.Step] = [:]
         for action in actions {
             let inputs = try StructModelSyntax.parameters(of: action.function)
@@ -104,11 +197,14 @@ extension ParserSession {
                 for (index, argument) in arguments.enumerated() {
                     scope = scope.extending(binding: inputs[index].name, to: argument, shape: types[index])
                 }
-                let statements = try processBody(action, scope: scope, helpers: helpers, forwarded: forwarded,
-                    paths: paths, procedures: procedures)
-                if Self.endsWithProcedureCall(statements) {
-                    returnSites[label] = (paths.completed, action.function)
+                // The generated machine calls the author's method with the value an earlier turn returned. That value
+                // waits in the field the lowering reads here; record it so the machine reads the same field.
+                let handed = arguments.map { argument in
+                    ProcessResultStorage(expression: argument).map { GeneratedSurface.HandedValue(field: $0.root, indexed: $0.indexed) }
                 }
+                if owner == nil, handed.contains(where: { $0 != nil }) { processHandedValues[action.swiftName] = handed }
+                if let owner { procedureStepArguments["procedure.\(owner).\(action.formalName)"] = arguments }
+                let statements = try processBody(action, scope: scope, helpers: helpers, forwarded: forwarded, paths: paths)
                 if let conflict = captures.reorderedRead(in: statements) {
                     throw SourceParseDiagnostic(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after a write.",
                         source: action.function)
@@ -118,15 +214,8 @@ extension ParserSession {
             recordProcessTurn(action, procedure: owner)
         }
         let steps = try ProcessFlow.lower(body.statements, processParameter: process.parameter?.name, steps: turns,
-            procedureParameters: parameters, returnsFromProcedure: owner != nil)
+            procedures: procedures, procedureParameters: parameters, returnsFromProcedure: owner != nil)
         try validateProcessResults(steps, forwarded: turns.values.compactMap(\.forwarded), process: process)
-        for (index, step) in steps.enumerated() {
-            guard let (resume, source) = returnSites[step.label] else { continue }
-            let next: [AlgorithmStatementModel] = steps.indices.contains(index + 1) ? [.goto(steps[index + 1].label)] : [.stop]
-            guard resume == next else {
-                throw SourceParseDiagnostic(message: "A @Procedure must return to the next labeled process turn.", source: source)
-            }
-        }
         return steps
     }
 
@@ -138,13 +227,11 @@ extension ParserSession {
 
     private func processBody(
         _ action: StructModelSyntax.ActionMethod, scope: TypedFacadeScope, helpers: StructActionHelpers,
-        forwarded: ProcessFlow.Value?, paths: ProcessFlow.Continuations,
-        procedures: [String: AuthoredProcessProcedure]
+        forwarded: ProcessFlow.Value?, paths: ProcessFlow.Continuations
     ) throws -> [AlgorithmStatementModel] {
         algorithmParseFailure = nil
         algorithmSourceDiagnostic = nil
         let kind = action.resultKind
-        let isAsync = action.function.signature.effectSpecifiers?.asyncSpecifier != nil
         func result(_ syntax: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
             func pass(_ value: StateExpr, to destination: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
                 // A failed read belongs to the producing turn, even if the consumer never runs.
@@ -183,27 +270,24 @@ extension ParserSession {
             }
         }
 
+        // A step of a model with effects assigns its whole list of requests once, also when it makes none.
+        func requesting(_ statements: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
+            effectBinding == nil ? statements : ProcessStepRequests.assignedOnce(statements)
+        }
         if kind != .unit, let value = Self.singleExpression(in: action.body), let direct = result(value, scope) {
-            return direct
+            return requesting(direct)
         }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: scope,
-            helpers: helpers, processReturn: kind == .unit ? nil : result,
-            processProcedures: kind == .unit ? procedures.filter { $0.value.source.isAsync == isAsync } : [:]) else {
+            helpers: helpers, processReturn: kind == .unit ? nil : result) else {
             throw algorithmSourceDiagnostic ?? SourceParseDiagnostic(
                 message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
         }
-        if kind == .unit {
-            let callsProcedure = Self.endsWithProcedureCall(statements)
-            guard !isAsync || callsProcedure else {
-                throw SourceParseDiagnostic(message: "An asynchronous turn must end by awaiting a @Procedure.", source: action.function)
-            }
-            return callsProcedure ? statements : statements + paths.completed
-        }
+        if kind == .unit { return requesting(statements + paths.completed) }
         guard Self.finishesTurn(statements) else {
             throw SourceParseDiagnostic(message: "End every branch with a step result. No statements may follow a return.",
                 source: action.function)
         }
-        return statements
+        return requesting(statements)
     }
 
     private func immediateBooleanReturn(
@@ -253,7 +337,7 @@ extension ParserSession {
     private static func finishesTurn(_ statements: [AlgorithmStatementModel]) -> Bool {
         guard let last = statements.last else { return false }
         switch last {
-        case .goto, .stop, .return: return true
+        case .goto, .stop, .return, .call: return true
         case .letBinding(_, _, let body), .with(_, _, let body): return finishesTurn(body)
         case .ifElse(_, let yes, let no): return finishesTurn(yes) && finishesTurn(no)
         default: return false

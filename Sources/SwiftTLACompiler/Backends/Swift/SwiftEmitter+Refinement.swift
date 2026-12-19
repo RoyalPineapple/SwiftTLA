@@ -4,8 +4,8 @@ import SwiftTLA
 extension SwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
         let hidden = program.layout.variables.filter { !$0.exposesPublicState }
-        if model.authoredHeader != nil, hidden.allSatisfy(\.isControl) {
-            return try authoredParameterlessRefinementTarget(controlFields: hidden)
+        if model.authoredHeader != nil, hidden.isEmpty {
+            return try authoredParameterlessRefinementTarget()
         }
         if hidden.isEmpty {
             return try nativeDeclarations("""
@@ -94,44 +94,20 @@ extension SwiftEmitter {
         """)
     }
 
-    private func authoredParameterlessRefinementTarget(controlFields: [CompiledVariableLayout]) throws -> [DeclSyntax] {
-        let publicFields = try model.api.variables.map { field in
+    private func authoredParameterlessRefinementTarget() throws -> [DeclSyntax] {
+        let fields = try model.api.variables.map { field in
             let layout = program.layout.variables[field.id.ordinal]
             let type = try layout.generatedSwiftType ?? swiftType(program.variableTypes[field.id]!)
             return (name: field.swiftIdentifier, label: field.argumentLabel, type: type,
                     formal: layout.formalName, local: "_field\(field.id.ordinal)")
         }
-        var conversions: [String] = []
-        var hiddenArguments: [String] = []
-        let controls = try controlFields.map { layout in
-            let field = try GeneratedMachineAPI.Variable(formalName: layout.declaration.name, id: layout.id)
-            let type = program.variableTypes[field.id]!
-            let local = "_field\(field.id.ordinal)"
-            let projected = model.surface.refinementLabelFields.contains(layout.declaration.name)
-            let input: String
-            if projected {
-                input = try refinementLabelInput(type, layout: layout, name: field.swiftIdentifier, into: &conversions)
-            } else {
-                input = try swiftType(type)
-            }
-            let value = projected ? local : "mapped.\(field.swiftIdentifier)"
-            hiddenArguments.append("\(variable(layout.id)): \(value)")
-            return (name: field.swiftIdentifier, label: field.argumentLabel, type: input, formal: layout.formalName, local: local)
-        }
-        let fields = publicFields + controls
         let declarations = fields.map { "public let \($0.name): \($0.type)" }.joined(separator: "\n")
         let parameters = fields.map { "\($0.label) \($0.local): \($0.type)" }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.name) = \($0.local)" }.joined(separator: "\n")
         let identities = fields.map { field in
             "\\Self.\(field.name): .init(swiftName: \(String(reflecting: field.name)), formalName: \(String(reflecting: field.formal)))"
         }.joined(separator: ",\n")
-        let arguments = publicFields.map { "\($0.label): mapped.\($0.name)" }.joined(separator: ", ")
-        let execution: String
-        if controls.isEmpty {
-            execution = "_machineForRefinement(State(\(arguments)))"
-        } else {
-            execution = "Self(execution: Snapshot(state: State(\(arguments)), \(hiddenArguments.joined(separator: ", "))))"
-        }
+        let arguments = fields.map { "\($0.label): mapped.\($0.name)" }.joined(separator: ", ")
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
         public struct RefinementState: SwiftTLA.GeneratedModelFields {
@@ -144,42 +120,9 @@ extension SwiftEmitter {
             }
         }
         public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            \(conversions.joined(separator: "\n"))
-            return \(execution)
+            return _machineForRefinement(State(\(arguments)))
         }
         """)
-    }
-
-    private func refinementLabelInput(
-        _ type: CompiledValueType, layout: CompiledVariableLayout, name: String, into conversions: inout [String]
-    ) throws -> String {
-        guard case .dictionary(let key, .named(let enumeration)) = type,
-              let members = program.enums.cases[enumeration], !members.isEmpty else {
-            throw unsupported("refinement labels for \(layout.formalName) require a string-valued enum dictionary")
-        }
-        let cases = try members.map { item in
-            guard case .string(let label) = item.value else {
-                throw unsupported("refinement labels for \(layout.formalName) require a string-valued enum dictionary")
-            }
-            return "case \(String(reflecting: label)): return .\(enumMember(item.name, of: enumeration))"
-        }
-        let ordinal = layout.id.ordinal
-        let path = String(reflecting: layout.formalName)
-        conversions.append("""
-        func _controlLocation\(ordinal)(_ label: Swift.String) throws -> \(try swiftType(.named(enumeration))) {
-            switch label {
-            \(cases.joined(separator: "\n"))
-            default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(path))
-            }
-        }
-        var _field\(ordinal): \(try swiftType(type)) = [:]
-        for entry in mapped.\(name) {
-            guard _field\(ordinal).updateValue(try _controlLocation\(ordinal)(entry.value), forKey: entry.key) == nil else {
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(path))
-            }
-        }
-        """)
-        return "[\(try swiftType(key)): Swift.String]"
     }
 
     mutating func generatedRefinementParameters(_ refinement: CompiledGeneratedModelRefinement) throws -> String {

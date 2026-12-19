@@ -87,29 +87,4 @@ struct DefinitionDeclarationOrderTests {
             == .init(unplaced: [1, 2, 4]))
         #expect(try ExportGraph.definitionOrder(dependencies: [[1]], readsInstance: [false]) == .init(unplaced: [1]))
     }
-
-    @Test("a compiled module accepts definitions declared before their dependencies and lists a cycle by name")
-    func compiledModuleOrdersAndRejects() throws {
-        _ = try TLASpec("Ordered") {
-            FormalDefinition("Last", parameters: [], body: true, dependsOn: ["Middle"])
-            FormalDefinition("First", parameters: [], body: true)
-            FormalDefinition("Middle", parameters: [], body: true, dependsOn: ["First"])
-            Invariant("Holds") { FormalCall(as: Bool.self, "Last") }
-        }.compile()
-
-        let cyclic = TLASpec("Cyclic") {
-            FormalDefinition("Free", parameters: [], body: true)
-            FormalDefinition("First", parameters: [], body: true, dependsOn: ["Second"])
-            FormalDefinition("Second", parameters: [], body: true, dependsOn: ["First"])
-            FormalDefinition("Waits", parameters: [], body: true, dependsOn: ["Second"])
-        }
-        do {
-            _ = try cyclic.compile()
-            Issue.record("Expected a cyclic declaration diagnostic")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .cyclicDirectModuleDependency)
-            #expect(diagnostic.path == "definitions")
-            #expect(diagnostic.actual == "First, Second, Waits")
-        }
-    }
 }

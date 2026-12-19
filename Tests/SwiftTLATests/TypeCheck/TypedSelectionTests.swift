@@ -4,20 +4,17 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
-    @Test("Selection reads the current generated state and fails without a matching member")
+    @Test("Selection reads the current generated state")
     func selectionUsesCurrentState() throws {
         var machine = try IncreasingSelection.Machine.makeMachine()
         for _ in 0..<3 {
-            guard machine.state.position < 3 else { break }
-            let previous = machine.state.position
+            guard machine.state.cursor < 3 else { break }
+            let previous = machine.state.cursor
             #expect(try machine.enabledActions() == [.advance])
-            try machine.send(.advance)
-            #expect(machine.state.position == previous + 1)
+            try machine.step(.advance)
+            #expect(machine.state.cursor == previous + 1)
         }
-        #expect(machine.state.position == 3)
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) { try machine.send(.advance) }
-        #expect(machine.snapshot == before)
+        #expect(machine.state.cursor == 3)
     }
 
     @Test("Integer selection retains its compiled choice and exact formal output")
@@ -82,11 +79,11 @@ struct TypedSelectionTests {
         var machine = try BooleanSelection.Machine.makeMachine()
         #expect(machine.state.flag)
         #expect(try machine.enabledActions() == [.select])
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(!machine.state.flag)
         #expect(try machine.enabledActions() == [.Terminating])
         let completed = machine.snapshot
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == completed)
 
         let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -118,7 +115,7 @@ struct TypedSelectionTests {
 
         var machine = try EnumSelection.Machine.makeMachine()
         #expect(machine.state.selected == .zed)
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == .alpha)
 
         let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -143,7 +140,7 @@ struct TypedSelectionTests {
 
         var machine = try StringSelection.Machine.makeMachine()
         #expect(machine.state.selected == "zed")
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "alpha")
 
         let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -167,7 +164,7 @@ struct TypedSelectionTests {
         #expect(members == Set([.string("z"), .string("é")]))
 
         var machine = try CanonicalUnicodeStringSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "z")
 
         let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -179,7 +176,7 @@ struct TypedSelectionTests {
     @Test("String selection from a state set selects its least UTF-8 member")
     func stateDependentStringSelectionUsesLeastMember() throws {
         var machine = try StateDependentUnicodeStringSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == "z")
 
         let module = try compiledFixture(StateDependentUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root
@@ -203,7 +200,7 @@ struct TypedSelectionTests {
 
         var machine = try SequenceSelection.Machine.makeMachine()
         #expect(machine.state.selected == [2])
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [1])
 
         let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
@@ -216,68 +213,26 @@ struct TypedSelectionTests {
 
     @Test("An empty matching domain fails when the choice is evaluated")
     func missingSelectionFailsDuringEvaluation() throws {
-        let choice = Select(from: SetExpr<Int>.literal(1)) { _ in false }
-        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(choice.stateExpr) }
+        let choice = StateExpr.choose(.setLiteral([.int(1)]), "member", .bool(false))
+        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(choice) }
     }
 
-    @Test("An empty selection fails transactionally with action identity during checking")
-    func closedMissingSelectionDoesNotChangeTheMachine() throws {
-        var machine = try ClosedMissingSelection.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            try machine.send(.advance)
-        }
-        #expect(machine.snapshot == before)
-        var observedFailure = false
-        let result = try MachineValidator.run(initialMachines: [machine], maximumStates: 2,
-            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
-            if case .evaluationFailure(let source, let action, let reason) = event {
-                observedFailure = true
-                #expect(source == 0 && action == .advance && reason == .noSatisfyingChoice)
-            }
-        }
-        #expect(observedFailure)
-        #expect(result.completion == .evaluationFailure(.noSatisfyingChoice))
-        #expect(result.states == 1 && result.edges == 0)
-    }
-
-    @Test("A missing String selection has the same evaluation failure in Swift and TLA+")
+    @Test("A missing String selection is an evaluation failure in TLA+")
     func missingStringSelectionHasMatchingFailure() throws {
-        var machine = try MissingStringSelection.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            try machine.send(.select)
-        }
-        #expect(machine.snapshot == before)
-
         let rendered = try compiledFixture(MissingStringSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
-    @Test("A nested empty selection fails natively and emits a TLA failure check")
+    @Test("A nested empty selection emits a TLA failure check")
     func nestedMissingSelectionHasNoTransition() throws {
-        var machine = try NestedMissingSelection.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            try machine.send(.advance)
-        }
-        #expect(machine.snapshot == before)
-
         let rendered = try compiledFixture(NestedMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
     }
 
-    @Test("An empty choice inside a sequence has no Swift transition and fails the TLA check")
+    @Test("An empty choice inside a sequence fails the TLA check")
     func aggregateMissingSelectionHasMatchingFailure() throws {
-        var machine = try AggregateMissingSelection.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            try machine.send(.select)
-        }
-        #expect(machine.snapshot == before)
-
         let rendered = try compiledFixture(AggregateMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
@@ -287,13 +242,6 @@ struct TypedSelectionTests {
 
     @Test("A successful nested selection emits a check for subsequent addition overflow")
     func nestedSelectionOverflowHasNoTransition() throws {
-        var machine = try NestedOverflowSelection.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.advance)
-        }
-        #expect(machine.snapshot == before)
-
         let rendered = try compiledFixture(NestedOverflowSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
@@ -302,36 +250,23 @@ struct TypedSelectionTests {
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 ==") })
     }
 
-    @Test("Only the selected conditional branch can report an empty choice")
+    @Test("The branch that skips an empty choice takes its step")
     func conditionalSelectionFailureIsBranchScoped() throws {
         let machines = try ConditionalSelectionFailure.Machine.initialMachines()
         #expect(machines.count == 2)
-        for var machine in machines {
-            let before = machine.snapshot
-            if machine.state.attempt {
-                #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-                    try machine.send(.select)
-                }
-                #expect(machine.snapshot == before)
-            } else {
-                try machine.send(.select)
-                #expect(machine.state.selected == 2)
-            }
+        // The start with `attempt` set reaches the empty choice: `conditionalSelectionFailureStops` covers it.
+        for var machine in machines where !machine.state.attempt {
+            try machine.step(.select)
+            #expect(machine.state.selected == 2)
         }
 
         let rendered = try compiledFixture(ConditionalSelectionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
-    @Test("An empty choice in an If condition is a matching evaluation failure")
+    @Test("An empty choice in an If condition is an evaluation failure in TLA+")
     func conditionalChoiceConditionFailureHasNoTransition() throws {
-        var machine = try ConditionalChoiceConditionFailure.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(machine.state.selected == 0)
-        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) {
-            try machine.send(.select)
-        }
-        #expect(machine.snapshot == before)
+        #expect(try ConditionalChoiceConditionFailure.Machine.makeMachine().state.selected == 0)
 
         let rendered = try compiledFixture(ConditionalChoiceConditionFailure.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
@@ -340,7 +275,7 @@ struct TypedSelectionTests {
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
     func dynamicSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicSequenceSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [1])
 
         let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
@@ -350,13 +285,94 @@ struct TypedSelectionTests {
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
     func dynamicBooleanSequenceSelectionUsesLexicographicOrder() throws {
         var machine = try DynamicBooleanSequenceSelection.Machine.makeMachine()
-        try machine.send(.select)
+        try machine.step(.select)
         #expect(machine.state.selected == [false])
 
         let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 }
+
+// `#choose(from:) { }` with no passing member, and an addition past `Int.max`, stop the program in the author's Swift.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension TypedSelectionTests {
+    @Test("A selection with no member above the position stops the process")
+    func selectionWithoutMatchStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? IncreasingSelection.Machine.makeMachine()
+            for _ in 0..<4 { _ = try? machine?.step(.advance) }
+        }
+    }
+
+    @Test("An empty selection stops the process when the machine takes the step")
+    func closedMissingSelectionStopsOnSend() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ClosedMissingSelection.Machine.makeMachine()
+            _ = try? machine?.step(.advance)
+        }
+    }
+
+    @Test("An empty selection stops the process when a check explores the step")
+    func closedMissingSelectionStopsDuringChecking() async {
+        await #expect(processExitsWith: .failure) {
+            guard let machine = try? ClosedMissingSelection.Machine.makeMachine() else { return }
+            _ = try? MachineValidator.run(initialMachines: [machine], maximumStates: 2,
+                checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+        }
+    }
+
+    @Test("A missing String selection stops the process")
+    func missingStringSelectionStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? MissingStringSelection.Machine.makeMachine()
+            _ = try? machine?.step(.select)
+        }
+    }
+
+    @Test("A nested empty selection stops the process")
+    func nestedMissingSelectionStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? NestedMissingSelection.Machine.makeMachine()
+            _ = try? machine?.step(.advance)
+        }
+    }
+
+    @Test("An empty choice inside a sequence stops the process")
+    func aggregateMissingSelectionStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? AggregateMissingSelection.Machine.makeMachine()
+            _ = try? machine?.step(.select)
+        }
+    }
+
+    @Test("An addition past Int.max after a successful selection stops the process")
+    func nestedSelectionOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? NestedOverflowSelection.Machine.makeMachine()
+            _ = try? machine?.step(.advance)
+        }
+    }
+
+    @Test("The branch that reaches an empty choice stops the process")
+    func conditionalSelectionFailureStops() async {
+        await #expect(processExitsWith: .failure) {
+            let machines = (try? ConditionalSelectionFailure.Machine.initialMachines()) ?? []
+            for var machine in machines where machine.state.attempt {
+                _ = try? machine.step(.select)
+            }
+        }
+    }
+
+    @Test("An empty choice in an If condition stops the process")
+    func conditionalChoiceConditionFailureStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalChoiceConditionFailure.Machine.makeMachine()
+            _ = try? machine?.step(.select)
+        }
+    }
+}
+#endif
 
 /// The members of a closed literal domain in the checked program: either one set constant or a
 /// set literal whose elements are all constants. The parser produces both forms.

@@ -744,31 +744,6 @@ struct TLAEmitterTests {
         #expect(dependencies.map(\.importedModule) == ["Left", "Support", "Right", "Support"])
     }
 
-    @Test("authored PlusCal presentation uses the compiled bundle")
-    func authoredPlusCalUsesCompiledBoundary() throws {
-        let support = TLASpec(name: "Support", variables: [], actions: [], invariants: [])
-        let specification = TLASpec("Authored") {
-            Import(support)
-            let value = Var<Int>("value")
-            Algorithm("Authored") {
-                Do(TestControlLabel.stay) { Assign(value, to: value.expr) }
-            }.withFormalDeclarations([Variable(value, 0)])
-        }
-        let compilation = try specification.compile()
-
-        let bundle = try compilation.productExport().plusCalBundle()
-        let directBundle = try compilation.productExport().tlaBundle
-        #expect(bundle.root.tla.contains("--algorithm Authored"))
-        #expect(bundle.root.cfg == directBundle.root.cfg)
-        #expect(bundle.imports.map(\.name) == ["Support"])
-        #expect(bundle.provenance == directBundle.provenance)
-        guard case let .compiled(identity, _, _) = bundle.provenance else {
-            Issue.record("A compiled authored PlusCal bundle lost its provenance.")
-            return
-        }
-        #expect(identity == compilation.identity)
-    }
-
     @Test("authored PlusCal export requires one canonical Algorithm root")
     func authoredPlusCalRejectsNonAlgorithmRoot() throws {
         let compilation = try TLASpec(

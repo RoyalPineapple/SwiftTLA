@@ -30,8 +30,6 @@ struct CanonicalSpecificationEncoder {
         field("declarationLayout", layout.canonicalEncoding(
             actions: SourceActionDeclarations(spec.actions, controlLocations: layout.controlLocations)))
         list("variables", spec.variables, canonicalVariable)
-        let controlFields = spec.variables.filter(\.isControl).map(\.name)
-        if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }
         let constants = spec.constants.sorted { $0.name < $1.name }.map {
             node("constant", [$0.name, canonicalValue($0.value)])
         }
@@ -44,7 +42,9 @@ struct CanonicalSpecificationEncoder {
         }
         if !spec.parameters.isEmpty {
             let parameters = spec.parameters.map {
-                node("parameter", [$0.reference.name, $0.swiftType, canonicalExpression($0.domain)] + ($0.reference.tlaName.map { [$0] } ?? []))
+                // A parameter with no domain encodes `given`: its value is always supplied.
+                let domain = $0.domain.map { canonicalExpression($0) } ?? node("given", [])
+                return node("parameter", [$0.reference.name, $0.swiftType, domain] + ($0.reference.tlaName.map { [$0] } ?? []))
             }
             list("parameters", parameters) { $0 }
         }
@@ -54,12 +54,6 @@ struct CanonicalSpecificationEncoder {
         if !spec.stateViews.isEmpty {
             let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
             list("views", views) { $0 }
-        }
-        if !spec.namedPostconditions.isEmpty {
-            let postconditions = spec.namedPostconditions.map {
-                node("postcondition", [$0.swiftName, $0.name, canonicalExpression($0.expression)])
-            }
-            list("postconditions", postconditions) { $0 }
         }
         if !spec.validationScenarios.isEmpty {
             let properties = layout.properties
@@ -85,10 +79,7 @@ struct CanonicalSpecificationEncoder {
                     canonicalList(scenario.symmetrySelections.map { reference in
                         String(spec.symmetrySets.firstIndex(where: { $0.reference == reference }) ?? -1)
                     }),
-                    canonicalList(scenario.viewSelections.map(canonicalExpression)),
-                    canonicalList(scenario.postconditionSelections.map {
-                        node("postcondition", [$0.name ?? "", canonicalExpression($0.condition), $0.expected.rawValue])
-                    })])
+                    canonicalList(scenario.viewSelections.map(canonicalExpression))])
             }
             list("validation", scenarios) { $0 }
         }

@@ -1,30 +1,30 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "NonEmptySubsetSelection")
+@TLAName("NonEmptySubsetSelection") @TLAModel
 package struct NonEmptySubsetSelectionModel: Sendable {
-    enum Location: String, CaseIterable { case keep; case done = "Done" }
+    package enum Location: String, CaseIterable { case keep; case done = "Done" }
 
-    @TLADomain(Set<Set<Int>>([Set<Int>([1, 2]), Set<Int>([1, 2, 3])])) package let members: Set<Int>
-    package var selectedKeys: Set<Int>
-    @Control var pc: Location = .keep
+    package let members: Set<Int>
+    private(set) package var selectedKeys: Set<Int>
+    private(set) var pc: Location = .keep
 
     init(members: Set<Int>) {
         self.members = members
-        selectedKeys = oneOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
+        selectedKeys = #anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
     }
 
-    @Action("keep") mutating func keep() {
-        require(pc == .keep)
+    @Action mutating func keep() throws {
+        try #when(pc == .keep)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
-        try [
+        [
             .run("twoMembers", configuration: .init(members: [1, 2]), checking: []),
             .run("threeMembers", configuration: .init(members: [1, 2, 3]), checking: [])
         ]

@@ -37,10 +37,10 @@ Then discover that it really is.
 
 ## Host Safety
 
-- Hosted GitHub Actions in this repository are the admission authority: `ci.yml` and `validation-pipeline.yml` (see [Production readiness](Documentation/ProductionReadiness.md)). Changes to `.github/`, the case registry, and the tool pins need code-owner review (`.github/CODEOWNERS`).
+- Hosted GitHub Actions in this repository are the admission authority: `ci.yml`. `validation-pipeline.yml` belongs to the TLC comparison tool, whose home the owner has not decided yet. Changes to `.github/`, the case registry, and the tool pins need code-owner review (`.github/CODEOWNERS`).
 - Run repository scripts needed for the requested work without asking for per-command approval. This includes `scripts/generate-engine-machines.sh`, its `--check` mode and the builds those scripts perform. Use the guarded entry point when it covers the operation. Keep memory and concurrency guards enabled.
 - Local validation is diagnostic-only. Use `scripts/local-validation.sh` for `static`, `port-build` for the local corpus CLI, a focused `swiftpm-test <filter>`, or a focused `xcode-test <identifier>`.
-- `scripts/local-tlc-compare.sh <case-id>…` compares the native graph with pinned TLC on SwiftTLA’s generated TLA+ for each selected case. Comparison against the original published model requires the separate upstream route. It builds the corpus CLI through the wrapper. Run it before merging a change to lowering, the emitter or the TLA+ renderer, and state the cases and results in the pull request.
+- Comparison tool (the owner decides its home): `scripts/local-tlc-compare.sh <case-id>…` compares the native graph with pinned TLC on SwiftTLA’s generated TLA+ for each selected case. It builds the corpus CLI through the wrapper. Running TLC needs the owner's explicit authorization.
 - Focused Xcode checks on distinct packages can overlap with private DerivedData. The wrapper serializes checks of the same package and allows up to one heavy validation job per logical CPU, reserving one CPU for other work on multicore hosts. An exclusive holder of the repository-wide Xcode lock waits for all active Xcode checks and blocks new ones. Additional slots require enough current memory headroom for another guarded process tree. Product SwiftPM builds and tests serialize on their worktree’s product cache. Heavy jobs share capacity slots. Static checks take a worktree-local lock. Keep the per-process-tree and system memory guards enabled. Do not invoke local `swift test`, `xcodebuild test`, `make ci*`, TLC, or broad compiler/test commands directly.
 - When the owner asks to see or try an example app or a product executable on their Mac, build it in a clean worktree and launch it: a windowed example through its Tuist project (`Examples/ApplePlatformExamples/Apps`, `tuist generate`, then `tuist xcodebuild build`), anything else with `swift build -j 4`. That request is the authorization; do not ask again for the exact command. Tests, TLC and whole suites still go through the wrapper.
 - Ask for explicit authorization before running a direct build, test or TLC command outside these routes unless the owner has already authorized it.
@@ -54,55 +54,46 @@ Then discover that it really is.
 
 - One pull request at a time for each area of the code. Turn auto-merge off before you change a pull request's base branch: a base without required checks merges at once.
 - Read the real code before you model it or list it as work. A model of a runtime component is checked line by line against that component before it is wired in.
-- Before merging a change to lowering, the Swift emitter or the TLA+ renderer, run `scripts/local-tlc-compare.sh` on several cases and state the cases and results in the pull request.
+- Comparison tool (the owner decides its home): before merging a change to lowering, the Swift emitter or the TLA+ renderer, run `scripts/local-tlc-compare.sh` on several cases and state the cases and results in the pull request.
 - A bug found in generated Swift or generated TLA+ stops other work until the compiler is fixed, with a test that fails first. Do not edit a generated file or reshape a model to avoid it.
+- Never hand-edit the generated engines in `Sources/SwiftTLA/Engine`. Change the engine model in `Sources/SwiftTLAEngineModels` and regenerate with `scripts/generate-engine-machines.sh`; CI checks the result with `--check`.
 - When a problem appears, stop and question it before you plan a fix. A failing test, a timeout or a slow run is first a question: why does this happen, and should it happen at all? Compare against what the design says must be true. For example, a native check that is slower than TLC is a bug, not a slow case. Name the assumption behind the symptom and check it in the code or with a measurement. Prefer the systemic fix: treat the sickness, not the symptom. Fix the cause once, where every case benefits, rather than patching each case that shows it. Propose exemptions, longer limits, skips or workarounds only after the cause is known and cannot be fixed.
 - A background run with a time limit must stop its whole process tree, not only the parent.
-- A deletion must not lose a row of the seed table (`scripts/seeds.py`).
+- A deletion must not lose a row of the seed table (`scripts/seeds.py`) silently. A seed that mutates deleted code goes in the same change, and the pull request names it.
 
 ## One Way
 
-- Author models as `@TLAModel` structs. Use `@Action` for independent transitions and `@Process` for ordered turns. Each awaited turn is one atomic transition. Use `Progress` and supported typed return values to select the next turn. Use `@Procedure` for framed calls. Keep application state explicit and let the compiler own process positions and procedure frames. Retain the execution and export checks when migrating historical builder fixtures.
+- Author a model in one way: a plain Swift struct marked `@TLAModel`, with state in `private(set) var` properties. The generated machine runs the author's own compiled methods. A model has three kinds of method:
+  - `@Action`: an input. The application sends it; the checker tries it in every state.
+  - `@Step`: a `private` synchronous method awaited only by the model's one `@Process` (a `private static async throws` function) and the `async` helpers it awaits. Each awaited step is one atomic turn. The process is plain Swift control flow: loops, `if`, values returned by steps.
+  - A plain `func`: a helper. Plain Swift recursion, local functions and closure parameters are allowed.
+- The model words are macros: `try #when(condition)`, `let x = try #oneOf(values)`, `#anyOf(values)` for starting values, `#choose(from: values) { test }`. Every other operator keeps its Swift meaning; a Swift trap is a finding.
+- Outputs are the cases of an `@Effects` enum, and only an enum. Claims are computed properties (`@Invariant`, `@Reachable`, `@Temporal`, `@Constraint`, `@ActionConstraint`, `@Assumption`, `@StateView`, `@Symmetry`, `@Refinement`), named by the property; `@TLAName` renames. Fairness is `@Fair`, `@Fair(.strong)`, `@Fair(.each)`, `@Unfair` or a `@Fairness` group.
+- Configuration is plain `let` fields whose value is always given. `@In(values)` gives a parameter, or a field that needs one, a finite domain.
+- Models are checked together by holding them as members of one model with a `@Wiring` list of `Wire` (queued, `capacity:` default 1, `as:`), `Passthrough` and `Ignored`. See [Checking machines together](Documentation/CheckingMachinesTogether.md).
+- A model is checked in a Swift Testing test: `let report = try await #check(Model.self)`, then `#expect(report…)`. There is no other check entry point for authors.
+- SwiftTLA writes TLA+ for a separate comparison tool and never reads TLA+. It neither authors nor emits PlusCal as a product feature, and the library does not ship or depend on TLC.
 - There is one way to do each job. One pipeline (`Sources/SwiftTLACompiler`, run in order by `Driver/Pipeline.swift`), one Swift generator (`SwiftEmitter`), one TLA+ emitter (`TLAEmitter`). A second route to the same output is removed, not kept beside the first.
-- SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. Follow the [formal syntax migration](Documentation/Design.md#formal-syntax-ownership) for TLA+, PlusCal and TLC configurations. Use the syntax library for new syntax work and retire handwritten paths as each replacement passes independent checks.
-- Every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, checked by TLC, and the product runs the Swift generated from it. Compiler passes are not required to be models.
+- SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. See [formal syntax ownership](Documentation/Design.md#formal-syntax-ownership).
+- Every runtime decision and every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, and the product runs the Swift generated from it. The hand-written runtime only carries out the model's answers (for a model with members, `SystemScheduling` decides and `SystemMachine` executes). Compiler passes are not required to be models.
 - One question gets one model. Before you write a new engine model, check whether an existing one answers the question. If one does, call it or extend it. If you add a model, say why no existing one fits.
-- A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
+- A generated machine holds one body for each step. The run loop, `step`, `send` and the checker all call that body. The checker does not have a copy of its own.
 - Speed comes from making the one path faster, never from a second path.
 
 ## Kept On Purpose
 
 These stay as they are, each for the reason given. A change that turns one of them into a model, or removes it, updates this list in the same pull request.
 
-- **Compiler passes stay hand-written Swift** (parser, desugaring, linker, lowerer, type checker, specializer and the three emitters; see [the compiler](Documentation/Compiler.md)). This includes the algorithms inside them: type inference and joins, expression rewriting, argument membership and function inlining. They work on the compiler's own types, the type tree (`CompiledValueType`) and the expression tree (`IRExpr`, about 85 cases, with value and identity payloads). A model cannot name those types. It would need its own copy of each type and a conversion at every call, which is the mirror pattern that "One Way" forbids. Type joins also run inside the type checker's inner loops, where a machine per call would cost speed. Recursive data in models (enums with payloads) does not change this. Revisit only if the compiler's own types become model types. A pass still follows "Compiler Passes and Validation" below.
+- **Compiler passes stay hand-written Swift** (parser, desugaring, linker, lowerer, type checker, specializer and the emitters; see [the compiler](Documentation/Compiler.md)). This includes the algorithms inside them: type inference and joins, expression rewriting, argument membership and function inlining. They work on the compiler's own types, the type tree (`CompiledValueType`) and the expression tree (`IRExpr`, about 85 cases, with value and identity payloads). A model cannot name those types. It would need its own copy of each type and a conversion at every call, which is the mirror pattern that "One Way" forbids. Type joins also run inside the type checker's inner loops, where a machine per call would cost speed. Recursive data in models (enums with payloads) does not change this. Revisit only if the compiler's own types become model types. A pass still follows "Compiler Passes and Validation" below.
 - **`MachineSimulator`**: a random walk is a different job from exhaustive checking, not a second checker.
 - **`swifttla-generate`**: the bootstrap driver that runs the macro expansion outside the compiler, so the engine machines can be generated and committed. It links the same model and declaration expansions as the two compiler plugins, so every macro runs the same code. Only the one-line macro types are declared twice: swift-syntax finds a macro by the type's full name (`SwiftTLAModelPlugin.ModelMacro`), so the plugin module must declare them, and an executable cannot be imported. `MacroExpansionHost` holds the generator's copies. A test checks that the macro declarations, the plugin's list and the host's table name the same macros with the same roles and conformances, and the two hosts behave the same.
 - **The macro roles**: one generator, split across roles because a member macro cannot write into nested types.
-- **The PlusCal renderer**: a different output language, built on the same expression renderer as the TLA+ export.
-
-## PlusCal Fidelity
-
-- Every algorithm construct is a PlusCal or TLA+ construct and obeys its restrictions. Our exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
-- SwiftTLA may be stricter than PlusCal. It is never looser: it never accepts a model whose exported PlusCal the official translator rejects. A model whose PlusCal the translator accepts must still compile.
-- Before you add or change an algorithm construct, find its row in the [PlusCal mapping](Documentation/ModelAuthoring.md#pluscal-mapping) and keep the row true. A construct without a row is not added.
-
-| SwiftTLA | PlusCal / TLA+ | Rules inherited (manual section) |
-|---|---|---|
-| `@Action` | Independent TLA+ action | Argument domains and guards control enabledness. Independent actions have no process position. |
-| `@Process` with an optional `@In` parameter | Sequential algorithm body or process family | The family has a fixed finite population. The compiler derives positions from the authored control flow. |
-| Awaited turn, including `Progress` or an awaited predicate | One labeled atomic step and its control transfer | Each variable is assigned at most once on an emitted PlusCal control path. Preserve the order and failures of authored evaluations. A control transfer ends its path (3.7). |
-| `@Procedure` | `procedure`, `call`, `return` | A call sets the callee's parameters and locals in a frame. Call at the end of the turn, with `await` for an `async` procedure. Return resumes the caller's continuation. PlusCal procedure locals initialize with `=` (3.4, 3.7). |
-| Synchronous mutating helper | Inline statements in the caller’s turn | A helper is nonrecursive and has no result. Its body introduces no labels, loops or control transfers (3.5). |
-| Pure Swift helper function | Operator in the `define` block | The helper has no label or procedure call. Global reads refer to the start of the step (3.6). |
-| `switch` with payload bindings in a helper | `CASE v.tag = "c" -> LET x == v.values[i] IN e [] ...` in the operator | Cover every case. The expression introduces no label or call (3.6). |
-
-Use `plusCalBundle()` on a rendered model when its algorithm route supports that export. The configured TLA+ bundle covers the supported formal export independently of PlusCal availability.
 
 ## Types First
 
 - SwiftTLA uses Swift's type system to make TLA+ better. For each feature, ask what a Swift type can prove, so that TLC has less to check or checks more soundly. See [types first](Documentation/ModelAuthoring.md#types-first).
 - Types carry structure and proofs about structure: which values exist, which operations a value supports, which steps and claims belong to which model. A fact the type checker proves is not checked again at run time or by TLC unless the check is an independent witness of the translation.
-- The search stays in the generated machine and in TLC. No computation in the type checker: no type-level arithmetic or search, nothing undecidable, nothing whose failure is an unreadable type error.
+- The search stays in the checker. No computation in the type checker: no type-level arithmetic or search, nothing undecidable, nothing whose failure is an unreadable type error.
 - A type-derived reduction or domain is computed once by the compiler and used by native checking and the TLA+ export alike. It is never a second path, and it never rejects a valid model.
 
 ## Typed Boundaries
@@ -120,7 +111,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 ## Concurrency
 
 - All public SwiftTLA values and generated APIs must have compiler-checked `Sendable` conformance.
-- One exception: the effect session (`TransitionEffectSession`) is not `Sendable`, and neither is the closure it holds to receive an enum of effects. Both stay on the actor that connected the session.
+- One exception: the machine session (`MachineSession`, from `connect`) is not `Sendable`, and neither is the handler it holds to receive outputs. Both stay on the actor that connected the session.
 - Do not use `@unchecked Sendable` in repository-owned source or tests.
 - SwiftTLA model state is value data only. Do not add arbitrary instance storage to a model declaration.
 
@@ -137,9 +128,10 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Model Authoring
 
-- Apply the [language design rules](Documentation/ModelAuthoring.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process and procedure locals in their lexical scope. Use `@Control` for persistent control storage that belongs in the complete snapshot.
-- Keep `Var`, `Variable`, and `Action` in the formal core for generated code, imported TLA+ modules, and parity fixtures. Do not introduce them as a second public authoring style.
-- Remove compatibility spellings instead of preserving them. Migrate repository callers in the same change.
+- The [authoring guide](Documentation/AuthoringGuide.md) is the product definition in the owner's words, and the first thing an author reads. [Model authoring](Documentation/ModelAuthoring.md) is the reference behind it.
+- Apply the [language design rules](Documentation/ModelAuthoring.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process locals in their lexical scope: a value one step hands to a later step is a `let` in the process function or a step's return value.
+- Errors for authors are compile-time diagnostics in plain English, at the authored line.
+- Remove compatibility spellings instead of preserving them. When a new spelling lands, delete the old one with its reader support and convert its callers and tests in the same change.
 
 ## Test Naming and Cleanliness
 

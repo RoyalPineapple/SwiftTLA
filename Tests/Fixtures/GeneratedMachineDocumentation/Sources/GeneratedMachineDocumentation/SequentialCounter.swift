@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct SequentialCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("counter") mutating func count() async {
-        await advance()
+    @TLAName("counter") @Process private static func count() async throws {
+        try await advance()
     }
 
-    mutating func advance() {
-        require(value < 5)
+    @Step private mutating func advance() throws {
+        try #when(value < 5)
         value += 1
     }
 }

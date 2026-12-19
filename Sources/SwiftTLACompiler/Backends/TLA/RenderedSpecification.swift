@@ -107,8 +107,7 @@ public struct RenderedSpecification: Sendable {
             invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
             properties: configuration.properties, refinements: configuration.refinements, initialAndNextRefinements: configuration.initialAndNextRefinements,
             symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
-            viewOperators: configuration.viewOperators, view: configuration.view,
-            postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
+            viewOperators: configuration.viewOperators, view: configuration.view)
         func configured(_ module: FramedModuleBundle, using moduleConfiguration: TLCConfiguration) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
             guard !definitions.isEmpty else {
@@ -160,7 +159,7 @@ public struct RenderedSpecification: Sendable {
                  _generatedIntrinsicInvariants: [String],
                  invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
                  symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
-                 postconditionOperators: [String] = [], actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
+                 actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
                  _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
                  _generatedPlusCalInitialSelection: PlusCalInitialSelectionNames? = nil,
                  _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
@@ -190,8 +189,7 @@ public struct RenderedSpecification: Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: _generatedIntrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
-            symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators,
-            postconditionOperators: postconditionOperators)
+            symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators)
         let name = source.name
         // Render the CFG only after nonliteral constants have become module operators.
         let module = FramedModuleBundle(source: source, cfg: nil,
@@ -312,9 +310,7 @@ public struct RenderedSpecification: Sendable {
             initialAndNextRefinements: behavior == .initialAndNext
                 ? configuration.initialAndNextRefinements.union([name]) : configuration.initialAndNextRefinements,
             symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
-            viewOperators: configuration.viewOperators, view: configuration.view,
-            postconditionOperators: configuration.postconditionOperators,
-            postcondition: configuration.postcondition)
+            viewOperators: configuration.viewOperators, view: configuration.view)
         let substitutions = try (state + bindings.map { ($0.0, try $0.1.refinementOperand()) }).sorted { $0.0 < $1.0 }
         var linkedInstance = instance
         var declaration = try TLAModuleSource.Section.instance(linkedInstance, of: target.root.name, bindings: substitutions)
@@ -417,7 +413,6 @@ public struct RenderedSpecification: Sendable {
     public var refinementNames: Set<String> { Set(configuration.refinements) }
     public var checkNames: Set<String> { Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements) }
     public var checksDeadlock: Bool { configuration.checkDeadlock }
-    public var postconditionName: String? { configuration.postcondition }
     public var isAssumptionsOnly: Bool { configuration.assumptionsOnly }
     public var behavior: ModelBehavior { configuration.behavior }
 
@@ -574,9 +569,11 @@ public struct RenderedSpecification: Sendable {
     }
 
     /// Converts model-owned check identities at the formal export boundary.
-    public func selectingChecks<Property: Hashable & Sendable>(_ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
+    public func selectingChecks<Property: Hashable & Sendable>(
+        _ checks: ModelChecks<Property>, formalPropertyNames: [Property: String],
         behavior: ModelBehavior? = nil, symmetry: String? = nil, fairnessProfile: String? = nil,
-        view: String? = nil, postcondition: String? = nil, publicActions: [FormalPublicActionContract] = []) throws -> Self {
+        view: String? = nil, publicActions: [FormalPublicActionContract] = []
+    ) throws -> Self {
         let names = try Set(checks.properties.map { property in
             guard let name = formalPropertyNames[property] else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "check selection",
@@ -604,7 +601,7 @@ public struct RenderedSpecification: Sendable {
         }
         let selected = try configuration.selecting(names, checkDeadlock: checks.checkDeadlock,
                 behavior: behavior, specificationName: profileOperator)
-            .selectingSymmetry(symmetry).selectingView(view).selectingPostcondition(postcondition)
+            .selectingSymmetry(symmetry).selectingView(view)
         func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
             original.configured(try configuration.render(usesSymmetryReduction: !configuration.symmetry.isEmpty))
         }
@@ -651,11 +648,10 @@ public struct RenderedSpecification: Sendable {
 
     /// Selects declared checks for an independent validation pass without rendering the model again.
     /// Symmetry defaults to disabled so the pass retains the complete, unreduced graph.
-    public func tlaBundle(checking checks: Set<String>, checkDeadlock: Bool,
-        symmetryReduction: SymmetryReduction = .disabled, behavior: ModelBehavior? = nil,
-        postcondition: String? = nil) throws -> TLAModuleBundle {
+    public func tlaBundle(
+        checking checks: Set<String>, checkDeadlock: Bool, symmetryReduction: SymmetryReduction = .disabled, behavior: ModelBehavior? = nil
+    ) throws -> TLAModuleBundle {
         let selected = try configuration.selecting(checks, checkDeadlock: checkDeadlock, behavior: behavior)
-            .selectingPostcondition(postcondition)
         let usesSymmetryReduction = try selected.usesSupportedSymmetryReduction(symmetryReduction)
         return TLAModuleBundle(
             root: .init(name: tlaBundle.root.name, tla: tlaBundle.root.tla,

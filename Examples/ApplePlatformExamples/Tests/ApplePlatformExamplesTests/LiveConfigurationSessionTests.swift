@@ -23,17 +23,21 @@ final class LiveConfigurationSessionTests: XCTestCase {
 
     /// Records what the camera's machine asks of its driver.
     @MainActor
-    private final class CameraRequests: CameraEffects {
+    private final class CameraRequests {
         var log: [String] = []
-        func startCapture() { log.append("startCapture") }
-        func capturePhoto() { log.append("capturePhoto") }
-        func showPreview(item: Int) { log.append("showPreview \(item)") }
-        func dismissPreview() { log.append("dismissPreview") }
-        func removeItem(item: Int) { log.append("removeItem \(item)") }
-        func startWriter(attempt: Int) { log.append("startWriter \(attempt)") }
-        func stopWriter(attempt: Int) { log.append("stopWriter \(attempt)") }
-        func keepClip(attempt: Int) { log.append("keepClip \(attempt)") }
-        func discardClip(attempt: Int) { log.append("discardClip \(attempt)") }
+        func record(_ effect: CameraEffects) {
+            switch effect {
+            case .startCapture: log.append("startCapture")
+            case .capturePhoto: log.append("capturePhoto")
+            case .showPreview(let item): log.append("showPreview \(item)")
+            case .dismissPreview: log.append("dismissPreview")
+            case .removeItem(let item): log.append("removeItem \(item)")
+            case .startWriter(let attempt): log.append("startWriter \(attempt)")
+            case .stopWriter(let attempt): log.append("stopWriter \(attempt)")
+            case .keepClip(let attempt): log.append("keepClip \(attempt)")
+            case .discardClip(let attempt): log.append("discardClip \(attempt)")
+            }
+        }
     }
 
     private func label(of action: CameraWorkflow.Action) -> CameraWorkflow.Action.Label {
@@ -83,21 +87,21 @@ final class LiveConfigurationSessionTests: XCTestCase {
         .init(action: .record, phase: .recording, attempt: 1, requests: ["startWriter 1"]),
         .init(action: .stopRecording, phase: .stopping, attempt: 1, requests: ["stopWriter 1"]),
         .init(action: .writerFinished(attempt: 1), phase: .saving, attempt: 1, requests: ["keepClip 1"]),
-        .init(action: .saveCompleted(result: .init(.succeeded, attempt: 1)), phase: .live, attempt: 1, saved: 1),
+        .init(action: .saveCompleted(attempt: 1, outcome: .succeeded), phase: .live, attempt: 1, saved: 1),
         // Discard Recording.
         .init(action: .record, phase: .recording, attempt: 2, saved: 1, requests: ["startWriter 2"]),
         .init(action: .cancelRecording, phase: .cancelling, attempt: 2, saved: 1, requests: ["stopWriter 2"]),
         .init(action: .writerFinished(attempt: 2), phase: .discarding, attempt: 2, saved: 1, requests: ["discardClip 2"]),
-        .init(action: .discardCompleted(result: .init(.succeeded, attempt: 2)), phase: .live, attempt: 2, saved: 1),
+        .init(action: .discardCompleted(attempt: 2, outcome: .succeeded), phase: .live, attempt: 2, saved: 1),
         // The writer fails, and the temporary file cannot be removed.
         .init(action: .record, phase: .recording, attempt: 3, saved: 1, requests: ["startWriter 3"]),
         .init(action: .stopRecording, phase: .stopping, attempt: 3, saved: 1, requests: ["stopWriter 3"]),
         .init(action: .writerFailed(attempt: 3), phase: .discarding, attempt: 3, saved: 1, requests: ["discardClip 3"]),
-        .init(action: .discardCompleted(result: .init(.failed, attempt: 3)), phase: .live, attempt: 3, saved: 1, failed: 3),
+        .init(action: .discardCompleted(attempt: 3, outcome: .failed), phase: .live, attempt: 3, saved: 1, failed: 3),
         // The save fails.
         .init(action: .record, phase: .recording, attempt: 4, saved: 1, failed: 3, requests: ["startWriter 4"]),
         .init(action: .writerFinished(attempt: 4), phase: .saving, attempt: 4, saved: 1, failed: 3, requests: ["keepClip 4"]),
-        .init(action: .saveCompleted(result: .init(.failed, attempt: 4)), phase: .live, attempt: 4, saved: 1, failed: 4),
+        .init(action: .saveCompleted(attempt: 4, outcome: .failed), phase: .live, attempt: 4, saved: 1, failed: 4),
         // The roll: play an item, close it, delete the item on show, delete another from Live.
         .init(action: .preview(item: 2), phase: .reviewing, attempt: 4, saved: 1, failed: 4, previewed: 2,
               requests: ["showPreview 2"]),
@@ -116,8 +120,8 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let requests = CameraRequests()
         let clock = ContinuousClock()
         let start = clock.now
-        let session = try CameraWorkflow.Machine.live().connect { _ in requests }
-        XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max, mediaLimit: .max))
+        let session = try CameraWorkflow.Machine.live().connect { effect, _ in requests.record(effect) }
+        XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
             // The app enables a control by asking the machine.
@@ -136,8 +140,8 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let before = session.machine.snapshot
         try session.send(.record)
         for late: CameraWorkflow.Action in [
-            .writerFinished(attempt: 4), .writerFailed(attempt: 0), .saveCompleted(result: .init(.succeeded, attempt: 5)),
-            .discardCompleted(result: .init(.failed, attempt: .max)), .preview(item: 0), .deleteItem(item: -1)
+            .writerFinished(attempt: 4), .writerFailed(attempt: 0), .saveCompleted(attempt: 5, outcome: .succeeded),
+            .discardCompleted(attempt: .max, outcome: .failed), .preview(item: 0), .deleteItem(item: -1)
         ] {
             XCTAssertFalse(try session.machine.isEnabled(late), "\(late)")
             XCTAssertThrowsError(try session.send(late), "\(late)")
@@ -156,39 +160,57 @@ final class LiveConfigurationSessionTests: XCTestCase {
     /// `requestLink` arrives at the central as `linkRequested`, and the central's `connectionsLost`
     /// disconnects a device that is not disconnected.
     @MainActor
-    private final class BluetoothApp: DeviceEffects {
-        var central: TransitionEffectSession<BluetoothLink.Central.Machine, BluetoothLink.Central.Action, CentralEffectRequests>!
-        var device: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectsRequests>!
+    private final class BluetoothApp {
+        /// A message one machine's handler passes to the other. A handler does not send: the app sends each message
+        /// after the send that made it returns.
+        private enum Message {
+            case central(BluetoothLink.Central.Action)
+            case device(BluetoothLink.Device.Action)
+        }
+
+        var central: MachineSession<BluetoothLink.Central.Machine>!
+        var device: MachineSession<BluetoothLink.Device.Machine>!
         var log: [String] = []
         var sent: (central: Set<BluetoothLink.Central.Action>, device: Set<BluetoothLink.Device.Action>) = ([], [])
+        private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.Machine.live().connect { _ in
-                { [unowned self] effect in
-                    self.log.append("\(effect)")
-                    if effect == .connectionsLost, (try? self.device.machine.isEnabled(.disconnect)) == true {
-                        self.send(.disconnect)
-                    }
-                }
+            central = try BluetoothLink.Central.Machine.live().connect { [unowned self] effect, _ in
+                self.log.append("\(effect)")
+                if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.Machine.live().connect { _ in self }
+            device = try BluetoothLink.Device.Machine.live().connect { [unowned self] effect, _ in
+                self.log.append("\(effect)")
+                if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
+            }
         }
-
-        func requestLink() {
-            log.append("requestLink")
-            send(.linkRequested)
-        }
-        func closeConnection() { log.append("closeConnection") }
-        func discoverServices() { log.append("discoverServices") }
 
         func send(_ action: BluetoothLink.Central.Action, file: StaticString = #filePath, line: UInt = #line) {
             sent.central.insert(action)
             XCTAssertNoThrow(try central.send(action), "central \(action)", file: file, line: line)
+            deliverMessages(file: file, line: line)
         }
 
         func send(_ action: BluetoothLink.Device.Action, file: StaticString = #filePath, line: UInt = #line) {
             sent.device.insert(action)
             XCTAssertNoThrow(try device.send(action), "device \(action)", file: file, line: line)
+            deliverMessages(file: file, line: line)
+        }
+
+        /// Sends the messages the handlers kept, in order, and those that their sends make in turn.
+        private func deliverMessages(file: StaticString, line: UInt) {
+            while !messages.isEmpty {
+                switch messages.removeFirst() {
+                case .central(let action):
+                    sent.central.insert(action)
+                    XCTAssertNoThrow(try central.send(action), "central \(action)", file: file, line: line)
+                case .device(let action):
+                    // A device that is already disconnected drops it.
+                    guard (try? device.machine.isEnabled(action)) == true else { continue }
+                    sent.device.insert(action)
+                    XCTAssertNoThrow(try device.send(action), "device \(action)", file: file, line: line)
+                }
+            }
         }
 
         /// Sends one action and compares both phases and the work requested since the last call.

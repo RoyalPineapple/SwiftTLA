@@ -66,14 +66,13 @@ private struct PlainScan: Equatable {
     }
 }
 
-/// A step that writes scalars under conditions steps like plain Swift through `successors`, `send` and a run,
-/// and fails in the same operand.
+/// A step that writes scalars under conditions steps like plain Swift through `successors` and `send`.
+/// A step that plain Swift finds failing is not sent: it traps in the author's method.
 struct ConditionalScalarStepTests {
-    @Test("a scalar step under conditions steps like plain Swift, with the same failing operand",
+    @Test("a scalar step under conditions steps like plain Swift",
           arguments: [[Int](), [2], [-1, 3], [3, 3, -1], [1, -1, 2]])
     func conditionalScalarSteps(input: [Int]) throws {
         typealias Machine = ConditionalScalarScan.Machine
-        var failures: [NativeMachineEvaluationError] = []
         var disabled = 0
         for start in try Machine.initialMachines(configuration: .init(input: input)) {
             var machine = start
@@ -87,7 +86,7 @@ struct ConditionalScalarStepTests {
                     switch plain.applying(action, input: input) {
                     case .next(let after):
                         #expect(try machine.successors(for: action).count == 1)
-                        try sent.send(action)
+                        try sent.step(action)
                         let state = sent.state
                         #expect(PlainScan(cursor: state.cursor, total: state.total, bound: state.bound,
                             parked: state.parked, label: after.label) == after)
@@ -96,16 +95,10 @@ struct ConditionalScalarStepTests {
                     case .disabled:
                         disabled += 1
                         #expect(try machine.successors(for: action).isEmpty)
-                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(action) }
+                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.step(action) }
                         #expect(sent.snapshot == prior)
-                    case .failure(let reason):
-                        failures.append(reason)
-                        #expect(throws: reason) { _ = try machine.successors(for: action) }
-                        #expect(throws: reason) { try sent.send(action) }
-                        #expect(sent.snapshot == prior)
-                        var run = machine
-                        #expect(throws: reason) { _ = try run.runToCompletion(maximumSteps: 100) }
-                        #expect(run.snapshot == prior)
+                    case .failure:
+                        break
                     }
                     if moved { continue walk }
                 }
@@ -113,12 +106,29 @@ struct ConditionalScalarStepTests {
             }
         }
         #expect(disabled > 0)
-        if input == [-1, 3] {
-            let big = Int.max
-            #expect(failures.contains(.integerOverflow(.addition, operands: [big, big])))
-            #expect(failures.contains(.integerOverflow(.addition, operands: [big, 3])))
-            #expect(failures.contains(.indexOutOfBounds(index: 3, count: 2)))
-            #expect(failures.contains(.indexOutOfBounds(index: 0, count: 2)))
+    }
+}
+
+// The steps plain Swift finds failing trap in the author's method, which stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension ConditionalScalarStepTests {
+    @Test("a scan whose condition overflows stops the process")
+    func overflowingConditionStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalScalarScan.Machine.makeMachine(
+                .init(cursor: 0, total: Int.max, bound: 1, parked: 0), configuration: .init(input: [2]))
+            _ = try? machine?.step(.scan)
+        }
+    }
+
+    @Test("a scan that reads past the end of the input stops the process")
+    func readPastInputStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ConditionalScalarScan.Machine.makeMachine(
+                .init(cursor: 0, total: 0, bound: 1, parked: 0), configuration: .init(input: []))
+            _ = try? machine?.step(.scan)
         }
     }
 }
+#endif

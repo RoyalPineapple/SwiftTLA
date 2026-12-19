@@ -21,7 +21,7 @@ struct SwiftStringFormalEncodingTests {
         #expect(projected.utf8.elementsEqual(expected.utf8))
 
         let rendered = try compiledFixture(StringLiteralModel.self, in: "../../Sources/UpstreamParity/ValidationModels/StringLiteralModel.swift").render().tlaBundle.tla
-        #expect(rendered.contains("text' = \(TLAValue.string(expected).description)"))
+        #expect(rendered.contains("LET __atomic_0 == \(TLAValue.string(expected).description) IN (TRUE /\\ text' = __atomic_0)"))
         #expect(rendered.contains(FormalStringEncoding.declaration))
         #expect(!rendered.contains("é"))
         #expect(try TLCValueParser.parse(TLAValue.string(expected).description)

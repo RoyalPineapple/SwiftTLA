@@ -1,48 +1,33 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
 
 // Public, non-frozen structs do not gain implicit Sendable conformance.
-@TLAModel(.fixture)
-public enum TransferableCounter {
+@TLAModel
+public struct TransferableCounter {
+    private(set) public var count: Int = 0
 
-    @_FixtureState public struct State {
-        public var count: Int = 0
+    @TLAName("transferableCounter") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TransferableCounter") { state in
-            Algorithm("transferableCounter", label: "TransferableCounter") {
-                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
-            }
-        }
+    @Step private mutating func advance() {
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-public enum ExplicitlyTransferableCounter: Sendable {
+@TLAModel
+public struct ExplicitlyTransferableCounter: Sendable {
+    private(set) public var count: Int = 0
 
-    @_FixtureState public struct State {
-        public var count: Int = 0
+    @TLAName("explicitlyTransferableCounter") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ExplicitlyTransferableCounter") { state in
-            Algorithm("explicitlyTransferableCounter", label: "ExplicitlyTransferableCounter") {
-                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
-            }
-        }
+    @Step private mutating func advance() {
+        count += 1
     }
 }
 
@@ -61,7 +46,7 @@ public enum ExplicitlyTransferableCounter: Sendable {
         requireSendable(ScenarioExpectations.Configuration.self)
         requireSendable(ScenarioExpectations.Machine.ValidationScenario.self)
         var machine = try TransferableCounter.Machine.makeMachine()
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 1)
     }
 }

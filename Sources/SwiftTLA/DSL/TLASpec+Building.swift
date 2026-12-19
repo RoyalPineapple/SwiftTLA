@@ -20,7 +20,6 @@ extension TLASpec {
     let components = scope.declarations + body
     self.init(name, components: components)
     parameters = scope.parameters
-    checkingRegisters = scope.checkingRegisters
   }
 
   package init<Effects: TransitionEffects>(_ name: String, effects: Effects.Type,
@@ -29,7 +28,6 @@ extension TLASpec {
     let body = builder(scope, Effects())
     self.init(name, components: scope.declarations + body)
     parameters = scope.parameters
-    checkingRegisters = scope.checkingRegisters
     observesTransitionEffects = true
   }
 

@@ -9,13 +9,13 @@ struct ConditionalPhaseDomain {
     }
 
     let restricted: Bool
-    var processes: Set<Int> = Set(1...2)
-    var phases: [Int: Phase]
+    private(set) var processes: Set<Int> = Set(1...2)
+    private(set) var phases: [Int: Phase]
 
     init(restricted: Bool) {
         self.restricted = restricted
-        phases = oneOf(Dictionary.all(from: 1...2, to: restricted ? Set([Phase.idle]) : Set([Phase.idle, Phase.active])))
+        phases = #anyOf(Dictionary.all(from: 1...2, to: restricted ? Set([Phase.idle]) : Set([Phase.idle, Phase.active])))
     }
 
-    @Action("Stay") mutating func stay() { require(true) }
+    @TLAName("Stay") @Action mutating func stay() throws { try #when(true) }
 }

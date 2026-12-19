@@ -7,20 +7,20 @@ package struct MixedStepComposition {
 
     private static let processes = Set([Process.only])
 
-    package var value = 0
-    @Control var advanced: [Process: Bool]
+    private(set) package var value = 0
+    private(set) var advanced: [Process: Bool]
 
     init() {
         advanced = Dictionary(uniqueKeysWithValues: Self.processes.map { process in (process, false) })
     }
 
-    @SwiftTLAMacros.Process("Advance")
-    mutating func advancing(@In(Set<Process>([.only])) process: Process) async {
-        while true { await advance(process) }
+    @TLAName("Advance") @SwiftTLAMacros.Process
+    private static func advancing(@In(Set<Process>([.only])) process: Process) async throws {
+        while true { try await advance(process) }
     }
 
-    @TLAName("advance") mutating func advance(_ process: Process) {
-        require(value < 2)
+    @TLAName("advance") @Step private mutating func advance(_ process: Process) throws {
+        try #when(value < 2)
         if advanced[process]! {
             value = 2
         } else {
@@ -29,8 +29,8 @@ package struct MixedStepComposition {
         advanced[process] = true
     }
 
-    @Action("reset") mutating func reset() {
-        require(value == 1)
+    @Action mutating func reset() throws {
+        try #when(value == 1)
         value = 0
     }
 

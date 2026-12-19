@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct IndependentCounter {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 5)
+    @Action mutating func advance() throws {
+        try #when(value < 5)
         value += 1
     }
 }

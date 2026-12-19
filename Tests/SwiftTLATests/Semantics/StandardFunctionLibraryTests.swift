@@ -3,14 +3,11 @@ import SwiftTLAMacros
 import Testing
 
 struct StandardFunctionLibraryTests {
-    @Test("pointwise maps the first domain with the typed callback and preserves missing-key failure")
+    @Test("pointwise maps the first domain with the typed callback")
     func pointwiseUsesFirstDomainAndCallback() throws {
         var machine = try PointwiseFunctionModel.Machine.makeMachine()
         try machine.send(.combine)
         #expect(machine.state.result == [1: 8, 3: 26])
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) { try machine.send(.missing) }
-        #expect(machine.snapshot == before)
     }
 
     @Test("range retains only values and restrict returns exactly the requested keys")
@@ -45,7 +42,7 @@ struct StandardFunctionLibraryTests {
 }
 
 extension StandardFunctionLibraryTests {
-    @Test("typed collection utilities preserve duplicate, empty and missing-last behavior")
+    @Test("typed collection utilities preserve duplicate and empty behavior")
     func collectionUtilities() throws {
         var machine = try StandardUtilityModel.Machine.makeMachine()
         try machine.send(.inspect)
@@ -54,7 +51,7 @@ extension StandardFunctionLibraryTests {
         try machine.send(.inspect)
         #expect(machine.state.overlaps)
         try machine.send(.last)
-        #expect(machine.state.last == 2)
+        #expect(machine.state.lastItem == 2)
 
         try machine.send(.clear)
         try machine.send(.inspect)
@@ -62,9 +59,6 @@ extension StandardFunctionLibraryTests {
         #expect(machine.state.empty)
         try machine.send(.inspect)
         #expect(!machine.state.overlaps)
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 0)) { try machine.send(.last) }
-        #expect(machine.snapshot == before)
 
         let model = try compiledFixture(StandardUtilityModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let bundle = try model.render().tlaBundle
@@ -111,3 +105,18 @@ extension StandardFunctionLibraryTests {
         #expect(bundle.tla.contains("ZeroBasedSequenceOperators!lexicographicallyPrecedesOrEquals("))
     }
 }
+
+// The last element of an empty array is a read outside it: the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension StandardFunctionLibraryTests {
+    @Test("the last element of an empty array stops the process")
+    func missingLastStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? StandardUtilityModel.Machine.makeMachine()
+            _ = try? machine?.send(.clear)
+            _ = try? machine?.send(.last)
+        }
+    }
+}
+#endif

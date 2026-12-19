@@ -28,7 +28,7 @@ struct CheckingAttributeBindingTests {
         @TLAModel struct ForeignCheckingAttributeControl {
             var value: Int = 0
             @CompilerFixtures.\(name) var atMostZero: Bool { value == 0 }
-            @Action("advance") mutating func advance() { value = 1 }
+            @Action mutating func advance() { value = 1 }
         }
         """
         let reason = "Use @\(name) or @SwiftTLAMacros.\(name)."

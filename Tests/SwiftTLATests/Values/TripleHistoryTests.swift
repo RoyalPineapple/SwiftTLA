@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -16,28 +15,16 @@ struct TripleHistoryTests {
         #expect(machine.state.history == Triple(first: 1, second: 0, third: "recorded"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: token)
             == .tuple([.int(1), .int(0), .string("recorded")]))
-        #expect(try compiledFixture(TripleHistoryModel.self, in: "TripleHistoryTests.swift").render().tlaBundle.root.tla.contains("<<0, 0, \"init\">>"))
+        let rendered = try compiledFixture(TripleHistoryModel.self, in: "TripleHistoryTests.swift").render()
+        #expect(rendered.tlaBundle.root.tla.contains("<<0, 0, \"init\">>"))
     }
 }
 
-@TLAModel(.fixture)
-private enum TripleHistoryModel {
-    @_FixtureState struct State {
-        var history: Triple<Int, Int, FormalString>
-    }
+@TLAName("TripleHistory") @TLAModel
+struct TripleHistoryModel {
+    private(set) var history: Triple<Int, Int, String> = Triple(first: 0, second: 0, third: "init")
 
-    enum Action: String, CaseIterable, Sendable {
-        case record
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TripleHistory") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                history: .value(Triple(first: 0, second: 0, third: "init")))
-
-            Do(Action.record) {
-                Assign(state.history, to: Triple.literal(state.history.first() + 1, state.history.second(), "recorded"))
-            }
-        }
+    @Action mutating func record() {
+        history = Triple(first: history.first + 1, second: history.second, third: "recorded")
     }
 }

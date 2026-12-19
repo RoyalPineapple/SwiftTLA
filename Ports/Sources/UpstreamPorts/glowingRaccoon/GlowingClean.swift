@@ -9,11 +9,11 @@ package struct GlowingCleanModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    package var tee: String = "Hot"
-    package var primer: Int
-    package var dna: Int
-    package var template: Int = 0
-    package var hybrid: Int = 0
+    private(set) package var tee: String = "Hot"
+    private(set) package var primer: Int
+    private(set) package var dna: Int
+    private(set) package var template: Int = 0
+    private(set) package var hybrid: Int = 0
 
     init(initialDNA: Int, initialPrimer: Int) {
         self.initialDNA = initialDNA
@@ -24,46 +24,49 @@ package struct GlowingCleanModel {
 
     var total: Int { template + primer + 2 * (dna + hybrid) }
 
-    @Action("heat") mutating func heat() {
-        require(tee == "Hot")
+    @Action mutating func heat() throws {
+        try #when(tee == "Hot")
         tee = "TooHot"
-        primer = primer + hybrid
-        template = template + hybrid + 2 * dna
+        primer += hybrid
+        template += hybrid + 2 * dna
         dna = 0
         hybrid = 0
     }
 
-    @Action("cool") mutating func cool() {
-        require(tee == "TooHot")
+    @Action mutating func cool() throws {
+        try #when(tee == "TooHot")
         tee = "Hot"
     }
 
-    @Action("anneal") mutating func anneal() {
-        require(tee == "Hot")
-        let k = oneOf(1...(primer < template ? primer : template))
+    @Action mutating func anneal() throws {
+        try #when(tee == "Hot")
+        // `1..natMin(primer, template)` is empty in TLA+ when the minimum is 0; a Swift range would stop the process there.
+        let limit = primer < template ? primer : template
+        try #when(limit >= 1)
+        let k = try #oneOf(1...limit)
         tee = "Warm"
-        primer = primer - k
-        template = template - k
-        hybrid = hybrid + k
+        primer -= k
+        template -= k
+        hybrid += k
     }
 
-    @Action("extend") mutating func extend() {
-        require(tee == "Warm")
+    @Action mutating func extend() throws {
+        try #when(tee == "Warm")
         tee = "Hot"
-        dna = dna + hybrid
+        dna += hybrid
         hybrid = 0
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set<String>(["Warm", "Hot", "TooHot"]).contains(tee)
             && primer >= 0 && dna >= 0 && template >= 0 && hybrid >= 0
     }
 
-    @Invariant("primerPositive") var primerPositive: Bool { primer >= 0 }
+    @Invariant var primerPositive: Bool { primer >= 0 }
 
-    @Invariant("preservationInvariant") var preservationInvariant: Bool { total == initialPrimer + 2 * initialDNA }
+    @Invariant var preservationInvariant: Bool { total == initialPrimer + 2 * initialDNA }
 
-    @Temporal("preservationProperty") var preservationProperty: TemporalProperty {
+    @Temporal var preservationProperty: TemporalProperty {
         .alwaysStep(on: total) { before, after in before == after }
     }
 }

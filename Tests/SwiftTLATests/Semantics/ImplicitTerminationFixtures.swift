@@ -1,33 +1,19 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ImplicitTerminationCounter {
-    @_FixtureState struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
+/// A fair process with one guarded turn. The compiler adds the `Terminating` case for the finished process.
+@Fair
+@TLAModel
+struct ImplicitTerminationCounter {
+    private(set) var value: Int = 0
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Algorithm("counter", fairness: .weak) {
-            Do(Action.advance, when: state.value < 5) {
-                state.value += 1
-                Stop()
-            }
-        }
+    @TLAName("counter") @Process
+    private static func run() async throws {
+        try await advance()
     }
-}
 
-@TLAModel(.fixture)
-enum ExplicitTerminationCounter {
-    @_FixtureState struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
-
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Algorithm("counter", fairness: .weak) {
-            Do(Action.advance, when: state.value < 5) {
-                state.value += 1
-                Stop()
-            }
-        }
+    @Step private mutating func advance() throws {
+        try #when(value < 5)
+        value += 1
     }
 }

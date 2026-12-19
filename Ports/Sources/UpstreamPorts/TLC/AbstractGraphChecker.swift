@@ -3,7 +3,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TestMCReachability")
+@Fair
+@TLAName("TestMCReachability") @TLAModel
 package struct AbstractGraphChecker {
     package typealias Edge = Pair<Int, Int>
     package typealias Pending = Triple<Int, Int, Int>
@@ -12,13 +13,13 @@ package struct AbstractGraphChecker {
     package let violations: Set<Int>
     package let graph: [Set<Int>]
 
-    @TLAName("S") package var s: Set<Int>
-    @TLAName("C") package var c: Set<Int> = []
-    package var successors: Set<Pending> = []
-    package var done: Bool = false
-    @TLAName("T") package var tree: Set<Edge> = []
-    package var counterexample: [Int] = []
-    @TLAName("L") package var levels: [Int: Int] = [:]
+    @TLAName("S") private(set) package var s: Set<Int>
+    @TLAName("C") private(set) package var c: Set<Int> = []
+    private(set) package var successors: Set<Pending> = []
+    private(set) package var done: Bool = false
+    @TLAName("T") private(set) package var tree: Set<Edge> = []
+    private(set) package var counterexample: [Int] = []
+    @TLAName("L") private(set) package var levels: [Int: Int] = [:]
 
     init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>]) {
         self.initials = initials
@@ -27,20 +28,20 @@ package struct AbstractGraphChecker {
         s = initials
     }
 
-    @Action("InitCheck") mutating func initial() {
-        require(!done && successors.isEmpty)
-        let node = oneOf(s.subtracting(c))
+    @TLAName("InitCheck") @Action mutating func initial() throws {
+        try #when(!done && successors.isEmpty)
+        let node = try #oneOf(s.subtracting(c))
         c.insert(node)
         levels.updateValue(0, forKey: node)
         done = violations.contains(node)
         if violations.contains(node) { counterexample = [node] }
     }
 
-    @Action("Explore") mutating func explore() {
-        require(!done && successors.isEmpty && s.isSubset(of: c))
-        let node = oneOf(s)
+    @TLAName("Explore") @Action mutating func explore() throws {
+        try #when(!done && successors.isEmpty && s.isSubset(of: c))
+        let node = try #oneOf(s)
         // Node names remain one-based even though Swift arrays start at zero.
-        let neighbors = graph[node - 1].subtracting(Set([node]))
+        let neighbors = graph[node - 1].subtracting([node])
         let fresh = neighbors.subtracting(c)
         s.remove(node)
         successors = Set(fresh.map { target in Triple(first: levels[node]! + 1, second: target, third: node) })
@@ -49,9 +50,9 @@ package struct AbstractGraphChecker {
         if neighbors.isEmpty { counterexample = [node] }
     }
 
-    @Action("Each") mutating func each() {
-        require(!done)
-        let item = oneOf(successors)
+    @TLAName("Each") @Action mutating func each() throws {
+        try #when(!done)
+        let item = try #oneOf(successors)
         let node = item.second
         successors.remove(item)
         c.insert(node)
@@ -61,21 +62,19 @@ package struct AbstractGraphChecker {
         if violations.contains(node) { counterexample = [item.third, node] }
     }
 
-    @Action("Trc") mutating func trace() {
-        require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
-        let parent = tree.first(where: { edge in edge.second == counterexample[0] })!
+    @TLAName("Trc") @Action mutating func trace() throws {
+        try #when(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
+        let parent = #choose(from: tree) { edge in edge.second == counterexample[0] }
         counterexample = [parent.first] + counterexample
     }
 
-    @Action("Terminating") mutating func stop() { require(done) }
+    @TLAName("Terminating") @Action mutating func stop() throws { try #when(done) }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Temporal("Termination") var termination: TemporalProperty {
+    @TLAName("Termination") @Temporal var termination: TemporalProperty {
         .eventually(done || (s.isEmpty && successors.isEmpty))
     }
 
-    @Temporal("Live") var live: TemporalProperty {
+    @TLAName("Live") @Temporal var live: TemporalProperty {
         .conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
             && violations.contains(counterexample[counterexample.count - 1]) && initials.contains(counterexample[0])), else: .always(true))
     }

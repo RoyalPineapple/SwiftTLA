@@ -118,12 +118,6 @@ struct SearchAgreementTests {
         #expect(exhaustive.transitions.count == 2)
     }
 
-    @Test("A reached alternative failure survives the state limit on a later successful sibling")
-    func stateLimitPreservesEarlierAlternativeFailure() throws {
-        try expectEarlierFailure(EitherBranchDivisionFailureModel.Machine.makeMachine(), action: .pick)
-        try expectEarlierFailure(MixedCandidateDivisionFailureModel.Machine.makeMachine(), action: .pick)
-    }
-
     private func expectEarlierFailure<Machine: StateMachine>(_ initial: Machine, action: Machine.Action) throws {
         let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
         let failure = MachineActionEvaluationFailure(action: action, reason: .divisionByZero)
@@ -162,55 +156,6 @@ struct SearchAgreementTests {
         #expect(observed == [failure])
     }
 
-    @Test("A state limit still stops before an unevaluated failing alternative")
-    func stateLimitDoesNotReachLaterFailure() throws {
-        let initial = try SendCandidateOrderModel.Machine.makeMachine()
-        let report = try initial.checkReport(properties: [], checkDeadlock: false, maximumStates: 1)
-        guard case .incomplete = report.outcome else {
-            Issue.record("Expected the state limit before the later division by zero")
-            return
-        }
-    }
-
-    // A failing step ends the check with the error the step throws. The streaming search, which
-    // does not keep a graph, records it and goes on.
-    @Test("A failing step ends the check with the step's error")
-    func stepEvaluationFailure() throws {
-        typealias Machine = SearchAgreementFailingStep.Machine
-        let initial = try Machine.makeMachine()
-        let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
-        let thrown = MachineActionEvaluationFailure<Machine.Action>(action: .divide, reason: .divisionByZero)
-
-        var reported: [(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)] = []
-        let exhaustive = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
-            checking: checks, stopOnViolation: false) { event in
-            if case .evaluationFailure(let source, let action, let reason) = event {
-                reported.append((source, action, reason))
-            }
-        }
-        #expect(exhaustive.completion == .evaluationFailure(.divisionByZero))
-        #expect(exhaustive.firstEvaluationFailure == .divisionByZero)
-        #expect(exhaustive.states == 3 && exhaustive.edges == 3)
-        #expect(reported.count == 1)
-        #expect(reported.first?.source == 0 && reported.first?.action == .divide)
-        #expect(reported.first?.reason == .divisionByZero)
-        #expect(throws: thrown) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 10, checking: checks)
-        }
-
-        let decisive = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
-            checking: checks, stopOnViolation: true) { _ in }
-        #expect(decisive.completion == .evaluationFailure(.divisionByZero))
-        #expect(decisive.states == 1 && decisive.edges == 0)
-        #expect(throws: thrown) {
-            try ReachabilityGraph.check(initialMachines: [initial], maximumStates: 10, checking: checks)
-        }
-        // The graph-keeping run stops at the failure even when the budget would end a longer run.
-        #expect(throws: thrown) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 1, checking: checks)
-        }
-    }
-
     // The graph keeps every state that matches a goal; the result names the first one found.
     @Test("The graph keeps every goal state and names the first one found")
     func reachabilityGoalMatchedByTwoStates() throws {
@@ -241,7 +186,7 @@ struct SearchAgreementTests {
 
     @Test("explore, check and checkReport honour a scenario's VIEW")
     func viewedScenario() throws {
-        let scenario = try #require(SearchAgreementViewedCounter.Machine.validationScenarios().first)
+        let scenario = try #require(SearchAgreementViewedCounter.scenarios().first)
         #expect(scenario.usesView)
 
         let streamed = try scenario.runValidation(maximumStates: 10, checking: scenario.checking,
@@ -283,7 +228,7 @@ struct SearchAgreementTests {
                 "Invariants and reachability also check applicable constraint boundaries.",
             ])
         }
-        let scenarios = try Machine.validationScenarios()
+        let scenarios = try SearchAgreementViewedInvariants.scenarios()
         let merged = try #require(scenarios.first { $0.name == "merged" })
         let separate = try #require(scenarios.first { $0.name == "separate" })
         #expect(merged.usesView && separate.usesView)

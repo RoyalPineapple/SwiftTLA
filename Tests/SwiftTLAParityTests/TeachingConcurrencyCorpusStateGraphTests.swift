@@ -71,11 +71,11 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         var writing = machine
         let readFirst = TeachingSimpleRegularModel.Action.readPredecessor(process: 0)
-        try writing.send(.beginWrite(process: 0))
-        try writing.send(.finishWrite(process: 0))
-        try writing.send(.beginWrite(process: 1))
+        try writing.step(.beginWrite(process: 0))
+        try writing.step(.finishWrite(process: 0))
+        try writing.step(.beginWrite(process: 1))
         let beforeRead = writing.snapshot
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try writing.send(readFirst) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try writing.step(readFirst) }
         #expect(writing.snapshot == beforeRead)
         let alternatives = try writing.successors(for: readFirst)
         #expect(alternatives.count == 2)
@@ -84,8 +84,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
             let intermediate = try outcome.formalProjection(of: outcome.snapshot)
             #expect(intermediate.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("a2")]))
             #expect(try outcome.enabledActions() == [.finishWrite(process: 1)])
-            try outcome.send(.finishWrite(process: 1))
-            try outcome.send(.readPredecessor(process: 1))
+            try outcome.step(.finishWrite(process: 1))
+            try outcome.step(.readPredecessor(process: 1))
             #expect(outcome.state.observations[1] == 1)
             let completed = outcome.snapshot
             let projection = try outcome.formalProjection(of: completed)
@@ -94,7 +94,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
             #expect(enabled.count == 1)
             let terminal = try #require(enabled.first)
             #expect(try outcome.formalCall(for: terminal).name == "Terminating")
-            try outcome.send(terminal)
+            try outcome.step(terminal)
             #expect(outcome.snapshot == completed)
         }
     }

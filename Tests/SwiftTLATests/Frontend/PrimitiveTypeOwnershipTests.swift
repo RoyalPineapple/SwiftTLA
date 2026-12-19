@@ -18,14 +18,14 @@ struct PrimitiveTypeOwnershipTests {
                 enum Bool: Swift.String, CaseIterable, Sendable { case before, after }
                 enum String: Swift.Int, CaseIterable, Sendable { case before = 17, after = 19 }
 
-                var nominalNumber: Int = Int.min
-                var nominalFlag: Bool = Bool.before
-                var nominalText: String = String.before
-                var number: Swift.Int = Swift.Int.min
-                var flag: Swift.Bool = false
-                var text: Swift.String = "begin"
+                private(set) var nominalNumber: Int = Int.min
+                private(set) var nominalFlag: Bool = Bool.before
+                private(set) var nominalText: String = String.before
+                private(set) var number: Swift.Int = Swift.Int.min
+                private(set) var flag: Swift.Bool = false
+                private(set) var text: Swift.String = "begin"
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     nominalNumber = Int.max
                     nominalFlag = Bool.after
                     nominalText = String.after
@@ -48,7 +48,7 @@ struct PrimitiveTypeOwnershipTests {
                 static func main() throws {
                     var machine = try NominalPrimitiveNames.Machine.makeMachine()
                     show(machine.state)
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     show(machine.state)
                 }
 
@@ -77,11 +77,11 @@ struct PrimitiveTypeOwnershipTests {
                 typealias Bool = Swift.String
                 typealias String = Swift.Int
 
-                var flag: Int = false
-                var text: Bool = "begin"
-                var number: String = 7
+                private(set) var flag: Int = false
+                private(set) var text: Bool = "begin"
+                private(set) var number: String = 7
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     flag = !flag
                     text = "end"
                     number += 1
@@ -97,7 +97,7 @@ struct PrimitiveTypeOwnershipTests {
                 static func main() throws {
                     var machine = try PrimitiveAliases.Machine.makeMachine()
                     show(machine.state)
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     show(machine.state)
                 }
 
@@ -148,13 +148,13 @@ struct PrimitiveTypeOwnershipTests {
                 typealias Swift = PrimitiveLookalikes
                 var payload: \(type) = \(target.initial)
 
-                @Action("advance") mutating func advance() {
+                @Action mutating func advance() {
                     payload = \(target.successor)
                 }
             }
             """
         let plainSource = source.replacingOccurrences(of: "@TLAModel\n", with: "")
-            .replacingOccurrences(of: #"@Action("advance") "#, with: "")
+            .replacingOccurrences(of: "@Action ", with: "")
         let plainClient = """
             @main struct Probe {
                 static func main() {

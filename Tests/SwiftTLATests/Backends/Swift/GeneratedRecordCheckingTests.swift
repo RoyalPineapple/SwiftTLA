@@ -9,31 +9,25 @@ struct GeneratedRecordCheckingTests {
         #expect(machines.count == 1)
         let successors = try initial.successors().map(\.machine)
         #expect(successors.map { $0.state.packet.count }.sorted() == [1, 1, 2, 2])
-        #expect(Set(successors.map(\.state)).count == 2)
+        #expect(Set(successors.map(\.state)).count == 4)
         #expect(Set(successors.map(\.snapshot)).count == 4)
-        let local = try #require(TLAStateProjection.Token(validating: "localPacket"))
-        let expectedHidden: Set<TLAValue> = [
-            .function([.int(0): .record(["count": .int(1), "ready": .bool(false)])]),
-            .function([.int(0): .record(["count": .int(2), "ready": .bool(false)])])
-        ]
         for count in [1, 2] {
-            let samePublicState = successors.filter { $0.state.packet.count == count }
-            #expect(Set(samePublicState.map(\.state)).count == 1)
-            #expect(Set(samePublicState.map(\.snapshot)).count == 2)
-            #expect(Set(try samePublicState.map {
-                try initial.formalProjection(of: $0.snapshot).value(for: local)
-            }) == expectedHidden)
+            let sameCount = successors.filter { $0.state.packet.count == count }
+            #expect(Set(sameCount.map { $0.state.localPacket[0]!.count }) == [1, 2])
         }
         let initialState = initial.state
         let changedHistory = GeneratedSwiftRecord.State(packet: initialState.packet,
             previousCount: initialState.previousCount,
-            history: [GeneratedSwiftRecord.Packet(count: 9, ready: false)], archive: initialState.archive, lookup: initialState.lookup)
+            history: [GeneratedSwiftRecord.Packet(count: 9, ready: false)], archive: initialState.archive, lookup: initialState.lookup,
+            localPacket: initialState.localPacket)
         let changedArchive = GeneratedSwiftRecord.State(packet: initialState.packet,
             previousCount: initialState.previousCount, history: initialState.history,
-            archive: [GeneratedSwiftRecord.Packet(count: 9, ready: false), .init(count: 1, ready: false)], lookup: initialState.lookup)
+            archive: [GeneratedSwiftRecord.Packet(count: 9, ready: false), .init(count: 1, ready: false)], lookup: initialState.lookup,
+            localPacket: initialState.localPacket)
         let sameState = GeneratedSwiftRecord.State(packet: initialState.packet,
             previousCount: initialState.previousCount, history: initialState.history,
-            archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: initialState.lookup)
+            archive: [.init(count: 1, ready: false), .init(count: 0, ready: false)], lookup: initialState.lookup,
+            localPacket: initialState.localPacket)
         #expect(initialState == sameState)
         for changed in [changedHistory, changedArchive] {
             #expect(initialState != changed)

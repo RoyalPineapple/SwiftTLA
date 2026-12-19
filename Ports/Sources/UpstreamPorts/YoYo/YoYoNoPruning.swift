@@ -4,7 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCYoYoNoPruning")
+@Fair
+@TLAName("MCYoYoNoPruning") @TLAModel
 package struct YoYoNoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up
@@ -29,10 +30,10 @@ package struct YoYoNoPruningModel {
     @TLAName("Nodes") package let nodes: Set<Int>
     @TLAName("Edges") package let edges: Set<Set<Int>>
 
-    @TLAName("phase") package var phases: [Int: Direction]
-    package var incoming: [Int: Set<Int>]
-    package var outgoing: [Int: Set<Int>]
-    package var mailbox: [Int: Set<Message>]
+    @TLAName("phase") private(set) package var phases: [Int: Direction]
+    private(set) package var incoming: [Int: Set<Int>]
+    private(set) package var outgoing: [Int: Set<Int>]
+    private(set) package var mailbox: [Int: Set<Message>]
 
     init(nodes: Set<Int>, edges: Set<Set<Int>>) {
         self.nodes = nodes
@@ -75,7 +76,7 @@ package struct YoYoNoPruningModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        values.first { value in values.allSatisfy { other in value <= other } }!
+        values.min()!
     }
 
     static func deliver(_ message: Message, to targets: Set<Int>, mailbox: [Int: Set<Message>], nodes: Set<Int>) -> [Int: Set<Message>] {
@@ -84,41 +85,41 @@ package struct YoYoNoPruningModel {
         })
     }
 
-    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .down)
-        require(incoming[node]!.isEmpty)
+    @TLAName("DownSource") @Action mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
+        try #when(phases[node]! == .down)
+        try #when(incoming[node]!.isEmpty)
         mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .down)
-        require(!incoming[node]!.isEmpty)
+    @TLAName("DownOther") @Action mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
+        try #when(phases[node]! == .down)
+        try #when(!incoming[node]!.isEmpty)
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
-        require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
+        try #when(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
         let value = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
         mailbox = Self.deliver(Self.downMessage(from: node, value: value), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .up)
-        require(incoming[node]!.isEmpty)
+    @TLAName("UpSource") @Action mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
+        try #when(phases[node]! == .up)
+        try #when(incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         outgoing[node] = outgoing[node]!.subtracting(rejected)
         incoming[node] = rejected
         mailbox[node] = mailbox[node]!.subtracting(replies)
         phases[node] = .down
     }
 
-    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .up)
-        require(!incoming[node]!.isEmpty)
+    @TLAName("UpOther") @Action mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
+        try #when(phases[node]! == .up)
+        try #when(!incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let previous = incoming[node]!
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) && previous.contains(Self.sender(of: message)) }
         let minimum = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
@@ -128,7 +129,7 @@ package struct YoYoNoPruningModel {
             ? outgoing[node]!.union(previous.subtracting(best)) : outgoing[node]!.subtracting(rejected).union(previous)
         let accepted = rejected.isEmpty
         let consumed = replies.union(proposals)
-        mailbox = Swift.Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+        mailbox = Dictionary(uniqueKeysWithValues: nodes.map { recipient in
             (recipient, previous.contains(recipient)
                 ? mailbox[recipient]!.union([Self.upMessage(from: node,
                     reply: accepted && best.contains(recipient) ? Reply.yes : Reply.no)])
@@ -139,9 +140,7 @@ package struct YoYoNoPruningModel {
         phases[node] = .down
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(phases.keys) == nodes && Set(incoming.keys) == nodes
             && Set(outgoing.keys) == nodes && Set(mailbox.keys) == nodes && nodes.allSatisfy { node in
                 incoming[node]!.union(outgoing[node]!).allSatisfy { peer in edges.contains(Set([node, peer])) }
@@ -163,7 +162,7 @@ package struct YoYoNoPruningModel {
             }
     }
 
-    @Invariant("NeighborInv") var neighborInvariant: Bool {
+    @TLAName("NeighborInv") @Invariant var neighborInvariant: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
             outgoing[node]!.contains(peer) == (incoming[peer]!.contains(node)
                 || (outgoing[peer]!.contains(node)
@@ -182,10 +181,10 @@ package struct YoYoNoPruningModel {
         }
     }
 
-    @Temporal("NoNewSource") var noNewSource: TemporalProperty {
+    @TLAName("NoNewSource") @Temporal var noNewSource: TemporalProperty {
         .alwaysStep(on: sources) { before, after in after.isSubset(of: before) }
     }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventuallyAlways(stable) }
+    @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventuallyAlways(stable) }
 }
 
 package enum YoYoNoPruningChecks {

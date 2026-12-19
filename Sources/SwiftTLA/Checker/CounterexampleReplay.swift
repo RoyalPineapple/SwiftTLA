@@ -21,9 +21,10 @@ public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible 
     }
 }
 
-/// A generated machine that exposes action dispatch.
+/// A generated machine that exposes action dispatch: `step(_:)` takes one action as one step and nothing more, as a
+/// trace records it. An application's `send(_:)` takes the inside steps after its input too (`LiveMachine`).
 public protocol PublicDispatchMachine: GeneratedModelMachine {
-    mutating func send(_ action: Action) throws
+    mutating func step(_ action: Action) throws
 }
 
 /// The endpoint after checking the snapshots and configuration of a recorded counterexample.
@@ -138,6 +139,6 @@ extension SafetyCounterexample where Machine: PublicDispatchMachine {
     /// Calls public send and compares the complete snapshot at every recorded step.
     /// A refused or ambiguous action stops replay at that step.
     public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
-        try replay(from: start, dispatch: .publicSend) { try $0.send($1) }
+        try replay(from: start, dispatch: .publicSend) { try $0.step($1) }
     }
 }

@@ -3,28 +3,32 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScopedControlProjectionMachine {
-    @Process("algorithm")
-    mutating func run() async {
-        await start()
-        await finish()
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await start()
+        try await outer()
+        try await finish()
     }
 
-    mutating func start() async { await outer() }
+    @Step private func start() {}
 
-    @Procedure
-    mutating func outer() async {
+    private mutating func outer() async {
         await outerEnter()
+        await inner()
         await resume()
     }
 
     @TLAName("enter")
-    mutating func outerEnter() { inner() }
+    @Step private func outerEnter() {}
 
-    func resume() {}
+    @Step private func resume() {}
 
-    @Procedure
+    private mutating func inner() async {
+        await innerEnter()
+    }
+
     @TLAName("enter")
-    func inner() {}
+    @Step private func innerEnter() {}
 
-    func finish() {}
+    @Step private func finish() {}
 }

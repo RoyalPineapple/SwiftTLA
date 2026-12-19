@@ -27,9 +27,9 @@ enum DictionaryKeyExtensionFixture {
         struct ExtensionDictionaryKeys {
             \(keyDeclaration(formal: true))
 
-            var entries: [Key: Int] = [Key(id: 1, group: false): 11]
+            private(set) var entries: [Key: Int] = [Key(id: 1, group: false): 11]
 
-            @Action("insert") mutating func insert() {
+            @Action mutating func insert() {
                 entries.updateValue(22, forKey: Key(id: 2, group: false))
             }
         }
@@ -48,9 +48,9 @@ enum DictionaryKeyExtensionFixture {
                 var note: Int
             }
 
-            var box: Box = Box(entries: [Key(id: 1, group: false): 11], note: 7)
+            private(set) var box: Box = Box(entries: [Key(id: 1, group: false): 11], note: 7)
 
-            @Action("insert") mutating func insert() {
+            @Action mutating func insert() {
                 box.entries.updateValue(22, forKey: Key(id: 2, group: false))
             }
         }

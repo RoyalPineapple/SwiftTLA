@@ -5,45 +5,59 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LanguageExecutionBoundaryTests {
-    @Test("A reversed model range is empty and contributes no transition")
-    func reversedChoiceRange() throws {
+    @Test("A one-value model range contributes one transition")
+    func singletonChoiceRange() throws {
         typealias Machine = LanguageExecutionBoundaryModel.Machine
-        var empty = try Machine.makeMachine(.init(limit: 0, key: 1, table: [1: 8], value: 0))
-        let entry = empty.snapshot
-        #expect(try !empty.isEnabled(.pick))
-        #expect(try empty.successors(for: .pick).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try empty.send(.pick) }
-        #expect(empty.snapshot == entry)
-
         var singleton = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
         #expect(try singleton.isEnabled(.pick))
         #expect(try singleton.successors(for: .pick).map(\.state.value) == [1])
-        try singleton.send(.pick)
+        try singleton.step(.pick)
         #expect(singleton.state.value == 1)
     }
 
-    @Test("A reached missing key fails and a preceding guard suppresses the read")
+    #if os(macOS) || os(Linux)
+    /// `1...limit` with `limit` 0 is a reversed range, which stops the process as plain Swift does: the check catches the
+    /// stop in a child process.
+    @Test("A reversed model range stops the process")
+    func reversedChoiceRange() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            let empty = try? LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 0, key: 1, table: [1: 8], value: 0))
+            _ = try? empty?.successors(for: .pick)
+        }
+    }
+
+    /// `table[key]!` with a key the table does not hold unwraps nil, which stops the process.
+    @Test("A reached read of a missing key stops the process")
+    func missingKeyStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            let missing = try? LanguageExecutionBoundaryModel.Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
+            _ = try? missing?.successors(for: .read)
+        }
+    }
+    #endif
+
+    @Test("A preceding guard suppresses a read of a missing key")
     func missingOrSkippedKey() throws {
         typealias Machine = LanguageExecutionBoundaryModel.Machine
         var missing = try Machine.makeMachine(.init(limit: 1, key: 2, table: [1: 8], value: 0))
         let entry = missing.snapshot
-        #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) { try missing.send(.read) }
-        #expect(missing.snapshot == entry)
         #expect(try !missing.isEnabled(.guardedRead))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try missing.send(.guardedRead) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try missing.step(.guardedRead) }
         #expect(missing.snapshot == entry)
 
         var found = try Machine.makeMachine(.init(limit: 1, key: 1, table: [1: 8], value: 0))
-        try found.send(.read)
+        try found.step(.read)
         #expect(found.state.value == 8)
     }
 
-    @Test("An ordinary async call cannot suspend an atomic process turn")
+    @Test("A procedure cannot await an ordinary async method")
     func rejectsSuspension() throws {
         let source = """
             @TLAModel struct SuspendedTurn {
                 var value: Int = 0
-                @Process mutating func run() async { await update() }
+                @Process static func run() async throws { try await update() }
                 mutating func update() async { await wait() }
                 func wait() async {}
             }
@@ -53,7 +67,7 @@ struct LanguageExecutionBoundaryTests {
             _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("Compiled an arbitrary async call inside a turn")
         } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "Only a call to a declared @Procedure may be awaited inside a turn.")
+            #expect(diagnostic.message == "A procedure awaits only the model's synchronous steps and other procedures.")
             #expect(diagnostic.source.contains("await wait()"))
         }
     }

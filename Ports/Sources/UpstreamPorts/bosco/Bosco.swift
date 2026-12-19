@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "bosco")
+@TLAName("bosco") @TLAModel
 package struct BoscoModel {
     package enum Echo: String, CaseIterable, Sendable {
         case zero = "ECHO0", one = "ECHO1"
@@ -27,15 +27,15 @@ package struct BoscoModel {
     @TLAName("T") package let tolerance: Int
     @TLAName("F") package let faultyCount: Int
 
-    @TLAName("pc") package var phase: [Int: Phase]
-    @TLAName("rcvd") package var received: [Int: Set<Vote>]
-    package var sent: Set<Vote> = []
+    @TLAName("pc") private(set) package var phase: [Int: Phase]
+    @TLAName("rcvd") private(set) package var received: [Int: Set<Vote>]
+    private(set) package var sent: Set<Vote> = []
 
     init(population: Int, tolerance: Int, faultyCount: Int) {
         self.population = population
         self.tolerance = tolerance
         self.faultyCount = faultyCount
-        phase = oneOf(Dictionary.all(from: 1...(population - faultyCount), to: [Phase.v0, Phase.v1]))
+        phase = #anyOf(Dictionary.all(from: 1...(population - faultyCount), to: [Phase.v0, Phase.v1]))
         received = Dictionary(uniqueKeysWithValues: (1...(population - faultyCount)).map { process in
             (process, Set<Vote>())
         })
@@ -57,9 +57,9 @@ package struct BoscoModel {
     var decideAt: Int { (population + 3 * tolerance) / 2 + 1 }
     var proposeAt: Int { (population - tolerance) / 2 + 1 }
 
-    @Action("Step") mutating func receiveAndAdvance(@In(\Self.correct) process: Int) {
-        let inbox = oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
-        require(received[process]!.isSubset(of: inbox))
+    @TLAName("Step") @Action mutating func receiveAndAdvance(@In(\Self.correct) process: Int) throws {
+        let inbox = try #oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
+        try #when(received[process]!.isSubset(of: inbox))
         received[process] = inbox
         let zeros = inbox.filter { vote in vote.echo == Echo.zero }.count
         let ones = inbox.filter { vote in vote.echo == Echo.one }.count
@@ -68,40 +68,40 @@ package struct BoscoModel {
         let canDecide = reachedQuorum && (previousPhase == .s0 || previousPhase == .s1)
         let canPropose = canDecide && zeros < decideAt && ones < decideAt
 
-        let move = oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
 
         switch move {
         case .sendZero:
-            require(previousPhase == .v0)
+            try #when(previousPhase == .v0)
             sent.insert(Vote(sender: process, echo: Echo.zero))
             phase[process] = .s0
         case .sendOne:
-            require(previousPhase == .v1)
+            try #when(previousPhase == .v1)
             sent.insert(Vote(sender: process, echo: Echo.one))
             phase[process] = .s1
         case .decideZero:
-            require(canDecide && zeros >= decideAt)
+            try #when(canDecide && zeros >= decideAt)
             phase[process] = .d0
         case .decideOne:
-            require(canDecide && ones >= decideAt)
+            try #when(canDecide && ones >= decideAt)
             phase[process] = .d1
         case .proposeZero:
-            require(canPropose && zeros >= proposeAt && ones < proposeAt)
+            try #when(canPropose && zeros >= proposeAt && ones < proposeAt)
             phase[process] = .u0
         case .proposeOne:
-            require(canPropose && ones >= proposeAt && zeros < proposeAt)
+            try #when(canPropose && ones >= proposeAt && zeros < proposeAt)
             phase[process] = .u1
         case .proposeOwn:
-            require(canPropose && zeros >= proposeAt && ones >= proposeAt)
+            try #when(canPropose && zeros >= proposeAt && ones >= proposeAt)
             phase[process] = previousPhase == .s0 ? Phase.u0 : Phase.u1
         case .receiveOnly:
             break
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Dictionary.all(from: correct, to: Phase.allCases).contains(phase)
+            && Set(phase.keys) == correct
             && Set(received.keys) == correct
             && correct.allSatisfy { process in received[process]!.isSubset(of: messages) }
     }
@@ -109,12 +109,12 @@ package struct BoscoModel {
     var decidedZero: Bool { correct.contains { process in phase[process]! == .d0 } }
     var decidedOne: Bool { correct.contains { process in phase[process]! == .d1 } }
 
-    @Invariant("Lemma3_0") var lemma3Zero: Bool { !decidedZero || !decidedOne }
-    @Invariant("Lemma3_1") var lemma3One: Bool { !decidedOne || !decidedZero }
-    @Invariant("Lemma4_0") var lemma4Zero: Bool {
+    @TLAName("Lemma3_0") @Invariant var lemma3Zero: Bool { !decidedZero || !decidedOne }
+    @TLAName("Lemma3_1") @Invariant var lemma3One: Bool { !decidedOne || !decidedZero }
+    @TLAName("Lemma4_0") @Invariant var lemma4Zero: Bool {
         !decidedZero || !correct.contains { process in phase[process]! == .u1 }
     }
-    @Invariant("Lemma4_1") var lemma4One: Bool {
+    @TLAName("Lemma4_1") @Invariant var lemma4One: Bool {
         !decidedOne || !correct.contains { process in phase[process]! == .u0 }
     }
 }

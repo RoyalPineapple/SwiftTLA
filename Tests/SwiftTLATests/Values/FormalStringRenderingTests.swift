@@ -32,15 +32,12 @@ struct FormalStringRenderingTests {
         let composed = TLAValue.string("é")
         let decomposed = TLAValue.string("e\u{301}")
         let values = StateExpr.variable("values")
-        let specification = TLASpec("ExactUnicodeKeys") {
-            Variable("values", TLAValue.function([composed: .int(10), decomposed: .int(20)]))
-            Action("WriteDecomposed") {
-                ActionExpr.assign(.named("values"), .except(values, .value(decomposed), .int(21)))
-            }
-            Invariant("ReadsBoth") {
-                StateExpr.lessThan(.functionApply(values, .value(composed)), .functionApply(values, .value(decomposed)))
-            }
-        }
+        // A Swift model stores its strings in NFC, so two keys that differ only in composition are written in the formal core.
+        let specification = TLASpec(name: "ExactUnicodeKeys",
+            variables: [.init(name: "values", initial: .function([composed: .int(10), decomposed: .int(20)]))],
+            actions: [.init(name: "WriteDecomposed", body: .assign(.named("values"), .except(values, .value(decomposed), .int(21))))],
+            invariants: [.init(name: "ReadsBoth",
+                body: .lessThan(.functionApply(values, .value(composed)), .functionApply(values, .value(decomposed))))])
         let tla = try specification.compile().productExport().tlaBundle.tla
         let invariant = try #require(tla.split(separator: "\n").first { $0.hasPrefix("ReadsBoth == ") })
         #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__C3A9""#))
@@ -83,12 +80,11 @@ struct FormalStringRenderingTests {
         #expect(TLAValue.function([.string("é"): .string("é")]).description
             == "[__tla_fn_0 \\in {\(encodedUnicode)} |-> \(encodedUnicode)]")
 
-        let text = Var<String>("text")
-        let note = Var<String>("note")
-        let specification = TLASpec("EscapedStrings") {
-            Variable(text, "e\u{301}")
-            Variable(note, "\\* SwiftTLA formal strings: utf8-v1")
-        }
+        // A Swift string enters the model in NFC, as `canonicalSwiftString` gives it.
+        let specification = TLASpec(name: "EscapedStrings", variables: [
+            .init(name: "text", initial: .canonicalSwiftString("e\u{301}")),
+            .init(name: "note", initial: .canonicalSwiftString("\\* SwiftTLA formal strings: utf8-v1"))
+        ], actions: [], invariants: [])
         let rendered = try specification.compile().productExport().tlaBundle.tla
         #expect(rendered.contains("text = \(encodedUnicode)"))
         #expect(!rendered.contains("é"))

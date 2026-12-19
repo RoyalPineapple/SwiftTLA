@@ -4,15 +4,15 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
 macro SharedModel() = #externalMacro(module: "SharedPhasePlugin", type: "SharedPhasePlugin.ModelMacro")
 
 @SharedModel
 struct AdmissionGate {
     var phase: SharedPhase = SharedPhase.available
 
-    @Action("admit") mutating func admit() {
-        require(phase == SharedPhase.available)
+    @Action mutating func admit() throws {
+        try #when(phase == SharedPhase.available)
         phase = SharedPhase.occupied
     }
 }
@@ -21,8 +21,8 @@ struct AdmissionGate {
 struct ReleaseGate {
     var phase: SharedPhase = SharedPhase.occupied
 
-    @Action("release") mutating func release() {
-        require(phase == SharedPhase.occupied)
+    @Action mutating func release() throws {
+        try #when(phase == SharedPhase.occupied)
         phase = SharedPhase.available
     }
 }

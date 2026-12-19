@@ -13,7 +13,7 @@ struct GeneratedDuplicateSuccessorTests {
         var machine = try GeneratedDuplicateSuccessor.Machine.makeMachine()
 
         let transitionBefore = machine.state
-        try machine.send(.choose)
+        try machine.step(.choose)
 
         #expect(transitionBefore.selected == 0)
         #expect(machine.state.selected == 1)

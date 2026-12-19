@@ -1,41 +1,6 @@
-import CompilerFixtures
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-import SwiftTLAMacros
 import Testing
-
-@TLAModel(.fixture)
-private enum GeneratedHigherOrderFormalModel {
-    @_FixtureState struct State {
-        var counter: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedHigherOrderFormalModel") { state in
-            FormalDefinition(
-                "applyTwice",
-                parameters: [.operator("operation", arity: 1), .value("initial")],
-                body: StateExpr.operatorApplication(
-                    .reference("operation", arity: 1),
-                    [.value(StateExpr.operatorApplication(
-                        .reference("operation", arity: 1),
-                        [.value(StateExpr.variable("initial"))]
-                    ))]
-                )
-            )
-            Algorithm("generatedHigherOrderFormalModel", label: "GeneratedHigherOrderFormalModel") {
-                Do(Action.advance) {
-                    Assign(state.counter, to: state.counter.expr + 1)
-                }
-            }
-        }
-    }
-}
 
 @Suite("Formal operators")
 struct FormalOperatorTests {
@@ -71,14 +36,6 @@ struct FormalOperatorTests {
     )
 
     #expect(try spec.compile().productExport().tlaBundle.tla.contains("InitialState == 0"))
-  }
-
-  @Test("a #spec higher-order formal definition preserves parser and builder trees")
-  func generatedHigherOrderFormalDefinitionPreservesParserFidelity() throws {
-
-    var machine = try GeneratedHigherOrderFormalModel.Machine.makeMachine()
-    try machine.send(.advance)
-    #expect(machine.state.counter == 1)
   }
 
   @Test("a formal lambda is applied by the evaluator, not by Swift")
@@ -371,94 +328,6 @@ struct FormalOperatorTests {
         #expect(try #require(bundle.imports.first).tla.contains("\(exportedName)("))
       }
     }
-  }
-
-  @Test("Folds is executable after import, not only emitted source")
-  func executesImportedMapThenFoldSet() throws {
-    let add = FormalOperator.lambda(FormalLambda(
-      parameters: ["left", "right"],
-      body: .add(.variable("left"), .variable("right"))
-    ))
-    let chooseMember = FormalOperator.lambda(FormalLambda(
-      parameters: ["members"],
-      body: .choose(.variable("members"), "member", .bool(true))
-    ))
-    let expression = StateExpr.operatorApplication(
-      .reference("MapThenFoldSet", arity: 5),
-      [
-        .operator(add),
-        .value(.int(0)),
-        .operator(.lambda(FormalLambda(parameters: ["value"], body: .variable("value")))),
-        .operator(chooseMember),
-        .value(.setLiteral([.int(1), .int(2), .int(3)]))
-      ]
-    )
-
-    #expect(
-      try compiledValue(
-        expression,
-        formalOperators: try ModuleLinker.resolve(root: Folds.module)
-          .linkedOperators.formalOperatorDefinitions
-      ) == .int(6)
-    )
-    // A library module reaches TLA+ as an import of a model that uses it.
-    let model = TLASpec("FoldsUser") {
-      Import(Folds.module)
-      Var("total", 0)
-      Action("fold") { ActionExpr.assign(.named("total"), expression) }
-    }
-    let folds = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Folds" })
-    #expect(folds.tla.contains("MapThenFoldSet(op(_, _),"))
-    #expect(folds.tla.contains("choose(_),"))
-  }
-
-  @Test("Functions definitions execute through the imported formal environment")
-  func executesFunctionsModuleDefinitions() throws {
-    let function: StateExpr = .functionLiteral(
-      .setLiteral([.int(1), .int(2), .int(3)]),
-      "key",
-      .multiply(.variable("key"), .int(10))
-    )
-    let restrict = StateExpr.operatorApplication(
-      .reference("Restrict", arity: 2),
-      [.value(function), .value(.setLiteral([.int(1), .int(3)]))]
-    )
-    let range = StateExpr.operatorApplication(
-      .reference("Range", arity: 1), [.value(function)]
-    )
-    let pointwise = StateExpr.operatorApplication(
-      .reference("Pointwise", arity: 3), [
-        .value(function),
-        .value(.functionLiteral(
-          .setLiteral([.int(1), .int(2), .int(3)]),
-          "key",
-          .variable("key")
-        )),
-        .operator(.lambda(.init(
-          parameters: ["left", "right"],
-          body: .add(.variable("left"), .variable("right"))
-        )))
-      ]
-    )
-
-    let functions = try ModuleLinker.resolve(root: FunctionsModule.module)
-      .linkedOperators.formalOperatorDefinitions
-    #expect(try compiledValue(restrict, formalOperators: functions) == .function([
-      .int(1): .int(10), .int(3): .int(30)
-    ]))
-    #expect(try compiledValue(range, formalOperators: functions) == .set([
-      .int(10), .int(20), .int(30)
-    ]))
-    #expect(try compiledValue(pointwise, formalOperators: functions) == .function([
-      .int(1): .int(11), .int(2): .int(22), .int(3): .int(33)
-    ]))
-    let model = TLASpec("FunctionsUser") {
-      Import(FunctionsModule.module)
-      Var("total", 0)
-      Action("restrict") { ActionExpr.assign(.named("total"), .functionApply(restrict, .int(1))) }
-    }
-    let imported = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Functions" })
-    #expect(imported.tla.contains("Restrict(f, S) =="))
   }
 
 }

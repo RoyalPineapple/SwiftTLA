@@ -125,6 +125,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTLACompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
+                .product(name: "SwiftTLATesting", package: "SwiftTLA"),
                 "AccessoryReset", "Bluetooth", "AVPipeline", "AVPipelineExample", "MergeAlgorithm", "SortVisualizer", "TicketBooking"
             ]
         )

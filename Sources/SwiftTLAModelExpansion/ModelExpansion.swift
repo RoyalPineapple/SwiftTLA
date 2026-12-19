@@ -55,12 +55,17 @@ private struct DeclarationFacts {
     let configured: Bool
     let stateIdentityFields: [String]
     let stateProjectionFields: [FieldIdentityProjection]
+    let stateFormalNames: [(field: String, formal: String)]
     /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
     let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
     let deliveryPayloadActions: [String]
     let terminalActionName: String?
+    /// The machine builds the author's struct with `init(_swiftTLALoading:)` for each step and claim.
+    let loadsAuthoredState: Bool
+    /// The model can be a member of a system (`SystemMemberModel`).
+    let isSystemMember: Bool
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
@@ -69,16 +74,18 @@ private struct DeclarationFacts {
         })
         enums = types.enumNames
         variants = types.enumNames.intersection(model.program.enums.variants.keys)
-        hasState = !model.isPair && !model.program.layout.variables.isEmpty
-        // A pair is not a model definition: its two models are.
-        hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
+        hasState = !model.program.layout.variables.isEmpty
+        hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateProjectionFields = model.fieldIdentityProjections
+        stateFormalNames = model.authoredStateFormalNames
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
+        loadsAuthoredState = model.loadsAuthoredState
+        isSystemMember = model.isSystemMember
     }
 }
 
@@ -123,18 +130,15 @@ extension ModelExpansion {
             }
             return []
         }
-        if declaration.is(StructDeclSyntax.self), let method = member.as(FunctionDeclSyntax.self),
-           method.signature.effectSpecifiers?.asyncSpecifier != nil {
-            let attributes = method.attributes.compactMap { $0.as(AttributeSyntax.self) }
-            if attributes.contains(where: { SourceDeclarationTypes.attributeName($0) == "Process" }) {
-                let alreadyUnavailable = attributes.contains { attribute in
-                    guard let arguments = attribute.arguments?.as(AvailabilityArgumentListSyntax.self),
-                          arguments.first?.argument.as(TokenSyntax.self)?.text == "*" else { return false }
-                    return arguments.contains { $0.argument.as(TokenSyntax.self)?.text == "unavailable" }
-                }
-                if alreadyUnavailable { return [] }
-                return [#"@available(*, unavailable, message: "Run the process through the generated Machine.")"#]
-            }
+        // The wires of a system are a result-builder body. Swift needs the builder before it reads the body.
+        if let wiring = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isWiring(wiring),
+           let host = declaration.as(StructDeclSyntax.self) {
+            return [AttributeSyntax(stringLiteral: "@SwiftTLA.WiringBuilder<\(host.name.text)>")]
+        }
+        // The types of a model with members and an own part are the own part's. A model declared inside is a member.
+        if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
+            if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
+            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
         }
         if let action = member.as(EnumDeclSyntax.self),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
@@ -195,6 +199,10 @@ extension ModelExpansion {
                     let names = fields.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.type))" }.joined(separator: ", ")
                     arguments.append("fieldProjections: [\(names)]")
                 }
+                if let names = facts?.stateFormalNames, !names.isEmpty {
+                    let entries = names.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.formal))" }
+                    arguments.append("formalNames: [\(entries.joined(separator: ", "))]")
+                }
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
             }
@@ -238,8 +246,32 @@ extension ModelExpansion {
                 host.diagnose(parserDiagnostic(diagnostic, in: original))
                 return []
             }
+            // The authoring rules read only the author's real declaration. The reader of model source in strings skips them.
+            if let model = original.as(StructDeclSyntax.self), ModelSourceCompiler.isStructModel(model) {
+                let nested = host.lexicalContext.contains { context in
+                    guard let outer = context.as(StructDeclSyntax.self), outer.name.text != model.name.text else { return false }
+                    // An outer model can carry a macro of the author's own that stands for @TLAModel, so any attribute counts.
+                    return !outer.attributes.isEmpty
+                }
+                AuthoringRestrictions.diagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
+            }
         }
         return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
+            + domainMembers(of: declaration)
+    }
+
+    /// The methods that return the values of each `@In` domain. They are members of the author's struct, so `Self` and a
+    /// name the domain reads resolve as they do where the author wrote them. The machine calls them on the loaded struct.
+    private static func domainMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        let view: any DeclGroupSyntax
+        if WiredSystemSyntax.recognizes(declaration) {
+            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return [] }
+            view = own.view
+        } else {
+            view = declaration
+        }
+        guard declarationFacts(view)?.loadsAuthoredState == true, let syntax = try StructModelSyntax.read(view) else { return [] }
+        return syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
@@ -248,6 +280,7 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
         return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface, in: host)
+            + domainMembers(of: declaration)
     }
 
     private static func emitMembers(
@@ -296,12 +329,35 @@ extension ModelExpansion {
             }
             return members
         }
-        if let binding = ModelSourceCompiler.storedInstanceBinding(in: declaration) {
-            context.diagnose(Diagnostic(node: Syntax(binding.pattern),
-                message: ModelDiagnostic("model-instance-stored-state", message: ModelSourceCompiler.storedInstanceMessage)))
-            return []
+        // A model with members names them through their types: its machine runs the members' generated machines. Its
+        // own part, when it has one, is compiled as a model of its own, from the struct without its members.
+        if WiredSystemSyntax.recognizes(declaration) {
+            do {
+                guard let system = try WiredSystemSyntax.read(declaration), let host = declaration.as(StructDeclSyntax.self)
+                else { return [] }
+                guard let own = system.own else {
+                    return try SwiftBackend.systemMembers(system, typeName: host.name.text, own: nil)
+                }
+                return try compiledMembers(of: node, model: own.view, declaration: declaration,
+                    includeSurface: includeSurface, in: context) { model in
+                    try SwiftBackend.systemMembers(system, typeName: host.name.text, own: model)
+                }
+            } catch let diagnostic as SourceParseDiagnostic {
+                context.diagnose(parserDiagnostic(diagnostic, in: declaration))
+                return []
+            }
         }
-        let helpers = ModelSourceCompiler.helperOverloads(in: declaration)
+        return try compiledMembers(of: node, model: declaration, declaration: declaration, includeSurface: includeSurface,
+            in: context) { try SwiftBackend.members(for: $0) }
+    }
+
+    /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
+    /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
+    private static func compiledMembers(
+        of node: AttributeSyntax, model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
+        in context: any MacroExpansionContext, emit: (MacroCompilation) throws -> [DeclSyntax]
+    ) throws -> [DeclSyntax] {
+        let helpers = ModelSourceCompiler.helperOverloads(in: model)
         do {
             func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
                 guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
@@ -317,11 +373,11 @@ extension ModelExpansion {
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
                     endLine: endLine, endColumn: endColumn, fileID: fileID)
             }
-            let model = try ModelSourceCompiler.parseAndVerify(declaration, linked: linked,
+            let compiled = try ModelSourceCompiler.parseAndVerify(model, linked: linked,
                 armLocation: { location(from: $0, through: $1) },
                 invariantLocation: { location(from: $0, through: $0) })
-            let surface = includeSurface ? try structModelDeclarations(of: node, declaration, in: context) : []
-            return try helpers + surface + SwiftBackend.members(for: model)
+            let surface = includeSurface ? try structModelDeclarations(of: node, model, in: context) : []
+            return try helpers + surface + emit(compiled)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return helpers
@@ -525,22 +581,52 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard !protocols.isEmpty, let declaration = try? AuthoredSwiftSource.complete(original),
+        guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type)
+        let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty,
+            systemMember: systemMember)
     }
 
+    /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
+    /// machine loads a state into the author's struct with. `systemMember` says that the macro declares the conformance
+    /// `SystemMemberModel`, which a model that a system can hold then gets: a macro of a plugin that does not declare
+    /// it gives none.
     package static func expandModelExtensions(
-        attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol
+        attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
+        conforming: Bool = true, systemMember: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
-        guard let facts = declarationFacts(declaration) else { return [] }
-        if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
-            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
+        // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
+        // the author's struct like a model's of `@Action` steps.
+        if WiredSystemSyntax.recognizes(declaration) {
+            var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
+            if let own = (try? WiredSystemSyntax.read(declaration))?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
+               let syntax = try StructModelSyntax.read(own.view), let loading = syntax.loadingInitializer {
+                extensions.append(try loadingExtension(of: type, members: [loading]))
+            }
+            return extensions
         }
-        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return [] }
+        guard let facts = declarationFacts(declaration) else { return [] }
+        var extensions: [ExtensionDeclSyntax] = []
+        // The loading initializer goes in an extension: one in the struct's body would take away its memberwise initializer.
+        if facts.loadsAuthoredState, let syntax = try StructModelSyntax.read(declaration), let loading = syntax.loadingInitializer {
+            extensions.append(try loadingExtension(of: type, members: [loading]))
+        }
+        guard conforming else { return extensions }
+        if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
+            let member = systemMember && facts.isSystemMember ? ", SwiftTLA.SystemMemberModel" : ""
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+        }
+        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return extensions }
         if !facts.configured {
-            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")] + extensions
         }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]
+            + extensions
+    }
+
+    /// The extension of the author's struct with the loading initializer and the methods that return each `@In` domain.
+    private static func loadingExtension(of type: some TypeSyntaxProtocol, members: [String]) throws -> ExtensionDeclSyntax {
+        try ExtensionDeclSyntax("extension \(type) {\n\(raw: members.joined(separator: "\n"))\n}")
     }
 }

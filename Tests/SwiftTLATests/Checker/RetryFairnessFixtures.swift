@@ -1,19 +1,20 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel
 struct RetryFairnessFamily {
-    var pulsing: Set<Int> = []
-    var finished: Set<Int> = []
+    private(set) var pulsing: Set<Int> = []
+    private(set) var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
-    @Process("RetryFamily")
-    mutating func serve(@In(\Self.workers) worker: Int) async {
-        await attempt(worker)
+    @Fair @TLAName("RetryFamily") @Process
+    private static func serve(@In(\Self.workers) worker: Int) async throws {
+        try await attempt(worker)
     }
 
-    mutating func attempt(_ worker: Int) -> Progress<Void> {
-        let choice = oneOf(0...1)
+    @Step private mutating func attempt(_ worker: Int) throws -> Progress<Void> {
+        let choice = try #oneOf(0...1)
         if choice == 1 {
             pulsing.insert(worker)
             finished.insert(worker)
@@ -28,29 +29,27 @@ struct RetryFairnessFamily {
         }
     }
 
-    @Fairness var globalScheduling: FairnessRule<Action> { .weak(.next) }
-    @Fairness var memberScheduling: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
     @Fairness var globalOnly: FairnessRule<Action> { .excluding([.attempt]) }
 
-    @Temporal("RightPulses") var rightPulses: TemporalProperty { .eventually(pulsing.contains(2)) }
-    @Temporal("AllFinish") var allFinish: TemporalProperty {
-        .eventually(workers.allSatisfy { worker in isFinished(of: worker) })
+    @TLAName("RightPulses") @Temporal var rightPulses: TemporalProperty { .eventually(pulsing.contains(2)) }
+    @TLAName("AllFinish") @Temporal var allFinish: TemporalProperty {
+        .eventually(workers.allSatisfy { worker in position[worker] == .finished })
     }
 }
 
 @TLAModel
 struct IntermittentRetryFairness {
-    @TLADomain(IntRange(0, through: 1)) let strong: Int
+    let strong: Int
 
-    var eligible = false
-    var completed = false
+    private(set) var eligible = false
+    private(set) var completed = false
 
-    @Process("IntermittentRetry")
-    mutating func serve() async {
-        await retry()
+    @TLAName("IntermittentRetry") @Process
+    private static func serve() async throws {
+        try await retry()
     }
 
-    mutating func retry() -> Progress<Void> {
+    @Step private mutating func retry() -> Progress<Void> {
         if completed {
             return .completed()
         } else {
@@ -59,18 +58,18 @@ struct IntermittentRetryFairness {
         }
     }
 
-    @Action("finishWeak", fairness: .weak)
-    mutating func finishWeak() {
-        require(strong == 0 && eligible && !completed)
+    @Fair @Action
+    mutating func finishWeak() throws {
+        try #when(strong == 0 && eligible && !completed)
         completed = true
     }
 
-    @Action("finishStrong", fairness: .strong)
-    mutating func finishStrong() {
-        require(strong == 1 && eligible && !completed)
+    @Fair(.strong) @Action
+    mutating func finishStrong() throws {
+        try #when(strong == 1 && eligible && !completed)
         completed = true
     }
 
     @Fairness var retryScheduling: FairnessRule<Action> { .weak(.retry) }
-    @Temporal("Finishes") var finishes: TemporalProperty { .eventually(isFinished) }
+    @TLAName("Finishes") @Temporal var finishes: TemporalProperty { .eventually(position == .finished) }
 }

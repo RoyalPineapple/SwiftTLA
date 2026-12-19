@@ -5,18 +5,18 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/GameOfLife/GameOfLife.tla
-@TLAModel(named: "GameOfLife")
+@TLAName("GameOfLife") @TLAModel
 package struct GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
 
     @TLAName("N") package let gridSize: Int
-    package var grid: [Position: Bool]
+    private(set) package var grid: [Position: Bool]
 
     var positions: Set<Position> { Self.boardPositions(gridSize) }
 
     init(gridSize: Int) {
         self.gridSize = gridSize
-        grid = oneOf(Dictionary.all(from: Self.boardPositions(gridSize), to: [false, true]))
+        grid = #anyOf(Dictionary.all(from: Self.boardPositions(gridSize), to: [false, true]))
     }
 
     static func boardPositions(_ size: Int) -> Set<Position> {
@@ -27,7 +27,7 @@ package struct GameOfLifeModel {
 
     @Assumption var naturalGridSize: Bool { gridSize >= 0 }
 
-    @Action("Next") mutating func advanceGeneration() {
+    @TLAName("Next") @Action mutating func advanceGeneration() {
         grid = Dictionary(uniqueKeysWithValues: positions.map { cell in
             (cell, Self.aliveInNextGeneration(cell, positions, grid))
         })
@@ -42,8 +42,8 @@ package struct GameOfLifeModel {
         return liveNeighborCount == 3 || (grid[cell]! && liveNeighborCount == 2)
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: positions, to: [false, true]).contains(grid)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(grid.keys) == positions
     }
 }
 

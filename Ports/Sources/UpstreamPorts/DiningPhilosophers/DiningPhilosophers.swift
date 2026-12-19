@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DiningPhilosophersPCal")
+@TLAName("DiningPhilosophersPCal") @TLAModel
 package struct DiningPhilosophersModel {
     package struct PhilosopherState: Hashable, Sendable {
         var hungry: Bool
@@ -16,8 +16,8 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("NP") package let tableSize: Int
-    package var forks: [Int: Fork]
-    package var philosopher: [Int: PhilosopherState]
+    private(set) package var forks: [Int: Fork]
+    private(set) package var philosopher: [Int: PhilosopherState]
 
     var seats: ClosedRange<Int> { 1...tableSize }
 
@@ -33,19 +33,19 @@ package struct DiningPhilosophersModel {
 
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
-    @Process("DiningPhilosophers")
-    mutating func philosopherAtSeat(@In(\Self.seats) process: Int) async {
+    @Fair @TLAName("DiningPhilosophers") @Process
+    private static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
-            if await takeTurn(process) {
-                await think(process)
+            if try await takeTurn(process) {
+                try await think(process)
             } else {
-                await eat(process)
+                try await eat(process)
             }
         }
     }
 
     @TLAName("Loop")
-    mutating func takeTurn(_ process: Int) -> Progress<Bool> {
+    @Step private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
         let left = process == 1 ? tableSize : process - 1
         let right = process == tableSize ? 1 : process + 1
         let leftFork = forks[process]!
@@ -69,12 +69,12 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("Think")
-    mutating func think(_ process: Int) {
+    @Step private mutating func think(_ process: Int) {
         philosopher[process] = PhilosopherState(hungry: true)
     }
 
     @TLAName("Eat")
-    mutating func eat(_ process: Int) {
+    @Step private mutating func eat(_ process: Int) {
         let right = process == tableSize ? 1 : process + 1
         philosopher[process] = PhilosopherState(hungry: false)
         forks = Dictionary(uniqueKeysWithValues: seats.map { seat in
@@ -82,26 +82,22 @@ package struct DiningPhilosophersModel {
         })
     }
 
-    @Fairness var progress: FairnessRule<Action> {
-        .weakForEachProcess(excluding: [])
-    }
-
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat]!.holder) }
             && Set(philosopher.keys) == Set(seats)
             && seats.allSatisfy { seat in
-                position(of: seat) == .takeTurn || position(of: seat) == .think || position(of: seat) == .eat
+                position[seat] == .takeTurn || position[seat] == .think || position[seat] == .eat
             }
     }
 
-    @Invariant("ExclusiveAccess") var exclusiveAccess: Bool {
+    @TLAName("ExclusiveAccess") @Invariant var exclusiveAccess: Bool {
         seats.allSatisfy { seat in
             let right = seat == tableSize ? 1 : seat + 1
-            return seat == right || !(position(of: seat) == .eat && position(of: right) == .eat)
+            return seat == right || !(position[seat] == .eat && position[right] == .eat)
         }
     }
 
-    @Temporal("NobodyStarves") func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
+    @TLAName("NobodyStarves") @Temporal func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
         .alwaysEventually(!philosopher[seat]!.hungry)
     }
 }

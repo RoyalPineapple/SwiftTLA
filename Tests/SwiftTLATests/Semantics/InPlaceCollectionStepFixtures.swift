@@ -1,241 +1,156 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// One-member set changes. `cursor` walks up and down so a long walk revisits every case.
 @TLAModel
 struct InPlaceSetSteps {
-    var members: Set<Int> = Set<Int>([])
-    var cursor: Int = oneOf(0...2)
-    var stride: Int = oneOf(Set<Int>([1, 9223372036854775807]))
+    private(set) var members: Set<Int> = Set<Int>([])
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 9223372036854775807]))
 
-    @Action("insert") mutating func insert() {
-        require(cursor < 6)
+    @Action mutating func insert() throws {
+        try #when(cursor < 6)
         members.insert(cursor)
         cursor = cursor + 1
     }
 
-    @Action("remove") mutating func remove() { members.remove(cursor) }
+    @Action mutating func remove() { members.remove(cursor) }
 
-    @Action("removePresent") mutating func removePresent() {
-        require(members.contains(cursor))
+    @Action mutating func removePresent() throws {
+        try #when(members.contains(cursor))
         members.remove(cursor)
     }
 
-    @Action("insertSum") mutating func insertSum() { members.insert(cursor + stride) }
+    @Action mutating func insertSum() { members.insert(cursor + stride) }
 
-    @Action("rewind") mutating func rewind() {
-        require(cursor > 0)
+    @Action mutating func rewind() throws {
+        try #when(cursor > 0)
         cursor = cursor - 1
     }
 }
 
 /// Key updates on dictionaries whose keys or values are not `Int`.
-@TLAModel(.fixture)
-enum InPlaceDictionarySteps {
-    @_FixtureState struct State {
-        var flags: [Bool: Int]
-        var rows: [Int: Bool]
-        var cursor: Int
-        var stride: Int
+@TLAModel
+struct InPlaceDictionarySteps {
+    private(set) var flags: [Bool: Int] = [false: 0, true: 0]
+    private(set) var rows: [Int: Bool] = [0: false, 1: false, 2: false]
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 2]))
+
+    @Action mutating func mark() throws {
+        try #when(cursor < 5)
+        flags[cursor > 2] = cursor
+        cursor = cursor + 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case mark
-        case markSum
-        case toggle
-        case probe
-        case rewind
-    }
+    @Action mutating func markSum() { flags[cursor > 1] = cursor + stride }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InPlaceDictionarySteps") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                flags: .value([false: 0, true: 0]),
-                rows: .value([0: false, 1: false, 2: false]),
-                cursor: .oneOf(IntRange(0, through: 2)),
-                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+    // The key is absent once the cursor passes 2, so the write adds it.
+    @Action mutating func toggle() { rows[cursor] = cursor > 0 }
 
-            Do(Action.mark) {
-                Guard(state.cursor < 5)
-                Assign(state.flags, to: state.flags.updating(state.cursor > 2, to: state.cursor))
-                Assign(state.cursor, to: state.cursor + 1)
-            }
-            Do(Action.markSum) {
-                Assign(state.flags, to: state.flags.updating(state.cursor > 1, to: state.cursor + state.stride))
-            }
-            // The key is absent once the cursor passes 2.
-            Do(Action.toggle) {
-                Assign(state.rows, to: state.rows.updating(state.cursor, to: state.cursor > 0))
-            }
-            // The replacement can overflow whether or not the key is present.
-            Do(Action.probe) {
-                Assign(state.rows, to: state.rows.updating(state.cursor, to: state.cursor + state.stride > 3))
-            }
-            Do(Action.rewind) {
-                Guard(state.cursor > 0)
-                Assign(state.cursor, to: state.cursor - 1)
-            }
-        }
+    @Action mutating func probe() { rows[cursor] = cursor + stride > 3 }
+
+    @Action mutating func rewind() throws {
+        try #when(cursor > 0)
+        cursor = cursor - 1
     }
 }
 
 /// Two collection writes in one step, with a scalar write beside them.
-@TLAModel(.fixture)
-enum InPlacePairedSteps {
-    @_FixtureState struct State {
-        var members: Set<Int>
-        var counts: [Int: Int]
-        var log: [Int]
-        var cursor: Int
-        var stride: Int
+@TLAModel
+struct InPlacePairedSteps {
+    private(set) var members: Set<Int> = []
+    private(set) var counts: [Int: Int] = [0: 0, 1: 0, 2: 0]
+    private(set) var log: [Int] = [0]
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 2]))
+
+    @Action mutating func record() throws {
+        try #when(cursor < 6)
+        members.insert(cursor)
+        counts[cursor] = cursor + 1
+        cursor = cursor + 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case record
-        case retire
-        case recordSum
-        case rewind
+    @Action mutating func retire() throws {
+        try #when(members.contains(cursor))
+        members.remove(cursor)
+        log.append(cursor)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InPlacePairedSteps") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                members: .value(Set<Int>()),
-                counts: .value([0: 0, 1: 0, 2: 0]),
-                log: .value([Int]([0])),
-                cursor: .oneOf(IntRange(0, through: 2)),
-                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+    @Action mutating func recordSum() {
+        members.insert(cursor + stride)
+        counts[cursor] = cursor * stride
+    }
 
-            Do(Action.record) {
-                Guard(state.cursor < 6)
-                Assign(state.members, to: state.members.inserting(state.cursor))
-                Assign(state.counts, to: state.counts.updating(state.cursor, to: state.cursor + 1))
-                Assign(state.cursor, to: state.cursor + 1)
-            }
-            Do(Action.retire) {
-                Guard(state.members.contains(state.cursor))
-                Assign(state.members, to: state.members.removing(state.cursor))
-                Assign(state.log, to: state.log.appending(state.cursor))
-            }
-            // The sum is evaluated first, the division second; either can fail.
-            Do(Action.recordSum) {
-                Assign(state.members, to: state.members.inserting(state.cursor + state.stride))
-                Assign(state.counts, to: state.counts.updating(state.cursor, to: 1 / state.cursor))
-            }
-            Do(Action.rewind) {
-                Guard(state.cursor > 0)
-                Assign(state.cursor, to: state.cursor - 1)
-            }
-        }
+    @Action mutating func rewind() throws {
+        try #when(cursor > 0)
+        cursor = cursor - 1
     }
 }
 
 /// Steps whose operands come from the action's payload.
-@TLAModel(.fixture)
-enum InPlacePayloadSteps {
-    @_FixtureState struct State {
-        var members: Set<Int>
-        var counts: [Int: Int]
-        var stride: Int
+@TLAModel
+struct InPlacePayloadSteps {
+    private(set) var members: Set<Int> = []
+    private(set) var counts: [Int: Int] = [0: 0, 1: 0]
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 2]))
+
+    @Action mutating func put(@In(0...3) value: Int) { members.insert(value) }
+
+    @Action mutating func take(@In(0...3) value: Int) throws {
+        try #when(members.contains(value))
+        members.remove(value)
     }
 
-    enum Action: Hashable, Sendable {
-        case put(value: Int)
-        case take(value: Int)
-        case tally(key: Int, amount: Int)
-        case putSum(value: Int)
-    }
+    // Key 2 is in the action's domain and absent from the dictionary, so the write adds it.
+    @Action mutating func tally(@In(0...2) key: Int, @In(Set<Int>([1, 2])) amount: Int) { counts[key] = amount }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InPlacePayloadSteps") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                members: .value(Set<Int>()),
-                counts: .value([0: 0, 1: 0]),
-                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
-
-            Do(Action.Label.put, over: IntRange(0, through: 3)) { value in
-                Assign(state.members, to: state.members.inserting(value))
-            }
-            Do(Action.Label.take, over: IntRange(0, through: 3)) { value in
-                Guard(state.members.contains(value))
-                Assign(state.members, to: state.members.removing(value))
-            }
-            // Key 2 is in the action's domain and absent from the dictionary.
-            Do(Action.Label.tally, over: IntRange(0, through: 2), Set<Int>([1, 2])) { key, amount in
-                Assign(state.counts, to: state.counts.updating(key, to: amount))
-            }
-            Do(Action.Label.putSum, over: IntRange(0, through: 3)) { value in
-                Assign(state.members, to: state.members.inserting(state.stride + value))
-            }
-        }
-    }
+    @Action mutating func putSum(@In(0...3) value: Int) { members.insert(stride + value) }
 }
 
-/// Element writes on an array of three values. `cursor` walks from 0 to 4, so it leaves the index range on both sides.
-@TLAModel(.fixture)
-enum InPlaceArraySteps {
-    @_FixtureState struct State {
-        var row: [Int]
-        var cursor: Int
-        var partner: Int
-        var stride: Int
+/// Element writes on an array of three values. `cursor` and `partner` stay inside the array.
+@TLAModel
+struct InPlaceArraySteps {
+    private(set) var row: [Int] = [5, 3, 8]
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var partner: Int = 2
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 2]))
+
+    @Action mutating func replace() { row[cursor] = cursor * 10 }
+
+    @Action mutating func replaceSum() { row[cursor] = cursor + stride }
+
+    @Action mutating func copyNext() throws {
+        try #when(cursor + 1 < row.count)
+        row[cursor] = row[cursor + 1]
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case replace
-        case replaceSum
-        case copyNext
-        case swap
-        case swapSum
-        case replaceOrSwap
-        case advance
-        case rewind
-        case follow
+    @Action mutating func swap() { row.swapAt(cursor, partner) }
+
+    @Action mutating func swapSum() throws {
+        try #when(cursor + stride < row.count)
+        row.swapAt(partner, cursor + stride)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InPlaceArraySteps") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                row: .value([5, 3, 8]),
-                cursor: .oneOf(IntRange(0, through: 2)),
-                partner: .value(2),
-                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
-
-            Do(Action.replace) {
-                state.row[state.cursor].set(state.cursor * 10)
-            }
-            Do(Action.replaceSum) {
-                state.row[state.cursor].set(state.cursor + state.stride)
-            }
-            Do(Action.copyNext) {
-                state.row[state.cursor].set(state.row[state.cursor + 1])
-            }
-            Do(Action.swap) {
-                state.row.swapAt(state.cursor, state.partner)
-            }
-            Do(Action.swapSum) {
-                state.row.swapAt(state.partner, state.cursor + state.stride)
-            }
-            // A write under a condition assigns the whole new array. It is not an in-place step.
-            Do(Action.replaceOrSwap) {
-                If(state.partner < 2) {
-                    state.row[state.cursor].set(state.partner + 20)
-                } else: {
-                    state.row.swapAt(state.cursor, state.partner)
-                }
-            }
-            Do(Action.advance) {
-                Guard(state.cursor < 4)
-                Assign(state.cursor, to: state.cursor + 1)
-            }
-            Do(Action.rewind) {
-                Guard(state.cursor > 0)
-                Assign(state.cursor, to: state.cursor - 1)
-            }
-            Do(Action.follow) {
-                Assign(state.partner, to: state.cursor)
-            }
+    // A write under a condition.
+    @Action mutating func replaceOrSwap() {
+        if partner < 2 {
+            row[cursor] = partner + 20
+        } else {
+            row.swapAt(cursor, partner)
         }
     }
+
+    @Action mutating func advance() throws {
+        try #when(cursor < 2)
+        cursor = cursor + 1
+    }
+
+    @Action mutating func rewind() throws {
+        try #when(cursor > 0)
+        cursor = cursor - 1
+    }
+
+    @Action mutating func follow() { partner = cursor }
 }

@@ -1,0 +1,77 @@
+@testable import SwiftTLA
+import Testing
+
+/// Two models checked together as members of one model: a claim over both, a defect that only the two together show,
+/// fair wires, and full wires that leave nothing to do.
+struct CheckingMachinesTogetherTests {
+    private func actions<Machine: StateMachine>(_ report: CheckReport<Machine>) -> [Machine.Action]? {
+        guard case .counterexample(let witness) = report.outcome else { return nil }
+        return witness.transitions.compactMap(\.action)
+    }
+
+    @Test("a claim over both members and the built-in queue check hold on the model that holds them")
+    func ruleOverBothMembersHolds() throws {
+        let report = try LendingCounter.Interleaving.makeMachine().checkReport(
+            properties: [.heldBookNeedsOpenDesk, .NoQueueOverfill, .borrower(.canHold), .desk(.canOpen)],
+            checkDeadlock: false, maximumStates: 10_000)
+        guard case .exhausted = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // Each member's own goal is still checked, under the member's role.
+        for goal in [LendingCounter.Interleaving.Property.borrower(.canHold), .desk(.canOpen)] {
+            guard case .reached? = report.goals[goal] else {
+                Issue.record("\(goal) in \(report)")
+                continue
+            }
+        }
+        #expect(report.description.contains("heldBookNeedsOpenDesk"))
+        #expect(report.description.contains("NoQueueOverfill"))
+    }
+
+    @Test("a missing effect passes the check of each model alone and fails the check of the two together")
+    func seededCoordinationDefect() throws {
+        let desk = try ForgetfulDesk.Machine.makeMachine().checkReport(
+            properties: Set(ForgetfulDesk.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let borrower = try LendingBorrower.Machine.makeMachine().checkReport(
+            properties: Set(LendingBorrower.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let together = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
+            properties: [.heldBookNeedsOpenDesk], checkDeadlock: false, maximumStates: 10_000)
+
+        guard case .exhausted = desk.outcome, case .exhausted = borrower.outcome else {
+            Issue.record("\(desk)\n\(borrower)")
+            return
+        }
+        // The desk lends, then closes without a recall: the borrower still waits for a book of a closed desk.
+        #expect(actions(together) == [.open, .ask, .deliver_borrower_request, .close])
+        #expect(together.description.contains("heldBookNeedsOpenDesk"))
+    }
+
+    @Test("a waiting delivery does happen: a recall always arrives, because every wire is weakly fair")
+    func deliveryIsFair() throws {
+        let report = try LendingCounter.Interleaving.makeMachine().checkReport(
+            properties: [.recallArrives], checkDeadlock: false, maximumStates: 10_000)
+
+        guard case .exhausted = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        #expect(report.coverage.propertyResults[.recallArrives]?.observed == .satisfied)
+        #expect(report.coverage.context.wireQueueCapacity == 1)
+        // The only fairness is the wires': each delivery, weakly.
+        #expect(report.effectiveFairness?.map(\.name) == ["deliver_borrower_request", "deliver_desk_recall"])
+        #expect(report.coverage.effectiveFairness?.allSatisfy { !$0.isStrong } == true)
+    }
+
+    @Test("two full wires whose deliveries each need room on the other wire are a deadlock the check reports")
+    func fullWiresDeadlock() throws {
+        let report = try StuckRally.Interleaving.makeMachine()
+            .checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
+
+        // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
+        #expect(actions(report) == [.serve, .serverHit, .returnerHit, .returnerHit])
+        #expect(report.coverage.deadlockResult?.observed == .violated)
+        #expect(try #require(report.coverage.context.traversal?.queueCapacityRejections) > 0)
+        #expect(report.description.contains("DEADLOCK"))
+    }
+}

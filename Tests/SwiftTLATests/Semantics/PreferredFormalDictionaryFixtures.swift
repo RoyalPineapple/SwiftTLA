@@ -5,10 +5,10 @@ import SwiftTLAMacros
 struct PreferredFormalDictionarySurface {
   typealias Flags = FormalDictionary<Int, Bool>
 
-  var flags: Flags = [0: true, 2: false]
-  var value: Int = oneOf(1...2)
+  private(set) var flags: Flags = [0: true, 2: false]
+  private(set) var value: Int = #anyOf(1...2)
 
   static var initial: State { .init(flags: [0: true, 2: false], value: 2) }
 
-  @Action("copyFlag") mutating func copyFlag() { flags[2] = flags[0]! }
+  @Action mutating func copyFlag() { flags[2] = flags[0]! }
 }

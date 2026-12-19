@@ -3,21 +3,26 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 enum ModelPrimitive: String {
-    case require, assert, oneOf
+    /// The model words are macros. The reader sees `#when(c)` as a call whose callee is named `#when`
+    /// (`ThrowingActionSyntax` writes it so), a name no Swift declaration can take.
+    case when = "#when", oneOf = "#oneOf", anyOf = "#anyOf", choose = "#choose"
+    case assert
     case progress = "Progress"
-    case actionFairness = "ActionFairness"
     case fairnessRule = "FairnessRule"
 
     var module: String { self == .assert ? "Swift" : "SwiftTLA" }
 
     var qualifiedName: String { "\(module).\(rawValue)" }
 
+    /// A model word cannot be shadowed, so it has no qualified spelling.
+    var isWord: Bool { rawValue.hasPrefix("#") }
+
     func call(in expression: ExprSyntax) -> Reference? {
         if let reference = expression.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
-           reference.baseName.sourceIdentifierName == rawValue {
+           reference.baseName.text == rawValue || reference.baseName.sourceIdentifierName == rawValue {
             return Reference(primitive: self, qualified: false)
         }
-        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+        guard !isWord, let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
               member.declName.baseName.sourceIdentifierName == rawValue,
               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == module else { return nil }
         return Reference(primitive: self, qualified: true)
@@ -56,10 +61,11 @@ struct ModelPrimitiveBindings {
     func validate(
         _ reference: ModelPrimitive.Reference, at syntax: some SyntaxProtocol, lexical: Bool = false
     ) throws(SourceParseDiagnostic) {
+        guard !reference.primitive.isWord else { return }
         let name = reference.lookupName
         guard lexical || declares(name) else { return }
         let primitive = reference.primitive
-        let isCall = [.require, .assert, .oneOf].contains(primitive)
+        let isCall = primitive == .assert
         let spelling = primitive.qualifiedName + (isCall ? "(...)" : "")
         let remedy = reference.qualified
             ? "Rename that declaration to use the `\(primitive.module)` module qualifier."
@@ -69,10 +75,26 @@ struct ModelPrimitiveBindings {
     }
 
     func oneOfArgument(in expression: ExprSyntax, lexical: (String) -> Bool = { _ in false }) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        try argument(of: .oneOf, in: expression, lexical: lexical)
+    }
+
+    /// The values a state property starts from, written `#anyOf(values)`. A check starts from each of them.
+    func anyOfArgument(in expression: ExprSyntax) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        if let call = expression.as(FunctionCallExprSyntax.self), ModelPrimitive.oneOf.call(in: call.calledExpression) != nil {
+            throw SourceParseDiagnostic(message: "Write `#anyOf(values)` for the values a state property starts from.",
+                source: call.calledExpression, expected: "`#oneOf` only inside a step, where it chooses a value for one step",
+                nextSafeAction: "Replace `#oneOf` with `#anyOf` here.")
+        }
+        return try argument(of: .anyOf, in: expression, lexical: { _ in false })
+    }
+
+    private func argument(
+        of primitive: ModelPrimitive, in expression: ExprSyntax, lexical: (String) -> Bool
+    ) throws(SourceParseDiagnostic) -> ExprSyntax? {
         guard let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
               let argument = call.arguments.first, argument.label == nil,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              let reference = ModelPrimitive.oneOf.call(in: call.calledExpression) else { return nil }
+              let reference = primitive.call(in: call.calledExpression) else { return nil }
         try validate(reference, at: call.calledExpression, lexical: lexical(reference.lookupName))
         return argument.expression
     }

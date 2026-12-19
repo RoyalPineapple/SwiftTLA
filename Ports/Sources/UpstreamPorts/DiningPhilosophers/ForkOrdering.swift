@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "DiningPhilosophers")
+@TLAName("DiningPhilosophers") @TLAModel
 package struct ForkOrdering {
     @TLAName("N") package let seatCount: Int
 
@@ -18,8 +18,8 @@ package struct ForkOrdering {
         Set(seats.map { seat in seat % seatCount + 1 }) == Set(seats)
     }
 
-    @TLAName("philosophers") package var held: [Int: Set<Int>]
-    @TLAName("forks") package var available: Set<Int>
+    @TLAName("philosophers") private(set) package var held: [Int: Set<Int>]
+    @TLAName("forks") private(set) package var available: Set<Int>
 
     init(seatCount: Int) {
         self.seatCount = seatCount
@@ -28,25 +28,25 @@ package struct ForkOrdering {
     }
 
     // A seat's number is also the number of its left fork.
-    @Action("TakeLeft") mutating func takeLeft(@In(\Self.seats) seat: Int) {
+    @TLAName("TakeLeft") @Action mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        require(seat % 2 != 0 || held[seat]! == Set([right]))
-        require(available.contains(seat))
+        try #when(seat % 2 != 0 || held[seat]! == Set([right]))
+        try #when(available.contains(seat))
         available.remove(seat)
-        held[seat] = held[seat]!.union(Set([seat]))
+        held[seat]!.insert(seat)
     }
 
-    @Action("TakeRight") mutating func takeRight(@In(\Self.seats) seat: Int) {
+    @TLAName("TakeRight") @Action mutating func takeRight(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        require(seat % 2 != 1 || held[seat]! == Set([seat]))
-        require(available.contains(right))
+        try #when(seat % 2 != 1 || held[seat]! == Set([seat]))
+        try #when(available.contains(right))
         available.remove(right)
-        held[seat] = held[seat]!.union(Set([right]))
+        held[seat]!.insert(right)
     }
 
-    @Action("Release") mutating func release(@In(\Self.seats) seat: Int) {
+    @TLAName("Release") @Action mutating func release(@In(\Self.seats) seat: Int) throws {
         let both = Set([seat, seat % seatCount + 1])
-        require(held[seat]! == both)
+        try #when(held[seat]! == both)
         available.formUnion(both)
         held[seat] = Set<Int>()
     }
@@ -55,18 +55,23 @@ package struct ForkOrdering {
         .strong(anyOf: [.takeLeft(seat: seat), .takeRight(seat: seat), .release(seat: seat)])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(held.keys) == Set(seats) && seats.allSatisfy { seat in held[seat]!.isSubset(of: seats) }
             && available.isSubset(of: seats)
     }
 
-    @Invariant("NoDeadlock") var noDeadlock: Bool { isEnabled(.next) }
+    @TLAName("NoDeadlock") @Invariant var noDeadlock: Bool {
+        seats.contains { seat in
+            isEnabled(.action(.takeLeft(seat: seat))) || isEnabled(.action(.takeRight(seat: seat)))
+                || isEnabled(.action(.release(seat: seat)))
+        }
+    }
 
-    @Temporal("NoLivelock") var noLivelock: TemporalProperty {
+    @TLAName("NoLivelock") @Temporal var noLivelock: TemporalProperty {
         .alwaysEventually(seats.contains { seat in held[seat]!.count == 2 })
     }
 
-    @Temporal("NoStarvation") func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
+    @TLAName("NoStarvation") @Temporal func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
         .alwaysEventually(held[seat]!.count == 2)
     }
 }

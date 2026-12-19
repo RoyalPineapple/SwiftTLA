@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "SlidingPuzzles")
+@TLAName("SlidingPuzzles") @TLAModel
 package struct SlidingPuzzlesModel {
     package typealias Position = Pair<Int, Int>
     package typealias Piece = Set<Position>
@@ -15,7 +15,7 @@ package struct SlidingPuzzlesModel {
     // D E E F
     // D G H F
     // I . . J
-    package var board: Set<Piece> = Set<Piece>([
+    private(set) package var board: Set<Piece> = Set<Piece>([
         [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
         [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
         [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],
@@ -37,33 +37,33 @@ package struct SlidingPuzzlesModel {
         Pair(first: -1, second: 0), Pair(first: 0, second: -1)
     ])
 
-    @Action("Next") mutating func slidePieceOneCell() {
+    @TLAName("Next") @Action mutating func slidePieceOneCell() throws {
         let empty = positions.subtracting(Set(board.flatMap { $0 }))
-        let emptySquare = oneOf(empty)
-        let offsetToPiece = oneOf(Self.directions)
+        let emptySquare = try #oneOf(empty)
+        let offsetToPiece = try #oneOf(Self.directions)
         let occupiedSquare = Pair(
             first: emptySquare.first + offsetToPiece.first,
             second: emptySquare.second + offsetToPiece.second
         )
-        require(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
-        let piece = board.first { candidate in
+        try #when(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
+        let piece = #choose(from: board) { candidate in
             candidate.contains(occupiedSquare) && board.allSatisfy { other in
                 !other.contains(occupiedSquare) || other == candidate
             }
-        }!
+        }
         let movedPiece = Set(piece.map { point in
             Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
         })
-        let others = board.subtracting(Set([piece]))
-        require(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
+        let others = board.subtracting([piece])
+        try #when(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
         board = others.union([movedPiece])
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         board.allSatisfy { piece in piece.isSubset(of: positions) }
     }
 
-    @Invariant("KlotskiGoal") var klotskiGoal: Bool {
+    @TLAName("KlotskiGoal") @Invariant var klotskiGoal: Bool {
         let exit = positions.filter { square in (1...2).contains(square.first) && square.second >= 3 }
         return !board.contains(exit)
     }

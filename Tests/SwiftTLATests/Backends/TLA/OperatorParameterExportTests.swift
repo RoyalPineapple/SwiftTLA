@@ -134,47 +134,4 @@ struct OperatorParameterExportTests {
         #expect(!source.contains("RECURSIVE ReduceSet"))
         #expect(!source.contains("resolvedFunction"))
     }
-
-    @Test("an imported library operator keeps its operator parameters, forwarded calls and LAMBDAs in both modules")
-    func importedLibraryAsWritten() throws {
-        let count = Var<Int>("count")
-        func fold(_ op: FormalOperator) -> Expr<Int> {
-            Expr<Int>(.operatorApplication(.reference("FoldFunctionOnSet", arity: 4), [
-                .operator(op), .value(.int(0)), .value(.tupleLiteral([.int(2), .int(3)])),
-                .value(.setLiteral([.int(1), .int(2)])),
-            ]))
-        }
-        let spec = TLASpec("ImportedFold") {
-            Import(FunctionsModule.module)
-            Variable(count, 0)
-            Algorithm("ImportedFold") {
-                Do(TestControlLabel.advance) {
-                    Assign(count, to: fold(Self.lambda(.add(.variable("x"), .variable("y"))))
-                        + fold(Self.lambda(.multiply(.variable("x"), .variable("y")))))
-                }
-            }
-        }
-        let program = try Self.program(spec)
-        let locals = try #require(program.operatorParameters).localNames
-        #expect(locals.keys.contains { id in
-            let signature = program[id].signature
-            return locals[id] == "iter" && !signature.lexicalCaptures.isEmpty && !signature.callbackCaptures.isEmpty
-        })
-        let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        // The module extends Functions, which declares these names, so the root's typed copies take a suffix. The
-        // typed copy of `CHOOSE x \in s : TRUE` is the least member, as the generated Swift chooses.
-        let least = "(LET __ImportedFold_choiceCandidates0 == {x \\in s : TRUE} IN (CHOOSE x \\in __ImportedFold_choiceCandidates0 : "
-            + "(\\A __ImportedFold_choiceOther1 \\in __ImportedFold_choiceCandidates0 : x <= __ImportedFold_choiceOther1)))"
-        for source in [module.renderedModuleSource, plusCal] {
-            #expect(source.contains("\nMapThenFoldSet_1(op(_, _), base, f(_), choose(_), S) == (LET RECURSIVE iter(_)\n"
-                + "     iter(s) == (IF (s = {}) THEN base ELSE (LET x == choose(s) IN op(f(x), iter((s \\ {x}))))) IN iter(S))\n"))
-            #expect(source.contains("\nFoldFunctionOnSet_1(op(_, _), base, fun, indices) == "
-                + "MapThenFoldSet_1(op, base, LAMBDA i : fun[i], LAMBDA s : \(least), indices)\n"))
-            #expect(source.contains("(FoldFunctionOnSet_1(LAMBDA x, y : (x + y), 0, <<2, 3>>, {1, 2})"
-                + " + FoldFunctionOnSet_1(LAMBDA x, y : (x * y), 0, <<2, 3>>, {1, 2}))"))
-            #expect(!source.contains("FoldFunctionOnSet_2"))
-            #expect(!source.contains("resolvedFunction"))
-        }
-    }
 }

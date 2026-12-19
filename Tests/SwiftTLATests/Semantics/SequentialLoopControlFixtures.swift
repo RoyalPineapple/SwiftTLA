@@ -3,29 +3,29 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GuardedEndlessLoop {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("loop", label: "Loop")
-    mutating func run() async {
-        while true { await advance() }
+    @TLAName("loop") @Process
+    private static func run() async throws {
+        while true { try await advance() }
     }
 
-    mutating func advance() {
-        require(value < 1)
+    @Step private mutating func advance() throws {
+        try #when(value < 1)
         value += 1
     }
 }
 
 @TLAModel
 struct FinishingLoop {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("loop", label: "Loop")
-    mutating func run() async {
-        while await advance() {}
+    @TLAName("loop") @Process
+    private static func run() async throws {
+        while try await advance() {}
     }
 
-    mutating func advance() -> Bool {
+    @Step private mutating func advance() -> Bool {
         if value < 1 {
             value += 1
             return true

@@ -3,27 +3,27 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ConditionalTemporalClaims {
-    enum Location: String, CaseIterable { case converge; case done = "Done" }
+    package enum Location: String, CaseIterable { case converge; case done = "Done" }
 
-    package var value: Int = oneOf(0...1)
-    @Control var pc: Location = .converge
+    private(set) package var value: Int = #anyOf(0...1)
+    private(set) var pc: Location = .converge
 
-    @Action("converge", fairness: .weak) mutating func converge() {
-        require(pc == .converge)
+    @Fair @Action mutating func converge() throws {
+        try #when(pc == .converge)
         value = 2
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(pc == .done)
     }
 
-    @Temporal("startsHere") var startsHere: TemporalProperty {
+    @Temporal var startsHere: TemporalProperty {
         .conditional(value == 0,
             then: .all([.eventually(value == 0), .eventuallyAlways(value == 2), .leadsTo(value == 0, value == 2)]),
             else: .conditional(value == 1, then: .eventually(value == 1), else: .always(false)))
     }
 
-    @Temporal("missesOtherInitial") var missesOtherInitial: TemporalProperty {
+    @Temporal var missesOtherInitial: TemporalProperty {
         .conditional(value == 0, then: .eventually(value == 1), else: .eventually(value == 2))
     }
 

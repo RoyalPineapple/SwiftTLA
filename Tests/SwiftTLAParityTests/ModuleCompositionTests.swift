@@ -4,15 +4,16 @@ import Testing
 
 @Suite(.serialized) struct ModuleCompositionTests {
   private func renderedCounter(
-    named name: String = "Test", action: String = "advance", bound: Int = 3, declarations: String
+    named name: String = "Test", action: String = "advance", bound: Int = 3, fair: Bool = false, declarations: String = ""
   ) throws -> RenderedSpecification {
     try CompiledModel(source: """
-      @TLAModel(named: "\(name)")
+      \(fair ? "@Fair" : "")
+      @TLAName("\(name)") @TLAModel
       struct Counter {
         var x = 0
 
-        @Action("\(action)") mutating func \(action)() {
-          require(x < \(bound))
+        @Action mutating func \(action)() throws {
+          try #when(x < \(bound))
           x += 1
         }
         \(declarations)
@@ -35,15 +36,14 @@ import Testing
   }
 
   @Test func fairnessWF() throws {
-    let tla = try renderedCounter(declarations: "@Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }").tlaBundle.tla
+    let tla = try renderedCounter(fair: true).tlaBundle.tla
     #expect(tla.contains("WF_x(Next)"))  // single var → no tuple brackets
   }
 
   @Test func generatedCfgReferencesNamedDefinitions() throws {
-    let cfg = try renderedCounter(named: "Config", bound: 2, declarations: """
-      @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
+    let cfg = try renderedCounter(named: "Config", bound: 2, fair: true, declarations: """
+      @TLAName("TypeOK") @Invariant var typeOK: Bool { x >= 0 }
       @Constraint var admitted: Bool { x <= 2 }
-      @Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }
       """).tlaBundle.cfg
     #expect(cfg.contains("CONSTRAINT StateConstraint"))
     #expect(!cfg.contains("CONSTRAINT ("))
@@ -61,7 +61,7 @@ import Testing
   }
 
   @Test func invariantOutput() throws {
-    let bundle = try renderedCounter(action: "inc", declarations: #"@Invariant("Safety") var safety: Bool { x >= 0 }"#).tlaBundle
+    let bundle = try renderedCounter(action: "inc", declarations: #"@TLAName("Safety") @Invariant var safety: Bool { x >= 0 }"#).tlaBundle
     #expect(bundle.tla.split(separator: "\n").contains(
       #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))

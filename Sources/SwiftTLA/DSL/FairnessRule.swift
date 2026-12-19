@@ -31,12 +31,6 @@ public enum FairnessRule<Action: FairnessAction>: Sendable {
     /// are removed from per-process groups only when a run selects this profile.
     public static func excluding(_ actions: [Action.FairnessTarget]) -> Self { declaration }
 
-    /// One weak fairness obligation per process member, over its remaining turns.
-    public static func weakForEachProcess(excluding turns: [Action.FairnessTarget]) -> Self { declaration }
-
-    /// One strong fairness obligation per process member, over its remaining turns.
-    public static func strongForEachProcess(excluding turns: [Action.FairnessTarget]) -> Self { declaration }
-
     /// One obligation over the disjunction of the listed actions.
     public static func weak(anyOf actions: [Action.FairnessTarget]) -> Self { declaration }
     public static func strong(anyOf actions: [Action.FairnessTarget]) -> Self { declaration }

@@ -4,13 +4,13 @@ import UpstreamParity
 
 @TLAModel
 struct DeadlockScenarios {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("blocked", label: "Blocked") mutating func run() async {
-        while true { await wait() }
+    @TLAName("blocked") @Process private static func run() async throws {
+        while true { try await wait() }
     }
 
-    @TLAName("wait") mutating func wait() { require(value < 0) }
+    @TLAName("wait") @Step private mutating func wait() throws { try #when(value < 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -38,32 +38,17 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 }
 
 @TLAModel
-struct RecordedOverflowModel {
-    var count = 9_223_372_036_854_775_807
-
-    @Process("algorithm", label: "RecordedOverflowModel") mutating func run() async {
-        await advance()
-    }
-
-    @TLAName("advance") mutating func advance() { count += 1 }
-
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("validation", label: "Overflow", checking: [])]
-    }
-}
-
-@TLAModel
 struct InitialFailureWithSiblingModel {
-    var divisor: Int = oneOf(Set([0, 1]))
-    var quotient: Int
+    private(set) var divisor: Int = #anyOf(Set([0, 1]))
+    private(set) var quotient: Int
 
     init() { quotient = 1 / divisor }
 
-    @Process("algorithm", label: "InitialFailureWithSiblingModel") mutating func run() async {
-        await stay()
+    @TLAName("algorithm") @Process private static func run() async throws {
+        try await stay()
     }
 
-    @TLAName("stay") mutating func stay() {}
+    @TLAName("stay") @Step private mutating func stay() {}
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("validation", label: "Initial outcomes", checking: [])]

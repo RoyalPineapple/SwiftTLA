@@ -124,7 +124,7 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
         let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840Animation.swift").render(configuration: configuration)
-        #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, Naturals, TLC"))
+        #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, TLC"))
         #expect(rendered.tlaBundle.root.tla.contains("TLCGet(\"level\")"))
         #expect(rendered.checkNames.contains("AnimInv"))
     }

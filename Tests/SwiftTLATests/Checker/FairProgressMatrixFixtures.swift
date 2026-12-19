@@ -3,35 +3,34 @@ import SwiftTLAMacros
 
 @TLAModel
 struct FairProgressMatrix {
-    var position: Int = 0
+    private(set) var position: Int = 0
 
-    @TLADomain(IntRange(0, through: 2)) let rule: Int
-    @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
-    @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
+    let rule: Int
+    let stateLimit: Int
+    let edgeLimit: Int
 
-    @Action("freeStep") mutating func freeStep() {
-        require(rule == 0 && position < 3)
+    @Action mutating func freeStep() throws {
+        try #when(rule == 0 && position < 3)
         position += 1
     }
 
-    @Action("weakStep", fairness: .weak) mutating func weakStep() {
-        require(rule == 1 && position < 3)
+    @Fair @Action mutating func weakStep() throws {
+        try #when(rule == 1 && position < 3)
         position += 1
     }
 
-    @Action("strongStep", fairness: .strong) mutating func strongStep() {
-        require(rule == 2 && position < 3)
+    @Fair(.strong) @Action mutating func strongStep() throws {
+        try #when(rule == 2 && position < 3)
         position += 1
     }
 
     @Constraint var withinStateLimit: Bool { position <= stateLimit }
-    @ActionConstraint(on: \Self.position)
-    func withinEdgeLimit(_ before: Int, _ after: Int) -> Bool { after <= edgeLimit }
+    @ActionConstraint func withinEdgeLimit(next: Self) -> Bool { next.position <= edgeLimit }
 
-    @Invariant("avoidOne") var avoidOne: Bool { position != 1 }
-    @Temporal("alwaysAvoidOne") var alwaysAvoidOne: TemporalProperty { .always(position != 1) }
-    @Temporal("reachEnd") var reachEnd: TemporalProperty { .eventually(position == 3) }
-    @Temporal("startToEnd") var startToEnd: TemporalProperty { .leadsTo(position == 0, position == 3) }
-    @Temporal("returnToEnd") var returnToEnd: TemporalProperty { .alwaysEventually(position == 3) }
-    @Temporal("stayAtEnd") var stayAtEnd: TemporalProperty { .eventuallyAlways(position == 3) }
+    @Invariant var avoidOne: Bool { position != 1 }
+    @Temporal var alwaysAvoidOne: TemporalProperty { .always(position != 1) }
+    @Temporal var reachEnd: TemporalProperty { .eventually(position == 3) }
+    @Temporal var startToEnd: TemporalProperty { .leadsTo(position == 0, position == 3) }
+    @Temporal var returnToEnd: TemporalProperty { .alwaysEventually(position == 3) }
+    @Temporal var stayAtEnd: TemporalProperty { .eventuallyAlways(position == 3) }
 }

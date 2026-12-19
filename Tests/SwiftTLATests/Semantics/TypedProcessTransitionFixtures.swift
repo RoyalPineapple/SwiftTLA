@@ -3,21 +3,21 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct TypedCustomerTurn {
-    public var ticket: Int = oneOf(Set<Int>([7, 9_223_372_036_854_775_807]))
-    public var trail: Int = 0
-    public var receipt: Int = 0
+    private(set) public var ticket: Int = #anyOf(Set<Int>([7, 9_223_372_036_854_775_807]))
+    private(set) public var trail: Int = 0
+    private(set) public var receipt: Int = 0
 
-    @Process("Customer") public mutating func run() async {
-        await collect()
-        await finish()
+    @TLAName("Customer") @Process private static func run() async throws {
+        try await collect()
+        try await finish()
     }
 
-    mutating func collect() {
+    @Step private mutating func collect() {
         trail = 19
         receipt = ticket + 1
     }
 
-    mutating func finish() {
+    @Step private mutating func finish() {
         trail = receipt
     }
 }

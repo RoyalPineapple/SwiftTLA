@@ -6,23 +6,23 @@ import Testing
 
 func swiftRecordModel(target: String = "packet", replacement: String = "Packet(count: saved.count + 1, ready: true)") throws -> MacroCompilation {
     let source = Parser.parse(source: """
+        @TLAName("Records") @TLAModel
         struct RecordMachine {
             struct Packet: Hashable, Sendable { let count: Int; let ready: Bool }
             struct Other: Hashable, Sendable { let count: Int; let ready: Bool }
-            struct State { var packet: Packet = Packet(count: 0, ready: false) }
-            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self, named: "Records") { state in
-                    Algorithm("records", label: "Records") {
-                        Do(Step.advance) {
-                            let saved = state.packet
-                            Assign(state.\(target), to: \(replacement))
-                            Stop()
-                        }
-                    }
-                    Invariant("Bounded") { state.packet.count <= 1 }
-                }
+            private(set) var packet: Packet = Packet(count: 0, ready: false)
+
+            @TLAName("records") @SwiftTLAMacros.Process
+            private static func run() async throws {
+                try await advance()
             }
+
+            @Step private mutating func advance() {
+                let saved = packet
+                \(target) = \(replacement)
+            }
+
+            @TLAName("Bounded") @Invariant var bounded: Bool { packet.count <= 1 }
         }
         """)
     let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))

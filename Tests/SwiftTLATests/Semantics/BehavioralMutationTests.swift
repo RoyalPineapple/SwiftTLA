@@ -19,7 +19,7 @@ struct BehavioralMutationTests {
     func nativeHourClockWrapMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: clockSource(mutated: mutated), packageInternal: true, body: #"""
             var machine = try HourClockModel.Machine.makeMachine(.init(hr: 12))
-            try machine.send(.tick)
+            try machine.step(.tick)
             let inRange = try machine.violatedInvariants(checking: [.HCini], atLevel: 1).isEmpty
             print("\(machine.state.hr),\(inRange)")
             """#)
@@ -67,33 +67,16 @@ struct BehavioralMutationTests {
 
             @TLAModel
             struct SupersededWriteSeed {
-                var count = 0
-                var limit = 9_223_372_036_854_775_807
+                private(set) var count = 0
+                private(set) var limit = 9_223_372_036_854_775_807
 
-                @Action("advance") mutating func advance() {
-                    require(count == 0)
+                @Action mutating func advance() throws {
+                    try #when(count == 0)
                     count = limit + 1
                     count = 7
                 }
             }
             """, when: mutated)
-    }
-
-    @Test("Dropping a superseded RHS replaces overflow and rollback with a successful send", arguments: [false, true])
-    func nativeOmittedOverflowMutation(mutated: Bool) throws {
-        let observation = try nativeObservation(source: overflowSource(mutated: mutated), body: #"""
-            var machine = try SupersededWriteSeed.Machine.makeMachine()
-            let before = machine.snapshot
-            do {
-                try machine.send(.advance)
-                print("success,\(machine.state.count)")
-            } catch NativeMachineEvaluationError.integerOverflow(.addition, let operands) {
-                precondition(operands == [Int.max, 1])
-                precondition(machine.snapshot == before)
-                print("overflow,\(machine.state.count)")
-            }
-            """#)
-        #expect(observation == (mutated ? "success,7" : "overflow,0"))
     }
 
     @Test("The emitted mutant incorrectly enables the action whose first write overflows",
@@ -112,23 +95,23 @@ struct BehavioralMutationTests {
     }
 
     private func continuationSource(mutated: Bool) throws -> String {
-        try replacing("        await finish()\n        await cleanup()", with: "        await cleanup()\n        await finish()", in: """
+        try replacing("        try await finish()\n        try await cleanup()", with: "        try await cleanup()\n        try await finish()", in: """
             import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
             struct ContinuationSeed {
-                var marker = 0
+                private(set) var marker = 0
 
-                @Process mutating func run() async {
-                    await launch()
-                    await finish()
-                    await cleanup()
+                @Process private static func run() async throws {
+                    try await launch()
+                    try await finish()
+                    try await cleanup()
                 }
 
-                mutating func launch() { marker = 1 }
-                mutating func finish() { marker = 2 }
-                mutating func cleanup() { marker = 3 }
+                @Step private mutating func launch() { marker = 1 }
+                @Step private mutating func finish() { marker = 2 }
+                @Step private mutating func cleanup() { marker = 3 }
             }
             """, when: mutated)
     }
@@ -138,7 +121,7 @@ struct BehavioralMutationTests {
     func nativeWrongContinuationMutation(mutated: Bool) throws {
         let observation = try nativeObservation(source: continuationSource(mutated: mutated), body: #"""
             var machine = try ContinuationSeed.Machine.makeMachine()
-            try machine.send(.launch)
+            try machine.step(.launch)
             let key = TLAStateProjection.Token(validating: "pc")!
             guard case .string(let position)? = try machine.formalProjection(of: machine.snapshot).value(for: key) else {
                 preconditionFailure("Missing process position")

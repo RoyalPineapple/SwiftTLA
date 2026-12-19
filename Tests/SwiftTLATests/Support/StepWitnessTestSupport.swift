@@ -78,18 +78,3 @@ func checkedSum(_ left: Int, _ right: Int) -> Result<Int, NativeMachineEvaluatio
     let result = left.addingReportingOverflow(right)
     return result.overflow ? .failure(.integerOverflow(.addition, operands: [left, right])) : .success(result.partialValue)
 }
-
-/// The one step body of each action whose actual compiler route changes a collection in place, by action name.
-func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [String: String] {
-    let compilation = try compiledFixture(model, in: fixtures)
-    let machine = try #require(try compilation.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
-        .first { $0.name.text == "Machine" })
-    let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-    var commits: [String: String] = [:]
-    for action in compilation.executionReport.actions where action.path == .inPlace {
-        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == action.name }).id.ordinal
-        let function = try #require(functions.first { $0.name.text == "_step\(ordinal)" })
-        commits[action.name] = function.description
-    }
-    return commits
-}

@@ -1,10 +1,4 @@
-import CompilerFixtures
 import Foundation
-#if canImport(os)
-import os
-#else
-import Synchronization
-#endif
 import Testing
 import SwiftTLA
 import SwiftTLACompiler
@@ -12,40 +6,6 @@ import SwiftTLAMacros
 import UpstreamParity
 
 struct PublicActionExpectationTests {
-    @Test("a returned builder keeps the registered identity of its selected interaction")
-    func returnedBuilderOwnsTheSelectedReference() throws {
-        final class CapturedCheck: PublicActionDeclaration, SpecComponent {
-            #if canImport(os)
-            let storage: OSAllocatedUnfairLock<PropertyReference>
-            #else
-            let storage: Mutex<PropertyReference>
-            #endif
-            var reference: PropertyReference { storage.withLock { $0 } }
-
-            init(_ reference: PropertyReference) {
-                #if canImport(os)
-                storage = OSAllocatedUnfairLock(initialState: reference)
-                #else
-                storage = Mutex(reference)
-                #endif
-            }
-        }
-        let original = PublicActionExpectation<Int, Int>("first", sending: 1, from: 0, toProduce: 1)
-        let replacement = PublicActionExpectation<Int, Int>("second", sending: 2, from: 0, toProduce: 2)
-        let captured = CapturedCheck(original.reference)
-        let spec = #spec("CapturedCheck") {
-            let count = Var<Int>("count")
-            Variable(count, 0)
-            SwiftTLA.Action("stay") { count.becomes(0) }
-            captured
-            Validation("Selected") {}.checking(only: [captured])
-        }
-        try #require((try? spec.compile())?.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
-        captured.storage.withLock { $0 = replacement.reference }
-        let after = try spec.compile()
-        #expect(after.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
-    }
-
     @Test("public send and pinned TLC agree on rollover, rejection and hidden-state ambiguity",
           .enabled(if: pinnedTLCIsInstalled))
     func publicDispatchParity() throws {
@@ -64,34 +24,32 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        let clock = try String(contentsOf: root.appendingPathComponent(
-            "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift"), encoding: .utf8)
         let camera = try cameraSource(in: root)
         let branch = """
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Branch {
-            var value = 0
+            private(set) var value = 0
 
-            @Process("branch") mutating func run() async {
+            @TLAName("branch") @Process private static func run() async throws {
                 while true {
-                    while await choose() {}
-                    await other()
+                    while try await choose() {}
+                    try await other()
                 }
             }
 
-            mutating func choose() -> Bool {
-                let repeatChoice = oneOf(Set([false, true]))
+            @Step private mutating func choose() throws -> Bool {
+                let repeatChoice = try #oneOf(Set([false, true]))
                 if repeatChoice {
-                    require(value == 0)
+                    try #when(value == 0)
                     return true
                 } else {
-                    require(value == 1)
+                    try #when(value == 1)
                     return false
                 }
             }
 
-            mutating func other() {}
+            @Step private mutating func other() {}
         }
 
         enum BranchChecks {
@@ -106,21 +64,20 @@ struct PublicActionExpectationTests {
                 if ambiguous {
                     precondition(Set(successors.map(\\.snapshot)).count == 2)
                     do {
-                        try machine.send(.choose)
+                        try machine.step(.choose)
                         preconditionFailure("distinct process positions must make public send ambiguous")
                     } catch GeneratedMachineError.ambiguousAction {}
                 } else {
                     precondition(successors.map(\\.snapshot) == [before])
-                    try machine.send(.choose)
+                    try machine.step(.choose)
                 }
                 precondition(machine.snapshot == before)
             }
         }
         """
         let cases = [
-            (clock, "ClockModel", "ClockChecks.clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
             (camera, "CameraWorkflow", "CameraChecks.cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "BranchChecks.selfLoop", "require(value == 1)", "require(value == 0)")
+            (branch, "Branch", "BranchChecks.selfLoop", "#when(value == 1)", "#when(value == 0)")
         ]
         for (source, model, selection, original, wrong) in cases {
             try #require(source.components(separatedBy: original).count == 2)
@@ -191,7 +148,7 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        let scenario = try #require(ConfiguredWideIntegerSuccessModel.Machine.validationScenarios().first { $0.name == "wideSend" })
+        let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try #require(rendered.tlaBundle.usesConfiguredInt64)
@@ -207,56 +164,6 @@ struct PublicActionExpectationTests {
         #expect(check.bundle.usesConfiguredInt64)
     }
 
-    @Test("an enabled wrong tick and a disabled tick each fail their interaction while the range holds")
-    func clockMutations() throws {
-        let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
-        var clock = try String(contentsOf: url, encoding: .utf8)
-        for (before, after) in [("hour: Int = oneOf(0...23)", "hour: Int = oneOf(23...23)"),
-                                ("minute: Int = oneOf(0...59)", "minute: Int = oneOf(59...59)"),
-                                ("second: Int = oneOf(0...59)", "second: Int = oneOf(59...59)"),
-                                ("static var initial: State { .init(hour: 0, minute: 0, second: 0) }",
-                                 "static var initial: State { .init(hour: 23, minute: 59, second: 59) }"),
-                                ("expectations: [midnightRollover]", "deadlock: nil, expectations: [midnightRollover]")] {
-            try #require(clock.components(separatedBy: before).count == 2)
-            clock = clock.replacingOccurrences(of: before, with: after)
-        }
-        let reset = "hour = hour == 23 ? 0 : hour + 1"
-        let tick = "mutating func tick() {"
-        try #require(clock.components(separatedBy: reset).count == 2)
-        try #require(clock.components(separatedBy: tick).count == 2)
-        let wrong = clock.replacingOccurrences(of: reset, with: "hour = hour == 23 ? 23 : hour + 1")
-        let disabled = clock.replacingOccurrences(of: "ClockModel", with: "DisabledClock")
-            .replacingOccurrences(of: "ClockChecks", with: "DisabledClockChecks")
-            .replacingOccurrences(of: tick, with: tick + "\n        require(hour != 23 || minute != 59 || second != 59)")
-        let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
-        @main struct Client {
-            static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {
-                let report = try scenario.checkReport(maximumStates: 4000)
-                guard case .exhausted = report.outcome,
-                      report.selectionSummary == .failed,
-                      report.publicActions.map(\.verdict) == [.failed],
-                      report.description.contains("validTime  HELD"),
-                      report.description.contains("Selected requirements · FAILED"),
-                      report.publicActions[0].detail.contains(observed)
-                else { fatalError(report.description) }
-            }
-            static func main() throws {
-                let wrong = ClockChecks.clockCorrectness
-                let disabled = DisabledClockChecks.clockCorrectness
-                try verify(wrong, observed: "hour: 23, minute: 0, second: 0")
-                try verify(disabled, observed: "noMatchingSuccessor")
-                let limited = try wrong.checkReport(maximumStates: 1)
-                guard case .incomplete = limited.outcome,
-                      limited.selectionSummary == .failed,
-                      limited.description.contains("validTime  UNDETERMINED"),
-                      limited.description.contains("Selected requirements · FAILED")
-                else { fatalError(limited.description) }
-            }
-        }
-        """#].joined(separator: "\n"))
-        try #require(client.status == 0, "\(client.output)")
-    }
-
     @Test("rejection cannot pass after only the hidden control location changes")
     func rejectedControlTransfer() throws {
         typealias Model = ScenarioFairnessSelectionModel
@@ -268,7 +175,7 @@ struct PublicActionExpectationTests {
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
                                                   from: start.state, toFailWith: .noMatchingSuccessor)
         let observed = expectation._check(make: { try Model.Machine.makeMachine($0) }, send: { machine, action in
-            do { try machine.send(action) } catch {
+            do { try machine.step(action) } catch {
                 machine = advanced
                 throw error
             }
@@ -292,15 +199,27 @@ struct PublicActionExpectationTests {
         return (try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin), pin)
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("An expected overflow in the author's turn stops the process")
+    func overflowStopsTheProcess() async {
+        typealias Model = NestedAdditionOverflowModel
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard let machine = try? Model.Machine.makeMachine() else { return }
+            let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
+                from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            _ = expected._check(make: { try Model.Machine.makeMachine($0) }, send: { try $0.send($1) }, state: { $0.state })
+        }
+    }
+    #endif
+
     @Test("An overflow selected after compilation uses the failure from the generated action")
     func overflowSelectedAfterCompilation() throws {
         typealias Model = NestedAdditionOverflowModel
         let machine = try Model.Machine.makeMachine()
         let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-        let native = expected._check(make: { try Model.Machine.makeMachine($0) },
-            send: { try $0.send($1) }, state: { $0.state })
-        #expect(native.verdict == .passed)
+        // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
             let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)
@@ -340,11 +259,12 @@ struct PublicActionExpectationTests {
             .init("empty", sending: .empty, from: machine.state, toProduce: empty),
             .init("folded", sending: .fold, from: machine.state, toProduce: folded)
         ]
-        let native = expectations.map {
+        // A native send of the overflowing action stops the process, so only the successful sends run natively.
+        let native = expectations.dropFirst(2).map {
             $0._check(make: { try Model.Machine.makeMachine($0) },
                 send: { try $0.send($1) }, state: { $0.state }).verdict
         }
-        #expect(native == [.passed, .failed, .passed, .passed])
+        #expect(native == [.passed, .passed])
         let elements = try #require(TLAStateProjection.Token(validating: "elements"))
         let total = try #require(TLAStateProjection.Token(validating: "total"))
         // The successful targets are reached states. Their totals differ from the initial total of zero.
@@ -432,7 +352,7 @@ struct PublicActionExpectationTests {
         }
     }
 
-    @Test("an overflow expectation observes the selected configuration and ordered operands")
+    @Test("an exported overflow expectation observes the selected configuration and ordered operands")
     func configuredOverflow() throws {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -444,14 +364,14 @@ struct PublicActionExpectationTests {
         import SwiftTLAMacros
 
         @TLAModel struct Accumulator {
-            @TLADomain(IntRange(1, through: 2)) let increment: Int
-            var value: Int = 9_223_372_036_854_775_807
+            let increment: Int
+            private(set) var value: Int = 9_223_372_036_854_775_807
 
-            @Process("accumulate") mutating func run() async {
-                while true { await add() }
+            @TLAName("accumulate") @Process private static func run() async throws {
+                while true { try await add() }
             }
 
-            mutating func add() { value += increment }
+            @Step private mutating func add() { value += increment }
         }
         @main struct Client {
             static func main() throws {
@@ -459,24 +379,22 @@ struct PublicActionExpectationTests {
                     toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
                 let reversed = Accumulator.Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
                     toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                let oneScenario = try Accumulator.Machine.ValidationScenario.run("one",
+                let oneScenario = Accumulator.Machine.ValidationScenario.run("one",
                     configuration: .init(increment: 1), checking: [], expectations: [overflow])
-                let twoScenario = try Accumulator.Machine.ValidationScenario.run("two",
+                let twoScenario = Accumulator.Machine.ValidationScenario.run("two",
                     configuration: .init(increment: 2), checking: [], expectations: [overflow, reversed])
                 let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
                 var projected: [[String]] = []
                 for scenario in [oneScenario, twoScenario] {
                     let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "Accumulator").render(validation: scenario)
-                    let native = try scenario.checkPublicActions()
-                    precondition(native.map(\.name) == rendered.publicActionChecks.map(\.name))
-                    for (check, outcome) in zip(rendered.publicActionChecks, native) {
+                    for check in rendered.publicActionChecks {
                         let directory = root.appendingPathComponent("\(scenario.name)-\(check.name)")
                         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
                         for file in check.bundle.files {
                             try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
                         }
                         try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
-                        projected.append([scenario.name, check.name, outcome.verdict.rawValue, check.bundle.root.name,
+                        projected.append([scenario.name, check.name, check.bundle.root.name,
                                           check.invariant, check.postcondition])
                         if scenario.name == "two", check.name == "overflow" {
                             let selected = rendered.actions.filter { $0.sourceName == "add" && $0.arguments.isEmpty }
@@ -498,14 +416,11 @@ struct PublicActionExpectationTests {
                             let control = root.appendingPathComponent("two-overflow-self-loop")
                             try FileManager.default.copyItem(at: directory, to: control)
                             try Data(mutated.utf8).write(to: control.appendingPathComponent(base.name + ".tla"))
-                            projected.append([scenario.name, "overflow-self-loop", outcome.verdict.rawValue,
+                            projected.append([scenario.name, "overflow-self-loop",
                                               check.bundle.root.name, check.invariant, check.postcondition])
                         }
                     }
                 }
-                let one = try oneScenario.checkPublicActions()
-                let two = try twoScenario.checkPublicActions()
-                precondition(one.map(\.verdict) == [.failed] && two.map(\.verdict) == [.passed, .failed])
                 print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
             }
         }
@@ -516,12 +431,11 @@ struct PublicActionExpectationTests {
         let expected = ["one-overflow": "failed", "two-overflow": "passed", "two-reversed": "failed"]
         let pinned = try pinnedTools()
         for row in rows {
-            try #require(row.count == 6)
+            try #require(row.count == 5)
             let key = "\(row[0])-\(row[1])"
             let selfLoopControl = key == "two-overflow-self-loop"
-            #expect(row[2] == expected[selfLoopControl ? "two-overflow" : key])
             let directory = work.appendingPathComponent(key)
-            let file = directory.appendingPathComponent(row[3] + ".tla")
+            let file = directory.appendingPathComponent(row[2] + ".tla")
             let source = try String(contentsOf: file, encoding: .utf8)
             #expect(source.contains("MatchesOverflow"))
             let operand = row[1] == "reversed" ? [2, Int.max] : [Int.max, 2]
@@ -537,10 +451,10 @@ struct PublicActionExpectationTests {
             }
             if let (tools, pin) = pinned {
                 let bundle = try TLCProcessRequest.declaredBundle(root: file, configuration: config, imports: imports,
-                    dependencies: imports.map { .init(importingModule: row[3],
+                    dependencies: imports.map { .init(importingModule: row[2],
                         importedModule: $0.deletingPathExtension().lastPathComponent, structuralPath: []) })
-                let result = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: row[4],
-                    postcondition: row[5], id: key, maximumStates: 10, timeout: 60,
+                let result = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: row[3],
+                    postcondition: row[4], id: key, maximumStates: 10, timeout: 60,
                     tools: tools, pin: pin, work: work, retained: directory.appendingPathComponent("observed"))
                 #expect(result == (!selfLoopControl && expected[key] == "passed" ? .satisfied : .violated))
             }
@@ -559,13 +473,13 @@ struct PublicActionExpectationTests {
                 let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
                 let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
                 var live = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-                try live.send(.start)
-                try live.send(.ready)
+                try live.step(.start)
+                try live.step(.ready)
                 var calls = 0
                 func observe(_ expectation: CameraWorkflow.Machine.Expect, changeAfterRejection: Bool) -> PublicActionResult {
                     expectation._check(make: { try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
-                        do { try machine.send(action) } catch {
+                        do { try machine.step(action) } catch {
                             if changeAfterRejection { machine = live }
                             throw error
                         }

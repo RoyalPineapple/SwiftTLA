@@ -5,7 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "APspanning")
+@TLAName("APspanning") @TLAModel
 package struct APSpanningModel {
     enum Move: CaseIterable {
         case send, report, idle
@@ -14,12 +14,11 @@ package struct APSpanningModel {
     @TLAName("Proc") package let processes: Set<String>
     @TLAName("NoPrnt") package let noParent: String
     package let root: String
-    @TLADomain(keys: \Self.processes, values: Subsets(of: String.all))
     package let neighbors: [String: Set<String>]
 
-    @TLAName("prnt") package var parent: [String: String]
-    @TLAName("rpt") package var reported: [String: Bool]
-    @TLAName("msg") package var messages: Set<Pair<String, String>> = []
+    @TLAName("prnt") private(set) package var parent: [String: String]
+    @TLAName("rpt") private(set) package var reported: [String: Bool]
+    @TLAName("msg") private(set) package var messages: Set<Pair<String, String>> = []
 
     init(processes: Set<String>, noParent: String, root: String, neighbors: [String: Set<String>]) {
         self.processes = processes
@@ -37,26 +36,26 @@ package struct APSpanningModel {
 
     @Assumption var distinctNoParent: Bool { !processes.contains(noParent) }
     @Assumption var neighborsAreProcesses: Bool {
-        processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
-    @Action("Next") mutating func takeSpanningTreeStep() {
-        let node = oneOf(processes)
-        let candidateParent = oneOf(processes)
+    @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
+        let node = try #oneOf(processes)
+        let candidateParent = try #oneOf(processes)
         let incoming = Pair(first: candidateParent, second: node)
         if node != root && parent[node]! == missingParent && messages.contains(incoming) {
             parent[node] = candidateParent
         } else {
-            let move = oneOf(Move.allCases)
+            let move = try #oneOf(Move.allCases)
             switch move {
             case .send:
-                require(node == root || parent[node]! != missingParent)
-                let destination = oneOf(processes)
+                try #when(node == root || parent[node]! != missingParent)
+                let destination = try #oneOf(processes)
                 let link = Pair(first: node, second: destination)
-                require(neighbors[node]!.contains(destination) && !messages.contains(link))
+                try #when(neighbors[node]!.contains(destination) && !messages.contains(link))
                 messages.insert(link)
             case .report:
-                require(parent[node]! != missingParent && !reported[node]!)
+                try #when(parent[node]! != missingParent && !reported[node]!)
                 reported[node] = true
             case .idle:
                 break
@@ -64,11 +63,11 @@ package struct APSpanningModel {
         }
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
             parent[node]! == missingParent || neighbors[node]!.contains(parent[node]!)
         }
-        && Dictionary.all(from: processes, to: [true, false]).contains(reported)
+        && Set(reported.keys) == processes
         && messages.isSubset(of: links)
     }
 }
@@ -78,7 +77,7 @@ package enum APSpanningChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            try [
+            [
                 .run("APspanning", configuration: .init(
                     processes: ["p1_OF_PROC", "p2_OF_PROC", "p3_OF_PROC"], noParent: "noprnt_OF_PROC", root: "p1_OF_PROC",
                     neighbors: ["p1_OF_PROC": ["p2_OF_PROC"], "p2_OF_PROC": ["p1_OF_PROC", "p3_OF_PROC"], "p3_OF_PROC": ["p2_OF_PROC"]]),

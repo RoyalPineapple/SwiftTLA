@@ -7,24 +7,24 @@ import SwiftTLAMacros
 struct TailDroppingMerge {
     let left: [Int]
     let right: [Int]
-    var leftTaken = 0
-    var rightTaken = 0
-    var candidate = 0
-    var merged: [Int] = []
+    private(set) var leftTaken = 0
+    private(set) var rightTaken = 0
+    private(set) var candidate = 0
+    private(set) var merged: [Int] = []
 
     @Assumption var sortedInputs: Bool {
         (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("TailDroppingMerge") mutating func merge() async {
-        while await pick() {
-            await append()
+    @TLAName("TailDroppingMerge") @Process private static func merge() async throws {
+        while try await pick() {
+            try await append()
         }
-        await finish()
+        try await finish()
     }
 
-    mutating func pick() -> Progress<Bool> {
+    @Step private mutating func pick() -> Progress<Bool> {
         if leftTaken == left.count || rightTaken == right.count {
             return .completed(false)
         } else {
@@ -51,32 +51,32 @@ struct TailDroppingMerge {
         }
     }
 
-    mutating func append() {
+    @Step private mutating func append() {
         merged.append(candidate)
     }
 
-    func finish() {}
+    @Step private func finish() {}
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         leftTaken >= 0 && leftTaken <= left.count
             && rightTaken >= 0 && rightTaken <= right.count
             && merged.count <= leftTaken + rightTaken
     }
 
-    @Invariant("mergedIsStrictlyIncreasing") var mergedIsStrictlyIncreasing: Bool {
+    @Invariant var mergedIsStrictlyIncreasing: Bool {
         (0..<merged.count).allSatisfy { index in index == 0 || merged[index - 1] < merged[index] }
     }
 
-    @Invariant("mergedHoldsOnlyInputValues") var mergedHoldsOnlyInputValues: Bool {
+    @Invariant var mergedHoldsOnlyInputValues: Bool {
         merged.allSatisfy { value in left.contains(value) || right.contains(value) }
     }
 
-    @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
-        !isFinished || (left.allSatisfy { value in merged.contains(value) }
+    @Invariant var finishedMergeHoldsEveryInputValue: Bool {
+        position != .finished || (left.allSatisfy { value in merged.contains(value) }
             && right.allSatisfy { value in merged.contains(value) })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }

@@ -1,41 +1,43 @@
-import CompilerFixtures
-@testable import SwiftTLAModelExpansion
-import Foundation
-import Testing
-@testable import SwiftTLA
-@testable import SwiftTLACompiler
+import SwiftTLA
 import SwiftTLAMacros
-import SwiftParser
-import SwiftSyntax
 
-@TLAModel(.fixture)
-enum SanitizedActionModel {
-    static var spec: TLASpec {
-        #spec("SanitizedActionModel") {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            SwiftTLA.Action("procedure.work.enter") { value.becomes(1) }
-            SwiftTLA.Action("procedure_work_enter") { value.becomes(2) }
-            SwiftTLA.Action("step-2") { value.becomes(3) }
-            SwiftTLA.Action("Terminating") { value.becomes(4) }
-        }
+/// Formal action names that are not Swift identifiers, one that collides with another once sanitized, and one named
+/// like the compiler's terminal action. The formal export renames each to a distinct TLA+ name.
+@TLAModel
+struct SanitizedActionModel {
+    private(set) var value: Int = 0
+
+    @TLAName("procedure.work.enter") @Action mutating func procedure_work_enter() {
+        value = 1
+    }
+
+    @TLAName("procedure_work_enter") @Action mutating func procedure_work_enter_2() {
+        value = 2
+    }
+
+    @TLAName("step-2") @Action mutating func step_2() {
+        value = 3
+    }
+
+    // swiftlint:disable:next identifier_name
+    @Action mutating func Terminating() {
+        value = 4
     }
 }
 
-@TLAModel(.fixture)
-enum InvocationNamedActionModel {
-    static var spec: TLASpec {
-        #spec("InvocationNamedActionModel") {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            SwiftTLA.Action("toInvocation") { value.becomes(1) }
-        }
+/// The generated machine declares members of its own; an action named `toInvocation` must not collide with them.
+@TLAModel
+struct InvocationNamedActionModel {
+    private(set) var value: Int = 0
+
+    @Action mutating func toInvocation() {
+        value = 1
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedAlgorithmCounter {
-
+/// Two fair processes share one counter and each increments it while it is below 2.
+@TLAModel
+struct GeneratedAlgorithmCounter {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
         case right
@@ -44,199 +46,131 @@ enum GeneratedAlgorithmCounter {
         static let finiteValues = allCases
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
+    private(set) var count: Int = 0
+
+    @Fair @TLAName("generatedAlgorithmCounter") @Process
+    private static func run(@In(Node.allCases) process: Node) async throws {
+        while try await increment(process) {}
     }
 
-    enum Action: Hashable, Sendable {
-        case increment(process: Node)
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmCounter") { state in
-            Algorithm("generatedAlgorithmCounter", label: "GeneratedAlgorithmCounter") {
-                Each(Node.all, fairness: .weak) { _ in
-                    While(Action.Label.increment, state.count < 2) {
-                        Guard(state.count < 2)
-                        Assert(state.count >= 0)
-                        Assign(state.count, to: state.count + 1)
-                    }
-                }
-            }
+    // One step of the loop: below 2 it increments and stays in the loop; otherwise it leaves the loop.
+    @Step private mutating func increment(_ process: Node) throws -> Bool {
+        if count < 2 {
+            try #when(count < 2)
+            assert(count >= 0)
+            count += 1
+            return true
+        } else {
+            return false
         }
     }
 }
 
-@TLAModel(.fixture)
-enum SeededCounterMachine {
-    @_FixtureState struct State {
-        var value: Int
-    }
+/// `advance` counts up to 2 and then wraps to 0; each start in 0...2 is an initial state.
+@TLAModel
+struct SeededCounterMachine {
+    private(set) var value: Int = #anyOf(0...2)
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SeededCounterMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(IntRange(0, through: 2)))
-            Algorithm("seededCounterMachine", label: "SeededCounterMachine") {
-                While(Action.advance, true) {
-                    Either {
-                        Guard(state.value < 2)
-                        Assign(state.value, to: state.value + 1)
-                    } or: {
-                        Guard(state.value == 2)
-                        Assign(state.value, to: 0)
-                    }
-                }
-            }
+    @Action mutating func advance() throws {
+        if try #oneOf(Set([true, false])) {
+            try #when(value < 2)
+            value += 1
+        } else {
+            try #when(value == 2)
+            value = 0
         }
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedRestrictedProcessDomain {
+/// The process population is the single identifier 1.
+@TLAModel
+struct GeneratedRestrictedProcessDomain {
+    private(set) var count: Int = 0
 
-    enum Member: Int, CaseIterable, FiniteTLAValueDomain {
-        case worker = 1
-
-        static var defaultValue: Self { .worker }
-        static let finiteValues = allCases
+    @TLAName("generatedRestrictedProcessDomain") @Process
+    private static func run(@In(Set<Int>([1])) process: Int) async throws {
+        try await increment(process)
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case increment
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedRestrictedProcessDomain") { state in
-            Algorithm("generatedRestrictedProcessDomain", label: "GeneratedRestrictedProcessDomain") {
-                Each(Member.all) { _ in
-                    Do(Action.increment) {
-                        Assign(state.count, to: state.count + 1)
-                    }
-                }
-            }
-        }
+    @Step private mutating func increment(_ process: Int) {
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedSequentialCounter {
-    @_FixtureState struct State {
-        var count: Int = 0
+@TLAModel
+struct GeneratedSequentialCounter {
+    private(set) var count: Int = 0
+
+    @TLAName("generatedSequentialCounter") @Process
+    private static func run() async throws {
+        try await increment()
+        try await finish()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case increment
-        case finish
-        case Terminating
+    @Step private mutating func increment() {
+        let nextCount = count + 1
+        count = nextCount
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedSequentialCounter") { state in
-            Algorithm("generatedSequentialCounter", label: "GeneratedSequentialCounter") {
-                Do(Action.increment) {
-                    Let(state.count + 1) { nextCount in
-                        Assign(state.count, to: nextCount.expr)
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-            }
-        }
+    // The last turn changes nothing; the process then finishes.
+    @Step private mutating func finish() throws {
+        try #when(true)
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedSavedValueSwap {
-    @_FixtureState struct State {
-        var left: Int = 1
-        var right: Int = 2
+@TLAModel
+struct GeneratedSavedValueSwap {
+    private(set) var left: Int = 1
+    private(set) var right: Int = 2
+
+    @TLAName("generatedSavedValueSwap") @Process
+    private static func run() async throws {
+        try await swap()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case swap
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedSavedValueSwap") { state in
-            Algorithm("generatedSavedValueSwap", label: "GeneratedSavedValueSwap") {
-                Do(Action.swap) {
-                    let originalLeft = state.left
-                    Assign(state.left, to: state.right)
-                    Assign(state.right, to: originalLeft)
-                }
-            }
-        }
+    @Step private mutating func swap() {
+        let originalLeft = left
+        left = right
+        right = originalLeft
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedPairPattern {
-    @_FixtureState struct State {
-        var selected: Int = 0
+/// `choose` picks one of two pairs, so it has two successors.
+@TLAModel
+struct GeneratedPairPattern {
+    private(set) var selected: Int = 0
+
+    @TLAName("generatedPairPattern") @Process
+    private static func run() async throws {
+        try await choose()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedPairPattern") { state in
-            Algorithm("generatedPairPattern", label: "GeneratedPairPattern") {
-                Do(Action.choose) {
-                    With(SetExpr<Pair<Int, Bool>>.literal(
-                        Pair(first: 1, second: true),
-                        Pair(first: 2, second: false)
-                    )) { number, flag in
-                        Assert((number.expr == 1) || !flag.expr)
-                        Assign(state.selected, to: number.expr)
-                    }
-                }
-            }
-        }
+    @Step private mutating func choose() throws {
+        let pair = try #oneOf(Set([Pair(first: 1, second: true), Pair(first: 2, second: false)]))
+        assert(pair.first == 1 || !pair.second)
+        selected = pair.first
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedDuplicateSuccessor {
-    @_FixtureState struct State {
-        var selected: Int = 0
+/// Both choices of `choose` write the same value, so the step has one successor.
+@TLAModel
+struct GeneratedDuplicateSuccessor {
+    private(set) var selected: Int = 0
+
+    @TLAName("generatedDuplicateSuccessor") @Process
+    private static func run() async throws {
+        try await choose()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedDuplicateSuccessor") { state in
-            Algorithm("generatedDuplicateSuccessor", label: "GeneratedDuplicateSuccessor") {
-                Do(Action.choose) {
-                    With(SetExpr<Int>.literal(1, 2)) { _ in
-                        Assign(state.selected, to: 1)
-                    }
-                }
-            }
-        }
+    @Step private mutating func choose() throws {
+        let choice = try #oneOf(Set([1, 2]))
+        try #when(choice >= 1)
+        selected = 1
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedRangeInitializedAlgorithm {
-
+@TLAModel
+struct GeneratedRangeInitializedAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case clock
 
@@ -244,33 +178,21 @@ enum GeneratedRangeInitializedAlgorithm {
         static let finiteValues = allCases
     }
 
-    @_FixtureState struct State {
-        var hour: Int
+    private(set) var hour: Int = #anyOf(1...3)
+
+    @TLAName("generatedRangeInitializedAlgorithm") @Process
+    private static func run(@In(Node.allCases) process: Node) async throws {
+        try await advance(process)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedRangeInitializedAlgorithm") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                hour: .oneOf(IntRange(1, through: 3)))
-            Algorithm("generatedRangeInitializedAlgorithm", label: "GeneratedRangeInitializedAlgorithm") {
-                Each(Node.all) { _ in
-                    Do(Action.advance, when: state.hour < 3) {
-                        Assign(state.hour, to: state.hour + 1)
-                    }
-                }
-            }
-        }
+    @Step private mutating func advance(_ process: Node) throws {
+        try #when(hour < 3)
+        hour += 1
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedIntegerChoiceAlgorithm {
-
+@TLAName("GeneratedIntegerChoice") @TLAModel
+struct GeneratedIntegerChoiceAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case only
 
@@ -278,32 +200,22 @@ enum GeneratedIntegerChoiceAlgorithm {
         static let finiteValues = allCases
     }
 
-    @_FixtureState struct State {
-        var selected: Int = 0
+    private(set) var selected: Int = 0
+
+    @TLAName("generatedIntegerChoice") @Process
+    private static func run(@In(Node.allCases) process: Node) async throws {
+        try await choose(process)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedIntegerChoice") { state in
-            Algorithm("generatedIntegerChoice", label: "GeneratedIntegerChoice") {
-                Each(Node.all) { _ in
-                    Do(Action.choose) {
-                        Choose(1...3) { choice in
-                            Assign(state.selected, to: choice.expr)
-                        }
-                    }
-                }
-            }
-        }
+    @Step private mutating func choose(_ process: Node) throws {
+        let value = try #oneOf(1...3)
+        selected = value
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedProcessLocalInvariant {
+/// Each process has its own `count` and one turn that changes nothing.
+@TLAModel
+struct GeneratedProcessLocalInvariant {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
         case right
@@ -312,30 +224,30 @@ enum GeneratedProcessLocalInvariant {
         static let finiteValues = allCases
     }
 
-    enum Label: String, CaseIterable {
-        case receive
+    // Each process's own count, a PlusCal process variable.
+    private(set) var count: [Node: Int] = [Node.left: 0, Node.right: 0]
+
+    @TLAName("generatedProcessLocalInvariant") @Process
+    private static func run(@In(Node.allCases) process: Node) async throws {
+        try await receive(process)
     }
 
-    static var spec: TLASpec {
-        #spec("GeneratedProcessLocalInvariant") {
-            Algorithm("generatedProcessLocalInvariant", label: "GeneratedProcessLocalInvariant") {
-                Each(Node.all, scoped: { selfID, process in
-                    let count = process.localVar(_name: "count", initial: 0)
-                    Do(Label.receive) {
-                        Skip()
-                    }
-                    Invariant("LocalCount") { count == 0 }
-                    Invariant("ControlLocation") {
-                        At(Label.receive, selfID) || Finished(selfID)
-                    }
-                })
-            }
-        }
+    @Step private mutating func receive(_ process: Node) throws {
+        try #when(true)
+    }
+
+    @TLAName("LocalCount") @Invariant var localCount: Bool {
+        Node.allCases.allSatisfy { node in count[node]! == 0 }
+    }
+
+    @TLAName("ControlLocation") @Invariant var controlLocation: Bool {
+        Node.allCases.allSatisfy { node in position[node] == .receive || position[node] == .finished }
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedDependentInitialAlgorithm {
+/// `mirrors` starts from the chosen `seed`: the left node is active exactly when the seed is true.
+@TLAModel
+struct GeneratedDependentInitialAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case left
         case right
@@ -352,115 +264,84 @@ enum GeneratedDependentInitialAlgorithm {
         static let finiteValues = allCases
     }
 
-    @_FixtureState struct State {
-        var seed: Bool
-        var mirrors: FormalDictionary<Node, Phase>
-    }
-    enum Action: Hashable, Sendable { case stop(process: Node), Terminating }
+    private(set) var seed: Bool
+    private(set) var mirrors: FormalDictionary<Node, Phase>
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedDependentInitialAlgorithm") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                seed: .oneOf(Set<Bool>([false, true])),
-                mirrors: .value(FormalDictionary<Node, Phase>.mapping(over: Node.all) { node in
-                    If(node == Node.left && State.initial(\.seed) == true, then: Phase.active, else: Phase.inactive)
-                }))
-            Algorithm("generatedDependentInitialAlgorithm", label: "GeneratedDependentInitialAlgorithm") {
-                Each(Node.all) { _ in
-                    Do(Action.Label.stop) {
-                        state.mirrors.set(state.mirrors)
-                        Stop()
-                    }
-                }
-            }
-        }
+    init() {
+        seed = #anyOf(Set([false, true]))
+        mirrors = [Node.left: seed ? Phase.active : Phase.inactive, Node.right: Phase.inactive]
+    }
+
+    @TLAName("generatedDependentInitialAlgorithm") @Process
+    private static func run(@In(Node.allCases) process: Node) async throws {
+        try await stop(process)
+    }
+
+    // The turn changes nothing; its process then finishes.
+    @Step private mutating func stop(_ process: Node) throws {
+        try #when(true)
     }
 }
 
-@TLAModel(.fixture)
-enum GeneratedAlgorithmMachine {
-    enum Step: String, CaseIterable { case tick }
+/// The state variable `pc` takes the name the process's control variable would have, so the control variable is
+/// renamed `pc_1`.
+@TLAModel
+struct GeneratedAlgorithmMachine {
+    private(set) var pc: Int = 1
 
-    @_FixtureState struct State { var pc = 1 }
-    enum Action: String, CaseIterable, Sendable { case tick, Terminating }
+    @TLAName("generatedAlgorithmMachine") @Process
+    private static func run() async throws {
+        try await tick()
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmMachine") { state in
-            Algorithm("generatedAlgorithmMachine", label: "GeneratedAlgorithmMachine") {
-                let count = state.pc
-                Do(Step.tick) {
-                    If(count < 12) {
-                        Assign(count, to: count + 1)
-                    } else: {
-                        Assign(count, to: 1)
-                    }
-                }
-                Invariant("valid") { count >= 1 && count <= 12 }
-            }
+    @Step private mutating func tick() {
+        if pc < 12 {
+            pc += 1
+        } else {
+            pc = 1
         }
+    }
+
+    @Invariant var valid: Bool { pc >= 1 && pc <= 12 }
+}
+
+@TLAModel
+struct SingleParameterActionMachine {
+    private(set) var value: Int = 0
+
+    @Action mutating func select(@In(Set([1, 2])) choice: Int) {
+        value = 1
     }
 }
 
-@TLAModel(.fixture)
-enum SingleParameterActionMachine {
-    static var spec: TLASpec {
-        #spec("SingleParameterActionMachine") {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            SwiftTLA.Action("select", parameters: [ActionParameter("choice", values: [1, 2])]) {
-                value.becomes(1)
-            }
-        }
-    }
+@TLAModel
+struct ThreeParameterActionMachine {
+    private(set) var value: Int = 0
 
-}
-
-@TLAModel(.fixture)
-enum ThreeParameterActionMachine {
-    static var spec: TLASpec {
-        #spec("ThreeParameterActionMachine") {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            SwiftTLA.Action("transfer", parameters: [
-                ActionParameter("source", values: [1, 2]),
-                ActionParameter("destination", values: [10, 20]),
-                ActionParameter("amount", values: [100, 200])
-            ]) {
-                value.becomes(1)
-            }
-        }
-    }
-
-}
-
-@TLAModel(.fixture)
-enum EndToEndThreeParameterActionMachine {
-    static var spec: TLASpec {
-        #spec("EndToEndThreeParameterActionMachine") {
-            let value = Var<Int>("value")
-            let source = Expr<Int>(.variable("source"))
-            let destination = Expr<Int>(.variable("destination"))
-            let amount = Expr<Int>(.variable("amount"))
-            Variable(value, 0)
-            SwiftTLA.Action("transfer", parameters: [
-                ActionParameter("source", values: [1, 2]),
-                ActionParameter("destination", values: [10, 20]),
-                ActionParameter("amount", values: [100, 200])
-            ]) {
-                value.becomes(source + destination + amount)
-            }
-        }
+    @Action mutating func transfer(
+        @In(Set([1, 2])) source: Int, @In(Set([10, 20])) destination: Int, @In(Set([100, 200])) amount: Int
+    ) {
+        value = 1
     }
 }
 
-@TLAModel(.fixture)
-enum NestedComposedCounter {
-    static var spec: TLASpec {
-        #spec("NestedComposedCounter") {
-            let count = Var<Int>("count")
-            Variable(count, 0)
-            SwiftTLA.Action("advance") { count.becomes(count + 1).when(count < 2) }
-        }
-    }
+@TLAModel
+struct EndToEndThreeParameterActionMachine {
+    private(set) var value: Int = 0
 
+    @Action mutating func transfer(
+        @In(Set([1, 2])) source: Int, @In(Set([10, 20])) destination: Int, @In(Set([100, 200])) amount: Int
+    ) {
+        value = source + destination + amount
+    }
+}
+
+@TLAModel
+struct NestedComposedCounter: Sendable {
+    private(set) var count: Int = 0
+
+    @Action mutating func advance() throws {
+        try #when(count < 2)
+        count += 1
+    }
 }

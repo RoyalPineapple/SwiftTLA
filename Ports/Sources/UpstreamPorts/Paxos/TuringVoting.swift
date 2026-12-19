@@ -6,19 +6,18 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "TuringVoting")
+@TLAName("TuringVoting") @TLAModel
 package struct TuringVotingModel {
     package enum Member: CaseIterable { case a1, a2, a3 }
     package enum Choice: CaseIterable { case v1, v2 }
 
-    @TLAName("MaxBallot") @TLADomain(Set([1, 2])) package let maxBallot: Int
-    @TLADomain(Set<Set<Member>>([[.a1, .a2, .a3], [.a1]])) package let acceptors: Set<Member>
-    @TLADomain(Set<Set<Choice>>([[.v1, .v2], [.v1]])) package let values: Set<Choice>
-    @TLADomain(Set<Set<Set<Member>>>([[[.a1, .a2], [.a1, .a3], [.a2, .a3]], [[.a1]]]))
+    @TLAName("MaxBallot") package let maxBallot: Int
+    package let acceptors: Set<Member>
+    package let values: Set<Choice>
     package let quorums: Set<Set<Member>>
 
-    package var votes: [Member: Set<Pair<Int, Choice>>]
-    package var maxBal: [Member: Int]
+    private(set) package var votes: [Member: Set<Pair<Int, Choice>>]
+    private(set) package var maxBal: [Member: Int]
 
     var ballots: ClosedRange<Int> { 0...maxBallot }
 
@@ -31,24 +30,24 @@ package struct TuringVotingModel {
         maxBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
     }
 
-    @Action("IncreaseMaxBal") mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) {
-        require(b > maxBal[a]!)
+    @TLAName("IncreaseMaxBal") @Action mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) throws {
+        try #when(b > maxBal[a]!)
         maxBal[a] = b
     }
 
-    @Action("VoteFor") mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) {
-        require(maxBal[a]! <= b)
-        require(!votes[a]!.contains { vote in vote.first == b })
-        require(acceptors.allSatisfy { other in
+    @TLAName("VoteFor") @Action mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) throws {
+        try #when(maxBal[a]! <= b)
+        try #when(!votes[a]!.contains { vote in vote.first == b })
+        try #when(acceptors.allSatisfy { other in
             other == a || votes[other]!.allSatisfy { prior in prior.first != b || prior.second == v }
         })
-        let quorum = oneOf(quorums)
-        require(quorum.allSatisfy { member in maxBal[member]! >= b })
+        let quorum = try #oneOf(quorums)
+        try #when(quorum.allSatisfy { member in maxBal[member]! >= b })
         let priorBallots = (-1...(b - 1)).filter { c in
             c == -1 || quorum.contains { member in votes[member]!.contains(Pair(first: c, second: v)) }
         }
         let observedBallots = Set(quorum.flatMap { member in votes[member]!.map { prior in prior.first } })
-        require(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
+        try #when(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
         votes[a]!.insert(Pair(first: b, second: v))
         maxBal[a] = b
     }
@@ -75,7 +74,7 @@ package struct TuringVotingModel {
         }.count <= 1 }
     }
 
-    @Invariant("Inv") var invariant: Bool { typeOK && votesSafe && oneValuePerBallot }
+    @TLAName("Inv") @Invariant var invariant: Bool { typeOK && votesSafe && oneValuePerBallot }
 
     var chosen: Set<Choice> {
         values.filter { v in ballots.contains { b in quorums.contains { quorum in quorum.allSatisfy { a in
@@ -83,17 +82,17 @@ package struct TuringVotingModel {
         } } } }
     }
 
-    @Refinement("prop_156180051387248000")
+    @TLAName("prop_156180051387248000") @Refinement
     var consensus: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 
-    @Refinement("ConsensusSpecBar", behavior: .initialAndNext)
+    @TLAName("ConsensusSpecBar") @Refinement(behavior: .initialAndNext)
     var consensusSteps: (configuration: TuringConsensusModel.Configuration, state: TuringConsensusModel.State) {
         (configuration: .init(choices: SwiftTLA.formalProjection(values)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 
-    @Symmetry("ballotSymmetry") var ballotSymmetry: (Set<Member>, Set<Choice>) { (acceptors, values) }
+    @Symmetry var ballotSymmetry: (Set<Member>, Set<Choice>) { (acceptors, values) }
 }
 
 package enum TuringVotingChecks {
@@ -101,7 +100,7 @@ package enum TuringVotingChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      configuration: .init(maxBallot: 2, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .prop_156180051387248000],
                      deadlock: nil)
@@ -110,7 +109,7 @@ package enum TuringVotingChecks {
 
     package static var mcVoting: Run {
         get throws {
-            try .run("MCVoting",
+            .run("MCVoting",
                      configuration: .init(maxBallot: 1, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .ConsensusSpecBar],
                      deadlock: nil,

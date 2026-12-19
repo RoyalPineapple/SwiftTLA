@@ -5,10 +5,10 @@ import UpstreamParity
 
 @TLAModel
 struct TraceReplayCounter {
-    var x = 0
+    private(set) var x = 0
 
-    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
-    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
+    @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
@@ -17,10 +17,10 @@ struct TraceReplayCounter {
 
 @TLAModel
 struct TraceReplayInitialFailure {
-    var x = 3
+    private(set) var x = 3
 
-    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
-    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
+    @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -35,30 +35,29 @@ struct TraceReplayInitialFailure {
 @TLAModel
 struct TraceReplaySampledConstraints {
     let includeBoundary: Bool
-    var x = 0
+    private(set) var x = 0
 
-    @Action("advance") mutating func advance() {
-        require(x < 4)
+    @Action mutating func advance() throws {
+        try #when(x < 4)
         x += 1
     }
 
-    @Action("jump") mutating func jump() {
-        require(x == 0)
+    @Action mutating func jump() throws {
+        try #when(x == 0)
         x = 2
     }
 
     @Constraint var admitted: Bool { includeBoundary || x < 3 }
-    @ActionConstraint(on: \Self.x)
-    func increments(_ before: Int, _ after: Int) -> Bool { after == before + 1 }
-    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
+    @ActionConstraint func increments(next: Self) -> Bool { next.x == x + 1 }
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 }
 
 @TLAModel
 struct TraceReplayDeadlock {
-    var x = 0
+    private(set) var x = 0
 
-    @Action("Next") mutating func Next() { // swiftlint:disable:this identifier_name
-        require(x < 0)
+    @Action mutating func Next() throws { // swiftlint:disable:this identifier_name
+        try #when(x < 0)
         x += 1
     }
 
@@ -69,13 +68,13 @@ struct TraceReplayDeadlock {
 
 @TLAModel
 struct TraceReplayQueries {
-    var x = 0
+    private(set) var x = 0
 
-    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
-    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
-    @Reachable("Started") var started: Bool { x == 0 }
-    @Reachable("ReachedTwo") var reachedTwo: Bool { x == 2 }
-    @Reachable("Later") var later: Bool { x == 4 }
+    @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
+    @TLAName("Started") @Reachable var started: Bool { x == 0 }
+    @TLAName("ReachedTwo") @Reachable var reachedTwo: Bool { x == 2 }
+    @TLAName("Later") @Reachable var later: Bool { x == 4 }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]

@@ -7,8 +7,6 @@ import Testing
 
 /// `_Updates` collects the outcomes of a step that can have several. A step with one outcome writes its state directly.
 struct UpdateTypeEmissionTests {
-    private let fixture = "UpdateTypeEmissionFixtures.swift"
-
     private func emission(of model: String, in file: String) throws -> (emitter: SwiftEmitter, members: [DeclSyntax]) {
         let source = Parser.parse(source: try String(contentsOf: testSourceFile(file), encoding: .utf8))
         let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
@@ -23,10 +21,52 @@ struct UpdateTypeEmissionTests {
     }
 
     private func emission(of specification: TLASpec, branchLocations: [Int: String] = [:]) throws -> [DeclSyntax] {
+        try specificationEmission(of: specification, branchLocations: branchLocations).members
+    }
+
+    /// A specification has no authored struct, so its machine keeps generated step bodies and, where a step collects
+    /// several outcomes, the update type. A struct model steps through the author's own methods and has neither.
+    private func specificationEmission(
+        of specification: TLASpec, branchLocations: [Int: String] = [:]
+    ) throws -> (emitter: SwiftEmitter, members: [DeclSyntax]) {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         var surface = GeneratedSurface(typeName: specification.name)
         surface.branchLocations = branchLocations
-        return try emission(of: MacroCompilation(program: program, surface: surface)).members
+        return try emission(of: MacroCompilation(program: program, surface: surface))
+    }
+
+    /// The fixture's `UpdateTypeTurnstile` as a specification: two steps with one outcome each.
+    private var turnstile: TLASpec {
+        TLASpec(name: "UpdateTypeTurnstile", variables: [
+            .init(name: "passes", initial: .int(0)),
+            .init(name: "fare", initial: .int(3)),
+            .init(name: "gate", initial: .int(0))
+        ], actions: [
+            .init(name: "Pay", body: .and(
+                .guard_(.and(.equal(.variable("gate"), .value(.int(0))), .lessThan(.variable("passes"), .value(.int(2))))),
+                .and(.assign(.named("gate"), .value(.int(1))), .and(.unchanged(.named("passes")), .unchanged(.named("fare")))))),
+            .init(name: "Pass", body: .and(
+                .guard_(.equal(.variable("gate"), .value(.int(1)))),
+                .and(.assign(.named("gate"), .value(.int(0))),
+                     .and(.assign(.named("passes"), .add(.variable("passes"), .value(.int(1)))), .unchanged(.named("fare"))))))
+        ], invariants: [])
+    }
+
+    /// The fixture's `UpdateTypeDispenser` as a specification: `Restock` has one outcome, `Serve` one for each amount.
+    private var dispenser: TLASpec {
+        TLASpec(name: "UpdateTypeDispenser", variables: [
+            .init(name: "stock", initial: .int(2)),
+            .init(name: "served", initial: .int(0)),
+            .init(name: "serial", initial: .int(40))
+        ], actions: [
+            .init(name: "Restock", body: .and(
+                .guard_(.equal(.variable("stock"), .value(.int(0)))),
+                .and(.assign(.named("stock"), .value(.int(2))), .and(.unchanged(.named("served")), .unchanged(.named("serial")))))),
+            .init(name: "Serve", body: .existsAction("amount", .integerRange(.value(.int(1)), .value(.int(2))), .and(
+                .guard_(.lessOrEqual(.variable("amount"), .variable("stock"))),
+                .and(.assign(.named("stock"), .subtract(.variable("stock"), .variable("amount"))),
+                     .and(.assign(.named("served"), .variable("amount")), .unchanged(.named("serial")))))))
+        ], invariants: [])
     }
 
     private func updateTypes(in members: [DeclSyntax]) -> [StructDeclSyntax] {
@@ -39,7 +79,7 @@ struct UpdateTypeEmissionTests {
 
     @Test("A machine whose steps each have one outcome declares no update type and still takes every step")
     func singleOutcomeMachine() throws {
-        let (_, members) = try emission(of: "UpdateTypeTurnstile", in: fixture)
+        let members = try emission(of: turnstile)
         #expect(functions(in: members).isSuperset(of: ["_step0", "_step1"]))
         #expect(updateTypes(in: members).isEmpty)
 
@@ -49,7 +89,7 @@ struct UpdateTypeEmissionTests {
             #expect(try machine.enabledActions() == [action])
             let successors = try machine.successors(for: action)
             try #require(successors.count == 1)
-            try machine.send(action)
+            try machine.step(action)
             #expect(machine.snapshot == successors[0].snapshot)
             #expect(machine.state.passes == passes)
             #expect(machine.state.fare == 3)
@@ -59,7 +99,7 @@ struct UpdateTypeEmissionTests {
 
     @Test("A machine with one choosing step declares the update type once and keeps the other step direct")
     func mixedMachine() throws {
-        let (_, members) = try emission(of: "UpdateTypeDispenser", in: fixture)
+        let members = try emission(of: dispenser)
         let names = functions(in: members)
         #expect(names.isSuperset(of: ["_step0", "_visitUpdates1"]))
         #expect(names.isDisjoint(with: ["_visitUpdates0", "_step1"]))
@@ -71,7 +111,7 @@ struct UpdateTypeEmissionTests {
         #expect(served == [.init(stock: 1, served: 1, serial: 40), .init(stock: 0, served: 2, serial: 40)])
         var empty = try #require(try start.successors(for: .serve).first { $0.state.stock == 0 })
         #expect(try empty.enabledActions() == [.restock])
-        try empty.send(.restock)
+        try empty.step(.restock)
         #expect(empty.state == .init(stock: 2, served: 2, serial: 40))
     }
 
@@ -125,10 +165,10 @@ struct UpdateTypeEmissionTests {
 
     @Test("The generated members are rejected when the update type is missing, repeated or not needed")
     func updateTypeCardinality() throws {
-        let (choosing, members) = try emission(of: "UpdateTypeDispenser", in: fixture)
+        let (choosing, members) = try specificationEmission(of: dispenser)
         let updates = try #require(updateTypes(in: members).first.map { DeclSyntax($0) })
         try NativeStateConstruction.validate(members, using: choosing)
-        let (direct, directMembers) = try emission(of: "UpdateTypeTurnstile", in: fixture)
+        let (direct, directMembers) = try specificationEmission(of: turnstile)
         try NativeStateConstruction.validate(directMembers, using: direct)
 
         let altered: [(members: [DeclSyntax], emitter: SwiftEmitter)] = [

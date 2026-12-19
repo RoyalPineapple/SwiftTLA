@@ -65,7 +65,6 @@ struct GeneratorDriverAgreementTests {
         let source = try String(contentsOf: Self.fixture, encoding: .utf8)
         let (generator, compiler) = try Self.expansions(source)
         #expect(generator.contains(".init(file: \"\(Self.absolutePath)\", line: "))
-        #expect(generator.contains("__atomic_"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
 

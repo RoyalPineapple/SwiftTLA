@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ConstrainedParameterizedChoice {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
-    @Action("choose") mutating func choose(@In(Set([1, 2])) branch: Int) {
-        let selected = oneOf(1...3)
+    @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
+        let selected = try #oneOf(1...3)
         value = selected
     }
 

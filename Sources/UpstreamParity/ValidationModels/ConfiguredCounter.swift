@@ -5,21 +5,21 @@ import SwiftTLAMacros
 package struct ConfiguredCounter {
     package enum Process: String, FiniteTLAValueDomain { case only }
 
-    @TLADomain(IntRange(1, through: 100)) package let limit: Int
+    @In(1...100) package let limit: Int
     package let stopAtLimit: Bool
 
-    package var value = 0
-    package var previous = 0
-    package var copied = 0
+    private(set) package var value = 0
+    private(set) package var previous = 0
+    private(set) package var copied = 0
 
-    @SwiftTLAMacros.Process("Counter")
-    mutating func count(@In(Set<Process>([.only])) id: Process) async {
-        await advance(id)
+    @TLAName("Counter") @SwiftTLAMacros.Process
+    private static func count(@In(Set<Process>([.only])) id: Process) async throws {
+        try await advance(id)
     }
 
     @TLAName("advance")
-    mutating func advance(_ id: Process) -> Progress<Void> {
-        require(value < limit)
+    @Step private mutating func advance(_ id: Process) throws -> Progress<Void> {
+        try #when(value < limit)
         let saved = value
         value += 1
         previous = saved
@@ -32,9 +32,9 @@ package struct ConfiguredCounter {
         }
     }
 
-    @Invariant("OrderedCopy") var orderedCopy: Bool { copied == value }
-    @Invariant("Bounded") var bounded: Bool { value <= limit }
-    @Reachable("AtLimit") var atLimit: Bool { value == limit }
+    @TLAName("OrderedCopy") @Invariant var orderedCopy: Bool { copied == value }
+    @TLAName("Bounded") @Invariant var bounded: Bool { value <= limit }
+    @TLAName("AtLimit") @Reachable var atLimit: Bool { value == limit }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)

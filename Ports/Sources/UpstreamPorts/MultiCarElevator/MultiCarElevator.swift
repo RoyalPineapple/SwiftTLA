@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Elevator")
+@TLAName("Elevator") @TLAModel
 package struct MultiCarElevator {
     package enum PersonID: CaseIterable {
         case p1, p2, p3
@@ -42,18 +42,18 @@ package struct MultiCarElevator {
 
     @TLAName("Person") package let people: Set<PersonID>
     @TLAName("Elevator") package let carIDs: Set<CarID>
-    @TLAName("FloorCount") @TLADomain(IntRange(1, through: 5)) package let floorCount: Int
+    @TLAName("FloorCount") package let floorCount: Int
 
-    @TLAName("PersonState") package var riders: [PersonID: Rider]
-    @TLAName("ActiveElevatorCalls") package var calls: Set<Call> = []
-    @TLAName("ElevatorState") package var cars: [CarID: Car]
+    @TLAName("PersonState") private(set) package var riders: [PersonID: Rider]
+    @TLAName("ActiveElevatorCalls") private(set) package var calls: Set<Call> = []
+    @TLAName("ElevatorState") private(set) package var cars: [CarID: Car]
 
     init(people: Set<PersonID>, carIDs: Set<CarID>, floorCount: Int) {
         self.people = people
         self.carIDs = carIDs
         self.floorCount = floorCount
-        riders = oneOf(Dictionary.all(from: people, to: Self.initialRiders(floorCount)))
-        cars = oneOf(Dictionary.all(from: carIDs, to: Self.initialCars(floorCount)))
+        riders = #anyOf(Dictionary.all(from: people, to: Self.initialRiders(floorCount)))
+        cars = #anyOf(Dictionary.all(from: carIDs, to: Self.initialCars(floorCount)))
     }
 
     static let directions = Set([Direction.up, Direction.down])
@@ -96,17 +96,17 @@ package struct MultiCarElevator {
         }
     }
 
-    @Action("PickNewDestination") mutating func pickNewDestination(@In(\Self.people) person: PersonID) {
-        require(!riders[person]!.waiting && floors.contains { floor in riders[person]!.location == Location.first(floor) })
-        let floor = oneOf(floors)
-        require(riders[person]!.location != Location.first(floor))
+    @TLAName("PickNewDestination") @Action mutating func pickNewDestination(@In(\Self.people) person: PersonID) throws {
+        try #when(!riders[person]!.waiting && floors.contains { floor in riders[person]!.location == Location.first(floor) })
+        let floor = try #oneOf(floors)
+        try #when(riders[person]!.location != Location.first(floor))
         riders[person]!.destination = floor
     }
 
-    @Action("CallElevator", fairness: .weakForEach)
-    mutating func callElevator(@In(\Self.people) person: PersonID) {
+    @Fair(.each) @TLAName("CallElevator") @Action
+    mutating func callElevator(@In(\Self.people) person: PersonID) throws {
         let rider = riders[person]!
-        require(!rider.waiting && rider.location != Location.first(rider.destination))
+        try #when(!rider.waiting && rider.location != Location.first(rider.destination))
         let floor = rider.location.firstValue!
         let call = Call(floor: floor, direction: Self.direction(floor, rider.destination))
         if !carIDs.contains(where: { car in Self.canService(cars[car]!, call) && cars[car]!.doorsOpen }) {
@@ -115,21 +115,21 @@ package struct MultiCarElevator {
         riders[person]!.waiting = true
     }
 
-    @Action("OpenElevatorDoors", fairness: .weakForEach)
-    mutating func openElevatorDoors(@In(\Self.carIDs) car: CarID) {
+    @Fair(.each) @TLAName("OpenElevatorDoors") @Action
+    mutating func openElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
-        require(!current.doorsOpen && (calls.contains { call in Self.canService(current, call) }
+        try #when(!current.doorsOpen && (calls.contains { call in Self.canService(current, call) }
             || current.buttonsPressed.contains(current.floor)))
         calls.remove(Call(floor: current.floor, direction: current.direction))
         cars[car]!.buttonsPressed.remove(current.floor)
         cars[car]!.doorsOpen = true
     }
 
-    @Action("EnterElevator", fairness: .weakForEach)
-    mutating func enterElevator(@In(\Self.carIDs) car: CarID) {
+    @Fair(.each) @TLAName("EnterElevator") @Action
+    mutating func enterElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOn = Self.waitingRiders(people, riders, current.floor, current.direction)
-        require(current.doorsOpen && current.direction != .stationary && !gettingOn.isEmpty)
+        try #when(current.doorsOpen && current.direction != .stationary && !gettingOn.isEmpty)
         let destinations = Set(gettingOn.map { person in riders[person]!.destination })
         cars[car]!.buttonsPressed.formUnion(destinations)
         riders = Dictionary(uniqueKeysWithValues: people.map { person in
@@ -139,13 +139,13 @@ package struct MultiCarElevator {
         })
     }
 
-    @Action("ExitElevator", fairness: .weakForEach)
-    mutating func exitElevator(@In(\Self.carIDs) car: CarID) {
+    @Fair(.each) @TLAName("ExitElevator") @Action
+    mutating func exitElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOff = people.filter { person in
             riders[person]!.location == Location.second(car) && riders[person]!.destination == current.floor
         }
-        require(current.doorsOpen && !gettingOff.isEmpty)
+        try #when(current.doorsOpen && !gettingOff.isEmpty)
         riders = Dictionary(uniqueKeysWithValues: people.map { person in
             (person, gettingOff.contains(person)
                 ? Rider(location: Location.first(current.floor), destination: riders[person]!.destination, waiting: false)
@@ -153,54 +153,54 @@ package struct MultiCarElevator {
         })
     }
 
-    @Action("CloseElevatorDoors", fairness: .strongForEach)
-    mutating func closeElevatorDoors(@In(\Self.carIDs) car: CarID) {
-        require(cars[car]!.doorsOpen)
-        require(!isEnabled(.action(.enterElevator(car: car))))
-        require(!isEnabled(.action(.exitElevator(car: car))))
+    @Fair(.strong, .each) @TLAName("CloseElevatorDoors") @Action
+    mutating func closeElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
+        try #when(cars[car]!.doorsOpen)
+        try #when(!isEnabled(.action(.enterElevator(car: car))))
+        try #when(!isEnabled(.action(.exitElevator(car: car))))
         cars[car]!.doorsOpen = false
     }
 
-    @Action("MoveElevator", fairness: .strongForEach)
-    mutating func moveElevator(@In(\Self.carIDs) car: CarID) {
+    @Fair(.strong, .each) @TLAName("MoveElevator") @Action
+    mutating func moveElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
-        require(current.direction != .stationary && !current.doorsOpen && !current.buttonsPressed.contains(current.floor))
-        require(calls.allSatisfy { call in
+        try #when(current.direction != .stationary && !current.doorsOpen && !current.buttonsPressed.contains(current.floor))
+        try #when(calls.allSatisfy { call in
             !Self.canService(current, call) || carIDs.contains { other in other != car && Self.canService(cars[other]!, call) }
         })
-        require(floors.contains(next))
+        try #when(floors.contains(next))
         cars[car]!.floor = next
     }
 
-    @Action("StopElevator", fairness: .weakForEach)
-    mutating func stopElevator(@In(\Self.carIDs) car: CarID) {
+    @Fair(.each) @TLAName("StopElevator") @Action
+    mutating func stopElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
-        require(!current.doorsOpen && !isEnabled(.action(.openElevatorDoors(car: car))) && !floors.contains(next))
+        try #when(!current.doorsOpen && !isEnabled(.action(.openElevatorDoors(car: car))) && !floors.contains(next))
         cars[car]!.direction = Direction.stationary
     }
 
-    @Action("DispatchElevator", fairness: .strongForEach)
-    mutating func dispatchElevator(@In(\Self.possibleCalls) call: Call) {
-        require(calls.contains(call))
+    @Fair(.strong, .each) @TLAName("DispatchElevator") @Action
+    mutating func dispatchElevator(@In(\Self.possibleCalls) call: Call) throws {
+        try #when(calls.contains(call))
         let stationary = carIDs.filter { car in cars[car]!.direction == .stationary }
         let approaching = carIDs.filter { car in
             cars[car]!.direction == call.direction && (cars[car]!.floor == call.floor
                 || Self.direction(cars[car]!.floor, call.floor) == call.direction)
         }
         let eligible = stationary.union(approaching)
-        require(!eligible.isEmpty)
-        let closest = eligible.first(where: { car in eligible.allSatisfy { other in
+        try #when(!eligible.isEmpty)
+        let closest = #choose(from: eligible) { car in eligible.allSatisfy { other in
             Self.distance(cars[car]!.floor, call.floor) <= Self.distance(cars[other]!.floor, call.floor)
-        } })!
+        } }
         if stationary.contains(closest) {
             cars[closest]!.floor = call.floor
             cars[closest]!.direction = call.direction
         }
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
         Set(riders.keys) == people && Set(cars.keys) == carIDs && calls.isSubset(of: possibleCalls)
             && people.allSatisfy { person in
                 floors.contains(riders[person]!.destination)
@@ -208,12 +208,12 @@ package struct MultiCarElevator {
                         || carIDs.contains { car in riders[person]!.location == Location.second(car) })
             }
             && carIDs.allSatisfy { car in
-                floors.contains(cars[car]!.floor) && Direction.allCases.contains(cars[car]!.direction)
+                floors.contains(cars[car]!.floor)
                     && cars[car]!.buttonsPressed.isSubset(of: floors)
             }
     }
 
-    @Invariant("SafetyInvariant") var safetyInvariant: Bool {
+    @TLAName("SafetyInvariant") @Invariant var safetyInvariant: Bool {
         carIDs.allSatisfy { car in cars[car]!.buttonsPressed.allSatisfy { floor in
             people.contains { person in riders[person]!.location == Location.second(car) && riders[person]!.destination == floor }
         } } && people.allSatisfy { person in carIDs.allSatisfy { car in
@@ -228,7 +228,7 @@ package struct MultiCarElevator {
             .union(Set(people.map { person in LivenessSubject(floor: 0, direction: Direction.stationary, person: person) }))
     }
 
-    @Temporal("TemporalInvariant") func temporalInvariant(@In(\Self.subjects) subject: LivenessSubject) -> TemporalProperty {
+    @TLAName("TemporalInvariant") @Temporal func temporalInvariant(@In(\Self.subjects) subject: LivenessSubject) -> TemporalProperty {
         .conditional(subject.floor == 0,
             then: .leadsTo(riders[subject.person]!.waiting,
                 riders[subject.person]!.location == Location.first(riders[subject.person]!.destination)),
@@ -248,7 +248,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorLivenessLarge: Run {
         get throws {
-            try .run("ElevatorLivenessLarge",
+            .run("ElevatorLivenessLarge",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
@@ -256,7 +256,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorLivenessMedium: Run {
         get throws {
-            try .run("ElevatorLivenessMedium",
+            .run("ElevatorLivenessMedium",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
@@ -264,7 +264,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetyLarge: Run {
         get throws {
-            try .run("ElevatorSafetyLarge",
+            .run("ElevatorSafetyLarge",
                      configuration: .init(people: [.p1, .p2, .p3], carIDs: [.e1, .e2], floorCount: 5),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
@@ -272,7 +272,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetyMedium: Run {
         get throws {
-            try .run("ElevatorSafetyMedium",
+            .run("ElevatorSafetyMedium",
                      configuration: .init(people: [.p1, .p2, .p3], carIDs: [.e1, .e2, .e3], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
@@ -280,7 +280,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetySmall: Run {
         get throws {
-            try .run("ElevatorSafetySmall",
+            .run("ElevatorSafetySmall",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }

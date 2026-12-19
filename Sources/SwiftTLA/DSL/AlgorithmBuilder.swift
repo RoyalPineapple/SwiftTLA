@@ -451,7 +451,6 @@ package struct FieldInitialValue<Value: TLAValueType>: Sendable {
 package final class SpecificationScope {
     package var declarations: [VarDecl] = []
     package var parameters: [ModelParameterDeclaration] = []
-    package var checkingRegisters: [CheckingRegisterDeclaration] = []
 
     package init() {}
 
@@ -472,13 +471,13 @@ package final class SpecificationScope {
             sourceOffset: _sourceOffset, sourceLength: _sourceLength)
     }
 
-    public func parameter(tlaName: String? = nil, as: Bool.Type, label: String? = nil, _name: String = "",
-        _sourceOffset: Int? = nil, _sourceLength: Int = 0) -> ModelParameter<Bool> {
-        declareParameter(_name, tlaName: tlaName, label: label, domain: .setLiteral([.value(.bool(false)), .value(.bool(true))]),
-            sourceOffset: _sourceOffset, sourceLength: _sourceLength)
+    /// A parameter with no domain: its value is always given.
+    public func parameter<Value: TLAValueType>(tlaName: String? = nil, as: Value.Type, label: String? = nil,
+                                               _name: String = "", _sourceOffset: Int? = nil, _sourceLength: Int = 0) -> ModelParameter<Value> {
+        declareParameter(_name, tlaName: tlaName, label: label, domain: nil, sourceOffset: _sourceOffset, sourceLength: _sourceLength)
     }
 
-    private func declareParameter<Value: TLAValueType>(_ name: String, tlaName: String?, label: String?, domain: StateExpr,
+    private func declareParameter<Value: TLAValueType>(_ name: String, tlaName: String?, label: String?, domain: StateExpr?,
         sourceOffset: Int?, sourceLength: Int) -> ModelParameter<Value> {
         let reference = ParameterReference(name: name, tlaName: tlaName, displayLabel: label,
             sourceOffset: sourceOffset, sourceLength: sourceLength)
@@ -925,7 +924,7 @@ private func process<Domain: FormalSetValue>(
 ///
 /// Statements read earlier updates in source order and produce one atomic
 /// transition. No intermediate state is visible to another process.
-/// Inside an algorithm, the label is the program-counter destination for `Goto`.
+/// Inside an algorithm, the label is a program-counter location.
 package func Do<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     @DoBuilder _ body: () -> [StepStatement]
@@ -1769,10 +1768,6 @@ package func Choose(
     ))
 }
 
-package func Goto<Label: CaseIterable & RawRepresentable & Sendable>(_ label: Label) -> StepStatement where Label.RawValue == String {
-    StepStatement(model: .goto(AlgorithmLabelModel(name: label.rawValue)))
-}
-
 package func Stop() -> StepStatement {
     StepStatement(model: .stop)
 }
@@ -2266,7 +2261,8 @@ package enum AlgorithmValidator {
     ) {
         if name.hasPrefix("__pcal_") {
             diagnostics.append(AlgorithmDiagnostic(.reservedName, at: anchor))
-        } else if isPlusCalDeclarationName(name) == false {
+        } else if name != TransitionEffectOperand.root, isPlusCalDeclarationName(name) == false {
+            // A process step assigns its requests to the compiler's list, which the renderer gives a formal name.
             diagnostics.append(AlgorithmDiagnostic(.invalidName, at: anchor))
         }
     }

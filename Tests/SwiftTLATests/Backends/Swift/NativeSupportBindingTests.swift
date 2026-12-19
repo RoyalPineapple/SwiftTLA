@@ -14,12 +14,7 @@ import SwiftTLA
         let count = try #require(TLAStateProjection.Token(validating: "count"))
         let projection = try machine.formalProjection(of: machine.snapshot)
         #expect(projection.value(for: count) == .int(1))
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.count == 2)
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [2, Int.max])) {
-            try machine.send(.overflow)
-        }
-        #expect(machine.snapshot == before)
     }
 }

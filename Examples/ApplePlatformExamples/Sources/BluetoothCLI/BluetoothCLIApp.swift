@@ -9,25 +9,25 @@ struct BluetoothCLI {
         if arguments.contains("--exercise") {
             var central = try BluetoothLink.Central.Machine.live()
             for action: BluetoothLink.Central.Action in [.poweredOn, .startScan, .stopScan] {
-                try central.send(action)
-                let requests = try central.describeEffects(arrivingAt: central.snapshot)
-                print("\(action) → \(central.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
+                let requests = try central.send(action)
+                print("\(action) → \(central.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
             var device = try BluetoothLink.Device.Machine.live()
             for action: BluetoothLink.Device.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
-                try device.send(action)
-                let requests = try device.describeEffects(arrivingAt: device.snapshot)
-                print("\(action) → \(device.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
+                let requests = try device.send(action)
+                print("\(action) → \(device.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
-            // The two machines together. One send also delivers the messages between them.
+            // The two machines together. One send also delivers the messages between them, until the model is idle.
+            // Only the outputs that no wire carries leave it. Connect is enabled again once the device is disconnected.
             var link = try BluetoothLink.Machine.makeMachine()
-            let steps: [(String, BluetoothLink.Action)] = [
-                ("central poweredOn", .central(.poweredOn)), ("device connect", .device(.connect)),
-                ("device connected", .device(.connected)), ("central poweredOff", .central(.poweredOff))
+            let steps: [(String, BluetoothLink.Machine.Action)] = [
+                ("central poweredOn", .poweredOn), ("device connect", .connect),
+                ("device connected", .connected), ("central poweredOff", .poweredOff)
             ]
             for (name, action) in steps {
-                try link.send(action)
-                print("\(name) → central \(link.state.central.phase.rawValue) · device \(link.state.device.phase.rawValue)")
+                let outputs = try link.send(action)
+                let connect = try link.isEnabled(.connect) ? "enabled" : "disabled"
+                print("\(name) → connect \(connect)" + requested(outputs.map(Self.name)))
             }
             return
         }
@@ -49,6 +49,21 @@ struct BluetoothCLI {
         do { try await Task.sleep(for: .seconds(seconds)) }
         catch { if bluetooth.canStopScan { try bluetooth.stopScan() }; throw error }
         if bluetooth.canStopScan { try bluetooth.stopScan() }
+    }
+
+    private static func requested(_ requests: [String]) -> String {
+        requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
+    }
+
+    /// The outputs that leave `BluetoothLink`: the members' effects that it passes through.
+    private static func name(_ output: BluetoothLink.Machine.Output) -> String {
+        switch output {
+        case .startScanning: "startScanning"
+        case .stopScanning: "stopScanning"
+        case .openConnection: "openConnection"
+        case .closeConnection: "closeConnection"
+        case .discoverServices: "discoverServices"
+        }
     }
 
     private static func duration(_ arguments: [String]) throws -> Double {

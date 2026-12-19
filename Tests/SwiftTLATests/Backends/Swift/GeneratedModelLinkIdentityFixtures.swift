@@ -1,36 +1,41 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 enum ValidationSliceFixture {
-    @TLAModel(.fixture)
-    enum Counter {
-        @_FixtureState struct State { var value: Int = 0 }
-        enum Action: String, CaseIterable, Sendable { case advance }
+    /// The counter steps once, from 0 to 1.
+    @TLAName("SliceValidation") @TLAModel
+    struct Counter {
+        private(set) var value: Int = 0
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, named: "SliceValidation") { state in
-                Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
-                let bounded = Invariant { state.value <= 1 }
-                Validation("safety") {}.checking(only: [bounded])
-            }
+        @Action mutating func advance() throws {
+            try #when(value == 0)
+            value = 1
+        }
+
+        @Invariant var bounded: Bool { value <= 1 }
+
+        static func scenarios() throws -> [Machine.ValidationScenario] {
+            [.run("safety", checking: [.bounded])]
         }
     }
 }
 
 enum LongerValidationOwner {
     enum ValidationSliceFixture {
-        @TLAModel(.fixture)
-        enum Counter {
-            @_FixtureState struct State { var value: Int = 0 }
-            enum Action: String, CaseIterable, Sendable { case advance }
+        /// The same counter under a longer owner path.
+        @TLAName("SliceValidation") @TLAModel
+        struct Counter {
+            private(set) var value: Int = 0
 
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "SliceValidation") { state in
-                    Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
-                    let bounded = Invariant { state.value <= 1 }
-                    Validation("safety") {}.checking(only: [bounded])
-                }
+            @Action mutating func advance() throws {
+                try #when(value == 0)
+                value = 1
+            }
+
+            @Invariant var bounded: Bool { value <= 1 }
+
+            static func scenarios() throws -> [Machine.ValidationScenario] {
+                [.run("safety", checking: [.bounded])]
             }
         }
     }

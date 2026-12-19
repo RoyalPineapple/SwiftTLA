@@ -33,11 +33,11 @@ extension IRProgram {
             return nil
         }
 
+        // Every parameter is an Int. Its given value is written as a word in the configuration, so a parameter
+        // needs no domain; a stated one must be a literal set or range, which the ASSUME writes as words.
         let parameterIDs = Set(layout.parameters.map(\.binder))
-        guard Set(behavior.parameterDomains.keys) == parameterIDs,
-              behavior.parameterDomains.allSatisfy({ binder, domain in
-                  bindingTypes[binder] == .int && isConfiguredIntegerParameterDomain(domain)
-              }) else { return nil }
+        guard parameterIDs.allSatisfy({ bindingTypes[$0] == .int }),
+              behavior.parameterDomains.values.allSatisfy(isConfiguredIntegerParameterDomain) else { return nil }
 
         var extendedArithmetic: Set<CompiledOperation> = []
         var needsWide = behavior.parameterDomains.values.contains { domain in
@@ -64,7 +64,7 @@ extension IRProgram {
                 extendedArithmetic: &extendedArithmetic) }) else { return nil }
 
         let predicateIDs = Set(predicates.map(\.id))
-        guard behavior.validationViews.isEmpty, behavior.validationPostconditions.isEmpty,
+        guard behavior.validationViews.isEmpty,
               behavior.validationScenarios.allSatisfy({ scenario in
             scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) }
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil

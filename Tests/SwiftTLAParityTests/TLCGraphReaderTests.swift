@@ -270,7 +270,7 @@ struct TLCGraphReaderTests {
       try TLCProcessAdapter(executor: executor).capture(request, retainingIn: directory.appendingPathComponent("retained"))
     }
     #expect(executor.requests.isEmpty)
-    if targetExists { #expect(try String(contentsOf: target) == "keep") }
+    if targetExists { #expect(try String(contentsOf: target, encoding: .utf8) == "keep") }
     #expect(try FileManager.default.destinationOfSymbolicLink(atPath: request.traceOutput.path) == target.path)
   }
 

@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct BoundedClauseCounter {
     let lower: Int
     let upper: Int
-    var value = 0
+    private(set) var value = 0
 
     @Assumption var validLower: Bool { lower >= 0 }
     @SwiftTLAMacros.Assumption var ordered: Bool { lower <= upper }
@@ -13,7 +13,7 @@ struct BoundedClauseCounter {
     @Constraint var inBounds: Bool { value <= upper }
     @SwiftTLAMacros.Constraint var beforeFour: Bool { value < 4 }
 
-    @Action("Advance") mutating func advance() { value += 1 }
+    @TLAName("Advance") @Action mutating func advance() { value += 1 }
 }
 
 @TLAModel
@@ -32,10 +32,10 @@ struct ConstantArithmetic {
 
 @TLAModel
 struct IndependentSymmetryCounter {
-    @TLADomain(Set<Set<Int>>([[1, 2]])) let clients: Set<Int>
-    @TLADomain(Set<Set<String>>([["a", "b"]])) let keys: Set<String>
-    var count = 0
+    let clients: Set<Int>
+    let keys: Set<String>
+    private(set) var count = 0
 
-    @Symmetry("individual") var independent: (Set<Int>, Set<String>) { (clients, keys) }
-    @Action("Inc") mutating func inc() { count += 1 }
+    @TLAName("individual") @Symmetry var independent: (Set<Int>, Set<String>) { (clients, keys) }
+    @TLAName("Inc") @Action mutating func inc() { count += 1 }
 }

@@ -7,10 +7,10 @@ enum AssignmentFamilyFixtures {
     static let turns = imports + "\n" + """
         @TLAModel
         struct AssignmentFamilyModel {
-            var x = 2
-            var y = 5
-            var z = 0
-            var tail = 6
+            private(set) var x = 2
+            private(set) var y = 5
+            private(set) var z = 0
+            private(set) var tail = 6
 
         \(copy("equalWrites", second: 3))
 
@@ -22,10 +22,10 @@ enum AssignmentFamilyFixtures {
 
         \(nested("qualifiedNested", rhs: "self.x + (self.y + self.x)"))
 
-            @Process("assignmentTurn")
-            mutating func run() async { await overflow() }
+            @TLAName("assignmentTurn") @Process
+            private static func run() async throws { try await overflow() }
 
-            mutating func overflow() {
+            @Step private mutating func overflow() {
                 z = 9
                 x = 9_223_372_036_854_775_807
                 y = (x + 1) + 0
@@ -36,7 +36,7 @@ enum AssignmentFamilyFixtures {
 
     private static func copy(_ action: String, second: Int) -> String {
         """
-            @Action("\(action)") mutating func \(action)() {
+            @Action mutating func \(action)() {
                 x = 3
                 z = x
                 x = \(second)
@@ -47,7 +47,7 @@ enum AssignmentFamilyFixtures {
 
     private static func nested(_ action: String, rhs: String) -> String {
         """
-            @Action("\(action)") mutating func \(action)() {
+            @Action mutating func \(action)() {
                 x = x + 1
                 z = 9
                 y = \(rhs)
@@ -59,12 +59,12 @@ enum AssignmentFamilyFixtures {
     static let initialization = imports + "\n" + """
         @TLAModel
         struct AssignmentFamilyInitialization {
-            @TLADomain(IntRange(0, through: 1)) let overflow: Int
+            let overflow: Int
             private static let maximum = 9_223_372_036_854_775_807
 
-            var x: Int
-            var y: Int
-            var z: Int
+            private(set) var x: Int
+            private(set) var y: Int
+            private(set) var z: Int
 
             init(overflow: Int) {
                 self.overflow = overflow
@@ -73,7 +73,7 @@ enum AssignmentFamilyFixtures {
                 z = y + x
             }
 
-            @Action("clear") mutating func clear() { z = 0 }
+            @Action mutating func clear() { z = 0 }
         }
         """
 }

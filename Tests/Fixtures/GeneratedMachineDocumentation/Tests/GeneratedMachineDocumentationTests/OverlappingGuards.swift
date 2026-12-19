@@ -3,19 +3,19 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OverlappingGuards {
-    var value: Int = oneOf(0...2)
+    private(set) var value: Int = #anyOf(0...2)
 
-    @Process("choices") mutating func choices() async { await pick() }
+    @Process private static func choices() async throws { try await pick() }
 
-    mutating func pick() {
-        let choice = oneOf(3...5)
+    @Step private mutating func pick() throws {
+        let choice = try #oneOf(3...5)
         if choice == 3 {
-            require(value == 0)
+            try #when(value == 0)
         } else if choice == 4 {
-            require(value < 2)
+            try #when(value < 2)
         } else {
-            require(value == 1)
-            require(1 / value > 0)
+            try #when(value == 1)
+            try #when(1 / value > 0)
         }
         value = choice
     }

@@ -1,27 +1,31 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "OrderedCall")
+@TLAName("OrderedCall") @TLAModel
 package struct OrderedCallModel {
-    package var input = 0
-    package var output = 0
+    private(set) package var input = 0
+    private(set) package var output = 0
 
-    @Process("OrderedCall")
-    mutating func run() async {
-        await start()
-        await finished()
+    @TLAName("OrderedCall") @Process
+    private static func run() async throws {
+        try await start()
+        try await copy(7)
+        try await finish()
     }
 
-    mutating func start() {
+    @Step private mutating func start() {
         input = 7
-        copy(input)
     }
 
-    @Procedure
-    @TLAName("enter")
-    mutating func copy(_ value: Int) { output = value }
+    private mutating func copy(_ value: Int) async {
+        await write(value)
+    }
 
-    func finished() {}
+    @TLAName("enter")
+    @Step private mutating func write(_ value: Int) { output = value }
+
+    // `finished` names the position after the process function returns, so the step keeps that name only formally.
+    @TLAName("finished") @Step private func finish() {}
 }
 
 package enum OrderedCallChecks {

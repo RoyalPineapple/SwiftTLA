@@ -1,0 +1,377 @@
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#elseif canImport(Darwin)
+import Darwin
+#endif
+import Foundation
+import SwiftTLA
+
+/// How a child process ends when the model did not crash.
+///
+/// The parent expects `.failure`, which matches every nonzero code and every signal, so Swift Testing never records an
+/// issue of its own and the parent turns each outcome into at most one issue.
+enum CheckChildExit: CInt {
+    /// The child wrote its `CheckReport` on standard output.
+    case reported = 70
+    /// The child could not check the model and wrote why between the markers of `ChildOutput`.
+    case failed = 71
+}
+
+/// Runs the model's check with the one checker, writes the `CheckReport` on standard output and ends the process.
+/// `#check` calls it inside the first child.
+@_documentation(visibility: internal)
+public func _runCheckInChild<Machine: StateMachine>(
+    named model: String, claims selection: [String], stopping: Stopping, maximumStates: Int,
+    _ initialMachines: @escaping @Sendable () throws -> [Machine]
+) -> Never {
+    do {
+        let claims = try ClaimSelection<Machine>(model: model, selection: selection)
+        let initial = try initialMachines()
+        // A model that never checks for a stop (it has no steps) is not asked to here either.
+        let stopping: Stopping = Machine.checksDeadlock ? stopping : .allowed
+        let search = try SwiftTLA.CheckReport(initial: initial,
+            checking: ModelChecks(properties: claims.checked, checkDeadlock: stopping == .isFinding),
+            maximumStates: maximumStates, behavior: .specification, fairness: { try $0.fairnessConditions() },
+            search: (identity: .fullSnapshot, viewOperator: nil,
+                     run: ReachabilityGraph.search(initial, maximumStates: maximumStates)))
+        let report = try CheckReport(model: model, search: search, describedBy: initial[0], claims: claims, stopping: stopping)
+        try writeUnbuffered(ReportOutput.text(report), to: 1)
+        finishChild(.reported)
+    } catch let error as ClaimSelectionError {
+        finishChild(.failed, message: error.description)
+    } catch {
+        finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
+/// Repeats the search and names each piece of the author's code before it runs. `#check` calls it inside a second
+/// child, only after the first one crashed, so it is written to be plain rather than fast.
+@_documentation(visibility: internal)
+public func _runTracedCheckInChild<Machine: StateMachine>(
+    named model: String, claims selection: [String], stopping _: Stopping, maximumStates: Int,
+    _ initialMachines: @escaping @Sendable () throws -> [Machine]
+) -> Never {
+    do {
+        let claims = try ClaimSelection<Machine>(model: model, selection: selection)
+        try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
+        finishChild(.reported)
+    } catch {
+        finishChild(.failed, message: "\(model) could not be traced: \(error)")
+    }
+}
+
+/// Whether a reached state where no step is possible, and nothing has finished, is a finding. A process that reached
+/// its end is finished: its last state steps to itself, so it is never such a state.
+public enum Stopping: String, Sendable, Codable {
+    /// Such a state is a finding: the check ends `.stopped`. The default.
+    case isFinding
+    /// Such a state is allowed, as for a model whose steps are meant to run out.
+    case allowed
+}
+
+/// The claims of a check: the ones `claims:` names, by Swift name, or every claim of the model.
+struct ClaimSelection<Machine: StateMachine> {
+    let checked: Set<Machine.Property>
+    let leftOut: [String]
+
+    /// A claim's name in the report: its Swift name, `role.name` for a member's claim, or the checker's name for a
+    /// check the model did not write, such as a wire's capacity.
+    static func name(_ property: Machine.Property) -> String {
+        Machine.claimSwiftNames[property] ?? Machine.propertyDisplayNames[property] ?? String(describing: property)
+    }
+
+    init(model: String, selection: [String]) throws(ClaimSelectionError) {
+        let all = Machine.Property.allCases
+        guard !selection.isEmpty else {
+            checked = Set(all)
+            leftOut = []
+            return
+        }
+        var checked: Set<Machine.Property> = []
+        for name in selection {
+            guard let property = all.first(where: { Self.name($0) == name }) else {
+                throw ClaimSelectionError(model: model, name: name, claims: all.map(Self.name).sorted())
+            }
+            checked.insert(property)
+        }
+        self.checked = checked
+        leftOut = all.filter { !checked.contains($0) }.map(Self.name).sorted()
+    }
+}
+
+/// `claims:` named something of the model that is not one of its claims. Swift already refuses a name that is no
+/// member of the model.
+struct ClaimSelectionError: Error, CustomStringConvertible {
+    let model: String
+    let name: String
+    let claims: [String]
+
+    var description: String {
+        "`\(name)` is not a claim of \(model). Its claims are: "
+            + (claims.isEmpty ? "none" : claims.joined(separator: ", ")) + "."
+    }
+}
+
+extension CheckReport {
+    /// The report of the checker's search: its outcome, its counts and the checker's own traces.
+    /// `machine` is one of the check's machines: each describes the snapshot it is given the same way.
+    init<Machine: StateMachine>(model: String, search: SwiftTLA.CheckReport<Machine>, describedBy machine: Machine,
+                                claims selection: ClaimSelection<Machine>, stopping: Stopping) throws {
+        let name = ClaimSelection<Machine>.name
+        let goals = Set(Machine.reachabilityProperties)
+        var claims: [String: ClaimResult] = [:]
+        var named: [String: Machine.Property] = [:]
+        for property in search.checking.properties {
+            let observed = search.propertyResults[property]?.observed
+            claims[name(property)] = switch (goals.contains(property), observed) {
+            case (true, .some(.satisfied)): .reached
+            case (true, .some(.violated)): .notReached
+            case (false, .some(.satisfied)): .held
+            case (false, .some(.violated)): .violated
+            case (_, .none): .undetermined
+            }
+            named[name(property)] = property
+        }
+        let coverage = search.coverage
+        let outcome: Outcome = if let first = claims.filter({ $0.value == .violated }).keys.min() {
+            .violated(first)
+        } else if search.deadlockResult?.observed == .violated {
+            .stopped
+        } else if coverage.stopReason == .stateLimit {
+            .stateLimitReached
+        } else if let first = claims.filter({ $0.value == .undetermined }).keys.min() {
+            .undetermined(first)
+        } else if search.deadlockResult != nil, search.deadlockResult?.observed == nil {
+            .undetermined("stopping")
+        } else {
+            .held
+        }
+        let traces = SearchTraces(search: search, machine: machine)
+        let trace: Trace? = switch outcome {
+        case .violated(let claim): try named[claim].flatMap(traces.violation)
+        case .stopped: try traces.stop()
+        default: nil
+        }
+        var witnesses: [String: Trace] = [:]
+        for (property, goal) in search.goals {
+            if case .reached(let path, _) = goal { witnesses[name(property)] = try traces.trace(path) }
+        }
+        let traversal = coverage.context.traversal
+        self.init(model: model, outcome: outcome, claims: claims, claimsLeftOut: selection.leftOut,
+                  constraintsApplied: Machine.stateConstraintNames + Machine.actionConstraintNames,
+                  fairnessAssumed: coverage.context.fairnessResolution == .resolved
+                      ? coverage.context.traversalFairness.map(\.reportDescription) : [],
+                  stoppingAllowed: stopping == .allowed, maximumStates: search.maximumStates,
+                  distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
+                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses)
+    }
+}
+
+/// The traces of the checker's own search: its counterexample, its graph's shortest paths and its fair cycles. The
+/// check does not search again for them.
+struct SearchTraces<Machine: StateMachine> {
+    typealias Path = [(action: Machine.Action?, state: Machine.Snapshot)]
+
+    let search: SwiftTLA.CheckReport<Machine>
+    /// A machine of the check, which describes each snapshot it is given.
+    let machine: Machine
+
+    /// The steps to a state where `property` fails: the counterexample the search stopped at, or the shortest path
+    /// in its graph to such a state, or the failing behavior of a temporal claim.
+    func violation(_ property: Machine.Property) throws -> CheckReport.Trace? {
+        switch search.outcome {
+        case .counterexample(let witness) where witness.violations.contains(.invariant(property)):
+            return try trace(witness.trace)
+        case .exhausted(let graph):
+            if let analysis = graph.temporalResults[property] {
+                if let lasso = analysis.witness, let start = lasso.prefix.first {
+                    let prefix = Array(zip(lasso.prefixActions, lasso.prefix.dropFirst()))
+                    let cycle = Array(zip(lasso.cycleActions, lasso.cycle.dropFirst()))
+                    let path: Path = [(action: nil, state: start)] + (prefix + cycle).map { (action: $0.0, state: $0.1) }
+                    return try trace(path, cycleStart: lasso.prefix.count - 1)
+                }
+                if let prefix = analysis.safetyPrefix, let start = prefix.states.first {
+                    let path: Path = [(action: nil, state: start)]
+                        + zip(prefix.actions, prefix.states.dropFirst()).map { (action: $0.0, state: $0.1) }
+                    return try trace(path)
+                }
+                return nil
+            }
+            let failing = graph.safetyViolations.filter { $0.value.contains(.invariant(property)) }.keys
+            return try shortest(Array(failing), in: graph)
+        case .counterexample, .incomplete:
+            return nil
+        }
+    }
+
+    /// The steps to a reached state where no step is possible.
+    func stop() throws -> CheckReport.Trace? {
+        switch search.outcome {
+        case .counterexample(let witness) where witness.violations.contains(.deadlock):
+            return try trace(witness.trace)
+        case .exhausted(let graph):
+            return try shortest(Array(graph.deadlockedStates), in: graph)
+        case .counterexample, .incomplete:
+            return nil
+        }
+    }
+
+    /// The shortest of the graph's paths to `states`; of two as long, the one whose text sorts first.
+    private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
+        let traces = try states.map { try trace(graph.trace(to: $0)) }
+        return traces.min { first, second in
+            first.steps.count != second.steps.count
+                ? first.steps.count < second.steps.count
+                : CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
+        }
+    }
+
+    func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        CheckReport.Trace(steps: try path.map { try step($0.action, $0.state) }, cycleStart: cycleStart)
+    }
+
+    func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> CheckReport.Step {
+        try Self.step(action, state, describedBy: machine)
+    }
+
+    static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine) throws
+        -> CheckReport.Step {
+        let call = action.map { String(describing: $0) }
+        let fields = try machine.describeFieldsForReport(state)
+        return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
+                                state: Dictionary(fields.map { ($0.name, $0.value) }) { first, _ in first })
+    }
+}
+
+/// The arguments of an action, read from the text Swift prints for it: `sell(seat: 3)` has `seat` = `3`.
+enum ActionText {
+    /// Each argument by its label, or by its position when it has none. Commas inside brackets, parentheses and
+    /// quotes belong to the value.
+    static func arguments(_ call: String) -> [String: String] {
+        guard let open = call.firstIndex(of: "("), call.hasSuffix(")") else { return [:] }
+        let inner = call[call.index(after: open)..<call.index(before: call.endIndex)]
+        var parts: [Substring] = [], depth = 0, quoted = false, start = inner.startIndex
+        for index in inner.indices {
+            let character = inner[index]
+            if character == "\"" {
+                quoted.toggle()
+            } else if quoted {
+                continue
+            } else if "([{".contains(character) {
+                depth += 1
+            } else if ")]}".contains(character) {
+                depth -= 1
+            } else if character == ",", depth == 0 {
+                parts.append(inner[start..<index])
+                start = inner.index(after: index)
+            }
+        }
+        parts.append(inner[start...])
+        var result: [String: String] = [:]
+        for (position, part) in parts.enumerated() {
+            let text = part.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { continue }
+            if let colon = text.range(of: ": "), text[..<colon.lowerBound].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }),
+               !text[..<colon.lowerBound].isEmpty {
+                result[String(text[..<colon.lowerBound])] = String(text[colon.upperBound...])
+            } else {
+                result[String(position)] = text
+            }
+        }
+        return result
+    }
+}
+
+/// A breadth-first search through the machine's public step API, one action at a time, that writes a `TraceEvent`
+/// before each call into the author's code. It runs only after the checker's own child crashed: the checker steps all
+/// actions of a state in one generated call, so it has no point between actions where a line could be written; this
+/// search makes that point without a hook in the product. It runs the same generated step bodies as the check and
+/// evaluates the same selected claims, but it decides nothing: its only job is to be the last thing written when the
+/// process dies.
+private func tracedSearch<Machine: StateMachine>(
+    claims: ClaimSelection<Machine>, maximumStates: Int, _ initialMachines: () throws -> [Machine]
+) throws {
+    var setup = CheckSetup(claims: claims.checked.map(ClaimSelection<Machine>.name).sorted(), claimsLeftOut: claims.leftOut,
+                           constraints: Machine.stateConstraintNames + Machine.actionConstraintNames, fairness: nil)
+    try TraceEvent.setup(setup.json()).write()
+    TraceEvent.initial.write()
+    let starts = try initialMachines()
+    guard let first = starts.first else { return }
+    setup.fairness = try first.fairnessConditions().map { SwiftTLA.CheckReport<Machine>.FairnessScope($0).reportDescription }
+    try TraceEvent.setup(setup.json()).write()
+    let invariants = Set(Machine.invariantProperties).intersection(claims.checked)
+    let goals = Set(Machine.reachabilityProperties).intersection(claims.checked)
+    var registers = try first.initialCheckingRegisters()
+    var ids: [Machine.Snapshot: Int] = [:]
+    var queue: [(machine: Machine, id: Int, level: Int)] = []
+    func admit(_ machine: Machine, parent: Int?, action: Machine.Action?, level: Int) throws {
+        guard ids[machine.snapshot] == nil, ids.count < maximumStates else { return }
+        let id = ids.count
+        ids[machine.snapshot] = id
+        let step = try SearchTraces<Machine>.step(action, machine.snapshot, describedBy: first)
+        try TraceEvent.state(id: id, parent: parent, step: TraceEvent.json(step)).write()
+        queue.append((machine, id, level))
+    }
+    for start in starts { try admit(start, parent: nil, action: nil, level: 1) }
+    var next = 0
+    while next < queue.count {
+        let (machine, id, level) = queue[next]
+        next += 1
+        TraceEvent.properties(id: id).write()
+        _ = try machine.violatedInvariants(checking: invariants, atLevel: level)
+        _ = try machine.matchedReachabilityProperties(checking: goals)
+        guard try machine.satisfiesStateConstraint() else { continue }
+        for action in try machine.actionCandidates() {
+            TraceEvent.step(id: id, action: String(describing: action)).write()
+            var context = CheckingContext(registers: registers, observations: nil, level: level)
+            var successors: [Machine] = []
+            _ = try machine.visitSuccessors(for: action, checking: &context) { successor in
+                successors.append(successor)
+                return true
+            }
+            for successor in successors {
+                if Machine.hasActionConstraint {
+                    TraceEvent.actionConstraint(id: id, action: String(describing: action)).write()
+                }
+                guard try machine.satisfiesActionConstraint(to: successor, checking: &context) else { continue }
+                try admit(successor, parent: id, action: action, level: level + 1)
+            }
+            registers = context.registers
+        }
+    }
+}
+
+/// What the traced child knows of the check before it searches: the claims it checks and leaves out, the constraints,
+/// and the fairness once the starting states are built.
+struct CheckSetup: Codable, Equatable {
+    var claims: [String]
+    var claimsLeftOut: [String]
+    var constraints: [String]
+    var fairness: [String]?
+
+    func json() throws -> String { try TraceEvent.json(self) }
+}
+
+/// Writes the message for the parent and ends the child. The bytes go straight to the file descriptor, unbuffered, so
+/// nothing is lost when `exit` runs.
+private func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
+    if let message { writeToStandardError(ChildOutput.begin + "\n" + message + "\n" + ChildOutput.end + "\n") }
+    exit(outcome.rawValue)
+}
+
+/// Writes with `write(2)` and no buffer: a trace line must already be out of the process when the next step traps.
+func writeToStandardError(_ text: String) {
+    writeUnbuffered(text, to: 2)
+}
+
+/// Writes all of `text` to a file descriptor, unbuffered, so nothing waits in a buffer when the process ends.
+private func writeUnbuffered(_ text: String, to descriptor: CInt) {
+    var bytes = Array(text.utf8)[...]
+    while !bytes.isEmpty {
+        let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+        guard written > 0 else { return }
+        bytes = bytes.dropFirst(written)
+    }
+}

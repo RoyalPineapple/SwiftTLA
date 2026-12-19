@@ -51,7 +51,7 @@ public struct BubbleSortRun: SortRun {
     }
 
     private mutating func take(_ action: BubbleSort.Action) throws {
-        try machine.send(action)
+        try machine.step(action)
         machineSteps += 1
     }
 
@@ -109,7 +109,7 @@ public struct InsertionSortRun: SortRun {
     }
 
     private mutating func take(_ action: InsertionSort.Action) throws {
-        try machine.send(action)
+        try machine.step(action)
         machineSteps += 1
     }
 
@@ -166,7 +166,7 @@ public struct SelectionSortRun: SortRun {
     }
 
     private mutating func take(_ action: SelectionSort.Action) throws {
-        try machine.send(action)
+        try machine.step(action)
         machineSteps += 1
     }
 
@@ -235,7 +235,7 @@ public struct MergeSortRun: SortRun {
     }
 
     private mutating func take(_ action: MergeSort.Action) throws {
-        try machine.send(action)
+        try machine.step(action)
         machineSteps += 1
     }
 

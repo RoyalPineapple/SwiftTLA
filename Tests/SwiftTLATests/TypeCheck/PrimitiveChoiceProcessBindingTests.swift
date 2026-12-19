@@ -20,61 +20,60 @@ struct PrimitiveChoiceProcessBindingTests {
         #expect(module.actions.contains { $0.sourceName == "choose" })
     }
 
-    @Test(arguments: ["let choice = oneOf([2, 4]); value = choice", "if oneOf([false, true]) { value = 7 }"])
-    func aVisibleChoiceMethodDoesNotBecomeNondeterministic(_ body: String) throws {
+    @Test(arguments: ["let choice = try #oneOf([2, 4]); value = choice", "if try #oneOf([false, true]) { value = 7 }"])
+    func anOwnFunctionNamedOneOfLeavesTheWordAlone(_ body: String) throws {
         let element = body.hasPrefix("let") ? "Int" : "Bool"
         let result = element == "Int" ? "7" : "true"
         let source = """
-        @TLAModel struct ShadowedChoice {
+        @TLAModel struct OwnChoiceName {
             var value: Int = 0
             private func oneOf(_ values: [\(element)]) -> \(element) { \(result) }
-            @Action("choose") mutating func choose() { \(body) }
+            @Action mutating func choose() throws { \(body) }
         }
         """
-        try requiresRejection(source, model: "ShadowedChoice", token: "oneOf", reason: "'oneOf' is declared in this scope.")
+        let module = try CompiledModel(source: source, declarationNamed: "OwnChoiceName").render()
+        #expect(module.actions.contains { $0.sourceName == "choose" })
     }
 
-    @Test func aLocalNamedSwiftTLADoesNotQualifyTheChoicePrimitive() throws {
+    @Test(arguments: [
+        ("let choice = try oneOf([2, 4]); value = choice", "oneOf", "`oneOf` is now `#oneOf`: write `try #oneOf(values)`."),
+        ("let choice = try SwiftTLA.oneOf([2, 4]); value = choice", "SwiftTLA.oneOf",
+         "`oneOf` is now `#oneOf`: write `try #oneOf(values)`."),
+        ("try require(value == 0); value = 1", "require", "`require` is now `#when`: write `try #when(condition)`."),
+        ("value = choose(from: Set([1, 2])) { $0 > 1 }", "choose",
+         "`choose` is now `#choose`: write `#choose(from: members) { test }`.")
+    ])
+    func anOldFunctionSpellingNamesItsWord(_ body: String, _ token: String, _ reason: String) throws {
         let source = """
-        extension Array where Element == Int {
-            fileprivate func oneOf(_ values: [Int]) -> Int { 7 }
-        }
-        @TLAModel struct LocalChoiceOwner {
+        @TLAModel struct OldChoiceSpelling {
             var value: Int = 0
-            @Action("choose") mutating func choose() {
-                let SwiftTLA = [0]
-                let choice = SwiftTLA.oneOf([2, 4])
-                value = choice
-            }
+            @Action mutating func step() throws { \(body) }
         }
         """
-        try requiresRejection(source, model: "LocalChoiceOwner", token: "SwiftTLA.oneOf", reason: "'SwiftTLA' is declared in this scope.")
+        try requiresRejection(source, model: "OldChoiceSpelling", token: token, reason: reason)
     }
 
-    @Test func aTypeAliasNamedSwiftTLADoesNotCreateAnInitialDomain() throws {
+    @Test func anOldStartingValueSpellingNamesItsWord() throws {
         let source = """
-        @TLAModel struct InitialChoiceOwner {
-            enum Other {
-                static func oneOf(_ values: [Int]) -> Int { 7 }
-            }
-            typealias SwiftTLA = Other
-            var value: Int = SwiftTLA.oneOf([0, 1])
-            @Action("choose") mutating func choose() { value = 2 }
+        @TLAModel struct OldStartSpelling {
+            var value: Int = anyOf([0, 1])
+            @Action mutating func step() { value = 2 }
         }
         """
-        try requiresRejection(source, model: "InitialChoiceOwner", token: "SwiftTLA.oneOf", reason: "'SwiftTLA' is declared in this scope.")
+        try requiresRejection(source, model: "OldStartSpelling", token: "anyOf",
+            reason: "`anyOf` is now `#anyOf`: write `#anyOf(values)`.")
     }
 
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {
         var machine = try ProgressAliasBindingModel.Machine.makeMachine()
         #expect(try machine.enabledActions() == [.advance])
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 1)
         #expect(try machine.enabledActions() == [.advance])
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 1)
         #expect(try machine.enabledActions() == [.finish])
-        try machine.send(.finish)
+        try machine.step(.finish)
         #expect(machine.state.value == 2)
     }
 
@@ -86,32 +85,6 @@ struct PrimitiveChoiceProcessBindingTests {
         try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
     }
 
-    @Test func qualifiedAndAliasedFairnessReachTheConfiguredModule() throws {
-        let source = try fixture()
-        let explicit = source.replacingOccurrences(of: "Rule.strong(.flip)", with: "SwiftTLA.FairnessRule<Action>.strong(.flip)")
-        let implicit = source.replacingOccurrences(of: "SwiftTLA.ActionFairness.weak", with: ".weak")
-            .replacingOccurrences(of: "schedule: Rule { Rule.strong", with: "schedule: FairnessRule<Action> { .strong")
-        let modules = try [source, explicit, implicit].map {
-            try CompiledModel(source: $0, declarationNamed: "QualifiedFairnessBindingModel").render().tlaBundle.root.tla
-        }
-        #expect(modules[0] == modules[1])
-        #expect(modules[0] == modules[2])
-        let fairness = modules[0].split(separator: "\n").filter { $0.contains("(flip)") }
-        #expect(fairness.contains { $0.contains("WF_") })
-        #expect(fairness.contains { $0.contains("SF_") })
-    }
-
-    @Test func anotherQualifierCannotSelectActionFairness() throws {
-        let source = """
-        @TLAModel struct ForeignFairnessOwner {
-            enum Other { static let weak: ActionFairness = .strong }
-            var flag: Bool = false
-            @Action("flip", fairness: Other.weak) mutating func flip() { flag = !flag }
-        }
-        """
-        try requiresRejection(source, model: "ForeignFairnessOwner", token: "Other", reason: "Qualify an action's fairness")
-    }
-
     @Test("The original merge comparison advances on true, false and absent without changing the array frame")
     func mergeSortOptionalContinuations() throws {
         let cases: [([Int], MergeSort.Action, MergeSort.Action)] = [
@@ -119,33 +92,27 @@ struct PrimitiveChoiceProcessBindingTests {
         ]
         for (input, first, second) in cases {
             var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
-            try machine.send(.startMerge)
+            try machine.step(.startMerge)
             for next in [first, second, .copyBack] {
                 try #require(try machine.enabledActions() == [.compare])
                 let before = machine.state
                 let successors = try machine.successors(for: .compare)
                 try #require(successors.count == 1)
-                try machine.send(.compare)
+                try machine.step(.compare)
                 #expect(machine.snapshot == successors[0].snapshot)
                 #expect(machine.state == before)
                 #expect(try machine.enabledActions() == [next])
-                if next != .copyBack { try machine.send(next) }
+                if next != .copyBack { try machine.step(next) }
             }
             #expect(machine.state.output == [1, 2])
         }
     }
 
-    @Test("An explicit present lookup selects either continuation, and a reached missing key rolls back")
+    @Test("An explicit present lookup selects either continuation")
     func immediateOptionalLookup() throws {
         typealias Machine = OptionalLookupTurn.Machine
-        for key in [1, 2, 3] {
+        for key in [1, 2] {
             var machine = try Machine.makeMachine(.init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
-            let before = machine.snapshot
-            if key == 3 {
-                #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) { try machine.send(.choose) }
-                #expect(machine.snapshot == before)
-                continue
-            }
             let first: OptionalLookupTurn.Action = key == 1 ? .takeLeft : .takeRight
             let expected: [(OptionalLookupTurn.Action, String, Int, Int)] = [
                 (.choose, key == 1 ? "takeLeft" : "takeRight", 0, 4),
@@ -159,7 +126,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 #expect(try machine.enabledActions() == [action])
                 let arrivals = try machine.successors(for: action)
                 try #require(arrivals.count == 1)
-                try machine.send(action)
+                try machine.step(action)
                 #expect(machine.snapshot == arrivals[0].snapshot)
                 let projected = try machine.formalProjection(of: machine.snapshot)
                 #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "pc", "total"])
@@ -170,6 +137,19 @@ struct PrimitiveChoiceProcessBindingTests {
         }
     }
 
+    // A reached missing key unwraps nil in the author's step, which stops the program, as in the app. The check runs in a
+    // child process. A thrown error returns normally, so only a stop of the process fails the child.
+    #if os(macOS) || os(Linux)
+    @Test("A reached missing key stops the process")
+    func missingOptionalLookupStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? OptionalLookupTurn.Machine.makeMachine(.init(
+                key: 3, flags: [1: true, 2: false], choices: 0, total: 0))
+            _ = try? machine?.step(.choose)
+        }
+    }
+    #endif
+
     @Test("The source compiler and real client reject optional lookup ambiguity and escaped control payloads")
     func rejectsUnsupportedOptionalClientForms() throws {
         let source = try String(contentsOf: testSourceFile("OptionalLookupTurnFixtures.swift"), encoding: .utf8)
@@ -178,7 +158,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 static func main() throws {
                     var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
                         key: 1, flags: [1: true, 2: false], choices: 0, total: 0))
-                    try machine.send(.choose)
+                    try machine.step(.choose)
                     print(machine.state.total)
                 }
             }
@@ -188,8 +168,9 @@ struct PrimitiveChoiceProcessBindingTests {
         #expect(passing.output.split(whereSeparator: \.isNewline).last == "4")
 
         let opaque = source.replacingOccurrences(of: ".some(flags[key]!)", with: "flags[key]")
-        let escaped = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                await observe(left)")
-            .replacingOccurrences(of: "    func finish() {}", with: "    func observe(_ result: Bool) {}\n    func finish() {}")
+        let escaped = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                try await observe(left)")
+            .replacingOccurrences(of: "    @Step private func finish() {}",
+                                  with: "    @Step private func observe(_ result: Bool) {}\n    @Step private func finish() {}")
         let controls = [
             (opaque, "flags[key]", "Return `nil`, a Boolean expression, or `.some(value)`"),
             (escaped, "left", "Use the result 'left' only in its immediate process condition")

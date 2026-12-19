@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "CarTalkPuzzle")
+@TLAName("CarTalkPuzzle") @TLAModel
 package struct CarTalkPuzzleModel {
     @TLAName("N") package let totalWeight: Int
     @TLAName("P") package let pieceCount: Int

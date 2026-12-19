@@ -5,13 +5,14 @@ import SwiftTLAMacros
 // A step converts a cursor to a Swift array index only at the actual subscript or swap.
 
 /// Bubble sort. Each pass moves the largest unsettled value to position `unsettled`.
+@Fair
 @TLAModel
 public struct BubbleSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var unsettled: Int
-    public var cursor: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var unsettled: Int
+    private(set) public var cursor: Int = 1
 
     init(input: [Int]) {
         self.input = input
@@ -19,15 +20,15 @@ public struct BubbleSort {
         unsettled = input.count
     }
 
-    @Process("BubbleSort")
-    mutating func sort() async {
-        while await compare() {
-            await swap()
+    @TLAName("BubbleSort") @Process
+    private static func sort() async throws {
+        while try await compare() {
+            try await swap()
         }
-        await finish()
+        try await finish()
     }
 
-    mutating func compare() -> Progress<Bool> {
+    @Step private mutating func compare() -> Progress<Bool> {
         if unsettled <= 1 {
             return .completed(false)
         } else if cursor >= unsettled {
@@ -42,61 +43,60 @@ public struct BubbleSort {
         }
     }
 
-    func finish() {}
+    @Step private func finish() {}
 
-    mutating func swap() {
+    @Step private mutating func swap() {
         items.swapAt(cursor - 1, cursor)
         cursor += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         unsettled >= 0 && unsettled <= items.count && cursor >= 1 && (cursor <= unsettled || cursor == 1)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("settledSuffixIsSorted") var settledSuffixIsSorted: Bool {
+    @Invariant var settledSuffixIsSorted: Bool {
         (0..<items.count).allSatisfy { index in
             index < unsettled || index + 1 == items.count || items[index] <= items[index + 1]
         }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+    @Invariant var finishedItemsAreSorted: Bool {
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Insertion sort. The value at `next` slides left until it reaches its position.
+@Fair
 @TLAModel
 public struct InsertionSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var next: Int = 2
-    public var cursor: Int = 2
+    private(set) public var items: [Int]
+    private(set) public var next: Int = 2
+    private(set) public var cursor: Int = 2
 
     init(input: [Int]) {
         self.input = input
         items = input
     }
 
-    @Process("InsertionSort")
-    mutating func sort() async {
-        while await compare() {
-            await slide()
+    @TLAName("InsertionSort") @Process
+    private static func sort() async throws {
+        while try await compare() {
+            try await slide()
         }
-        await finish()
+        try await finish()
     }
 
-    mutating func compare() -> Progress<Bool> {
+    @Step private mutating func compare() -> Progress<Bool> {
         if next > items.count {
             return .completed(false)
         } else if cursor != 1 && items[cursor - 2] > items[cursor - 1] {
@@ -108,62 +108,61 @@ public struct InsertionSort {
         }
     }
 
-    func finish() {}
+    @Step private func finish() {}
 
-    mutating func slide() {
+    @Step private mutating func slide() {
         items.swapAt(cursor - 2, cursor - 1)
         cursor -= 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         next >= 2 && cursor >= 1 && cursor <= next && (next <= items.count + 1 || next == 2)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("prefixIsSortedApartFromTheSlidingValue") var prefixIsSortedApartFromTheSlidingValue: Bool {
+    @Invariant var prefixIsSortedApartFromTheSlidingValue: Bool {
         (0..<(next - 1)).allSatisfy { index in
             index + 1 >= items.count || index + 2 == cursor || items[index] <= items[index + 1]
         }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+    @Invariant var finishedItemsAreSorted: Bool {
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Selection sort. Each pass finds the smallest value from `start` and places it there.
+@Fair
 @TLAModel
 public struct SelectionSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var start: Int = 1
-    public var cursor: Int = 2
-    public var smallest: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var start: Int = 1
+    private(set) public var cursor: Int = 2
+    private(set) public var smallest: Int = 1
 
     init(input: [Int]) {
         self.input = input
         items = input
     }
 
-    @Process("SelectionSort")
-    mutating func sort() async {
-        while await scan() {
-            await place()
+    @TLAName("SelectionSort") @Process
+    private static func sort() async throws {
+        while try await scan() {
+            try await place()
         }
-        await finish()
+        try await finish()
     }
 
-    mutating func scan() -> Progress<Bool> {
+    @Step private mutating func scan() -> Progress<Bool> {
         if start >= items.count {
             return .completed(false)
         } else if cursor > items.count {
@@ -177,77 +176,76 @@ public struct SelectionSort {
         }
     }
 
-    func finish() {}
+    @Step private func finish() {}
 
-    mutating func place() {
+    @Step private mutating func place() {
         items.swapAt(start - 1, smallest - 1)
         smallest = start + 1
         cursor = start + 2
         start += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         start >= 1 && smallest >= start && smallest < cursor
             && (cursor <= items.count + 1 || cursor == start + 1)
     }
 
-    @Invariant("itemsArePermutationOfInput") var itemsArePermutationOfInput: Bool {
+    @Invariant var itemsArePermutationOfInput: Bool {
         items.count == input.count && input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         }
     }
 
-    @Invariant("settledPrefixIsSorted") var settledPrefixIsSorted: Bool {
+    @Invariant var settledPrefixIsSorted: Bool {
         (0..<items.count).allSatisfy { index in index + 2 >= start || items[index] <= items[index + 1] }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+    @Invariant var finishedItemsAreSorted: Bool {
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Bottom-up merge sort. Merge two neighbouring runs, copy the output back, then double the run width after each pass.
+@Fair
 @TLAModel
 public struct MergeSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var output: [Int] = [Int]()
-    public var width: Int = 1
-    public var low: Int = 1
-    public var middle: Int = 1
-    public var high: Int = 1
-    public var left: Int = 1
-    public var right: Int = 1
-    public var copied: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var output: [Int] = [Int]()
+    private(set) public var width: Int = 1
+    private(set) public var low: Int = 1
+    private(set) public var middle: Int = 1
+    private(set) public var high: Int = 1
+    private(set) public var left: Int = 1
+    private(set) public var right: Int = 1
+    private(set) public var copied: Int = 1
 
     init(input: [Int]) {
         self.input = input
         items = input
     }
 
-    @Process("MergeSort")
-    mutating func sort() async {
-        while await startMerge() {
-            while let takeLeftNext = await compare() {
+    @TLAName("MergeSort") @Process
+    private static func sort() async throws {
+        while try await startMerge() {
+            while let takeLeftNext = try await compare() {
                 if takeLeftNext {
-                    await takeLeft()
+                    try await takeLeft()
                 } else {
-                    await takeRight()
+                    try await takeRight()
                 }
             }
-            while await copyBack() {
-                await copyOne()
+            while try await copyBack() {
+                try await copyOne()
             }
         }
-        await finish()
+        try await finish()
     }
 
-    mutating func startMerge() -> Bool {
+    @Step private mutating func startMerge() -> Bool {
         if width >= items.count {
             return false
         } else if low + width > items.count {
@@ -268,9 +266,9 @@ public struct MergeSort {
         }
     }
 
-    func finish() {}
+    @Step private func finish() {}
 
-    func compare() -> Bool? {
+    @Step private func compare() -> Bool? {
         if left == middle && right == high {
             return nil
         } else if left == middle {
@@ -282,17 +280,17 @@ public struct MergeSort {
         }
     }
 
-    mutating func takeLeft() {
+    @Step private mutating func takeLeft() {
         output.append(items[left - 1])
         left += 1
     }
 
-    mutating func takeRight() {
+    @Step private mutating func takeRight() {
         output.append(items[right - 1])
         right += 1
     }
 
-    mutating func copyBack() -> Bool {
+    @Step private mutating func copyBack() -> Bool {
         if copied < high {
             return true
         } else if high > items.count {
@@ -315,33 +313,31 @@ public struct MergeSort {
         }
     }
 
-    mutating func copyOne() {
+    @Step private mutating func copyOne() {
         items[copied - 1] = output[copied - low]
         copied += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
-    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+    @Invariant var cursorsStayInRange: Bool {
         low >= 1 && low <= left && left <= middle && middle <= right && right <= high
             && high <= items.count + 1 && copied >= low && output.count == (left - low) + (right - middle)
     }
 
-    @Invariant("itemsArePermutationOfInputOutsideTheCopyBack") var itemsArePermutationOfInputOutsideTheCopyBack: Bool {
+    @Invariant var itemsArePermutationOfInputOutsideTheCopyBack: Bool {
         items.count == input.count && ((copied > low && copied < high) || input.allSatisfy { original in
             items.filter { value in value == original }.count == input.filter { value in value == original }.count
         })
     }
 
-    @Invariant("outputIsSorted") var outputIsSorted: Bool {
+    @Invariant var outputIsSorted: Bool {
         (0..<output.count).allSatisfy { index in index + 1 == output.count || output[index] <= output[index + 1] }
     }
 
-    @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+    @Invariant var finishedItemsAreSorted: Bool {
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension BubbleSort.Configuration {

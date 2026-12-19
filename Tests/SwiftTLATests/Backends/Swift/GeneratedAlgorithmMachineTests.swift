@@ -28,11 +28,11 @@ struct GeneratedAlgorithmMachineTests {
         #expect(try machine.enabledActions().contains(.Terminating))
         let call = try machine.formalCall(for: .Terminating)
         #expect(call.name == "Terminating")
-        try machine.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.state.value == 4)
     }
 
-    @Test("an omitted terminal label is a real case and the same control edge")
+    @Test("the compiler-owned terminal case is a real case and the finished process's control edge")
     func suppliesImplicitTerminalAction() throws {
         typealias Counter = ImplicitTerminationCounter
         func label(_ action: Counter.Action) -> String {
@@ -43,66 +43,38 @@ struct GeneratedAlgorithmMachineTests {
         }
         #expect(Counter.Action.allCases.map(label) == ["advance", "Terminating"])
         #expect(Counter.Action(rawValue: "Terminating") == .Terminating)
-        #expect(ExplicitTerminationCounter.Action.allCases.map(\.rawValue) == ["advance", "Terminating"])
 
         var machine = try Counter.Machine.makeMachine()
-        var explicit = try ExplicitTerminationCounter.Machine.makeMachine()
         let scopes = try machine.fairnessConditions()
-        let explicitScopes = try explicit.fairnessConditions()
         #expect(scopes.map(\.name) == ["Next"])
-        #expect(explicitScopes.map(\.name) == ["Next"])
         let scope = try #require(scopes.first)
-        let explicitScope = try #require(explicitScopes.first)
-        #expect(!scope.isStrong && !explicitScope.isStrong)
+        #expect(!scope.isStrong)
         #expect(scope.matches(.advance) && scope.matches(.Terminating))
-        #expect(explicitScope.matches(.advance) && explicitScope.matches(.Terminating))
-        var implicitRun = machine
-        var explicitRun = explicit
-        let implicitStart = machine.snapshot
-        let explicitStart = explicit.snapshot
+        var run = machine
+        let start = machine.snapshot
         #expect(try machine.enabledActions() == [.advance])
-        #expect(try explicit.enabledActions() == [.advance])
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.Terminating) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try explicit.send(.Terminating) }
-        #expect(machine.snapshot == implicitStart && explicit.snapshot == explicitStart)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.step(.Terminating) }
+        #expect(machine.snapshot == start)
 
-        try machine.send(.advance)
-        try explicit.send(.advance)
+        try machine.step(.advance)
         let done = machine.snapshot
-        let explicitDone = explicit.snapshot
         #expect(machine.state.value == 1)
-        #expect(try machine.formalProjection(of: done) == explicit.formalProjection(of: explicitDone))
         #expect(try machine.enabledActions() == [.Terminating])
-        #expect(try explicit.enabledActions() == [.Terminating])
         let edges = try machine.successors()
-        let explicitEdges = try explicit.successors()
         #expect(edges.map(\.action).map(label) == ["Terminating"])
-        #expect(explicitEdges.map(\.action.rawValue) == ["Terminating"])
         #expect(edges.map(\.machine.snapshot) == [done])
-        #expect(explicitEdges.map(\.machine.snapshot) == [explicitDone])
         #expect(try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []))
-        #expect(try explicit.formalCall(for: .Terminating) == machine.formalCall(for: .Terminating))
         #expect(try machine.successor(for: .Terminating, matching: done)?.snapshot == done)
-        #expect(try explicit.successor(for: .Terminating, matching: explicitDone)?.snapshot == explicitDone)
-        try machine.send(.Terminating)
-        try explicit.send(.Terminating)
+        try machine.step(.Terminating)
         #expect(machine.snapshot == done)
-        #expect(explicit.snapshot == explicitDone)
-        #expect(try implicitRun.runToCompletion(maximumSteps: 1) == 1)
-        #expect(try explicitRun.runToCompletion(maximumSteps: 1) == 1)
-        #expect(implicitRun.snapshot == done && explicitRun.snapshot == explicitDone)
+        #expect(try run.runToCompletion(maximumSteps: 1) == 1)
+        #expect(run.snapshot == done)
     }
 
-    @Test("omitting the terminal case preserves the exported control graph and configuration")
+    @Test("the finished process keeps whole-model weak fairness over the control variable in the export")
     func implicitTerminalHasSameFormalExport() throws {
-        let source = try String(contentsOf: testSourceFile("ImplicitTerminationFixtures.swift"), encoding: .utf8)
-        let sameName = source.replacingOccurrences(of: "ExplicitTerminationCounter", with: "ImplicitTerminationCounter")
-            .components(separatedBy: "@TLAModel").last ?? ""
-        let explicit = try CompiledModel(fixtureSource: "@TLAModel" + sameName, declarationNamed: "ImplicitTerminationCounter")
-            .render().tlaBundle
         let implicit = try compiledFixture(ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift")
             .render().tlaBundle
-        #expect(implicit == explicit)
         #expect(implicit.tla.contains("WF_<<value, pc>>(Next)"))
     }
 
@@ -117,7 +89,7 @@ struct GeneratedAlgorithmMachineTests {
         #expect(machine.state.count == 0)
         let action = GeneratedAlgorithmCounter.Action.increment(process: .left)
         let transitionBefore = machine.state
-        try machine.send(action)
+        try machine.step(action)
         #expect(transitionBefore.count == 0)
         #expect(machine.state.count == 1)
     }
@@ -127,7 +99,7 @@ struct GeneratedAlgorithmMachineTests {
         var machine = try SeededCounterMachine.Machine.makeMachine(.init(value: 2))
 
         #expect(machine.state.value == 2)
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 0)
     }
 

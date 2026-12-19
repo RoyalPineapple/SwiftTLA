@@ -7,20 +7,20 @@ struct StateConstructionIdentityModel {
         case ready
     }
 
-    var changed = 0
-    var untouched = 8
-    var decoy = 30
-    var status: Status? = .ready
-    var absent: Status? = nil
-    @Control var control = 7
-    @Control var otherControl = 19
-    @Control var queue: [Int] = [3, 5]
+    private(set) var changed = 0
+    private(set) var untouched = 8
+    private(set) var decoy = 30
+    private(set) var status: Status? = .ready
+    private(set) var absent: Status? = nil
+    private(set) var control = 7
+    private(set) var otherControl = 19
+    private(set) var queue: [Int] = [3, 5]
 
-    @Initial @Invariant("ValidStart") var validStart: Bool { untouched == 8 }
+    @TLAName("ValidStart") @Invariant var validStart: Bool { untouched == 8 }
 
-    @Action("Choose") mutating func choose() {
-        let picked = oneOf(1...2)
-        require(picked == 2)
+    @TLAName("Choose") @Action mutating func choose() throws {
+        let picked = try #oneOf(1...2)
+        try #when(picked == 2)
         changed = picked
         status = nil
     }

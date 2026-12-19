@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCKVS")
+@TLAName("MCKVS") @TLAModel
 package struct TransactionalKeyValueStoreModel {
     package enum Key: CaseIterable { case k1, k2, k3 }
     package enum Transaction: CaseIterable { case t1, t2, t3 }
@@ -17,17 +17,16 @@ package struct TransactionalKeyValueStoreModel {
 
     @TLAName("Key") package let keys: Set<Key>
     @TLAName("Val") package let values: Set<Value>
-    @TLAName("TxId") @TLADomain(Set<Set<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
+    @TLAName("TxId")
     package let transactions: Set<Transaction>
 
-    package var store: [Key: Value]
-    @TLAName("tx") package var openTransactions: Set<Transaction> = Set<Transaction>()
-    @TLAName("snapshotStore") package var snapshots: [Transaction: [Key: Value]]
-    package var written: [Transaction: Set<Key>]
-    package var missed: [Transaction: Set<Key>]
+    private(set) package var store: [Key: Value]
+    @TLAName("tx") private(set) package var openTransactions: Set<Transaction> = Set<Transaction>()
+    @TLAName("snapshotStore") private(set) package var snapshots: [Transaction: [Key: Value]]
+    private(set) package var written: [Transaction: Set<Key>]
+    private(set) package var missed: [Transaction: Set<Key>]
 
     var emptyStore: [Key: Value] { Self.initialStore(keys) }
-    var stores: Set<[Key: Value]> { Dictionary.all(from: keys, to: values.union(Set([Value.absent]))) }
 
     init(keys: Set<Key>, values: Set<Value>, transactions: Set<Transaction>) {
         self.keys = keys
@@ -44,28 +43,28 @@ package struct TransactionalKeyValueStoreModel {
     }
 
     @Assumption var valuesExcludeSentinel: Bool { !values.contains(.absent) }
-    @Symmetry("transactionSymmetry") var transactionSymmetry: Set<Transaction> { transactions }
+    @Symmetry var transactionSymmetry: Set<Transaction> { transactions }
 
-    @Action("OpenTx") mutating func open(@In(\Self.transactions) transaction: Transaction) {
-        require(!openTransactions.contains(transaction))
+    @TLAName("OpenTx") @Action mutating func open(@In(\Self.transactions) transaction: Transaction) throws {
+        try #when(!openTransactions.contains(transaction))
         openTransactions.insert(transaction)
         snapshots[transaction] = store
     }
 
     // The published Next chooses an open transaction internally for every remaining operation.
-    @Action("Next") mutating func advanceOpenTransaction() {
-        let transaction = oneOf(openTransactions)
-        let operation = oneOf(Operation.allCases)
+    @TLAName("Next") @Action mutating func advanceOpenTransaction() throws {
+        let transaction = try #oneOf(openTransactions)
+        let operation = try #oneOf(Operation.allCases)
         switch operation {
         case .write:
-            let key = oneOf(keys)
-            let value = oneOf(values)
-            require(snapshots[transaction]![key]! != value)
+            let key = try #oneOf(keys)
+            let value = try #oneOf(values)
+            try #when(snapshots[transaction]![key]! != value)
             snapshots[transaction]![key] = value
             written[transaction]!.insert(key)
         case .delete:
-            let key = oneOf(keys)
-            require(snapshots[transaction]![key]! != .absent)
+            let key = try #oneOf(keys)
+            try #when(snapshots[transaction]![key]! != .absent)
             snapshots[transaction]![key] = .absent
             written[transaction]!.insert(key)
         case .abort:
@@ -74,7 +73,7 @@ package struct TransactionalKeyValueStoreModel {
             written[transaction] = Set<Key>()
             missed[transaction] = Set<Key>()
         case .commit:
-            require(missed[transaction]!.intersection(written[transaction]!).isEmpty)
+            try #when(missed[transaction]!.intersection(written[transaction]!).isEmpty)
             store = Dictionary(uniqueKeysWithValues: keys.map { key in
                 (key, written[transaction]!.contains(key) ? snapshots[transaction]![key]! : store[key]!)
             })
@@ -88,14 +87,19 @@ package struct TransactionalKeyValueStoreModel {
         }
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
-        stores.contains(store) && openTransactions.isSubset(of: transactions)
-            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in stores.contains(snapshots[transaction]!) }
-            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(written)
-            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(missed)
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
+        let storable = values.union([Value.absent])
+        return Set(store.keys) == keys && keys.allSatisfy { key in storable.contains(store[key]!) }
+            && openTransactions.isSubset(of: transactions)
+            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in
+                Set(snapshots[transaction]!.keys) == keys
+                    && keys.allSatisfy { key in storable.contains(snapshots[transaction]![key]!) }
+            }
+            && Set(written.keys) == transactions && Set(missed.keys) == transactions
+            && transactions.allSatisfy { transaction in written[transaction]!.isSubset(of: keys) && missed[transaction]!.isSubset(of: keys) }
     }
 
-    @Invariant("TxLifecycle") var lifecycle: Bool {
+    @TLAName("TxLifecycle") @Invariant var lifecycle: Bool {
         openTransactions.allSatisfy { transaction in
             keys.allSatisfy { key in
                 store[key]! == snapshots[transaction]![key]!
@@ -113,7 +117,7 @@ package enum TransactionalKeyValueStoreChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            try [
+            [
                 .run("Small",
                      configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
                      checking: [.TypeInvariant, .TxLifecycle]),

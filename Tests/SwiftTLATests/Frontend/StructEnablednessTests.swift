@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Struct model enabledness follows the registered action and its argument domain")
 struct StructEnablednessTests {
-    @Test("Next includes both actions and differs from the method named next")
+    @Test("Each action is asked about with its arguments, and the method named next is one action")
     func enabledSteps() throws {
         let scenario = EnablednessCounter.Machine.ValidationScenario.run("Counter", checking: [.Available, .Progress], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 4)
@@ -46,14 +46,15 @@ struct StructEnablednessTests {
             (".action(.step)", "declared arguments and labels"),
             (".action(.step(wrong: 1))", "declared arguments and labels"),
             (".action(.pair(a: true, b: false))", "at most one parameter"),
-            (".other", ".next or .action")
+            (".other", ".action with a case"),
+            (".next", ".action with a case")
         ] {
             let source = """
             @TLAModel struct Bad {
                 var value = 0
-                @Action("Step") mutating func step(@In(1...2) to target: Int) { value = target }
-                @Action("Pair") mutating func pair(a: Bool, b: Bool) { value = 1 }
-                @Invariant("Legal") var legal: Bool { isEnabled(\(selection)) }
+                @TLAName("Step") @Action mutating func step(@In(1...2) to target: Int) { value = target }
+                @TLAName("Pair") @Action mutating func pair(a: Bool, b: Bool) { value = 1 }
+                @TLAName("Legal") @Invariant var legal: Bool { isEnabled(\(selection)) }
             }
             """
             do {

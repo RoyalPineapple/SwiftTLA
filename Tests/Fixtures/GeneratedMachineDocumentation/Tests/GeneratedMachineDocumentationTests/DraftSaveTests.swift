@@ -31,7 +31,7 @@ struct DraftSaveTests {
     @MainActor
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
-        let configuration = try DraftSave.Configuration(acknowledgeEveryEdit: false)
+        let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
         let start = try DraftSave.Machine.makeMachine(configuration: configuration)
         let state: DraftSave.State = start.state
         let restored = try DraftSave.Machine.makeMachine(state, configuration: configuration)
@@ -40,7 +40,7 @@ struct DraftSaveTests {
         let edit: DraftSave.Action = .edit
         let acknowledge: DraftSave.Action = .acknowledged(request: 1)
         var requests: [DraftSaveRequest] = []
-        let session = restored.connect { _ in { request in requests.append(request) } }
+        let session = restored.connect { request, _ in requests.append(request) }
         defer { session.close() }
         try session.send(edit)
         try session.send(.save)

@@ -4,11 +4,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Hanoi")
+@TLAName("Hanoi") @TLAModel
 package struct TowerOfHanoiModel {
     @TLAName("D") package let diskCount: Int
     @TLAName("N") package let pegCount: Int
-    package var towers: [Int]
+    private(set) package var towers: [Int]
 
     var pegs: ClosedRange<Int> { 1...pegCount }
     var diskRanks: ClosedRange<Int> { 1...diskCount }
@@ -31,30 +31,28 @@ package struct TowerOfHanoiModel {
         bits(count).foldRight(0) { diskBit, total in diskBit + total }
     }
 
-    @Action("Next") mutating func moveTopDisk() {
-        let rank = oneOf(diskRanks)
-        let sourcePeg = oneOf(pegs)
-        let destinationPeg = oneOf(pegs)
+    @TLAName("Next") @Action mutating func moveTopDisk() throws {
+        let rank = try #oneOf(diskRanks)
+        let sourcePeg = try #oneOf(pegs)
+        let destinationPeg = try #oneOf(pegs)
         let diskBit = diskBits[rank - 1]
-        require(sourcePeg != destinationPeg)
+        try #when(sourcePeg != destinationPeg)
         // Both pegs must have every smaller bit clear, and the source must contain the moving disk.
-        require(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
-        towers = (1...pegCount).map { peg in
-            peg == sourcePeg ? towers[peg - 1] - diskBit
-                : (peg == destinationPeg ? towers[peg - 1] + diskBit : towers[peg - 1])
-        }
+        try #when(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
+        towers[sourcePeg - 1] -= diskBit
+        towers[destinationPeg - 1] += diskBit
     }
 
-    @Invariant("Inv") var conservedDisks: Bool {
+    @TLAName("Inv") @Invariant var conservedDisks: Bool {
         towers.foldRight(0) { tower, total in tower + total } == allDisksMask
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         towers.allSatisfy { tower in tower >= 0 && tower <= allDisksMask }
     }
 
     // A counterexample gives the sequence of moves that assembles the last tower.
-    @Invariant("NotSolved") var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
+    @TLAName("NotSolved") @Invariant var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
 }
 
 package enum TowerOfHanoiChecks {

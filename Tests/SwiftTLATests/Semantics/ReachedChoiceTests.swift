@@ -23,7 +23,6 @@ struct ReachedChoiceTests {
         }
 
         #expect(try successors(preferred: true, divisor: 0) == [11])
-        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try successors(divisor: 0) }
         #expect(try successors(divisor: -1) == [31])
         #expect(try successors() == [])
         #expect(try successors(first: [false, true]) == [31])
@@ -31,7 +30,6 @@ struct ReachedChoiceTests {
     }
 
     @Test func multipleChoicesRetainOnlyTheAuthoredBranchOccurrences() throws {
-        typealias Machine = ChainedChoiceModel.Machine
         let machine = try preparedChain(first: [false, true], second: [false, true])
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         context.startRecordingBranchYields()
@@ -43,14 +41,6 @@ struct ReachedChoiceTests {
         #expect(successors.map(\.state.count).sorted() == [21, 31])
         #expect(yields.count == 3)
         #expect(yields.filter(\.retained).count == 2)
-        let arms = try yields.map { yield in
-            let key = try #require(yield.arm)
-            return try #require(Machine.authoredBranchLocations[key])
-        }
-        let locations = Machine.authoredBranchLocations.values.sorted { $0.line < $1.line }
-        try #require(locations.count == 2)
-        #expect(arms.filter { $0 == locations[0] }.count == 1)
-        #expect(arms.filter { $0 == locations[1] }.count == 2)
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
@@ -79,3 +69,18 @@ struct ReachedChoiceTests {
         return machine
     }
 }
+
+// With a divisor of zero the else-if condition divides by zero: the author's method stops the program, as it does in
+// the app. Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the
+// child.
+#if os(macOS) || os(Linux)
+extension ReachedChoiceTests {
+    @Test func elseIfConditionThatDividesByZeroStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? ChainedChoiceModel.Machine.makeMachine()
+            _ = try? machine?.send(.prepare(prefer: false, input: 0, firstSize: 0, populateSecond: false))
+            _ = try? machine?.successors(for: .step)
+        }
+    }
+}
+#endif

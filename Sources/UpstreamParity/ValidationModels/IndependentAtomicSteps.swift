@@ -3,41 +3,41 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct IndependentAtomicSteps {
-    package var value: Int = 0
-    package var copied: Int = 0
+    private(set) package var value: Int = 0
+    private(set) package var copied: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
         copied = value
         assert(value <= 2)
     }
 
-    @Action("reset") mutating func reset() {
-        require(value == 2)
+    @Action mutating func reset() throws {
+        try #when(value == 2)
         value = 0
         copied = value
     }
 
-    @Action("choose") mutating func choose() {
-        require(value == 0)
-        let selected = oneOf(1...2)
+    @Action mutating func choose() throws {
+        try #when(value == 0)
+        let selected = try #oneOf(1...2)
         value = selected
         copied = value
     }
 
-    @Action("blocked") mutating func blocked() {
-        require(false)
+    @Action mutating func blocked() throws {
+        try #when(false)
         value = 1 / (value - value)
     }
 
-    @Action("rollback") mutating func rollback() {
+    @Action mutating func rollback() throws {
         value = 42
-        require(value == 0)
+        try #when(value == 0)
         copied = value
     }
 
-    @Invariant("ordered") var ordered: Bool { value == copied && value >= 0 && value <= 2 }
+    @Invariant var ordered: Bool { value == copied && value >= 0 && value <= 2 }
 }
 
 extension IndependentAtomicSteps {

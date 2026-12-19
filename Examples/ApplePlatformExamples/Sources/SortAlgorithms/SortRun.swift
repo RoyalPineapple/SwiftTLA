@@ -8,7 +8,7 @@ public protocol SortRun: Sendable {
     /// The number of steps the machine has taken.
     var machineSteps: Int { get }
 
-    /// Takes the machine steps of one visible move with `send` and returns what to draw.
+    /// Takes the machine steps of one visible move with `step` and returns what to draw.
     ///
     /// A move is one machine step, or a step that only selects the next step together with the step
     /// it selects. At the end of the run it sends nothing and returns the finished frame again.

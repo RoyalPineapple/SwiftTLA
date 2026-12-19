@@ -26,7 +26,7 @@ struct SimulationRunOutcomeTests {
 
     @Test("A successor that breaks an invariant ends the walk and the run")
     func successorViolationEndsTheRun() throws {
-        let initial = try RevisitedStateCheckingLevelModel.Machine.makeMachine()
+        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
         let run = observeSimulation([initial], maximumDepth: 2, traceCount: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil) // UNCONFIRMED
@@ -93,16 +93,6 @@ struct SimulationRunOutcomeTests {
         #expect(run.ending == .temporalViolation) // UNCONFIRMED
         #expect(run.states.map { $0.state.value } == [0, 1, 2]) // UNCONFIRMED
         #expect(run.reported == [.temporalViolation]) // UNCONFIRMED
-    }
-
-    @Test("An evaluation failure during a walk is thrown and nothing is reported")
-    func walkEvaluationFailureIsThrown() throws {
-        let initial = try SingleCandidateDivisionFailureModel.Machine.makeMachine()
-        let run = observeSimulation([initial], maximumDepth: 3, traceCount: 2,
-            checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
-        #expect(run.result == nil) // UNCONFIRMED
-        #expect(run.failure as? NativeMachineEvaluationError == .divisionByZero) // UNCONFIRMED
-        #expect(run.reported.isEmpty) // UNCONFIRMED
     }
 
     @Test("An observer that throws on a walk's report ends the run with its error")

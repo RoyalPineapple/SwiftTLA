@@ -97,27 +97,6 @@ struct DictionaryKeyInsertionAndRemovalTests {
         try witness.check(from: Machine.initialMachines(), steps: 400)
     }
 
-    @Test("a step that inserts or removes one key of a state dictionary changes the dictionary in place")
-    func keyStepsCommitInPlace() throws {
-        let commits = try inPlaceCommits(DictionaryKeySteps.self, in: fixtures)
-        // `shift` and `pair` change two keys in one expression; they build the new dictionary as a value.
-        #expect(Set(commits.keys) == [
-            "put", "overwrite", "drop", "dropPresent", "putSum", "dropSum", "flag", "unflag", "move", "putBoth"
-        ])
-        for name in ["put", "overwrite", "putSum", "flag", "putBoth"] {
-            let commit = try #require(commits[name])
-            #expect(commit.contains("SwiftTLA._nativeDictionaryInsertInPlace(&") && !commit.contains("uniqueKeysWithValues"), "\(name)")
-        }
-        for name in ["drop", "dropPresent", "dropSum", "unflag"] {
-            let commit = try #require(commits[name])
-            #expect(commit.contains("SwiftTLA._nativeDictionaryRemoveInPlace(&") && !commit.contains("uniqueKeysWithValues"), "\(name)")
-        }
-        let move = try #require(commits["move"])
-        #expect(move.contains("SwiftTLA._nativeDictionaryInsertInPlace(&") && move.contains("SwiftTLA._nativeDictionaryRemoveInPlace(&"))
-        // The presence guard asks the dictionary; it does not build the set of keys.
-        #expect(move.contains(try Regex(#"SwiftTLA\._nativeFunctionContains\(_value_table_\d+, _value_cursor_\d+\)"#)))
-    }
-
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")
     func growsAndShrinks() throws {
         let report = try GrowingDictionary.Machine.makeMachine().checkReport(
@@ -142,9 +121,9 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
         var stepped = start
         // One `count` for each element and one more to leave the loop; one `prune` for each key and one more.
-        for _ in 0...input.count { try stepped.send(.count) }
-        for _ in 0...3 { try stepped.send(.prune) }
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.prune) }
+        for _ in 0...input.count { try stepped.step(.count) }
+        for _ in 0...3 { try stepped.step(.prune) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.step(.prune) }
 
         var run = start
         _ = try run.runToCompletion(maximumSteps: 100)
@@ -183,20 +162,16 @@ struct DictionaryKeyInsertionAndRemovalTests {
         // TLA+ rejects a bound name that is declared again inside its own scope.
         let shift = try #require(lines.first { $0.hasPrefix("shift ==") })
         #expect(shift.contains(#"""
-        [__typedPartialFunctionOverrideEntry \in (DOMAIN [__typedFunctionRemovalEntry \in (DOMAIN table \ {cursor}) |-> table[__typedFunctionRemovalEntry]] \cup {(cursor + 1)}) |->
+        LET __atomic_1 == [__typedFunctionRemovalEntry \in (DOMAIN table \ {cursor}) |-> table[__typedFunctionRemovalEntry]] IN (LET __atomic_2 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_1 \cup {(cursor + 1)}) |->
         """#))
         let pair = try #require(lines.first { $0.hasPrefix("pair ==") })
         #expect(pair.contains(#"""
-        ELSE [__typedPartialFunctionOverrideEntry_1 \in (DOMAIN table \cup {cursor}) |-> (IF (__typedPartialFunctionOverrideEntry_1 = cursor) THEN 0 ELSE table[__typedPartialFunctionOverrideEntry_1])][__typedPartialFunctionOverrideEntry])]
+        LET __atomic_0 == [__typedPartialFunctionOverrideEntry \in (DOMAIN table \cup {cursor}) |-> (IF (__typedPartialFunctionOverrideEntry = cursor) THEN 0 ELSE table[__typedPartialFunctionOverrideEntry])] IN (LET __atomic_1 == [__typedPartialFunctionOverrideEntry \in (DOMAIN __atomic_0 \cup {(cursor + 1)}) |-> (IF (__typedPartialFunctionOverrideEntry = (cursor + 1)) THEN 1 ELSE __atomic_0[__typedPartialFunctionOverrideEntry])]
         """#))
     }
 
-    @Test("the syntax front end reads the key spellings as the typed handles build them")
+    @Test("the syntax front end reads the functional key-change spellings")
     func parserAgreesWithTypedHandles() throws {
-        #expect(try syntaxSource(GrowingDictionary.self, in: fixtures).actions == GrowingDictionary.spec.actions)
-        #expect(try syntaxSource(DictionaryKeySteps.self, in: fixtures).actions == DictionaryKeySteps.spec.actions)
-        #expect(try syntaxSource(SequentialTally.self, in: fixtures).actions == SequentialTally.spec.actions)
-
         let parser = ParserSession(sourceTypes: .init(enums: [
             .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),
             .init(typeName: "Entry", cases: [("first", .string("entry-first"))], isFiniteDomain: true)

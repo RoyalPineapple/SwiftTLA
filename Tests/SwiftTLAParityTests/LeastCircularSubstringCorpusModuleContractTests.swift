@@ -67,7 +67,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     var empty = try #require(machines.first { $0.state.input.isEmpty })
     let emptyState = empty.state
     #expect(try empty.enabledActions() == [.checkCursor])
-    try empty.send(.checkCursor)
+    try empty.step(.checkCursor)
     #expect(empty.state == emptyState)
     let emptyActions = try empty.enabledActions()
     let emptyTerminal = try #require(emptyActions.first)
@@ -85,7 +85,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     ]
     for step in steps {
       #expect(try pair.enabledActions() == [step])
-      try pair.send(step)
+      try pair.step(step)
     }
     #expect(pair.state.bestStart == 1)
     #expect(pair.state.failureLinks == [0: -1, 1: -1, 2: 0, 3: -1, 4: -1])

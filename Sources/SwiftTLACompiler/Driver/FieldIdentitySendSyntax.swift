@@ -17,8 +17,12 @@ extension FieldIdentityProjection {
               send.signature.effectSpecifiers?.tokens(viewMode: .sourceAccurate).map(\.text) == ["throws"],
               let parameter = send.signature.parameterClause.parameters.first, parameter.secondName?.text == "action",
               parameter.type.tokens(viewMode: .sourceAccurate).map(\.text) == ["Action"],
-              parameter.defaultValue == nil, parameter.ellipsis == nil,
-              let statements = send.body?.statements, statements.count == 2,
+              parameter.defaultValue == nil, parameter.ellipsis == nil, let statements = send.body?.statements else {
+            throw invalid(diagnostic, at: send)
+        }
+        // A machine whose actions all run the author's methods has no typed dispatch: send is the fallback alone.
+        if statements.count == 1, let only = statements.first.flatMap(expression), forwardsAction(only, to: "_applySelected") { return }
+        guard statements.count == 2,
               let dispatch = statements.first.flatMap(expression)?.as(IfExprSyntax.self), dispatch.elseBody == nil,
               dispatch.conditions.count == 1, case .expression(let condition)? = dispatch.conditions.first?.condition,
               forwardsAction(condition, to: "_commitSelected"),

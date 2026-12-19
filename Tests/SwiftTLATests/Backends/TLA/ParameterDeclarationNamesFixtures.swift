@@ -2,84 +2,74 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum LabeledParametersModel {
-    @_FixtureConfiguration struct Configuration {
-        @TLAName(label: "Visit limit") @TLADomain(IntRange(0, through: 2)) package let limit: Int
-        let enabled: Bool
+@TLAName("LabeledParameters") @TLAModel
+struct LabeledParametersModel {
+    @TLAName(label: "Visit limit") package let limit: Int
+    let enabled: Bool
+
+    private(set) var count: Int = 0
+
+    @TLAName("visits") @Process
+    private static func run() async throws {
+        try await visit()
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
+    @Step private mutating func visit() throws {
+        try #when(enabled && count < limit)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case visit
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "LabeledParameters") { state, config in
-            Algorithm("visits", label: "Visits") {
-                Do(Action.visit, when: config.enabled && state.count < config.limit) {
-                    Assign(state.count, to: state.count + 1)
-                }
-            }
-            Validation("oneVisit", label: "One visit") {
-                Bind(config.limit, to: 1)
-                Bind(config.enabled, to: true)
-            }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
     }
 }
 
-@TLAModel(.fixture)
-enum UpstreamDeclarationNames {
-    @_FixtureConfiguration struct Configuration {
-        @TLAName("Writers") @TLADomain(Set<Set<Int>>([[1, 2]])) let writers: Set<Int>
-    }
-    @_FixtureState struct State {
-        var published = -1
-        @TLAName("next_sequence") var nextSequence = 0
-    }
-    enum Action: String, CaseIterable, Sendable { case publish }
+@TLAModel
+struct UpstreamDeclarationNames {
+    @TLAName("Writers") let writers: Set<Int>
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "UpstreamDeclarationNames") { (state: State.Fields, config: Configuration.Fields) in
-            Do(Action.publish) {
-                Guard(config.writers.contains(1) && state.nextSequence == 0)
-                state.published.set(state.nextSequence)
-                state.nextSequence.set(state.nextSequence + 1)
-            }
-            Invariant("Unpublished") { state.nextSequence == 0 }
-            Validation("TwoWriters") { Bind(config.writers, to: Set<Int>([1, 2])) }
-        }
+    private(set) var published = -1
+    @TLAName("next_sequence") private(set) var nextSequence = 0
+
+    @Action mutating func publish() throws {
+        try #when(writers.contains(1) && nextSequence == 0)
+        published = nextSequence
+        nextSequence += 1
+    }
+
+    @TLAName("Unpublished") @Invariant var unpublished: Bool { nextSequence == 0 }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
     }
 }
 
-@TLAModel(.fixture)
-enum ParameterAndModelValueNames {
+/// A configured `leader` and the model value `Node.leader` are both written `Leader`. The model has no steps: it is
+/// checked on its one start.
+@TLAModel
+struct ParameterAndModelValueNames {
     enum Node: CaseIterable {
         @TLAName("Leader") case leader
         @TLAName("Other") case other
     }
 
-    @_FixtureConfiguration struct Configuration {
-        @TLAName("Leader") let leader: Node
-    }
-    @_FixtureState struct State {
-        var fixed: Node = Node.leader
-        var selected: Node
-    }
-    enum Action: Hashable, Sendable {}
+    @TLAName("Leader") @In(Set<Node>([Node.leader, Node.other])) let leader: Node
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterAndModelValueNames") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, selected: .value(config.leader))
-            Invariant("Fixed") { state.fixed == Node.leader }
-            Invariant("Selected") { state.selected == config.leader }
-            Validation("Same") { Bind(config.leader, to: Node.leader) }
-            Validation("Different") { Bind(config.leader, to: Node.other) }
-        }
+    private(set) var fixed: Node = Node.leader
+    private(set) var selected: Node
+
+    init(leader: Node) {
+        self.leader = leader
+        selected = leader
+    }
+
+    @TLAName("Fixed") @Invariant var fixedIsLeader: Bool { fixed == Node.leader }
+    @TLAName("Selected") @Invariant var selectedIsConfigured: Bool { selected == leader }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
+            .run("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
+        ]
     }
 }

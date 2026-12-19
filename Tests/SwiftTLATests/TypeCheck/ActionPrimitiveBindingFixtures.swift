@@ -3,37 +3,37 @@ import SwiftTLAMacros
 
 @TLAModel
 struct UnqualifiedRequirementModel {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
-    @Action("increment")
-    mutating func increment() {
-        require(count == 0)
+    @Action
+    mutating func increment() throws {
+        try #when(count == 0)
         count += 1
     }
 }
 
 @TLAModel
 struct QualifiedRequirementModel {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     private func require(_ condition: Bool) {}
 
-    @Action("increment")
-    mutating func increment() {
-        SwiftTLA.require(count == 0)
+    @Action
+    mutating func increment() throws {
+        try #when(count == 0)
         count += 1
     }
 }
 
 @TLAModel
 struct LabelledRequirementHelperModel {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     private mutating func require(enabled: Bool) {
         if !enabled { count = 7 }
     }
 
-    @Action("increment")
+    @Action
     mutating func increment() {
         require(enabled: false)
         count += 1

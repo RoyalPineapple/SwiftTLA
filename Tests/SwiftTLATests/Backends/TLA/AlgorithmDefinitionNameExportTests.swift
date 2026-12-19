@@ -5,18 +5,34 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 /// The expected text in this suite is written by hand from the model in `program(definition:)`.
+/// UNVERIFIED-TEXT: the expectations were written for the builder spelling of this model; the struct model below
+/// names its helper's parameter `value0` so the definition reads as before.
 struct AlgorithmDefinitionNameExportTests {
-    /// One sequential algorithm with one step that calls the model's only definition.
+    /// One sequential process with one step that calls the model's only helper.
     private func program(definition: String) throws -> IRProgram {
-        let count = Var<Int>("count")
-        let spec = TLASpec("NamedSteps") {
-            Variable(count, 0)
-            FormalDefinition(definition, taking: Int.self) { input in input + 1 }
-            Algorithm("NamedSteps") {
-                Do(TestControlLabel.advance) { Assign(count, to: FormalCall(as: Int.self, definition, count)) }
+        // The model reader resolves `try await advance()` to a static helper `advance(_:)`, so when
+        // the helper takes the step's name the step keeps its formal name `advance` through @TLAName.
+        let step = definition == "advance" ? "@TLAName(\"advance\") @Step private mutating func advanceStep()"
+            : "@Step private mutating func advance()"
+        let call = definition == "advance" ? "advanceStep" : "advance"
+        let source = """
+            @TLAModel
+            struct NamedSteps {
+                private(set) var count = 0
+
+                @TLAName("NamedSteps") @Process
+                private static func run() async throws {
+                    try await \(call)()
+                }
+
+                \(step) {
+                    count = Self.\(definition)(count)
+                }
+
+                static func \(definition)(_ value0: Int) -> Int { value0 + 1 }
             }
-        }
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            """
+        return try CompiledModel(fixtureSource: source, declarationNamed: "NamedSteps").program
     }
 
     private func exports(_ program: IRProgram) throws -> (direct: String, plusCal: String) {

@@ -3,69 +3,33 @@ import Bluetooth
 import CoreBluetooth
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
 import XCTest
 
 final class GeneratedAppleModelTests: XCTestCase {
-    func testWorkflowsExportTheirUserGoals() throws {
-        // The two models are nested in the pair, so the pair's declaration is what the compiler reads.
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Sources/Bluetooth/BluetoothLink.swift")
-        let model = try CompiledModel(contentsOf: source, declarationNamed: "BluetoothLink")
-        func check(_ run: BluetoothLink.Machine.ValidationScenario, goal: BluetoothLink.Machine.Property) throws {
-            let property = try XCTUnwrap(run.formalPropertyNames[goal])
-            XCTAssertEqual(try model.render(validation: run).checkNames, [property])
-            let report = try run.checkReport(maximumStates: 10_000)
-            guard case .reached(let path, _)? = report.goals[goal] else { return XCTFail(report.description) }
-            XCTAssertGreaterThan(path.count, 1)
-        }
-        try check(BluetoothChecks.scanning, goal: .central_canScan)
-        try check(BluetoothChecks.serviceDiscovery, goal: .device_canBrowseServices)
-    }
-
-    // THE SEEDED BUG of Documentation/Proposals/CheckingMachinesTogether.md, section 6:
-    // delete `effects.connectionsLost()` from the central's `resetting` step in BluetoothLink.swift.
-    // Each model alone still passes. This test then fails on `LiveDeviceNeedsRadio` with the counterexample
-    //   .central_poweredOn, .device_connect, .deliver_device_requestLink, .central_resetting
-    // (found by the native check of a copy of these models on Linux; this package was not built there).
-    func testTheCentralAndADeviceTogetherKeepTheirRule() throws {
-        let report = try BluetoothChecks.link.checkReport(maximumStates: 10_000)
-        guard case .exhausted(let graph) = report.outcome else { return XCTFail(report.description) }
-        for check in ["LiveDeviceNeedsRadio", "NoUnacceptedMessage", "NoQueueOverfill"] {
-            XCTAssertTrue(report.description.contains(check + "  HELD in every checked state"), report.description)
-        }
-        XCTAssertEqual(graph.temporalResults[.RefusalArrives]?.status, .satisfied)
-        guard case .reached? = report.goals[.canBrowseWhileScanning] else { return XCTFail(report.description) }
-    }
-
     @MainActor
-    func testTheLivePairDeliversTheMessagesBetweenTheTwoMachines() throws {
-        final class Radio: DeviceEffects {
-            var commands: [String] = []
-            func requestLink() { commands.append("requestLink") }
-            func closeConnection() { commands.append("closeConnection") }
-            func discoverServices() { commands.append("discoverServices") }
-        }
-        let radio = Radio()
-        var requests: [CentralEffect] = []
-        let session = try BluetoothLink.Machine.makeMachine().connect { _ in
-            (central: { requests.append($0) }, device: radio)
+    func testTheLiveModelDeliversTheMessagesBetweenItsTwoMembers() throws {
+        var outputs: [BluetoothLink.Machine.Output] = []
+        var devicePhases: [BluetoothLink.Device.Phase] = []
+        let session = try BluetoothLink.Machine.makeMachine().connect { output, state in
+            outputs.append(output)
+            devicePhases.append(state.device.phase)
         }
 
         // The radio is off: the central refuses the request, and the refusal disconnects the device.
-        try session.send(.device(.connect))
-        XCTAssertEqual(session.machine.state.device.phase, .disconnected)
+        try session.send(.connect)
+        XCTAssertTrue(try session.machine.isEnabled(.connect))
 
-        try session.send(.central(.poweredOn))
-        try session.send(.device(.connect))
-        XCTAssertEqual(session.machine.state.device.phase, .connecting)
-        try session.send(.device(.connected))
+        try session.send(.poweredOn)
+        try session.send(.connect)
+        XCTAssertTrue(try session.machine.isEnabled(.connected))
+        try session.send(.connected)
+        XCTAssertFalse(try session.machine.isEnabled(.connect))
         // Losing the radio reaches the device before `send` returns.
-        try session.send(.central(.poweredOff))
-        XCTAssertEqual(session.machine.state.device.phase, .disconnected)
-        // Only the unwired effect reached a receiver. `requestLink` and `connectionsLost` are wired.
-        XCTAssertEqual(requests, [.openConnection])
-        XCTAssertEqual(radio.commands, [])
+        try session.send(.poweredOff)
+        XCTAssertTrue(try session.machine.isEnabled(.connect))
+        // Only the outputs that no wire carries leave the model. `requestLink` and `connectionsLost` are wired.
+        XCTAssertEqual(outputs, [.openConnection(())])
+        XCTAssertEqual(devicePhases, [.connecting])
     }
 
     func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {
@@ -85,19 +49,17 @@ final class GeneratedAppleModelTests: XCTestCase {
             "stopScan → poweredOn · requested stopScanning", "connect → connecting · requested requestLink",
             "connected → connected", "beginDiscovery → discovering · requested discoverServices",
             "finishDiscovery → ready", "disconnect → disconnected",
-            "central poweredOn → central poweredOn · device disconnected",
-            "device connect → central poweredOn · device connecting",
-            "device connected → central poweredOn · device connected",
-            "central poweredOff → central poweredOff · device disconnected"
+            "central poweredOn → connect enabled",
+            "device connect → connect disabled · requested openConnection",
+            "device connected → connect disabled",
+            "central poweredOff → connect enabled"
         ])
     }
 
     @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
         var requests: [CentralEffect] = []
-        let session = try BluetoothLink.Central.Machine.makeMachine().connect { _ in
-            { requests.append($0) }
-        }
+        let session = try BluetoothLink.Central.Machine.makeMachine().connect { effect, _ in requests.append(effect) }
         try session.send(.unauthorized)
         // A step into a phase without a radio tells the device, also when the radio was not on before.
         XCTAssertEqual(requests, [.connectionsLost])
@@ -126,25 +88,14 @@ final class GeneratedAppleModelTests: XCTestCase {
 
     @MainActor
     func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
-        final class Radio: DeviceEffects {
-            var commands: [String] = []
-            func requestLink() { commands.append("requestLink") }
-            func closeConnection() { commands.append("closeConnection") }
-            func discoverServices() { commands.append("discoverServices") }
-        }
-        let radio = Radio()
-        var event: (@Sendable (BluetoothLink.Device.Action) async throws -> Void)?
-        let session = try BluetoothLink.Device.Machine.makeMachine().connect { send in
-            event = send
-            return radio
-        }
-        let receive = try XCTUnwrap(event)
+        var commands: [String] = []
+        let session = try BluetoothLink.Device.Machine.makeMachine().connect { effect, _ in commands.append("\(effect)") }
         try session.send(.connect)
-        try await receive(.connected)
-        try await receive(.disconnect)
+        try session.send(.connected)
+        try session.send(.disconnect)
         XCTAssertEqual(session.machine.state.phase, .disconnected)
         XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
-        XCTAssertEqual(radio.commands, ["requestLink"])
+        XCTAssertEqual(commands, ["requestLink"])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
@@ -178,7 +129,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         try camera.send(.ready)
         try camera.send(.record)
         try camera.send(.writerFinished(attempt: 1))
-        try camera.send(.saveCompleted(result: .init(.failed, attempt: 1)))
+        try camera.send(.saveCompleted(attempt: 1, outcome: .failed))
         XCTAssertEqual(camera.state.lastSavedAttempt, 0)
         XCTAssertEqual(camera.state.lastFailedAttempt, 1)
         try camera.send(.record)
@@ -189,7 +140,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertEqual(camera.state.currentAttempt, 2)
         try camera.send(.cancelRecording)
         try camera.send(.writerFinished(attempt: 2))
-        try camera.send(.discardCompleted(result: .init(.failed, attempt: 2)))
+        try camera.send(.discardCompleted(attempt: 2, outcome: .failed))
         XCTAssertEqual(camera.state.lastFailedAttempt, 2)
         XCTAssertEqual(camera.state.lastSavedAttempt, 0)
         XCTAssertEqual(camera.state.phase, .live)

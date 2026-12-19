@@ -1,49 +1,67 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAEffects
+@Effects
 enum MeterEffect: Hashable, Sendable {
     case reading(value: Int)
 }
 
-@TLAModel
-struct MeterAndLog {
-    @TLAModel(effects: MeterEffect.self)
-    struct Meter {
-        var sent: Bool = false
+@Effects
+enum LogEffect: Hashable, Sendable {
+    case recorded(previous: Int, last: Int)
+}
 
-        @Action("tick") mutating func tick() {
-            require(!sent)
-            sent = true
-            effects.reading(value: 11)
-            effects.reading(value: 12)
-        }
-    }
+@TLAModel(effects: MeterEffect.self)
+struct Meter {
+    fileprivate(set) var sent: Bool = false
 
-    @TLAModel
-    struct Log {
-        var previous: Int = 0
-        var last: Int = 0
-
-        @Action("record") mutating func record(@In(1...12) value: Int) {
-            previous = last
-            last = value
-        }
-    }
-
-    @PairBuilder
-    static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
-        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
+    @Action mutating func tick() throws {
+        try #when(!sent)
+        sent = true
+        effects.reading(value: 11)
+        effects.reading(value: 12)
     }
 }
 
+@TLAModel(effects: LogEffect.self)
+struct Log {
+    fileprivate(set) var previous: Int = 0
+    fileprivate(set) var last: Int = 0
+
+    @Action mutating func record(@In(1...12) value: Int) {
+        previous = last
+        last = value
+        effects.recorded(previous: previous, last: last)
+    }
+}
+
+/// The meter's two readings wait on one wire and arrive at the log in the order they were sent. The log's `record`
+/// is also an input of its own.
+@TLAModel
+struct MeterAndLog {
+    private(set) var meter = Meter()
+    private(set) var log = Log()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record, capacity: 2)
+        Passthrough(\.meter, .tick)
+        Passthrough(\.log, .record)
+        Passthrough(\.log, .recorded)
+    }
+}
+
+enum MeterAndLogError: Error { case noReading }
+
 @MainActor
 public func recordMeterReadings() throws -> (delivered: (previous: Int, last: Int), external: (previous: Int, last: Int)) {
-    var pair = try MeterAndLog.Machine.makeMachine()
-    try pair.send(.meter(.tick))
-    let delivered = pair.state.log
-
-    try pair.send(.log(.record(value: 5)))
-    let external = pair.state.log
-    return ((delivered.previous, delivered.last), (external.previous, external.last))
+    var machine = try MeterAndLog.Machine.makeMachine()
+    func latest(_ outputs: [MeterAndLog.Machine.Output]) throws -> (previous: Int, last: Int) {
+        for output in outputs.reversed() {
+            if case .recorded(let values) = output { return (values.0, values.1) }
+        }
+        throw MeterAndLogError.noReading
+    }
+    let delivered = try latest(machine.send(.tick))
+    let external = try latest(machine.send(.record(value: 5)))
+    return (delivered, external)
 }

@@ -3,10 +3,9 @@ import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
-/// A step body written in plain Swift statements (`require`, `=`, `let x = oneOf(s)`, `if`, `switch`) reads as the
-/// same step as its builder spelling: each statement names an existing algorithm statement, so the TLA+ export and
-/// the generated machine are the same text. The builder spelling is the independent witness of the meaning.
-@Suite("Plain Swift statements in a step mean what their builder spelling means")
+/// A step body written in plain Swift statements (`#when`, `=`, `let x = #oneOf(s)`, `if`, `switch`): each statement
+/// names an existing algorithm statement, and a statement that is not one atomic step is rejected.
+@Suite("Plain Swift statements in a step")
 struct PlainActionStatementTests {
     private static func model(_ body: String) -> String {
         """
@@ -28,7 +27,7 @@ struct PlainActionStatementTests {
             var point: Point = Point(x: 0, y: 0)
             var points: [Point] = [Point(x: 0, y: 0)]
 
-            @Action("step") mutating func step() {
+            @Action mutating func step() {
         \(body)
             }
         }
@@ -40,85 +39,6 @@ struct PlainActionStatementTests {
         let rendered = try model.render()
         return [rendered.tlaBundle.tla, rendered.tlaBundle.cfg,
                 try model.nativeMembers().map(\.description).joined(separator: "\n")]
-    }
-
-    @Test("each plain statement compiles to its builder statement", arguments: [
-        ("Guard(n < 3)\nn.set(n + 1)", "require(n < 3)\nn = n + 1"),
-        ("Assign(phase, to: Phase.busy)", "phase = Phase.busy"),
-        ("counts[2].set(n)\ncells[1].set(5)", "counts[2] = n\ncells[1] = 5"),
-        ("point.x.set(3)\npoints[0].y.set(4)", "point.x = 3\npoints[0].y = 4"),
-        ("n.set(n + 2)\nseen.insert(n)", "n += 2\nseen.insert(n)"),
-        ("""
-         With(SetExpr<Int>.literal(1, 2)) { first in
-             With(SetExpr<Int>.literal(3, 4)) { second in
-                 n.set(first + second)
-             }
-         }
-         """, """
-         let first = oneOf(SetExpr<Int>.literal(1, 2))
-         let second = oneOf(SetExpr<Int>.literal(3, 4))
-         n = first + second
-         """),
-        // The explicit set keeps the builder reference on the same constant-domain representation as oneOf.
-        ("""
-         seen.insert(1)
-         With(Set(Phase.all)) { next in
-             phase.set(next)
-         }
-         """, """
-         seen.insert(1)
-         let next = oneOf(Phase.all)
-         phase = next
-         """),
-        ("""
-         If(phase == Phase.idle) {
-             phase.set(Phase.busy)
-         }.ElseIf(phase == Phase.busy) {
-             phase.set(Phase.done)
-         } else: {
-             n.set(0)
-         }
-         """, """
-         if phase == Phase.idle {
-             phase = Phase.busy
-         } else if phase == Phase.busy {
-             phase = Phase.done
-         } else {
-             n = 0
-         }
-         """),
-        ("If(n > 0) { n.set(0) }", "if n > 0 { n = 0 }"),
-        ("""
-         If(phase == Phase.idle || phase == Phase.busy) {
-             n.set(1)
-         } else: {
-             n.set(2)
-         }
-         """, """
-         switch phase {
-         case .idle, .busy:
-             n = 1
-         default:
-             n = 2
-         }
-         """),
-        ("""
-         If(phase == Phase.idle) {
-             n.set(1)
-         }.ElseIf(phase == Phase.busy) {
-         }.ElseIf(phase == Phase.done) {
-             Guard(n < 2)
-         }
-         """, """
-         switch phase {
-         case .idle: n = 1
-         case .busy: break
-         case .done: require(n < 2)
-         }
-         """)
-    ])
-    func plainStatementsMatchBuilder(builder: String, plain: String) throws {
-        #expect(try Self.outputs(plain) == Self.outputs(builder))
     }
 
     @Test("An explicit self-addition retains the compound assignment's compile-only operand check")
@@ -157,19 +77,19 @@ struct PlainActionStatementTests {
 
                 var event: Event = .none
 
-                @Action("start") mutating func start() {
+                @Action mutating func start() throws {
                     switch event {
                     case .none: event = .named(label: "go", count: 1)
-                    case .named: require(false)
+                    case .named: try #when(false)
                     }
                 }
 
-                @Action("repeatLast") mutating func repeatLast() {
+                @Action mutating func repeatLast() throws {
                     switch event {
                     case .none:
-                        require(false)
+                        try #when(false)
                     case .named(_, let times):
-                        require(times < 3)
+                        try #when(times < 3)
                         event = .named(label: "go", count: times + 1)
                     }
                 }

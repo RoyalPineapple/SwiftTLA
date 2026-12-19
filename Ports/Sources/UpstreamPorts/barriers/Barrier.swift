@@ -14,29 +14,28 @@ package struct BarrierModel {
     @TLAName("N") package let processCount: Int
     var processes: ClosedRange<Int> { 1...processCount }
 
-    @TLAName("pc") package var locations: [Int: Location]
+    @TLAName("pc") private(set) package var locations: [Int: Location]
 
     init(processCount: Int) {
         self.processCount = processCount
         locations = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Location.arriving) })
     }
 
-    @Action("b0") mutating func arrive(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .arriving)
+    @TLAName("b0") @Action mutating func arrive(@In(\Self.processes) process: Int) throws {
+        try #when(locations[process]! == .arriving)
         locations[process] = .waiting
     }
 
-    @Action("b1") mutating func release() {
-        require(processes.allSatisfy { process in locations[process]! == .waiting })
+    @TLAName("b1") @Action mutating func release() throws {
+        try #when(processes.allSatisfy { process in locations[process]! == .waiting })
         locations = Dictionary(uniqueKeysWithValues: processes.map { process in (process, Location.arriving) })
     }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(locations.keys) == Set(processes)
-            && processes.allSatisfy { process in locations[process]! == .arriving || locations[process]! == .waiting }
     }
 
-    @Temporal("BarrierProperty") var barrierProperty: TemporalProperty {
+    @TLAName("BarrierProperty") @Temporal var barrierProperty: TemporalProperty {
         .alwaysStep(on: locations) { before, after in
             processes.allSatisfy { p in
                 processes.allSatisfy { q in

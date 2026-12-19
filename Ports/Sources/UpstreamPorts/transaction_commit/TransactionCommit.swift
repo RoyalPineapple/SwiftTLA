@@ -23,7 +23,7 @@ package struct TransactionCommitModel {
 
     @TLAName("RM") package let resourceManagers: Set<Manager>
 
-    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
 
     init(resourceManagers: Set<Manager>) {
         self.resourceManagers = resourceManagers
@@ -40,29 +40,29 @@ package struct TransactionCommitModel {
         !resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed }
     }
 
-    @Action("Prepare") mutating func prepare(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(resourceManagerStates[manager]! == .working)
+    @TLAName("Prepare") @Action mutating func prepare(manager: Manager) throws {
+        try #when(resourceManagers.contains(manager))
+        try #when(resourceManagerStates[manager]! == .working)
         resourceManagerStates[manager] = .prepared
     }
 
-    @Action("Decide") mutating func commitOrAbort(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        if oneOf([true, false]) {
-            require(resourceManagerStates[manager]! == .prepared && canCommit)
+    @TLAName("Decide") @Action mutating func commitOrAbort(manager: Manager) throws {
+        try #when(resourceManagers.contains(manager))
+        if try #oneOf([true, false]) {
+            try #when(resourceManagerStates[manager]! == .prepared && canCommit)
             resourceManagerStates[manager] = .committed
         } else {
-            require((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
+            try #when((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
                 && noManagerHasCommitted)
             resourceManagerStates[manager] = .aborted
         }
     }
 
-    @Invariant("TCTypeOK") var typeOK: Bool {
-        Dictionary.all(from: resourceManagers, to: Set<Phase>([.working, .prepared, .committed, .aborted])).contains(resourceManagerStates)
+    @TLAName("TCTypeOK") @Invariant var typeOK: Bool {
+        Set(resourceManagerStates.keys) == resourceManagers
     }
 
-    @Invariant("TCConsistent") var consistent: Bool {
+    @TLAName("TCConsistent") @Invariant var consistent: Bool {
         noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager]! == .aborted }
     }
 }

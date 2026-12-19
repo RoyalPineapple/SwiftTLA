@@ -14,9 +14,14 @@ struct SelectedInitialStateTests {
         #expect(Set(initial.map { $0.state.value }) == [1, 2, 3])
         #expect(graph.initialStates.count == 3)
         #expect(graph.transitions.count == 3)
-        #expect(graph.safetyViolations.count == 3)
-        #expect(graph.safetyViolations.values.flatMap { $0 }.allSatisfy { $0 == .deadlock })
-        #expect(try compiledFixture(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle.tla.contains("value \\in {1, 2, 3}"))
+        // A model without steps is checked on its starts. A start has no next step to wait for, so it is no deadlock.
+        #expect(!FiniteSetInitialStateModel.Machine.checksDeadlock)
+        #expect(graph.safetyViolations.isEmpty)
+        let bundle = try compiledFixture(FiniteSetInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle
+        #expect(bundle.tla.contains("value \\in {1, 2, 3}"))
+        // The export of a model without steps: no next step, and no deadlock check.
+        #expect(bundle.tla.split(separator: "\n").contains("Next == FALSE"), "\(bundle.tla)")
+        #expect(bundle.cfg.split(separator: "\n").contains("CHECK_DEADLOCK FALSE"), "\(bundle.cfg)")
     }
 
     @Test("Closed integer initialization retains a symbolic domain in TLA export")
@@ -35,7 +40,7 @@ struct SelectedInitialStateTests {
         let initial = SelectedInitialStateModel.State(value: 100_000, copy: 100_001, neighbor: 100_001)
         var machine = try SelectedInitialStateModel.Machine.makeMachine(initial)
         #expect(machine.state == initial)
-        try machine.send(.advance)
+        try machine.step(.advance)
         #expect(machine.state.value == 100_001)
 
         for invalid in [

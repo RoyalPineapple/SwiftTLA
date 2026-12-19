@@ -12,7 +12,7 @@ struct SumSequenceSourceContractTests {
                 .init(seq: input, sum: 0, n: 1), configuration: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
-                try machine.send(.accumulate)
+                try machine.step(.accumulate)
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
             #expect(machine.state.seq == input)
@@ -29,12 +29,15 @@ struct SumSequenceSourceContractTests {
     func exportsSourceClaims() throws {
         let configuration = SumSequenceModel.Configuration(values: [-2, 1])
         let bundle = try compiledFixture(SumSequenceModel.self, in: "../../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift").render(configuration: configuration).tlaBundle
-        #expect(bundle.tla.contains("Values \\in SUBSET (Int)"))
+        // A configuration field states no domain unless it carries `@In`, so `Values` is a CONSTANT without an ASSUME.
+        #expect(bundle.tla.contains("CONSTANTS Values"))
+        #expect(!bundle.tla.contains("ASSUME Values"))
         #expect(bundle.tla.contains("Seq(Values)"))
         #expect(bundle.tla.contains("SubSeq("))
         #expect(bundle.tla.contains("RECURSIVE "))
-        #expect(bundle.tla.contains("current \\in Seq(Int)"))
-        #expect(bundle.tla.contains("Head(current)"))
+        // The helper is plain Swift: `current[0]` is the sequence's first element, and its parameter has no domain.
+        #expect(bundle.tla.contains("RECURSIVE SeqSum(_)"))
+        #expect(bundle.tla.contains("current[1]"))
         #expect(bundle.tla.contains("Tail(current)"))
         for property in ["TypeOK", "Inv", "PCorrect", "Termination"] {
             #expect(bundle.tla.contains(property))

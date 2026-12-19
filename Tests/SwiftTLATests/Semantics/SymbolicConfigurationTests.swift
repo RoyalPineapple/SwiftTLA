@@ -4,8 +4,8 @@ import Testing
 
 struct SymbolicConfigurationTests {
     @Test func stringDomainChecksMembershipWithoutEnumeratingStrings() throws {
-        #expect(try evaluateClosed(.in(.value(.string("new")), FormalString.all.stateExpr)) == .bool(true))
-        #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(FormalString.all.stateExpr) }
+        #expect(try evaluateClosed(.in(.value(.string("new")), .stringSet)) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(.stringSet) }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableStringDomain) {
             _ = try _NativeMachineOperations.stringSet() as Set<String>
         }
@@ -32,20 +32,19 @@ struct SymbolicConfigurationTests {
             members: [1, 2], input: input, limit: 1_000_000_000)
         var machine = try SymbolicConfigurationModel.Machine.makeMachine(configuration: configuration)
         #expect(machine.state.sequence == input)
-        try machine.send(.append)
+        try machine.step(.append)
         #expect(machine.state.sequence == input + [1])
 
         let empty = try SymbolicConfigurationModel.Configuration(members: [], input: [], limit: 0)
         #expect(try SymbolicConfigurationModel.Machine.makeMachine(configuration: empty).state.sequence.isEmpty)
         for (members, input, limit): (Set<Int>, [Int], Int) in [
-            ([1, 2], [3], 0), ([], [1], 0), ([3], [], 0),
-            ([1, 2], [], -1), ([1, 2], [], 1_000_000_001)
+            ([3], [], 0), ([1, 2], [], -1), ([1, 2], [], 1_000_000_001)
         ] {
             #expect(throws: GeneratedMachineStateDiagnostic.self) {
                 try SymbolicConfigurationModel.Configuration(members: members, input: input, limit: limit)
             }
         }
-        let scenarios = try SymbolicConfigurationModel.Machine.validationScenarios()
+        let scenarios = try SymbolicConfigurationModel.scenarios()
         #expect(scenarios.count == 1)
         #expect(scenarios[0].configuration.input == [1, 2])
         let first = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: configuration).tlaBundle

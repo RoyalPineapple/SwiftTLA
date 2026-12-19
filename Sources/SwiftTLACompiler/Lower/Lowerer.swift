@@ -190,8 +190,13 @@ struct Lowerer {
                 nextSafeAction: "Give each configuration let property a distinct name on the model struct.")
         }
         var parameterDomains: [BinderID: IRExpr] = [:]
+        // A parameter without a domain has no entry: its value is always given.
         for (declaration, parameter) in zip(spec.parameters, layout.parameters) {
-            parameterDomains[parameter.binder] = try lower(declaration.domain,
+            // The module names every member of the parameter's finite types, so each one is a declared model value.
+            try validateValue(.set(Set(declaration.typeModelValues.map(TLAValue.constant))),
+                at: "parameters.\(declaration.reference.name).type")
+            guard let domain = declaration.domain else { continue }
+            parameterDomains[parameter.binder] = try lower(domain,
                 at: "parameters.\(declaration.reference.name).domain", scope: rootScope)
         }
         for constant in spec.constants {
@@ -444,20 +449,6 @@ struct Lowerer {
                 clauseSourceOffsets: spec.actionConstraints.map(\.sourceOffset))
         }
         let scenarios = try lowerValidationScenarios(spec)
-        let postconditionNames = spec.namedPostconditions.map(\.name)
-        let swiftPostconditionNames = spec.namedPostconditions.map(\.swiftName)
-        let occupiedPostconditions = Set(scenarios.compactMap { $0.postcondition?.name })
-        guard Set(swiftPostconditionNames).count == swiftPostconditionNames.count,
-              Set(postconditionNames).count == postconditionNames.count,
-              occupiedPostconditions.isDisjoint(with: postconditionNames) else {
-            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding, path: "postconditions",
-                expected: "unique postcondition method and operator names", actual: "a repeated name",
-                nextSafeAction: "Give each postcondition its own method and formal name.")
-        }
-        let namedPostconditions = try spec.namedPostconditions.map { postcondition in
-            let expression = try lower(postcondition.expression, at: "postconditions.\(postcondition.name)", scope: rootScope)
-            return CompiledNamedPostcondition(swiftName: postcondition.swiftName, name: postcondition.name, expression: expression)
-        }
         let viewNames = spec.stateViews.map(\.name)
         guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "views",
@@ -483,7 +474,7 @@ struct Lowerer {
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
                 checkingRegisterInitializations: checkingRegisterInitializations,
-                namedViews: namedViews, namedPostconditions: namedPostconditions, validationScenarios: scenarios,
+                namedViews: namedViews, validationScenarios: scenarios,
                 initializations: orderedInitializations,
                 initialInvariant: initialInvariant,
                 actions: actions,
@@ -529,21 +520,14 @@ struct Lowerer {
             throw invalid("declarations", "duplicate property registration")
         }
         var scenarios: [CompiledValidationScenario] = []
-        for (scenarioIndex, scenario) in spec.validationScenarios.enumerated() {
+        for scenario in spec.validationScenarios {
             guard scenario.propertySelections.count <= 1, scenario.deadlockSelections.count <= 1,
                   scenario.behaviorSelections.count <= 1,
                   scenario.fairnessProfileSelections.count <= 1,
                   scenario.checkingModeSelections.count <= 1,
                   scenario.symmetrySelections.count <= 1,
-                  scenario.viewSelections.count <= 1,
-                  scenario.postconditionSelections.count <= 1 else {
+                  scenario.viewSelections.count <= 1 else {
                 throw invalid(scenario.name, "duplicate check selection")
-            }
-            let postconditionName = scenario.postconditionSelections.first?.name
-                ?? "__SwiftTLAPostcondition\(scenarioIndex)"
-            if scenario.postconditionSelections.first != nil,
-               postconditionName.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) == nil {
-                throw invalid(scenario.name, "postcondition name must be a TLA identifier")
             }
             if let mode = scenario.checkingModeSelections.first,
                case .simulation(let traces, let maximumDepth) = mode,
@@ -657,9 +641,6 @@ struct Lowerer {
                 symmetry: selectedSymmetry, fairnessProfileIndex: fairnessProfileIndex,
                 view: try scenario.viewSelections.first.map {
                     try lower($0, at: "validation.\(scenario.name).view", scope: rootScope)
-                }, postcondition: try scenario.postconditionSelections.first.map {
-                    try .init(name: postconditionName, expectation: $0.expected,
-                        expression: lower($0.condition, at: "validation.\(scenario.name).postcondition", scope: rootScope))
                 }))
         }
         return scenarios

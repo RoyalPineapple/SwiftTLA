@@ -16,26 +16,21 @@ private func bufferModel(width: Int) -> String {
 
         @TLAModel
         struct BufferMachine {
-            var left: [Int] = [\(entries)]
-            var right: [Int] = [\(entries)]
-            var ready: Bool = true
-            var limit: Int = 9_223_372_036_854_775_807
+            private(set) var left: [Int] = [\(entries)]
+            private(set) var right: [Int] = [\(entries)]
+            private(set) var ready: Bool = true
+            private(set) var limit: Int = 9_223_372_036_854_775_807
 
-            @Action("write") mutating func write() {
-                require(ready)
+            @Action mutating func write() throws {
+                try #when(ready)
                 left[0] += 1
                 right[1] += 1
             }
 
-            @Action("refuse") mutating func refuse() {
-                require(!ready)
+            @Action mutating func refuse() throws {
+                try #when(!ready)
                 left[0] = limit + 1
                 right[1] = 1
-            }
-
-            @Action("overflow") mutating func overflow() {
-                left[0] += 1
-                right[1] = limit + 1
             }
         }
         """
@@ -60,13 +55,6 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
                 try machine.send(.refuse)
                 preconditionFailure("disabled write must refuse without evaluating its overflow")
             } catch GeneratedMachineError.noMatchingSuccessor {}
-            precondition(machine.snapshot == entry)
-            do {
-                try machine.send(.overflow)
-                preconditionFailure("first overflow must refuse both writes")
-            } catch let error as NativeMachineEvaluationError {
-                precondition(error == .integerOverflow(.addition, operands: [Int.max, 1]))
-            }
             precondition(machine.snapshot == entry)
             let visited = try machine.successors(for: .write)
             try machine.send(.write)

@@ -34,7 +34,6 @@ private enum AlgorithmSourceConstruct: Equatable {
     case whenCondition
     case assert
     case assign
-    case goto
     case call
     case `return`
     case stop
@@ -119,7 +118,6 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "Guard": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
-        case "Goto": self = .goto
         case "Call": self = .call
         case "Return": self = .return
         case "Stop": self = .stop
@@ -1483,7 +1481,7 @@ extension ParserSession {
         }
         var scope: TypedFacadeScope
         var parsed: [AlgorithmStatementModel] = []
-        /// A `let` binds the rest of its block: to one value, or to each element of a `oneOf` source.
+        /// A `let` binds the rest of its block: to one value, or to each element of a `#oneOf` source.
         var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr, chooses: Bool)] = []
         var position = 0
         var statement: CodeBlockItemSyntax?
@@ -1515,7 +1513,6 @@ extension ParserSession {
         scope: TypedFacadeScope,
         helpers: StructActionHelpers? = nil,
         processReturn: ((ExprSyntax, TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil,
-        processProcedures: [String: AuthoredProcessProcedure] = [:],
         observeCopy: DirectCopyParserSyntax.CopyObserver? = nil
     ) -> [AlgorithmStatementModel]? {
         var block = AlgorithmParseBlock(statements, scope: scope)
@@ -1631,20 +1628,8 @@ extension ParserSession {
                 block.parsed.append(update)
                 continue
             }
-            if let callee = Self.instanceMethodName(call.calledExpression), let procedure = processProcedures[callee] {
-                guard parents.isEmpty, block.isAtEnd else {
-                    rejectActionStatement(call, "A @Procedure call ends its caller's labeled turn.")
-                    return fail(block)
-                }
-                guard let transfer = processProcedureCall(call, awaited: awaited != nil, procedure: procedure, scope: block.scope) else {
-                    rejectActionStatement(call, "Use the declared @Procedure signature and await it when it is asynchronous.")
-                    return fail(block)
-                }
-                block.parsed.append(transfer)
-                continue
-            }
             if let awaited {
-                rejectActionStatement(awaited, "Only a call to a declared @Procedure may be awaited inside a turn.")
+                rejectActionStatement(awaited, "A step runs at once. Await steps and procedures only in a process or a procedure.")
                 return fail(block)
             }
             if let effect = parseEffectCall(call, scope: block.scope) {
@@ -1673,7 +1658,7 @@ extension ParserSession {
                 continue
             }
             let construct: AlgorithmSourceConstruct
-            if let helpers, let reference = ModelPrimitive.require.call(in: call.calledExpression)
+            if let helpers, let reference = ModelPrimitive.when.call(in: call.calledExpression)
                 ?? ModelPrimitive.assert.call(in: call.calledExpression) {
                 do {
                     try helpers.primitives.validate(reference, at: call.calledExpression,
@@ -1682,8 +1667,8 @@ extension ParserSession {
                     algorithmSourceDiagnostic = error
                     return fail(block)
                 }
-                construct = reference.primitive == .require ? .whenCondition : .assert
-                if reference.primitive == .require, let argument = call.arguments.first,
+                construct = reference.primitive == .when ? .whenCondition : .assert
+                if reference.primitive == .when, let argument = call.arguments.first,
                    let field = swiftAssumptionField(argument.expression, scope: block.scope), field.type == .bool {
                     recordSwiftOperation(.guardField(field.field.name), at: argument.expression)
                 }
@@ -1787,7 +1772,7 @@ extension ParserSession {
         return .set(target: target, value: value)
     }
 
-    /// For `let x = oneOf(s)`, evaluate the rest of the block once for every member of `s`.
+    /// For `let x = #oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
         _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
     ) throws(SourceParseDiagnostic) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
@@ -1810,7 +1795,7 @@ extension ParserSession {
         try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
-    /// The members `oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
+    /// The members `#oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
     /// the formal range, an array as the set of its elements.
     func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
         guard let value = decodeTypedFacadeValue(syntax, scope: scope) else { return nil }
@@ -2014,9 +1999,6 @@ extension ParserSession {
             }
             guard let targetSyntax, let valueSyntax else { return nil }
             return parseValueAssignment(targetSyntax, valueSyntax, scope: scope)
-        case .goto:
-            guard let label = algorithmLabel(call.arguments.first?.expression) else { return nil }
-            return .goto(.init(name: label))
         case .call:
             guard let target = procedureName(call.arguments.first?.expression, construct: "Call") else { return nil }
             let arguments = call.arguments.dropFirst().compactMap { argument in

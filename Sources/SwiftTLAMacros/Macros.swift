@@ -6,62 +6,99 @@ import SwiftTLA
 ///
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
-/// Supply `named:` to use a different formal module name while keeping the Swift type name.
-/// A struct with independent actions can declare its `@TLAEffects` family with `effects:`.
+/// The TLA+ module is named by the struct. `@TLAName("Name") @TLAModel struct Counter` gives it another name.
+/// A struct with independent actions can declare its `@Effects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
-public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
+public macro TLAModel(refinementTarget: Bool = false, effects: Any.Type? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
-/// Sets the published TLA identifier of a state field, action case or struct model helper.
+/// The old spelling of a module name. It is an error that shows the new one.
+@available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
+public macro TLAModel(refinementTarget: Bool = false, named: StaticString?, effects: Any.Type? = nil) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
+
+/// The one way to give something a TLA+ name other than its Swift name. Everything is named by its Swift name: a model
+/// by its struct, a process by its function, an action or step by its method, a claim by its property, a field by its
+/// name. `@TLAName("TypeOK") @Invariant var typeOK: Bool` names a claim again, `@TLAName("Clock") @TLAModel struct M`
+/// names the module and `@TLAName("Bakery") @Process private static func run()` names the process.
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
-/// Keeps a stored variable of a struct model in its execution snapshot and formal model only.
-/// A refinement target may accept checked formal string labels for an enum-valued dictionary.
-@attached(peer)
-public macro Control(refinementLabels: Bool = false) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Names the record field that holds the case of an enum whose cases carry payloads: `@TLATag("type")` makes
 /// its values `[type |-> "phase1a", ...]`. Without it the field is `tag`. `@TLAName` on a case sets its tag.
 @attached(peer)
 public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a mutating method of a `@TLAModel` struct as the action with this TLA+ name. Each parameter ranges over a
-/// domain: a Bool over both values, a finite enum over its cases, and any other over the values written on it:
-/// `@Action("Phase2a") mutating func propose(@In(1...1) ballot: Int, manager: Manager)`.
+/// Marks a mutating method of a `@TLAModel` struct as an action, named by the method. `@TLAName("Name")` gives it
+/// another TLA+ name. Each parameter ranges over a domain: a Bool over both values, a finite enum over its cases, and
+/// any other over the values written on it:
+/// `@TLAName("Phase2a") @Action mutating func propose(@In(1...1) ballot: Int, manager: Manager)`.
 @attached(peer)
-public macro Action(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-/// An action the behaviours must be fair to: `@Action("Receive", fairness: .weak)`.
+public macro Action() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Marks a step of the model's `@Process`: a private synchronous instance method that the process function, or an
+/// async procedure it awaits, awaits. Each await is one atomic turn. Only the process and its procedures may call a
+/// step: `@Step private mutating func take() throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }`.
+/// `@TLAName("Name")` gives the step another TLA+ label, and `@Unfair @Step` leaves it out of a fair family's fairness.
 @attached(peer)
-public macro Action(_ name: StaticString, fairness: ActionFairness) =
+public macro Step() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Makes the thing it marks fair. With no mark there is no fairness.
+///
+/// - On an `@Action` method: `@Fair @Action mutating func receive()` is TLA+ `WF_vars(receive)`.
+/// - On the `@Process` function of a family: `@Fair @Process` is a PlusCal `fair process`.
+/// - On the `@TLAModel` struct: `@Fair @TLAModel struct M` is `WF_vars(Next)`.
+@attached(peer)
+public macro Fair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Strong fairness: `@Fair(.strong)` is `SF_vars(...)`, or a PlusCal `fair+ process` on a family.
+@attached(peer)
+public macro Fair(_ strength: FairStrength) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Fair to each choice of an action's parameters: `@Fair(.each)` is `\A p: WF_vars(A(p))`.
+@attached(peer)
+public macro Fair(_ scope: FairScope) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Strongly fair to each choice of an action's parameters: `@Fair(.strong, .each)` is `\A p: SF_vars(A(p))`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, _ scope: FairScope) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-/// Fair only to steps that change `value`: `@Action("Get", fairness: .weak, on: \Self.op)`, TLA+ `WF_op(Get)`.
+/// An action fair only to steps that change `value`: `@Fair(on: \Self.op)` is TLA+ `WF_op(Get)`.
 @attached(peer)
-public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =
+public macro Fair(on value: AnyKeyPath) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.strong, on: \Self.op)` is TLA+ `SF_op(Get)`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.each, on: \Self.op)`: fair to each choice of the parameters, counting only steps that change `value`.
+@attached(peer)
+public macro Fair(_ scope: FairScope, on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.strong, .each, on: \Self.op)`: strongly fair to each choice, counting only steps that change `value`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, _ scope: FairScope, on value: AnyKeyPath) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A fairness obligation on a struct model, optionally quantified over one method parameter.
-/// `@Fairness var progress: FairnessRule<Action> { .weak(.next) }`
+/// A fairness obligation that no single declaration carries: a group of actions taken together, a selectable
+/// profile, or the next step counted only by a projection, optionally quantified over one method parameter.
+/// `@Fairness var serve: FairnessRule<Action> { .weak(anyOf: [.request, .reply]) }`. Fairness of one action, one
+/// process family or the whole model is `@Fair` on that declaration.
 @attached(peer)
 public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a Boolean property of a `@TLAModel` struct as the invariant with this TLA+ name.
+/// Marks a Boolean property of a `@TLAModel` struct as an invariant, named by the property.
 @attached(peer)
-public macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Invariant() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Uses this computed @Invariant to select initial states. The invariant remains available for checking.
 @attached(peer)
 public macro Initial() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A named condition on the completed validation summary. Select it in `Machine.ValidationScenario.run`.
+/// A state predicate the checker should try to reach, named by its property.
 @attached(peer)
-public macro Postcondition(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
-/// A state predicate the checker should try to reach.
-@attached(peer)
-public macro Reachable(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Reachable() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// A requirement on configuration inputs and constants. A model with only assumptions
 /// evaluates them without generating a state machine.
@@ -72,51 +109,89 @@ public macro Assumption() = #externalMacro(module: "SwiftTLAModelPlugin", type: 
 @attached(peer)
 public macro Constraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Filters checker transitions with a method that receives the projected value before and after the step.
-/// Public action execution still uses the original transition.
+/// Limits which steps the checker follows, named by its method: `self` is the state before the step, `next` the state
+/// after it. The checker does not follow a step for which the method returns false; the machine's `send` is not limited.
+/// `@ActionConstraint func allowed(next: Self) -> Bool { next.sent <= sent + 1 }`
 @attached(peer)
-public macro ActionConstraint(on value: AnyKeyPath) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro ActionConstraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Names a computed state projection that a check can use as its search identity.
+/// Marks a computed state projection that a check can use as its search identity, named by the property.
 @attached(peer)
-public macro StateView(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro StateView() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Permutes a finite set or independently permutes the two configuration sets in a pair.
+/// Permutes a finite set or independently permutes the two configuration sets in a pair. Named by its property.
 @attached(peer)
-public macro Symmetry(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A temporal property of a struct model, named by its TLA+ operator.
+/// A temporal property of a struct model, named by its property or method.
 /// A method checks the whole formula separately for each argument in its domain.
-/// `@Temporal("Served") func served(@In(\Self.seats) seat: Int) -> TemporalProperty { .alwaysEventually(eating[seat]!) }`
-/// `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }`.
+/// `@TLAName("Served") @Temporal func served(@In(\Self.seats) seat: Int) -> TemporalProperty { .alwaysEventually(eating[seat]!) }`
+/// `@Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }`.
 @attached(peer)
-public macro Temporal(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Marks the wiring of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
+/// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested); Passthrough(\.phone, .tapPair) }`.
+/// A `Wire` takes one effect of a member to one `@Action` of a member, through a queue of its own. A `Passthrough`
+/// makes a member's action or effect the system's own, without a queue. `Ignored` drops effects. Every effect of
+/// every member is named exactly once; only passed-through actions are actions of the system.
+@attached(peer)
+public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Binds a model's computed property to a linked formal module or to one typed instance of it.
-@attached(peer)
-public macro TLAInstance() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+// MARK: - The model words
+//
+// Each word is a macro, so it stands out from plain Swift, and each expands to one call of a SwiftTLA function, so a
+// check or a machine runs it inside the author's compiled method. The macro also refuses a word in a place where it
+// has no meaning, such as `#when` in a claim.
 
-/// Restricts a Configuration field to an explicit formal set of allowed values.
+/// Enables the step only when `condition` holds: PlusCal's `when`. Write it with `try`: `try #when(seats > 0)`.
+///
+/// A false condition stops the step, and none of its writes lands. Use it in an `@Action`, a `@Step`, or a helper func
+/// they call; not in a claim, an `init`, or the `@Process` function.
+@freestanding(expression)
+public macro when(_ condition: Bool) = #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
+
+/// Any one element of `elements`: `let buyer = try #oneOf(buyers)`. A check runs the step once for each element, so
+/// the order of `elements` does not change its result. Use it where `#when` may stand.
+@freestanding(expression)
+public macro oneOf<Elements: Collection>(_ elements: Elements) -> Elements.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "OneOfMacro")
+
+/// The values a state property starts from: `private(set) var ready = #anyOf(0...1)`, or `ready = #anyOf(0...1)` in
+/// the model's `init`. A check starts from each of them.
+@freestanding(expression)
+public macro anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "AnyOfMacro")
+
+/// A starting sequence from the finite arrays over an alphabet, TLA+ `Seq(S)`: `#anyOf(Array.all(of: alphabet))`.
+/// The domain has no end, so only a supplied initial state can start from it.
+@freestanding(expression)
+public macro anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.UnboundedDomain) -> [Element] =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "AnyOfMacro")
+
+/// One fixed member of `members` that passes `test`, TLA+'s `CHOOSE x \in members : test`:
+/// `leader = #choose(from: nodes) { $0 > 1 }`. Equal collections give the same member in every run: the passing member
+/// that comes first in the order of the formal values. Write this instead of `.first` on a `Set` or a `Dictionary`,
+/// whose order can change between runs.
+@freestanding(expression)
+public macro choose<Members: Sequence>(from members: Members, _ test: (Members.Element) -> Bool) -> Members.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ChooseMacro") where Members.Element: TLAValueType
+
+/// The values a configuration field may be given: `@In(0...2) let route: Int`, `@In(["a", "b"]) let name: String`, or an
+/// earlier configuration field by key path, `@In(\Self.nodes) let leader: Int`. A parameter takes the same spelling
+/// through the property wrapper `In`; on a stored property Swift picks this macro, which only marks the field.
 @attached(peer)
-public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) =
+public macro In<Domain: Sequence>(_ domain: Domain) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
 
-/// Computes a domain from the formal value of an earlier Configuration field.
+/// A configuration field whose values are the members of an earlier configuration field: `@In(\Self.nodes)`.
 @attached(peer)
-public macro TLADomain<Root, Input: TLAValueType, Domain: FormalSetValue, Expression: TypedExpression<Domain>>(
-    from input: KeyPath<Root, Input>, _ domain: (ModelParameter<Input>) -> Expression
-) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
-
-/// A total dictionary whose keys are exactly the members of an earlier Configuration field.
-@attached(peer)
-public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expression: TypedExpression<Values>>(
-    keys: KeyPath<Root, Keys>, values: Expression
-) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
+public macro In<Root, Domain: Sequence>(_ domain: KeyPath<Root, Domain>) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
 
 @attached(memberAttribute)
 @attached(member, names: arbitrary)
@@ -128,7 +203,8 @@ public macro _TLAActionPayloads(
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [], fieldProjections: [String: String]? = nil) =
+public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [], fieldProjections: [String: String]? = nil,
+                       formalNames: [String: String] = [:]) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredStateMacro")
 
 @attached(member, names: arbitrary)
@@ -136,23 +212,33 @@ public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
 
-
-/// Declares one family of transition effects using protocol methods or enum cases.
+/// Declares one family of transition effects on an enum: each case is one output. A session hands each output
+/// to one handler, which receives the enum value. On any other declaration, such as a protocol, it is an error.
 @attached(peer, names: suffixed(Requests))
-public macro TLAEffects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
+public macro Effects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
 
-/// A computed projection into another model's State. Include its Configuration as
+/// A computed projection into another model's State, named by its property. Include its Configuration as
 /// the first element of a (configuration: ..., state: ...) tuple for a configured model.
 @attached(peer)
-public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .specification) =
+public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Each awaited method owns one atomic turn. Give a process family an `@In` parameter.
-/// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
+/// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
+/// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
+/// The process is named by its function; `@TLAName("Name") @Process` gives it another TLA+ name.
 @attached(peer)
-public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Process() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A framed procedure called at the end of a process turn. A synchronous method supplies one turn.
-/// An asynchronous method awaits its labeled turns. `@TLAName` preserves a turn's formal label.
+/// The old spellings of a process name and label. Each is an error that shows the new spelling.
+@available(*, unavailable, message: "Write @TLAName(\"Name\") @Process to give the process another TLA+ name.")
 @attached(peer)
-public macro Procedure(_ name: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Process(_ name: StaticString?, label: StaticString? = nil) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@available(*, unavailable, message: "Remove label: from @Process. The process is named by its function or by @TLAName.")
+@attached(peer)
+public macro Process(label: StaticString?) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A step of a `@Fair` process family where a member may stop forever, like PlusCal's `ncs:-` label:
+/// `@Unfair @Step private func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
+@attached(peer)
+public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

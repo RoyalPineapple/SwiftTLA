@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -81,8 +80,10 @@ private extension Array where Element: Sendable {
     }
 }
 
-@TLAModel(.fixture)
-enum NativeSupportBindingModel {
+/// Caller overloads above and the private `_NativeMachineOperations` below shadow library support names; the
+/// generated machine must still bind to the library.
+@TLAModel
+struct NativeSupportBindingModel {
 
     private enum _NativeMachineOperations {
         static func add(_ lhs: Int, _ rhs: Int) throws -> Int { -1 }
@@ -94,29 +95,23 @@ enum NativeSupportBindingModel {
         }
     }
 
-    @_FixtureState struct State {
-        var seed: Int = 0
-        var count: Int
-        var minimum: Int = -9_223_372_036_854_775_808
+    private(set) var seed: Int
+    private(set) var count: Int
+    private(set) var minimum: Int
+
+    // `count` starts from the chosen seed.
+    init() {
+        seed = 0
+        count = seed + 1
+        minimum = -9_223_372_036_854_775_808
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case overflow
-        case Terminating
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "NativeSupportBindingModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                count: .value(State.initial(\.seed) + 1))
-            Algorithm("algorithm", label: "NativeSupportBindingModel") {
-                Do(Action.advance) {
-                    Assign(state.count, to: state.count + 1)
-                    Assign(state.minimum, to: state.minimum)
-                }
-                Do(Action.overflow) { Assign(state.count, to: state.count + 9_223_372_036_854_775_807) }
-            }
-        }
+    @Step private mutating func advance() {
+        count += 1
     }
 }

@@ -1,4 +1,3 @@
-import CompilerFixtures
 @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLACompiler
@@ -7,14 +6,10 @@ import Testing
 struct SymmetryExportTests {
     @Test("Ordinary specifications do not declare symmetry")
     func ordinarySpecificationsDoNotExportSymmetry() throws {
-        let bundle = try CompiledModel(fixtureSource: """
+        let bundle = try CompiledModel(source: """
         @TLAModel
-        enum Ordinary {
-            struct State { var counter: Int = 0 }
-
-            static var spec: TLASpec {
-                #spec(State.self) { state in }
-            }
+        struct Ordinary {
+            private(set) var counter: Int = 0
         }
         """, declarationNamed: "Ordinary").render().tlaBundle
         #expect(!bundle.tla.contains("Permutations("))
@@ -23,17 +18,14 @@ struct SymmetryExportTests {
 
     @Test("Primitive symmetry stays in the source but cannot select a TLC reduction")
     func rejectsPrimitiveSymmetryReduction() throws {
-        let rendered = try CompiledModel(fixtureSource: """
+        let rendered = try CompiledModel(source: """
         @TLAModel
-        enum ExplicitSymmetry {
-            enum Member: Int, CaseIterable { case one = 1, two = 2 }
-            struct State { var counter: Int = 0 }
+        struct ExplicitSymmetry {
+            private(set) var counter: Int = 0
 
-            static var spec: TLASpec {
-                #spec(State.self) { state in
-                    Symmetry("Members", Set(Member.all))
-                }
-            }
+            enum Member: Int, CaseIterable { case one = 1, two = 2 }
+
+            @TLAName("Members") @Symmetry var members: Set<Member> { Set(Member.allCases) }
         }
         """, declarationNamed: "ExplicitSymmetry").render()
         let bundle = rendered.tlaBundle
@@ -50,7 +42,7 @@ struct SymmetryExportTests {
         #expect(!model.tlaBundle.cfg.contains("SYMMETRY"))
         #expect(try model.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
             .cfg.contains("SYMMETRY Symmmembers"))
-        let scenarios = try SymmetryScenarioModel.Machine.validationScenarios()
+        let scenarios = try SymmetryScenarioModel.scenarios()
         let ordinary = try #require(scenarios.first(where: { $0.name == "ordinary" }))
         let reduced = try #require(scenarios.first(where: { $0.name == "reduced" }))
         #expect(try !compiledFixture(SymmetryScenarioModel.self, in: "SymmetryExportTests.swift").render(validation: ordinary).tlaBundle.cfg.contains("SYMMETRY"))
@@ -71,103 +63,57 @@ struct SymmetryExportTests {
         }
     }
 
-    @Test("Scenario symmetry selection rejects foreign and duplicate handles")
-    func scenarioSymmetryRequiresOneOwnedHandle() {
-        let registered = Symmetry("members", Set([1, 2]))
-        let foreign = Symmetry("members", Set([1, 2]))
-        let state = Var<Int>("state")
-        let foreignSpec = TLASpec("ForeignSymmetry") {
-            Variable(state, 0)
-            registered
-            Validation(_name: "check") {}.usingSymmetry(foreign)
-        }
-        let duplicateSpec = TLASpec("DuplicateSymmetry") {
-            Variable(state, 0)
-            registered
-            Validation(_name: "check") {}
-                .usingSymmetry(registered).usingSymmetry(registered)
-        }
-        for (spec, reason) in [(foreignSpec, "foreign or unregistered symmetry selection"),
-                               (duplicateSpec, "duplicate check selection")] {
-            do {
-                _ = try spec.compile()
-                Issue.record("Expected symmetry selection to reject \(reason)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.path == "validation.check")
-                #expect(diagnostic.actual == reason)
-            } catch {
-                Issue.record("Expected CompilationDiagnostic, got \(error)")
-            }
-        }
-    }
-
-    @Test("A scenario rejects symmetry with selected temporal checks during compilation")
+    @Test("A scenario rejects symmetry with selected temporal checks when it is rendered")
     func scenarioSymmetryRequiresSafetyOnlyChecks() throws {
-        let state = Var<Int>("state")
-        let members = Symmetry("members", Set([1, 2]))
-        let progress = Eventually("progress", state == 1)
-        let spec = TLASpec("TemporalSymmetry") {
-            Variable(state, 1)
-            members
-            progress
-            Validation(_name: "check") {}.usingSymmetry(members)
-        }
+        let model = try compiledFixture(TemporalSymmetryModel.self, in: "SymmetryExportTests.swift")
+        let scenarios = TemporalSymmetryModel.scenarios()
+        let temporal = try #require(scenarios.first { $0.name == "temporal" })
+        let safety = try #require(scenarios.first { $0.name == "safety" })
         do {
-            _ = try spec.compile()
+            _ = try model.render(validation: temporal)
             Issue.record("Selected temporal checking must reject symmetry before export")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedSymmetryReduction)
-            #expect(diagnostic.path == "validation.check.symmetry")
-            #expect(diagnostic.actual == "progress")
         } catch {
             Issue.record("Expected CompilationDiagnostic, got \(error)")
         }
-
-        let stable = Invariant("stable") { state >= 0 }
-        let safetyOnly = TLASpec("SelectedSafetySymmetry") {
-            Variable(state, 1)
-            members
-            stable
-            progress
-            Validation(_name: "check") {}.checking(only: [stable]).usingSymmetry(members)
-        }
-        _ = try safetyOnly.compile()
+        #expect(try model.render(validation: safety).tlaBundle.cfg.contains("SYMMETRY Symmmembers"))
     }
 }
 
-@TLAModel(.fixture)
-private enum SymmetryScenarioModel {
+/// Either member may start, and `choose` moves to either member; `members` permutes them.
+@TLAName("SymmetryScenario") @TLAModel
+struct SymmetryScenarioModel {
+    enum SymmetryExportMember: CaseIterable { case a, b }
 
-    enum Member: String, FiniteTLAValueDomain {
-        case a, b
-        static var defaultValue: Self { .a }
-        static let finiteValues: [Self] = [.a, .b]
-        var tlaValue: TLAValue { .constant(rawValue) }
-        init?(formalValue: TLAValue) {
-            guard case .constant(let name) = formalValue else { return nil }
-            self.init(rawValue: name)
-        }
+    private(set) var value: SymmetryExportMember = #anyOf(SymmetryExportMember.allCases)
+
+    @Action mutating func choose(member: SymmetryExportMember) {
+        value = member
     }
 
-    @_FixtureState struct State {
-        var value: Member
+    @TLAName("members") @Symmetry var members: Set<SymmetryExportMember> { Set(SymmetryExportMember.allCases) }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("ordinary", checking: []), .run("reduced", checking: [], symmetry: .members)]
     }
+}
 
-    enum Action: Hashable, Sendable {
-        case choose(member: Member)
-    }
+/// A temporal property and an invariant beside a model-value symmetry; only a safety-only scenario may select it.
+@TLAName("TemporalSymmetry") @TLAModel
+struct TemporalSymmetryModel {
+    enum SymmetryExportMember: CaseIterable { case a, b }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SymmetryScenario") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(Member.all))
+    private(set) var state: Int = 1
 
-            Constant("a", Member.a)
-            Constant("b", Member.b)
-            let members = Symmetry(Set(Member.all))
-            Do(Action.Label.choose, over: Member.all) { member in Assign(state.value, to: member) }
-            Validation("ordinary") {}
-            Validation("reduced") {}.usingSymmetry(members)
-        }
+    @TLAName("members") @Symmetry var members: Set<SymmetryExportMember> { Set(SymmetryExportMember.allCases) }
+    @TLAName("progress") @Temporal var progress: TemporalProperty { .eventually(state == 1) }
+    @TLAName("stable") @Invariant var stable: Bool { state >= 0 }
+
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [
+            .run("temporal", checking: [.progress], deadlock: nil, symmetry: .members),
+            .run("safety", checking: [.stable], deadlock: nil, symmetry: .members)
+        ]
     }
 }

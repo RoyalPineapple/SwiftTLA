@@ -1,19 +1,11 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-struct IndependentLocalChoices: Sendable {
-    private enum Step: String, CaseIterable { case stay }
+/// The value each of the members 1 and 2 holds, keyed by member: each member starts from any subset of {1, 2},
+/// independently of the other.
+@TLAModel
+struct IndependentLocalChoices {
+    private(set) var choice: [Int: Set<Int>] = #anyOf(Dictionary.all(from: Set([1, 2]), to: Set.all(subsetsOf: Set([1, 2]))))
 
-    static var spec: TLASpec {
-        #spec("IndependentLocalChoices") {
-            Algorithm("independentLocalChoices", label: "IndependentLocalChoices") {
-                Each(Set<Int>([1, 2]), scoped: { (_: ProcessIdentifier<Int>, scope: ProcessScope) in
-                    let choice = scope.localVar(in: Subsets(of: Set<Int>([1, 2])))
-                    Do(Step.stay) { Assign(choice, to: choice) }
-                })
-            }
-        }
-    }
+    @Action mutating func stay() throws { try #when(true) }
 }

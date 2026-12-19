@@ -110,7 +110,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
 
-    mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
+    mutating func send(_ action: ExplorationControl.Action) throws { try control.step(action) }
 
     func lookup(_ identity: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
         seen.lookup(identity, hash: hash)
@@ -230,6 +230,37 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 /// A successor cannot be admitted. Set the control machine's terminal outcome after the visitor
 /// returns any evaluation failures it recorded before this interruption.
 private struct SuccessorBudgetExhausted: Error {}
+
+/// The time spent in one section of the search that runs once or more for each edge, as an estimate.
+///
+/// Reading the clock around every call of such a section costs more than some sections do, so the clock is read
+/// around one call in `period` (the first call and every `period`-th after it). Every call still runs its work; only
+/// the reading is sampled. The total is the timed calls' mean duration times the number of calls.
+private struct SampledDuration {
+    static var period: Int { 64 }
+    private var calls = 0
+    private var timedCalls = 0
+    private var timedNanoseconds: UInt64 = 0
+
+    /// Counts one call of the section: the clock reading it starts at when this call is timed, otherwise `nil`.
+    mutating func start() -> UInt64? {
+        calls += 1
+        return calls % Self.period == 1 ? DispatchTime.now().uptimeNanoseconds : nil
+    }
+
+    /// Ends a call that `start` began.
+    mutating func finish(_ started: UInt64?) {
+        guard let started else { return }
+        timedCalls += 1
+        timedNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+    }
+
+    /// The estimated time of all calls.
+    var nanoseconds: UInt64 {
+        guard timedCalls > 0 else { return 0 }
+        return UInt64((Double(timedNanoseconds) / Double(timedCalls) * Double(calls)).rounded())
+    }
+}
 
 private protocol ValidationVisitorInterruption: Error {
     func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
@@ -390,6 +421,9 @@ package struct ObservedNativeStateLimit: Error {
     package let traversal: NativeTraversalCoverage
 }
 
+/// Where a check spent its time. `elapsedNanoseconds` is read exactly. The other times are estimates: a section that
+/// runs for each edge is timed on one call in 64 and its total scaled to all calls, and `successorNanoseconds` is the
+/// exactly read time of the successor steps less the estimated time of inspecting their edges.
 public struct MachineValidationTiming: Sendable {
     public let elapsedNanoseconds: UInt64
     public let successorNanoseconds: UInt64
@@ -585,15 +619,19 @@ public enum MachineValidator {
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
             checking.retainsOrderedActionFailureHistory && !stopOnViolation && !stopOnReachability
                 && !retainsGraph && initialFailure == nil ? [] : nil
-        var successorNanoseconds: UInt64 = 0
-        var invariantNanoseconds: UInt64 = 0
-        var reachabilityNanoseconds: UInt64 = 0
-        var constraintNanoseconds: UInt64 = 0
-        var seenHashNanoseconds: UInt64 = 0
-        var seenProbeNanoseconds: UInt64 = 0
-        var seenInsertNanoseconds: UInt64 = 0
-        var configurationNanoseconds: UInt64 = 0
-        var eventNanoseconds: UInt64 = 0
+        // The time of the successor step of every source, read exactly: the clock is read twice for each source.
+        var expansionNanoseconds: UInt64 = 0
+        // The sections below run for each edge, so their times are sampled estimates (`SampledDuration`).
+        var processingTime = SampledDuration()
+        var invariantTime = SampledDuration()
+        var reachabilityTime = SampledDuration()
+        var constraintTime = SampledDuration()
+        var actionConstraintTime = SampledDuration()
+        var seenHashTime = SampledDuration()
+        var seenProbeTime = SampledDuration()
+        var seenInsertTime = SampledDuration()
+        var configurationTime = SampledDuration()
+        var eventTime = SampledDuration()
         var successorCalls = 0
         var fairnessEnabledness = fairness.map { _ in [Bool]() }
         // Completed fairness queries must not preempt a decisive safety result.
@@ -604,10 +642,11 @@ public enum MachineValidator {
             exclusions.map { exclusions in
                 .init(identity: searchIdentity, stateComparison: stateComparison, initialIdentities: initialCount,
                       distinctStates: frontier.state.discovered,
-                      retainedTransitions: edgeCount, viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
+                      retainedTransitions: edgeCount, maximumLevel: maximumLevel,
+                      viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
                       fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
-                      queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
+                      queueCapacityRejections: Machine.wireQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
         }
 
@@ -628,7 +667,11 @@ public enum MachineValidator {
 
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
-            .init(completion: completion, searchIdentity: searchIdentity, stateComparison: stateComparison,
+            // An inspected edge's own work and an action constraint's are not the successor step's.
+            let processingNanoseconds = processingTime.nanoseconds + actionConstraintTime.nanoseconds
+            let successorNanoseconds = expansionNanoseconds > processingNanoseconds
+                ? expansionNanoseconds - processingNanoseconds : 0
+            return .init(completion: completion, searchIdentity: searchIdentity, stateComparison: stateComparison,
                   firstEvaluationFailure: firstEvaluationFailure,
                   initialStates: initialCount, states: frontier.state.discovered,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
@@ -637,15 +680,15 @@ public enum MachineValidator {
                   timing: .init(
                     elapsedNanoseconds: DispatchTime.now().uptimeNanoseconds - startedAt,
                     successorNanoseconds: successorNanoseconds,
-                    invariantNanoseconds: invariantNanoseconds,
-                    reachabilityNanoseconds: reachabilityNanoseconds,
-                    constraintNanoseconds: constraintNanoseconds,
-                    seenLookupNanoseconds: seenHashNanoseconds + seenProbeNanoseconds,
-                    seenHashNanoseconds: seenHashNanoseconds,
-                    seenProbeNanoseconds: seenProbeNanoseconds,
-                    seenInsertNanoseconds: seenInsertNanoseconds,
-                    configurationNanoseconds: configurationNanoseconds,
-                    eventNanoseconds: eventNanoseconds,
+                    invariantNanoseconds: invariantTime.nanoseconds,
+                    reachabilityNanoseconds: reachabilityTime.nanoseconds,
+                    constraintNanoseconds: constraintTime.nanoseconds + actionConstraintTime.nanoseconds,
+                    seenLookupNanoseconds: seenHashTime.nanoseconds + seenProbeTime.nanoseconds,
+                    seenHashNanoseconds: seenHashTime.nanoseconds,
+                    seenProbeNanoseconds: seenProbeTime.nanoseconds,
+                    seenInsertNanoseconds: seenInsertTime.nanoseconds,
+                    configurationNanoseconds: configurationTime.nanoseconds,
+                    eventNanoseconds: eventTime.nanoseconds,
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
@@ -654,9 +697,9 @@ public enum MachineValidator {
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
-            let started = DispatchTime.now().uptimeNanoseconds
+            let started = eventTime.start()
             try emit(event, level, identity)
-            eventNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            eventTime.finish(started)
         }
 
         guard let first = initialMachines.first else {
@@ -679,9 +722,9 @@ public enum MachineValidator {
         }
 
         func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
-            let started = DispatchTime.now().uptimeNanoseconds
+            let started = constraintTime.start()
             let result = try machine.satisfiesStateConstraint()
-            constraintNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            constraintTime.finish(started)
             if !result {
                 if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
             }
@@ -689,32 +732,32 @@ public enum MachineValidator {
         }
 
         func sameConfiguration(_ machine: Machine) -> Bool {
-            let started = DispatchTime.now().uptimeNanoseconds
+            let started = configurationTime.start()
             let result = machine.hasSameConfiguration(as: first)
-            configurationNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            configurationTime.finish(started)
             return result
         }
 
         func stateID(_ value: Identity) -> SeenIdentities<Identity>.Lookup {
-            let started = DispatchTime.now().uptimeNanoseconds
+            // The two counts move together, so the same calls are timed for both.
+            let started = seenHashTime.start()
             let hash = value.hashValue
-            let hashed = DispatchTime.now().uptimeNanoseconds
+            seenHashTime.finish(started)
+            let probeStarted = seenProbeTime.start()
             let result = frontier.lookup(value, hash: hash)
-            let finished = DispatchTime.now().uptimeNanoseconds
-            seenHashNanoseconds += hashed - started
-            seenProbeNanoseconds += finished - hashed
+            seenProbeTime.finish(probeStarted)
             return result
         }
 
         func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
                              identity: Identity? = nil, excluded: Bool = false) throws -> Bool {
-            let started = DispatchTime.now().uptimeNanoseconds
+            let started = invariantTime.start()
             // The configured formal check tests the action-evaluation invariant before a user invariant.
             // Inspect excluded arrivals too, because those states will never be expanded.
             if excluded { try checkArrivalEvaluation(machine, atLevel: level) }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
             if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
-            invariantNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            invariantTime.finish(started)
             for property in failures {
                 violated.insert(property)
                 try emitEvent(.invariantFailure(property: property, snapshot: machine.snapshot,
@@ -752,9 +795,9 @@ public enum MachineValidator {
 
         func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
             var found = false
-            let started = DispatchTime.now().uptimeNanoseconds
+            let started = reachabilityTime.start()
             let matches = try machine.matchedReachabilityProperties(checking: checking.properties)
-            reachabilityNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            reachabilityTime.finish(started)
             for property in matches {
                 guard reachability.contains(property) else {
                     throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
@@ -778,9 +821,9 @@ public enum MachineValidator {
             } catch let error as ExplorationError {
                 throw errorWithScope(error)
             }
-            let insertStarted = DispatchTime.now().uptimeNanoseconds
+            let insertStarted = seenInsertTime.start()
             let id = frontier.recordIdentity(value, at: lookup)
-            seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
+            seenInsertTime.finish(insertStarted)
             identityRepresentatives?.append(snapshot)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
             maximumLevel = max(maximumLevel, level)
@@ -863,7 +906,6 @@ public enum MachineValidator {
                 try Task.checkCancellation()
                 let (source, machine) = try frontier.takeSource()
                 let successorStartedAt = DispatchTime.now().uptimeNanoseconds
-                var processingNanoseconds: UInt64 = 0
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
                 var inspectedDestinations: [ObservedBranchDestination?] = []
@@ -874,10 +916,10 @@ public enum MachineValidator {
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
-                    let processingStartedAt = DispatchTime.now().uptimeNanoseconds
+                    let processingStartedAt = processingTime.start()
                     let edgePosition = edgeCount
                     defer {
-                        processingNanoseconds += DispatchTime.now().uptimeNanoseconds - processingStartedAt
+                        processingTime.finish(processingStartedAt)
                         if recordsBranches {
                             if decision == .decisiveViolation {
                                 inspectedDestinations.append(.violation)
@@ -1038,11 +1080,9 @@ public enum MachineValidator {
                         switch outcome {
                         case .success(let successor):
                             guard sameConfiguration(successor) else { throw ExplorationError.configurationMismatch }
-                            let constraintStartedAt = DispatchTime.now().uptimeNanoseconds
+                            let constraintStartedAt = actionConstraintTime.start()
                             let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
-                            let constraintDuration = DispatchTime.now().uptimeNanoseconds - constraintStartedAt
-                            constraintNanoseconds += constraintDuration
-                            processingNanoseconds += constraintDuration
+                            actionConstraintTime.finish(constraintStartedAt)
                             do {
                                 if try !inspect(action, successor, permitted: permitted, configurationChecked: true) {
                                     break outcomeLoop
@@ -1076,7 +1116,7 @@ public enum MachineValidator {
                     }
                 }
                 branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
-                successorNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt - processingNanoseconds
+                expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
                 successorCalls += 1
                 if let decision {
                     switch decision {

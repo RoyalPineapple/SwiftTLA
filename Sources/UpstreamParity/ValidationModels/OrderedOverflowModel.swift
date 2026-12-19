@@ -1,17 +1,17 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "OrderedOverflow")
+@TLAName("OrderedOverflow") @TLAModel
 package struct OrderedOverflowModel {
-    package var count = 9_223_372_036_854_775_806
-    package var next = 0
+    private(set) package var count = 9_223_372_036_854_775_806
+    private(set) package var next = 0
 
-    @Process("algorithm", label: "OrderedOverflow")
-    mutating func run() async {
-        await advance()
+    @TLAName("algorithm") @Process
+    private static func run() async throws {
+        try await advance()
     }
 
-    @TLAName("advance") mutating func advance() {
+    @TLAName("advance") @Step private mutating func advance() {
         next = count + 1
         count = next + 1
     }

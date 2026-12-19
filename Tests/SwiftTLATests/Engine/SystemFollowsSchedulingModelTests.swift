@@ -1,0 +1,205 @@
+@testable import SwiftTLA
+@testable import SwiftTLAEngineModels
+import Testing
+
+/// `SystemMachine` takes the steps the engine model `SystemScheduling` decides, step for step. A check enables exactly
+/// the inside steps the model enables, in every reachable state of real systems; a running system picks the step the
+/// model's `pick` picks, and leaves the queues the model's lengths say, on the same script.
+///
+/// The model is the copy in SwiftTLAEngineModels, run as a machine; the system calls the generated copy in SwiftTLA.
+/// The test tells the model what the real boxes answer: whether each receiver takes the message at the front of its
+/// queue, whether each member's inside step (a process turn, or a delivery inside a wired member) can run, and on
+/// which wire each inside step then sends.
+struct SystemFollowsSchedulingModelTests {
+    private typealias Model = SwiftTLAEngineModels.SystemScheduling
+
+    /// The model's configuration for the system `Spec`: its boxes, its wires and how many messages each wire's queue
+    /// holds. No wire drops or fails a refused message: it waits.
+    private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
+        let wires = Spec.wires
+        return .init(boxes: Spec.members.count, senders: wires.map { $0.sender + 1 },
+                     receivers: wires.map { $0.receiver + 1 },
+                     processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
+                     discarding: [], failing: [],
+                     capacities: SystemMachine<Spec>.capacities, oldestFirst: false)
+    }
+
+    /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
+    /// send: the receiver's steps for the message at the front of a wire, or a member's own inside steps.
+    private static func insideSteps<Spec: SystemSpecification>(_ system: SystemMachine<Spec>, _ number: Int) throws
+        -> [SystemBoxStep] {
+        if number <= Spec.wires.count {
+            let wire = Spec.wires[number - 1]
+            return try wire.receiverSteps(system.snapshot.members, front: system.snapshot.queues[number - 1].first)
+        }
+        var rest = number - Spec.wires.count
+        for (box, member) in Spec.members.enumerated() {
+            if rest <= member.insideStepCount {
+                return try member.inside(system.snapshot.members[box], rest).map { SystemBoxStep(box: box, $0.step) }
+            }
+            rest -= member.insideStepCount
+        }
+        return []
+    }
+
+    /// What the boxes answer in `system` for each inside step: for a wire, whether its receiver takes the message at
+    /// the front; for a member's inside step, whether the member can take it; and the wire the step then sends on
+    /// (zero: none).
+    private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
+        -> [(taken: Bool, reply: Int)] {
+        let empty = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
+        return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
+            let taken = try insideSteps(system, number)
+            try #require(taken.count <= 1, "a fixture's inside step runs in one way")
+            let sent = Spec.route(taken.first?.requests ?? [], onto: empty).queues.map(\.count)
+            try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
+            return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
+        }
+    }
+
+    /// Sends the model the answers of the boxes of `system`.
+    private static func tell<Spec: SystemSpecification>(_ model: inout Model.Machine, about system: SystemMachine<Spec>)
+        throws {
+        for (index, answer) in try answers(system).enumerated() {
+            let step = index + 1
+            if step <= Spec.wires.count, answer.taken != model.state.accepting.contains(step) {
+                try model.step(answer.taken ? .accept(wire: step) : .refuse(wire: step))
+            }
+            if step > Spec.wires.count, answer.taken != model.state.ready.contains(step) {
+                try model.step(answer.taken ? .enable(step: step) : .disable(step: step))
+            }
+            if answer.reply != model.state.replies[index] {
+                try model.step(.answer(step: step, sending: answer.reply))
+            }
+        }
+    }
+
+    // MARK: Checking
+
+    /// In every reachable state of `Spec`'s checked graph, the inside steps the system enables are the model's.
+    private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws {
+        let report = try SystemMachine<Spec>.makeMachine()
+            .checkReport(properties: [], checkDeadlock: false, maximumStates: 10_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish:\n\(report)")
+            return
+        }
+        let configuration = Self.configuration(Spec.self)
+        for snapshot in graph.transitions.keys {
+            let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues)
+            var context = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
+            let count = SystemMachine<Spec>._systemInsideStepCount
+            let taken = try (1..<count + 1).map { try system.insideStep($0, checking: &context) }
+            let answers = try Self.answers(system)
+            let wires = Spec.wires.count
+            let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
+            let ready = Set(answers.indices.filter { $0 >= wires && answers[$0].taken }.map { $0 + 1 })
+            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count), accepting: accepting,
+                                             replies: answers.map(\.reply), discarding: configuration.discarding,
+                                             ready: ready, processes: configuration.processes,
+                                             capacities: configuration.capacities)
+            let state = try system.describeForReport(snapshot)
+            #expect(SystemMachine<Spec>.numbers(of: taken) == enabled, "\(state)")
+            // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
+            let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(snapshot.members[$0]) }
+            #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,
+                                                      membersIdle: membersIdle), "\(state)")
+        }
+    }
+
+    @Test("A check takes exactly the inside steps the model enables, in every reachable state")
+    func checksTakeTheModelsSteps() throws {
+        try expectChecksTakeTheModelsSteps(SplitAndEcho._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(Pairing._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(StuckBell._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(MeteredLog._SwiftTLASystem.self)
+        // An inner delivery that sends on an outer wire, and a member's process turns.
+        try expectChecksTakeTheModelsSteps(EchoLamp._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(Office._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(NestedOffice._SwiftTLASystem.self)
+    }
+
+    // MARK: Running
+
+    /// Runs `script` on the system and on the model side by side: each outside input of the box at its index, then
+    /// each inside step the system's scheduler picks, until the system is quiet. Returns the system's outputs and the
+    /// picks, one list for each input.
+    private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [(box: Int, action: Spec.Action)])
+        throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) {
+        var system = try SystemMachine<Spec>.makeMachine()
+        var model = try Model.Machine.makeMachine(configuration: Self.configuration(Spec.self))
+        // One run across the script, so that the scheduler's order carries from input to input as the model's does.
+        // An application's `send` starts each run from the first order.
+        var run = MachineRun<SystemMachine<Spec>>()
+        var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
+        for input in script {
+            let before = system.snapshot.queues.map(\.count)
+            let taken = try run.input(input.action, to: system)
+            system = taken.machine
+            var made = taken.requests
+            let sentOn = before.indices.flatMap { wire in
+                Array(repeating: wire + 1, count: system.snapshot.queues[wire].count - before[wire])
+            }
+            try #require(sentOn.count <= 2, "an input sends at most two messages")
+            try model.step(.input(box: input.box + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
+            var picked: [Int] = []
+            while true {
+                try Self.tell(&model, about: system)
+                guard let next = try run.next(after: system) else {
+                    #expect(try !model.isEnabled(.pick))
+                    break
+                }
+                system = next.outcome.machine
+                made += next.outcome.requests
+                try model.step(.pick)
+                #expect(model.state.ran == next.number)
+                #expect(model.state.order == run.order)
+                #expect(model.state.length == system.snapshot.queues.map(\.count))
+                picked.append(next.number)
+                try #require(picked.count < 100, "the system does not become quiet")
+            }
+            outputs.append(made)
+            picks.append(picked)
+        }
+        return (outputs, picks)
+    }
+
+    @Test("A running system picks the model's step at every turn, round robin, until it is quiet")
+    func runningSystemPicksTheModelsSteps() throws {
+        let split = try runSideBySide(SplitAndEcho._SwiftTLASystem.self,
+                                      [(0, .split), (0, .split)])
+        // Both echoes, then both answers, in the order of the wires: round robin from wire 1.
+        #expect(split.picks == [[1, 2, 3, 4], [1, 2, 3, 4]])
+        // The second answer of the first round sends `bothBack`, which the system passes through.
+        #expect(split.outputs.map(\.count) == [1, 0])
+
+        let pairing = try runSideBySide(Pairing._SwiftTLASystem.self,
+                                        [(2, .block), (0, .tapPair), (0, .tapPair)])
+        // Request, check, denial, refusal: the phone is idle again and may ask again.
+        #expect(pairing.picks == [[], [1, 2, 4, 6], [1, 2, 4, 6]])
+
+        let bell = try runSideBySide(StuckBell._SwiftTLASystem.self, [(0, .press), (0, .press)])
+        // The lamp takes the first ring and refuses the second, which waits: no step is picked after the second press.
+        #expect(bell.picks == [[1], []])
+
+        // The tap waits on the inner wire. Its delivery, inside step 2, is an inside step that sends on the outer
+        // wire 1, under the same capacity rule as an input; then the outer wire delivers.
+        let echo = try runSideBySide(EchoLamp._SwiftTLASystem.self, [(0, .tap), (0, .tap)])
+        #expect(echo.picks == [[2, 1], [2, 1]])
+
+        // The job waits on the wire, then the worker's two process turns run, inside steps 2 and 3. The second job is
+        // delivered and nothing more runs: the process has finished.
+        let office = try runSideBySide(Office._SwiftTLASystem.self, [(0, .post), (0, .post)])
+        #expect(office.picks == [[1, 2, 3], [1]])
+    }
+
+    @Test("send(_:) takes the input and then the picked steps until the system is quiet")
+    func sendEndsQuiet() throws {
+        var system = try SplitAndEcho.Interleaving.makeMachine()
+        let outputs = try system.send(.split)
+        #expect(outputs == [.bothBack(())])
+        #expect(system.snapshot.queues.allSatisfy { $0.isEmpty })
+        #expect(try !system.isEnabled(.deliver_splitter_left))
+        #expect(try system.isEnabled(.split))
+    }
+}

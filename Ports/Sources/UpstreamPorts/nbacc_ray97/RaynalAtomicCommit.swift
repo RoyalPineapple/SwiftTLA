@@ -4,9 +4,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "nbacc_ray97")
+@TLAName("nbacc_ray97") @TLAModel
 package struct RaynalAtomicCommitModel {
-    package typealias Message = Pair<Int, String>
+    package enum Vote: String, CaseIterable, Sendable {
+        case yes = "YES", no = "NO"
+    }
+
+    package typealias Message = Pair<Int, Vote>
 
     package enum Phase: String, CaseIterable, Sendable {
         case yes = "YES", no = "NO", sent = "SENT", commit = "COMMIT", abort = "ABORT", crash = "CRASH"
@@ -18,56 +22,56 @@ package struct RaynalAtomicCommitModel {
 
     @TLAName("N") package let processCount: Int
 
-    @TLAName("pc") package var phases: [Int: Phase]
-    package var sent: Set<Message> = []
-    @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
-    @TLAName("fd") package var suspectsFailure: [Int: Bool]
+    @TLAName("pc") private(set) package var phases: [Int: Phase]
+    private(set) package var sent: Set<Message> = []
+    @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
+    @TLAName("fd") private(set) package var suspectsFailure: [Int: Bool]
 
     init(processCount: Int) {
         self.processCount = processCount
-        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        phases = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
-        suspectsFailure = oneOf(Dictionary.all(from: 1...processCount, to: [true, false]))
+        suspectsFailure = #anyOf(Dictionary.all(from: 1...processCount, to: [true, false]))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }
-    var crashed: Set<Int> { Set(processes.filter { phases[$0]! == Phase.crash }) }
+    var crashed: Set<Int> { Set(processes.filter { phases[$0]! == .crash }) }
     var messages: Set<Message> {
-        Set(processes.flatMap { process in [Pair(first: process, second: "YES"), Pair(first: process, second: "NO")] })
+        Set(processes.flatMap { process in [Pair(first: process, second: Vote.yes), Pair(first: process, second: Vote.no)] })
     }
 
     @Assumption var validProcessCount: Bool { processCount >= 0 }
 
-    @Action("Step") mutating func advance(@In(\Self.processes) process: Int) {
+    @TLAName("Step") @Action mutating func advance(@In(\Self.processes) process: Int) throws {
         let phase = phases[process]!
         let previouslyReceived = inboxes[process]!
-        let suspected = oneOf([true, false])
-        let incoming = oneOf(Set.all(subsetsOf: sent))
+        let suspected = try #oneOf([true, false])
+        let incoming = try #oneOf(Set.all(subsetsOf: sent))
         let received = previouslyReceived.union(incoming)
-        let move = oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
         switch move {
         case .crash:
-            require(phase != Phase.crash)
-            phases[process] = Phase.crash
+            try #when(phase != .crash)
+            phases[process] = .crash
         case .sendYes:
-            require(phase == Phase.yes)
-            phases[process] = Phase.sent
-            sent.insert(Pair(first: process, second: "YES"))
+            try #when(phase == .yes)
+            phases[process] = .sent
+            sent.insert(Pair(first: process, second: Vote.yes))
         case .sendNo:
-            require(phase == Phase.no)
-            phases[process] = Phase.sent
-            sent.insert(Pair(first: process, second: "NO"))
+            try #when(phase == .no)
+            phases[process] = .sent
+            sent.insert(Pair(first: process, second: Vote.no))
         case .abort:
             // A NO vote is read from the old inbox. The YES test below uses the new inbox.
-            require(phase == Phase.sent && (suspected || processes.contains { sender in
-                previouslyReceived.contains(Pair(first: sender, second: "NO"))
+            try #when(phase == .sent && (suspected || processes.contains { sender in
+                previouslyReceived.contains(Pair(first: sender, second: Vote.no))
             }))
-            phases[process] = Phase.abort
+            phases[process] = .abort
         case .commit:
-            require(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
-                received.contains(Pair(first: sender, second: "YES"))
+            try #when(phase == .sent && !suspected && processes.allSatisfy { sender in
+                received.contains(Pair(first: sender, second: Vote.yes))
             })
-            phases[process] = Phase.commit
+            phases[process] = .commit
         case .idle:
             break
         }
@@ -77,11 +81,10 @@ package struct RaynalAtomicCommitModel {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next, on: phases, preserving: crashed) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         sent.isSubset(of: messages)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
-            && Dictionary.all(from: processes, to: Set.all(subsetsOf: messages)).contains(inboxes)
-            && Dictionary.all(from: processes, to: [true, false]).contains(suspectsFailure)
+            && Set(phases.keys) == Set(processes) && Set(inboxes.keys) == Set(processes) && Set(suspectsFailure.keys) == Set(processes)
+            && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
     }
 }
 

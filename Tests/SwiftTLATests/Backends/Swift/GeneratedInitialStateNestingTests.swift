@@ -37,16 +37,22 @@ struct GeneratedInitialStateNestingTests {
 
     @Test("A selected start of a sixteen-variable model is checked against every initializer")
     func selectedStartIsChecked() throws {
-        let start = Model.State(c0: 1, c1: 0, c2: 1)
+        let start = Self.state(c0: 1, c1: 0, c2: 1)
         #expect(try Model.Machine.makeMachine(start).state == start)
         for invalid in [
-            Model.State(c0: 1, c1: 0, c2: 0),
-            Model.State(c0: 0, c1: 2, c2: 0),
-            Model.State(c0: 0, v5: 1, c1: 0, c2: 0),
-            Model.State(c0: 0, c1: 0, c2: 0, v12: 1)
+            Self.state(c0: 1, c1: 0, c2: 0),
+            Self.state(c0: 0, c1: 2, c2: 0),
+            Self.state(c0: 0, c1: 0, c2: 0, v5: 1),
+            Self.state(c0: 0, c1: 0, c2: 0, v12: 1)
         ] {
             #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Machine.makeMachine(invalid) }
         }
+    }
+
+    /// A start with every variable the test does not name at 0. The generated `State` initializer takes each field.
+    static func state(c0: Int, c1: Int, c2: Int, v5: Int = 0, v12: Int = 0) -> Model.State {
+        Model.State(c0: c0, v0: 0, v1: 0, v2: 0, v3: 0, v4: 0, v5: v5, c1: c1,
+                    v6: 0, v7: 0, v8: 0, v9: 0, v10: 0, v11: 0, c2: c2, v12: v12)
     }
 
     /// The deepest run of open `(`, `{`, `[` and `<`, counted the way SwiftParser counts nesting.

@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The published MC_sums_even configuration checks a theorem as an assumption.
-@TLAModel(named: "MC_sums_even")
+@TLAName("MC_sums_even") @TLAModel
 package struct SumsEvenModel {
     @TLAName("MaxNat") package let maximum: Int
 

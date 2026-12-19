@@ -65,29 +65,4 @@ import UpstreamParity
     #expect(small < large)
     #expect(!(large < small))
   }
-
-  @Test("typed function reads and updates lower structurally")
-  func rawFunctionASTConstruction() {
-    let phases = Var<Function<FunctionProcess, FunctionPhase>>("phases")
-    #expect(phases[.first].raw == .functionApply(.variable("phases"), .value("first")))
-    #expect(
-      phases.updating(.first, to: FunctionPhase.done).raw
-        == .except(.variable("phases"), .value("first"), .value("done")))
-  }
-}
-
-private enum FunctionProcess: String, CaseIterable, FiniteTLAValueDomain {
-  case first
-  case second
-
-  static let finiteValues = allCases
-  static let defaultValue = FunctionProcess.first
-}
-
-private enum FunctionPhase: String, CaseIterable, FiniteTLAValueDomain {
-  case initial
-  case done
-
-  static let finiteValues = allCases
-  static let defaultValue = FunctionPhase.initial
 }

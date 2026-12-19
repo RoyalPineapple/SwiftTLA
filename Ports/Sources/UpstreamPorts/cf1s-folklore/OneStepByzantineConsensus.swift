@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "cf1s_folklore")
+@TLAName("cf1s_folklore") @TLAModel
 package struct OneStepByzantineConsensusModel {
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1", byz = "BYZ"
@@ -14,24 +14,24 @@ package struct OneStepByzantineConsensusModel {
         case receiveZero, receiveOne, proposeZero, proposeOne, decideZero, decideOne, fallback, becomeByzantine, stutter
     }
 
-    @TLAName("N") @TLADomain(IntRange(1, through: 4)) package let processCount: Int
-    @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
-    @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
+    @TLAName("N") package let processCount: Int
+    @TLAName("T") package let faultTolerance: Int
+    @TLAName("F") package let faultCount: Int
 
-    package var pc: [Int: Phase]
-    package var nSnt0 = 0
-    package var nSnt1 = 0
-    package var nSnt0F = 0
-    package var nSnt1F = 0
-    package var nFaulty = 0
-    package var nRcvd0: [Int: Int]
-    package var nRcvd1: [Int: Int]
+    private(set) package var pc: [Int: Phase]
+    private(set) package var nSnt0 = 0
+    private(set) package var nSnt1 = 0
+    private(set) package var nSnt0F = 0
+    private(set) package var nSnt1F = 0
+    private(set) package var nFaulty = 0
+    private(set) package var nRcvd0: [Int: Int]
+    private(set) package var nRcvd1: [Int: Int]
 
     init(processCount: Int, faultTolerance: Int, faultCount: Int) {
         self.processCount = processCount
         self.faultTolerance = faultTolerance
         self.faultCount = faultCount
-        pc = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        pc = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
         nRcvd0 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
         nRcvd1 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
     }
@@ -44,42 +44,42 @@ package struct OneStepByzantineConsensusModel {
     var quorum: Int { processCount - faultTolerance }
     var counts: ClosedRange<Int> { 0...processCount }
 
-    @Action("Next") mutating func next() {
-        let process = oneOf(processes)
+    @TLAName("Next") @Action mutating func next() throws {
+        let process = try #oneOf(processes)
         let phase = pc[process]!
         let receivedZero = nRcvd0[process]!
         let receivedOne = nRcvd1[process]!
         let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
 
-        let move = oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
 
         switch move {
         case .receiveZero:
-            require(receivedZero < nSnt0 + nSnt0F)
+            try #when(receivedZero < nSnt0 + nSnt0F)
             nRcvd0[process]! += 1
         case .receiveOne:
-            require(receivedOne < nSnt1 + nSnt1F)
+            try #when(receivedOne < nSnt1 + nSnt1F)
             nRcvd1[process]! += 1
         case .proposeZero:
-            require(phase == .v0)
+            try #when(phase == .v0)
             pc[process] = .s0
             nSnt0 += 1
         case .proposeOne:
-            require(phase == .v1)
+            try #when(phase == .v1)
             pc[process] = .s1
             nSnt1 += 1
         case .decideZero:
-            require(canDecide && receivedZero >= quorum)
+            try #when(canDecide && receivedZero >= quorum)
             pc[process] = .d0
         case .decideOne:
-            require(canDecide && receivedOne >= quorum)
+            try #when(canDecide && receivedOne >= quorum)
             pc[process] = .d1
         case .fallback:
-            require(canDecide && receivedZero < quorum && receivedOne < quorum)
+            try #when(canDecide && receivedZero < quorum && receivedOne < quorum)
             pc[process] = phase == .s0 ? Phase.u0 : Phase.u1
         case .becomeByzantine:
             // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-            require(nFaulty < faultCount && phase != .byz && phase != .v1)
+            try #when(nFaulty < faultCount && phase != .byz && phase != .v1)
             pc[process] = .byz
             nFaulty += 1
             if phase == .v0 {
@@ -93,12 +93,13 @@ package struct OneStepByzantineConsensusModel {
     // Faulty is the only branch that increments the fault count.
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: nFaulty) }
 
-    @Invariant("TypeOK") var typeOK: Bool {
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
         counts.contains(nSnt0) && counts.contains(nSnt1) && counts.contains(nSnt0F) && counts.contains(nSnt1F)
             && (0...faultCount).contains(nFaulty)
-            && Dictionary.all(from: processes, to: Phase.allCases).contains(pc)
-            && Dictionary.all(from: processes, to: counts).contains(nRcvd0)
-            && Dictionary.all(from: processes, to: counts).contains(nRcvd1)
+            && Set(pc.keys) == processes && Set(nRcvd0.keys) == processes && Set(nRcvd1.keys) == processes
+            && processes.allSatisfy { process in
+                counts.contains(nRcvd0[process]!) && counts.contains(nRcvd1[process]!)
+            }
     }
 
     var zeroOnly: Bool {
@@ -112,11 +113,11 @@ package struct OneStepByzantineConsensusModel {
         }
     }
 
-    @Temporal("OneStep0_Ltl") var oneStepZero: TemporalProperty {
+    @TLAName("OneStep0_Ltl") @Temporal var oneStepZero: TemporalProperty {
         .conditional(processes.allSatisfy { process in pc[process]! == .v0 },
             then: .always(zeroOnly), else: .always(true))
     }
-    @Temporal("OneStep1_Ltl") var oneStepOne: TemporalProperty {
+    @TLAName("OneStep1_Ltl") @Temporal var oneStepOne: TemporalProperty {
         .conditional(processes.allSatisfy { process in pc[process]! == .v1 },
             then: .eventually(oneOnly), else: .always(true))
     }
@@ -127,7 +128,7 @@ package enum OneStepByzantineConsensusChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processCount: 4, faultTolerance: 1, faultCount: 1),
                      checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
         }

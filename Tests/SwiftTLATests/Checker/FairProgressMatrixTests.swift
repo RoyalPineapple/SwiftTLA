@@ -35,7 +35,7 @@ struct FairProgressMatrixTests {
         var visited = Set<String>()
         for rule in 0...2 {
             for (states, edges) in limits {
-                let config = try Model.Configuration(rule: rule, stateLimit: states, edgeLimit: edges)
+                let config = Model.Configuration(rule: rule, stateLimit: states, edgeLimit: edges)
                 let canFinish = states == 3 && edges == 3
                 for claim in claims {
                     let expected: Verdict

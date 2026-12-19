@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCInnerFIFO")
+@TLAName("MCInnerFIFO") @TLAModel
 package struct BoundedFIFOModel {
     package enum Datum: String, CaseIterable {
         case m1, m2, m3
@@ -27,43 +27,43 @@ package struct BoundedFIFOModel {
     package let constrainQueue: Bool
     @TLAName("qLen") package let queueLimit: Int
 
-    @TLAName("in") package var input: Channel
-    @TLAName("out") package var output: Channel
-    @TLAName("q") package var queue: [Datum] = []
+    @TLAName("in") private(set) package var input: Channel
+    @TLAName("out") private(set) package var output: Channel
+    @TLAName("q") private(set) package var queue: [Datum] = []
 
     init(messages: Set<Datum>, constrainQueue: Bool, queueLimit: Int) {
         self.messages = messages
         self.constrainQueue = constrainQueue
         self.queueLimit = queueLimit
-        input = oneOf(Set(messages.flatMap { value in
+        input = #anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
-        output = oneOf(Set(messages.flatMap { value in
+        output = #anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
     }
 
     // Equal bits leave the channel free. Flipping rdy offers a value, even if it equals the last one sent.
-    @Action("SSend") mutating func send(@In(\Self.messages) message: Datum) {
-        require(input.ack == input.rdy)
+    @TLAName("SSend") @Action mutating func send(@In(\Self.messages) message: Datum) throws {
+        try #when(input.ack == input.rdy)
         input = Channel(val: message, rdy: 1 - input.rdy, ack: input.ack)
     }
 
-    @Action("BufRcv") mutating func enqueue() {
-        require(input.rdy != input.ack)
+    @TLAName("BufRcv") @Action mutating func enqueue() throws {
+        try #when(input.rdy != input.ack)
         input = Channel(val: input.val, rdy: input.rdy, ack: 1 - input.ack)
         queue.append(input.val)
     }
 
     // The head leaves the queue here. It stays on the output channel until the receiver acknowledges it.
-    @Action("BufSend") mutating func dequeue() {
-        require(!queue.isEmpty && output.rdy == output.ack)
+    @TLAName("BufSend") @Action mutating func dequeue() throws {
+        try #when(!queue.isEmpty && output.rdy == output.ack)
         output = Channel(val: queue[0], rdy: 1 - output.rdy, ack: output.ack)
-        queue = Array(queue.dropFirst())
+        queue.remove(at: 0)
     }
 
-    @Action("RRcv") mutating func receive() {
-        require(output.rdy != output.ack)
+    @TLAName("RRcv") @Action mutating func receive() throws {
+        try #when(output.rdy != output.ack)
         output = Channel(val: output.val, rdy: output.rdy, ack: 1 - output.ack)
     }
 
@@ -74,8 +74,8 @@ package struct BoundedFIFOModel {
             && messages.contains(output.val) && (0...1).contains(output.rdy) && (0...1).contains(output.ack)
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool { channelsAreValid && Array.all(of: messages).contains(queue) }
-    @Invariant("ChannelTypeInvariants") var channelTypeInvariants: Bool { channelsAreValid && queue.count <= queueLimit }
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool { channelsAreValid && Array.all(of: messages).contains(queue) }
+    @TLAName("ChannelTypeInvariants") @Invariant var channelTypeInvariants: Bool { channelsAreValid && queue.count <= queueLimit }
 }
 
 package enum BoundedFIFOChecks {

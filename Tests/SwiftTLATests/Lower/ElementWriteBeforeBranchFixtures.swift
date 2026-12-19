@@ -1,68 +1,62 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Counts how often each value of `input` occurs, one element a step. Each `tally` adds one to the
 /// count of the next value before a guard and the branches, and both read the element it wrote.
-/// A count above `limit` disables the step; a repeat that reaches a count of three divides by zero.
-/// Either way the step leaves every variable as it was.
-@TLAModel(.fixture)
-enum ElementWriteBeforeBranch {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        /// The values are `1` through `width`.
-        let width: Int
-        let input: [Int]
-        let limit: Int
+/// A count above `limit` disables the step and leaves every variable as it was. A repeat that reaches a count of
+/// three divides by zero, which traps in the authored method, so the tests keep every count of three above `limit`.
+@Fair
+@TLAModel
+struct ElementWriteBeforeBranch {
+    /// The values are `1` through `width`.
+    let width: Int
+    let input: [Int]
+    let limit: Int
+
+    private(set) var counts: [Int]
+    private(set) var cursor: Int = 0
+    /// How many values were seen for the first time.
+    private(set) var firsts: Int = 0
+    /// How many values were seen again.
+    private(set) var repeats: Int = 0
+    /// Twelve divided by three minus the count of the last repeated value, after it was counted.
+    private(set) var last: Int = 0
+
+    init(width: Int, input: [Int], limit: Int) {
+        self.width = width
+        self.input = input
+        self.limit = limit
+        counts = Array(repeating: 0, count: width)
     }
 
-    @_FixtureState struct State {
-        var counts: [Int]
-        var position: Int = 0
-        /// How many values were seen for the first time.
-        var firsts: Int = 0
-        /// How many values were seen again.
-        var repeats: Int = 0
-        /// Twelve divided by three minus the count of the last repeated value, after it was counted.
-        var last: Int = 0
+    @Assumption var valuesInRange: Bool {
+        width >= 0 && (0..<input.count).allSatisfy { index in input[index] >= 1 && input[index] <= width }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case tally
-        case finish
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
+    @TLAName("ElementWriteBeforeBranch") @Process
+    private static func run() async throws {
+        while try await tally() {}
+        try await finish()
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ElementWriteBeforeBranch") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                counts: .value(SequenceMapping(length: config.width) { _ in 0 }))
-
-            Assume(
-                config.width >= 0
-                    && IntRange(1, through: config.input.count).allSatisfy { position in
-                        config.input[position] >= 1 && config.input[position] <= config.width
-                    }
-            )
-
-            Algorithm("ElementWriteBeforeBranch", fairness: .weak) {
-                While(Action.tally, state.position < config.input.count) {
-                    state.position += 1
-                    state.counts[config.input[state.position]] += 1
-                    Guard(state.counts[config.input[state.position]] <= config.limit)
-                    If(state.counts[config.input[state.position]] == 1) {
-                        state.firsts += 1
-                    } else: {
-                        state.repeats += 1
-                        state.last.set(12 / (3 - state.counts[config.input[state.position]]))
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
+    // Swift indexes from 0 and the values start at 1, so the value `v` counts at `counts[v - 1]`.
+    @Step private mutating func tally() throws -> Bool {
+        if cursor < input.count {
+            cursor += 1
+            counts[input[cursor - 1] - 1] += 1
+            try #when(counts[input[cursor - 1] - 1] <= limit)
+            if counts[input[cursor - 1] - 1] == 1 {
+                firsts += 1
+            } else {
+                repeats += 1
+                last = 12 / (3 - counts[input[cursor - 1] - 1])
             }
+            return true
+        } else {
+            return false
         }
     }
+
+    // The process ends after one turn that changes no variable.
+    @Step private func finish() {}
 }

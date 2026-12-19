@@ -78,10 +78,12 @@ extension SwiftEmitter {
         let storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
         var body: [String] = []
         for parameter in parameters where !isAuthored || model.constrainedConfigurationFields.contains(parameter.reference.name) {
-            guard let domain = program.behavior.parameterDomains[parameter.binder] else {
-                throw unsupported("missing parameter domain: \(parameter.reference.name)")
-            }
             let value = inputs[parameter.binder]!
+            // A parameter without a domain is only given: the initializer stores it unchecked.
+            guard let domain = program.behavior.parameterDomains[parameter.binder] else {
+                if !isAuthored { body.append("self.`\(parameter.reference.name)` = \(value)") }
+                continue
+            }
             let membership = IRExpr(operation: .in, resultType: .bool, children: [
                 IRExpr(operation: .boundValue(parameter.binder),
                     resultType: program.bindingTypes[parameter.binder]!, children: []),

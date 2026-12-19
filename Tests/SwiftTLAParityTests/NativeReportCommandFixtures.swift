@@ -29,35 +29,35 @@ let nativeReportCommandCatalog = withPublishedPorts {
 
 @TLAModel
 struct ReportCommandHistory {
-    var phase = 0
-    var history = 0
+    private(set) var phase = 0
+    private(set) var history = 0
 
-    @Action("advance") mutating func advance() {
-        require(history < 2)
+    @Action mutating func advance() throws {
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
 
-    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
-    @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
-    @Invariant("phaseIsBit") var phaseIsBit: Bool { phase == 0 || phase == 1 }
-    @StateView("phaseKey") var phaseKey: Int { phase }
+    @Invariant var historyBelowTwo: Bool { history < 2 }
+    @Invariant var historyAtZero: Bool { history == 0 }
+    @Invariant var phaseIsBit: Bool { phase == 0 || phase == 1 }
+    @StateView var phaseKey: Int { phase }
 }
 
 @TLAModel
 struct ReportCommandClock {
-    var hour = 23
-    var minute = 59
-    var second = 59
+    private(set) var hour = 23
+    private(set) var minute = 59
+    private(set) var second = 59
 
-    @Action("tick") mutating func tick() {
-        require(minute == 59 && second == 59)
+    @Action mutating func tick() throws {
+        try #when(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0
     }
 
-    @Invariant("validTime") var validTime: Bool {
+    @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 

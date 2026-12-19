@@ -28,7 +28,7 @@ struct RecursiveDataContractTests {
     @Test("an enum with payloads resolves to a named type whose cases the type table holds")
     func variantTypeTable() throws {
         let file = Parser.parse(source: try String(contentsOf: Self.fixtureURL, encoding: .utf8))
-        let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "SearchTreeProbe" })
         let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, actionNamespace: "Action")
         let resolver = SourceTypeResolver(metadata: metadata)
@@ -200,19 +200,14 @@ struct RecursiveDataContractTests {
     @Test("a start chosen from every tree is rejected and asks for an explicit finite domain")
     func startFromEveryTreeIsRejected() throws {
         let source = """
-            enum TreeStart {
+            @TLAModel
+            struct TreeStart {
                 indirect enum Tree: Hashable, Sendable { case leaf; case node(Tree, Tree) }
-                struct State { var tree: Tree }
-                enum Action: String, CaseIterable, Sendable { case keep }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-                        let state = State.initially(in: initialScope, tree: .oneOf(Tree.all))
-                        Do(Action.keep) { state.tree.set(state.tree) }
-                    }
-                }
+                var tree: Tree = #anyOf(Tree.all)
+                @Action mutating func keep() throws { try #when(true) }
             }
             """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
             _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("a start from every tree compiled")

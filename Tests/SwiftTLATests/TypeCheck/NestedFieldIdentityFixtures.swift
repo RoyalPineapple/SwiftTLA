@@ -7,30 +7,30 @@ enum NestedFieldIdentityFixtures {
 
         @TLAModel
         struct NestedIdentity {
-            var x: Int = 6
-            var y: Int = oneOf(Swift.Set<Int>([2, 5]))
-            var delta: Int = 3
-            var divisor: Int = 3
-            var zero: Int = 0
-            var unread: Int = 17
-            var sum: Int = 0
-            var product: Int = 0
-            var quotient: Int = 0
-            var remainder: Int = 0
-            var ready: Bool = true
-            var decoy: Bool = false
-            var lt: Bool = true
-            var le: Bool = false
-            var gt: Bool = false
-            var ge: Bool = false
-            var eq: Bool = false
-            var ne: Bool = true
-            var inverted: Bool = false
-            var either: Bool = false
-            var both: Bool = true
+            private(set) var x: Int = 6
+            private(set) var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
+            private(set) var delta: Int = 3
+            private(set) var divisor: Int = 3
+            private(set) var zero: Int = 0
+            private(set) var unread: Int = 17
+            private(set) var sum: Int = 0
+            private(set) var product: Int = 0
+            private(set) var quotient: Int = 0
+            private(set) var remainder: Int = 0
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
+            private(set) var lt: Bool = true
+            private(set) var le: Bool = false
+            private(set) var gt: Bool = false
+            private(set) var ge: Bool = false
+            private(set) var eq: Bool = false
+            private(set) var ne: Bool = true
+            private(set) var inverted: Bool = false
+            private(set) var either: Bool = false
+            private(set) var both: Bool = true
 
-            @Action("combine") mutating func combine() {
-                require(ready)
+            @Action mutating func combine() throws {
+                try #when(ready)
                 x = x - 1
                 sum = (x + delta) + (y + 1)
                 product = -(sum * y)
@@ -39,8 +39,8 @@ enum NestedFieldIdentityFixtures {
                 ready = false
             }
 
-            @Action("compare") mutating func compare() {
-                require(ready)
+            @Action mutating func compare() throws {
+                try #when(ready)
                 lt = (x + y) < (y + delta)
                 le = x <= (y + 1)
                 gt = (x + delta) > y
@@ -51,22 +51,22 @@ enum NestedFieldIdentityFixtures {
                 ready = false
             }
 
-            @Action("lazy") mutating func lazy() {
-                require(ready)
+            @Action mutating func lazy() throws {
+                try #when(ready)
                 either = ready || ((x / zero) > 0)
                 both = decoy && ((x / zero) > 0)
                 ready = false
             }
 
-            @Action("overflow") mutating func overflow() {
-                require(ready)
+            @Action mutating func overflow() throws {
+                try #when(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807
                 sum = (x + 1) + (y / zero)
             }
 
-            @Action("lazyOverflow") mutating func lazyOverflow() {
-                require(ready)
+            @Action mutating func lazyOverflow() throws {
+                try #when(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807
                 either = decoy || ((x + 1) > 0)
@@ -83,7 +83,6 @@ enum NestedFieldIdentityFixtures {
                 let starts = try Model.Machine.initialMachines()
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
-                    let before = entry.snapshot
                     let y = entry.state.y
                     let initial = Model.State(y: y)
                     precondition(entry.state == initial)
@@ -110,37 +109,9 @@ enum NestedFieldIdentityFixtures {
                     let expected: [Model.Action: Model.State] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-
-                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                    context.startRecordingOrderedIntAssignmentFailures()
                     var destinations: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                    var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                    let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
-                        destinations[label, default: []].append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { label, reason in
-                        failures[label, default: []].append(reason)
-                        return true
-                    }
-                    precondition(found && Set(destinations.keys) == Set(expected.keys))
-                    precondition(failures == [.overflow: [overflow], .lazyOverflow: [overflow]])
-                    let events = context.orderedIntAssignmentFailures ?? []
-                    precondition(events.count == 2 && Set(events.map(\.actionOrdinal)).count == 2)
-                    for event in events {
-                        precondition(event.assignmentOrdinal == 3 && event.preceding == [23, Int.max] && event.reason == overflow)
-                    }
-                    precondition(entry.snapshot == before)
-
-                    for label in [Model.Action.overflow, .lazyOverflow] {
-                        var rejected = entry
-                        do {
-                            try rejected.send(label)
-                            preconditionFailure("An overflowing nested operand committed")
-                        } catch let reason as NativeMachineEvaluationError {
-                            precondition(reason == overflow)
-                        }
-                        precondition(rejected.snapshot == before)
+                    for label in expected.keys {
+                        destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }
                     for (label, state) in expected {
                         var sent = entry
@@ -150,7 +121,7 @@ enum NestedFieldIdentityFixtures {
                         precondition(enabled.isEmpty)
                     }
                 }
-                print("Nested operands matched two starts, six commits, and four first failures")
+                print("Nested operands matched two starts and six commits")
             }
         }
         """#

@@ -1,0 +1,189 @@
+import SwiftTLATesting
+import Testing
+
+/// `#check` runs the model in a child process and returns its full report: a model that holds passes with its counts,
+/// a finding fails with the report's text and still returns the report with the trace to the finding, and a crash in
+/// the author's code returns a report that names what was running and the trace to it.
+@Suite("A model check in a child process returns the full report")
+struct ChildProcessCheckTests {
+    @Test("a model whose invariant holds passes and reports its three states")
+    func holds() async throws {
+        let report = try await #check(CyclingCounter.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 3)
+        #expect(report.transitions == 3)
+        #expect(report.depth == 3)
+        #expect(report.claims == ["belowThree": .held])
+        #expect(report.claimsHeld == ["belowThree"])
+        #expect(report.claimsLeftOut.isEmpty)
+        #expect(report.constraintsApplied.isEmpty)
+        #expect(report.fairnessAssumed == [])
+        #expect(!report.stoppingAllowed)
+        #expect(report.maximumStates == 1_000_000)
+        #expect(report.trace == nil)
+    }
+
+    @Test("a model with state and no steps is checked on its starting states, and a start is no deadlock")
+    func startingStatesOnly() async throws {
+        let report = try await #check(StartingStatesOnly.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 2)
+        #expect(report.transitions == 0)
+        #expect(report.depth == 1)
+        #expect(report.claimsHeld == ["positive"])
+    }
+
+    @Test("a model that only has to pass needs no assertion on the report")
+    func holdsWithoutAssertions() async throws {
+        try await #check(CyclingCounter.self)
+    }
+
+    @Test("the report names the constraints and the fairness the search used")
+    func constraintsAndFairness() async throws {
+        let report = try await #check(ConstrainedCyclingCounter.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 3)
+        #expect(report.constraintsApplied == ["belowFive", "changes"])
+        #expect(report.fairnessAssumed?.count == 1)
+        #expect(report.fairnessAssumed?.first?.hasPrefix("weak ") == true)
+        #expect(report.fairnessAssumed?.first?.contains("advance") == true)
+    }
+
+    @Test("a claim that claims: leaves out is not evaluated: its division by zero never runs")
+    func selectionSkipsOtherClaims() async throws {
+        let report = try await #check(DividingCounter.self, claims: \.belowThree)
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["belowThree": .held])
+        #expect(report.claimsLeftOut == ["dividesEvenly"])
+        #expect(report.distinctStates == 3)
+    }
+
+    @Test("a member of the model that is not a claim fails the check with its name")
+    func selectionRejectsNonClaim() async throws {
+        try await withKnownIssue {
+            _ = try await #check(DividingCounter.self, claims: \.value)
+        } matching: { issue in
+            issue.error is CheckReportUnavailable
+                || issue.comments.contains { $0.rawValue.contains("`value` is not a claim of DividingCounter") }
+        }
+    }
+
+    @Test("a state with no possible step is a finding with the trace to it, unless stopping is allowed")
+    func stopping() async throws {
+        var stopped: CheckReport?
+        try await withKnownIssue {
+            stopped = try await #check(RunningOut.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("RunningOut stopped:") }
+        }
+        #expect(stopped?.outcome == .stopped)
+        #expect(stopped?.trace?.steps.map(\.action) == [nil, "take", "take"])
+        #expect(stopped?.trace?.steps.map { $0.state["left"] } == ["2", "1", "0"])
+
+        let allowed = try await #check(RunningOut.self, stopping: .allowed)
+        #expect(allowed.outcome == .held)
+        #expect(allowed.stoppingAllowed)
+        #expect(allowed.trace == nil)
+    }
+
+    @Test("a process that reaches its end has finished: its end is no stop")
+    func finishedProcess() async throws {
+        let report = try await #check(FinishingVisit.self)
+        #expect(report.outcome == .held)
+        #expect(!report.stoppingAllowed)
+        #expect(report.distinctStates == 3)
+    }
+
+    @Test("a violated invariant fails with the report's text and returns the trace from the checker's own search")
+    func invariantViolation() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(OvershootingCounter.self)
+        } matching: { issue in
+            issue.comments.contains { comment in
+                comment.rawValue.hasPrefix("OvershootingCounter violated belowThree.")
+                    && comment.rawValue.contains("3. advance: value: 2 → 3")
+            }
+        }
+        #expect(report?.outcome == .violated("belowThree"))
+        #expect(report?.claimsHeld.isEmpty == true)
+        #expect(report?.trace?.steps.map(\.action) == [nil, "advance", "advance", "advance"])
+        #expect(report?.trace?.steps.last?.state == ["value": "3"])
+        #expect(report?.trace?.cycleStart == nil)
+    }
+
+    @Test("a failing temporal claim returns its behavior: the steps to a cycle and the cycle, marked")
+    func livenessCycle() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(AlternatingCounter.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("repeat forever") }
+        }
+        #expect(report?.outcome == .violated("reachesTwo"))
+        let trace = try #require(report?.trace)
+        let start = try #require(trace.cycleStart)
+        #expect(trace.steps.count > start + 1)
+        #expect(trace.steps.last?.state == trace.steps[start].state)
+        #expect(trace.steps.dropFirst().allSatisfy { $0.action == "advance" })
+        #expect(report?.claims["reachesOne"] == .reached)
+        #expect(report?.witnesses["reachesOne"]?.steps.last?.state == ["count": "1"])
+    }
+
+    @Test("an overflow in an action returns a crash report that names the action and the state it started from")
+    func overflow() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(OverflowingCounter.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("OverflowingCounter crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action increment")
+        #expect(report?.distinctStates == nil)
+        #expect(report?.transitions == nil)
+        #expect(report?.trace?.steps.count == 1)
+        #expect(report?.trace?.steps.first?.action == nil)
+    }
+
+    @Test("a missing dictionary key names the action's arguments and what Swift said, at the author's line")
+    func missingKey() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TicketOffice.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TicketOffice crashed in action sell(seat: 3)") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action sell(seat: 3)")
+        #expect(crash.message?.contains("Unexpectedly found nil") == true)
+        #expect(crash.file?.hasSuffix("ChildProcessCheckFixtures.swift") == true)
+        #expect(crash.line != nil)
+        #expect(report?.claims.isEmpty == true)
+    }
+
+    @Test("a model with members is checked as its system of members")
+    func wiredModel() async throws {
+        let report = try await #check(Doorbell.self, stopping: .allowed)
+        #expect(report.outcome == .held)
+        #expect(report.claims["litOnlyAfterPress"] == .held)
+        #expect(report.distinctStates == 3)
+
+        var stopped: CheckReport?
+        try await withKnownIssue {
+            stopped = try await #check(Doorbell.self, claims: \.litOnlyAfterPress)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("Doorbell stopped:") }
+        }
+        #expect(stopped?.outcome == .stopped)
+        #expect(stopped?.trace?.steps.count == 3)
+        #expect(stopped?.trace?.steps.last?.state["lamp.lit"] == "true")
+        #expect(stopped?.trace?.steps.last?.state["button.presses"] == "1")
+    }
+}

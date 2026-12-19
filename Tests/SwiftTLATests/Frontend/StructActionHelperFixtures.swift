@@ -3,35 +3,35 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ActionHelperMachine {
-    var input = 0
-    var output = 0
+    private(set) var input = 0
+    private(set) var output = 0
 
-    @Action("Repeat") mutating func twice() {
+    @TLAName("Repeat") @Action mutating func twice() throws {
         input += 1
         let input = 10
         output = input
-        accumulate()
-        self.accumulate()
+        try accumulate()
+        try self.accumulate()
     }
 
-    private mutating func accumulate() {
+    private mutating func accumulate() throws {
         let prior = output
-        require(input < 3)
+        try #when(input < 3)
         output = prior + input
         input += 1
     }
 
-    @Action("Sample") mutating func sample() {
+    @TLAName("Sample") @Action mutating func sample() throws {
         input += 1
-        chooseOutput()
+        try chooseOutput()
     }
 
-    private mutating func chooseOutput() {
-        let choice = oneOf([input, input + 1])
+    private mutating func chooseOutput() throws {
+        let choice = try #oneOf([input, input + 1])
         output = choice
     }
 
-    @Action("Relay") mutating func relay() {
+    @TLAName("Relay") @Action mutating func relay() {
         input += 1
         relayValues(input + 2, right: input + 9)
     }
@@ -45,13 +45,6 @@ struct ActionHelperMachine {
         input += 10
         output = 100 * left + right
     }
-
-    @Action("PotentialOverflow") mutating func potentialOverflow() {
-        output = 7
-        reject(9_223_372_036_854_775_807 + input + 1)
-    }
-
-    private mutating func reject(_ amount: Int) { require(false) }
 }
 
 @TLAModel
@@ -60,11 +53,11 @@ struct ActionHelperUnionMachine {
     struct Send: Hashable, Sendable { let amount: Int }
     typealias Block = OneOf<Open, Send>
 
-    var count = 0
-    var block: Block = Block.first(Open(account: 0))
-    var signer = 0
+    private(set) var count = 0
+    private(set) var block: Block = Block.first(Open(account: 0))
+    private(set) var signer = 0
 
-    @Action("Sign") mutating func sign() {
+    @TLAName("Sign") @Action mutating func sign() {
         count += 1
         broadcast(Block.second(Send(amount: count)), signer: count + 4)
     }

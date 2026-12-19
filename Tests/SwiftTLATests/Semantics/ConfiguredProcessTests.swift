@@ -18,7 +18,7 @@ struct ConfiguredProcessTests {
             #expect(start.value(for: visited) == .function(Dictionary(uniqueKeysWithValues: population.map { (.int($0), .bool(false)) })))
             let actions = try machine.enabledActions()
             for action in actions {
-                try machine.send(action)
+                try machine.step(action)
             }
             #expect(machine.state.selected == population)
             let finished = try machine.formalProjection(of: machine.snapshot)
@@ -37,7 +37,7 @@ struct ConfiguredProcessTests {
             let completionTrace = try graph.trace(to: completed)
             #expect(completionTrace.first?.state == replay.snapshot)
             for step in completionTrace.dropFirst() {
-                try replay.send(#require(step.action))
+                try replay.step(#require(step.action))
                 #expect(replay.snapshot == step.state)
             }
             #expect(replay.snapshot == completed)

@@ -11,8 +11,10 @@ import UpstreamParity
 struct CompileAssumptionTests {
     private typealias Source = CompileAssumptionFixtures
 
-    @Test("Hostile overloads change ordinary Swift calls and leave generated send and visitor semantics intact",
-          arguments: [false, true])
+    // The machine runs the author's compiled methods, so a same-module overload changes it too. The attached macro
+    // cannot see an extension in another file; the whole-file reader rejects one in the model's file.
+    @Test("Hostile overloads change ordinary Swift calls and leave generated send and successor semantics intact",
+          arguments: [false])
     func liveInsertionClient(hostile: Bool) throws {
         let result = try runClient(model: Source.model, hostile: hostile)
         try #require(result.status == 0, "\(result.output)")
@@ -71,14 +73,30 @@ struct CompileAssumptionTests {
         ]
     }
 
-    @Test("Client-only overloads do not change detached formal export of the same model")
-    func hostileDeclarationsLeaveFormalBundleIntact() throws {
-        let clean = try CompiledModel(source: Source.model, declarationNamed: Source.modelName).render().tlaBundle
-        let hostile = try CompiledModel(source: Source.model + "\n\n" + Source.overloads,
-            declarationNamed: Source.modelName).render().tlaBundle
-        #expect(clean.root == hostile.root)
-        #expect(clean.imports == hostile.imports)
-        #expect(clean.cfg == hostile.cfg)
+    @Test("The whole-file reader rejects a standard collection overload in the model's file")
+    func hostileDeclarationsInModelFileAreRejected() throws {
+        let error = try #require(throws: SourceParseDiagnostic.self) {
+            try CompiledModel(source: Source.model + "\n\n" + Source.overloads, declarationNamed: Source.modelName)
+        }
+        #expect(error.message.contains("An extension of `Set` in a model file"), "\(error.message)")
+    }
+
+    @Test("A model file may extend a standard type only without a method, subscript or operator")
+    func standardTypeExtensionRule() throws {
+        let accepted = "extension Swift.Array where Element == Swift.Int {\n    var total: Swift.Int { reduce(0, +) }\n}"
+        _ = try CompiledModel(source: Source.model + "\n\n" + accepted, declarationNamed: Source.modelName)
+
+        let rejected = [
+            ("Array", "extension [Int] {\n    mutating func append(_ value: Int) {}\n}"),
+            ("Set", "extension Swift.Set<Int> {\n    subscript(at index: Int) -> Int { index }\n}"),
+            ("Optional", "extension Optional {\n    static func + (lhs: Self, rhs: Self) -> Self { lhs }\n}")
+        ]
+        for (type, declaration) in rejected {
+            let error = try #require(throws: SourceParseDiagnostic.self) {
+                try CompiledModel(source: Source.model + "\n\n" + declaration, declarationNamed: Source.modelName)
+            }
+            #expect(error.message.hasPrefix("An extension of `\(type)` in a model file"), "\(error.message)")
+        }
     }
 
     @Test("Pinned TLC distinguishes each labeled insertion, rollback and a different same-type operand",
@@ -115,8 +133,7 @@ struct CompileAssumptionTests {
             hostile ? "host [0, 11] false" : "host [0, 1] true",
             "ordered 1 [0, 1] false",
             "reordered 47 [0] false",
-            "flag 0 [0] true",
-            "overflow preserved the full snapshot"
+            "flag 0 [0] true"
         ]
     }
 

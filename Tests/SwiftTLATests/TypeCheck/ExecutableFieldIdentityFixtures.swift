@@ -7,23 +7,23 @@ enum ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct ExecutableTwins {
-            var first: Int = 0
-            var second: Int = oneOf(Swift.Set<Int>([0, 8]))
-            var result: Int = 0
-            var unread: Int = 17
-            var ready: Bool = true
-            var decoy: Bool = false
+            private(set) var first: Int = 0
+            private(set) var second: Int = #anyOf(Swift.Set<Int>([0, 8]))
+            private(set) var result: Int = 0
+            private(set) var unread: Int = 17
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
 
-            @Action("copyTwin") mutating func copyTwin() {
-                require(ready)
+            @Action mutating func copyTwin() throws {
+                try #when(ready)
                 first += 1
                 second += 1
                 result = second
                 ready = false
             }
 
-            @Action("failure") mutating func failure() {
-                require(ready)
+            @Action mutating func failure() throws {
+                try #when(ready)
                 unread = 19
                 first = 9_223_372_036_854_775_807
                 result = first + 1
@@ -41,38 +41,11 @@ enum ExecutableFieldIdentityFixtures {
                 precondition(starts.map(\.state.second).sorted() == [0, 8])
                 for entry in [0, 8] {
                     let start = try Model.Machine.makeMachine(.init(second: entry))
-                    let before = start.snapshot
                     precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
-
-                    var destinations: [Model.Machine.Snapshot] = []
-                    var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                    var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                    context.startRecordingOrderedIntAssignmentFailures()
-                    let found = try start.visitValidationOutcomes(checking: &context) { action, next in
-                        precondition(action == .copyTwin)
-                        destinations.append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { action, failure in
-                        failures[action, default: []].append(failure)
-                        return true
-                    }
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-                    precondition(found && failures == [.failure: [overflow]])
-                    let events = context.orderedIntAssignmentFailures ?? []
-                    precondition(events.count == 1)
-                    let event = events[0]
-                    precondition(event.assignmentOrdinal == 3 && event.preceding == [19, Int.max] && event.reason == overflow)
-                    precondition(start.snapshot == before)
+                    let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
                     var machine = start
-                    do {
-                        try machine.send(.failure)
-                        preconditionFailure("An overflowing action committed")
-                    } catch let reason as NativeMachineEvaluationError {
-                        precondition(reason == overflow)
-                    }
-                    precondition(machine.snapshot == before)
-                    try machine.send(.copyTwin)
+                    try machine.step(.copyTwin)
                     precondition(destinations == [machine.snapshot])
                     let expected = 1 + entry
                     precondition(machine.state == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
@@ -80,11 +53,11 @@ enum ExecutableFieldIdentityFixtures {
                     let enabled = try machine.enabledActions()
                     precondition(enabled.isEmpty)
                     do {
-                        try machine.send(.copyTwin)
+                        try machine.step(.copyTwin)
                         preconditionFailure("A disabled action committed")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(machine.snapshot == committed)
-                    print("entry", entry, "copied", machine.state.result, "failure", event.assignmentOrdinal, event.preceding)
+                    print("entry", entry, "copied", machine.state.result)
                 }
             }
         }
@@ -98,14 +71,14 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityCounter {
-            var count: Int = 0
-            var spare: Int = 47
-            var previous: Int = 0
-            var seen: Swift.Set<Int> = [0]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 47
+            private(set) var previous: Int = 0
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var ready: Bool = true
 
-            @Action("tick") mutating func tick() {
-                require(ready)
+            @Action mutating func tick() throws {
+                try #when(ready)
                 count += 1
                 seen.insert(count)
                 previous = spare
@@ -133,7 +106,7 @@ extension ExecutableFieldIdentityFixtures {
                 } onEvaluationFailure: { _, reason in throw reason }
                 precondition(found && entry.snapshot == before)
                 var sent = entry
-                try sent.send(.tick)
+                try sent.step(.tick)
                 precondition(visited == [sent.snapshot])
                 if sent.state == expected {
                     print("counter frame preserved")
@@ -151,13 +124,13 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityReordered {
-            var count: Int = 0
-            var spare: Int = 2
-            var seen: Swift.Set<Int> = [0]
-            var ready: Bool = true
+            private(set) var count: Int = 0
+            private(set) var spare: Int = 2
+            private(set) var seen: Swift.Set<Int> = [0]
+            private(set) var ready: Bool = true
 
-            @Action("tick") mutating func tick() {
-                require(ready)
+            @Action mutating func tick() throws {
+                try #when(ready)
                 seen.insert(count)
                 count += spare
                 ready = false
@@ -171,12 +144,12 @@ extension ExecutableFieldIdentityFixtures {
 
         @TLAModel
         struct FieldIdentityFlagSet {
-            var flags: Swift.Set<Bool> = [false]
-            var ready: Bool = true
-            var decoy: Bool = false
+            private(set) var flags: Swift.Set<Bool> = [false]
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
 
-            @Action("tick") mutating func tick() {
-                require(ready)
+            @Action mutating func tick() throws {
+                try #when(ready)
                 flags.insert(ready)
                 ready = decoy
             }
@@ -224,11 +197,11 @@ extension ExecutableFieldIdentityFixtures {
                     return true
                 } onEvaluationFailure: { _, failure in throw failure }
                 var machine = initial
-                try machine.send(action)
+                try machine.step(action)
                 precondition(found && visited == [machine.snapshot])
                 let committed = machine.snapshot
                 do {
-                    try machine.send(action)
+                    try machine.step(action)
                     preconditionFailure("A disabled action committed")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(machine.snapshot == committed)

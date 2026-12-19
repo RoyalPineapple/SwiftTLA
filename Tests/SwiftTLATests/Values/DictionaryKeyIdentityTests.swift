@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import Testing
 import SwiftTLA
@@ -17,17 +16,6 @@ struct DictionaryKeyIdentityTests {
         #expect(FormalDictionary<Store, Int>(formalValue: entries.tlaValue) == entries)
     }
 
-    @Test func functionalUpdatesPreserveDictionaryAndKeyTypes() {
-        typealias Key = DictionaryKeyIdentityModel.Key
-        let values: [Key: Int] = [.first: 1, .second: 2]
-        let updated: Expr<[Key: Int]> = values.updating(Key.first, to: 9)
-        #expect(updated.stateExpr == .except(values.stateExpr, Key.first.stateExpr, 9.stateExpr))
-        let key = Expr(Key.second)
-        let nested: Expr<[Key: Int]> = updated.updating(key, to: Expr(4))
-        #expect(nested.stateExpr == .except(updated.stateExpr, key.stateExpr, 4.stateExpr))
-        #expect(values == [.first: 1, .second: 2])
-    }
-
     @Test func generatedStateAndTransitionsPreserveEnumKeysAndValues() throws {
         var machine = try DictionaryKeyIdentityModel.Machine.makeMachine()
         let ordinary: [DictionaryKeyIdentityModel.Key: Int] = machine.state.values
@@ -37,7 +25,7 @@ struct DictionaryKeyIdentityTests {
         #expect(machine.state.labels == [.first: .first, .second: .second])
 
         let transitionBefore = machine.state
-        try machine.send(.update)
+        try machine.step(.update)
         #expect(transitionBefore.values[.first] == 1)
         #expect(machine.state.values == [.first: 2, .second: 2])
         #expect(machine.state.labels == [.first: .second, .second: .second])
@@ -49,7 +37,7 @@ struct DictionaryKeyIdentityTests {
         var machine = try Model.Machine.makeMachine()
         let before: Model.Values = machine.state.values
         #expect(before == [.first: 1, .second: 2])
-        try machine.send(.update)
+        try machine.step(.update)
         let ordinary: Model.Values = machine.state.values
         let formal: FormalDictionary<Model.Key, Int> = machine.state.formal
         #expect(ordinary == [.first: 2, .second: 2])
@@ -61,7 +49,6 @@ struct DictionaryKeyIdentityTests {
         let first = Model.Key(id: 1, group: false)
         let second = Model.Key(id: 2, group: false)
         let otherGroup = Model.Key(id: 3, group: true)
-        #expect(Model.Action.Key(id: 1, group: false) == Model.Action.Key(id: 2, group: false))
         let left = try Model.Machine.makeMachine(.init(values: [first: 7]))
         let right = try Model.Machine.makeMachine(.init(values: [second: 7]))
         // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
@@ -84,6 +71,8 @@ struct DictionaryKeyIdentityTests {
         })
     }
 
+    // A struct model's `Action` is generated, so the fixture can no longer hold a sibling `Action.Key` with its own
+    // witness; the test keeps its name because the seed table refers to it.
     @Test func sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes() throws {
         let model = try CompiledModel(fixtureSource: dictionarySnapshotSource(), declarationNamed: "DictionarySnapshotIdentityModel")
         _ = try model.render()
@@ -134,13 +123,13 @@ struct DictionaryKeyIdentityTests {
 
         var machine = try Model.Machine.makeMachine(selected)
         #expect(machine.snapshot == original.snapshot)
-        try machine.send(.mark)
-        try machine.send(.update)
+        try machine.step(.mark)
+        try machine.step(.update)
         #expect(machine.state.values == ["é": 2, "spare": 9])
-        try machine.send(.updateDecomposed)
+        try machine.step(.updateDecomposed)
         #expect(machine.state.values == ["é": 7, "spare": 9])
         #expect(machine.state.values.count == 2)
-        try machine.send(.discardComposed)
+        try machine.step(.discardComposed)
         #expect(machine.state.values == ["spare": 9])
     }
 
@@ -157,38 +146,26 @@ struct DictionaryKeyIdentityTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum DictionaryKeyIdentityModel {
+/// A process with one turn: `update` reads enum keys through an aliased dictionary, then the process finishes.
+@TLAName("DictionaryKeyIdentity") @TLAModel
+struct DictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable { case first = 1, second = 2 }
     enum Label: String, CaseIterable { case first, second }
 
     typealias Links = [Key: Key]
 
-    @_FixtureState struct State {
-        var values: [Key: Int]
-        var links: Links
-        var labels: [Label: Key]
+    private(set) var values: [Key: Int] = [Key.first: 1, Key.second: 2]
+    private(set) var links: Links = [Key.first: Key.second, Key.second: Key.first]
+    private(set) var labels: [Label: Key] = [Label.first: Key.first, Label.second: Key.second]
+
+    @TLAName("dictionaryKeyIdentity") @Process
+    private static func run() async throws {
+        try await update()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case update
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DictionaryKeyIdentity") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([.first: 1, .second: 2]),
-                links: .value([.first: .second, .second: .first]),
-                labels: .value([.first: .first, .second: .second]))
-
-            Algorithm("dictionaryKeyIdentity", label: "DictionaryKeyIdentity") {
-                Do(Action.update) {
-                    Assign(state.values[.first], to: state.values[state.links.expr[.first]])
-                    Assign(state.labels[.first], to: state.links[.first])
-                    Stop()
-                }
-            }
-        }
+    // The cases are qualified because `Key` and `Label` both have `first` and `second`.
+    @Step private mutating func update() {
+        values[Key.first] = values[links[Key.first]!]!
+        labels[Label.first] = links[Key.first]!
     }
 }

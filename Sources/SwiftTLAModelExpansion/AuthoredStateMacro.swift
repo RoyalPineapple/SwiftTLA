@@ -39,7 +39,27 @@ extension AuthoredStateExpansion {
             "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        let keys = fields.map { "\\\(state.name.text).\($0.identifier.text): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.tlaName ?? $0.name)))" }.joined(separator: ", ")
+        // The compiler resolves formal names (a field `Init` is `Init__2` beside the generated `Init`) and passes them here.
+        var formalNames: [String: String] = [:]
+        if let argument = arguments?.first(where: { $0.label?.text == "formalNames" }) {
+            guard let mapping = argument.expression.as(DictionaryExprSyntax.self) else {
+                throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
+            }
+            if case .elements(let entries) = mapping.content {
+                for entry in entries {
+                    guard let field = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                          let formal = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                        throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
+                    }
+                    formalNames[field] = formal
+                }
+            }
+        }
+        let keys = fields.map { field in
+            let formal = formalNames[field.name] ?? field.tlaName ?? field.name
+            return "\\\(state.name.text).\(field.identifier.text): .init(swiftName: \(String(reflecting: field.name)), "
+                + "formalName: \(String(reflecting: formal)))"
+        }.joined(separator: ", ")
         let names = fields.map { "\\\(state.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
         var members: [DeclSyntax] = [
             "public init(\(raw: parameters)) { \(raw: assignments) }",
@@ -81,16 +101,7 @@ extension FormalNameExpansion {
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         // `@Action` and `@Invariant` mark a struct model's methods and properties; the compiler reads them from syntax.
         switch SourceDeclarationTypes.attributeName(node) {
-        case "Control":
-            guard let variable = declaration.as(VariableDeclSyntax.self),
-                  variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
-                  variable.bindings.first?.accessorBlock == nil,
-                  !variable.modifiers.contains(where: { $0.name.text == "static" }),
-                  isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Control on a stored var of a @TLAModel struct.", source: node)
-            }
-            return []
-        case "Refinement", "TLAInstance":
+        case "Refinement":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let attribute = node.attributeName.trimmedDescription
                 throw SourceParseDiagnostic(message: "Put @\(attribute) on a computed property of a @TLAModel struct.",
@@ -103,15 +114,16 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Process on an async method of a @TLAModel struct.", source: node)
             }
             return []
-        case "Procedure":
-            guard let method = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-                  method.signature.effectSpecifiers?.throwsClause == nil else {
-                throw SourceParseDiagnostic(message: "Put @Procedure on a nonthrowing method of a @TLAModel struct.", source: node)
-            }
-            return []
         case "Action":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
+        case "Step":
+            // The model's authoring rules say which methods are steps and who may call them.
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Step on a private method of a @TLAModel struct that its @Process awaits.",
+                    source: node.trimmedDescription)
             }
             return []
         case "Symmetry":
@@ -139,14 +151,28 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
-        case "Postcondition":
-            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Postcondition on a summary method of a @TLAModel struct.", source: node)
+        case "Wiring":
+            guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
+                  variable.bindings.first?.accessorBlock != nil, isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Wiring on a computed property of a @TLAModel struct.", source: node)
             }
             return []
         case "ActionConstraint":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @ActionConstraint on a method of a @TLAModel struct.", source: node)
+            }
+            return []
+        // The model reader decides which method may carry the mark; here it only has to sit in or on a model.
+        case "Fair":
+            guard isModelStruct(Syntax(declaration))
+                    || declaration.is(FunctionDeclSyntax.self) && isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Fair on an @Action method, the @Process function or the "
+                    + "@TLAModel struct.", source: node)
+            }
+            return []
+        case "Unfair":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Unfair on a step of a @Fair process family.", source: node)
             }
             return []
         case "Temporal", "Fairness":
@@ -159,6 +185,8 @@ extension FormalNameExpansion {
             return []
         default: break
         }
+        // `@TLAName("Name")` on a `@TLAModel` struct names its TLA+ module. The model reader checks the name.
+        if SourceDeclarationTypes.attributeName(node) == "TLAName", isModelStruct(Syntax(declaration)) { return [] }
         // `@TLATag` names the tag field of an enum whose cases carry payloads; the compiler reads it from syntax.
         if SourceDeclarationTypes.attributeName(node) == "TLATag" {
             guard let variant = declaration.as(EnumDeclSyntax.self),
@@ -190,7 +218,7 @@ extension FormalNameExpansion {
         // A struct model's own properties are its State and Configuration fields.
         if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
         if let function = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-           function.signature.effectSpecifiers?.throwsClause == nil,
+           Self.throwsPlainlyOrNot(function),
            node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
             return []
         }
@@ -217,6 +245,12 @@ extension FormalNameExpansion {
     }
 
     static func isModelStruct(_ syntax: Syntax?) -> Bool { isTLAModelStruct(syntax) }
+
+    /// A model method may be written `throws`, which the model is read without. A thrown type or `rethrows` is refused.
+    private static func throwsPlainlyOrNot(_ function: FunctionDeclSyntax) -> Bool {
+        guard let thrown = function.signature.effectSpecifiers?.throwsClause else { return true }
+        return thrown.type == nil && thrown.throwsSpecifier.tokenKind == .keyword(.throws)
+    }
 
     private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {
         // Lexical contexts omit the model's members. The full model parser checks `actions:`.

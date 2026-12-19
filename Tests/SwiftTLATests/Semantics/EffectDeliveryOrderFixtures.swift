@@ -2,15 +2,7 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@MainActor
-@TLAEffects
-protocol DeliveryEffects: Sendable {
-    func open(channel: Int)
-    func label(name: String, urgent: Bool)
-    func close()
-}
-
-@TLAEffects
+@Effects
 enum DeliveryCommand: Hashable, Sendable {
     case open(channel: Int)
     case label(name: String, urgent: Bool)
@@ -18,117 +10,48 @@ enum DeliveryCommand: Hashable, Sendable {
 }
 
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
-/// `split` has two successors. `overflow` writes the stage and issues a request before the load fails.
-@TLAModel(effects: DeliveryEffects.self)
-struct ProtocolEffectDelivery {
-    var stage: Int = 0
-    var load: Int = 9_223_372_036_854_775_807
-
-    @Action("begin") mutating func begin() {
-        require(stage == 0)
-        effects.open(channel: stage)
-        stage = 1
-        effects.label(name: "ready", urgent: true)
-        effects.close()
-    }
-
-    @Action("reply") mutating func reply() {
-        require(stage == 1)
-        stage = 2
-        effects.close()
-    }
-
-    @Action("split") mutating func split() {
-        let close = oneOf(Set<Bool>([false, true]))
-        if close {
-            effects.close()
-        } else {
-            effects.open(channel: stage)
-        }
-    }
-
-    @Action("overflow") mutating func overflow() {
-        stage = 9
-        effects.close()
-        load += 1
-    }
-}
-
+/// `split` has two successors.
 @TLAModel(effects: DeliveryCommand.self)
 struct EnumEffectDelivery {
-    var stage: Int = 0
-    var load: Int = 9_223_372_036_854_775_807
+    private(set) var stage: Int = 0
 
-    @Action("begin") mutating func begin() {
-        require(stage == 0)
+    @Action mutating func begin() throws {
+        try #when(stage == 0)
         effects.open(channel: stage)
         stage = 1
         effects.label(name: "ready", urgent: true)
         effects.close()
     }
 
-    @Action("reply") mutating func reply() {
-        require(stage == 1)
+    @Action mutating func reply() throws {
+        try #when(stage == 1)
         stage = 2
         effects.close()
     }
 
-    @Action("split") mutating func split() {
-        let close = oneOf(Set<Bool>([false, true]))
+    @Action mutating func split() throws {
+        let close = try #oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
         } else {
             effects.open(channel: stage)
         }
-    }
-
-    @Action("overflow") mutating func overflow() {
-        stage = 9
-        effects.close()
-        load += 1
     }
 }
 
 @TLAModel(effects: DeliveryCommand.self)
 struct AlternativeEffectCommit {
-    var count: Int = 0
-    var limit: Int = 9_223_372_036_854_775_807
+    private(set) var count: Int = 0
 
-    @Action("duplicate") mutating func duplicate() {
-        require(count == 0)
-        let first = oneOf(Set<Bool>([false, true]))
+    @Action mutating func duplicate() throws {
+        try #when(count == 0)
+        let first = try #oneOf(Set<Bool>([false, true]))
         if first {
             count = 7
             effects.open(channel: count)
         } else {
             count = 7
             effects.open(channel: count)
-        }
-    }
-
-    @Action("overflowFirst") mutating func overflowFirst() {
-        require(count == 0)
-        let alternative = oneOf(Set<Int>([0, 1]))
-        if alternative == 0 {
-            count = 3
-            effects.open(channel: count)
-            count = limit + 1
-        } else {
-            count = 7
-            effects.open(channel: count)
-        }
-    }
-
-    @Action("overflowLast") mutating func overflowLast() {
-        require(count == 0)
-        let alternative = oneOf(Set<Int>([0, 1]))
-        if alternative == 0 {
-            count = 7
-            effects.open(channel: count)
-        } else {
-            count = 3
-            effects.open(channel: count)
-            count = limit + 1
         }
     }
 }
@@ -143,17 +66,15 @@ struct DeliveryRecord: Equatable, Sendable {
 
 struct DeliveryState: Equatable, Sendable {
     var stage: Int
-    var load: Int
 }
 
-enum DeliveryStep: String, Sendable { case begin, reply, split, overflow }
+enum DeliveryStep: String, Sendable { case begin, reply, split }
 
-enum DeliveryFixtureError: Error { case unknownStep, released, noSendClosure }
+enum DeliveryFixtureError: Error { case unknownStep, released }
 
 @MainActor
 final class DeliveryLog {
     var records: [DeliveryRecord] = []
-    var stepsOnMainThread: [Bool] = []
     var readStage: @MainActor () -> Int = { -1 }
     var onDelivery: @MainActor (DeliveryCommand) -> Void = { _ in }
 
@@ -166,93 +87,47 @@ final class DeliveryLog {
 }
 
 @MainActor
-final class DeliveryDriver: DeliveryEffects {
-    private let log: DeliveryLog
-
-    init(log: DeliveryLog) { self.log = log }
-
-    func open(channel: Int) { log.record(.open(channel: channel)) }
-    func label(name: String, urgent: Bool) { log.record(.label(name: name, urgent: urgent)) }
-    func close() { log.record(.close) }
-}
-
-@MainActor
 private final class SessionHolder<Session> {
     var session: Session?
     init(_ session: Session) { self.session = session }
 }
 
-/// One connected session, with the model's action type erased so a test can run against both receiver forms.
+/// One connected session of `EnumEffectDelivery`, driven by `DeliveryStep`.
 @MainActor
 struct EffectDeliverySession {
     let log: DeliveryLog
     /// The session's own `send(_:)`.
     let send: @MainActor (DeliveryStep) throws -> Void
-    /// The closure the receiver was given to send an action back.
-    let respond: @Sendable (DeliveryStep) async throws -> Void
     let state: @MainActor () throws -> DeliveryState
     /// Drops the only strong reference to the session.
     let release: @MainActor () -> Void
     /// Closes the session and keeps it.
     let close: @MainActor () -> Void
 
-    init<Machine: Sendable, Action: Sendable & RawRepresentable, Effects: TransitionEffects>(
-        log: DeliveryLog,
-        session: TransitionEffectSession<Machine, Action, Effects>,
-        respond: (@Sendable (Action) async throws -> Void)?,
-        state: @escaping @MainActor (Machine) -> DeliveryState
-    ) throws where Action.RawValue == String {
-        guard let respond else { throw DeliveryFixtureError.noSendClosure }
+    /// Connects a new `EnumEffectDelivery` machine. Its handler records each request in the log.
+    static func connect() throws -> EffectDeliverySession {
+        let log = DeliveryLog()
+        let session = try EnumEffectDelivery.Machine.makeMachine().connect { command, _ in log.record(command) }
+        return EffectDeliverySession(log: log, session: session)
+    }
+
+    private init(log: DeliveryLog, session: MachineSession<EnumEffectDelivery.Machine>) {
         let holder = SessionHolder(session)
         self.log = log
         send = { step in
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            guard let action = Action(rawValue: step.rawValue) else { throw DeliveryFixtureError.unknownStep }
+            guard let action = EnumEffectDelivery.Action(rawValue: step.rawValue) else {
+                throw DeliveryFixtureError.unknownStep
+            }
             try session.send(action)
         }
-        self.respond = { step in
-            guard let action = Action(rawValue: step.rawValue) else { throw DeliveryFixtureError.unknownStep }
-            try await respond(action)
-        }
-        self.state = {
+        state = {
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            return state(session.machine)
+            return DeliveryState(stage: session.machine.state.stage)
         }
         release = { holder.session = nil }
         close = { holder.session?.close() }
-        log.readStage = {
-            guard let session = holder.session else { return -1 }
-            return state(session.machine).stage
-        }
-    }
-}
-
-enum EffectReceiverForm: String, CaseIterable, Sendable {
-    case protocolReceiver, enumReceiver
-
-    @MainActor
-    func connect() throws -> EffectDeliverySession {
-        let log = DeliveryLog()
-        switch self {
-        case .protocolReceiver:
-            var respond: (@Sendable (ProtocolEffectDelivery.Action) async throws -> Void)?
-            let session = try ProtocolEffectDelivery.Machine.makeMachine().connect { send in
-                respond = send
-                return DeliveryDriver(log: log)
-            }
-            return try EffectDeliverySession(log: log, session: session, respond: respond) {
-                DeliveryState(stage: $0.state.stage, load: $0.state.load)
-            }
-        case .enumReceiver:
-            var respond: (@Sendable (EnumEffectDelivery.Action) async throws -> Void)?
-            let session = try EnumEffectDelivery.Machine.makeMachine().connect { send in
-                respond = send
-                return { command in log.record(command) }
-            }
-            return try EffectDeliverySession(log: log, session: session, respond: respond) {
-                DeliveryState(stage: $0.state.stage, load: $0.state.load)
-            }
-        }
+        log.readStage = { holder.session?.machine.state.stage ?? -1 }
     }
 }
 

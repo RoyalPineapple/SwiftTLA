@@ -148,7 +148,6 @@ package struct IRProgram: Sendable {
         try validateResolution()
         try validateInitializationDependencies()
         try validateDomains()
-        try validatePostconditions()
     }
 
     package var identity: CompilationIdentity { storage.identity }
@@ -260,10 +259,9 @@ package struct IRProgram: Sendable {
             try requireImmutableDomain(initial,
                 path: "checkingRegisters.\(register.reference.name).initial at \(register.reference.sourceSpan)")
         }
+        // A parameter without a domain has no entry: its value is always given.
         for parameter in layout.parameters {
-            guard let domain = behavior.parameterDomains[parameter.binder] else {
-                throw Self.incompleteResolution("parameters.\(parameter.reference.name)", "missing resolved domain")
-            }
+            guard let domain = behavior.parameterDomains[parameter.binder] else { continue }
             try requireImmutableDomain(domain,
                 path: "parameters.\(parameter.reference.name).domain at \(parameter.reference.sourceSpan)")
         }
@@ -283,20 +281,6 @@ package struct IRProgram: Sendable {
             for parameter in refinement.parameters {
                 try requireImmutableDomain(parameter.value.expression,
                     path: "generatedModelInstances.\(refinement.instanceName).bindings.\(parameter.fieldName)")
-            }
-        }
-    }
-
-    private func validatePostconditions() throws {
-        for postcondition in behavior.validationPostconditions {
-            _ = try containsExpression(in: [postcondition.expression], followingCalls: true) { current in
-                switch current.operation {
-                case .stateVariable, .checkingLevel, .checkingRegister, .setCheckingRegister,
-                     .enabledAction, .nextState, .stutteringStep:
-                    throw CompiledValueType.diagnostic("postconditions.\(postcondition.name)",
-                        "A postcondition cannot read model state or a state-level checking value.")
-                default: return false
-                }
             }
         }
     }

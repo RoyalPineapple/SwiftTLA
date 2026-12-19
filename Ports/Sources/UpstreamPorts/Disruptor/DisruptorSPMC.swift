@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCDisruptor_SPMC")
+@TLAName("MCDisruptor_SPMC") @TLAModel
 package struct DisruptorSPMCModel {
     package enum ThreadID: CaseIterable {
         case w, r1, r2, r3
@@ -32,11 +32,11 @@ package struct DisruptorSPMCModel {
     @TLAName("MaxPublished") package let maxPublished: Int
     @TLAName("NULL_1") package let emptySlot: Empty
 
-    @TLAName("ringbuffer") package var buffer: Buffer
-    package var published: Int = -1
-    @TLAName("read") package var readPosition: [ThreadID: Int]
-    package var consumed: [ThreadID: [Int]]
-    @TLAName("pc") package var phase: [ThreadID: Phase]
+    @TLAName("ringbuffer") private(set) package var buffer: Buffer
+    private(set) package var published: Int = -1
+    @TLAName("read") private(set) package var readPosition: [ThreadID: Int]
+    private(set) package var consumed: [ThreadID: [Int]]
+    @TLAName("pc") private(set) package var phase: [ThreadID: Phase]
 
     var indices: Range<Int> { 0..<bufferSize }
     var threads: Set<ThreadID> { writers.union(readers) }
@@ -67,38 +67,38 @@ package struct DisruptorSPMCModel {
 
     @Assumption var positiveBounds: Bool { bufferSize > 0 && maxPublished > 0 }
 
-    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) {
+    @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        require(phase[writer]! == .advance)
+        try #when(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try #when(phase[writer]! == .advance)
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
         buffer.slots[slotIndex] = Slot.first(sequence)
     }
 
-    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) {
+    @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        require(phase[writer]! == .access)
+        try #when(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published = sequence
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) {
+    @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        require(phase[reader]! == .advance && published >= sequence)
+        try #when(phase[reader]! == .advance && published >= sequence)
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) {
+    @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        require(phase[reader]! == .access)
+        try #when(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence
@@ -106,24 +106,22 @@ package struct DisruptorSPMCModel {
 
     @Constraint var stateConstraint: Bool { published < maxPublished }
 
-    @Invariant("NoDataRaces") var noDataRaces: Bool {
+    @TLAName("NoDataRaces") @Invariant var noDataRaces: Bool {
         indices.allSatisfy { index in
             (buffer.readers[index]!.isEmpty || buffer.writers[index]!.isEmpty) && buffer.writers[index]!.count <= 1
         }
     }
 
-    @Invariant("TypeOk") var typeOK: Bool {
+    @TLAName("TypeOk") @Invariant var typeOK: Bool {
         Set(buffer.slots.keys) == Set(indices) && Set(buffer.readers.keys) == Set(indices) && Set(buffer.writers.keys) == Set(indices)
             && indices.allSatisfy { index in
-                let slot = buffer.slots[index]!
-                return (slot == Slot.second(emptySlot) || slot == Slot.first(slot.firstValue!))
-                    && buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
+                buffer.readers[index]!.isSubset(of: readers) && buffer.writers[index]!.isSubset(of: writers)
             }
             && Set(readPosition.keys) == readers && Set(phase.keys) == threads && Set(consumed.keys) == readers
             && readers.allSatisfy { reader in consumed[reader]!.allSatisfy { sequence in sequence >= 0 } }
     }
 
-    @Temporal("Liveliness") func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
+    @TLAName("Liveliness") @Temporal func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {
         .eventuallyAlways(position.sequence > published || (consumed[position.reader]!.count >= position.sequence + 1
             && consumed[position.reader]![position.sequence] == position.sequence))
     }

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "EWD998")
+@TLAName("EWD998") @TLAModel
 package struct SafraTerminationDetectionModel {
     package enum Color: String, CaseIterable, Sendable {
         case white, black
@@ -18,19 +18,19 @@ package struct SafraTerminationDetectionModel {
 
     @TLAName("N") package let n: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var counter: [Int: Int]
-    package var pending: [Int: Int]
-    package var token: Token
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var counter: [Int: Int]
+    private(set) package var pending: [Int: Int]
+    private(set) package var token: Token
 
     init(n: Int) {
         self.n = n
-        active = oneOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
         pending = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        token = oneOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
+        token = #anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
     }
 
     var nodes: Range<Int> { 0..<n }
@@ -38,47 +38,46 @@ package struct SafraTerminationDetectionModel {
 
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiateProbe() {
-        require(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
+    @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
+        try #when(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
         token = Token(pos: n - 1, q: 0, color: .white)
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) node: Int) {
-        require(!active[node]! && token.pos == node)
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
+        try #when(!active[node]! && token.pos == node)
         token = Token(pos: node - 1, q: token.q + counter[node]!, color: color[node]! == .black ? .black : token.color)
         color[node] = .white
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int) {
-        require(active[sender]!)
-        let recipient = oneOf(nodes)
-        require(recipient != sender)
-        counter[sender] = counter[sender]! + 1
-        pending[recipient] = pending[recipient]! + 1
+    @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
+        try #when(active[sender]!)
+        let recipient = try #oneOf(nodes)
+        try #when(recipient != sender)
+        counter[sender]! += 1
+        pending[recipient]! += 1
     }
 
-    @Action("RecvMsg") mutating func receiveMessage(@In(\Self.nodes) recipient: Int) {
-        require(pending[recipient]! > 0)
-        pending[recipient] = pending[recipient]! - 1
-        counter[recipient] = counter[recipient]! - 1
+    @TLAName("RecvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
+        try #when(pending[recipient]! > 0)
+        pending[recipient]! -= 1
+        counter[recipient]! -= 1
         color[recipient] = .black
         active[recipient] = true
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) node: Int) throws {
+        try #when(active[node]!)
         active[node] = false
     }
 
     @Constraint var boundedMessages: Bool {
         token.q <= 9 && nodes.allSatisfy { node in counter[node]! <= 3 && pending[node]! <= 3 }
     }
-    @Invariant("TypeOK") var typeOK: Bool {
-        Dictionary.all(from: nodes, to: [true, false]).contains(active)
-            && Dictionary.all(from: nodes, to: Color.allCases).contains(color)
+    @TLAName("TypeOK") @Invariant var typeOK: Bool {
+        Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
             && nodes.allSatisfy { node in pending[node]! >= 0 } && nodes.contains(token.pos)
     }
@@ -91,10 +90,10 @@ package struct SafraTerminationDetectionModel {
     var passed: Range<Int> { (token.pos + 1)..<n }
     var remaining: ClosedRange<Int> { 0...token.pos }
 
-    @Invariant("TerminationDetection") var detectsOnlyTermination: Bool {
+    @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool {
         !detected || (inFlight == 0 && nodes.allSatisfy { node in !active[node]! })
     }
-    @Invariant("Inv") var invariant: Bool {
+    @TLAName("Inv") @Invariant var invariant: Bool {
         inFlight == sum(counter, over: Set(nodes))
             && ((passed.allSatisfy { node in !active[node]! }
                     && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed))))

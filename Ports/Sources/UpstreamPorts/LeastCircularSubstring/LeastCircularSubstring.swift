@@ -4,45 +4,45 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "MCLeastCircularSubstring")
+@TLAName("MCLeastCircularSubstring") @TLAModel
 package struct LeastCircularSubstringModel {
     @TLAName("CharSetSize") package let alphabetSize: Int
     @TLAName("MaxStringLength") package let maximumLength: Int
 
-    @TLAName("b") package var input: [Int: Int]
-    @TLAName("n") package var length: Int
-    @TLAName("f") package var failureLinks: [Int: Int]
-    @TLAName("i") package var matched = -1
-    @TLAName("j") package var cursor = 1
-    @TLAName("k") package var bestStart = 0
+    @TLAName("b") private(set) package var input: [Int: Int]
+    @TLAName("n") private(set) package var length: Int
+    @TLAName("f") private(set) package var failureLinks: [Int: Int]
+    @TLAName("i") private(set) package var matched = -1
+    @TLAName("j") private(set) package var cursor = 1
+    @TLAName("k") private(set) package var bestStart = 0
 
     init(alphabetSize: Int, maximumLength: Int) {
         self.alphabetSize = alphabetSize
         self.maximumLength = maximumLength
-        input = oneOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
+        input = #anyOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
         length = input.count
         failureLinks = Dictionary(uniqueKeysWithValues: (0...(length * 2)).map { ($0, -1) })
     }
 
-    @Process("LeastCircularSubstring")
-    mutating func search() async {
-        while await checkCursor() {
-            await readFailureLink()
-            while await compareAfterMatch() {
-                if await compareRotations() {
-                    await shiftCandidate()
+    @TLAName("LeastCircularSubstring") @Process
+    private static func search() async throws {
+        while try await checkCursor() {
+            try await readFailureLink()
+            while try await compareAfterMatch() {
+                if try await compareRotations() {
+                    try await shiftCandidate()
                 }
-                await followFailureLink()
+                try await followFailureLink()
             }
-            if await compareFirstCharacter() {
-                if await compareStarts() {
-                    await replaceCandidate()
+            if try await compareFirstCharacter() {
+                if try await compareStarts() {
+                    try await replaceCandidate()
                 }
-                await clearFailureLink()
+                try await clearFailureLink()
             } else {
-                await extendMatch()
+                try await extendMatch()
             }
-            await advanceCursor()
+            try await advanceCursor()
         }
     }
 
@@ -51,44 +51,47 @@ package struct LeastCircularSubstringModel {
     private var candidateCharacter: Int { input[(bestStart + matched + 1) % length]! }
 
     @TLAName("L3")
-    func checkCursor() -> Bool { cursor < length * 2 }
+    @Step private func checkCursor() -> Bool { cursor < length * 2 }
 
     @TLAName("L5")
-    mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
+    @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
 
     @TLAName("L6")
-    func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
+    @Step private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
 
     @TLAName("L7")
-    func compareRotations() -> Bool { currentCharacter < candidateCharacter }
+    @Step private func compareRotations() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L8")
-    mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
+    @Step private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
 
     @TLAName("L9")
-    mutating func followFailureLink() { matched = failureLinks[matched]! }
+    @Step private mutating func followFailureLink() { matched = failureLinks[matched]! }
 
     @TLAName("L10")
-    func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
+    @Step private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
 
     @TLAName("L11")
-    func compareStarts() -> Bool { currentCharacter < candidateCharacter }
+    @Step private func compareStarts() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L12")
-    mutating func replaceCandidate() { bestStart = cursor }
+    @Step private mutating func replaceCandidate() { bestStart = cursor }
 
     @TLAName("L13")
-    mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
+    @Step private mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
 
     @TLAName("L14")
-    mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
+    @Step private mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
 
     @TLAName("LVR")
-    mutating func advanceCursor() { cursor += 1 }
+    @Step private mutating func advanceCursor() { cursor += 1 }
 
-    @Invariant("TypeInvariant") var validState: Bool {
+    // Upstream `b \in Corpus`, written as its definition (a word of at most MaxStringLength letters of the alphabet),
+    // so a check tests this word instead of building every word of the corpus for each state.
+    @TLAName("TypeInvariant") @Invariant var validState: Bool {
         let positions = 0...(length * 2)
-        return ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength).contains(input)
+        return input.count <= maximumLength && Set(input.keys) == Set(0..<input.count)
+            && input.values.allSatisfy { (0..<alphabetSize).contains($0) }
             && length == input.count
             && Set(failureLinks.keys) == Set(positions)
             && failureLinks.values.allSatisfy { $0 == -1 || positions.contains($0) }
@@ -97,11 +100,11 @@ package struct LeastCircularSubstringModel {
             && (bestStart == 0 || input.keys.contains(bestStart))
     }
 
-    @Invariant("Correctness") var foundLeastRotation: Bool {
+    @TLAName("Correctness") @Invariant var foundLeastRotation: Bool {
         // The configured corpus supplies the contiguous zero-based domain.
         let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, input[index]!) })
         let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)
-        return !isFinished || input.keys.allSatisfy { shift in
+        return position != .finished || input.keys.allSatisfy { shift in
             let other = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: shift)
             return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
                 && (candidate != other || bestStart <= shift)

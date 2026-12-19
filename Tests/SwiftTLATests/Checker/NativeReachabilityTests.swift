@@ -18,10 +18,10 @@ import SwiftTLA
         #expect(choices.allSatisfy { $0.action == .choose })
         #expect(graph.transitions.count == 4)
         var application = initial
-        try application.send(.enter)
+        try application.step(.enter)
         #expect(application.state == entered.state)
         #expect(application.snapshot == entered.snapshot)
-        #expect(throws: GeneratedMachineError.ambiguousAction) { try application.send(.choose) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try application.step(.choose) }
         #expect(application.snapshot == entered.snapshot)
 
         var pending = [initial]
@@ -39,16 +39,16 @@ import SwiftTLA
                 var dispatched = machine
                 switch successors.count {
                 case 0:
-                    #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try dispatched.send(action) }
+                    #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try dispatched.step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 case 1:
                     let transitionBefore = dispatched.state
-                    try dispatched.send(action)
+                    try dispatched.step(action)
                     #expect(transitionBefore == machine.state)
                     #expect(dispatched.state == successors[0].state)
                     #expect(dispatched.snapshot == successors[0].snapshot)
                 default:
-                    #expect(throws: GeneratedMachineError.ambiguousAction) { try dispatched.send(action) }
+                    #expect(throws: GeneratedMachineError.ambiguousAction) { try dispatched.step(action) }
                     #expect(dispatched.snapshot == machine.snapshot)
                 }
                 pending.append(contentsOf: successors)
@@ -93,7 +93,7 @@ import SwiftTLA
         #expect(start.snapshot == before)
 
         var entered = start
-        try entered.send(.enter)
+        try entered.step(.enter)
         #expect(entered.state == start.state)
         #expect(throws: ExplorationError.replayMismatch(step: 0)) { try entered.replay(witness) }
 
@@ -112,7 +112,7 @@ import SwiftTLA
         var initial = try BlockedControl.Machine.makeMachine()
         let snapshot = initial.snapshot
         #expect(try initial.successors(for: .wait).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try initial.send(.wait) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try initial.step(.wait) }
         #expect(initial.snapshot == snapshot)
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 10)
         #expect(graph.safetyViolations[initial.snapshot] == [.deadlock])

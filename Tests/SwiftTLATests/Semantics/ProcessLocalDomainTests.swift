@@ -3,9 +3,9 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct ProcessLocalDomainTests {
-    @Test("each process chooses its initial local value independently")
+    @Test("each member's keyed starting value is chosen independently")
     func independentInitialChoices() throws {
-        let native = try IndependentLocalChoices.initialMachines()
+        let native = try IndependentLocalChoices.Machine.initialMachines()
         let nativeStates = try Set(native.map { try $0.formalProjection(of: $0.snapshot) })
         #expect(nativeStates.count == 16)
         let choice = try #require(TLAStateProjection.Token(validating: "choice"))

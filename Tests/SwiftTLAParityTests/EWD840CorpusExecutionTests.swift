@@ -161,7 +161,7 @@ struct EWD840CorpusExecutionTests {
         #expect(rendered.tlaBundle.cfg.contains("PROPERTY TDSpec"))
         #expect(rendered.tlaBundle.imports.first { $0.name == abstract.tlaBundle.root.name }?.tla
             == abstract.tlaBundle.root.tla)
-        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == TD!Spec"))
+        #expect(rendered.tlaBundle.root.tla.contains("TDSpec == RefinementTarget_terminationReference!Spec"))
     }
 
     @Test("EWD840's configured domain supplies all four-node initial functions")

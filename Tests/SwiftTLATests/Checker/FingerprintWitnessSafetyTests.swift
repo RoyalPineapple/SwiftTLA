@@ -55,20 +55,20 @@ struct FingerprintWitnessSafetyTests {
     }
 }
 
+@Fair
 @TLAModel
 struct FingerprintCollisionModel {
-    var value = 0
+    private(set) var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action mutating func advance() throws {
+        try #when(value < 2)
         value += 1
     }
 
-    @Invariant("BeforeMiddle") var beforeMiddle: Bool { value == 0 }
-    @Invariant("BeforeTerminal") var beforeTerminal: Bool { value < 2 }
-    @Reachable("Terminal") var terminal: Bool { value == 2 }
-    @Temporal("EventuallyTerminal") var eventuallyTerminal: TemporalProperty { .eventually(value == 2) }
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+    @TLAName("BeforeMiddle") @Invariant var beforeMiddle: Bool { value == 0 }
+    @TLAName("BeforeTerminal") @Invariant var beforeTerminal: Bool { value < 2 }
+    @TLAName("Terminal") @Reachable var terminal: Bool { value == 2 }
+    @TLAName("EventuallyTerminal") @Temporal var eventuallyTerminal: TemporalProperty { .eventually(value == 2) }
 }
 
 /// The test changes the fingerprint only. Snapshot equality, actions, and checks all use the generated machine.

@@ -4,7 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(named: "Slush")
+@TLAName("Slush") @TLAModel
 package struct SlushModel {
     package enum ID: String, CaseIterable {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
@@ -60,31 +60,27 @@ package struct SlushModel {
     @TLAName("SlushIterationCount") package let slushIterationCount: Int
     @TLAName("SampleSetSize") package let sampleSetSize: Int
     @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
-    @TLAName("Node") @TLADomain(Subsets(of: Set<ID>([.n1, .n2, .n3, .n4]))) package let node: Set<ID>
-    @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: Set<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: Set<ID>
-    @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: Set<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: Set<ID>
+    @TLAName("Node") package let node: Set<ID>
+    @TLAName("SlushLoopProcess") package let slushLoopProcess: Set<ID>
+    @TLAName("SlushQueryProcess") package let slushQueryProcess: Set<ID>
     @TLAName("HostMapping")
-    @TLADomain(Set<Set<Set<ID>>>([
-        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
-        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
-    ]))
     package let hostMapping: Set<Set<ID>>
-    @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
-    @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
+    @TLAName("NoColor") package let noColor: Color
+    @TLAName("NoMessage") package let noMessage: MissingMessage
 
-    package var pick: [ID: Color]
-    package var message: Set<Message> = Set<Message>()
-    package var sampleSet: [ID: Set<ID>]
-    package var loopVariant: [ID: Int]
-    @TLAName("pc") package var locations: [ID: Location]
+    private(set) package var pick: [ID: Color]
+    private(set) package var message: Set<Message> = []
+    private(set) package var sampleSet: [ID: Set<ID>]
+    private(set) package var loopVariant: [ID: Int]
+    @TLAName("pc") private(set) package var locations: [ID: Location]
 
     static let colors = Set([Color.red, Color.blue])
-    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])) }
+    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union([ID.client]) }
     var hostOf: [ID: ID] { Self.hosts(slushLoopProcess.union(slushQueryProcess), node, hostMapping) }
 
     static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> [ID: ID] {
         Dictionary(uniqueKeysWithValues: processes.map { pid in
-            (pid, nodes.first(where: { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })!)
+            (pid, #choose(from: nodes) { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })
         })
     }
     var finished: Set<Message> {
@@ -106,7 +102,7 @@ package struct SlushModel {
         pick = Dictionary(uniqueKeysWithValues: node.map { member in (member, noColor) })
         sampleSet = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, Set<ID>()) })
         loopVariant = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, 0) })
-        locations = Dictionary(uniqueKeysWithValues: slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])).map { pid in
+        locations = Dictionary(uniqueKeysWithValues: slushQueryProcess.union(slushLoopProcess).union([ID.client]).map { pid in
             (pid, slushQueryProcess.contains(pid) ? Location.queryLoop
                 : (slushLoopProcess.contains(pid) ? Location.requireColor : Location.clientLoop))
         })
@@ -122,92 +118,97 @@ package struct SlushModel {
         }
     }
 
-    @Action("QueryReplyLoop") mutating func queryLoop(@In(\Self.slushQueryProcess) process: ID) {
-        require(locations[process]! == .queryLoop)
+    @TLAName("QueryReplyLoop") @Action mutating func queryLoop(@In(\Self.slushQueryProcess) process: ID) throws {
+        try #when(locations[process]! == .queryLoop)
         locations[process] = message == finished ? Location.done : Location.wait
     }
 
-    @Action("WaitForQueryMessageOrTermination") mutating func wait(@In(\Self.slushQueryProcess) process: ID) {
-        require(locations[process]! == .wait)
+    @TLAName("WaitForQueryMessageOrTermination") @Action mutating func wait(@In(\Self.slushQueryProcess) process: ID) throws {
+        try #when(locations[process]! == .wait)
         let requested = envelopes.contains { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process }
-        require(requested || message == finished)
+        try #when(requested || message == finished)
         locations[process] = message == finished ? Location.queryLoop : Location.respond
     }
 
-    @Action("RespondToQueryMessage") mutating func respond(@In(\Self.slushQueryProcess) process: ID) {
-        require(locations[process]! == .respond)
-        let request = oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
+    @TLAName("RespondToQueryMessage") @Action mutating func respond(@In(\Self.slushQueryProcess) process: ID) throws {
+        try #when(locations[process]! == .respond)
+        let request = try #oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
         let msg = request.firstValue!
-        let color = pick[hostOf[process]!]! == noColor ? msg.color : pick[hostOf[process]!]!
-        pick[hostOf[process]!] = color
+        let host = hostOf[process]!
+        let color = pick[host]! == noColor ? msg.color : pick[host]!
+        pick[host] = color
         message.remove(request)
         message.insert(Message.first(Exchange(type: .reply, src: process, dst: msg.src, color: color)))
         locations[process] = .queryLoop
     }
 
-    @Action("RequireColorAssignment") mutating func requireColor(@In(\Self.slushLoopProcess) process: ID) {
-        require(locations[process]! == .requireColor && pick[hostOf[process]!]! != noColor)
+    @TLAName("RequireColorAssignment") @Action mutating func requireColor(@In(\Self.slushLoopProcess) process: ID) throws {
+        try #when(locations[process]! == .requireColor && pick[hostOf[process]!]! != noColor)
         locations[process] = .execute
     }
 
-    @Action("ExecuteSlushLoop") mutating func execute(@In(\Self.slushLoopProcess) process: ID) {
-        require(locations[process]! == .execute)
+    @TLAName("ExecuteSlushLoop") @Action mutating func execute(@In(\Self.slushLoopProcess) process: ID) throws {
+        try #when(locations[process]! == .execute)
         locations[process] = loopVariant[process]! < slushIterationCount ? Location.sample : Location.terminate
     }
 
-    @Action("QuerySampleSet") mutating func sample(@In(\Self.slushLoopProcess) process: ID) {
-        require(locations[process]! == .sample)
-        let others = slushQueryProcess.filter { other in hostOf[other]! != hostOf[process]! }
-        let group = oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
+    @TLAName("QuerySampleSet") @Action mutating func sample(@In(\Self.slushLoopProcess) process: ID) throws {
+        try #when(locations[process]! == .sample)
+        let hosts = hostOf
+        let host = hosts[process]!
+        let others = slushQueryProcess.filter { other in hosts[other]! != host }
+        let group = try #oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
         sampleSet[process] = group
+        let color = pick[host]!
         message.formUnion(Set(group.map { destination in
-            Message.first(Exchange(type: .query, src: process, dst: destination, color: pick[hostOf[process]!]!))
+            Message.first(Exchange(type: .query, src: process, dst: destination, color: color))
         }))
         locations[process] = .tally
     }
 
-    @Action("TallyQueryReplies") mutating func tally(@In(\Self.slushLoopProcess) process: ID) {
-        require(locations[process]! == .tally)
+    @TLAName("TallyQueryReplies") @Action mutating func tally(@In(\Self.slushLoopProcess) process: ID) throws {
+        try #when(locations[process]! == .tally)
         let received = envelopes.filter { entry in entry.firstValue!.type == .reply
             && entry.firstValue!.dst == process && sampleSet[process]!.contains(entry.firstValue!.src) }
         let replies = Set(received.map { entry in entry.firstValue! })
-        require(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
+        try #when(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
+        let host = hostOf[process]!
         if replies.filter({ reply in reply.color == .red }).count >= pickFlipThreshold {
-            pick[hostOf[process]!] = .red
+            pick[host] = .red
         } else if replies.filter({ reply in reply.color == .blue }).count >= pickFlipThreshold {
-            pick[hostOf[process]!] = .blue
+            pick[host] = .blue
         }
         message = message.subtracting(received)
         sampleSet[process] = Set<ID>()
-        loopVariant[process] = loopVariant[process]! + 1
+        loopVariant[process]! += 1
         locations[process] = .execute
     }
 
-    @Action("SlushLoopTermination") mutating func terminate(@In(\Self.slushLoopProcess) process: ID) {
-        require(locations[process]! == .terminate)
+    @TLAName("SlushLoopTermination") @Action mutating func terminate(@In(\Self.slushLoopProcess) process: ID) throws {
+        try #when(locations[process]! == .terminate)
         message.insert(Message.second(Termination(type: .termination, pid: process)))
         locations[process] = .done
     }
 
-    @Action("ClientRequestLoop") mutating func clientLoop() {
-        require(locations[.client]! == .clientLoop)
+    @TLAName("ClientRequestLoop") @Action mutating func clientLoop() throws {
+        try #when(locations[.client]! == .clientLoop)
         locations[.client] = node.contains { member in pick[member]! == noColor } ? Location.assign : Location.done
     }
 
-    @Action("AssignColorToNode") mutating func assign() {
-        require(locations[.client]! == .assign)
-        let member = oneOf(node)
-        let color = oneOf(Self.colors)
+    @TLAName("AssignColorToNode") @Action mutating func assign() throws {
+        try #when(locations[.client]! == .assign)
+        let member = try #oneOf(node)
+        let color = try #oneOf(Self.colors)
         if pick[member]! == noColor { pick[member] = color }
         locations[.client] = .clientLoop
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(processes.allSatisfy { pid in locations[pid]! == .done })
+    @TLAName("Terminating") @Action mutating func terminating() throws {
+        try #when(processes.allSatisfy { pid in locations[pid]! == .done })
     }
 
-    @Invariant("TypeInvariant") var typeInvariant: Bool {
-        Dictionary.all(from: node, to: Self.colors.union(Set([noColor]))).contains(pick)
+    @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
+        Set(pick.keys) == node && node.allSatisfy { id in Self.colors.union([noColor]).contains(pick[id]!) }
             && message.allSatisfy { entry in
                 finished.contains(entry) || (envelopes.contains(entry) && Self.colors.contains(entry.firstValue!.color)
                     && ((entry.firstValue!.type == .query && slushLoopProcess.contains(entry.firstValue!.src)
@@ -222,7 +223,7 @@ package enum SlushChecks {
     package typealias Run = SlushModel.Machine.ValidationScenario
 
     private static func threeNodes(_ name: String, iterations: Int, sampleSize: Int, threshold: Int) throws -> Run {
-        try .run(name,
+        .run(name,
             configuration: .init(slushIterationCount: iterations, sampleSetSize: sampleSize, pickFlipThreshold: threshold,
                 node: [.n1, .n2, .n3],
                 slushLoopProcess: [.l1, .l2, .l3],
@@ -242,7 +243,7 @@ package enum SlushChecks {
 
     package static var slushLarge: Run {
         get throws {
-            try .run("SlushLarge",
+            .run("SlushLarge",
                      configuration: .init(slushIterationCount: 1, sampleSetSize: 2, pickFlipThreshold: 2,
                          node: [.n1, .n2, .n3, .n4],
                          slushLoopProcess: [.l1, .l2, .l3, .l4],
