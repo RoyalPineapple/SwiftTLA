@@ -32,7 +32,6 @@ struct DiningPhilosophersCorpusConfigurationTests {
         #expect(cfg.contains("INIT Init\nNEXT Next\n"))
         #expect(!cfg.contains("SPECIFICATION"))
         #expect(!cfg.contains("PROPERTY NobodyStarves"))
-        #expect(try rendered.plusCalBundle().root.cfg == cfg)
     }
 
     @Test("each pinned reference resolves its model-owned scenario and module closure")

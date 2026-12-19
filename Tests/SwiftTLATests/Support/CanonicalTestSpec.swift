@@ -5,15 +5,6 @@ func loweredSourceSpecification(_ algorithm: Algorithm) throws -> TLASpec {
     try TLASpec(algorithm.model.name) { algorithm }.loweredSourceModel()
 }
 
-func renderedSourceAlgorithmPlusCal(_ algorithm: Algorithm,
-    registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> String {
-    try TLASpec(algorithm.model.name) { algorithm }
-        .compile()
-        .productExport(registering: domains).plusCalBundle()
-        .root
-        .tla
-}
-
 func canonicalTestSpec(
     variables: [(name: String, initialization: VariableInitialization)] = [],
     actions: [(name: String, body: ActionExpr, bindings: [ActionBinding])] = [],
@@ -58,12 +49,4 @@ extension Algorithm {
         return Algorithm(model: .init(name: model.name, displayLabel: model.displayLabel,
             sequentialFairness: model.sequentialFairness, components: declarations + model.components))
     }
-}
-
-/// The text of an exported PlusCal file that the translator keeps: everything except our translation.
-/// The translator writes its own `Termination` there, so an author's declaration may not take that name.
-func outsideTranslation(_ plusCal: String) -> String {
-    guard let begin = plusCal.range(of: "\\* BEGIN TRANSLATION"),
-          let end = plusCal.range(of: "\\* END TRANSLATION") else { return plusCal }
-    return String(plusCal[..<begin.lowerBound] + plusCal[end.upperBound...])
 }

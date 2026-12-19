@@ -199,7 +199,6 @@ import SwiftSyntax
                 #expect(emitted.contains(try graph.formalCall(for: transition.action).description))
             }
         }
-        _ = try rendered.plusCalBundle()
     }
 
     @Test("A procedure call cannot use a different continuation from the next physical turn")

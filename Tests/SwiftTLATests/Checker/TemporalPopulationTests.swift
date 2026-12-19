@@ -43,16 +43,14 @@ struct TemporalPopulationTests {
         #expect(conditional.cycleActions.contains(.toggle(process: 2)))
     }
 
-    @Test("authored PlusCal exports the same quantified temporal properties")
+    @Test("the TLA+ export writes each quantified temporal property once")
     func exportsAuthoredProperties() throws {
         for scenario in try RecurringPopulation.scenarios() {
-            let rendered = try renderCorpusValidation(scenario)
-            let plusCal = try rendered.plusCalBundle()
-            #expect(plusCal.root.cfg == rendered.tlaBundle.cfg)
-            #expect(plusCal.root.tla.contains("CONSTANTS members"))
+            let module = try renderCorpusValidation(scenario).tlaBundle.root.tla
+            #expect(module.contains("CONSTANTS members"))
             for name in ["EachRecurs", "EachVisits"] {
-                let (definition, _) = try memberQuantifier(name, in: rendered.tlaBundle.tla)
-                #expect(plusCal.root.tla.components(separatedBy: definition).count == 2)
+                let (definition, _) = try memberQuantifier(name, in: module)
+                #expect(module.components(separatedBy: definition).count == 2)
             }
         }
     }

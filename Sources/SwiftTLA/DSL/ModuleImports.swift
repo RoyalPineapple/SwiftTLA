@@ -58,26 +58,19 @@ package struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
   package let name: String
   package let module: TLASpec
   package let arguments: [ModuleArgument]
-  package let plusCalPhase: AuthoredPlusCalDeclarationPhase
-  package let plusCalDependencies: [String]
 
   package init(
     _ name: String,
     of module: TLASpec,
-    with arguments: [ModuleArgument] = [],
-    plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
-    dependsOn: [String] = []
+    with arguments: [ModuleArgument] = []
   ) {
     self.name = name
     self.module = module
     self.arguments = arguments
-    self.plusCalPhase = plusCalPhase
-    self.plusCalDependencies = dependsOn
   }
 
   package static func == (lhs: FormalModuleInstance, rhs: FormalModuleInstance) -> Bool {
     lhs.name == rhs.name && lhs.module.name == rhs.module.name && lhs.arguments == rhs.arguments
-      && lhs.plusCalPhase == rhs.plusCalPhase && lhs.plusCalDependencies == rhs.plusCalDependencies
   }
 
   package var reference: FormalModuleInstanceReference {
@@ -250,10 +243,8 @@ package func Import(
 package func Instance(
   _ name: String,
   of module: TLASpec,
-  with arguments: [ModuleArgument] = [],
-  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
-  dependsOn: [String] = []
+  with arguments: [ModuleArgument] = []
 ) -> FormalModuleInstance {
-  FormalModuleInstance(name, of: module, with: arguments, plusCalPhase: plusCalPhase, dependsOn: dependsOn)
+  FormalModuleInstance(name, of: module, with: arguments)
 }
 // swiftlint:enable identifier_name

@@ -21,7 +21,6 @@ struct DiningPhilosophersCorpusStateGraphTests {
         #expect(frame.output.1.split(separator: ", ").sorted() == ["forks", "pc", "philosopher"])
         #expect(fairness.contains(#"\A _process \in 1..NP: "#))
         #expect(fairness.contains(#"(Loop(_process) \/ Think(_process) \/ Eat(_process))"#))
-        #expect(try rendered.plusCalBundle().tla.contains("fair process"))
     }
 
     @Test("every Dining Philosophers graph edge replays through application dispatch")

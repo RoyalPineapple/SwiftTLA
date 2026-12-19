@@ -194,8 +194,7 @@ struct TypeOKPredicate {
 
 extension IRProgram {
     /// The name of the `TypeOK` invariant, its definition for the root module and the standard modules the
-    /// module must extend for it, or nil when no state variable's type gives a conjunct. The direct module and
-    /// the PlusCal module write the same names.
+    /// module must extend for it, or nil when no state variable's type gives a conjunct.
     func typeOK(configuredIntegers: Bool) throws -> (name: String, definition: String, modules: Set<StandardModule>)? {
         let reserved = declaredNames.union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(binderNames.values).union(behavior.actions.map(\.renderedName)).union(exportedFunctions.names.values)

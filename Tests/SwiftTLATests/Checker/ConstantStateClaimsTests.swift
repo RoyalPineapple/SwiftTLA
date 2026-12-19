@@ -38,7 +38,6 @@ struct ConstantStateClaimsTests {
                               "initialWitness == (~(TRUE))", "absentWitness == (~(FALSE))",
                               "configuredWitness == (~(enabled))"] {
                 #expect(rendered.tlaBundle.tla.contains(predicate + " /\\ (value = value)"))
-                #expect(try rendered.plusCalBundle().root.tla.contains(predicate + " /\\ (value = value)"))
             }
         }
     }

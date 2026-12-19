@@ -77,7 +77,7 @@ struct SharedDefinitionInstanceExportTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
-    @Test("a model with an algorithm writes the shared definition once in both modules")
+    @Test("a model with an algorithm writes the shared definition once")
     func sharesDefinitionBesideAnAlgorithm() throws {
         let count = Var<Int>("count")
         let flag = Var<Bool>("flag")
@@ -95,15 +95,10 @@ struct SharedDefinitionInstanceExportTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         #expect(program.functions.count == 2)
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        for text in [module.renderedModuleSource, plusCal] {
-            #expect(text.contains("\nRECURSIVE Same(_)\nSame(input) == input\n"))
-            #expect(!text.contains("resolvedFunction"))
-        }
+        #expect(module.renderedModuleSource.contains("\nRECURSIVE Same(_)\nSame(input) == input\n"))
+        #expect(!module.renderedModuleSource.contains("resolvedFunction"))
         #expect(module.renderedModuleSource.contains("== Same(count) IN "))
         #expect(module.renderedModuleSource.contains("== Same(flag) IN "))
-        #expect(plusCal.contains("= Same(count)"))
-        #expect(plusCal.contains("= Same(flag)"))
     }
 
     @Test("a function without a definition is called under the name of the instance that has one")

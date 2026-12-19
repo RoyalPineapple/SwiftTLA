@@ -1,8 +1,6 @@
 extension StateExpr {
     private enum ReplacementTarget: Hashable {
         case variable(String)
-        case processLocalFamily(String)
-        case currentProcess
     }
 
     private struct Replacements {
@@ -40,14 +38,6 @@ extension StateExpr {
     package static func substituteVariables(_ values: [String: StateExpr], in expr: StateExpr) -> StateExpr {
         let replacements = Dictionary(uniqueKeysWithValues: values.map { (ReplacementTarget.variable($0.key), $0.value) })
         return replace(in: expr, using: Replacements(replacements))
-    }
-
-    package func replacingCurrentProcess(with replacement: StateExpr) -> StateExpr {
-        Self.replace(in: self, using: Replacements([.currentProcess: replacement]))
-    }
-
-    package func replacingProcessLocalFamily(named name: String, with replacement: StateExpr) -> StateExpr {
-        Self.replace(in: self, using: Replacements([.processLocalFamily(name): replacement]))
     }
 
     package static func substituteVariables(
@@ -90,9 +80,7 @@ extension StateExpr {
         case .sourceIssue, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter: return expr
         case .setCheckingRegister(let reference, let value): return .setCheckingRegister(reference, sub(value))
         case .variable(let name): return replacements.values[.variable(name)] ?? expr
-        case .processLocalFamily(let name): return replacements.values[.processLocalFamily(name)] ?? expr
-        case .currentProcess: return replacements.values[.currentProcess] ?? expr
-        case .programCounter, .procedureStack: return expr
+        case .processLocalFamily, .currentProcess, .programCounter, .procedureStack: return expr
         case .value, .typedEmptySet, .integerSet, .stringSet, .typeParameterValues, .controlLocation: return expr
         case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map { sub($0) })
         case .add(let l, let r): return .add(sub(l), sub(r))
@@ -453,7 +441,7 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies,
+            dependencies: dependencies,
             declaredResultType: declaredResultType, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

@@ -9,7 +9,7 @@ import SwiftTLA
 ///     4 Lower       DeclTable, Lowerer.lower                  linked AST                 LoweredModule (untyped IR)
 ///     5 TypeCheck   TypeChecker.checkProgram                  LoweredModule, Swift types CheckedIR
 ///     6 Specialize  Specializer.resolve                       CheckedIR                  specialized storage
-///     7 Emit        SwiftEmitter, TLAEmitter, PlusCalEmitter  IRProgram                  Swift, TLA+, PlusCal, TLC .cfg
+///     7 Emit        SwiftEmitter, TLAEmitter                  IRProgram                  Swift, TLA+, TLC .cfg
 ///
 /// Every pass is a pure function of its input. `ModelSourceCompiler` runs pass 1 and then the two steps below;
 /// `MacroCompilation` and `LoweredModule`'s rendering run pass 7.

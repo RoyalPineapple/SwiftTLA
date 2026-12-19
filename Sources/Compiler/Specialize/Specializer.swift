@@ -1,16 +1,5 @@
 import SwiftTLA
 
-private struct PlusCalTranslationNames {
-    let declared: Set<String>
-    /// The translator renames a variable, parameter or label that it finds twice to `name_` plus a suffix.
-    let renamed: [String]
-
-    func allows(_ name: String) -> Bool {
-        isPlusCalDeclarationName(name) && !declared.contains(name)
-            && !renamed.contains { name.hasPrefix($0 + "_") }
-    }
-}
-
 private struct CheckedCallSite: Hashable {
     let expression: IRExpr
     let function: ResolvedFunctionID?
@@ -29,7 +18,6 @@ func specialize(_ checked: CheckedIR, inputs: CompiledTypeInputs) throws -> IRPr
     return try Specializer(checked: checked, inputs: inputs, authoredNames: authoredNames,
         operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
         nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
-        plusCalDefineOperators: inputs.plusCalDefineOperators,
         declaredParameters: operators.definitions.mapValues(\.parameters),
         eagerOperators: Set(operators.definitions.values.filter(\.evaluatesArgumentsEagerly).map(\.id))).resolve()
 }
@@ -57,8 +45,6 @@ private final class Specializer {
     let operatorNames: [OperatorID: String]
     /// The operators of imported modules, with the text a call by name would mean.
     let importedDefinitions: [OperatorID: ImportedDefinition]
-    /// The module's own definitions that the author placed in the PlusCal `define` section.
-    let plusCalDefineOperators: Set<OperatorID>
     /// The local operators declared in a LET of this module's own text: in a root expression, in one of the
     /// module's own definitions, or in another such local operator.
     var localOperators: Set<OperatorID> = []
@@ -87,12 +73,11 @@ private final class Specializer {
 
     init(checked: CheckedIR, inputs: CompiledTypeInputs, authoredNames: [OperatorID: String],
          operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int,
-         plusCalDefineOperators: Set<OperatorID> = [], declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:],
+         declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:],
          eagerOperators: Set<OperatorID> = []) {
         self.eagerOperators = eagerOperators
         self.declaredParameters = declaredParameters
         self.nextBinder = nextBinder
-        self.plusCalDefineOperators = plusCalDefineOperators
         self.importedDefinitions = importedDefinitions
         self.authoredNames = authoredNames
         self.operatorNames = operatorNames
@@ -105,7 +90,6 @@ private final class Specializer {
     func resolve() throws -> IRProgram.Storage {
         var behavior = try checked.behavior.map(root)
         behavior.outlineGuards()
-        let authoredAlgorithm = try checked.authoredAlgorithm.map { try $0.map(root) }
         let replacements = try checked.formalModuleReplacements.map {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try root($0.expression))
@@ -145,25 +129,17 @@ private final class Specializer {
             localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
             importedFunctionDefinitions: imported,
             specializedFunctionNames: specializedFunctionNames(),
-            plusCalDefineFunctions: Set(functionIDs.compactMap { key, id -> ResolvedFunctionID? in
-                guard case .reference(let operation, _) = key.operation, plusCalDefineOperators.contains(operation),
-                      key.captures.isEmpty, key.callbacks.isEmpty else { return nil }
-                return id
-            }),
-            importedInstances: imported.isEmpty ? [:] : inputs.importedInstances(),
-            authoredAlgorithm: authoredAlgorithm)
+            importedInstances: imported.isEmpty ? [:] : inputs.importedInstances())
     }
 
     /// A function can carry its author's name only when the rename cannot change or break the module:
     /// it is an instance of a definition owned by this module, and it takes no capture or callback,
-    /// so its parameters are the author's. In a model with a PlusCal algorithm the name must also stay clear
-    /// of the names the PlusCal translator declares. Every other function keeps its generated name.
+    /// so its parameters are the author's. Every other function keeps its generated name.
     /// Several instances of one definition share the entry; the export decides whether one definition
     /// can stand for all of them (`IRProgram.exportedFunctions`).
     /// An instance whose only callbacks are its own operator parameters (`allowingCallbacks`) carries the name too:
     /// the export writes it with the author's parameters (`OperatorParameterExport`).
     func authoredFunctionNames(allowingCallbacks higherOrder: Set<ResolvedFunctionID> = []) -> [ResolvedFunctionID: String] {
-        let translated = plusCalTranslationNames()
         var names: [ResolvedFunctionID: String] = [:]
         var owners: [String: Set<OperatorID>] = [:]
         for (key, id) in functionIDs {
@@ -171,8 +147,7 @@ private final class Specializer {
                   key.captures.isEmpty, key.callbacks.isEmpty || higherOrder.contains(id),
                   let name = authoredNames[operation],
                   // Generated declarations and locals of the export start with an underscore.
-                  isTLADeclarationName(name), !name.hasPrefix("_"),
-                  translated.map({ $0.allows(name) }) ?? true else { continue }
+                  isTLADeclarationName(name), !name.hasPrefix("_") else { continue }
             names[id] = name
             owners[name, default: []].insert(operation)
         }
@@ -186,7 +161,6 @@ private final class Specializer {
     /// other declaration or bound name has it, and only if every function with the name has the same text
     /// (`IRProgram.exportedFunctions`).
     func localFunctionNames() -> [ResolvedFunctionID: String] {
-        let translated = plusCalTranslationNames()
         var operators: [String: Set<OperatorID>] = [:]
         for (id, name) in operatorNames { operators[name, default: []].insert(id) }
         var names: [ResolvedFunctionID: String] = [:]
@@ -195,8 +169,7 @@ private final class Specializer {
                   localOperators.contains(operation), key.callbacks.isEmpty,
                   let name = operatorNames[operation],
                   operators[name, default: []].isSubset(of: localOperators),
-                  isTLADeclarationName(name), !name.hasPrefix("_"),
-                  translated.map({ $0.allows(name) }) ?? true else { continue }
+                  isTLADeclarationName(name), !name.hasPrefix("_") else { continue }
             names[id] = name
         }
         return names
@@ -218,15 +191,13 @@ private final class Specializer {
     /// The export writes a copy it does not call by name under this name, suffixed where the name is taken.
     /// Copies with callbacks are written once with their operator parameters (`OperatorParameterExport`).
     func specializedFunctionNames() -> [ResolvedFunctionID: String] {
-        let translated = plusCalTranslationNames()
         var names: [ResolvedFunctionID: String] = [:]
         for (key, id) in functionIDs {
             guard case .reference(let operation, _) = key.operation,
                   authoredNames[operation] == nil, !localOperators.contains(operation),
                   let qualified = operatorNames[operation],
                   let name = qualified.split(separator: "!").last.map(String.init),
-                  isTLADeclarationName(name), !name.hasPrefix("_"),
-                  translated.map({ $0.allows(name) }) ?? true else { continue }
+                  isTLADeclarationName(name), !name.hasPrefix("_") else { continue }
             names[id] = name
         }
         return names
@@ -239,19 +210,6 @@ private final class Specializer {
             scopes[id] = .init(declaringFunctions: letDeclaringFunctions[functionOperators[id.ordinal]] ?? [])
         }
         return scopes
-    }
-
-    /// The names that the PlusCal translator declares beside the model's definitions. The compiler does not
-    /// allocate them, so a definition that would meet one keeps its generated name.
-    private func plusCalTranslationNames() -> PlusCalTranslationNames? {
-        guard let algorithm = checked.authoredAlgorithm else { return nil }
-        let variables = inputs.layout.variables.map(\.formalName)
-        let labels = inputs.layout.controlLocations.map(\.formalName)
-        return .init(
-            declared: Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
-                "defaultInitValue", "Done", "Error", algorithm.name]
-                + labels + algorithm.processes.map(\.name) + inputs.layout.procedures.map(\.name)),
-            renamed: variables + labels)
     }
 
     func require<Value>(_ value: Value?) throws -> Value {

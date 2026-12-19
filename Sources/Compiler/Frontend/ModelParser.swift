@@ -48,7 +48,7 @@ package struct DeclarationLocations: Sendable {
     }
 
     func processDomainOffset(for diagnosticPath: String) -> Int? {
-        let prefix = "authoredPlusCal.processes["
+        let prefix = "processes["
         guard diagnosticPath.hasPrefix(prefix),
               let close = diagnosticPath.firstIndex(of: "]"),
               let index = Int(diagnosticPath[diagnosticPath.index(diagnosticPath.startIndex,

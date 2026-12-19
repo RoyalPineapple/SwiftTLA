@@ -35,27 +35,6 @@ struct TypedSelectionTests {
         #expect(renderedAction == #"advance == (IF (\E __SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)) THEN (LET __atomic_0 == (LET __IncreasingSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)} IN (CHOOSE __SELECT_MEMBER__ \in __IncreasingSelection_choiceCandidates0 : (\A __IncreasingSelection_choiceOther1 \in __IncreasingSelection_choiceCandidates0 : __SELECT_MEMBER__ <= __IncreasingSelection_choiceOther1))) IN (TRUE /\ position' = __atomic_0)) ELSE FALSE)"#)
     }
 
-    @Test("Authored PlusCal guards empty choice before evaluating it")
-    func plusCalGuardsSelectionFailure() throws {
-        let rendered = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render()
-        let direct = rendered.tlaBundle.root.tla
-        let plusCal = try rendered.plusCalBundle().root.tla
-        let failure = try #require(direct.split(separator: "\n").first {
-            $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
-        })
-        #expect(plusCal.split(separator: "\n").contains(failure))
-        let action = try #require(direct.split(separator: "\n").first { $0.hasPrefix("advance ==") })
-        let guardStart = try #require(action.range(of: "IF "))
-        let guardEnd = try #require(action.range(of: " THEN "))
-        let condition = action[guardStart.upperBound..<guardEnd.lowerBound]
-        let lines = plusCal.split(separator: "\n")
-        let choiceLine = try #require(lines.firstIndex { $0.contains("with (__atomic_0 =") && $0.contains("(CHOOSE ") })
-        #expect(choiceLine > 0)
-        if choiceLine > 0 {
-            #expect(lines[choiceLine - 1].trimmingCharacters(in: .whitespaces) == "when \(condition);")
-        }
-    }
-
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
         let model = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift")

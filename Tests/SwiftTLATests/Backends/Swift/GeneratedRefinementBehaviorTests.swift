@@ -72,16 +72,12 @@ struct GeneratedRefinementBehaviorTests {
         let configured = try importingValues(
             compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift").render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true)),
             name: "ConfiguredCollectionSafety")
-        let authored = try configured.plusCalBundle()
-        #expect(authored.cfg == configured.tlaBundle.cfg)
-        #expect(authored.provenance == configured.tlaBundle.provenance)
-        for bundle in [configured.tlaBundle, authored] {
-            #expect(bundle.tla.contains("CONSTANTS one_, two\n"))
-            #expect(bundle.tla.contains("one <- (one_)"))
-            #expect(bundle.cfg.contains("CONSTANT one_ = one\n"))
-            #expect(!bundle.cfg.contains("CONSTANT input"))
-            #expect(!bundle.cfg.contains("INVARIANT Shape\n"))
-        }
+        let bundle = configured.tlaBundle
+        #expect(bundle.tla.contains("CONSTANTS one_, two\n"))
+        #expect(bundle.tla.contains("one <- (one_)"))
+        #expect(bundle.cfg.contains("CONSTANT one_ = one\n"))
+        #expect(!bundle.cfg.contains("CONSTANT input"))
+        #expect(!bundle.cfg.contains("INVARIANT Shape\n"))
     }
 
     @Test("safety refinement frames cover the complete abstract declaration")
@@ -194,9 +190,7 @@ struct GeneratedRefinementBehaviorTests {
 
         let collision = try source.linkingGeneratedRefinement("__SwiftTLAParameter0_", instance: "__SwiftTLAParameter0",
             target: fairTarget, behavior: .initialAndNext, parameters: [("N", "1")], state: [("value", concreteField)])
-        for bundle in [collision.tlaBundle, try collision.plusCalBundle()] {
-            #expect(bundle.root.tla.contains("__SwiftTLAParameter0__ == INSTANCE FairRefinementTarget "))
-            #expect(bundle.root.tla.contains("__SwiftTLAParameter0_ == __SwiftTLAParameter0__!Init"))
-        }
+        #expect(collision.tlaBundle.root.tla.contains("__SwiftTLAParameter0__ == INSTANCE FairRefinementTarget "))
+        #expect(collision.tlaBundle.root.tla.contains("__SwiftTLAParameter0_ == __SwiftTLAParameter0__!Init"))
     }
 }

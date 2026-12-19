@@ -488,10 +488,8 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
-        let plusCal = try outputs.plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
-            #expect(plusCal.contains("\(location.formalName):"))
         }
         let processStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")
@@ -1282,8 +1280,7 @@ struct CompilerPipelineCanonicalizationTests {
             projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
             variableTypes: program.variableTypes,
             checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
-            binderNames: program.binderNames, functions: program.functions,
-            authoredAlgorithm: program.authoredAlgorithm)
+            binderNames: program.binderNames, functions: program.functions)
     }
 
     @Test("variable initialization follows dependencies instead of declaration order")

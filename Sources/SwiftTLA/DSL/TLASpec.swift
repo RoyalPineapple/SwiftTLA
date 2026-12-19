@@ -321,11 +321,10 @@ public struct TLASpec: Sendable {
   package var generatedModelInstances: [any GeneratedModelInstanceSource] = []
   package var generatedRefinements: [any GeneratedModelRefinementSource] = []
   package var symmetrySets: [SymmetrySet]
-  /// The authored Algorithm declaration that supplies the compiled PlusCal plan.
+  /// The authored Algorithm declaration that the compiler lowers to actions over the program counter.
   package var sourceAlgorithms: [Algorithm]
   package var observesTransitionEffects = false
   package var sourceAtomicSteps: [AtomicStep] = []
-  package var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
   package var diagnostics: [SourceParseDiagnostic] = []
@@ -367,7 +366,6 @@ public struct TLASpec: Sendable {
     self.refinements = refinements
     self.symmetrySets = symmetrySets
     self.sourceAlgorithms = sourceAlgorithms
-    self.authoredPlusCalAlgorithmPlan = nil
     self.algorithmPhase = sourceAlgorithms.isEmpty ? .lowered : .source
   }
 
@@ -406,13 +404,6 @@ package struct StateView: SpecComponent {
         self.expression = expression
     }
 }
-/// The legal source section for a declaration in an authored PlusCal module.
-public enum AuthoredPlusCalDeclarationPhase: Sendable, Hashable {
-  case prelude
-  case define
-  case postTranslation
-}
-
 package struct VarDecl: SpecComponent, Sendable {
   package let name: String
   package let tlaName: String?
@@ -545,27 +536,24 @@ public func FormalDefinition(
   _ name: String,
   parameters: [FormalParameter],
   body: StateExpr,
-  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
   dependsOn: [String] = []
 ) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body, plusCalPhase: plusCalPhase, plusCalDependencies: dependsOn))
+  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body, dependencies: dependsOn))
 }
 
 public func FormalDefinition<Body: StateExprConvertible>(
   _ name: String,
   parameters: [FormalParameter],
   body: Body,
-  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
   dependsOn: [String] = []
 ) -> FormalOperatorDecl {
-  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body.stateExpr, plusCalPhase: plusCalPhase, plusCalDependencies: dependsOn))
+  FormalOperatorDecl(FormalOperatorDefinition(name: name, parameters: parameters, body: body.stateExpr, dependencies: dependsOn))
 }
 
 /// Declares a unary executable formal operator and keeps raw AST values internal.
 public func FormalDefinition<Input: TLAValueType>(
   _ name: String,
   taking: Input.Type,
-  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
   dependsOn: [String] = [],
   body: (Expr<Input>) -> some StateExprConvertible
 ) -> FormalOperatorDecl {
@@ -574,8 +562,7 @@ public func FormalDefinition<Input: TLAValueType>(
     name: name,
     parameters: [.value(parameter, typeName: swiftSurfaceTypeName(for: Input.self))],
     body: body(Expr<Input>(.variable(parameter))).stateExpr,
-    plusCalPhase: plusCalPhase,
-    plusCalDependencies: dependsOn
+    dependencies: dependsOn
   ))
 }
 
@@ -584,7 +571,6 @@ public func FormalDefinition<First: TLAValueType, Second: TLAValueType>(
   _ name: String,
   taking: First.Type,
   _ second: Second.Type,
-  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
   dependsOn: [String] = [],
   body: (Expr<First>, Expr<Second>) -> some StateExprConvertible
 ) -> FormalOperatorDecl {
@@ -595,8 +581,7 @@ public func FormalDefinition<First: TLAValueType, Second: TLAValueType>(
     parameters: [.value(first, typeName: swiftSurfaceTypeName(for: First.self)),
                  .value(second, typeName: swiftSurfaceTypeName(for: Second.self))],
     body: body(Expr<First>(.variable(first)), Expr<Second>(.variable(second))).stateExpr,
-    plusCalPhase: plusCalPhase,
-    plusCalDependencies: dependsOn
+    dependencies: dependsOn
   ))
 }
 /// A named refinement of this specification by a module-instance specification.

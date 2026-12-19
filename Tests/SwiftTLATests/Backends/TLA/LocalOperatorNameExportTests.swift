@@ -96,7 +96,7 @@ struct LocalOperatorNameExportTests {
         #expect(!source.contains("advance("))
     }
 
-    @Test("a model with an algorithm uses the local name in both modules")
+    @Test("a model with an algorithm uses the local name")
     func exportsLocalNameBesideAnAlgorithm() throws {
         // UNVERIFIED-TEXT: the expectation was written for the builder spelling of this model.
         let source = """
@@ -120,15 +120,9 @@ struct LocalOperatorNameExportTests {
             }
             """
         let program = try CompiledModel(fixtureSource: source, declarationNamed: "LocalSteps").program
-        let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        // The PlusCal translation writes each declaration before the algorithm's translation as its own section,
-        // so a blank line separates the RECURSIVE line from its definition there.
-        for (text, separator) in [(module.renderedModuleSource, "\n"), (plusCal, "\n\n")] {
-            #expect(text.contains(
-                "\nRECURSIVE Outer(_)\(separator)Outer(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
-            #expect(!text.contains("resolvedFunction"))
-        }
+        let text = try program.renderModule().renderedModuleSource
+        #expect(text.contains("\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
+        #expect(!text.contains("resolvedFunction"))
     }
 
     // A local (LET) operator written directly in a root expression: an invariant, an action or the initial

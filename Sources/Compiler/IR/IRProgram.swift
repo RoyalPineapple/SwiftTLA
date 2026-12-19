@@ -133,9 +133,7 @@ package struct IRProgram: Sendable {
         var localFunctionScopes: [ResolvedFunctionID: LocalFunctionScope] = [:]
         var importedFunctionDefinitions: [ResolvedFunctionID: ImportedDefinition] = [:]
         var specializedFunctionNames: [ResolvedFunctionID: String] = [:]
-        var plusCalDefineFunctions: Set<ResolvedFunctionID> = []
         var importedInstances: [ModuleInstanceID: ImportedInstance] = [:]
-        var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
     }
 
     private let storage: Storage
@@ -187,11 +185,8 @@ package struct IRProgram: Sendable {
     /// The operator's name for each function that is the root's copy of an imported operator. The export writes
     /// a copy that it does not call by its own name under this name, with a numeric suffix where it is taken.
     var specializedFunctionNames: [ResolvedFunctionID: String] { storage.specializedFunctionNames }
-    /// The instances of the definitions that the author placed in the PlusCal `define` section.
-    var plusCalDefineFunctions: Set<ResolvedFunctionID> { storage.plusCalDefineFunctions }
     /// The named instances whose `INSTANCE` line the export can write.
     var importedInstances: [ModuleInstanceID: ImportedInstance] { storage.importedInstances }
-    var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { storage.authoredAlgorithm }
 
     package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
@@ -440,45 +435,6 @@ extension IRProgram {
             guard binderNames[binder] != nil else {
                 throw Self.incompleteResolution(path(of: scope.owner), "no declaration for binder \(binder.ordinal)")
             }
-        case .plusCalProcedure(let id):
-            guard let declaration = layout.procedure(id), declaration.algorithm == authoredAlgorithm?.algorithmName else {
-                throw Self.incompleteResolution("authoredPlusCal.procedures", "no local procedure declaration for \(id.ordinal)")
-            }
-        case .plusCalDestination(let target):
-            guard variableTypes[target] != nil else {
-                throw Self.incompleteResolution(path(of: scope.owner), "no state declaration for destination \(target.ordinal)")
-            }
-        case .plusCalStep(let label):
-            guard let owner = plusCalOwner(scope), layout.controlLocation(label)?.owner == owner else {
-                throw Self.incompleteResolution(path(of: scope.owner), "step \(label.ordinal) belongs to a different or missing control owner")
-            }
-        case .plusCalTransfer(let id):
-            guard let algorithm = authoredAlgorithm?.algorithmName,
-                  let owner = plusCalOwner(scope),
-                  let destination = layout.controlLocation(id),
-                  destination.owner == owner || destination.owner == .generated(algorithm: algorithm,
-                      purpose: CompilerControlSymbol.done.rawValue) else {
-                throw Self.incompleteResolution(path(of: scope.owner), "exit \(id.ordinal) belongs to a different or missing control owner")
-            }
-        case .plusCalCall(let id, let count):
-            guard let procedure = authoredAlgorithm?.procedures.first(where: { $0.id == id }),
-                  procedure.parameters.count == count else {
-                throw Self.incompleteResolution(path(of: scope.owner), "call \(id.ordinal) has no matching procedure signature")
-            }
-        }
-    }
-
-    private func plusCalOwner(_ scope: IRStructuralScope) -> ControlOwner? {
-        guard let plan = authoredAlgorithm else { return nil }
-        switch scope.owner {
-        case .sequential:
-            return .sequential(algorithm: plan.algorithmName)
-        case .process(let index):
-            return .process(algorithm: plan.algorithmName, ordinal: index, typeName: plan.processes[index].swiftType)
-        case .procedure(let id):
-            return layout.procedure(id).map { .procedure(algorithm: plan.algorithmName, name: $0.name) }
-        default:
-            return nil
         }
     }
 }

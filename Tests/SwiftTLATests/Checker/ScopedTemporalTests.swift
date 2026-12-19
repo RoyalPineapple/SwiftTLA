@@ -16,7 +16,6 @@ struct ScopedTemporalTests {
         #expect(Set(graph.temporalResults.keys) == [.Bounded, .Started, .Recurs, .Settles, .Responds])
         #expect(graph.temporalResults.values.allSatisfy { $0.status == .satisfied })
         let rendered = try renderCorpusValidation(scenario)
-        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
         #expect(try normalizedMemberDefinition("Recurs", in: rendered.tlaBundle.tla)
             == "Recurs == (\\A _process \\in members : []<>(value = _process))")
         #expect(try normalizedMemberDefinition("Settles", in: rendered.tlaBundle.tla)

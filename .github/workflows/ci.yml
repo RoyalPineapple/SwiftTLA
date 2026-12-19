@@ -362,23 +362,6 @@ jobs:
           python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$result"
 
-      - name: Export the selected ports for the independent PlusCal checker
-        if: matrix.suite == 'upstream-examples'
-        run: |
-          swift run --configuration debug --skip-build tlc-validate oracle export-pluscal \
-            --output .build/canonical-corpus-export \
-            --swift-tla-sha "${{ env.SWIFT_TLA_SHA }}" \
-            bakery boulanger kvsnap
-
-      - name: Upload the revision-bound PlusCal inputs
-        if: matrix.suite == 'upstream-examples'
-        uses: actions/upload-artifact@v6
-        with:
-          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
-          path: .build/canonical-corpus-export
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Retain Swift test stack samples
         if: always()
         uses: actions/upload-artifact@v6
@@ -408,31 +391,12 @@ jobs:
       - run: scripts/generate-engine-machines.sh --check
 
   canonical-corpus-export:
-    # A required check, so it reports on every run. The export itself is an upstream example
-    # action: it is checked only on a manual run with upstream_examples.
-    needs: [changes, swift-test-suites]
-    if: ${{ always() }}
+    # The corpus export is gone with the PlusCal writer. This name is still a required check on
+    # main, so it reports until the owner takes it out of branch protection; then delete this job.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Report that the export was not requested
-        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.upstream_examples }}
-        run: echo "The corpus export runs only on a manual run with upstream_examples."
-      - uses: actions/download-artifact@v5
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upstream_examples }}
-        with:
-          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
-          path: corpus
-      - name: Check the published corpus against its revision and file hashes
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upstream_examples }}
-        working-directory: corpus
-        run: |
-          jq -e --arg sha "$SWIFT_TLA_SHA" '
-            .schema == "CanonicalCorpusExport" and .swiftTLASHA == $sha and
-            (.cases | map(.module | ascii_downcase) | sort) == ["bakery", "boulanger", "kvsnap"] and
-            all(.cases[]; (.files | length) >= 4)
-          ' manifest.json
-          jq -r '.cases[].files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum --strict --check
+      - run: echo "Nothing is exported any more. Remove this check from branch protection, then this job."
 
   swift-tests:
     name: swift-tests

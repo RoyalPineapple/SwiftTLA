@@ -9,9 +9,6 @@ struct IRStructuralScope {
         case scenario(String)
         case refinement(String)
         case function(ResolvedFunctionID)
-        case sequential
-        case process(Int)
-        case procedure(ProcedureID)
     }
 
     indirect enum Bindings {
@@ -57,11 +54,6 @@ enum IRStructuralNode {
     case action(CompiledAction)
     case actionDestination(VariableID)
     case actionBinder(BinderID)
-    case plusCalDestination(VariableID)
-    case plusCalProcedure(ProcedureID)
-    case plusCalStep(ControlLocationID)
-    case plusCalTransfer(ControlLocationID)
-    case plusCalCall(ProcedureID, argumentCount: Int)
 }
 
 /// Reading visits each occurrence and returns existing storage. Only rewrites build new values.

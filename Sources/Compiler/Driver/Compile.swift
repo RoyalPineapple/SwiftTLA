@@ -22,7 +22,7 @@ extension TLASpec {
                 path: "specification.name",
                 expected: "a formal module identifier that is not a reserved word",
                 actual: name,
-                nextSafeAction: "Use an ASCII identifier that is not reserved by TLA+ or PlusCal."
+                nextSafeAction: "Use an ASCII identifier that is not reserved by TLA+."
             )
         }
 
@@ -281,19 +281,13 @@ extension TLASpec {
                 CompiledValue(formal: try lowerer.closedValue(expression, at: path))
             }
         }
-        let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
-        if sourceAlgorithms.count == 1, let plan = authoredPlusCalAlgorithmPlan {
-            authoredAlgorithm = (try lowerer.authoredPlusCalPlan(plan), try AuthoredPlusCalDeclarationOrder(source: self))
-        } else {
-            authoredAlgorithm = nil
-        }
+        let hasAlgorithm = sourceAlgorithms.count == 1
+        if hasAlgorithm { try lowerer.requireImmutableProcessPopulations(sourceAlgorithms[0].model) }
         let refinements = try compiledRefinements(lowerer: &lowerer, layout: layout, semantics: semantics)
         let compiledGenerated = try compiledGeneratedRefinements(
             lowerer: &lowerer, layout: layout, semantics: semantics)
         semantics.operators = lowerer.operators
         semantics.operators.resolveDependencies()
-        let parameterVariables = Dictionary(uniqueKeysWithValues:
-            (authoredAlgorithm?.plan.procedures ?? []).flatMap { zip($0.parameters, $0.parameterVariables) })
         let standardModules = Set(extendsModules + [.finiteSets, .sequences]
             + (symmetrySets.isEmpty ? [] : [.tlc])).union(lowerer.requiredStandardModules)
         let importedNames = Set(standardModules.flatMap(\.exportedDeclarationNames))
@@ -306,7 +300,7 @@ extension TLASpec {
         operatorReservations.formUnion(semantics.behavior.fairnessProfiles.map(\.operatorName))
         operatorReservations.formUnion(["Init", "Next", "Spec", "vars"])
         operatorReservations.formUnion(tlaPredefinedIdentifierNames)
-        if authoredAlgorithm != nil { operatorReservations.insert("Terminating") }
+        if hasAlgorithm { operatorReservations.insert("Terminating") }
         if semantics.behavior.constraint != nil { operatorReservations.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { operatorReservations.insert("ActionConstraint") }
         for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
@@ -322,7 +316,7 @@ extension TLASpec {
             .union(importedNames)
             .union(tlaPredefinedIdentifierNames)
             .union(lowerer.modelValueNames).union(knownModelValues)
-            .union(bindings.binders.filter { parameterVariables[$0.key] == nil }.values)
+            .union(bindings.binders.values)
             .union(bindings.operatorNames.values)
             .union(symmetrySets.map { "Symm\($0.variableName)" })
             .union(incomingModuleParameters.map(\.operatorName))
@@ -332,7 +326,7 @@ extension TLASpec {
         if semantics.behavior.constraint != nil { occupied.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied
-        if authoredAlgorithm != nil { propertyReservations.insert("Terminating") }
+        if hasAlgorithm { propertyReservations.insert("Terminating") }
         layout.resolvePropertyNames(reserving: propertyReservations,
             actionDeclarations: semantics.behavior.actions.map(\.declaration), directBehavior: sourceAlgorithms.isEmpty)
         occupied.insert(layout.specificationName)
@@ -348,7 +342,7 @@ extension TLASpec {
         }
         occupied.formUnion(propertyNames.values)
         var variableReservations = occupied
-        if authoredAlgorithm != nil { variableReservations.insert("Terminating") }
+        if hasAlgorithm { variableReservations.insert("Terminating") }
         let nameRequests = parameters.map { ($0.reference.name, $0.reference.tlaName) }
             + variables.map { ($0.name, $0.tlaName) }
         if nameRequests.contains(where: { $0.1 != nil }) {
@@ -375,21 +369,14 @@ extension TLASpec {
                 throw exactNameDiagnostic(parameter.reference.name, request)
             }
         }
-        let parameterNames = parameterVariables.mapValues { layout.variables[$0.ordinal].formalName }
         let resolvedBindings = CompiledBindingTable(operatorNames: bindings.operatorNames,
-            binders: bindings.binders.merging(parameterNames) { _, name in name },
-            sourceOperators: bindings.sourceOperators)
+            binders: bindings.binders, sourceOperators: bindings.sourceOperators)
         occupied.formUnion(layout.variables.map(\.formalName))
         let actions = semantics.behavior.actions
         let directNext = actions.count == 1 && actions[0].renderedName == "Next"
             && actions[0].bindings.isEmpty && !occupied.contains("Next")
         // Model values and generated operator/binder names are complete only after lowering.
-        var actionReservations = occupied
-        if authoredAlgorithm != nil, !actions.contains(where: \.isTermination) {
-            actionReservations.insert("Terminating")
-        }
-        semantics.behavior.resolveActionNames(reserving: actionReservations, preservingDirectNext: directNext)
-        try validateAuthoredProperties(algorithm: authoredAlgorithm?.plan, layout: layout)
+        semantics.behavior.resolveActionNames(reserving: occupied, preservingDirectNext: directNext)
         let constantReservations = occupied.subtracting(constants.map(\.name))
             .union(importedNames).union(tlaPredefinedIdentifierNames)
             .union(lowerer.modelValueNames).union(knownModelValues)
@@ -397,13 +384,12 @@ extension TLASpec {
             .union(resolvedBindings.operatorNames.values).union(semantics.behavior.actions.map(\.renderedName))
             .union(layout.properties.map(\.formalName)).union(layout.variables.map(\.formalName))
             .union(["Init", "Next", "Spec", "vars"])
-            .union(authoredAlgorithm == nil ? [] : ["Terminating"])
+            .union(hasAlgorithm ? ["Terminating"] : [])
         return CompiledModule(
             metadata: .init(source: self, modelValueNames: lowerer.modelValueNames,
                 reserving: constantReservations, aliasingModelValues: aliasedModelValues),
             layout: layout, bindings: resolvedBindings, semantics: semantics,
             refinements: resolvedRefinements, generatedRefinements: resolvedGenerated,
-            authoredAlgorithm: authoredAlgorithm,
             requiredStandardModules: lowerer.requiredStandardModules,
             definitionsBeforeInstances: definitionOrder.beforeInstances,
             definitionsAfterInstances: definitionOrder.afterInstances,
@@ -418,7 +404,7 @@ extension TLASpec {
         let instanceNames = Set(moduleInstances.map(\.name))
         let declaredNames = instanceNames.union(definitions.map(\.name))
         for definition in definitions {
-            for dependency in definition.plusCalDependencies where !declaredNames.contains(dependency) {
+            for dependency in definition.dependencies where !declaredNames.contains(dependency) {
                 throw CompilationDiagnostic(
                     code: .unresolvedDirectModuleDependency,
                     stage: .linking,
@@ -434,9 +420,9 @@ extension TLASpec {
         let numbers = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($1.name, $0 + 1) })
         let order = try ExportGraph.definitionOrder(
             dependencies: definitions.map { definition in
-                definition.plusCalDependencies.filter { !instanceNames.contains($0) }.compactMap { numbers[$0] }
+                definition.dependencies.filter { !instanceNames.contains($0) }.compactMap { numbers[$0] }
             },
-            readsInstance: definitions.map { !instanceNames.isDisjoint(with: $0.plusCalDependencies) })
+            readsInstance: definitions.map { !instanceNames.isDisjoint(with: $0.dependencies) })
         guard order.unplaced.isEmpty else {
             throw CompilationDiagnostic(
                 code: .cyclicDirectModuleDependency,

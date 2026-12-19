@@ -348,7 +348,6 @@ struct ReachableInvariantFailure {
                  addition.children[1], stepGuard, countValue, controlValue]
             .allSatisfy { $0.children.isEmpty })
 
-
         let rendered = try compiledFixture(CheckedExecutionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         let physicalModule = try ConfiguredInt64.checkingModuleComponents(rendered.tlaBundle.root.tla)
         _ = try #require(physicalModule.wire)
@@ -356,7 +355,7 @@ struct ReachableInvariantFailure {
         #expect(Int.min == -Int.max - 1)
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
         let direct = mathematicalModule.split(separator: "\n")
-        let action = try #require(direct.first { $0.hasPrefix("advance ==") })
+        _ = try #require(direct.first { $0.hasPrefix("advance ==") })
         let machine = try CheckedExecutionOverflow.Machine.makeMachine()
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
@@ -365,7 +364,7 @@ struct ReachableInvariantFailure {
         #expect(initial.entries.count == 2)
         #expect(initial.value(for: control) == .string("advance"))
         #expect(initial.value(for: countToken) == .int(Int.max))
-        let failure = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
+        _ = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
         let operands = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperands0 ==") })
         let operation = try #require(direct.first { $0.hasPrefix("__SwiftTLAOverflowOperation0 ==") })
         let evaluation = try #require(direct.first { $0.hasPrefix("__SwiftTLAEvaluationOK ==") })
@@ -380,23 +379,6 @@ struct ReachableInvariantFailure {
             #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
             #expect(cfg.contains("CHECK_DEADLOCK \(checkDeadlock ? "TRUE" : "FALSE")\n"))
         }
-
-        let plusCal = try rendered.plusCalBundle().root.tla.split(separator: "\n")
-        let binding = try #require(plusCal.firstIndex { $0.contains("with (__atomic_0 =") })
-        #expect(binding > 0)
-        if binding > 0 {
-            let line = plusCal[binding - 1].trimmingCharacters(in: .whitespaces)
-            let prefix = "when "
-            let defined = try #require(line.hasPrefix(prefix) && line.hasSuffix(";")
-                ? String(line.dropFirst(prefix.count).dropLast()) : nil)
-            #expect(action.contains("IF \(defined) THEN"))
-            #expect(action.contains("ELSE FALSE"))
-            #expect(failure == "__SwiftTLAOverflowFailure0 == (((pc = \"advance\")) = TRUE /\\ ~(\(defined)))")
-        }
-        #expect(plusCal.contains(failure))
-        #expect(plusCal.contains(operands))
-        #expect(plusCal.contains(operation))
-        #expect(plusCal.contains(evaluation))
     }
 
     @Test("generated subtraction preserves complete transitions and exports its overflow checks")
@@ -428,27 +410,12 @@ struct ReachableInvariantFailure {
             rendered, module: "CheckedSubtractionOverflow", operation: "subtraction", primitive: "Subtract",
             operand: #"<<"__SwiftTLA_UTF8_V1__INT64", -1, 65535, 65535, 65535>>"#
         )
-        let plusCal = try rendered.plusCalBundle().root.tla.split(separator: "\n")
-        let binding = try #require(plusCal.firstIndex { $0.contains("with (__atomic_0 =") })
-        let guardLine = plusCal[binding - 1].trimmingCharacters(in: .whitespaces)
-        let guard_ = try #require(guardLine.hasPrefix("when ") && guardLine.hasSuffix(";")
-            ? String(guardLine.dropFirst(5).dropLast()) : nil)
-        #expect(guard_ == "SwiftSubtractOK(count, -1)")
-        #expect(plusCal.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
-        #expect(plusCal.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
 
         let renderedUnderflow = try compiledFixture(CheckedSubtractionUnderflow.self, in: "NativeExecutionBoundaryTests.swift").render()
         expectConfiguredArithmetic(
             renderedUnderflow, module: "CheckedSubtractionUnderflow", operation: "subtraction", primitive: "Subtract",
             operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
         )
-        let underflowPlusCal = try renderedUnderflow.plusCalBundle().root.tla
-        #expect(underflowPlusCal.contains("SwiftSubtractOK(count, 2)"))
-        #expect(underflowPlusCal.contains("LOCAL SwiftIntMin == \(TLAValue.int(.min).description)\n"))
-        #expect(underflowPlusCal.contains("LOCAL SwiftSubtractOK(lhs, rhs) == "
-            + "IF lhs >= -1000000000 /\\ lhs <= 1000000000 /\\ rhs >= -1000000000 /\\ rhs <= 1000000000 THEN TRUE "
-            + "ELSE IF rhs > 0 THEN lhs >= SwiftIntMin + rhs ELSE IF rhs < 0 THEN lhs <= SwiftIntMax + rhs ELSE TRUE\n"))
-        #expect(underflowPlusCal.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
     }
 
     // The fixture is a struct model: its turn runs as the author's Swift method, where an overflow stops the process,

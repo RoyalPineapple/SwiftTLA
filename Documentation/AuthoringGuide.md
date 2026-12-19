@@ -440,13 +440,13 @@ Fairness says what can’t be ignored forever. With no mark, nothing is fair, an
 | --- | --- | --- |
 | `@Fair` | If it stays enabled, it eventually occurs | `WF` (weak fairness) |
 | `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs | `SF` (strong fairness) |
-| `@Unfair` | This step can wait forever. Use it only on a step of a fair process | `:-` label in PlusCal |
+| `@Unfair` | This step can wait forever. Use it only on a step of a fair process | Left out of the process’s `WF` |
 
 Rules
 
 - No mark means no promise. Nothing is fair until you say so.
 - Put the mark on the thing that’s fair: the model struct (the whole next step), one `@Action`, or one `@Process` family.
-- In a process family, each member gets its own promise, like PlusCal’s `fair process`. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step of a fair process: anywhere else there is no promise to leave out, and it is a compile error.
+- In a process family, each member gets its own promise: one `WF` for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step of a fair process: anywhere else there is no promise to leave out, and it is a compile error.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
 - Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.

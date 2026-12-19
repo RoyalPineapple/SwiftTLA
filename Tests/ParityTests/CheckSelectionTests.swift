@@ -37,7 +37,7 @@ struct CheckSelectionTests {
         }
     }
 
-    @Test("native and direct or PlusCal exports share the selected check configuration")
+    @Test("native and TLA+ exports share the selected check configuration")
     func exportsSelection() throws {
         let scenario = try #require(SelectedChecksModel.scenarios().dropFirst().first)
         let rendered = try renderCorpusValidation(scenario)
@@ -51,20 +51,15 @@ struct CheckSelectionTests {
             #expect(fields.map(\.value) == [.int(initial)])
             #expect(try start.successors(for: .advance).map(\.state.value) == nextValues)
         }
-        let plusCal = try rendered.plusCalBundle()
-        for module in [rendered.tlaBundle.root.tla, plusCal.root.tla] {
-            let variables = module.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
-            #expect(variables == ["VARIABLES value"])
-        }
+        let variables = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
+        #expect(variables == ["VARIABLES value"])
         #expect(rendered.actions.map(\.sourceName) == ["advance"])
-        #expect(plusCal.root.tla.contains("\n  advance: while (TRUE) {"))
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
         #expect(cfg.contains("INVARIANT Reached"))
         #expect(!cfg.contains("INVARIANT InitiallyZero"))
         #expect(!cfg.contains("PROPERTY StaysZero"))
-        #expect(plusCal.root.cfg == cfg)
         #expect(rendered.tlaBundle.tla == (try compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render()).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])

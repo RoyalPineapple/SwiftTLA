@@ -69,9 +69,9 @@ On branches with the manual upstream suite, automatic CI runs the ordinary
 SwiftTLATests package suite, the engine fixed-point check and camera parity.
 Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 
-- `upstream-examples` runs the parity and published port tests in Debug and
-  exports the canonical PlusCal corpus. It includes the fair Graph 7 Live
-  counterexample replay and the local counting checks.
+- `upstream-examples` runs the parity and published port tests in Debug. It
+  includes the fair Graph 7 Live counterexample replay and the local counting
+  checks.
 - `upstream` runs UpstreamParityTests in Release.
 - `scenarios` runs every registered scenario in Release. EWD840 Animation
   follows its simulation selection and must replay the AnimInv violation.
@@ -96,7 +96,7 @@ also requires swapped jug labels and missing starts to fail graph comparison,
 the original and redirected read to give different outcomes, superseded success
 and overflow, distinct formal and Unicode keys, Unicode ordered selection,
 three exploration budgets and the expected shortest path through a tie.
-It checks both fairness outcomes after official PlusCal translation, vacuity,
+It checks both fairness outcomes, vacuity,
 constraints at reached boundaries, signed arithmetic and overflow, bounded
 queues, traversal-dependent writes, VIEW and refinement. Missing, skipped
 and duplicate observations fail the job.
@@ -150,18 +150,16 @@ and duplicate observations fail the job.
     `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
     in `FairProgressMatrixTests`.
 - **Admission.** Dispatch the complete registered matrix for the candidate.
-  This includes the published upstream comparisons, temporal and symmetry checks,
-  translation witnesses and the required seed rows. The presence of an
+  This includes the published upstream comparisons, temporal and symmetry checks
+  and the required seed rows. The presence of an
   observation in ordinary CI gives no admission credit by itself.
 
 A hand-derived expectation can catch a defect common to native Swift and the
 formal export. `scripts/local-tlc-compare.sh` compares native Swift with TLC on
 SwiftTLA's generated TLA+ and CFG. A comparison with the published upstream
-module needs an upstream TLC run. The official PlusCal translator supplies a
-separate check on generated algorithm structure and selected behavior.
+module needs an upstream TLC run.
 
-`ci.yml` also runs `apple-platform-examples` and the corpus export check as
-separate jobs, and `build`, which compiles the products only so a compile error
+`ci.yml` also runs `apple-platform-examples` as a separate job, and `build`, which compiles the products only so a compile error
 shows early.
 
 No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
@@ -176,8 +174,8 @@ job reports it, the build and test jobs are skipped, and `swift-tests` passes
 only if classification, documentation and lint succeed and the three product jobs
 report the expected skips.
 
-Dispatch `ci.yml` with `upstream_examples` enabled to exercise the ports and
-produce the selected PlusCal export. Dispatch `validation-pipeline.yml` separately
+Dispatch `ci.yml` with `upstream_examples` enabled to exercise the ports.
+Dispatch `validation-pipeline.yml` separately
 for a focused TLC comparison or a full admission run. See the [commands and
 evidence requirements](../Documentation/ProductionReadiness.md#run-on-demand-checks).
 
