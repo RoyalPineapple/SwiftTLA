@@ -88,11 +88,11 @@ package struct PetersonModel {
         } && holders.count <= 1
     }
 
-    var lockPC: [Int: String] {
-        Dictionary(uniqueKeysWithValues: (1...2).map { id in
-            (id, position[id] == .noncriticalSection ? "l0"
-                : (position[id] == .criticalSection ? "cs" : (position[id] == .clearInterestFlag ? "l2" : "l1")))
-        })
+    var lockPC: TotalMap<Int, String> {
+        TotalMap(keys: 1...2) { id in
+            position[id] == .noncriticalSection ? "l0"
+                : (position[id] == .criticalSection ? "cs" : (position[id] == .clearInterestFlag ? "l2" : "l1"))
+        }
     }
 
     @TLAName("LSpec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {

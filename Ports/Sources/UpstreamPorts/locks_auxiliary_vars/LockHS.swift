@@ -118,10 +118,10 @@ package struct LockHSModel {
         }
     }
 
-    var translatedPC: [Int: String] {
-        Dictionary(uniqueKeysWithValues: (1...2).map { process in
-            (process, Self.petersonLocation(locations[process], history: acquisition, process: process))
-        })
+    var translatedPC: TotalMap<Int, String> {
+        TotalMap(keys: 1...2) { process in
+            Self.petersonLocation(locations[process], history: acquisition, process: process)
+        }
     }
 
     var flags: [Int: Bool] {

@@ -1,9 +1,7 @@
-/// A map whose key set is fixed when it is made: every key has a value, so reading one needs no unwrap.
+/// A map whose keys never change. Every key has a value, so `map[key]` returns the value, not an optional.
 ///
-/// `TotalMap` replaces a Swift dictionary whose keys never change. Its formal value is the TLA+ function with the
-/// same entries, the value of a `Dictionary` with those entries, and the reader exports it as that function:
-/// `TotalMap(keys: nodes) { _ in 0 }` is `[n \in nodes |-> 0]`, `counts[node]` is `counts[node]`, and
-/// `counts[node] = 1` is `[counts EXCEPT ![node] = 1]`. Reading or writing a key outside the map stops the program.
+/// It exports to TLA+ as a function: `TotalMap(keys: nodes) { _ in 0 }` is `[n \in nodes |-> 0]` and
+/// `counts[node] = 1` is `[counts EXCEPT ![node] = 1]`. A read or a write with a key that is not in the map crashes.
 public struct TotalMap<Key: Hashable, Value> {
     fileprivate var storage: [Key: Value]
 
@@ -135,4 +133,14 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Key: H
     var entries: [Key: Value] = [:]
     for entry in function { entries[try key(entry.key)] = try value(entry.value) }
     return TotalMap(entries)
+}
+
+/// A function-valued field handed to an abstract model that stores it as a dictionary.
+@_documentation(visibility: internal)
+@inlinable public func _refinementField<Key, Value>(_ value: [Key: Value]) -> [Key: Value] { value }
+
+/// A function-valued field handed to an abstract model that stores it as a total map.
+@_documentation(visibility: internal)
+public func _refinementField<Key, Value>(_ value: [Key: Value]) -> TotalMap<Key, Value> {
+    TotalMap(storage: value)
 }

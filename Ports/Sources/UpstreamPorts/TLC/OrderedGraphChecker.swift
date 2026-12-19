@@ -144,7 +144,7 @@ package struct OrderedGraphChecker {
     /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
     /// a run: `L` stays a dictionary, and its one value at `node` is read as that value among its values.
     static func level(of node: Int, in levels: [Int: Int]) -> Int {
-        #choose(from: Set(levels.values)) { level in levels[node] == level }
+        #choose(from: Set(levels.values)) { found in levels[node] == found }
     }
 
     var startsAtLevelZero: Bool {

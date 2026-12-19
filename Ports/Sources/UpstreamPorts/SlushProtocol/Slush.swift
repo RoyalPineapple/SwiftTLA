@@ -115,8 +115,7 @@ package struct SlushModel {
     @TLAName("WaitForQueryMessageOrTermination") @Action mutating func wait(@In(\Self.slushQueryProcess) process: ID) throws {
         try #when(locations[process] == .wait)
         let requested = message.contains { entry in
-            if case .query(_, let dst, _) = entry, dst == process { return true }
-            return false
+            if case .query(_, let dst, _) = entry { dst == process } else { false }
         }
         try #when(requested || message == finished)
         locations[process] = message == finished ? Location.queryLoop : Location.respond
@@ -125,8 +124,7 @@ package struct SlushModel {
     @TLAName("RespondToQueryMessage") @Action mutating func respond(@In(\Self.slushQueryProcess) process: ID) throws {
         try #when(locations[process] == .respond)
         let request = try #oneOf(message.filter { entry in
-            if case .query(_, let dst, _) = entry, dst == process { return true }
-            return false
+            if case .query(_, let dst, _) = entry { dst == process } else { false }
         })
         // `request` is a query, so the `default` arms below are never taken.
         let requester = switch request {

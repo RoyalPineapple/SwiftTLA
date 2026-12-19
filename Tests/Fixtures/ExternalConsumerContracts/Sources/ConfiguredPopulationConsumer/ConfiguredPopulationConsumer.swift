@@ -12,11 +12,11 @@ struct DeviceContract {
     }
 
     @In(Set<Set<DeviceID>>([[.east], [.west], [.east, .west]])) let devices: Set<DeviceID>
-    private(set) var phase: [DeviceID: Int]
+    private(set) var phase: TotalMap<DeviceID, Int>
 
     init(devices: Set<DeviceID>) {
         self.devices = devices
-        phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
+        phase = TotalMap(keys: devices, repeating: 0)
     }
 
     @TLAName("advance") @Process
@@ -25,11 +25,11 @@ struct DeviceContract {
     }
 
     @TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
-        phase[device] = phase[device]! + 1
+        phase[device] += 1
     }
 
     @TLAName("NonnegativePhase") @Invariant var nonnegativePhase: Bool {
-        devices.allSatisfy { device in phase[device]! >= 0 }
+        devices.allSatisfy { device in phase[device] >= 0 }
     }
 }
 
@@ -48,12 +48,12 @@ do {
 }
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Terminating),
+guard machine.state.phase == TotalMap([.east: 0, .west: 0]), try !machine.isEnabled(.Terminating),
       try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
 try machine.step(.advance(process: .east))
-guard machine.state.phase == [.east: 1, .west: 0] else {
+guard machine.state.phase == TotalMap([.east: 1, .west: 0]) else {
     throw FixtureError.invalidTransition
 }
 guard try machine.formalCall(for: .advance(process: .east)) ==
@@ -89,7 +89,7 @@ do {
     try singleton.step(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
-    guard singleton.state.phase == [.east: 0] else {
+    guard singleton.state.phase == TotalMap([.east: 0]) else {
         throw FixtureError.invalidRejectedAction
     }
 }

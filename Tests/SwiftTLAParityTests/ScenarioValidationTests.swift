@@ -105,7 +105,7 @@ private func exhaustSafety<Scenario: ModelValidationScenario>(
     if let view = budget.view {
         // NanoBlockchain projects the ledger and messages. The name alone cannot identify that projection.
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("\(view) == ") }
-        try #require(definitions.map(String.init) == ["\(view) == <<distributedLedger, received>>"])
+        try #require(definitions.map(String.init) == ["\(view) == [ledgers |-> distributedLedger, received |-> received]"])
     }
     if id.hasPrefix("nano-") {
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("HashOf(b) ==") }

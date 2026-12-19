@@ -36,7 +36,8 @@ extension SwiftEmitter {
             let local = "_field\(field.id.ordinal)"
             let input: String
             if field.id == pc.id {
-                input = "[\(try swiftType(processType)): Swift.String]"
+                // Every process has a location, so the control field is a total map.
+                input = "SwiftTLA.TotalMap<\(try swiftType(processType)), Swift.String>"
             } else if case .dictionary(let key, let value) = type, containsSourceNominal(key) {
                 input = "[\(try swiftType(key)): \(try swiftType(value))]"
             } else {
@@ -50,9 +51,12 @@ extension SwiftEmitter {
             let storage = try swiftType(type)
             if field.id == pc.id || input != storage {
                 let value = field.id == pc.id ? "try _location(entry.value)" : "entry.value"
+                let entries = field.id == pc.id
+                    ? "try SwiftTLA._nativeCheckedProjection(mapped.\(name)) as [\(try swiftType(processType)): Swift.String]"
+                    : "mapped.\(name)"
                 conversions.append("""
                 var \(local): \(try swiftType(type)) = [:]
-                for entry in mapped.\(name) {
+                for entry in \(entries) {
                     guard \(local).updateValue(\(value), forKey: entry.key) == nil else {
                         throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: slot.formalName)))
                     }
@@ -138,6 +142,10 @@ extension SwiftEmitter {
             // The abstract model receives a dictionary keyed by a source type as a Swift dictionary.
             if case .dictionary(let key, _) = expression.resultType, containsSourceNominal(key) {
                 return "\(binding.fieldName): SwiftTLA._refinementFunction(\(value), key: { $0 }, value: { $0 })"
+            }
+            // The abstract field is a Swift dictionary or a total map: Swift picks the overload its type needs.
+            if case .dictionary = expression.resultType {
+                return "\(binding.fieldName): SwiftTLA._refinementField(\(value))"
             }
             return "\(binding.fieldName): \(value)"
         }

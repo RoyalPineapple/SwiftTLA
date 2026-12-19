@@ -2,15 +2,15 @@
 
 The device model accepts a nonempty set of devices. Each device has its own phase.
 The struct takes the population as a configuration input and stores each phase
-in a dictionary. The initializer gives each configured device phase zero.
+in a `TotalMap`. The initializer gives each configured device phase zero.
 
 ```swift
 let devices: Set<DeviceID>
-private(set) var phase: [DeviceID: Int]
+private(set) var phase: TotalMap<DeviceID, Int>
 
 init(devices: Set<DeviceID>) {
     self.devices = devices
-    phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
+    phase = TotalMap(keys: devices, repeating: 0)
 }
 ```
 
@@ -22,7 +22,7 @@ The process runs one turn at a time for each configured device.
 }
 
 @TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
-    phase[device] = phase[device]! + 1
+    phase[device] += 1
 }
 ```
 
@@ -46,43 +46,25 @@ explicit declaration or an eligible equality-only key domain. See the
 
 ## Maps with fixed keys: `TotalMap`
 
-The device population never changes after `init`, so every read of `phase` above
-must find its key, and `phase[device]!` says so with a force unwrap. A model has
-no force unwraps. Store a map whose keys are fixed in a `TotalMap` instead: every
-key gets a value when the map is made, the key set never changes, and a read
-returns the value itself.
+Use a `TotalMap` when the keys of a map never change. You give every key a
+value when you make the map. `map[key]` returns the value, not an optional.
+Models do not use force unwraps.
 
-```swift
-private(set) var phase: TotalMap<DeviceID, Int>
+A `TotalMap` exports to TLA+ as a function.
 
-init(devices: Set<DeviceID>) {
-    self.devices = devices
-    phase = TotalMap(keys: devices, repeating: 0)
-}
+| Swift | TLA+ |
+|---|---|
+| `TotalMap<K, V>` | a function |
+| `TotalMap(keys: ks) { k in v }` | `[k \in ks \|-> v]` |
+| `TotalMap(keys: ks, repeating: v)` | `[k \in ks \|-> v]` |
+| `TotalMap { k in v }`, `TotalMap(repeating: v)` (the key is a `CaseIterable` enum) | `[k \in {…} \|-> v]` |
+| `#anyOf(TotalMap.all(from: ks, to: vs))` | `m \in [ks -> vs]` |
+| `m[k]` | `m[k]` |
+| `m[k] = v`, `m[k].field = v`, `m[a][b] = v`, `m[k].insert(x)` | `[m EXCEPT ![k] = …]` |
+| `m.keys`, `m.values`, `m.count`, `m.mapValues { … }` | `DOMAIN m`, … |
 
-@TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
-    phase[device] += 1
-}
-```
-
-A `TotalMap` is the dictionary with the same entries: the same formal value, the
-same checking and the same exported TLA+. Each spelling below exports what its
-dictionary spelling exports.
-
-| `TotalMap` | Dictionary spelling | TLA+ |
-|---|---|---|
-| `TotalMap<K, V>` | `[K: V]` | a function |
-| `TotalMap(keys: ks) { k in v }` | `Dictionary(uniqueKeysWithValues: ks.map { k in (k, v) })` | `[k \in ks \|-> v]` |
-| `TotalMap(keys: ks, repeating: v)` | the same, with `v` for every key | `[k \in ks \|-> v]` |
-| `TotalMap { k in v }`, `TotalMap(repeating: v)` | the same, over every case of a `CaseIterable` key enum | `[k \in {…} \|-> v]` |
-| `#anyOf(TotalMap.all(from: ks, to: vs))` | `#anyOf(Dictionary.all(from: ks, to: vs))` | `m \in [ks -> vs]` |
-| `m[k]` | `d[k]!` | `m[k]` |
-| `m[k] = v`, `m[k].field = v`, `m[a][b] = v`, `m[k].insert(x)` | `d[k] = v`, `d[k]!.field = v`, `d[a]![b] = v`, `d[k]!.insert(x)` | `[m EXCEPT ![k] = …]` |
-| `m.keys`, `m.values`, `m.count`, `m.mapValues { … }` | the same members of a dictionary | `DOMAIN m`, … |
-
-Reading or writing a key outside the map stops the program, as a failed force
-unwrap does. A `TotalMap` has no `removeValue`, `updateValue` or `[k] = nil`: a
-map whose keys come and go is a dictionary.
+A read or a write with a key that is not in the map crashes. You cannot add or
+remove a key. If keys come and go, use a dictionary.
 
 ## Records and ordered collections
 

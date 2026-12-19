@@ -608,6 +608,10 @@ extension SwiftEmitter {
                 }.joined(separator: "\n")
             } else {
                 switch type {
+                // An enum with payloads is Hashable in the author's own Swift, and equal values write equal records.
+                case .named(let name) where program.enums.variants[name] != nil:
+                    equalityBody = "return lhs == rhs"
+                    hashBody = "hasher.combine(value)"
                 case .named(let name):
                     let rank = "\(model.machineTypeName).\(try enumRankName(name))"
                     equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
