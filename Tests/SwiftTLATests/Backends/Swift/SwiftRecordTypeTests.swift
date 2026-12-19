@@ -8,6 +8,13 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SwiftRecordTypeTests {
+    /// An emitter for a model with no state and no actions: the record helpers under test need no machine step.
+    private func recordBoundaryEmitter() throws -> SwiftEmitter {
+        let compilation = try TLASpec(name: "RecordBoundary", variables: [], actions: [], invariants: []).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+    }
+
     @Test("record union fields retain ordered Swift alternatives without anonymous value types")
     func preservesDeclaredUnionFields() throws {
         let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
@@ -43,9 +50,7 @@ struct SwiftRecordTypeTests {
 
     @Test("record emission uses the original Swift type and preserves formal field ordering")
     func emitsOriginalRecordType() throws {
-        let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let emitter = try recordBoundaryEmitter()
         let record = CompiledValueType.nominalRecord("Model.Packet", [
             .init(name: "z", type: .int), .init(name: "a", type: .int)
         ])
@@ -74,9 +79,7 @@ struct SwiftRecordTypeTests {
 
     @Test("native record literals reject lossy and malformed field projections")
     func rejectsLossyRecordLiterals() throws {
-        let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let emitter = try recordBoundaryEmitter()
         let record = CompiledValueType.nominalRecord("Model.Packet", [.init(name: "value", type: .int)])
         let invalid: [TLAValue] = [
             .record([:]),
@@ -99,9 +102,7 @@ struct SwiftRecordTypeTests {
 
     @Test("record literal selection cannot erase fields to fit an earlier union alternative")
     func selectsExactRecordLiteralShape() throws {
-        let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let emitter = try recordBoundaryEmitter()
         let small = CompiledValueType.nominalRecord("Model.Small", [.init(name: "value", type: .int)])
         let large = CompiledValueType.nominalRecord("Model.Large", [
             .init(name: "value", type: .int), .init(name: "extra", type: .bool)

@@ -17,6 +17,13 @@ struct TypedActionParameterTests {
 
         let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let step = try #require(specification.sourceAtomicSteps.first)
+        // The machine calls the author's `select` method: the varied programs keep the authored struct's surface.
+        let fixture = testSourceFile("TypedActionParameterFixtures.swift")
+        let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
+        let declaration = try #require(syntax.statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "BoundOrderedAssignment" })
+        let surface = try ModelSourceCompiler.parseAndVerify(declaration).surface
         let sourceBinding = try #require(step.bindings.first)
         for members in [[2, 10], [-2, -1], [Int.min, 0], [Int.max, 0],
                         [-2_000_000_000, 0], [1_000_000_000_000_000_000, 0]] {
@@ -30,7 +37,7 @@ struct TypedActionParameterTests {
             try #require(binding.literalMembers == nil)
             do {
                 _ = try variedProgram.renderModule()
-                var emitter = SwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: GeneratedSurface(typeName: "BoundOrderedAssignment")))
+                var emitter = SwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: surface))
                 _ = try emitter.machineMembers()
             } catch {
                 Issue.record("Valid quantified Int members \(members) failed their output check: \(error)")

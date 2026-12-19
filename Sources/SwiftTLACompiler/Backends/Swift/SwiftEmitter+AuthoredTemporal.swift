@@ -9,7 +9,10 @@ extension SwiftEmitter {
     mutating func authoredTemporalProperty(
         _ property: CompiledTemporal<CompiledStateQuery>, configurationParameters: String, arguments: String
     ) throws -> (declaration: String, check: String) {
-        guard let authored = model.surface.authoredStruct, let name = authored.claimSwiftNames[property.name] else {
+        // The reader keys the claim by its declared name; the compiled name may carry a suffix that avoids a TLA+ name.
+        let declared = program.layout.properties.first { $0.id == property.id }?.declaration.name
+        guard let authored = model.surface.authoredStruct,
+              let name = declared.flatMap({ authored.claimSwiftNames[$0] }) ?? authored.claimSwiftNames[property.name] else {
             throw unsupported("a temporal claim that is no property of the author's struct")
         }
         let function = "_temporal\(property.id.ordinal)"
@@ -19,7 +22,7 @@ extension SwiftEmitter {
         }.joined()
         let boundArguments = bound.map { ", \($0): \($0)" }.joined()
         var read = "_model.`\(name)`"
-        if let labels = authored.temporalLabels[property.name] {
+        if let labels = declared.flatMap({ authored.temporalLabels[$0] }) ?? authored.temporalLabels[property.name] {
             guard labels.count == bound.count else { throw unsupported("a temporal method whose parameters are not its domains") }
             read += "(" + zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
                 .joined(separator: ", ") + ")"

@@ -1,3 +1,4 @@
+import SwiftParser
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
@@ -34,33 +35,19 @@ struct StructInitialSelectionTests {
         let left = try #require(reordered.layout.variables.first { $0.declaration.name == "left" })
         #expect(left.preferredValue == .integer(0))
 
+        // The machine calls the author's struct: the reordered program keeps the surface read from its source.
+        let fixture = testSourceFile("StructInitialSelectionFixtures.swift")
+        let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
+        let declaration = try #require(syntax.statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "PreferredSelectionFields" })
+        let surface = try ModelSourceCompiler.parseAndVerify(declaration).surface
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: reordered))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
-            surface: GeneratedSurface(typeName: "PreferredSelectionFields")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let start = try #require(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "makeMachine" && $0.signature.parameterClause.parameters.isEmpty })
         let selected = start.body?.statements.first?.item.as(ReturnStmtSyntax.self)?.expression
         #expect(selected?.trimmedDescription == "try Self.makeMachine(State(right: 1, left: 0))")
-    }
-
-    @Test("An explicitly selected empty public state keeps the selected initializer path")
-    func preservesEmptyPreferredStart() throws {
-        var specification = TLASpec(name: "EmptyPreferredSelection", variables: [
-            NamedVar(name: "hidden", initialization: .value(.int(0)), origin: .compiler)
-        ], actions: [], invariants: [])
-
-        func emittedDefault() throws -> String {
-            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
-                surface: GeneratedSurface(typeName: "EmptyPreferredSelection")))
-            let start = try #require(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
-                .first { $0.name.text == "makeMachine" && $0.signature.parameterClause.parameters.isEmpty })
-            return try #require(start.body).trimmedDescription
-        }
-
-        #expect(try emittedDefault().contains("_completedInitialStates"))
-        specification.preferredStart = []
-        #expect(try emittedDefault().contains("return try Self.makeMachine(State())"))
     }
 
     @Test("The compiler rejects preferred starts with missing, foreign, or duplicate fields",

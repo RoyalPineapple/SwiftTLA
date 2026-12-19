@@ -57,7 +57,7 @@ struct PropertyDeclarationNamesTests {
     @Test("property binding names preserve selections independently of labels",
         arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
-        func compiled(_ label: String) throws -> LoweredModule {
+        func compiled(_ label: String) throws -> CompiledModel {
             // The model needs an action to hold state; `stay` changes nothing.
             let claim = kind == "Always"
                 ? "@Temporal var \(name): TemporalProperty { .always(count == 0) }"
@@ -69,10 +69,11 @@ struct PropertyDeclarationNamesTests {
                 @Action mutating func stay() throws { try #when(true) }
                 @TLAName(label: "\(label)") \(claim)
             }
-            """, declarationNamed: "LabelIdentity").specification
+            """, declarationNamed: "LabelIdentity")
         }
-        let first = try compiled("First label")
-        #expect(first.identity == (try compiled("Second label")).identity)
+        let model = try compiled("First label")
+        let first = model.specification
+        #expect(first.identity == (try compiled("Second label")).specification.identity)
         let queries = (first.semantics.behavior.invariants + first.semantics.behavior.reachabilityProperties).map(\.predicate)
             + first.semantics.behavior.temporalProperties.flatMap { $0.expression.predicates }
         #expect(queries.count == 1)
@@ -86,8 +87,8 @@ struct PropertyDeclarationNamesTests {
         let formalName = try #require(selected.first)
         #expect(!["Len", "Spec"].contains(formalName))
         #expect(module.renderedModuleSource.contains("\(formalName) =="))
-        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "LabelIdentity")))
-        let nativeNames = try emitter.propertyIdentityDeclarations().map(\.description).joined(separator: "\n")
+        // The generated machine's `formalPropertyNames` maps the property's case to its formal name.
+        let nativeNames = try model.nativeMembers().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
         #expect(module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
     }
