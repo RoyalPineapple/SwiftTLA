@@ -137,8 +137,7 @@ import Testing
         ("var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
         ("var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
         ("var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
-        ("var count: Int", "Give the property its starting value here.", "var count: Int"),
-        ("let fixed = 1", "State is a `var`; a value that never changes is `static let`.", "let fixed = 1"),
+        ("var count: Int", "Give the property its starting value here or in `init`.", "var count: Int"),
         ("var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
@@ -173,6 +172,9 @@ import Testing
             ".sometimes(a == 0)"),
         ("var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
             "@Reachable var r: Bool { a == 1 }"),
+        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
+        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "var a: Int"),
+        ("var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -276,6 +278,22 @@ import Testing
         #expect(exported.configuration.contains("PROPERTY theLowestCallIsServed\nCONSTRAINT fewServed\n"))
         #expect(exported.tla.contains("theLowestCallIsServed == \\A at \\in floors : "))
         #expect(try result.models[1].exported().tla.contains("theCallIsServed == called ~> floor = 1"))
+    }
+
+    @Test func settingsBecomeConstantsWithTheGivenValues() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Tank.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Tank.swift", values: ["capacity": "3", "open": "[.inlet, .outlet]"])
+        #expect(result.diagnostics.isEmpty)
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Tank.tla"), encoding: .utf8)))
+        #expect(exported.configuration.contains("CONSTANT capacity = 3\nCONSTANT open = {\"inlet\", \"outlet\"}\n"))
+        // Without a value the module is the same and the configuration says what is missing.
+        let bare = try #require(Gate.check(source: source, file: "Tank.swift").models.first).exported()
+        #expect(bare.tla == exported.tla)
+        #expect(bare.configuration.contains("\\* CONSTANT capacity = (give a value)"))
+        let wrong = Gate.check(source: source, file: "Tank.swift", values: ["capacity": "true"])
+        #expect(wrong.diagnostics.map(\.message) == ["The value given for `capacity` (true) is not int."])
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {

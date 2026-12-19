@@ -138,6 +138,7 @@ final class Translator {
             return try members(operands[0], scope)
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
         case .constant(let id): return plain(.name(names.constants[id.index]))
+        case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])
         case .call(let id, let arguments):
             var parts: [Translated] = []

@@ -4,6 +4,12 @@
 
 extension Model {
     func checkAgreement() throws(Expr.Malformed) {
+        for setting in settings {
+            if let value = setting.value {
+                try check(value, parameters: [])
+                try require(value.type == setting.type, "\(setting.name.swift) is \(setting.type), given \(value.type)")
+            }
+        }
         for constant in constants {
             try check(constant.value, parameters: [])
         }
@@ -106,6 +112,9 @@ extension Model {
         case .constant(let id):
             let declared = constants.indices.contains(id.index) ? constants[id.index].type : nil
             try require(declared == expression.type, "constant \(id.index) is not \(expression.type)")
+        case .setting(let id):
+            let declared = settings.indices.contains(id.index) ? settings[id.index].type : nil
+            try require(declared == expression.type, "setting \(id.index) is not \(expression.type)")
         case .parameter(let id):
             let declared = parameters.indices.contains(id.index) ? parameters[id.index] : nil
             try require(declared == expression.type, "parameter \(id.index) is not \(expression.type) here")
@@ -152,7 +161,7 @@ extension Expr {
     /// The parts this expression is built from, one level down.
     public var children: [Expr] {
         switch kind {
-        case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .parameter, .local: []
+        case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]

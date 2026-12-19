@@ -11,7 +11,12 @@ MODELS="$ROOT/Tests/SwiftTLAGateTests/Models"
 EXPORTED="$ROOT/Tests/SwiftTLAGateTests/Exported"
 EXPECTED="$ROOT/Tests/SwiftTLAGateTests/Exported.expected"
 cd "$ROOT"
-swift run swifttla-export --check --output "$EXPORTED" "$MODELS"
+# Values for the models' settings, one `name=value` a line.
+SETTINGS=()
+while IFS= read -r line; do
+    [ -n "$line" ] && SETTINGS+=(--set "$line")
+done < "$MODELS/settings.txt"
+swift run swifttla-export --check "${SETTINGS[@]}" --output "$EXPORTED" "$MODELS"
 if [ -z "${TLC_JAR:-}" ]; then
     echo "TLC_JAR is not set: the exported modules were not run through TLC"
     exit 0

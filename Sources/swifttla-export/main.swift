@@ -6,6 +6,10 @@ import SwiftTLAGate
 //
 //     swifttla-export --output Exported Sources/MyModels
 //     swifttla-export --check --output Exported Sources/MyModels
+//     swifttla-export --set size=3 --set "members=[.a, .b]" --output Exported Sources/MyModels
+//
+// `--set name=value` gives the model's `let name` its value for the exported configuration.
+// This way of passing values is provisional.
 //
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
 // differs from what the sources give now, which is what CI runs.
@@ -19,6 +23,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
+var values: [String: String] = [:]
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -26,6 +31,10 @@ while !arguments.isEmpty {
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
         output = URL(fileURLWithPath: arguments.removeFirst())
+    case "--set":
+        guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
+        let pair = arguments.removeFirst()
+        values[String(pair[..<equals])] = String(pair[pair.index(after: equals)...])
     default: inputs.append(URL(fileURLWithPath: argument))
     }
 }
@@ -51,7 +60,7 @@ var written = 0
 var seen: [String: String] = [:]
 for source in sources {
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
-    let result = Gate.check(source: text, file: source.path)
+    let result = Gate.check(source: text, file: source.path, values: values)
     for diagnostic in result.diagnostics {
         print(diagnostic)
         refused += 1

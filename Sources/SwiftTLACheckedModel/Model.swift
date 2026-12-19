@@ -7,7 +7,17 @@ public struct Model: Hashable, Sendable {
     public let name: Name
     public let span: SourceSpan
     public let constants: [Constant]
+    public let settings: [Setting]
     public let fields: [Field]
+
+    /// A value the model is made with (`let size: Int`, set by `init`). `value` is what one
+    /// export was told to use for it, if anything; it reads no state and no other setting.
+    public struct Setting: Hashable, Sendable {
+        public let name: Name, type: ModelType, value: Expr?, span: SourceSpan
+        public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan) {
+            self.name = name; self.type = type; self.value = value; self.span = span
+        }
+    }
     /// Every `let` and every bound variable in the model. A `LocalID` is a position here.
     public let locals: [Local]
     public let helpers: [Helper]
@@ -108,8 +118,9 @@ public struct Model: Hashable, Sendable {
 
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
-        actions: [Action], claims: [Claim], temporals: [Temporal] = []
+        actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = []
     ) throws(Expr.Malformed) {
+        self.settings = settings
         self.temporals = temporals
         self.helpers = helpers
         self.name = name

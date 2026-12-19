@@ -36,6 +36,7 @@ public struct Expr: Hashable, Sendable {
         case recordWith(Expr, Int, Expr)
         case field(FieldID)
         case constant(ConstantID)
+        case setting(SettingID)
         case parameter(ParameterID)
         case local(LocalID)
         /// A helper applied to its arguments; a computed property has none.
@@ -144,6 +145,7 @@ public struct Expr: Hashable, Sendable {
     /// A reference. The type is the declaration's, given by the scope that resolved the name.
     package static func field(_ id: FieldID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.field(id), type, span) }
     package static func constant(_ id: ConstantID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.constant(id), type, span) }
+    package static func setting(_ id: SettingID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.setting(id), type, span) }
     package static func parameter(_ id: ParameterID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.parameter(id), type, span) }
     package static func local(_ id: LocalID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.local(id), type, span) }
 

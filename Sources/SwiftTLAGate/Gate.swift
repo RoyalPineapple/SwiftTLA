@@ -14,7 +14,9 @@ public enum Gate {
         public let diagnostics: [Diagnostic]
     }
 
-    public static func check(source: String, file: String) -> Result {
+    /// `values` gives a setting its value for this export, by name, as Swift text (`"3"`,
+    /// `"[.a, .b]"`). How values are passed is provisional; nothing else depends on it.
+    public static func check(source: String, file: String, values: [String: String] = [:]) -> Result {
         let parsed = Parser.parse(source: source)
         // Fold `a + b * c` into a tree once, with Swift's own precedence table.
         let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
@@ -27,6 +29,7 @@ public enum Gate {
         for item in tree.statements {
             guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
             var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
+            reader.values = values
             if let model = reader.read(declaration) { models.append(model) }
             diagnostics += reader.refusals.map { Diagnostic($0, locations) }
         }

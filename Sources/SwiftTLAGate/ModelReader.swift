@@ -1,3 +1,5 @@
+import SwiftOperators
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 
@@ -6,6 +8,8 @@ import SwiftTLACheckedModel
 struct ModelReader {
     let file: String
     private(set) var refusals: [Refusal] = []
+    /// Values for settings, by name, as Swift text.
+    var values: [String: String] = [:]
 
     /// The enums and plain structs declared beside the model, at the top of the file.
     let shared: [EnumDeclSyntax]
@@ -43,6 +47,15 @@ struct ModelReader {
         var scope = Scope()
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
+        var settings: [Model.Setting] = []
+        var initializers: [InitializerDeclSyntax] = []
+        // A property and how it starts; `nil` until its default or `init` says.
+        struct Slot {
+            let name: Name, type: ModelType
+            var start: Model.Start?
+            let at: SourceSpan, node: VariableDeclSyntax
+        }
+        var slots: [Slot] = []
         var actions: [Model.Action] = []
         var claims: [Model.Claim] = []
 
@@ -73,10 +86,34 @@ struct ModelReader {
                         scope.declare(constant: name, read.type)
                         continue
                     }
-                    guard variable.bindingSpecifier.tokenKind == .keyword(.var) else {
-                        throw expressions.refuse(variable, "State is a `var`; a value that never changes is `static let`.")
+                    if variable.bindingSpecifier.tokenKind == .keyword(.let) {
+                        // `let name = value` never changes: a constant. `let name: Type` is given
+                        // when the model is made: a setting.
+                        if let value = binding.initializer?.value {
+                            let read = try expressions.read(value, &scope, expecting: declared)
+                            constants.append(.init(name: label, value: read, span: at))
+                            scope.declare(constant: name, read.type)
+                            continue
+                        }
+                        guard let declared else { throw expressions.refuse(variable, "Write the type: `let \(name): Type`.") }
+                        var given: Expr?
+                        if let text = values[name] {
+                            // A bad value is reported and the setting stays, so nothing else is refused for it.
+                            let parsed = Parser.parse(source: text)
+                            let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+                            var empty = Scope()
+                            if folded.statements.count == 1, let value = folded.statements.first?.item.as(ExprSyntax.self),
+                                let read = try? expressions.read(value, &empty, expecting: declared), read.type == declared {
+                                given = read
+                            } else {
+                                refusals.append(expressions.refuse(variable, "The value given for `\(name)` (\(text)) is not \(declared)."))
+                            }
+                        }
+                        settings.append(.init(name: label, type: declared, value: given, span: at))
+                        scope.declare(setting: name, declared)
+                        continue
                     }
-                    let start: Model.Start
+                    var start: Model.Start?
                     let type: ModelType
                     if let value = binding.initializer?.value {
                         if let macro = value.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.anyOf {
@@ -98,13 +135,18 @@ struct ModelReader {
                             throw expressions.refuse(variable, error.description)
                         }
                         type = declared
+                    } else if let declared {
+                        // `init` gives it.
+                        type = declared
                     } else {
-                        throw expressions.refuse(variable, "Give the property its starting value here.")
+                        throw expressions.refuse(variable, "Give the property its starting value here, or its type here and its value in `init`.")
                     }
-                    fields.append(.init(name: label, type: type, start: start, span: at))
+                    slots.append(Slot(name: label, type: type, start: start, at: at, node: variable))
                     scope.declare(field: name, type)
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
                     functions.append(function)
+                } else if let initializer = member.decl.as(InitializerDeclSyntax.self) {
+                    initializers.append(initializer)
                 } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) {
                     continue
                 } else {
@@ -271,6 +313,72 @@ struct ModelReader {
             }
         }
 
+        // `init`: each parameter is a setting of the same name, handed over unchanged; every
+        // other line gives a state property its starting value.
+        if initializers.count > 1 { refusals.append(expressions.refuse(initializers[1], "A model has one `init` in the subset.")) }
+        if let initializer = initializers.first {
+            do throws(Refusal) {
+                scope.parameters = []
+                for parameter in initializer.signature.parameterClause.parameters {
+                    let name = (parameter.secondName ?? parameter.firstName).text
+                    let type = try types.read(parameter.type)
+                    guard parameter.secondName == nil, scope.settings.contains(where: { $0.name == name && $0.type == type }) else {
+                        throw expressions.refuse(parameter, "A parameter of `init` is a `let \(name)` of the model, with the same name and type.")
+                    }
+                }
+                for item in initializer.body?.statements ?? [] {
+                    guard let assignment = item.item.as(InfixOperatorExprSyntax.self), assignment.operator.is(AssignmentExprSyntax.self) else {
+                        throw expressions.refuse(item, "A line of `init` is `property = value` in the subset.")
+                    }
+                    var target = assignment.leftOperand.as(DeclReferenceExprSyntax.self)?.baseName.text
+                    if let access = assignment.leftOperand.as(MemberAccessExprSyntax.self),
+                        access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+                        target = access.declName.baseName.text
+                    }
+                    guard let target else {
+                        throw expressions.refuse(assignment.leftOperand, "A line of `init` is `property = value` in the subset.")
+                    }
+                    if scope.settings.contains(where: { $0.name == target }) {
+                        guard assignment.rightOperand.as(DeclReferenceExprSyntax.self)?.baseName.text == target else {
+                            throw expressions.refuse(assignment.rightOperand, "`\(target)` takes the parameter of the same name, unchanged.")
+                        }
+                        continue
+                    }
+                    guard let (id, type) = scope.field(target), slots[id.index].start == nil else {
+                        throw expressions.refuse(assignment.leftOperand, "`\(target)` is not a state property that still needs its starting value.")
+                    }
+                    if let macro = assignment.rightOperand.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.anyOf {
+                        guard macro.arguments.count == 1, let only = macro.arguments.first else {
+                            throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
+                        }
+                        var choices = try expressions.read(only.expression, &scope, expecting: .set(type))
+                        if case .array = choices.type {
+                            do { choices = try Expr.apply(.arrayElements, [choices], at: choices.span) } catch {
+                                throw expressions.refuse(only, error.description)
+                            }
+                        }
+                        guard choices.type == .set(type) else {
+                            throw expressions.refuse(only, "`\(target)` is \(type), not a member of \(choices.type).")
+                        }
+                        slots[id.index].start = .anyOf(choices)
+                    } else {
+                        let read = try expressions.read(assignment.rightOperand, &scope, expecting: type)
+                        guard read.type == type else {
+                            throw expressions.refuse(assignment.rightOperand, "`\(target)` is \(type), not \(read.type).")
+                        }
+                        slots[id.index].start = .value(read)
+                    }
+                }
+            } catch { refusals.append(error) }
+        }
+        for slot in slots {
+            guard let start = slot.start else {
+                refusals.append(expressions.refuse(slot.node, "Give the property its starting value here or in `init`."))
+                continue
+            }
+            fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at))
+        }
+
         for variable in others {
             do throws(Refusal) {
                 let marks = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.temporal].filter { variable.attributes.has($0) }
@@ -335,7 +443,7 @@ struct ModelReader {
             return try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
                 constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
-                claims: claims, temporals: temporals)
+                claims: claims, temporals: temporals, settings: settings)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.

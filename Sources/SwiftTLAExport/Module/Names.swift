@@ -6,6 +6,7 @@ struct Names {
     let module: TLAName
     let constants: [TLAName]
     let fields: [TLAName]
+    let settings: [TLAName]
     let locals: [TLAName]
     let helpers: [TLAName]
     let helperParameters: [[TLAName]]
@@ -65,6 +66,7 @@ struct Names {
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         fields = try names(model.fields.map(\.name))
+        settings = try names(model.settings.map(\.name))
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
         actions = try names(model.actions.map(\.name))
@@ -75,7 +77,7 @@ struct Names {
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, fields, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined
         ]
         for list in declaredLists {

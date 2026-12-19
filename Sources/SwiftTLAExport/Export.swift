@@ -15,6 +15,7 @@ extension Model {
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
+        if !settings.isEmpty { declarations.append(.constants(names.settings)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
         var invariants: [TLAName] = []
@@ -149,6 +150,18 @@ extension Model {
         let module = TLAModule(name: names.module, extending: extending, declarations)
         var configuration = ["SPECIFICATION \(names.specification.text)"]
         if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
+        // A setting with a value is fixed for this run of TLC. One without is left to whoever
+        // runs TLC, and the configuration says so.
+        for (index, setting) in settings.enumerated() {
+            guard let value = setting.value else {
+                configuration.append("\\* CONSTANT \(names.settings[index].text) = (give a value)")
+                continue
+            }
+            guard value.isConfigurationValue else {
+                throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
+            }
+            configuration.append("CONSTANT \(names.settings[index].text) = \(try translate.fixed(value).text)")
+        }
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
         configuration += names.temporals.map { "PROPERTY \($0.text)" }
         configuration += constraints.map { "CONSTRAINT \($0.text)" }
@@ -189,5 +202,17 @@ extension Model {
         if bulleted { return .conjunction(conjuncts) }
         guard let first = conjuncts.first else { return .bool(true) }
         return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+    }
+}
+
+extension Expr {
+    /// What a TLC configuration file can hold: numbers, strings, booleans and sets of them.
+    var isConfigurationValue: Bool {
+        switch kind {
+        case .bool, .int, .string, .enumCase: true
+        case .setLiteral(let elements): elements.allSatisfy(\.isConfigurationValue)
+        case .apply(.intNegate, let operands): operands[0].isConfigurationValue
+        default: false
+        }
     }
 }

@@ -1,0 +1,2 @@
+capacity=3
+open=[.inlet, .outlet]

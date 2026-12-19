@@ -4,6 +4,9 @@
 extension Model {
     public var dump: String {
         var lines = ["model \(name.swift)"]
+        for setting in settings {
+            lines.append("setting \(setting.name.swift): \(setting.type)" + (setting.value.map { " = \(text($0, []))" } ?? ""))
+        }
         for constant in constants {
             lines.append("constant \(constant.name.swift): \(constant.type) = \(text(constant.value, []))")
         }
@@ -100,6 +103,7 @@ extension Model {
             } else { "?" }
         case .field(let id): fields[id.index].name.swift
         case .constant(let id): constants[id.index].name.swift
+        case .setting(let id): settings[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
         case .call(let id, let arguments):
