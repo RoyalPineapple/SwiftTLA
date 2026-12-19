@@ -81,6 +81,15 @@ struct ExprReader {
                     return try apply(.dictValue, [base, try read(only.expression, &scope, expecting: key)], node, at)
                 }
             }
+            // `xs.first!` and `xs.last!` are the element at that end, which must be there.
+            if let access = unwrap.expression.as(MemberAccessExprSyntax.self), let base = access.base,
+                ["first", "last"].contains(access.declName.baseName.text), !["self", "Self"].contains(base.trimmedDescription) {
+                let receiver = try read(base, &scope)
+                if case .array = receiver.type {
+                    let last = try apply(.intSubtract, [try apply(.arrayCount, [receiver], node, at), .int(1, at: at)], node, at)
+                    return try apply(.arraySubscript, [receiver, access.declName.baseName.text == "first" ? .int(0, at: at) : last], node, at)
+                }
+            }
             return try apply(.optionalUnwrap, [try read(unwrap.expression, &scope)], node, at)
         }
         if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
@@ -196,6 +205,17 @@ struct ExprReader {
             let at = span(access)
             return try malformed(access) { () throws(Expr.Malformed) in try .recordField(value, index, at: at) }
         }
+        if case .array(let element) = value.type, ["isEmpty", "first", "last"].contains(name) {
+            let at = span(access)
+            let count = try apply(.arrayCount, [value], access, at)
+            let empty = try apply(.equal, [count, .int(0, at: at)], access, at)
+            if name == "isEmpty" { return empty }
+            // `.first` and `.last` are `nil` for an empty array.
+            guard !element.isOptional else { throw refuse(access.declName, "`.\(name)` of an array of optionals is not in the subset.") }
+            let index = name == "first" ? Expr.int(0, at: at) : try apply(.intSubtract, [count, .int(1, at: at)], access, at)
+            let held = try apply(.optionalSome, [try apply(.arraySubscript, [value, index], access, at)], access, at)
+            return try malformed(access) { () throws(Expr.Malformed) in try .conditional(empty, try .none(element, at: at), held, at: at) }
+        }
         guard let op = Subset.property(name, on: value.type) else {
             throw refuse(access.declName, "`.\(name)` on \(value.type) is not in the subset.")
         }
@@ -241,6 +261,14 @@ struct ExprReader {
         // literal, and `Set(array)` is the array's elements.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,
             call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
+            // `Set(s.map { x in e })`: the results as a set. On a set, `.map` alone is an array in
+            // an order that differs from run to run, so it is accepted only here.
+            if let mapped = only.expression.as(FunctionCallExprSyntax.self), let access = mapped.calledExpression.as(MemberAccessExprSyntax.self),
+                access.declName.baseName.text == "map", let base = access.base,
+                let closure = mapped.trailingClosure ?? mapped.arguments.first?.expression.as(ClosureExprSyntax.self) {
+                let receiver = try read(base, &scope)
+                if case .set = receiver.type { return try self.mapped(over: receiver, closure, scope: &scope, whole: ExprSyntax(call)) }
+            }
             var wanted: ModelType?
             if case .set = expecting { wanted = expecting }
             if only.expression.is(ArrayExprSyntax.self), wanted == nil {
@@ -257,6 +285,13 @@ struct ExprReader {
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
         if let made = try dictionary(call, &scope) { return made }
+        // `Array(xs.dropFirst())`: the array without its first element, empty if it was empty.
+        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array", call.arguments.count == 1,
+            let dropped = call.arguments.first?.expression.as(FunctionCallExprSyntax.self), dropped.arguments.isEmpty,
+            let access = dropped.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "dropFirst",
+            let base = access.base {
+            return try apply(.arrayDroppingFirst, [try read(base, &scope)], call, at)
+        }
         // `Point(x: 1, y: 2)`: a struct from a value for each stored property, in order.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let declared = records[callee.baseName.text] {
             guard call.trailingClosure == nil, call.arguments.map({ $0.label?.text }) == declared.fields.map(\.name) else {
@@ -297,13 +332,33 @@ struct ExprReader {
         let receiver = try read(base, &scope)
         let closure = call.trailingClosure ?? (call.arguments.count == 1 ? call.arguments.first?.expression.as(ClosureExprSyntax.self) : nil)
         if let closure {
+            if name == "map" {
+                guard case .array = receiver.type else {
+                    throw refuse(access.declName, "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.")
+                }
+                return try mapped(over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
+            }
             guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, "`.\(name) { }` is not in the subset.") }
             return try quantified(quantifier, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
+        }
+        guard call.arguments.count == 1, let only = call.arguments.first else {
+            throw refuse(access.declName, "`.\(name)(...)` on \(receiver.type) is not in the subset.")
+        }
+        // Spellings that say something the subset already has.
+        switch (receiver.type, name) {
+        case (.array(let element), "contains"):
+            let members = try apply(.arrayElements, [receiver], call, at)
+            return try apply(.setContains, [members, try read(only.expression, &scope, expecting: element)], call, at)
+        case (.set, "isSuperset"):
+            return try apply(.setIsSubset, [try read(only.expression, &scope, expecting: receiver.type), receiver], call, at)
+        case (.set, "isDisjoint"):
+            let shared = try apply(.setIntersection, [receiver, try read(only.expression, &scope, expecting: receiver.type)], call, at)
+            return try apply(.setIsEmpty, [shared], call, at)
+        default: break
         }
         guard let op = Subset.method(name, on: receiver.type) else {
             throw refuse(access.declName, "`.\(name)(...)` on \(receiver.type) is not in the subset.")
         }
-        guard call.arguments.count == 1, let only = call.arguments.first else { throw refuse(call, "`.\(name)` takes one argument.") }
         let expected = op == .setContains ? receiver.type.element : receiver.type
         return try apply(op, [receiver, try read(only.expression, &scope, expecting: expected)], call, at)
     }
@@ -368,6 +423,27 @@ struct ExprReader {
         }
         let collection = try read(from.expression, &scope)
         return try quantified(.choose, over: collection, closure, scope: &scope, whole: ExprSyntax(macro))
+    }
+
+    private func mapped(over collection: Expr, _ closure: ClosureExprSyntax, scope: inout Scope, whole: ExprSyntax) throws(Refusal) -> Expr {
+        guard let element = collection.type.element else { throw refuse(whole, "\(collection.type) has no elements to go over.") }
+        guard closure.statements.count == 1, let body = closure.statements.first?.item.as(ExprSyntax.self) else {
+            throw refuse(closure, "The closure is one expression in the subset.")
+        }
+        var name = "$0"
+        if let signature = closure.signature {
+            guard case .simpleInput(let names) = signature.parameterClause, names.count == 1, let only = names.first else {
+                throw refuse(signature, "The closure takes one parameter, written `name in`.")
+            }
+            name = only.name.text
+        }
+        let at = span(whole)
+        return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let id = inner.bind(name == "$0" ? "each" : name, element, at: span(closure))
+            let named = name == "$0" ? ExprSyntax(ShorthandRenamer(to: "each").rewrite(body)) ?? body : body
+            let value = try read(named, &inner)
+            return try malformed(whole) { () throws(Expr.Malformed) in try .mapped(id, over: collection, body: value, at: at) }
+        }
     }
 
     private func quantified(

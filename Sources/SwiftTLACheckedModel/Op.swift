@@ -13,8 +13,13 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case equal, notEqual
     case and, or, not
     case closedRange
-    case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty
+    /// `a..<b`: like `a...b`, the set of its members.
+    case halfOpenRange
+    case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty, setIsSubset
     case arrayCount, arraySubscript, arrayAppending
+    /// `a + b` on arrays; `Array(a.dropFirst())`, which is empty for an empty array; and what
+    /// `a.removeFirst()` leaves, which traps on an empty array.
+    case arrayConcat, arrayDroppingFirst, arrayRemovingFirst
     /// `Set(array)`: the elements without their order.
     case arrayElements
     /// `d[k]!`, which traps without the key; `d[k]`, which is `nil` without it; `d[k, default: v]`;
@@ -44,6 +49,14 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             operands == [.bool, .bool] ? .bool : nil
         case .not:
             operands == [.bool] ? .bool : nil
+        case .halfOpenRange:
+            operands == [.int, .int] ? .set(.int) : nil
+        case .setIsSubset:
+            if operands.count == 2, case .set = operands[0], operands[0] == operands[1] { .bool } else { nil }
+        case .arrayConcat:
+            if operands.count == 2, case .array = operands[0], operands[0] == operands[1] { operands[0] } else { nil }
+        case .arrayDroppingFirst, .arrayRemovingFirst:
+            if operands.count == 1, case .array = operands[0] { operands[0] } else { nil }
         case .closedRange:
             // `1...3` is the set of its members. Nothing in the subset reads a range's order.
             operands == [.int, .int] ? .set(.int) : nil

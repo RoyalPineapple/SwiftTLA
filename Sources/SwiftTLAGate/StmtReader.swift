@@ -52,18 +52,37 @@ struct StmtReader {
                 }
             }
         }
+        // `place.insert(x)` and its kin: the place gets the value the operation gives.
         if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-            let base = access.base, access.declName.baseName.text == "append", let only = call.arguments.first, call.arguments.count == 1 {
+            let base = access.base, call.trailingClosure == nil {
+            let name = access.declName.baseName.text
             let target = try place(base, &scope)
-            let element = try expressions.read(only.expression, &scope, expecting: target.type.element)
             do {
-                let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in
-                    try Expr.apply(.arrayAppending, [old, element], at: at)
+                if name == "removeFirst", call.arguments.isEmpty, case .array = target.type {
+                    let rest = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(.arrayRemovingFirst, [old], at: at) }
+                    return [.assign(target.id, rest, at)]
                 }
-                return [.assign(target.id, whole, at)]
-            } catch {
+                guard call.arguments.count == 1, let only = call.arguments.first, only.label == nil else {
+                    throw expressions.refuse(call, "`.\(name)` as a statement is not in the subset.")
+                }
+                if ["insert", "remove"].contains(name), case .set(let element) = target.type {
+                    let member = try expressions.read(only.expression, &scope, expecting: element)
+                    let one = try Expr.setLiteral([member], of: element, at: member.span)
+                    let op: Op = name == "insert" ? .setUnion : .setSubtracting
+                    let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old, one], at: at) }
+                    return [.assign(target.id, changed, at)]
+                }
+                guard let op = Subset.mutation(name, on: target.type) else {
+                    throw expressions.refuse(access.declName, "`.\(name)(...)` as a statement on \(target.type) is not in the subset.")
+                }
+                let operand = try expressions.read(only.expression, &scope, expecting: op == .arrayAppending ? target.type.element : target.type)
+                let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old, operand], at: at) }
+                return [.assign(target.id, changed, at)]
+            } catch let error as Expr.Malformed {
                 throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
-            }
+            } catch let error as Refusal {
+                throw error
+            } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
         }
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }
@@ -191,6 +210,8 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
+            // A range is the set of its members; nothing in the subset reads its bounds.
+            if ["ClosedRange<Int>", "Range<Int>"].contains(named.trimmedDescription) { return .set(.int) }
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int
             case ("Bool", nil): return .bool
@@ -234,6 +255,13 @@ struct EnumReader {
                     throw expressions.refuse(element, "A case that carries values is not in the subset yet.")
                 }
                 var text = element.name.text
+                // `@TLAName("Done") case done`: what the case is called outside Swift.
+                if let mark = list.attributes.attribute(Vocabulary.rename) {
+                    guard list.elements.count == 1, let literal = mark.argumentList?.first?.expression.as(StringLiteralExprSyntax.self),
+                        literal.segments.count == 1, let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                    else { throw expressions.refuse(mark, "Write `@TLAName(\"Name\") case name`, one case on the line.") }
+                    text = segment.content.text
+                }
                 if let raw = element.rawValue?.value {
                     guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self), literal.segments.count == 1,
                         let segment = literal.segments.first?.as(StringSegmentSyntax.self)

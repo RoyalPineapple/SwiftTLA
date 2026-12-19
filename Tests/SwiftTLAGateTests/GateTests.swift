@@ -165,6 +165,9 @@ import Testing
         ("var d = [:]", "An empty literal needs a place that says its type, such as a typed property.", "[:]"),
         ("var d: [Int: Int] = Dictionary(uniqueKeysWithValues: [1, 2].map { k in (k, k) })",
             "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set.", "[1, 2]"),
+        ("var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
+            "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.", "map"),
+        ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -236,6 +239,22 @@ import Testing
         #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
         // `d[k] == nil` is a test for the key.
         #expect(module.contains("voter \\notin DOMAIN cast"))
+    }
+
+    @Test func collectionOperationsBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Printer.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Printer.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // TLC evaluates both sides of `\/` in a guard, so a right side that can trap goes under IF.
+        #expect(module.contains("/\\ IF Len(queue) = 0 THEN TRUE ELSE queue[Len(queue) - 1 + 1] < job"))
+        #expect(module.contains("tray = <<\"plain\", \"Glossy\">>"))
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {

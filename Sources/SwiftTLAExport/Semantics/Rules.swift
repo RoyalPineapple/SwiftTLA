@@ -54,6 +54,14 @@ extension Op {
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
         case .closedRange: Rule(tla: { .infix(.range, $0[0], $0[1]) }, module: .integers)
+        case .halfOpenRange: Rule(tla: { .infix(.range, $0[0], .infix(.minus, $0[1], .int(1))) }, module: .integers)
+        case .setIsSubset: Rule(tla: { .infix(.subsetOrEqual, $0[0], $0[1]) })
+        case .arrayConcat: Rule(tla: { .infix(.concatenation, $0[0], $0[1]) }, module: .sequences)
+        // `SubSeq` from 2 is the empty sequence when there is nothing after the first element.
+        case .arrayDroppingFirst:
+            Rule(tla: { .call(TLAName("SubSeq")!, [$0[0], .int(2), .call(TLAName("Len")!, [$0[0]])]) }, module: .sequences)
+        case .arrayRemovingFirst:
+            Rule(tla: { .call(TLAName("Tail")!, [$0[0]]) }, module: .sequences, definedWhen: { .infix(.notEqual, $0[0], .tuple([])) })
         case .setContains: Rule(tla: { .infix(.isIn, $0[1], $0[0]) })
         case .setUnion: Rule(tla: { .infix(.union, $0[0], $0[1]) })
         case .setIntersection: Rule(tla: { .infix(.intersection, $0[0], $0[1]) })

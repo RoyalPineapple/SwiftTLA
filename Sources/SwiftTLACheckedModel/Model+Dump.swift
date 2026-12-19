@@ -72,6 +72,8 @@ extension Model {
         case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
         case .dictionaryLiteral(let parts):
             "dictionary[\(stride(from: 0, to: parts.count, by: 2).map { pair(parts[$0], parts[$0 + 1], parameters) }.joined(separator: ", "))]"
+        case .mapped(let variable, let collection, let body):
+            "map(\(locals[variable.index].name.swift) in \(text(collection, parameters)), \(text(body, parameters)))"
         case .dictionaryFrom(let variable, let keys, let value):
             "dictionary(\(locals[variable.index].name.swift) in \(text(keys, parameters)), \(text(value, parameters)))"
         case .record(let values):

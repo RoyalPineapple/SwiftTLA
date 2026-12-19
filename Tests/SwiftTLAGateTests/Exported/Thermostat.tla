@@ -46,7 +46,7 @@ modeFollowsTheRoom == mode = wanted
 
 changesAreCounted_defined == changes = 0 \/ share_defined(changes)
 
-changesAreCounted == changes = 0 \/ share(changes) = 1
+changesAreCounted == IF changes = 0 THEN TRUE ELSE share(changes) = 1
 
 TypeOK ==
     /\ room \in Int

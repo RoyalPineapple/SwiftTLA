@@ -7,6 +7,8 @@ Crossing ok 16
 Depot ok 25
 Divider ok 17
 DividerUnguarded violates divide_defined
+Printer ok 55
+PrinterUnguarded violates print_defined
 Seats ok 2
 SeatsAmbiguous violates take_defined
 Thermostat ok 23

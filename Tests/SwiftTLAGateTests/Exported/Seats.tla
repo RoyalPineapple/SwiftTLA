@@ -30,7 +30,7 @@ Spec == Init /\ [][Next]_vars
 
 heldSeatIsNotFree_defined == holder = None \/ holder /= None
 
-heldSeatIsNotFree == holder = None \/ ~holder \in free
+heldSeatIsNotFree == IF holder = None THEN TRUE ELSE ~holder \in free
 
 TypeOK ==
     /\ free \in SUBSET Int

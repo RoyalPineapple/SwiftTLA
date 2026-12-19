@@ -21,6 +21,8 @@ public struct Expr: Hashable, Sendable {
         /// `[a, b]` where a set is wanted, and where an array is.
         case setLiteral([Expr])
         case arrayLiteral([Expr])
+        /// `xs.map { x in e }` on an array, and `Set(s.map { x in e })` on a set.
+        case mapped(LocalID, over: Expr, body: Expr)
         /// `[k1: v1, k2: v2]`, as key, value, key, value. Swift traps when two keys are equal.
         case dictionaryLiteral([Expr])
         /// `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })` over a set of
@@ -109,6 +111,14 @@ public struct Expr: Hashable, Sendable {
             throw Malformed(description: "\(base.type) has no property \(index) of \(value.type)")
         }
         return Expr(.recordWith(base, index, value), base.type, span)
+    }
+
+    public static func mapped(_ variable: LocalID, over collection: Expr, body: Expr, at span: SourceSpan) throws(Malformed) -> Expr {
+        switch collection.type {
+        case .set: return Expr(.mapped(variable, over: collection, body: body), .set(body.type), span)
+        case .array: return Expr(.mapped(variable, over: collection, body: body), .array(body.type), span)
+        default: throw Malformed(description: "\(collection.type) has no elements")
+        }
     }
 
     public static func dictionaryLiteral(

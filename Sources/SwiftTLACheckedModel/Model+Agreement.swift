@@ -76,7 +76,7 @@ extension Model {
         switch expression.kind {
         case .bool, .int, .string, .none, .enumCase, .allCases:
             break
-        case .dictionaryFrom(let variable, let keys, let value):
+        case .mapped(let variable, let keys, let value), .dictionaryFrom(let variable, let keys, let value):
             try check(keys, parameters: parameters)
             try check(value, parameters: parameters)
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
@@ -143,7 +143,7 @@ extension Expr {
         case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .parameter, .local: []
         case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
-        case .dictionaryFrom(_, let keys, let value): [keys, value]
+        case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .recordField(let base, _): [base]
         case .recordWith(let base, _, let value): [base, value]
         case .conditional(let condition, let yes, let no): [condition, yes, no]

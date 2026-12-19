@@ -93,6 +93,24 @@ final class Translator {
             return Translated(
                 tla: pairs.dropFirst().reduce(first) { .infix(.functionMerge, $0, $1) },
                 defined: Defined.all(translated.map(\.defined) + [distinct]))
+        case .mapped(let variable, let collection, let body):
+            let bound = names.locals[variable.index]
+            let source = try self.expression(collection, scope), each = try self.expression(body, scope)
+            if case .set = collection.type {
+                return Translated(
+                    tla: .map(each.tla, bound, in: source.tla),
+                    defined: Defined.all([source.defined, Defined.forEach(bound, in: source.tla, each.defined)]))
+            }
+            // A sequence keeps its positions: the new one has the mapped element at each.
+            modules.insert(.sequences)
+            let position = TLA.name(names.position)
+            let positions = TLA.prefix(.domain, source.tla)
+            let element = TLA.apply(source.tla, [position])
+            return Translated(
+                tla: .function(names.position, in: positions, .letIn(bound, element, each.tla)),
+                defined: Defined.all([
+                    source.defined, Defined.forEach(names.position, in: positions, Defined.binding(bound, element, each.defined))
+                ]))
         case .dictionaryFrom(let variable, let keys, let value):
             let domain = try self.expression(keys, scope), each = try self.expression(value, scope)
             let bound = names.locals[variable.index]
@@ -153,6 +171,12 @@ final class Translator {
                 case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
                 default: Defined.all(parts.map(\.defined))
                 }
+            // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
+            // so a right side that can trap would be evaluated where Swift skips it. `IF` is
+            // evaluated one arm at a time everywhere.
+            if op == .or, parts[1].defined != nil {
+                return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
+            }
             return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
         case .conditional(let condition, let yes, let no):
             let test = try self.expression(condition, scope)
