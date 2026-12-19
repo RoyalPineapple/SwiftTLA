@@ -100,7 +100,7 @@ struct RefinementSearchModelTests {
 
     @Test("Every possible observation sequence maintains the invariants and terminates",
         arguments: Search.Scope.allCases, [false, true])
-    func modelHoldsItsClaims(scope: Search.Scope, unavailable: Bool) throws {
+    func modelHoldsItsClaims(scope: RefinementSearch.Scope, unavailable: Bool) throws {
         let configuration = Search.Configuration(initialAllowed: [true, true], offsets: [0, 3, 5],
             targets: [0, 1, 1, 1, 0], projections: [0, 1], fairnessCount: 2,
             scope: scope, fairnessUnavailable: unavailable)
