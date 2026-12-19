@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct DieHardestModel {
-    @TLAName("Capacities") package let capacities: [[String: Int]]
+    @TLAName("Capacities") package let capacities: [TotalMap<String, Int>]
     @TLAName("Goal") package let goal: Int
     static let copies = 1...2
 
@@ -14,16 +14,16 @@ package struct DieHardestModel {
         case fill, empty, pour
     }
 
-    private(set) package var c1: [String: Int]
-    private(set) package var c2: [String: Int]
+    private(set) package var c1: TotalMap<String, Int>
+    private(set) package var c2: TotalMap<String, Int>
     private(set) package var s1: Int = 0
     private(set) package var s2: Int = 0
 
-    init(capacities: [[String: Int]], goal: Int) {
+    init(capacities: [TotalMap<String, Int>], goal: Int) {
         self.capacities = capacities
         self.goal = goal
-        c1 = Dictionary(uniqueKeysWithValues: capacities[0].keys.map { j in (j, 0) })
-        c2 = Dictionary(uniqueKeysWithValues: capacities[1].keys.map { j in (j, 0) })
+        c1 = TotalMap(keys: capacities[0].keys, repeating: 0)
+        c2 = TotalMap(keys: capacities[1].keys, repeating: 0)
     }
 
     /// Upstream `NextInterleaved`: pick a copy of the puzzle and one fill, empty or pour step on its jugs.
@@ -44,19 +44,19 @@ package struct DieHardestModel {
         let operation = try #oneOf(JugOperation.allCases)
         switch operation {
         case .fill:
-            c1[jug] = capacityOf[jug]!
+            c1[jug] = capacityOf[jug]
         case .empty:
             c1[jug] = 0
         case .pour:
             let destination = try #oneOf(Set(capacityOf.keys))
             try #when(jug != destination)
-            let space = capacityOf[destination]! - c1[destination]!
-            if c1[jug]! < space {
-                c1[destination]! += c1[jug]!
+            let space = capacityOf[destination] - c1[destination]
+            if c1[jug] < space {
+                c1[destination] += c1[jug]
                 c1[jug] = 0
             } else {
-                c1[jug]! -= space
-                c1[destination] = capacityOf[destination]!
+                c1[jug] -= space
+                c1[destination] = capacityOf[destination]
             }
         }
     }
@@ -67,25 +67,25 @@ package struct DieHardestModel {
         let operation = try #oneOf(JugOperation.allCases)
         switch operation {
         case .fill:
-            c2[jug] = capacityOf[jug]!
+            c2[jug] = capacityOf[jug]
         case .empty:
             c2[jug] = 0
         case .pour:
             let destination = try #oneOf(Set(capacityOf.keys))
             try #when(jug != destination)
-            let space = capacityOf[destination]! - c2[destination]!
-            if c2[jug]! < space {
-                c2[destination]! += c2[jug]!
+            let space = capacityOf[destination] - c2[destination]
+            if c2[jug] < space {
+                c2[destination] += c2[jug]
                 c2[jug] = 0
             } else {
-                c2[jug]! -= space
-                c2[destination] = capacityOf[destination]!
+                c2[jug] -= space
+                c2[destination] = capacityOf[destination]
             }
         }
     }
 
     @TLAName("NotSolved") @Invariant var notSolved: Bool {
-        !(c1.keys.contains { j in c1[j]! == goal } && c2.keys.contains { j in c2[j]! == goal })
+        !(c1.keys.contains { j in c1[j] == goal } && c2.keys.contains { j in c2[j] == goal })
     }
 }
 
@@ -95,7 +95,7 @@ package enum DieHardestChecks {
     package static var mcDieHardest: Run {
         get throws {
             .run("MCDieHardest",
-                     configuration: .init(capacities: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]], goal: 4),
+                     configuration: .init(capacities: [TotalMap(["j1": 5, "j2": 3]), TotalMap(["j1": 5, "j2": 3, "j3": 3])], goal: 4),
                      checking: [],
                      expectingViolations: [.NotSolved],
                      checkingMode: .decisiveCounterexample)

@@ -22,15 +22,14 @@ package struct PrisonerSingleSwitchModel {
 
     private(set) package var count: Int = 1
     private(set) package var announced: Bool = false
-    private(set) package var signalled: [String: Int]
+    private(set) package var signalled: TotalMap<String, Int>
     private(set) package var light: Light
     @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = []
 
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners
         self.initialLightIsUnknown = initialLightIsUnknown
-        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([#choose(from: prisoners) { _ in true }]))
-            .map { prisoner in (prisoner, 0) })
+        signalled = TotalMap(keys: prisoners.subtracting(Set<String>([#choose(from: prisoners) { _ in true }])), repeating: 0)
         light = #anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
@@ -42,16 +41,16 @@ package struct PrisonerSingleSwitchModel {
                 count += 1
             }
             announced = count >= victoryThreshold
-        } else if light == .off && signalled[prisoner]! < signalLimit {
+        } else if light == .off && signalled[prisoner] < signalLimit {
             light = .on
-            signalled[prisoner]! += 1
+            signalled[prisoner] += 1
         }
         visitedPrisoners.insert(prisoner)
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         (1...victoryThreshold + 1).contains(count)
-            && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]!) }
+            && Set(signalled.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(signalled[prisoner]) }
             && visitedPrisoners.isSubset(of: prisoners)
     }
 

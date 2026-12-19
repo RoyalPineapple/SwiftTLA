@@ -7,17 +7,17 @@ import SwiftTLAMacros
 @TLAName("SimpleRegular") @TLAModel
 package struct TeachingSimpleRegularModel {
     @TLAName("N") package let processCount: Int
-    @TLAName("x") private(set) package var flags: [Int: Set<Int>]
-    @TLAName("y") private(set) package var observations: [Int: Int]
+    @TLAName("x") private(set) package var flags: TotalMap<Int, Set<Int>>
+    @TLAName("y") private(set) package var observations: TotalMap<Int, Int>
 
     var processes: Range<Int> { 0..<processCount }
     var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
-    var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
+    var someoneSawFlag: Bool { processes.contains { process in observations[process] == 1 } }
 
     init(processCount: Int) {
         self.processCount = processCount
-        flags = Dictionary(uniqueKeysWithValues: (0..<processCount).map { process in (process, Set([0])) })
-        observations = Dictionary(uniqueKeysWithValues: (0..<processCount).map { process in (process, 0) })
+        flags = TotalMap(keys: 0..<processCount, repeating: Set([0]))
+        observations = TotalMap(keys: 0..<processCount, repeating: 0)
     }
 
     @Assumption var validPopulation: Bool { processCount > 0 }
@@ -42,7 +42,7 @@ package struct TeachingSimpleRegularModel {
     @TLAName("b")
     @Step private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
-        let observed = try #oneOf(flags[predecessor]!)
+        let observed = try #oneOf(flags[predecessor])
         observations[process] = observed
     }
 
@@ -54,8 +54,8 @@ package struct TeachingSimpleRegularModel {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                !flags[process]!.isEmpty && flags[process]!.isSubset(of: [0, 1])
-                    && (0...1).contains(observations[process]!)
+                !flags[process].isEmpty && flags[process].isSubset(of: [0, 1])
+                    && (0...1).contains(observations[process])
             }
     }
 
@@ -63,7 +63,7 @@ package struct TeachingSimpleRegularModel {
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         wellTyped && processes.allSatisfy { process in
-            (position[process] != .readPredecessor && position[process] != .finished) || flags[process]! == Set([1])
+            (position[process] != .readPredecessor && position[process] != .finished) || flags[process] == Set([1])
         } && correctOutcome
     }
 }

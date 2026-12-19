@@ -18,22 +18,22 @@ package struct OneStepByzantineConsensusModel {
     @TLAName("T") package let faultTolerance: Int
     @TLAName("F") package let faultCount: Int
 
-    private(set) package var pc: [Int: Phase]
+    private(set) package var pc: TotalMap<Int, Phase>
     private(set) package var nSnt0 = 0
     private(set) package var nSnt1 = 0
     private(set) package var nSnt0F = 0
     private(set) package var nSnt1F = 0
     private(set) package var nFaulty = 0
-    private(set) package var nRcvd0: [Int: Int]
-    private(set) package var nRcvd1: [Int: Int]
+    private(set) package var nRcvd0: TotalMap<Int, Int>
+    private(set) package var nRcvd1: TotalMap<Int, Int>
 
     init(processCount: Int, faultTolerance: Int, faultCount: Int) {
         self.processCount = processCount
         self.faultTolerance = faultTolerance
         self.faultCount = faultCount
-        pc = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
-        nRcvd0 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
-        nRcvd1 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
+        pc = #anyOf(TotalMap.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        nRcvd0 = TotalMap(keys: 1...processCount) { process in 0 }
+        nRcvd1 = TotalMap(keys: 1...processCount) { process in 0 }
     }
 
     @Assumption var validFaultThreshold: Bool {
@@ -46,9 +46,9 @@ package struct OneStepByzantineConsensusModel {
 
     @TLAName("Next") @Action mutating func next() throws {
         let process = try #oneOf(processes)
-        let phase = pc[process]!
-        let receivedZero = nRcvd0[process]!
-        let receivedOne = nRcvd1[process]!
+        let phase = pc[process]
+        let receivedZero = nRcvd0[process]
+        let receivedOne = nRcvd1[process]
         let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
 
         let move = try #oneOf(Move.allCases)
@@ -56,10 +56,10 @@ package struct OneStepByzantineConsensusModel {
         switch move {
         case .receiveZero:
             try #when(receivedZero < nSnt0 + nSnt0F)
-            nRcvd0[process]! += 1
+            nRcvd0[process] += 1
         case .receiveOne:
             try #when(receivedOne < nSnt1 + nSnt1F)
-            nRcvd1[process]! += 1
+            nRcvd1[process] += 1
         case .proposeZero:
             try #when(phase == .v0)
             pc[process] = .s0
@@ -98,27 +98,27 @@ package struct OneStepByzantineConsensusModel {
             && (0...faultCount).contains(nFaulty)
             && Set(pc.keys) == processes && Set(nRcvd0.keys) == processes && Set(nRcvd1.keys) == processes
             && processes.allSatisfy { process in
-                counts.contains(nRcvd0[process]!) && counts.contains(nRcvd1[process]!)
+                counts.contains(nRcvd0[process]) && counts.contains(nRcvd1[process])
             }
     }
 
     var zeroOnly: Bool {
         processes.allSatisfy { process in
-            pc[process]! != .u0 && pc[process]! != .u1 && pc[process]! != .d1
+            pc[process] != .u0 && pc[process] != .u1 && pc[process] != .d1
         }
     }
     var oneOnly: Bool {
         processes.allSatisfy { process in
-            pc[process]! != .u0 && pc[process]! != .u1 && pc[process]! != .d0
+            pc[process] != .u0 && pc[process] != .u1 && pc[process] != .d0
         }
     }
 
     @TLAName("OneStep0_Ltl") @Temporal var oneStepZero: TemporalProperty {
-        .conditional(processes.allSatisfy { process in pc[process]! == .v0 },
+        .conditional(processes.allSatisfy { process in pc[process] == .v0 },
             then: .always(zeroOnly), else: .always(true))
     }
     @TLAName("OneStep1_Ltl") @Temporal var oneStepOne: TemporalProperty {
-        .conditional(processes.allSatisfy { process in pc[process]! == .v1 },
+        .conditional(processes.allSatisfy { process in pc[process] == .v1 },
             then: .eventually(oneOnly), else: .always(true))
     }
 }

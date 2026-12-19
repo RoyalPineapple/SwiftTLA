@@ -182,19 +182,19 @@ extension ParserSession {
                 parameters.append(.value(binder, typeName: parameter.typeName))
             }
         }
+        let resultType = helperShape(signature.result, generics: signature.generics, bindings: [:])
         let result: StateExpr
         if let local = body.statements.first?.item.as(FunctionDeclSyntax.self) {
             let (operation, localScope) = try decodeHelperLocalFunction(
                 local, scope: scope, generics: signature.generics, helper: name)
             let suffix = CodeBlockItemListSyntax(body.statements.dropFirst())
-            result = .letIn([operation], try decodeHelperBody(suffix, scope: localScope, helper: name))
+            result = .letIn([operation], try decodeHelperBody(suffix, scope: localScope, helper: name, expectedType: resultType))
         } else {
-            result = try decodeHelperBody(body.statements, scope: scope, helper: name)
+            result = try decodeHelperBody(body.statements, scope: scope, helper: name, expectedType: resultType)
         }
         // The helper must follow its local callees and the instances it invokes.
         let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }
             + (helperLibraryDependencies ?? []).sorted()
-        let resultType = helperShape(signature.result, generics: signature.generics, bindings: [:])
         return FormalOperatorDefinition(name: name,
             parameters: parameters,
             body: result, plusCalPhase: .define, plusCalDependencies: dependencies,
@@ -246,7 +246,8 @@ extension ParserSession {
     }
 
     private func decodeHelperBody(
-        _ statements: CodeBlockItemListSyntax, scope initialScope: TypedFacadeScope, helper name: String
+        _ statements: CodeBlockItemListSyntax, scope initialScope: TypedFacadeScope, helper name: String,
+        expectedType: CompiledValueType? = nil
     ) throws(SourceParseDiagnostic) -> StateExpr {
         guard let last = statements.last else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: statements)
@@ -276,15 +277,15 @@ extension ParserSession {
         } else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
         }
-        var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name)
+        var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name, expectedType: expectedType)
         for binding in lets.reversed() { result = .swiftLetValue(binding.name, binding.value, result) }
         return result
     }
 
     private func decodeHelperExpression(_ syntax: ExprSyntax, scope: TypedFacadeScope,
-                                        helper name: String) throws(SourceParseDiagnostic) -> StateExpr {
+                                        helper name: String, expectedType: CompiledValueType? = nil) throws(SourceParseDiagnostic) -> StateExpr {
         algorithmParseFailure = nil
-        guard let value = decodeTypedFacadeValue(syntax, scope: scope) else {
+        guard let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: expectedType) else {
             if let diagnostic = linkedLibraryDiagnostic { throw diagnostic }
             let reason = algorithmParseFailure.map { " " + $0 } ?? ""
             algorithmParseFailure = nil

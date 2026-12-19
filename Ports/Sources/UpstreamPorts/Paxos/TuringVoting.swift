@@ -11,13 +11,19 @@ package struct TuringVotingModel {
     package enum Member: CaseIterable { case a1, a2, a3 }
     package enum Choice: CaseIterable { case v1, v2 }
 
+    /// Upstream `<<b, v>>`: a vote for `value` in ballot `ballot`.
+    package struct Vote: Hashable, Sendable {
+        package let ballot: Int
+        package let value: Choice
+    }
+
     @TLAName("MaxBallot") package let maxBallot: Int
     package let acceptors: Set<Member>
     package let values: Set<Choice>
     package let quorums: Set<Set<Member>>
 
-    private(set) package var votes: [Member: Set<Pair<Int, Choice>>]
-    private(set) package var maxBal: [Member: Int]
+    private(set) package var votes: TotalMap<Member, Set<Vote>>
+    private(set) package var maxBal: TotalMap<Member, Int>
 
     var ballots: ClosedRange<Int> { 0...maxBallot }
 
@@ -26,51 +32,51 @@ package struct TuringVotingModel {
         self.acceptors = acceptors
         self.values = values
         self.quorums = quorums
-        votes = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, Set<Pair<Int, Choice>>()) })
-        maxBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
+        votes = TotalMap(keys: acceptors, repeating: Set<Vote>())
+        maxBal = TotalMap(keys: acceptors, repeating: -1)
     }
 
     @TLAName("IncreaseMaxBal") @Action mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) throws {
-        try #when(b > maxBal[a]!)
+        try #when(b > maxBal[a])
         maxBal[a] = b
     }
 
     @TLAName("VoteFor") @Action mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) throws {
-        try #when(maxBal[a]! <= b)
-        try #when(!votes[a]!.contains { vote in vote.first == b })
+        try #when(maxBal[a] <= b)
+        try #when(!votes[a].contains { vote in vote.ballot == b })
         try #when(acceptors.allSatisfy { other in
-            other == a || votes[other]!.allSatisfy { prior in prior.first != b || prior.second == v }
+            other == a || votes[other].allSatisfy { prior in prior.ballot != b || prior.value == v }
         })
         let quorum = try #oneOf(quorums)
-        try #when(quorum.allSatisfy { member in maxBal[member]! >= b })
+        try #when(quorum.allSatisfy { member in maxBal[member] >= b })
         let priorBallots = (-1...(b - 1)).filter { c in
-            c == -1 || quorum.contains { member in votes[member]!.contains(Pair(first: c, second: v)) }
+            c == -1 || quorum.contains { member in votes[member].contains(Vote(ballot: c, value: v)) }
         }
-        let observedBallots = Set(quorum.flatMap { member in votes[member]!.map { prior in prior.first } })
+        let observedBallots = Set(quorum.flatMap { member in votes[member].map { prior in prior.ballot } })
         try #when(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
-        votes[a]!.insert(Pair(first: b, second: v))
+        votes[a].insert(Vote(ballot: b, value: v))
         maxBal[a] = b
     }
 
     var typeOK: Bool {
         Set(votes.keys) == acceptors && Set(maxBal.keys) == acceptors && acceptors.allSatisfy { a in
-            (-1...maxBallot).contains(maxBal[a]!)
-                && votes[a]!.allSatisfy { prior in ballots.contains(prior.first) && values.contains(prior.second) }
+            (-1...maxBallot).contains(maxBal[a])
+                && votes[a].allSatisfy { prior in ballots.contains(prior.ballot) && values.contains(prior.value) }
         }
     }
 
     var votesSafe: Bool {
-        acceptors.allSatisfy { a in votes[a]!.allSatisfy { prior in
-            (0..<prior.first).allSatisfy { c in quorums.contains { quorum in quorum.allSatisfy { member in
-                votes[member]!.contains(Pair(first: c, second: prior.second))
-                    || (maxBal[member]! > c && !votes[member]!.contains { vote in vote.first == c })
+        acceptors.allSatisfy { a in votes[a].allSatisfy { prior in
+            (0..<prior.ballot).allSatisfy { c in quorums.contains { quorum in quorum.allSatisfy { member in
+                votes[member].contains(Vote(ballot: c, value: prior.value))
+                    || (maxBal[member] > c && !votes[member].contains { vote in vote.ballot == c })
             } } }
         } }
     }
 
     var oneValuePerBallot: Bool {
         ballots.allSatisfy { b in values.filter { v in
-            acceptors.contains { a in votes[a]!.contains(Pair(first: b, second: v)) }
+            acceptors.contains { a in votes[a].contains(Vote(ballot: b, value: v)) }
         }.count <= 1 }
     }
 
@@ -78,7 +84,7 @@ package struct TuringVotingModel {
 
     var chosen: Set<Choice> {
         values.filter { v in ballots.contains { b in quorums.contains { quorum in quorum.allSatisfy { a in
-            votes[a]!.contains(Pair(first: b, second: v))
+            votes[a].contains(Vote(ballot: b, value: v))
         } } } }
     }
 

@@ -10,7 +10,11 @@ package struct SimpleMathModel {
         case a, b, c, d, e, f, g
     }
 
-    typealias Member = OneOf<Set<Atom>, Atom>
+    /// A member of the upstream mixed set `{{a, b}, {d, e}} \cup {c}`: a set of atoms or an atom.
+    enum Member: Hashable {
+        case group(Set<Atom>)
+        case atom(Atom)
+    }
 
     package let a: Atom
     package let b: Atom
@@ -42,9 +46,9 @@ package struct SimpleMathModel {
     @Assumption var mixedMembership: Bool {
         let ab = Set([a, b])
         let de = Set([d, e])
-        let groups = Set(Set([ab, de]).map { group in Member.first(group) })
-        let atoms = Set(Set([c]).map { atom in Member.second(atom) })
-        return groups.union(atoms).contains(Member.first(ab))
+        let groups = Set(Set([ab, de]).map { group in Member.group(group) })
+        let atoms = Set(Set([c]).map { atom in Member.atom(atom) })
+        return groups.union(atoms).contains(Member.group(ab))
     }
 
     @Assumption var subsetIntersection: Bool {

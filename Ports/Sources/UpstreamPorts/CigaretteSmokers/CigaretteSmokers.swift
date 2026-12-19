@@ -28,31 +28,29 @@ package struct CigaretteSmokersModel {
     @TLAName("Ingredients") package let ingredients: Set<Ingredient>
     @TLAName("Offers") package let offers: Set<Set<Ingredient>>
 
-    private(set) package var smokers: [Ingredient: Smoker]
+    private(set) package var smokers: TotalMap<Ingredient, Smoker>
     @TLAName("dealer") private(set) package var offered: Set<Ingredient>
 
     init(ingredients: Set<Ingredient>, offers: Set<Set<Ingredient>>) {
         self.ingredients = ingredients
         self.offers = offers
-        smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in (ingredient, Smoker(smoking: false)) })
+        smokers = TotalMap(keys: ingredients, repeating: Smoker(smoking: false))
         offered = #anyOf(offers)
     }
 
     @Action mutating func startSmoking() throws {
         try #when(!offered.isEmpty)
-        smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
-            (ingredient, Smoker(smoking: offered.union([ingredient]) == ingredients))
-        })
+        smokers = TotalMap(keys: ingredients) { ingredient in Smoker(smoking: offered.union([ingredient]) == ingredients) }
         offered = []
     }
 
     @Action mutating func stopSmoking() throws {
         try #when(offered.isEmpty)
         let ingredient = #choose(from: ingredients) { ingredient in
-            smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
+            smokers[ingredient].smoking && ingredients.allSatisfy { other in !smokers[other].smoking || other == ingredient }
         }
         let offer = try #oneOf(offers)
-        smokers[ingredient]!.smoking = false
+        smokers[ingredient].smoking = false
         offered = offer
     }
 
@@ -62,7 +60,7 @@ package struct CigaretteSmokersModel {
     }
 
     @TLAName("AtMostOne") @Invariant var atMostOne: Bool {
-        ingredients.filter { ingredient in smokers[ingredient]!.smoking }.count <= 1
+        ingredients.filter { ingredient in smokers[ingredient].smoking }.count <= 1
     }
 }
 

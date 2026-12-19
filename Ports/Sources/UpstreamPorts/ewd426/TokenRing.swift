@@ -16,35 +16,35 @@ package struct TokenRingModel {
     var nodes: Range<Int> { 0..<nodeCount }
     var passers: Range<Int> { 1..<nodeCount }
 
-    @TLAName("c") private(set) package var counters: [Int: Int]
+    @TLAName("c") private(set) package var counters: TotalMap<Int, Int>
 
     init(nodeCount: Int, counterModulus: Int) {
         self.nodeCount = nodeCount
         self.counterModulus = counterModulus
-        counters = #anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
+        counters = #anyOf(TotalMap.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
     @TLAName("CreateToken") @Action mutating func createToken() throws {
-        try #when(counters[0]! == counters[nodeCount - 1]!)
-        counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
+        try #when(counters[0] == counters[nodeCount - 1])
+        counters[0] = (counters[nodeCount - 1] + 1) % counterModulus
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) i: Int) throws {
-        try #when(counters[i]! != counters[i - 1]!)
-        counters[i] = counters[i - 1]!
+        try #when(counters[i] != counters[i - 1])
+        counters[i] = counters[i - 1]
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(counters.keys) == Set(nodes) && nodes.allSatisfy { node in (0..<counterModulus).contains(counters[node]!) }
+        Set(counters.keys) == Set(nodes) && nodes.allSatisfy { node in (0..<counterModulus).contains(counters[node]) }
     }
 
     /// Upstream `UniqueToken`: the counters read c, ..., c, c - 1, ..., c - 1 for some split, modulo M.
     var uniqueToken: Bool {
         (0...nodeCount).contains { split in
-            (0..<split).allSatisfy { i in counters[i]! == counters[0]! }
-                && (split..<nodeCount).allSatisfy { i in counters[i]! == (counters[0]! - 1 + counterModulus) % counterModulus }
+            (0..<split).allSatisfy { i in counters[i] == counters[0] }
+                && (split..<nodeCount).allSatisfy { i in counters[i] == (counters[0] - 1 + counterModulus) % counterModulus }
         }
     }
 

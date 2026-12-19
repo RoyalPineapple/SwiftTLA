@@ -31,26 +31,26 @@ package struct ReachableModel {
     @Assumption var validRoot: Bool { nodes.contains(start) }
 
     var root: Set<Node> { Set([start]) }
-    var successors: [Node: Set<Node>] { Self.leastSuccessors(nodes) }
+    var successors: TotalMap<Node, Set<Node>> { Self.leastSuccessors(nodes) }
 
     /// `CHOOSE succ \in [Nodes -> {2-node sets}] : TRUE` picks the least function. The candidates share one domain,
     /// so the least function holds the least 2-node set at each node: the two least nodes.
-    static func leastSuccessors(_ nodes: Set<Node>) -> [Node: Set<Node>] {
+    static func leastSuccessors(_ nodes: Set<Node>) -> TotalMap<Node, Set<Node>> {
         let first = #choose(from: nodes) { _ in true }
         let pair = Set([first, #choose(from: nodes.subtracting([first])) { _ in true }])
-        return Dictionary(uniqueKeysWithValues: nodes.map { node in (node, pair) })
+        return TotalMap(keys: nodes) { node in pair }
     }
 
     /// The nodes at the end of a path of at most `nodes.count` nodes that starts in `starts`.
-    static func reachableFrom(_ starts: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>) -> Set<Node> {
+    static func reachableFrom(_ starts: Set<Node>, in graph: TotalMap<Node, Set<Node>>, nodes: Set<Node>) -> Set<Node> {
         Self.closure(of: nodes.filter { node in starts.contains(node) }, in: graph, nodes: nodes, remaining: nodes.count)
     }
 
     /// Adds the successors of `reached`, `remaining` times. A node that is reachable at all is reachable in fewer
     /// than `nodes.count` steps, so `nodes.count` rounds reach every node.
-    static func closure(of reached: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>, remaining: Int) -> Set<Node> {
+    static func closure(of reached: Set<Node>, in graph: TotalMap<Node, Set<Node>>, nodes: Set<Node>, remaining: Int) -> Set<Node> {
         remaining == 0 ? reached : Self.closure(of: nodes.filter { next in
-            reached.contains(next) || reached.contains { from in graph[from]!.contains(next) }
+            reached.contains(next) || reached.contains { from in graph[from].contains(next) }
         }, in: graph, nodes: nodes, remaining: remaining - 1)
     }
 
@@ -64,7 +64,7 @@ package struct ReachableModel {
                 frontier.remove(node)
             } else {
                 marked.insert(node)
-                frontier.formUnion(successors[node]!)
+                frontier.formUnion(successors[node])
             }
         }
     }
@@ -84,7 +84,7 @@ package struct ReachableModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { wellTyped }
     @TLAName("Inv1") @Invariant var markedSuccessors: Bool {
-        wellTyped && marked.allSatisfy { node in successors[node]!.isSubset(of: discovered) }
+        wellTyped && marked.allSatisfy { node in successors[node].isSubset(of: discovered) }
     }
     @TLAName("Inv2") @Invariant var discoveredReachability: Bool {
         marked.union(remaining) == Self.reachableFrom(discovered, in: successors, nodes: nodes)

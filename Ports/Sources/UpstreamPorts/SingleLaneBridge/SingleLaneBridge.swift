@@ -16,7 +16,7 @@ package struct SingleLaneBridgeModel {
     @TLAName("Bridge") package let bridge: Set<Int>
     @TLAName("Positions") package let positions: Set<Int>
 
-    @TLAName("Location") private(set) package var location: [Car: Int]
+    @TLAName("Location") private(set) package var location: TotalMap<Car, Int>
     @TLAName("WaitingBeforeBridge") private(set) package var waiting: [Car]
 
     var cars: Set<Car> { rightLane.union(leftLane) }
@@ -24,26 +24,26 @@ package struct SingleLaneBridgeModel {
     var lastPosition: Int { Self.last(positions) }
     var bridgeStart: Int { Self.first(bridge) }
     var bridgeEnd: Int { Self.last(bridge) }
-    var carsOnBridge: Set<Car> { cars.filter { car in bridge.contains(location[car]!) } }
+    var carsOnBridge: Set<Car> { cars.filter { car in bridge.contains(location[car]) } }
 
     init(rightLane: Set<Car>, leftLane: Set<Car>, bridge: Set<Int>, positions: Set<Int>) {
         self.rightLane = rightLane
         self.leftLane = leftLane
         self.bridge = bridge
         self.positions = positions
-        location = Dictionary(uniqueKeysWithValues: rightLane.union(leftLane).map { car in
-            (car, rightLane.contains(car) ? Self.last(positions) : Self.first(positions))
-        })
+        location = TotalMap(keys: rightLane.union(leftLane)) { car in
+            rightLane.contains(car) ? Self.last(positions) : Self.first(positions)
+        }
         waiting = Self.sequence(of: rightLane.filter { _ in Self.last(positions) - Self.last(bridge) == 1 }
             .union(leftLane.filter { _ in Self.first(bridge) - Self.first(positions) == 1 }))
     }
 
     static func first(_ positions: Set<Int>) -> Int {
-        positions.min()!
+        #choose(from: positions) { position in positions.allSatisfy { position <= $0 } }
     }
 
     static func last(_ positions: Set<Int>) -> Int {
-        positions.max()!
+        #choose(from: positions) { position in positions.allSatisfy { position >= $0 } }
     }
 
     @TLAName("FirstWaitingCar") static func anyCar(_ members: Set<Car>) -> Car { #choose(from: members) { _ in true } }
@@ -70,7 +70,7 @@ package struct SingleLaneBridgeModel {
 
     @Fair(.each) @TLAName("MoveOutsideBridge") @Action
     mutating func moveOutsideBridge(@In(\Self.cars) car: Car) throws {
-        let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
+        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
         try #when(!bridge.contains(next))
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
@@ -80,8 +80,8 @@ package struct SingleLaneBridgeModel {
 
     @Fair(.each) @TLAName("MoveInsideBridge") @Action
     mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
-        let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
-        try #when(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
+        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
+        try #when(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other] != next })
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
@@ -91,10 +91,10 @@ package struct SingleLaneBridgeModel {
     @Fair @TLAName("EnterBridge") @Action mutating func enterBridge() throws {
         try #when(!waiting.isEmpty)
         let car = waiting[0]
-        let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
+        let next = Self.nextPosition(location[car], rightLane.contains(car), firstPosition, lastPosition)
         let canFollow = !carsOnBridge.contains(car)
             && carsOnBridge.allSatisfy { other in rightLane.contains(other) == rightLane.contains(car) }
-            && cars.allSatisfy { other in location[other]! != next }
+            && cars.allSatisfy { other in location[other] != next }
         try #when(carsOnBridge.isEmpty || canFollow)
         location[car] = next
         waiting = Array(waiting.dropFirst())
@@ -102,23 +102,23 @@ package struct SingleLaneBridgeModel {
 
     @TLAName("Invariants") @Invariant var safeCrossing: Bool {
         cars.allSatisfy { first in cars.allSatisfy { second in
-            !(bridge.contains(location[first]!) && location[first]! == location[second]!) || first == second
+            !(bridge.contains(location[first]) && location[first] == location[second]) || first == second
         } } && carsOnBridge.count < bridge.count + 1
             && rightLane.allSatisfy { right in leftLane.allSatisfy { left in
-                !(bridge.contains(location[right]!) && bridge.contains(location[left]!))
+                !(bridge.contains(location[right]) && bridge.contains(location[left]))
             } }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(location.keys) == cars && cars.allSatisfy { car in positions.contains(location[car]!) } && waiting.count <= cars.count
+        Set(location.keys) == cars && cars.allSatisfy { car in positions.contains(location[car]) } && waiting.count <= cars.count
     }
 
     @TLAName("CarsInBridgeExitBridge") @Temporal func carsExitBridge(@In(\Self.cars) car: Car) -> TemporalProperty {
-        .leadsTo(bridge.contains(location[car]!), !bridge.contains(location[car]!))
+        .leadsTo(bridge.contains(location[car]), !bridge.contains(location[car]))
     }
 
     @TLAName("CarsEnterBridge") @Temporal func carsEnterBridge(@In(\Self.cars) car: Car) -> TemporalProperty {
-        .leadsTo(!bridge.contains(location[car]!), bridge.contains(location[car]!))
+        .leadsTo(!bridge.contains(location[car]), bridge.contains(location[car]))
     }
 }
 

@@ -19,7 +19,7 @@ struct KVsnapCorpusRenderingTests {
         #expect(bundle.root.tla.contains("\nsatisfyIsolationLevel(initialState, transactions, commitTest(_, _)) =="))
         #expect(bundle.root.tla.contains("\nSnapshotIsolation == satisfiesSnapshotIsolation(InitialState({k1, k2}), "))
         #expect(bundle.root.tla.contains("SymmTxId =="))
-        #expect(bundle.root.tla.contains("CONSTANTS NoVal, k1, k2, t1, t2, t3"))
+        #expect(bundle.root.tla.contains("CONSTANTS k1, k2, t1, t2, t3"))
         #expect(bundle.cfg.contains("CONSTANT k1 = k1"))
         let plusCalBundle = try rendered.plusCalBundle()
         for configuration in [bundle.cfg, plusCalBundle.cfg] {

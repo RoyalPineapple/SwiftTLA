@@ -6,7 +6,11 @@ import SwiftTLAMacros
 @Fair
 @TLAName("TestMCReachability") @TLAModel
 package struct AbstractGraphChecker {
-    package typealias Edge = Pair<Int, Int>
+    /// A tree edge from the node that discovered `target`.
+    package struct Edge: Hashable, Sendable {
+        package let source: Int
+        package let target: Int
+    }
     package typealias Pending = Triple<Int, Int, Int>
 
     package let initials: Set<Int>
@@ -44,8 +48,8 @@ package struct AbstractGraphChecker {
         let neighbors = graph[node - 1].subtracting([node])
         let fresh = neighbors.subtracting(c)
         s.remove(node)
-        successors = Set(fresh.map { target in Triple(first: levels[node]! + 1, second: target, third: node) })
-        tree.formUnion(Set(fresh.map { target in Pair(first: node, second: target) }))
+        successors = Set(fresh.map { target in Triple(first: Self.level(of: node, in: levels) + 1, second: target, third: node) })
+        tree.formUnion(Set(fresh.map { target in Edge(source: node, target: target) }))
         done = neighbors.isEmpty
         if neighbors.isEmpty { counterexample = [node] }
     }
@@ -64,8 +68,14 @@ package struct AbstractGraphChecker {
 
     @TLAName("Trc") @Action mutating func trace() throws {
         try #when(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
-        let parent = #choose(from: tree) { edge in edge.second == counterexample[0] }
-        counterexample = [parent.first] + counterexample
+        let parent = #choose(from: tree) { edge in edge.target == counterexample[0] }
+        counterexample = [parent.source] + counterexample
+    }
+
+    /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
+    /// a run. Every visited node has a level.
+    static func level(of node: Int, in levels: [Int: Int]) -> Int {
+        levels[node, default: 0]
     }
 
     @TLAName("Terminating") @Action mutating func stop() throws { try #when(done) }

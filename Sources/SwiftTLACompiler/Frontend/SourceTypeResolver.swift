@@ -267,7 +267,7 @@ package final class SourceTypeResolver {
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .dictionary(.int, element.type), view: .unsupported(source),
                 authored: .zeroBasedSequence(element.authored))
-        case "Function", "Dictionary", "FormalDictionary", "FunctionExpr", "PartialFunction":
+        case "Function", "Dictionary", "FormalDictionary", "TotalMap", "FunctionExpr", "PartialFunction":
             let parts = try resolveArguments(expecting: 2)
             let view: FormalValueShape = name == "Function"
                 ? .unsupported("total Function view")
@@ -275,6 +275,7 @@ package final class SourceTypeResolver {
             let authored: AuthoredSwiftType = switch name {
             case "Dictionary": .swiftDictionary(parts[0].authored, parts[1].authored)
             case "FormalDictionary": .formalDictionary(parts[0].authored, parts[1].authored)
+            case "TotalMap": .totalMap(parts[0].authored, parts[1].authored)
             default: .builder(name)
             }
             return .init(type: .dictionary(parts[0].type, parts[1].type), view: view, authored: authored)
@@ -468,6 +469,7 @@ private extension AuthoredSwiftType {
         case .formalSet(let element): return genericType("SwiftTLA._NativeSet", [element])
         case .swiftDictionary(let key, let value): return genericType("Swift.Dictionary", [key, value])
         case .formalDictionary(let key, let value): return genericType("SwiftTLA._NativeDictionary", [key, value])
+        case .totalMap(let key, let value): return genericType("SwiftTLA.TotalMap", [key, value])
         case .zeroBasedSequence(let element): return genericType("SwiftTLA.ZeroBasedSequence", [element])
         case .oneOf(let first, let second): return genericType("SwiftTLA.OneOf", [first, second])
         case .tuple(let elements):

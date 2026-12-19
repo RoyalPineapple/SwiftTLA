@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAName("DieHardestParallel") @TLAModel
 package struct DieHardestParallelModel {
     @TLAName("Capacities")
-    package let capacities: [[String: Int]]
+    package let capacities: [TotalMap<String, Int>]
     @TLAName("Goal") package let goal: Int
     @TLAName("Freeze") package let freeze: Bool
 
@@ -15,20 +15,20 @@ package struct DieHardestParallelModel {
         case fill, empty, pour
     }
 
-    private(set) package var c1: [String: Int]
-    private(set) package var c2: [String: Int]
+    private(set) package var c1: TotalMap<String, Int>
+    private(set) package var c2: TotalMap<String, Int>
     private(set) package var s1: Int = 0
     private(set) package var s2: Int = 0
 
-    var firstCapacities: [String: Int] { capacities[0] }
-    var secondCapacities: [String: Int] { capacities[1] }
+    var firstCapacities: TotalMap<String, Int> { capacities[0] }
+    var secondCapacities: TotalMap<String, Int> { capacities[1] }
 
-    init(capacities: [[String: Int]], goal: Int, freeze: Bool) {
+    init(capacities: [TotalMap<String, Int>], goal: Int, freeze: Bool) {
         self.capacities = capacities
         self.goal = goal
         self.freeze = freeze
-        c1 = Dictionary(uniqueKeysWithValues: Set(capacities[0].keys).map { jug in (jug, 0) })
-        c2 = Dictionary(uniqueKeysWithValues: Set(capacities[1].keys).map { jug in (jug, 0) })
+        c1 = TotalMap(keys: capacities[0].keys, repeating: 0)
+        c2 = TotalMap(keys: capacities[1].keys, repeating: 0)
     }
 
     @TLAName("NextParallel") @Action mutating func nextParallel() throws {
@@ -52,19 +52,19 @@ package struct DieHardestParallelModel {
         let operation = try #oneOf(JugOperation.allCases)
         switch operation {
         case .fill:
-            c1[jug] = firstCapacities[jug]!
+            c1[jug] = firstCapacities[jug]
         case .empty:
             c1[jug] = 0
         case .pour:
             let destination = try #oneOf(Set(firstCapacities.keys))
             try #when(jug != destination)
-            let space = firstCapacities[destination]! - c1[destination]!
-            if c1[jug]! < space {
-                c1[destination]! += c1[jug]!
+            let space = firstCapacities[destination] - c1[destination]
+            if c1[jug] < space {
+                c1[destination] += c1[jug]
                 c1[jug] = 0
             } else {
-                c1[jug]! -= space
-                c1[destination] = firstCapacities[destination]!
+                c1[jug] -= space
+                c1[destination] = firstCapacities[destination]
             }
         }
     }
@@ -74,19 +74,19 @@ package struct DieHardestParallelModel {
         let operation = try #oneOf(JugOperation.allCases)
         switch operation {
         case .fill:
-            c2[jug] = secondCapacities[jug]!
+            c2[jug] = secondCapacities[jug]
         case .empty:
             c2[jug] = 0
         case .pour:
             let destination = try #oneOf(Set(secondCapacities.keys))
             try #when(jug != destination)
-            let space = secondCapacities[destination]! - c2[destination]!
-            if c2[jug]! < space {
-                c2[destination]! += c2[jug]!
+            let space = secondCapacities[destination] - c2[destination]
+            if c2[jug] < space {
+                c2[destination] += c2[jug]
                 c2[jug] = 0
             } else {
-                c2[jug]! -= space
-                c2[destination] = secondCapacities[destination]!
+                c2[jug] -= space
+                c2[destination] = secondCapacities[destination]
             }
         }
     }
@@ -102,7 +102,7 @@ package enum DieHardestParallelChecks {
     package static var nextParallel: Run {
         get throws {
             .run("NextParallel",
-                     configuration: .init(capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], goal: 2, freeze: false),
+                     configuration: .init(capacities: [TotalMap(["j1": 9, "j2": 10]), TotalMap(["j1": 1, "j2": 3])], goal: 2, freeze: false),
                      checking: [],
                      expectingViolations: [.NotSolved])
         }
@@ -111,7 +111,7 @@ package enum DieHardestParallelChecks {
     package static var nextParallelFreeze: Run {
         get throws {
             .run("NextParallelFreeze",
-                     configuration: .init(capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], goal: 2, freeze: true),
+                     configuration: .init(capacities: [TotalMap(["j1": 9, "j2": 10]), TotalMap(["j1": 1, "j2": 3])], goal: 2, freeze: true),
                      checking: [],
                      expectingViolations: [.NotSolved])
         }

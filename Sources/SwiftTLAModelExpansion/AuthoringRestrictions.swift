@@ -406,7 +406,7 @@ private struct Pass {
             loops.walk(body)
             for (sequence, name) in loops.found {
                 report(.unorderedIteration, at: sequence,
-                    "This loop walks `\(name)`, a Set or Dictionary, in hash order, which can differ between two equal "
+                    "This loop walks `\(name)`, a Set, Dictionary or TotalMap, in hash order, which can differ between two equal "
                         + "values, so the step can differ from the one the checker took. Iterate a sorted copy, such as "
                         + "`\(name).sorted()` or `\(name).keys.sorted()`.")
             }
@@ -506,7 +506,7 @@ private struct Pass {
         let name = type.as(IdentifierTypeSyntax.self)?.name.text ?? type.as(MemberTypeSyntax.self).flatMap {
             $0.baseType.trimmedDescription == "Swift" ? $0.name.text : nil
         }
-        return name == "Set" || name == "Dictionary"
+        return name == "Set" || name == "Dictionary" || name == "TotalMap"
     }
 
     private func isUnorderedValue(_ value: ExprSyntax) -> Bool {
@@ -514,7 +514,7 @@ private struct Pass {
         guard let call = value.as(FunctionCallExprSyntax.self) else { return false }
         let callee = call.calledExpression.as(GenericSpecializationExprSyntax.self)?.expression ?? call.calledExpression
         let name = callee.as(DeclReferenceExprSyntax.self)?.baseName.text
-        return name == "Set" || name == "Dictionary"
+        return name == "Set" || name == "Dictionary" || name == "TotalMap"
     }
 }
 

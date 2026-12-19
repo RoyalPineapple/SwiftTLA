@@ -16,7 +16,7 @@ package struct PrisonersModel {
 
     private(set) package var switchAUp: Bool = #anyOf([false, true])
     private(set) package var switchBUp: Bool = #anyOf([false, true])
-    private(set) package var timesSwitched: [PrisonerID: Int]
+    private(set) package var timesSwitched: TotalMap<PrisonerID, Int>
     private(set) package var count = 0
 
     var otherPrisoners: Set<PrisonerID> { prisoners.subtracting([designatedCounter]) }
@@ -25,9 +25,7 @@ package struct PrisonersModel {
     init(prisoners: Set<PrisonerID>, designatedCounter: PrisonerID) {
         self.prisoners = prisoners
         self.designatedCounter = designatedCounter
-        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting([designatedCounter]).map { prisoner in
-            (prisoner, 0)
-        })
+        timesSwitched = TotalMap(keys: prisoners.subtracting([designatedCounter]), repeating: 0)
     }
 
     @Assumption var validPopulation: Bool { prisoners.contains(designatedCounter) && prisoners.count > 1 }
@@ -43,24 +41,24 @@ package struct PrisonersModel {
 
     @Fair(.each) @TLAName("NonCounterStep") @Action
     mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
-        if !switchAUp && timesSwitched[prisoner]! < 2 {
+        if !switchAUp && timesSwitched[prisoner] < 2 {
             switchAUp = true
-            timesSwitched[prisoner]! += 1
+            timesSwitched[prisoner] += 1
         } else {
             switchBUp = !switchBUp
         }
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(timesSwitched.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(timesSwitched[prisoner]!) }
+        Set(timesSwitched.keys) == otherPrisoners && otherPrisoners.allSatisfy { prisoner in (0...2).contains(timesSwitched[prisoner]) }
             && (0...(2 * prisoners.count - 1)).contains(count)
     }
 
-    static func sum(_ counts: [PrisonerID: Int], _ members: Set<PrisonerID>) -> Int {
+    static func sum(_ counts: TotalMap<PrisonerID, Int>, _ members: Set<PrisonerID>) -> Int {
         func total(_ remaining: Set<PrisonerID>) -> Int {
             guard !remaining.isEmpty else { return 0 }
             let prisoner = #choose(from: remaining) { _ in true }
-            return counts[prisoner]! + total(remaining.subtracting([prisoner]))
+            return counts[prisoner] + total(remaining.subtracting([prisoner]))
         }
         return total(members)
     }
@@ -72,7 +70,7 @@ package struct PrisonersModel {
     }
 
     @TLAName("Safety") @Temporal var safety: TemporalProperty {
-        .always(!done || otherPrisoners.allSatisfy { prisoner in timesSwitched[prisoner]! > 0 })
+        .always(!done || otherPrisoners.allSatisfy { prisoner in timesSwitched[prisoner] > 0 })
     }
 
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .eventually(done) }

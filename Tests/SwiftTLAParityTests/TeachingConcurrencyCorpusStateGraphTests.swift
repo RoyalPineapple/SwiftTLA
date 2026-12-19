@@ -14,8 +14,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<5
-        #expect(start.state.flags == Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) }))
-        #expect(start.state.observations == Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) }))
+        #expect(start.state.flags == TotalMap(keys: ids, repeating: 0))
+        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a")) })
@@ -43,8 +43,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<8
-        #expect(start.state.flags == Dictionary(uniqueKeysWithValues: ids.map { ($0, Set([0])) }))
-        #expect(start.state.observations == Dictionary(uniqueKeysWithValues: ids.map { ($0, 0) }))
+        #expect(start.state.flags == TotalMap(keys: ids, repeating: Set([0])))
+        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a1")) })
@@ -79,7 +79,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         #expect(writing.snapshot == beforeRead)
         let alternatives = try writing.successors(for: readFirst)
         #expect(alternatives.count == 2)
-        #expect(Set(alternatives.compactMap { $0.state.observations[0] }) == [0, 1])
+        #expect(Set(alternatives.map { $0.state.observations[0] }) == [0, 1])
         for var outcome in alternatives {
             let intermediate = try outcome.formalProjection(of: outcome.snapshot)
             #expect(intermediate.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("a2")]))

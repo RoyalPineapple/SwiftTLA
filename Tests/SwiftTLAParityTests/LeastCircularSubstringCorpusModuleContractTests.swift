@@ -53,7 +53,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
         #expect(Set(machine.state.input.keys) == Set(0..<machine.state.length))
         #expect(machine.state.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
         #expect(machine.state.input.count <= expected.1)
-        #expect(machine.state.failureLinks == Dictionary(uniqueKeysWithValues: (0...machine.state.length * 2).map { ($0, -1) }))
+        #expect(machine.state.failureLinks == TotalMap(keys: 0...machine.state.length * 2, repeating: -1))
         #expect(machine.state.matched == -1 && machine.state.cursor == 1 && machine.state.bestStart == 0)
       }
     }
@@ -89,7 +89,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       try pair.step(step)
     }
     #expect(pair.state.bestStart == 1)
-    #expect(pair.state.failureLinks == [0: -1, 1: -1, 2: 0, 3: -1, 4: -1])
+    #expect(pair.state.failureLinks == TotalMap([0: -1, 1: -1, 2: 0, 3: -1, 4: -1]))
     let pairActions = try pair.enabledActions()
     let pairTerminal = try #require(pairActions.first)
     #expect(pairActions.count == 1)

@@ -238,28 +238,30 @@ package enum SourceDeclarationTypes {
                         value = .string(element.name.sourceIdentifierName)
                     }
                     let caseName = element.name.sourceIdentifierName
-                    let constructor: String
+                    let caseEncoding: EnumCaseEncoding
                     switch encoding {
-                    case .rawValue(let name): constructor = name
-                    case .cases(let names):
-                        guard let name = names[caseName] else {
+                    case .rawValue(let name): caseEncoding = .rawValue(name)
+                    case .cases(let encodings):
+                        guard let encoding = encodings[caseName] else {
                             throw ModelMacroError.unsupportedEnumEncoding(typeName: enumDecl.name.text)
                         }
-                        constructor = name
+                        caseEncoding = encoding
                     }
                     let encoded: TLAValue
-                    if constructor == "constant", case .string(let raw) = value {
-                        encoded = .constant(raw)
-                    } else if constructor == "canonicalSwiftString", case .string(let raw) = value {
-                        encoded = .canonicalSwiftString(raw)
-                    } else {
-                        encoded = value
+                    switch caseEncoding {
+                    case .literal(let literal): encoded = literal
+                    case .rawValue("constant"):
+                        if case .string(let raw) = value { encoded = .constant(raw) } else { encoded = value }
+                    case .rawValue("canonicalSwiftString"):
+                        if case .string(let raw) = value { encoded = .canonicalSwiftString(raw) } else { encoded = value }
+                    case .rawValue: encoded = value
                     }
                     guard caseNames.insert(caseName).inserted else {
                         throw ModelMacroError.duplicateEnumCase(typeName: enumDecl.name.sourceIdentifierName, caseName: caseName)
                     }
                     // Normalization must not reject distinct raw declarations.
-                    let uniquenessValue = constructor == "canonicalSwiftString" ? value : encoded
+                    let uniquenessValue: TLAValue
+                    if case .rawValue("canonicalSwiftString") = caseEncoding { uniquenessValue = value } else { uniquenessValue = encoded }
                     guard caseValues.insert(uniquenessValue).inserted else {
                         throw ModelMacroError.duplicateEnumRawValue(typeName: enumDecl.name.sourceIdentifierName, caseName: caseName)
                     }
@@ -287,9 +289,14 @@ package enum SourceDeclarationTypes {
         return enums
     }
 
+    private enum EnumCaseEncoding {
+        case rawValue(String)
+        case literal(TLAValue)
+    }
+
     private enum EnumEncoding {
         case rawValue(String)
-        case cases([String: String])
+        case cases([String: EnumCaseEncoding])
     }
 
     private static func enumEncoding(in declaration: EnumDeclSyntax, intBacked: Bool) throws -> EnumEncoding {
@@ -319,12 +326,12 @@ package enum SourceDeclarationTypes {
         guard let body = expression(in: statements) else { throw failure }
         if let choice = body.as(SwitchExprSyntax.self) {
             guard choice.subject.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" else { throw failure }
-            var names: [String: String] = [:]
+            var names: [String: EnumCaseEncoding] = [:]
             for branch in choice.cases {
                 guard let branch = branch.as(SwitchCaseSyntax.self),
                       let label = branch.label.as(SwitchCaseLabelSyntax.self),
                       let result = expression(in: branch.statements) else { throw failure }
-                let constructor = try rawValueEncoding(result, intBacked: intBacked, failure: failure)
+                let constructor = try caseEncoding(result, intBacked: intBacked, failure: failure)
                 for item in label.caseItems {
                     guard item.whereClause == nil,
                           let pattern = item.pattern.as(ExpressionPatternSyntax.self),
@@ -336,11 +343,13 @@ package enum SourceDeclarationTypes {
             }
             return .cases(names)
         }
-        return .rawValue(try rawValueEncoding(body, intBacked: intBacked, failure: failure))
+        guard case .rawValue(let constructor) = try caseEncoding(body, intBacked: intBacked, failure: failure) else { throw failure }
+        return .rawValue(constructor)
     }
 
-    private static func rawValueEncoding(_ expression: ExprSyntax, intBacked: Bool,
-        failure: ModelMacroError) throws -> String {
+    private static func caseEncoding(
+        _ expression: ExprSyntax, intBacked: Bool, failure: ModelMacroError
+    ) throws -> EnumCaseEncoding {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               call.arguments.count == 1, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let constructor = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -352,8 +361,14 @@ package enum SourceDeclarationTypes {
                     && $0.declName.baseName.text == "rawValue"
             } == true
         let name = constructor.declName.baseName.text
-        guard isRawValue, (intBacked ? ["int"] : ["string", "constant"]).contains(name) else { throw failure }
-        return name
+        guard (intBacked ? ["int"] : ["string", "constant"]).contains(name) else { throw failure }
+        if isRawValue { return .rawValue(name) }
+        if intBacked, let value = SourceIntegerLiteral.value(argument.expression) { return .literal(.int(value)) }
+        if !intBacked, let literal = argument.expression.as(StringLiteralExprSyntax.self),
+           let value = literal.representedLiteralValue {
+            return .literal(name == "constant" ? .constant(value) : .string(value))
+        }
+        throw failure
     }
 
     private static func finiteValues(
@@ -424,7 +439,9 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
         case .invalidHost: "A model declaration must be a struct."
         case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
-        case .unsupportedEnumEncoding(let typeName): "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, directly or through an exhaustive switch self; dynamic encodings are not supported"
+        case .unsupportedEnumEncoding(let typeName):
+            "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, "
+            + "or encode each case as a literal through an exhaustive switch self; dynamic encodings are not supported"
         case .duplicateTypeDeclaration(let typeName): "Type '\(typeName)' is declared more than once in the model"
         case .duplicateEnumCase(let typeName, let caseName): "Enum \(typeName) declares case '\(caseName)' more than once"
         case .duplicateEnumRawValue(let typeName, let caseName): "Enum \(typeName) case '\(caseName)' repeats an earlier case's raw value"

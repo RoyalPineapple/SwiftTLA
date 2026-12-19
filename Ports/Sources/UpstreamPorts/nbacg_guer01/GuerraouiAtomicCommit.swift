@@ -20,27 +20,27 @@ package struct GuerraouiAtomicCommitModel {
     @TLAName("nSntNo") private(set) package var noVotesSent = 0
     @TLAName("nSntYesF") private(set) package var faultyYesVotes = 0
     @TLAName("nSntNoF") private(set) package var faultyNoVotes = 0
-    @TLAName("nRcvdYes") private(set) package var yesVotesReceived: [Int: Int]
-    @TLAName("nRcvdNo") private(set) package var noVotesReceived: [Int: Int]
-    @TLAName("pc") private(set) package var phases: [Int: Phase]
-    @TLAName("someFail") private(set) package var suspectsFailure: [Int: Bool]
+    @TLAName("nRcvdYes") private(set) package var yesVotesReceived: TotalMap<Int, Int>
+    @TLAName("nRcvdNo") private(set) package var noVotesReceived: TotalMap<Int, Int>
+    @TLAName("pc") private(set) package var phases: TotalMap<Int, Phase>
+    @TLAName("someFail") private(set) package var suspectsFailure: TotalMap<Int, Bool>
 
     var processes: ClosedRange<Int> { 1...processCount }
-    var crashed: Set<Int> { Set(processes.filter { process in phases[process]! == .byz }) }
-    var committed: Bool { processes.contains { process in phases[process]! == .commit } }
-    var aborted: Bool { processes.contains { process in phases[process]! == .abort } }
+    var crashed: Set<Int> { Set(processes.filter { process in phases[process] == .byz }) }
+    var committed: Bool { processes.contains { process in phases[process] == .commit } }
+    var aborted: Bool { processes.contains { process in phases[process] == .abort } }
 
     init(processCount: Int) {
         self.processCount = processCount
-        yesVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
-        noVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
-        phases = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
-        suspectsFailure = #anyOf(Dictionary.all(from: 1...processCount, to: [false, true]))
+        yesVotesReceived = TotalMap(keys: 1...processCount, repeating: 0)
+        noVotesReceived = TotalMap(keys: 1...processCount, repeating: 0)
+        phases = #anyOf(TotalMap.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        suspectsFailure = #anyOf(TotalMap.all(from: 1...processCount, to: [false, true]))
     }
 
     @TLAName("Next") @Action mutating func advanceOneProcess() throws {
         let process = try #oneOf(processes)
-        let phase = phases[process]!
+        let phase = phases[process]
         let move = try #oneOf(Move.allCases)
         switch move {
         case .crash:
@@ -53,27 +53,27 @@ package struct GuerraouiAtomicCommitModel {
             }
             phases[process] = .byz
         case .receiveYes:
-            try #when(phase == .sent && yesVotesReceived[process]! < yesVotesSent + faultyYesVotes)
-            yesVotesReceived[process]! += 1
+            try #when(phase == .sent && yesVotesReceived[process] < yesVotesSent + faultyYesVotes)
+            yesVotesReceived[process] += 1
         case .receiveNo:
-            try #when(phase == .sent && noVotesReceived[process]! < noVotesSent + faultyNoVotes)
-            noVotesReceived[process]! += 1
+            try #when(phase == .sent && noVotesReceived[process] < noVotesSent + faultyNoVotes)
+            noVotesReceived[process] += 1
         case .sendYes:
-            try #when(phase == .yes && !suspectsFailure[process]!)
+            try #when(phase == .yes && !suspectsFailure[process])
             yesVotesSent += 1
             phases[process] = .sent
         case .sendNo:
-            try #when(phase == .no && !suspectsFailure[process]!)
+            try #when(phase == .no && !suspectsFailure[process])
             noVotesSent += 1
             phases[process] = .sent
         case .suspectFailure:
-            try #when((phase == .yes || phase == .no) && suspectsFailure[process]!)
+            try #when((phase == .yes || phase == .no) && suspectsFailure[process])
             phases[process] = .abort
         case .abortOnNo:
-            try #when(phase == .sent && noVotesReceived[process]! > 0)
+            try #when(phase == .sent && noVotesReceived[process] > 0)
             phases[process] = .abort
         case .commit:
-            try #when(phase == .sent && noVotesReceived[process]! == 0 && yesVotesReceived[process]! >= processCount)
+            try #when(phase == .sent && noVotesReceived[process] == 0 && yesVotesReceived[process] >= processCount)
             phases[process] = .commit
         case .stutter:
             break
@@ -92,26 +92,26 @@ package struct GuerraouiAtomicCommitModel {
             && Set(yesVotesReceived.keys) == processSet && Set(noVotesReceived.keys) == processSet
             && Set(phases.keys) == processSet && Set(suspectsFailure.keys) == processSet
             && processes.allSatisfy { process in
-                (0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived[process]!)
-                    && (0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived[process]!)
+                (0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived[process])
+                    && (0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived[process])
             }
     }
 
     @TLAName("AgrrLtl") @Temporal var agreement: TemporalProperty { .always(!(committed && aborted)) }
 
     @TLAName("AbortValidityLtl") @Temporal var abortValidity: TemporalProperty {
-        .conditional(processes.contains { process in phases[process]! == .no }, then: .always(!committed), else: .always(true))
+        .conditional(processes.contains { process in phases[process] == .no }, then: .always(!committed), else: .always(true))
     }
 
     @TLAName("CommitValidityLtl") @Temporal var commitValidity: TemporalProperty {
-        .conditional(processes.allSatisfy { process in phases[process]! == .yes && !suspectsFailure[process]! },
+        .conditional(processes.allSatisfy { process in phases[process] == .yes && !suspectsFailure[process] },
             then: .always(!aborted), else: .always(true))
     }
 
     // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
     @TLAName("TerminationLtl") @Temporal var termination: TemporalProperty {
-        .eventually(processes.contains { process in phases[process]! == .byz || suspectsFailure[process]! }
-            || processes.allSatisfy { process in phases[process]! == .commit || phases[process]! == .abort })
+        .eventually(processes.contains { process in phases[process] == .byz || suspectsFailure[process] }
+            || processes.allSatisfy { process in phases[process] == .commit || phases[process] == .abort })
     }
 }
 

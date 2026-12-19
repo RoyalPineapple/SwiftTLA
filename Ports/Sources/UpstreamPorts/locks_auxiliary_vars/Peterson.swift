@@ -13,7 +13,7 @@ package struct PetersonModel {
         case two = 2
     }
 
-    @TLAName("c") private(set) package var interested: [Process: Bool] = [Process.one: false, Process.two: false]
+    @TLAName("c") private(set) package var interested: TotalMap<Process, Bool> = TotalMap(repeating: false)
     private(set) package var turn: Process = .one
 
     static func process(_ id: Int) -> Process { id == 1 ? Process.one : Process.two }
@@ -46,7 +46,7 @@ package struct PetersonModel {
 
     @TLAName("a3") @Step private mutating func awaitPermissionToEnter(_ id: Int) throws {
         let process = Self.process(id)
-        try #when(!interested[Self.otherProcess(process)]! || turn == process)
+        try #when(!interested[Self.otherProcess(process)] || turn == process)
     }
 
     @TLAName("cs") @Step private func criticalSection(_ id: Int) {}
@@ -81,18 +81,18 @@ package struct PetersonModel {
 
     @TLAName("Inv") @Invariant var invariant: Bool {
         Process.allCases.allSatisfy { process in
-            interested[process]! == raisedFlags.contains(Self.number(process))
+            interested[process] == raisedFlags.contains(Self.number(process))
         } && Process.allCases.allSatisfy { process in
             !holders.contains(Self.number(process)) || turn == process
                 || !givenPriority.contains(Self.number(Self.otherProcess(process)))
         } && holders.count <= 1
     }
 
-    var lockPC: [Int: String] {
-        Dictionary(uniqueKeysWithValues: (1...2).map { id in
-            (id, position[id] == .noncriticalSection ? "l0"
-                : (position[id] == .criticalSection ? "cs" : (position[id] == .clearInterestFlag ? "l2" : "l1")))
-        })
+    var lockPC: TotalMap<Int, String> {
+        TotalMap(keys: 1...2) { id in
+            position[id] == .noncriticalSection ? "l0"
+                : (position[id] == .criticalSection ? "cs" : (position[id] == .clearInterestFlag ? "l2" : "l1"))
+        }
     }
 
     @TLAName("LSpec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {

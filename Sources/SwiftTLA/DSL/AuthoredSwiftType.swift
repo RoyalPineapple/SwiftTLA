@@ -18,6 +18,8 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
     case formalSet(AuthoredSwiftType)
     case swiftDictionary(AuthoredSwiftType, AuthoredSwiftType)
     case formalDictionary(AuthoredSwiftType, AuthoredSwiftType)
+    /// `TotalMap`, a dictionary whose keys are fixed when it is made.
+    case totalMap(AuthoredSwiftType, AuthoredSwiftType)
     case zeroBasedSequence(AuthoredSwiftType)
     /// `Pair`, `Triple`, `Quadruple` or `Quintuple`.
     case tuple([AuthoredSwiftType])
@@ -31,7 +33,8 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
         case .swiftString: true
         case .optional(let inner), .array(let inner), .swiftSet(let inner), .formalSet(let inner), .zeroBasedSequence(let inner):
             inner.containsSwiftString
-        case .swiftDictionary(let key, let value), .formalDictionary(let key, let value), .oneOf(let key, let value):
+        case .swiftDictionary(let key, let value), .formalDictionary(let key, let value), .totalMap(let key, let value),
+             .oneOf(let key, let value):
             key.containsSwiftString || value.containsSwiftString
         case .tuple(let elements): elements.contains { $0.containsSwiftString }
         default: false
@@ -57,7 +60,7 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
 
     package var isCollection: Bool {
         switch self {
-        case .swiftDictionary, .formalDictionary, .zeroBasedSequence: true
+        case .swiftDictionary, .formalDictionary, .totalMap, .zeroBasedSequence: true
         default: false
         }
     }

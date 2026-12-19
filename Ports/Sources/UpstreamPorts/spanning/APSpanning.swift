@@ -11,51 +11,57 @@ package struct APSpanningModel {
         case send, report, idle
     }
 
+    /// A message from `sender` to `receiver`.
+    package struct Message: Hashable, Sendable {
+        package let sender: String
+        package let receiver: String
+    }
+
     @TLAName("Proc") package let processes: Set<String>
     @TLAName("NoPrnt") package let noParent: String
     package let root: String
-    package let neighbors: [String: Set<String>]
+    package let neighbors: TotalMap<String, Set<String>>
 
-    @TLAName("prnt") private(set) package var parent: [String: String]
-    @TLAName("rpt") private(set) package var reported: [String: Bool]
-    @TLAName("msg") private(set) package var messages: Set<Pair<String, String>> = []
+    @TLAName("prnt") private(set) package var parent: TotalMap<String, String>
+    @TLAName("rpt") private(set) package var reported: TotalMap<String, Bool>
+    @TLAName("msg") private(set) package var messages: Set<Message> = []
 
-    init(processes: Set<String>, noParent: String, root: String, neighbors: [String: Set<String>]) {
+    init(processes: Set<String>, noParent: String, root: String, neighbors: TotalMap<String, Set<String>>) {
         self.processes = processes
         self.noParent = noParent
         self.root = root
         self.neighbors = neighbors
-        parent = Dictionary(uniqueKeysWithValues: processes.map { node in (node, noParent) })
-        reported = Dictionary(uniqueKeysWithValues: processes.map { node in (node, false) })
+        parent = TotalMap(keys: processes, repeating: noParent)
+        reported = TotalMap(keys: processes, repeating: false)
     }
 
     var missingParent: String { noParent }
-    var links: Set<Pair<String, String>> {
-        Set(processes.flatMap { source in processes.map { destination in Pair(first: source, second: destination) } })
+    var links: Set<Message> {
+        Set(processes.flatMap { source in processes.map { destination in Message(sender: source, receiver: destination) } })
     }
 
     @Assumption var distinctNoParent: Bool { !processes.contains(noParent) }
     @Assumption var neighborsAreProcesses: Bool {
-        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node].isSubset(of: processes) }
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
         let node = try #oneOf(processes)
         let candidateParent = try #oneOf(processes)
-        let incoming = Pair(first: candidateParent, second: node)
-        if node != root && parent[node]! == missingParent && messages.contains(incoming) {
+        let incoming = Message(sender: candidateParent, receiver: node)
+        if node != root && parent[node] == missingParent && messages.contains(incoming) {
             parent[node] = candidateParent
         } else {
             let move = try #oneOf(Move.allCases)
             switch move {
             case .send:
-                try #when(node == root || parent[node]! != missingParent)
+                try #when(node == root || parent[node] != missingParent)
                 let destination = try #oneOf(processes)
-                let link = Pair(first: node, second: destination)
-                try #when(neighbors[node]!.contains(destination) && !messages.contains(link))
+                let link = Message(sender: node, receiver: destination)
+                try #when(neighbors[node].contains(destination) && !messages.contains(link))
                 messages.insert(link)
             case .report:
-                try #when(parent[node]! != missingParent && !reported[node]!)
+                try #when(parent[node] != missingParent && !reported[node])
                 reported[node] = true
             case .idle:
                 break
@@ -65,7 +71,7 @@ package struct APSpanningModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
-            parent[node]! == missingParent || neighbors[node]!.contains(parent[node]!)
+            parent[node] == missingParent || neighbors[node].contains(parent[node])
         }
         && Set(reported.keys) == processes
         && messages.isSubset(of: links)
@@ -80,15 +86,15 @@ package enum APSpanningChecks {
             [
                 .run("APspanning", configuration: .init(
                     processes: ["p1_OF_PROC", "p2_OF_PROC", "p3_OF_PROC"], noParent: "noprnt_OF_PROC", root: "p1_OF_PROC",
-                    neighbors: ["p1_OF_PROC": ["p2_OF_PROC"], "p2_OF_PROC": ["p1_OF_PROC", "p3_OF_PROC"], "p3_OF_PROC": ["p2_OF_PROC"]]),
+                    neighbors: TotalMap(["p1_OF_PROC": ["p2_OF_PROC"], "p2_OF_PROC": ["p1_OF_PROC", "p3_OF_PROC"], "p3_OF_PROC": ["p2_OF_PROC"]])),
                     checking: [.TypeOK], behavior: .initialAndNext),
                 .run("TwoPeers", configuration: .init(processes: ["east", "west"], noParent: "unset", root: "west",
-                    neighbors: ["east": ["west"], "west": ["east"]]), checking: [.TypeOK], behavior: .initialAndNext),
+                    neighbors: TotalMap(["east": ["west"], "west": ["east"]])), checking: [.TypeOK], behavior: .initialAndNext),
                 // Must-fail check for the rewritten TypeOK: upstream requires <<i, prnt[i]>> \in nbrs.
                 // NoPrntFact does not require nbrs to be symmetric. Here hub sends to left, left adopts
                 // prnt = hub, and <<left, hub>> is not in nbrs, so upstream TypeOK is false.
                 .run("OneWayLinks", configuration: .init(processes: ["hub", "left", "right"], noParent: "unset", root: "hub",
-                    neighbors: ["hub": ["left", "right"], "left": [], "right": []]),
+                    neighbors: TotalMap(["hub": ["left", "right"], "left": [], "right": []])),
                     checking: [], expectingViolations: [.TypeOK], behavior: .initialAndNext)
             ]
         }

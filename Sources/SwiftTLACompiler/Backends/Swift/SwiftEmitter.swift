@@ -850,6 +850,9 @@ struct SwiftEmitter {
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
             let rank = rankFunction(type: name, cases: cases)
             body = "return \(rank)(lhs) < \(rank)(rhs)"
+        // An enum with payloads is ordered as the tagged records its own conformance writes.
+        case .named(let name) where program.enums.variants[name] != nil:
+            body = "return SwiftTLA._nativeLess(lhs.tlaValue, rhs.tlaValue)"
         case .named(let name):
             let rank = "\(model.machineTypeName).\(try enumRankName(name))"
             body = "return \(rank)(lhs) < \(rank)(rhs)"

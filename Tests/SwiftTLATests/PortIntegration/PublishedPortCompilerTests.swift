@@ -102,8 +102,8 @@ struct PublishedPortCompilerTests {
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Both configurations exercise the same machine with different populations and checks.
         let configurations = [
-            "Safety4Processors": "89f4373ced8b15779d3fac89880b5d5cddd9c422329298ed60f528bb86856b2d",
-            "Liveness3Processors": "ccdf4d54e2adeb62d36972cadd7fd78aff5dc7e23eeb7d577e0bde6dd7a19e76",
+            "Safety4Processors": "f464fce8c8060691807198bb8687220ab2a5f2a27acb2c4bd3e9a6655cd4bcae",
+            "Liveness3Processors": "0f7eab7873cc5d63f0a15190fdac979a8f0e48675b2506903fc474dc7bfba08d",
         ]
         let labels = ["Li0", "Li1", "Li2", "Li3a", "Li3b", "Li3c", "Li3d", "Li4a", "Li4b", "cs", "Li5", "Li6", "ncs"]
         for scenario in scenarios {
@@ -136,9 +136,9 @@ struct PublishedPortCompilerTests {
         ) throws -> Target {
             try _NativeMachineOperations.checkedProjection(source)
         }
-        let source: [SchedulingAllocatorModel.Client: Set<SchedulingAllocatorModel.Resource>] = [
+        let source: TotalMap<SchedulingAllocatorModel.Client, Set<SchedulingAllocatorModel.Resource>> = TotalMap([
             .c1: [.r1, .r2], .c2: []
-        ]
+        ])
         let mapped = try project(source, into: \.alloc)
         #expect(mapped.count == 2)
         #expect(mapped[.c1] == [.r1, .r2])

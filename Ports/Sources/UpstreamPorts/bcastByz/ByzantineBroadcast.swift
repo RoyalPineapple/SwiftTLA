@@ -10,7 +10,8 @@ package struct ByzantineBroadcastModel {
         case echo = "ECHO"
     }
 
-    package typealias Message = Pair<Int, MessageKind>
+    /// Upstream's `<<sender, "ECHO">>` message.
+    package struct Message: Hashable, Sendable { package let sender: Int; package let kind: MessageKind }
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", se = "SE", ac = "AC"
@@ -26,19 +27,19 @@ package struct ByzantineBroadcastModel {
 
     @TLAName("Corr") private(set) package var correct: Set<Int>
     @TLAName("Faulty") private(set) package var faulty: Set<Int>
-    @TLAName("pc") private(set) package var phases: [Int: Phase]
-    @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
+    @TLAName("pc") private(set) package var phases: TotalMap<Int, Phase>
+    @TLAName("rcvd") private(set) package var inboxes: TotalMap<Int, Set<Message>>
     private(set) package var sent: Set<Message> = []
 
     var processes: Set<Int> { Set(1...processCount) }
-    static func echo(from sender: Int) -> Message { Pair(first: sender, second: MessageKind.echo) }
+    static func echo(from sender: Int) -> Message { Message(sender: sender, kind: MessageKind.echo) }
     var messages: Set<Message> { Set(processes.map { process in Self.echo(from: process) }) }
     var byzantineMessages: Set<Message> { Set(faulty.map { process in Self.echo(from: process) }) }
-    var receivedFromFaulty: [Int: Set<Message>] {
-        Dictionary(uniqueKeysWithValues: correct.map { receiver in (receiver, inboxes[receiver]!.intersection(byzantineMessages)) })
+    var receivedFromFaulty: TotalMap<Int, Set<Message>> {
+        TotalMap(keys: correct) { receiver in inboxes[receiver].intersection(byzantineMessages) }
     }
-    var allAccept: Bool { correct.allSatisfy { process in phases[process]! == .ac } }
-    var someAccept: Bool { correct.contains { process in phases[process]! == .ac } }
+    var allAccept: Bool { correct.allSatisfy { process in phases[process] == .ac } }
+    var someAccept: Bool { correct.contains { process in phases[process] == .ac } }
 
     init(processCount: Int, threshold: Int, faultLimit: Int, noBroadcast: Bool) {
         self.processCount = processCount
@@ -47,8 +48,8 @@ package struct ByzantineBroadcastModel {
         self.noBroadcast = noBroadcast
         correct = #anyOf(Set.all(subsetsOf: 1...processCount).filter { members in members.count == processCount - faultLimit })
         faulty = Set(1...processCount).subtracting(correct)
-        phases = #anyOf(Dictionary.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
-        inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
+        phases = #anyOf(TotalMap.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
+        inboxes = TotalMap(keys: 1...processCount, repeating: Set<Message>())
     }
 
     @Assumption var validThreshold: Bool {
@@ -61,8 +62,8 @@ package struct ByzantineBroadcastModel {
             let relayThreshold = processCount - 2 * threshold
             let acceptThreshold = processCount - threshold
             let process = try #oneOf(correct)
-            let current = phases[process]!
-            let previouslyReceived = inboxes[process]!
+            let current = phases[process]
+            let previouslyReceived = inboxes[process]
             let incoming = try #oneOf(Set.all(subsetsOf: sent.union(byzantineMessages)))
             let received = previouslyReceived.union(incoming)
             let reception = try #oneOf(Reception.allCases)
@@ -91,7 +92,7 @@ package struct ByzantineBroadcastModel {
         Set(phases.keys) == processes
             && correct.isSubset(of: processes) && faulty.isSubset(of: processes) && sent.isSubset(of: messages)
             && Set(inboxes.keys) == processes && processes.allSatisfy { process in
-                inboxes[process]!.isSubset(of: sent.union(byzantineMessages))
+                inboxes[process].isSubset(of: sent.union(byzantineMessages))
             }
     }
 
@@ -103,13 +104,13 @@ package struct ByzantineBroadcastModel {
     }
 
     @TLAName("CorrLtl") @Temporal var correctness: TemporalProperty {
-        .conditional(correct.allSatisfy { process in phases[process]! == .v1 }, then: .eventually(allAccept), else: .always(true))
+        .conditional(correct.allSatisfy { process in phases[process] == .v1 }, then: .eventually(allAccept), else: .always(true))
     }
 
     @TLAName("RelayLtl") @Temporal var relay: TemporalProperty { .leadsTo(someAccept, allAccept) }
 
     @TLAName("UnforgLtl") @Temporal var unforgeability: TemporalProperty {
-        .conditional(correct.allSatisfy { process in phases[process]! == .v0 }, then: .always(!someAccept), else: .always(true))
+        .conditional(correct.allSatisfy { process in phases[process] == .v0 }, then: .always(!someAccept), else: .always(true))
     }
 
     @TLAName("Unforg") @Invariant var nobodyAccepts: Bool { !someAccept }

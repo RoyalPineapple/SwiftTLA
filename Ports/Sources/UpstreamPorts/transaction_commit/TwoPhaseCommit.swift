@@ -30,14 +30,14 @@ package struct TwoPhaseCommitModel {
 
     @TLAName("RM") package let resourceManagers: Set<Manager>
 
-    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
+    @TLAName("rmState") private(set) package var resourceManagerStates: TotalMap<Manager, Phase>
     @TLAName("tmState") private(set) package var coordinatorState: Coordinator = .undecided
     @TLAName("tmPrepared") private(set) package var preparedManagers: Set<Manager> = []
     @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(resourceManagers: Set<Manager>) {
         self.resourceManagers = resourceManagers
-        resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
+        resourceManagerStates = TotalMap(keys: resourceManagers, repeating: Phase.working)
     }
 
     @TLAName("TMRcvPrepared") @Action mutating func recordPreparedManager(manager: Manager) throws {

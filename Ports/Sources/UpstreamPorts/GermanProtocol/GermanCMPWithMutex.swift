@@ -11,10 +11,10 @@ package struct GermanCMPWithMutexModel {
     package let noNode: Node
     package let other: Node
 
-    private(set) package var cache: [Node: CacheState]
-    @TLAName("chan1") private(set) package var requestChannel: [Node: Command]
-    @TLAName("chan2") private(set) package var responseChannel: [Node: Command]
-    @TLAName("chan3") private(set) package var acknowledgementChannel: [Node: Command]
+    private(set) package var cache: TotalMap<Node, CacheState>
+    @TLAName("chan1") private(set) package var requestChannel: TotalMap<Node, Command>
+    @TLAName("chan2") private(set) package var responseChannel: TotalMap<Node, Command>
+    @TLAName("chan3") private(set) package var acknowledgementChannel: TotalMap<Node, Command>
     @TLAName("invSet") private(set) package var awaitingInvalidation: Set<Node> = []
     @TLAName("shrSet") private(set) package var sharers: Set<Node> = []
     @TLAName("exGntd") private(set) package var exclusiveGranted: Bool = false
@@ -28,10 +28,10 @@ package struct GermanCMPWithMutexModel {
         self.nodes = nodes
         self.noNode = noNode
         self.other = other
-        cache = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, CacheState.invalid) })
-        requestChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
-        responseChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
-        acknowledgementChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
+        cache = TotalMap(keys: nodes, repeating: CacheState.invalid)
+        requestChannel = TotalMap(keys: nodes, repeating: Command.empty)
+        responseChannel = TotalMap(keys: nodes, repeating: Command.empty)
+        acknowledgementChannel = TotalMap(keys: nodes, repeating: Command.empty)
         requester = noNode
     }
 
@@ -39,43 +39,43 @@ package struct GermanCMPWithMutexModel {
     @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
 
     @TLAName("SendReq") @Action mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
-        try #when(requestChannel[node]! == .empty)
+        try #when(requestChannel[node] == .empty)
         let command = try #oneOf(Self.requests)
-        try #when(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
+        try #when(cache[node] == .invalid || (command == .requestExclusive && cache[node] == .shared))
         requestChannel[node] = command
     }
 
     @TLAName("RecvReq") @Action mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
-        try #when(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
-        currentCommand = requestChannel[node]!
+        try #when(currentCommand == .empty && Self.requests.contains(requestChannel[node]))
+        currentCommand = requestChannel[node]
         requester = node
         requestChannel[node] = .empty
         awaitingInvalidation = sharers
     }
 
     @TLAName("SendInv") @Action mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
-        try #when(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
+        try #when(responseChannel[node] == .empty && awaitingInvalidation.contains(node))
         try #when(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node] = .invalidate
         awaitingInvalidation.remove(node)
     }
 
     @TLAName("SendInvAck") @Action mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
-        try #when(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
+        try #when(responseChannel[node] == .invalidate && acknowledgementChannel[node] == .empty)
         responseChannel[node] = .empty
         acknowledgementChannel[node] = .acknowledge
         cache[node] = .invalid
     }
 
     @TLAName("RecvInvAck") @Action mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
-        try #when(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
+        try #when(acknowledgementChannel[node] == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node] = .empty
         sharers.remove(node)
         exclusiveGranted = false
     }
 
     @TLAName("SendGnt") @Action mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
-        try #when(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
+        try #when(Self.requests.contains(currentCommand) && requester == node && responseChannel[node] == .empty)
         try #when(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
         sharers.insert(node)
@@ -85,8 +85,8 @@ package struct GermanCMPWithMutexModel {
     }
 
     @TLAName("RecvGnt") @Action mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
-        try #when(Self.grants.contains(responseChannel[node]!))
-        cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
+        try #when(Self.grants.contains(responseChannel[node]))
+        cache[node] = responseChannel[node] == .grantShared ? CacheState.shared : CacheState.exclusive
         responseChannel[node] = .empty
     }
 
@@ -109,7 +109,7 @@ package struct GermanCMPWithMutexModel {
     @TLAName("ABS_RecvInvAck") @Action mutating func receiveAbstractAcknowledgement() throws {
         try #when(currentCommand != .empty && exclusiveGranted)
         try #when(nodes.allSatisfy { peer in
-            cache[peer]! != .exclusive && responseChannel[peer]! != .grantExclusive && acknowledgementChannel[peer]! != .acknowledge
+            cache[peer] != .exclusive && responseChannel[peer] != .grantExclusive && acknowledgementChannel[peer] != .acknowledge
         })
         exclusiveGranted = false
     }
@@ -117,9 +117,9 @@ package struct GermanCMPWithMutexModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(cache.keys) == nodes && Set(requestChannel.keys) == nodes && Set(responseChannel.keys) == nodes
             && Set(acknowledgementChannel.keys) == nodes && nodes.allSatisfy { node in
-                [Command.empty, .requestShared, .requestExclusive].contains(requestChannel[node]!)
-                    && [Command.empty, .invalidate, .grantShared, .grantExclusive].contains(responseChannel[node]!)
-                    && [Command.empty, .acknowledge].contains(acknowledgementChannel[node]!)
+                [Command.empty, .requestShared, .requestExclusive].contains(requestChannel[node])
+                    && [Command.empty, .invalidate, .grantShared, .grantExclusive].contains(responseChannel[node])
+                    && [Command.empty, .acknowledge].contains(acknowledgementChannel[node])
             }
             && awaitingInvalidation.isSubset(of: nodes) && sharers.isSubset(of: nodes)
             && (currentCommand == .empty || Self.requests.contains(currentCommand))
@@ -128,17 +128,17 @@ package struct GermanCMPWithMutexModel {
 
     @TLAName("Coherence") @Invariant var coherence: Bool {
         nodes.allSatisfy { node in nodes.allSatisfy { peer in
-            node == peer || ((cache[node]! != .exclusive || cache[peer]! == .invalid)
-                && (cache[node]! != .shared || cache[peer]! == .invalid || cache[peer]! == .shared))
+            node == peer || ((cache[node] != .exclusive || cache[peer] == .invalid)
+                && (cache[node] != .shared || cache[peer] == .invalid || cache[peer] == .shared))
         } }
     }
 
     @TLAName("Lemma_1") @Invariant var lemma: Bool {
         nodes.allSatisfy { node in
-            acknowledgementChannel[node]! != .acknowledge || currentCommand == .empty || !exclusiveGranted
+            acknowledgementChannel[node] != .acknowledge || currentCommand == .empty || !exclusiveGranted
                 || nodes.allSatisfy { peer in
-                    node == peer || (cache[peer]! != .exclusive && responseChannel[peer]! != .grantExclusive
-                        && acknowledgementChannel[peer]! != .acknowledge)
+                    node == peer || (cache[peer] != .exclusive && responseChannel[peer] != .grantExclusive
+                        && acknowledgementChannel[peer] != .acknowledge)
                 }
         }
     }

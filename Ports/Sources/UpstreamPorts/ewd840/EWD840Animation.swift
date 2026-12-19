@@ -31,8 +31,8 @@ package struct EWD840AnimationModel {
 
     @TLAName("N") package let nodeCount: Int
 
-    private(set) package var active: [Int: Bool]
-    private(set) package var color: [Int: Color]
+    private(set) package var active: TotalMap<Int, Bool>
+    private(set) package var color: TotalMap<Int, Color>
     private(set) package var tpos: Int
     private(set) package var tcolor: Color = .black
     private(set) package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
@@ -40,8 +40,8 @@ package struct EWD840AnimationModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = #anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(TotalMap.all(from: 0..<nodeCount, to: Color.allCases))
         tpos = nodeCount - 1
     }
 
@@ -49,7 +49,7 @@ package struct EWD840AnimationModel {
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("AnimInitiateProbe") @Action mutating func animInitiateProbe() throws {
-        try #when(tpos == 0 && (tcolor == .black || color[0]! == .black))
+        try #when(tpos == 0 && (tcolor == .black || color[0] == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
@@ -58,9 +58,9 @@ package struct EWD840AnimationModel {
     }
 
     @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
-        try #when(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+        try #when(i != 0 && tpos == i && (!active[i] || color[i] == .black || tcolor == .black))
         tpos = i - 1
-        tcolor = color[i]! == .black ? .black : tcolor
+        tcolor = color[i] == .black ? .black : tcolor
         color[i] = .white
         history.action = .passToken
         level += 1
@@ -69,7 +69,7 @@ package struct EWD840AnimationModel {
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
     @TLAName("AnimSendMsg") @Action mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i]!)
+        try #when(active[i])
         let recipient = try #oneOf(nodes)
         try #when(recipient != i)
         active[recipient] = true
@@ -79,13 +79,13 @@ package struct EWD840AnimationModel {
     }
 
     @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i]!)
+        try #when(active[i])
         active[i] = false
         history.action = .deactivate
         level += 1
     }
 
-    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
+    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0] == .white && !active[0] }
     @TLAName("AnimInv") @Invariant var animationLimit: Bool { !terminationDetected || level < 20 }
 }
 

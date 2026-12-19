@@ -372,7 +372,7 @@ Rules
 
 - `#oneOf` is never random. The checker runs the action once for each member. In the app, if exactly one member lets the action finish, that one runs. If more than one does, `send` throws instead of picking, and you pass the value yourself: `send(.serve, choosing: customer)`.
 - `#choose(from:where:)` is the one way to pick a fixed member. `.first` or `.first(where:)` on a `Set` or `Dictionary` field is a compile error, because two equal sets can list their members in different orders. On an `Array` or a range, go for it.
-- For the least or greatest Int, write `xs.min()!` or `xs.max()!` on a `Set<Int>`, an `[Int]` or a range. It is the same `CHOOSE` as `#choose(from: xs) { x in xs.allSatisfy { x <= $0 } }`. On an empty collection Swift stops at the `!`, so test `isEmpty` first when it can be empty. `xs.min()` without `!` is an Optional, and a compile error.
+- For the least or greatest Int in a nonempty collection, write `#choose(from: xs) { x in xs.allSatisfy { x <= $0 } }` for the least or use `>=` for the greatest. Guard against an empty collection when the model permits one.
 - Set algebra takes array literals as Swift does: `members.subtracting([x])`, `members.intersection([a, b])`, `members.isSubset(of: [a, b])`. No `Set(...)` around the literal.
 - No logic that depends on the order you walk a `Set` or `Dictionary`.
 - `if ready, let v = try #oneOf(s)` reads left to right: if `ready` is false you take the `else` once, even when `s` is empty.

@@ -5,6 +5,16 @@ public struct FreezeOnFirstHit<State>: Sendable {
     public let policy: GlobalFreeze
 
     public init(_ fields: [KeyPath<State, [String: Int]>], whenContaining goal: Int) throws where State: GeneratedModelFields {
+        try self.init(selecting: fields, whenContaining: goal)
+    }
+
+    /// The same selection over fields that are total maps.
+    public init(_ fields: [KeyPath<State, TotalMap<String, Int>>], whenContaining goal: Int) throws
+    where State: GeneratedModelFields {
+        try self.init(selecting: fields, whenContaining: goal)
+    }
+
+    private init(selecting fields: [PartialKeyPath<State>], whenContaining goal: Int) throws where State: GeneratedModelFields {
         let identities = State.fieldIdentities
         let selected = try fields.map { field in
             guard let identity = identities[field] else { throw ExplorationError.configurationMismatch }

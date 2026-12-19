@@ -54,9 +54,12 @@ struct DieHardestParallelCorpusCheckingTests {
         for (source, transitions) in graph.transitions {
             let state = source.state
             #expect(state.s1 == 0 && state.s2 == 0)
-            let expected = Set(next(state.c1, capacities: ["j1": 9, "j2": 10]).flatMap { first in
-                next(state.c2, capacities: ["j1": 1, "j2": 3]).map { second in
-                    DieHardestParallelModel.Machine.State(c1: first, c2: second, s1: 0, s2: 0)
+            func entries(_ map: TotalMap<String, Int>) -> [String: Int] {
+                Dictionary(uniqueKeysWithValues: map.keys.map { ($0, map[$0]) })
+            }
+            let expected = Set(next(entries(state.c1), capacities: ["j1": 9, "j2": 10]).flatMap { first in
+                next(entries(state.c2), capacities: ["j1": 1, "j2": 3]).map { second in
+                    DieHardestParallelModel.Machine.State(c1: TotalMap(first), c2: TotalMap(second), s1: 0, s2: 0)
                 }
             })
             #expect(Set(transitions.map { $0.target.state }) == expected)

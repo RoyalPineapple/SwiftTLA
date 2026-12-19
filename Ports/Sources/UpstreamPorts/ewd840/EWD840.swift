@@ -15,15 +15,15 @@ package struct EWD840Model {
 
     @TLAName("N") package let nodeCount: Int
 
-    private(set) package var active: [Int: Bool]
-    private(set) package var color: [Int: Color]
+    private(set) package var active: TotalMap<Int, Bool>
+    private(set) package var color: TotalMap<Int, Color>
     private(set) package var tpos: Int
     private(set) package var tcolor: Color = .black
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = #anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(TotalMap.all(from: 0..<nodeCount, to: Color.allCases))
         tpos = #anyOf(0..<nodeCount)
     }
 
@@ -31,23 +31,23 @@ package struct EWD840Model {
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
-        try #when(tpos == 0 && (tcolor == .black || color[0]! == .black))
+        try #when(tpos == 0 && (tcolor == .black || color[0] == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.nodes) i: Int) throws {
-        try #when(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+        try #when(i != 0 && tpos == i && (!active[i] || color[i] == .black || tcolor == .black))
         tpos = i - 1
-        tcolor = color[i]! == .black ? .black : tcolor
+        tcolor = color[i] == .black ? .black : tcolor
         color[i] = .white
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i]!)
+        try #when(active[i])
         let recipient = try #oneOf(nodes)
         try #when(recipient != i)
         active[recipient] = true
@@ -55,15 +55,15 @@ package struct EWD840Model {
     }
 
     @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
-        try #when(active[i]!)
+        try #when(active[i])
         active[i] = false
     }
 
-    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
-    var terminated: Bool { nodes.allSatisfy { node in !active[node]! } }
+    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0] == .white && !active[0] }
+    var terminated: Bool { nodes.allSatisfy { node in !active[node] } }
     var inductiveInvariant: Bool {
-        nodes.allSatisfy { node in tpos >= node || !active[node]! }
-            || (0...tpos).contains { node in color[node]! == .black }
+        nodes.allSatisfy { node in tpos >= node || !active[node] }
+            || (0...tpos).contains { node in color[node] == .black }
             || tcolor == .black
     }
 

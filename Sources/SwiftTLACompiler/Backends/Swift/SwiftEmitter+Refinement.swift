@@ -36,7 +36,8 @@ extension SwiftEmitter {
             let local = "_field\(field.id.ordinal)"
             let input: String
             if field.id == pc.id {
-                input = "[\(try swiftType(processType)): Swift.String]"
+                // Every process has a location, so the control field is a total map.
+                input = "SwiftTLA.TotalMap<\(try swiftType(processType)), Swift.String>"
             } else if case .dictionary(let key, let value) = type, containsSourceNominal(key) {
                 input = "[\(try swiftType(key)): \(try swiftType(value))]"
             } else {
@@ -50,9 +51,12 @@ extension SwiftEmitter {
             let storage = try swiftType(type)
             if field.id == pc.id || input != storage {
                 let value = field.id == pc.id ? "try _location(entry.value)" : "entry.value"
+                let entries = field.id == pc.id
+                    ? "try SwiftTLA._nativeCheckedProjection(mapped.\(name)) as [\(try swiftType(processType)): Swift.String]"
+                    : "mapped.\(name)"
                 conversions.append("""
                 var \(local): \(try swiftType(type)) = [:]
-                for entry in mapped.\(name) {
+                for entry in \(entries) {
                     guard \(local).updateValue(\(value), forKey: entry.key) == nil else {
                         throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: slot.formalName)))
                     }
@@ -139,6 +143,10 @@ extension SwiftEmitter {
             if case .dictionary(let key, _) = expression.resultType, containsSourceNominal(key) {
                 return "\(binding.fieldName): SwiftTLA._refinementFunction(\(value), key: { $0 }, value: { $0 })"
             }
+            // The abstract field is a Swift dictionary or a total map: Swift picks the overload its type needs.
+            if case .dictionary = expression.resultType {
+                return "\(binding.fieldName): SwiftTLA._refinementField(\(value))"
+            }
             return "\(binding.fieldName): \(value)"
         }
         // The author's refinement mapping, written as plain Swift that Swift type-checks against the abstract
@@ -173,6 +181,24 @@ extension SwiftEmitter {
             return ("SwiftTLA._refinementInteger(\(value))", true)
         case .string:
             return ("SwiftTLA._refinementString(\(value))", true)
+        case .named(let name) where program.enums.variants[name] != nil && !program.enums.isRecursiveVariant(name):
+            guard let variant = program.enums.variants[name] else { throw unsupported("refinement variant \(name)") }
+            var throwing = false
+            let cases = try variant.cases.map { declared in
+                let caseName = ".`\(declared.name)`"
+                if declared.payload.isEmpty { return "case \(caseName): \(caseName)" }
+                let names = declared.payload.indices.map { "payload\($0)" }
+                let arguments = try declared.payload.indices.map { index in
+                    let converted = try refinementConversion(names[index], from: declared.payload[index])
+                    throwing = throwing || converted.throws
+                    let label = declared.labels.map { "\($0[index]): " } ?? ""
+                    return label + (converted.throws ? "try " : "") + converted.code
+                }
+                let pattern = names.map { "let \($0)" }.joined(separator: ", ")
+                return "case \(caseName)(\(pattern)): \(caseName)(\(arguments.joined(separator: ", ")))"
+            }
+            let mapped = try mapping("switch _refinementValue { \(cases.joined(separator: "\n")) }", throws: false)
+            return (mapped.code, throwing)
         case .named:
             return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:

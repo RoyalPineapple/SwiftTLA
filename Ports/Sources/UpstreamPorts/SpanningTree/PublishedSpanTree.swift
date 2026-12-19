@@ -16,25 +16,25 @@ package struct PublishedSpanTreeModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
     @TLAName("Edges") package let edges: Set<Set<Node>>
 
-    @TLAName("mom") private(set) package var parent: [Node: Node]
-    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
+    @TLAName("mom") private(set) package var parent: TotalMap<Node, Node>
+    @TLAName("dist") private(set) package var distanceFromRoot: TotalMap<Node, Int>
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int, edges: Set<Set<Node>>) {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
         self.edges = edges
-        parent = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n) })
-        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n == root ? 0 : maxCardinality) })
+        parent = TotalMap(keys: nodes) { n in n }
+        distanceFromRoot = TotalMap(keys: nodes) { n in n == root ? 0 : maxCardinality }
     }
 
     @TLAName("Next") @Action mutating func relax() throws {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
-        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor] < 1 + distanceFromRoot[node])
         // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
-        let lower = distanceFromRoot[neighbor]! + 1
-        let upper = distanceFromRoot[node]! - 1
+        let lower = distanceFromRoot[neighbor] + 1
+        let upper = distanceFromRoot[node] - 1
         try #when(lower <= upper)
         let distance = try #oneOf(lower...upper)
         distanceFromRoot[node] = distance
@@ -42,19 +42,19 @@ package struct PublishedSpanTreeModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]!) }
-            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
+        Set(parent.keys) == nodes && nodes.allSatisfy { node in nodes.contains(parent[node]) }
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
     }
 
     var postCondition: Bool {
         nodes.allSatisfy { n in
-            (n == root && distanceFromRoot[n]! == 0 && parent[n]! == n)
-                || (distanceFromRoot[n]! == maxCardinality && parent[n]! == n && nodes.allSatisfy { m in
-                    !edges.contains(Set([n, m])) || distanceFromRoot[m]! == maxCardinality
+            (n == root && distanceFromRoot[n] == 0 && parent[n] == n)
+                || (distanceFromRoot[n] == maxCardinality && parent[n] == n && nodes.allSatisfy { m in
+                    !edges.contains(Set([n, m])) || distanceFromRoot[m] == maxCardinality
                 })
-                || (distanceFromRoot[n]! >= 1 && distanceFromRoot[n]! < maxCardinality
-                    && edges.contains(Set([n, parent[n]!]))
-                    && distanceFromRoot[n]! == distanceFromRoot[parent[n]!]! + 1)
+                || (distanceFromRoot[n] >= 1 && distanceFromRoot[n] < maxCardinality
+                    && edges.contains(Set([n, parent[n]]))
+                    && distanceFromRoot[n] == distanceFromRoot[parent[n]] + 1)
         }
     }
 

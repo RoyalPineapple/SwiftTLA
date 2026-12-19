@@ -147,6 +147,8 @@ extension SwiftEmitter {
 
     func crossOrderingBody(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
         switch left {
+        case .named(let name) where program.enums.variants[name] != nil && left == right:
+            return try ordering(left)
         case .int, .bool, .string, .modelValue, .controlLocation:
             if left == right { return try ordering(left) }
         default: break
@@ -284,6 +286,8 @@ extension SwiftEmitter {
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \(members[$0].orderingKind)" }.joined(separator: "\n")
             return "({ (value: \(try swiftType(type))) -> \(nativeIntType) in\nswitch value { \(cases) } })(\(value))"
+        // Every value of an enum with payloads is a tagged record.
+        case .named(let name) where program.enums.variants[name] != nil: representative = CompiledValue(formal: .record([:]))
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("union enum rank") }
             let cases = members.map { "case .\(enumMember($0.name, of: name)): return \($0.value.orderingKind)" }.joined(separator: "\n")

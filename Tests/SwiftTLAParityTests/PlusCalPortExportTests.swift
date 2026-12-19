@@ -42,7 +42,7 @@ struct PlusCalPortExportTests {
         }
     }
 
-    @Test("PlusCal includes the record predicates used by its validation declarations",
+    @Test("PlusCal retains the variant predicates used by its validation declarations",
           arguments: ["multipaxos-smr-multipaxos-mc-small"])
     // Debug SwiftParser exhausts a macOS test worker's stack on the nested MultiPaxos source.
     @MainActor
@@ -53,11 +53,23 @@ struct PlusCalPortExportTests {
         let port = try #require(manifest.cases.first { $0.id == id })
         let rendered = try port.renderModel(root: root)
         let plusCal = try rendered.plusCalBundle()
-        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("LOCAL Has") }
+        let direct = rendered.tlaBundle.root.tla
+        let definitions = direct.split(separator: "\n").filter { line in
+            line.hasPrefix("__SwiftTLATypeOKIs") || (line.hasPrefix("RECURSIVE ") && line.contains("__SwiftTLATypeOKIs"))
+        }
         try #require(!definitions.isEmpty)
-        let algorithm = try #require(plusCal.root.tla.range(of: "algorithm "))
+        let translationEnd = try #require(plusCal.root.tla.range(of: "END TRANSLATION"))
+        let typeInvariant = try #require(plusCal.root.tla.range(of: "\nTypeOK_ =="))
+        try #require(translationEnd.upperBound < typeInvariant.lowerBound)
+        let declarations = plusCal.root.tla[translationEnd.upperBound..<typeInvariant.lowerBound]
         for definition in definitions {
-            #expect(plusCal.root.tla[..<algorithm.lowerBound].contains(definition))
+            #expect(declarations.contains(definition))
+        }
+        let predicateNames = definitions.filter { $0.hasPrefix("__SwiftTLATypeOKIs") }.compactMap { $0.split(separator: "(").first }
+        try #require(!predicateNames.isEmpty)
+        for name in predicateNames {
+            #expect(plusCal.root.tla[typeInvariant.lowerBound...].contains(name)
+                || declarations.components(separatedBy: String(name) + "(").count > 2)
         }
         #expect(plusCal.cfg == rendered.tlaBundle.cfg)
     }

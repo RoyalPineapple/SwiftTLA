@@ -31,7 +31,7 @@ struct GermanProtocolLinkedModelTests {
         #expect(try Set(start.enabledActions()) == [.sendRequest(node: .n1), .sendRequest(node: .n2)])
         let outgoing = try start.successors().filter { $0.action == .sendRequest(node: .n1) }
         #expect(outgoing.count == 2)
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1]?.cmd == .requestShared })
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1]?.cmd == .requestExclusive })
+        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestShared })
+        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestExclusive })
     }
 }

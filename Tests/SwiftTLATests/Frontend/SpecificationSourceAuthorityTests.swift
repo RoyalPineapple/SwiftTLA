@@ -408,6 +408,23 @@ struct SpecificationSourceAuthorityTests {
         #expect(info.cases.map(\.value) == [.constant("d1"), .constant("d2"), .string("d1_OF_DATUM")])
     }
 
+    @Test("An exhaustive literal encoding distinguishes a model value from its string spelling")
+    func literalEnumCaseEncoding() throws {
+        let declaration = try declaration("""
+        enum Atom: String, CaseIterable {
+            case model = "n1", text
+            var tlaValue: TLAValue {
+                switch self {
+                case .model: .constant(rawValue)
+                case .text: .string("n1")
+                }
+            }
+        }
+        """)
+        let info = try #require(SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members).first)
+        #expect(info.cases.map(\.value) == [.constant("n1"), .string("n1")])
+    }
+
     @Test("Enum encoding switches must be exhaustive, static, and unambiguous", arguments: [
         "switch self { case .first: .constant(rawValue) }",
         "switch self { case .first: .constant(rawValue); default: .string(rawValue) }",

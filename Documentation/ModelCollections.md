@@ -2,15 +2,15 @@
 
 The device model accepts a nonempty set of devices. Each device has its own phase.
 The struct takes the population as a configuration input and stores each phase
-in a dictionary. The initializer gives each configured device phase zero.
+in a `TotalMap`. The initializer gives each configured device phase zero.
 
 ```swift
 let devices: Set<DeviceID>
-private(set) var phase: [DeviceID: Int]
+private(set) var phase: TotalMap<DeviceID, Int>
 
 init(devices: Set<DeviceID>) {
     self.devices = devices
-    phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
+    phase = TotalMap(keys: devices, repeating: 0)
 }
 ```
 
@@ -22,7 +22,7 @@ The process runs one turn at a time for each configured device.
 }
 
 @TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
-    phase[device] = phase[device]! + 1
+    phase[device] += 1
 }
 ```
 
@@ -43,6 +43,32 @@ the same device as the Swift call. [Compiling device example](../Tests/Fixtures/
 The native checker keeps these devices distinct. Formal symmetry requires an
 explicit declaration or an eligible equality-only key domain. See the
 [configuration and symmetry contracts](ModelAuthoring.md#fairness-and-symmetry).
+
+## Maps with fixed keys: `TotalMap`
+
+Use a `TotalMap` when the keys of a map never change. You give every key a
+value when you make the map. `map[key]` returns the value, not an optional.
+Models do not use force unwraps.
+
+A `TotalMap` exports to TLA+ as a function.
+
+| Swift | TLA+ |
+|---|---|
+| `TotalMap<K, V>` | a function |
+| `TotalMap(keys: ks) { k in v }` | `[k \in ks \|-> v]` |
+| `TotalMap(keys: ks, repeating: v)` | `[k \in ks \|-> v]` |
+| `TotalMap { k in v }`, `TotalMap(repeating: v)` (the key is a `CaseIterable` enum) | `[k \in {…} \|-> v]` |
+| `#anyOf(TotalMap.all(from: ks, to: vs))` | `m \in [ks -> vs]` |
+| `m[k]` | `m[k]` |
+| `m[k] = v`, `m[k].field = v`, `m[a][b] = v`, `m[k].insert(x)` | `[m EXCEPT ![k] = …]` |
+| `m.keys`, `m.values`, `m.count`, `m.mapValues { … }` | `DOMAIN m`, … |
+
+A read or a write with a key that is not in the map crashes. You cannot add or
+remove a key. If keys come and go, use a dictionary.
+
+Read a dictionary with `m[k, default: v]` when a key may be absent. The
+formal expression selects `m[k]` when `k` belongs to `DOMAIN m`, and `v`
+otherwise.
 
 ## Records and ordered collections
 

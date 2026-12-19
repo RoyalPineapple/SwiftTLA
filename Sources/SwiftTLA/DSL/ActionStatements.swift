@@ -20,7 +20,8 @@ public func _when(_ condition: Bool) throws {
 @_documentation(visibility: internal)
 @inlinable
 public func _choose<Members: Sequence>(
-    from members: Members, where test: (Members.Element) throws -> Bool
+    from members: Members, where test: (Members.Element) throws -> Bool,
+    file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
@@ -29,7 +30,7 @@ public func _choose<Members: Sequence>(
             if let held = chosen, !precedes(member, held) { continue }
             chosen = member
         }
-        guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
+        guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
         return chosen
     }
     // Any other member builds its formal value once.
@@ -39,7 +40,7 @@ public func _choose<Members: Sequence>(
         if let held = chosen, !(value < held.value) { continue }
         chosen = (member, value)
     }
-    guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
+    guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
     return chosen.member
 }
 
@@ -130,9 +131,11 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
 
     @usableFromInline
     static func sortedByFormalValue(_ values: [Element], else precedes: (Element, Element) -> Bool) -> [Element] {
-        let keyed = values.compactMap { value in (value as? any TLAValueType).map { (value: value, formal: $0.tlaValue) } }
+        let keyed = values.compactMap { value in
+            (value as? any TLAValueType).map { (value: value, key: _FormalOrderKey.of($0)) }
+        }
         guard keyed.count == values.count else { return values.sorted(by: precedes) }
-        return keyed.sorted { $0.formal < $1.formal }.map { $0.value }
+        return keyed.sorted { $0.key.precedes($1.key) }.map { $0.value }
     }
 
     /// `precedes` when it compares without building formal values; `nil` otherwise.

@@ -13,29 +13,35 @@ package struct DijkstraMutexModel {
         @TLAName("p4") case four
     }
 
-    /// The published value before a process writes `temp`, distinct from each peer and peer set.
-    package enum TemporaryInitial: CaseIterable {
+    /// A process's `temp`: the published default before the first write, the owner it read, or the peers it still
+    /// has to check.
+    package enum Temporary: Hashable {
         @TLAName("defaultInitValue") case notAssigned
+        case owner(process: Process)
+        case peersToCheck(peers: Set<Process>)
     }
-
-    package typealias ActiveTemporary = OneOf<Process, Set<Process>>
-    package typealias Temporary = OneOf<TemporaryInitial, ActiveTemporary>
 
     @TLAName("Proc") package let processes: Set<Process>
 
-    @TLAName("b") private(set) package var outsideProtocol: [Process: Bool]
-    @TLAName("c") private(set) package var outsideFinalCheck: [Process: Bool]
+    @TLAName("b") private(set) package var outsideProtocol: TotalMap<Process, Bool>
+    @TLAName("c") private(set) package var outsideFinalCheck: TotalMap<Process, Bool>
     @TLAName("k") private(set) package var preferredProcess: Process
-    @TLAName("temp") private(set) package var temporary: [Process: Temporary]
+    @TLAName("temp") private(set) package var temporary: TotalMap<Process, Temporary>
 
     init(processes: Set<Process>) {
         self.processes = processes
-        outsideProtocol = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
-        outsideFinalCheck = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
+        outsideProtocol = TotalMap(keys: processes, repeating: true)
+        outsideFinalCheck = TotalMap(keys: processes, repeating: true)
         preferredProcess = #anyOf(processes)
-        temporary = Dictionary(uniqueKeysWithValues: processes.map { process in
-            (process, OneOf<TemporaryInitial, ActiveTemporary>.first(TemporaryInitial.notAssigned))
-        })
+        temporary = TotalMap(keys: processes, repeating: Temporary.notAssigned)
+    }
+
+    /// The peers a process still has to check. Li4a stores them in `temp` before the first Li4b reads them.
+    static func peersToCheck(_ temporary: Temporary) -> Set<Process> {
+        switch temporary {
+        case .peersToCheck(let peers): peers
+        default: Set<Process>()
+        }
     }
 
     @Fair @TLAName("DijkstraMutex") @Process
@@ -78,14 +84,16 @@ package struct DijkstraMutexModel {
 
     @TLAName("Li3a")
     @Step private mutating func readOwner(_ process: Process) {
-        let owner: ActiveTemporary = OneOf<Process, Set<Process>>.first(preferredProcess)
-        temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(owner)
+        temporary[process] = Temporary.owner(process: preferredProcess)
     }
 
     @TLAName("Li3b")
     @Step private func checkOwnerIntent(_ process: Process) -> Bool {
-        let owner = temporary[process]!.secondValue!.firstValue!
-        return outsideProtocol[owner]!
+        // Li3a has just stored the owner in `temp`.
+        switch temporary[process] {
+        case .owner(let owner): outsideProtocol[owner]
+        default: false
+        }
     }
 
     @TLAName("Li3c")
@@ -99,22 +107,18 @@ package struct DijkstraMutexModel {
     @TLAName("Li4a")
     @Step private mutating func beginPeerCheck(_ process: Process) {
         outsideFinalCheck[process] = false
-        let peers = processes.subtracting([process])
-        let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
-        temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
+        temporary[process] = Temporary.peersToCheck(peers: processes.subtracting([process]))
     }
 
     @TLAName("Li4b")
     @Step private mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
-        let remaining = temporary[process]!.secondValue!.secondValue!
+        let remaining = Self.peersToCheck(temporary[process])
         if remaining.isEmpty {
             return .completed(true)
         } else {
             let peer = try #oneOf(remaining)
-            let peers = remaining.subtracting([peer])
-            let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
-            temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
-            if outsideFinalCheck[peer]! {
+            temporary[process] = Temporary.peersToCheck(peers: remaining.subtracting([peer]))
+            if outsideFinalCheck[peer] {
                 return .pending
             } else {
                 return .completed(false)

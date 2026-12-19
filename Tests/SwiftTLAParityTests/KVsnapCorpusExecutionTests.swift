@@ -8,7 +8,7 @@ struct KVsnapCorpusExecutionTests {
     @Test("operation records retain typed transaction and missing-value alternatives")
     func preservesOperationValueTypes() {
         typealias Operation = KVsnapModel.Operation
-        let values: [KVsnapModel.Value] = [.first(.t1), .first(.t2), .first(.t3), .second(.noVal)]
+        let values: [KVsnapModel.Value] = [.transaction(.t1), .transaction(.t2), .transaction(.t3), .noValue]
         let records = values.map { Operation(op: .write, key: .k2, value: $0) }
         #expect(Set(records).count == values.count)
         for record in records {
@@ -27,7 +27,7 @@ struct KVsnapCorpusExecutionTests {
         ])
         #expect(native.state.tx.isEmpty)
         #expect(Set(native.state.store.keys) == [.k1, .k2])
-        #expect(native.state.store.values.allSatisfy { $0 == .second(.noVal) })
+        #expect(native.state.store.values.allSatisfy { $0 == .noValue })
         #expect(native.state.missed.values.allSatisfy { $0.isEmpty })
         #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try Set(native.enabledActions()) == [
@@ -59,8 +59,8 @@ struct KVsnapCorpusExecutionTests {
             if action == .commit(process: .t1) {
                 #expect(nativeFrontier.allSatisfy { $0.state.tx.isEmpty })
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.store.values.contains(.first(.t1))
-                        && $0.state.store.values.allSatisfy { $0 == .first(.t1) || $0 == .second(.noVal) }
+                    $0.state.store.values.contains(.transaction(.t1))
+                        && $0.state.store.values.allSatisfy { $0 == .transaction(.t1) || $0 == .noValue }
                 })
             } else {
                 #expect(nativeFrontier.allSatisfy {
@@ -94,7 +94,7 @@ struct KVsnapCorpusExecutionTests {
             try machine.step(.update(process: transaction))
         }
         try machine.step(.commit(process: .t1))
-        #expect(machine.state.store[.k1] == .first(.t1))
+        #expect(machine.state.store[.k1] == .transaction(.t1))
         #expect(machine.state.missed[.t2] == [.k1])
         let beforeConflict = machine.state
         try machine.step(.commit(process: .t2))

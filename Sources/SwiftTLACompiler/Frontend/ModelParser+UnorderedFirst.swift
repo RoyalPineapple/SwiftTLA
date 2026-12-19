@@ -58,7 +58,8 @@ extension ParserSession {
         }
         switch declaredSwiftType(receiver, scope: scope) {
         case .swiftSet?: return "Set"
-        case .swiftDictionary?: return "Dictionary"
+        // A `TotalMap` has no `first`; its `keys` and `values` are unordered as a dictionary's are.
+        case .swiftDictionary?, .totalMap?: return "Dictionary"
         default: return nil
         }
     }
