@@ -56,7 +56,7 @@ struct StructRefinementTests {
 
     @Test("Refinement maps distinct authored payload enums including their values")
     func taggedRefinement() throws {
-        let run = TaggedRefinementSource.Machine.ValidationScenario.run("Tagged", checking: [.Mapped], deadlock: nil)
+        let run = CheckRequest<TaggedRefinementSource.Machine>("Tagged", checking: [.Mapped], deadlock: nil)
         let graph = try run.explore(maximumStates: 3)
         #expect(graph.transitions.count == 2)
         guard case .satisfied = graph.refinementVerdict(for: .Mapped) else {
