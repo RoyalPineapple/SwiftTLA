@@ -77,7 +77,7 @@ struct SystemFollowsSchedulingModelTests {
     // MARK: Checking
 
     /// In every reachable state of `Spec`'s checked graph, the inside steps the system enables are the model's.
-    private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws {
+    private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws where Spec.Configuration == EmptyModelConfiguration {
         let report = try SystemMachine<Spec>.makeMachine()
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
@@ -86,7 +86,7 @@ struct SystemFollowsSchedulingModelTests {
         }
         let configuration = Self.configuration(Spec.self)
         for snapshot in graph.transitions.keys {
-            let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues)
+            let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
             var context = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
             let count = SystemMachine<Spec>._systemInsideStepCount
             let taken = try (1..<count + 1).map { try system.insideStep($0, checking: &context) }
@@ -125,7 +125,7 @@ struct SystemFollowsSchedulingModelTests {
     /// each inside step the system's scheduler picks, until the system is quiet. Returns the system's outputs and the
     /// picks, one list for each input.
     private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [(box: Int, action: Spec.Action)])
-        throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) {
+        throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) where Spec.Configuration == EmptyModelConfiguration {
         var system = try SystemMachine<Spec>.makeMachine()
         var model = try Model.Machine.makeMachine(configuration: Self.configuration(Spec.self))
         // One run across the script, so that the scheduler's order carries from input to input as the model's does.

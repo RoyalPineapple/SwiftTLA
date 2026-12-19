@@ -20,6 +20,16 @@
 public struct SystemSnapshot: Hashable, Sendable {
     let members: [SystemMemberState]
     let queues: [[TransitionEffectObservation]]
+    /// The model's own Configuration, which its claims read. It never changes, so it is no part of the state.
+    let configuration: SystemConfiguration
+}
+
+/// A system's own Configuration as its snapshot keeps it: equal to any other, because one machine never changes it.
+struct SystemConfiguration: Hashable, Sendable {
+    let value: any Sendable
+
+    static func == (_: Self, _: Self) -> Bool { true }
+    func hash(into _: inout Hasher) {}
 }
 
 /// The machine of a system: its boxes and its queues. Checked, it takes every order of the boxes' own steps and of
@@ -40,8 +50,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     public let snapshot: SystemSnapshot
 
-    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]]) {
-        snapshot = SystemSnapshot(members: members, queues: queues)
+    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
+        snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
+    }
+
+    /// The model's own Configuration.
+    public var configuration: Spec.Configuration {
+        // `initialMachines(configuration:)` stores a `Spec.Configuration`, and every step keeps it.
+        snapshot.configuration.value as! Spec.Configuration // swiftlint:disable:this force_cast
     }
 
     /// One step of the system: its action, the system after it, and the passed-through requests of the step.
@@ -114,7 +130,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
         var members = snapshot.members
         for box in step.members { members[box.box] = box.member }
-        return [Step(action: action, machine: SystemMachine(members: members, queues: routed.queues),
+        return [Step(action: action, machine: SystemMachine(members: members, queues: routed.queues, configuration: snapshot.configuration),
                      outputs: routed.outputs)]
     }
 

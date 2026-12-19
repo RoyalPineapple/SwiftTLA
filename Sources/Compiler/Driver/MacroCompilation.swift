@@ -195,12 +195,11 @@ package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
-    /// with no Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
+    /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
-              !isParameterlessRefinementTarget else { return false }
+        guard namespace, !api.actions.isEmpty, !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in
@@ -626,7 +625,10 @@ package enum SwiftBackend {
         var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
             (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
         if !compilation.api.actions.isEmpty { conformance += ", SwiftTLA.LiveMachine" }
-        if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
+        if compilation.isSystemMember {
+            conformance += compilation.program.layout.parameters.isEmpty
+                ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
+        }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

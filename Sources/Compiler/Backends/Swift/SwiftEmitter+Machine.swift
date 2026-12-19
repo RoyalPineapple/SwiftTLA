@@ -188,6 +188,8 @@ extension SwiftEmitter {
     /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
+        // A member with a Configuration keeps it in each machine it makes.
+        let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
         let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectOperand.root }
         // Every other field outside State, such as where the process stands, stays as it is.
@@ -195,7 +197,7 @@ extension SwiftEmitter {
             .joined()
         if slot != nil {
             guard model.effectsType != nil else { throw unsupported("requests of a system member without effects") }
-            step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))), "
+            step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))\(configured)), "
                 + "try Self._effectObservations(in: _execution))"
         } else {
             step = "(self, [])"
@@ -236,11 +238,11 @@ extension SwiftEmitter {
         \(inside)
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
-            try Self._authoredModel(_execution)
+            try Self._authoredModel(_execution\(configured))
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self(execution: Snapshot(state: State(\(fields))\(noRequests)))
+            Self(execution: Snapshot(state: State(\(fields))\(noRequests))\(configured))
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {

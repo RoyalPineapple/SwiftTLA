@@ -4,19 +4,19 @@
 extension SystemMachine {
     // MARK: Starting
 
-    /// Every combination of the boxes' initial states, with every queue empty.
-    public static func initialMachines() throws -> [Self] {
+    /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
+    public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
         var states: [[SystemMemberState]] = [[]]
         for member in Spec.members {
-            let starts = try member.initial()
+            let starts = try member.initial(configuration)
             states = states.flatMap { prefix in starts.map { prefix + [$0] } }
         }
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
-        return states.map { Self(members: $0, queues: queues) }
+        return states.map { Self(members: $0, queues: queues, configuration: SystemConfiguration(value: configuration)) }
     }
 
-    public static func makeMachine() throws -> Self {
-        let machines = try initialMachines()
+    public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
+        let machines = try initialMachines(configuration: configuration)
         guard let first = machines.first else { throw GeneratedMachineError.noInitialState }
         guard machines.count == 1 else { throw GeneratedMachineError.ambiguousInitialState }
         return first
@@ -159,8 +159,10 @@ extension SystemMachine {
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
     private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
-        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues).isIdle
-        return try Spec.load(SystemModels(members: snapshot.members, queues: snapshot.queues, isIdle: idle))
+        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
+            configuration: snapshot.configuration).isIdle
+        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
+            queues: snapshot.queues, isIdle: idle))
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -249,7 +251,7 @@ extension SystemMachine {
         return true
     }
 
-    public func hasSameConfiguration(as other: Self) -> Bool { true }
+    public func hasSameConfiguration(as other: Self) -> Bool { configuration == other.configuration }
 
     // MARK: Reports
 
@@ -299,6 +301,16 @@ extension SystemMachine {
     }
 }
 
+extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
+    /// Every combination of the boxes' initial states, with every queue empty.
+    public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }
+
+    public static func makeMachine() throws -> Self { try makeMachine(configuration: EmptyModelConfiguration()) }
+}
+
+/// A system without a Configuration starts as a member with nothing from the model holding it.
+extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {}
+
 /// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
 /// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
 extension SystemMachine: SystemMemberMachine {
@@ -329,7 +341,8 @@ extension SystemMachine: SystemMemberMachine {
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
     /// this model's state by calling one of this model's own actions.
     public func _systemStored(_ model: Spec.Model) throws -> Self {
-        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members)), queues: snapshot.queues)
+        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration)),
+            queues: snapshot.queues, configuration: snapshot.configuration)
     }
 
     /// The marks inside a wired model stay 0: a request made inside it is no request of a box of the model holding it.

@@ -24,7 +24,6 @@ public protocol SystemMemberMachine: StateMachine {
     /// `SystemActionCall` for an action with arguments) and a static member of its own type for each action with
     /// arguments, which a `Passthrough` line names.
     associatedtype SystemActions
-    static func initialMachines() throws -> [Self]
     /// The number of the member's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _systemInsideStepCount: Int { get }
@@ -103,6 +102,12 @@ extension SystemMemberMachine {
     }
 }
 
+/// The machine of a member without a Configuration: its starts need nothing from the model holding it. A member with
+/// a Configuration is a `ConfiguredGeneratedModel`, and the model holding it builds that Configuration from its own.
+public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
+    static func initialMachines() throws -> [Self]
+}
+
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
@@ -115,6 +120,8 @@ public protocol SystemSpecification: Sendable {
     associatedtype OwnAction: Hashable & Sendable = Never
     /// The effects of the model's own part, which a `Wire` from the model's own effect names.
     associatedtype OwnEffect = Never
+    /// The model's own Configuration: its `let` fields without a value. Its members' Configurations are built from it.
+    associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     /// The system's actions: one for each passed-through action, the deliveries of its wires, and the
     /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
@@ -183,7 +190,9 @@ extension SystemSpecification {
     /// struct the run left, all at once, and keeps each request with the box that made it: a member's action called
     /// inside the own action requests as the member, as if the member took the action alone.
     static func ownSteps(_ states: [SystemMemberState], _ action: OwnAction) throws -> [SystemBoxStep] {
-        let models = SystemModels(members: states)
+        // A model with its own actions has no Configuration of its own (the compiler refuses one), so its struct is
+        // built with none.
+        let models = SystemModels(members: states, configuration: SystemConfiguration(value: EmptyModelConfiguration()))
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models)), { try perform(action, on: &$0) }, requests: { next, made in
             let stored = try store(next, into: models)
@@ -241,20 +250,31 @@ private func hashMemberSnapshot<Machine: SystemMemberMachine>(_ machine: Machine
 /// The boxes' models at one state of a system, for building the author's system struct.
 public struct SystemModels: Sendable {
     let members: [SystemMemberState]
+    /// The model's own Configuration, which the author's struct holds in its `let` fields.
+    let configuration: SystemConfiguration
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
     let observed: (queues: [[TransitionEffectObservation]], isIdle: Bool)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
-    init(members: [SystemMemberState]) {
+    init(members: [SystemMemberState], configuration: SystemConfiguration) {
         self.members = members
+        self.configuration = configuration
         observed = nil
     }
 
     /// The boxes and what a claim reads beside them.
-    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], isIdle: Bool) {
+    init(members: [SystemMemberState], configuration: SystemConfiguration, queues: [[TransitionEffectObservation]],
+         isIdle: Bool) {
         self.members = members
+        self.configuration = configuration
         observed = (queues: queues, isIdle: isIdle)
+    }
+
+    /// The model's own Configuration, as the generated `load` builds the author's struct with it.
+    public func _configuration<Configuration>(as _: Configuration.Type) throws -> Configuration {
+        guard let configuration = configuration.value as? Configuration else { throw SystemMachineError.memberMismatch }
+        return configuration
     }
 
     /// Whether the model is idle, for a claim; nil for a step.
@@ -373,7 +393,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let propertyDisplayNames: [Spec.Property: String]
     /// The member's claims by their Swift names under its role: `phone.paired`.
     let claimSwiftNames: [Spec.Property: String]
-    let initial: @Sendable () throws -> [SystemMemberState]
+    /// The member's starts, for the Configuration of the model holding it.
+    let initial: @Sendable (Spec.Configuration) throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
@@ -400,8 +421,32 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// (the case of the system's `Action`) and take them back; `property` names the box's claims in the system (the
     /// case of the system's `Property`). The box's actions are inputs of the system only through its `Passthrough`
     /// lines.
-    public init<Machine: SystemMemberMachine>(
+    public init<Machine: UnconfiguredSystemMemberMachine>(
         _: Machine.Type, role: String,
+        action: @escaping @Sendable (Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
+        property: @escaping @Sendable (Machine.Property) -> Spec.Property
+    ) {
+        self.init(Machine.self, role: role, starts: { _ in try Machine.initialMachines() },
+            action: action, memberAction: memberAction, property: property)
+    }
+
+    /// The box `role` of a member with a Configuration: `configuration` builds it from the Configuration of the model
+    /// holding it, as that model's init builds the member.
+    public init<Machine: SystemMemberMachine & ConfiguredGeneratedModel>(
+        _: Machine.Type, role: String,
+        configuration: @escaping @Sendable (Spec.Configuration) throws -> Machine.Configuration,
+        action: @escaping @Sendable (Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
+        property: @escaping @Sendable (Machine.Property) -> Spec.Property
+    ) {
+        self.init(Machine.self, role: role, starts: { try Machine.initialMachines(configuration: configuration($0)) },
+            action: action, memberAction: memberAction, property: property)
+    }
+
+    private init<Machine: SystemMemberMachine>(
+        _: Machine.Type, role: String,
+        starts: @escaping @Sendable (Spec.Configuration) throws -> [Machine],
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -430,8 +475,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
-        initial = {
-            try Machine.initialMachines().map { SystemMemberState(try $0._systemStep().member) }
+        initial = { configuration in
+            try starts(configuration).map { SystemMemberState(try $0._systemStep().member) }
         }
         violated = { state, checking, level in
             let selected = own(checking)
@@ -709,6 +754,8 @@ public struct SystemValidationScenario<Spec: SystemSpecification>: ModelValidati
     public let behavior: ModelBehavior
     public let expectations: [Property: ValidationExpectation]
     public let deadlockExpectation: ValidationExpectation?
+    /// The Configuration the system starts with; its members' Configurations are built from it.
+    public let configuration: Spec.Configuration
 
     public static var modelDeclarationName: String { Spec.name }
     public var compilationIdentity: String { "system " + Spec.name }
@@ -719,14 +766,24 @@ public struct SystemValidationScenario<Spec: SystemSpecification>: ModelValidati
 
     public var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
 
-    public func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
+    public func initialMachines() throws -> [Machine] { try Machine.initialMachines(configuration: configuration) }
 
-    public static func run(_ name: String, label: String? = nil, checking: Set<Property>,
+    public static func run(_ name: String, label: String? = nil, configuration: Spec.Configuration, checking: Set<Property>,
                            expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
                            checkingMode: ValidationCheckingMode = .exhaustive,
                            behavior: ModelBehavior = .specification) -> Self {
         Self(name: name, displayName: label ?? name, checkingMode: checkingMode, behavior: behavior,
             expectations: _nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
-            deadlockExpectation: deadlock)
+            deadlockExpectation: deadlock, configuration: configuration)
+    }
+}
+
+extension SystemValidationScenario where Spec.Configuration == EmptyModelConfiguration {
+    public static func run(_ name: String, label: String? = nil, checking: Set<Property>,
+                           expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
+                           checkingMode: ValidationCheckingMode = .exhaustive,
+                           behavior: ModelBehavior = .specification) -> Self {
+        run(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
+            expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode, behavior: behavior)
     }
 }
