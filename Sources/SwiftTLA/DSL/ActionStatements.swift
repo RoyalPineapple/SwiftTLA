@@ -68,12 +68,61 @@ public func _oneOf<Elements: Collection>(
 }
 
 /// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
+///
+/// The order of a type never changes, so it is worked out once for each type and kept.
+@inlinable
+func formalValueOrder<Element>(of _: Element.Type) -> (@Sendable (Element, Element) -> Bool)? {
+    let key = ObjectIdentifier(Element.self)
+    if let known = _formalValueOrders.withLock({ $0[key] }) as? _FormalValueOrder<Element> { return known.precedes }
+    let made = _FormalValueOrder<Element>.make()
+    _formalValueOrders.withLock { $0[key] = made }
+    return made.precedes
+}
+
+@usableFromInline let _formalValueOrders = Locked<[ObjectIdentifier: any _AnyFormalValueOrder]>([:])
+
 @usableFromInline
-func formalValueOrder<Element>(of _: Element.Type) -> ((Element, Element) -> Bool)? {
-    guard Element.self is any TLAValueType.Type else { return nil }
-    return { left, right in
-        guard let left = left as? any TLAValueType, let right = right as? any TLAValueType else { return false }
-        return left.tlaValue < right.tlaValue
+protocol _AnyFormalValueOrder: AnyObject, Sendable {}
+
+/// TLA+'s order of the values of one type.
+@usableFromInline
+final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
+    @usableFromInline let precedes: (@Sendable (Element, Element) -> Bool)?
+
+    init(precedes: (@Sendable (Element, Element) -> Bool)?) { self.precedes = precedes }
+
+    @usableFromInline
+    static func make() -> _FormalValueOrder<Element> {
+        // Integers and the values of a finite type compare without building a formal value for each comparison.
+        let direct: (any _AnyFormalValueOrder)? = if Element.self == Int.self {
+            _FormalValueOrder<Int>(precedes: { $0 < $1 })
+        } else if let finite = Element.self as? any FiniteTLAValueDomain.Type {
+            rankOrder(of: finite)
+        } else {
+            nil
+        }
+        if let direct = direct as? _FormalValueOrder<Element> { return direct }
+        guard Element.self is any TLAValueType.Type else { return _FormalValueOrder(precedes: nil) }
+        return _FormalValueOrder(precedes: { left, right in
+            guard let left = left as? any TLAValueType, let right = right as? any TLAValueType else { return false }
+            return left.tlaValue < right.tlaValue
+        })
+    }
+
+    /// The order of a finite type by the position of each value among all of the type's values in TLA+'s order.
+    private static func rankOrder<Finite: FiniteTLAValueDomain>(of _: Finite.Type) -> any _AnyFormalValueOrder {
+        let ordered = Finite.finiteValues.map { (value: $0, formal: $0.tlaValue) }.sorted { $0.formal < $1.formal }
+        var ranks: [Finite: Int] = [:]
+        var rank = 0
+        for index in ordered.indices {
+            if index > 0, ordered[index - 1].formal < ordered[index].formal { rank += 1 }
+            ranks[ordered[index].value] = rank
+        }
+        let known = ranks
+        return _FormalValueOrder<Finite>(precedes: { left, right in
+            guard let left = known[left], let right = known[right] else { return left.tlaValue < right.tlaValue }
+            return left < right
+        })
     }
 }
 

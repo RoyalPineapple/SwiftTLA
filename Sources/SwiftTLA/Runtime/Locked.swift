@@ -5,13 +5,15 @@ import Synchronization
 #endif
 
 /// A value that one task at a time reads and writes.
+@usableFromInline
 final class Locked<Value: Sendable>: Sendable {
     #if canImport(os)
-    private let storage: OSAllocatedUnfairLock<Value>
+    @usableFromInline let storage: OSAllocatedUnfairLock<Value>
     #else
-    private let storage: Mutex<Value>
+    @usableFromInline let storage: Mutex<Value>
     #endif
 
+    @usableFromInline
     init(_ value: Value) {
         #if canImport(os)
         storage = OSAllocatedUnfairLock(initialState: value)
@@ -20,6 +22,7 @@ final class Locked<Value: Sendable>: Sendable {
         #endif
     }
 
+    @inlinable
     func withLock<Result: Sendable>(_ body: @Sendable (inout Value) throws -> Result) rethrows -> Result {
         #if canImport(os)
         try storage.withLock(body)
