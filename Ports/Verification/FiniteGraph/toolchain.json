@@ -2,21 +2,21 @@
   "schema": "TLCReferencePin",
   "tlc": {
     "tag": "v1.8.0",
-    "commit": "867aefb69ffc2452031292587b389d1fc3eb43ff",
+    "commit": "5e4bb0c6d36f18541dce9c5b22bc077b8445d5ff",
     "standardModules": [
       "Bags", "FiniteSets", "Integers", "Json", "Naturals", "Randomization", "RealTime",
-      "Reals", "Sequences", "TLC", "TLCExt", "Toolbox", "_DotTrace", "_JsonTrace",
+      "Reals", "Sequences", "TLC", "TLCExt", "Toolbox", "_CBORTrace", "_DotTrace", "_JsonTrace",
       "_Possible", "_TLAPlusCounterExample", "_TLCActionTrace", "_TLCTESpec", "_TLCTrace",
       "_TLCTracePlain"
     ],
     "jar": {
       "repository": "RoyalPineapple/SwiftTLA",
-      "url": "https://github.com/RoyalPineapple/SwiftTLA/releases/download/tlc-reference-build-34982844008/tlc-reference-build.zip",
-      "artifactID": 10402680455,
-      "archiveSHA256": "008db0c23893cd152f3e75acdff7caace1c94b6e3051bf4dd1652d5a928d2959",
-      "buildRunID": 34982844008,
-      "buildRevision": "e49581d1751d08a2a397e8730cc8e7655da87bc3",
-      "sha256": "d0245f8253beed96bb27b56803e73253fab956beb13d3983e40ee4e7efbcd39e"
+      "url": "https://github.com/RoyalPineapple/SwiftTLA/releases/download/tlc-reference-build-50420807600/tlc-reference-build.zip",
+      "artifactID": 17280613606,
+      "archiveSHA256": "b77a66da9b11ff736d5379270221170245064627bd5e62a38c599274d5266f29",
+      "buildRunID": 50420807600,
+      "buildRevision": "65ad517ee83808b5baf06cbb77a57bef62865c79",
+      "sha256": "294af40cb40bf14b1abeac0b0c1963195b902043ffd4eb24045c402470bb12c2"
     }
   },
   "java": {

@@ -1,0 +1,106 @@
+# One row a line: `(parameters) -> Result : expression`. scripts/check-word-table.py runs each
+# expression as plain Swift on every combination of small values for its parameters, with and
+# without optimisation, and asks TLC whether the exported definition gives the same value at
+# each one. Where Swift stops the program, the exported `_defined` condition must be false.
+# A row marked `~` goes over a set and may stop early: Swift crashes or not by the set's order,
+# so there the condition may also be false where this run of Swift did not crash.
+# Values tried: Int -2...3; Bool both; Set<Int> the subsets of [-1, 0, 2]; [Int] the arrays of
+# 1 and 2 up to three long; [Int: Int] keys among 0 and 1 with values 5 and 6; Int? nil, 0 and 1.
+
+# Int
+(a: Int, b: Int) -> Int : a + b
+(a: Int, b: Int) -> Int : a - b
+(a: Int, b: Int) -> Int : a * b
+(a: Int, b: Int) -> Int : a / b
+(a: Int, b: Int) -> Int : a % b
+(a: Int) -> Int : -a
+(a: Int, b: Int) -> Int : min(a, b)
+(a: Int, b: Int) -> Int : max(a, b)
+(a: Int) -> Int : abs(a)
+(a: Int, b: Int) -> Bool : a < b
+(a: Int, b: Int) -> Bool : a <= b
+(a: Int, b: Int) -> Bool : a > b
+(a: Int, b: Int) -> Bool : a >= b
+(a: Int, b: Int) -> Bool : a == b
+(a: Int, b: Int) -> Bool : a != b
+
+# Bool, and what Swift skips
+(p: Bool, q: Bool) -> Bool : p && q
+(p: Bool, q: Bool) -> Bool : p || q
+(p: Bool) -> Bool : !p
+(a: Int, b: Int) -> Bool : a != 0 && b / a > 0
+(a: Int, b: Int) -> Bool : a == 0 || b / a > 0
+(a: Int, b: Int) -> Int : a > 0 ? b / a : 0
+
+# Ranges
+(a: Int, b: Int) -> Set<Int> : Set(a...b)
+(a: Int, b: Int) -> Set<Int> : Set(a..<b)
+
+# Sets
+(s: Set<Int>, t: Set<Int>) -> Set<Int> : s.union(t)
+(s: Set<Int>, t: Set<Int>) -> Set<Int> : s.intersection(t)
+(s: Set<Int>, t: Set<Int>) -> Set<Int> : s.subtracting(t)
+(s: Set<Int>, t: Set<Int>) -> Set<Int> : s.symmetricDifference(t)
+(s: Set<Int>, t: Set<Int>) -> Bool : s.isSubset(of: t)
+(s: Set<Int>, t: Set<Int>) -> Bool : s.isSuperset(of: t)
+(s: Set<Int>, t: Set<Int>) -> Bool : s.isDisjoint(with: t)
+(s: Set<Int>, t: Set<Int>) -> Bool : s == t
+(s: Set<Int>, a: Int) -> Bool : s.contains(a)
+(s: Set<Int>) -> Int : s.count
+(s: Set<Int>) -> Bool : s.isEmpty
+(s: Set<Int>) -> Int : s.min()!
+(s: Set<Int>) -> Int : s.max()!
+(s: Set<Int>) -> Int? : s.min()
+(s: Set<Int>) -> Int? : s.max()
+(s: Set<Int>, a: Int) -> Bool : s.allSatisfy { $0 > a }
+(s: Set<Int>, a: Int) -> Bool : s.contains { $0 > a }
+(s: Set<Int>, a: Int) -> Set<Int> : s.filter { $0 > a }
+(s: Set<Int>, a: Int) -> Set<Int> : Set(s.map { $0 * a })
+~ (s: Set<Int>, a: Int) -> Bool : s.allSatisfy { a / $0 > 0 }
+
+# Arrays
+(xs: [Int]) -> Int : xs.count
+(xs: [Int]) -> Bool : xs.isEmpty
+(xs: [Int], a: Int) -> Int : xs[a]
+(xs: [Int]) -> Int? : xs.first
+(xs: [Int]) -> Int? : xs.last
+(xs: [Int]) -> Int : xs.first!
+(xs: [Int]) -> Int : xs.last!
+(xs: [Int], ys: [Int]) -> [Int] : xs + ys
+(xs: [Int], ys: [Int]) -> Bool : xs == ys
+(xs: [Int], a: Int) -> Bool : xs.contains(a)
+(xs: [Int]) -> Set<Int> : Set(xs)
+(xs: [Int]) -> Set<Int> : Set(xs.indices)
+(xs: [Int], a: Int) -> [Int] : xs.map { $0 + a }
+(xs: [Int]) -> [Int] : Array(xs.dropFirst())
+(xs: [Int]) -> [Int] : Array(xs.dropLast())
+(xs: [Int], a: Int) -> [Int] : Array(xs.prefix(a))
+(xs: [Int], a: Int) -> [Int] : Array(xs.suffix(a))
+(xs: [Int]) -> [Int] : Array(xs.reversed())
+(xs: [Int]) -> Int : xs.min()!
+(xs: [Int]) -> Int? : xs.max()
+(xs: [Int], a: Int) -> Bool : xs.allSatisfy { $0 > a }
+(xs: [Int], a: Int) -> [Int] : xs.filter { $0 > a }
+(xs: [Int], a: Int) -> [Int] : xs.filter { a / ($0 - 1) > 0 }
+(xs: [Int], a: Int) -> Int : xs.count(where: { $0 > a })
+(s: Set<Int>, a: Int) -> Int : s.count(where: { $0 > a })
+(xs: [Int]) -> [Int] : xs.sorted()
+(s: Set<Int>) -> [Int] : s.sorted()
+(xs: [Int], ys: [Int]) -> [Int] : (xs + ys).sorted()
+
+# Dictionaries
+(d: [Int: Int], a: Int) -> Int? : d[a]
+(d: [Int: Int], a: Int) -> Int : d[a]!
+(d: [Int: Int], a: Int, b: Int) -> Int : d[a, default: b]
+(d: [Int: Int]) -> Set<Int> : Set(d.keys)
+(d: [Int: Int]) -> Int : d.count
+(d: [Int: Int]) -> Bool : d.isEmpty
+(d: [Int: Int]) -> Set<Int> : Set(d.values)
+(d: [Int: Int], a: Int) -> Bool : d.values.contains(a + 5)
+(d: [Int: Int], a: Int) -> Bool : d.values.allSatisfy { $0 > a + 4 }
+(d: [Int: Int], a: Int) -> Bool : d.values.contains { $0 > a + 4 }
+
+# Optionals
+(o: Int?) -> Bool : o == nil
+(o: Int?) -> Bool : o != nil
+(o: Int?) -> Int : o!

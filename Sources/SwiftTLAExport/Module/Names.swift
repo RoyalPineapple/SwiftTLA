@@ -1,0 +1,152 @@
+import SwiftTLACheckedModel
+
+/// The TLA+ identifier of every declaration in one module. This is the only place a name for
+/// the output is decided, and the only source of `TLAName` values in the export.
+struct Names {
+    let module: TLAName
+    let constants: [TLAName]
+    let fields: [TLAName]
+    let settings: [TLAName]
+    let locals: [TLAName]
+    let helpers: [TLAName]
+    let helperParameters: [[TLAName]]
+    /// `<helper>_defined`: the condition under which the helper runs without a Swift trap.
+    let helpersDefined: [TLAName]
+    let actions: [TLAName]
+    let parameters: [[TLAName]]
+    let claims: [TLAName]
+    let temporals: [TLAName]
+    let temporalParameters: [[TLAName]]
+    let temporalsDefined: [TLAName]
+    /// `<action>_defined` and `<claim>_defined`: the invariant that the action or claim runs
+    /// without a Swift trap. Used only where a trap is possible.
+    let actionsDefined: [TLAName]
+    let claimsDefined: [TLAName]
+
+    // Names the export defines itself. An authored name always survives unchanged; when one
+    // of these is taken by the author (a port's own `TypeOK`, say), the export's moves aside.
+    let initial: TLAName
+    let next: TLAName
+    let specification: TLAName
+    let variables: TLAName
+    let typeInvariant: TLAName
+    /// Every name the module declares at its top level.
+    let declared: Set<String>
+
+    /// `base`, or `base` with underscores added until no declaration has that name.
+    func fresh(_ base: String) -> TLAName {
+        var text = base
+        while declared.contains(text) { text += "_" }
+        return TLAName(text)!
+    }
+
+    /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
+    let position: TLAName
+    /// Every name the module uses, so a name made later is new.
+    let taken: Set<String>
+
+    init(_ model: Model) throws(ExportDefect) {
+        func name(_ name: Name) throws(ExportDefect) -> TLAName {
+            let text = name.tla ?? name.swift
+            guard let checked = TLAName(text) else { throw ExportDefect("`\(text)` is not a TLA+ identifier") }
+            return checked
+        }
+        func names(_ list: [Name]) throws(ExportDefect) -> [TLAName] {
+            var result: [TLAName] = []
+            for item in list { result.append(try name(item)) }
+            return result
+        }
+        // A stored property of a struct is a record field. Checked here once, so the rest of
+        // the export can take these names as given.
+        func properties(_ type: ModelType) throws(ExportDefect) {
+            switch type {
+            case .bool, .int, .string, .enumeration: break
+            case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)
+            case .dictionary(let key, let value):
+                try properties(key)
+                try properties(value)
+            case .record(let declared):
+                for field in declared.fields {
+                    guard TLAName(field.name) != nil else { throw ExportDefect("`\(field.name)` is not a TLA+ identifier") }
+                    try properties(field.type)
+                }
+            }
+        }
+        for field in model.fields { try properties(field.type) }
+        module = try name(model.name)
+        constants = try names(model.constants.map(\.name))
+        fields = try names(model.fields.map(\.name))
+        settings = try names(model.settings.map(\.name))
+        helpers = try names(model.helpers.map(\.name))
+        helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
+        actions = try names(model.actions.map(\.name))
+        claims = try names(model.claims.map(\.name))
+        temporals = try names(model.temporals.map(\.name))
+        temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
+        actionsDefined = actions.map { TLAName($0.text + "_defined")! }
+        claimsDefined = claims.map { TLAName($0.text + "_defined")! }
+        var authored: [TLAName] = []
+        let declaredLists = [
+            Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            temporalsDefined
+        ]
+        for list in declaredLists {
+            authored += list
+        }
+        guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
+        declared = Set(authored.map(\.text))
+
+        // A parameter, a `let` and a bound variable are seen only inside their definition, and
+        // SANY refuses one that is also a definition. So such a name moves aside.
+        var wantedLocals = try names(model.locals.map(\.name))
+        var perHelper: [[TLAName]] = []
+        for helper in model.helpers { perHelper.append(try names(helper.parameters.map(\.name))) }
+        var perAction: [[TLAName]] = []
+        for action in model.actions { perAction.append(try names(action.parameters.map(\.name))) }
+        var perTemporal: [[TLAName]] = []
+        for temporal in model.temporals { perTemporal.append(try names(temporal.parameters.map(\.name))) }
+        let inner = wantedLocals + perAction.flatMap { $0 } + perHelper.flatMap { $0 } + perTemporal.flatMap { $0 }
+        var taken = Set((authored + inner).map(\.text))
+        let declared = Set(authored)
+        func aside(_ list: inout [TLAName]) {
+            for index in list.indices where declared.contains(list[index]) {
+                var suffix = 2
+                while taken.contains("\(list[index].text)\(suffix)") { suffix += 1 }
+                list[index] = TLAName("\(list[index].text)\(suffix)")!
+                taken.insert(list[index].text)
+            }
+        }
+        aside(&wantedLocals)
+        for index in perHelper.indices { aside(&perHelper[index]) }
+        for index in perAction.indices { aside(&perAction[index]) }
+        for index in perTemporal.indices { aside(&perTemporal[index]) }
+        temporalParameters = perTemporal
+        locals = wantedLocals
+        helperParameters = perHelper
+        parameters = perAction
+        func own(_ wanted: String) -> TLAName {
+            var name = wanted
+            var suffix = 2
+            while taken.contains(name) {
+                name = "\(wanted)\(suffix)"
+                suffix += 1
+            }
+            taken.insert(name)
+            return TLAName(name)!
+        }
+        initial = own("Init")
+        next = own("Next")
+        specification = own("Spec")
+        variables = own("vars")
+        typeInvariant = own("TypeOK")
+        position = own("i")
+        self.taken = taken
+    }
+}
+
+/// The export met a model it cannot write. The gate accepts only what the export writes, so this
+/// is a defect in the gate or the export, never a message for an author.
+public struct ExportDefect: Error, Equatable, CustomStringConvertible {
+    public let description: String
+    init(_ description: String) { self.description = description }
+}

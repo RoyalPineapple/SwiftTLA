@@ -20,7 +20,10 @@ let package = Package(
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
-        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"])
+        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"]),
+        .executable(name: "swifttla-export", targets: ["swifttla-export"]),
+        .plugin(name: "ExportTLA", targets: ["ExportTLA"]),
+        .plugin(name: "SwiftTLAGate", targets: ["SwiftTLAGate"])
     ],
     dependencies: [
         .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.5")),
@@ -39,6 +42,39 @@ let package = Package(
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
         // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
         .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], swiftSettings: settings),
+        // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
+        .target(name: "SwiftTLACheckedModel", swiftSettings: settings),
+        .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], swiftSettings: settings),
+        // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
+        .target(name: "SwiftTLAExport", dependencies: [
+            "SwiftTLACheckedModel",
+            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
+        ], swiftSettings: settings),
+        .testTarget(name: "SwiftTLAExportTests", dependencies: [
+            "SwiftTLAExport", "SwiftTLACheckedModel",
+            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
+        ], exclude: ["Goldens"], swiftSettings: settings),
+        // The only refuser: Swift source in, checked model or diagnostics out.
+        .target(name: "SwiftTLAGateCore", dependencies: [
+            "SwiftTLACheckedModel",
+            .product(name: "SwiftOperators", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ], swiftSettings: settings),
+        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
+            exclude: ["Models", "Exported", "Exported.expected"], swiftSettings: settings),
+        // Writes the committed .tla and .cfg files; `--check` is what CI runs.
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
+        .plugin(name: "ExportTLA", capability: .command(
+            intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
+            permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
+            dependencies: ["swifttla-export"]),
+        // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
+        .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
