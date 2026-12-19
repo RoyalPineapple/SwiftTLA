@@ -36,6 +36,12 @@ public struct TotalMap<Key: Hashable, Value> {
         self.init(keys: Key.allCases, repeating: value)
     }
 
+    /// The map with exactly the entries of `entries`: for a map written out entry by entry outside a model, such as
+    /// a configuration value, `TotalMap(["small": 3, "big": 5])`.
+    public init(_ entries: [Key: Value]) {
+        self.init(storage: entries)
+    }
+
     /// The value of `key`. A key outside the map is a precondition failure, when read and when written.
     public subscript(key: Key) -> Value {
         get {
