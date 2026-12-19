@@ -625,7 +625,10 @@ package enum SwiftBackend {
         }
         var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
             (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
-        if !compilation.api.actions.isEmpty { conformance += ", SwiftTLA.LiveMachine" }
+        if !compilation.api.actions.isEmpty {
+            conformance += compilation.program.layout.parameters.isEmpty
+                ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
+        }
         if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

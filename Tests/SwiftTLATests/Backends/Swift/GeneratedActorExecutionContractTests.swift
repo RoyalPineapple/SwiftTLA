@@ -6,7 +6,7 @@ struct GeneratedActorExecutionContractTests {
     @Test("actor matches the generated machine for a typed schedule")
     func actorMatchesGeneratedMachineForTypedSchedule() async throws {
         var machine = try ParameterizedActorModel.Machine.makeMachine()
-        let actor = try ParameterizedActorModel.Machine.Actor()
+        let actor = try await ParameterizedActorModel.Machine.Actor()
         let schedule: [ParameterizedActorModel.Action] = [
             .pass(from: 1, to: 2, round: 1),
             .pass(from: 2, to: 1, round: 2),
@@ -24,7 +24,7 @@ struct GeneratedActorExecutionContractTests {
 
     @Test("disabled typed action leaves actor state unchanged")
     func disabledTypedActionLeavesActorStateUnchanged() async throws {
-        let actor = try ParameterizedActorModel.Machine.Actor()
+        let actor = try await ParameterizedActorModel.Machine.Actor()
         let unavailable = ParameterizedActorModel.Action.pass(from: 2, to: 1, round: 1)
         let before = await actor.state
         await #expect(throws: GeneratedMachineError.self) {
@@ -36,7 +36,7 @@ struct GeneratedActorExecutionContractTests {
 
     @Test("concurrent duplicate actions commit once")
     func concurrentDuplicateActionsCommitOnce() async throws {
-        let actor = try ParameterizedActorModel.Machine.Actor()
+        let actor = try await ParameterizedActorModel.Machine.Actor()
         let action = ParameterizedActorModel.Action.pass(from: 1, to: 2, round: 1)
 
         async let first = submit(actor, action: action)

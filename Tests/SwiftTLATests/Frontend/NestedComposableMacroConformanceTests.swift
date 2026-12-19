@@ -41,7 +41,7 @@ struct NestedComposableMacroConformanceTests {
     @Test("Nested machine and actor expose matching typed execution")
     func nestedMachineAndActorShareExecution() async throws {
         var machine = try NestedComposedCounter.Machine.makeMachine()
-        let actor = try NestedComposedCounter.Machine.Actor()
+        let actor = try await NestedComposedCounter.Machine.Actor()
 
         let machineBefore = machine.state
         try machine.send(.advance)
@@ -58,7 +58,7 @@ struct NestedComposableMacroConformanceTests {
         let first = EndToEndThreeParameterActionMachine.Action.transfer(source: 1, destination: 10, amount: 100)
         let selected = EndToEndThreeParameterActionMachine.Action.transfer(source: 2, destination: 20, amount: 200)
         let available = try EndToEndThreeParameterActionMachine.Machine.makeMachine().enabledActions()
-        let actor = try ThreeParameterActionMachine.Machine.Actor()
+        let actor = try await ThreeParameterActionMachine.Machine.Actor()
 
         #expect(first != selected)
         #expect(Set(available).count == 8)

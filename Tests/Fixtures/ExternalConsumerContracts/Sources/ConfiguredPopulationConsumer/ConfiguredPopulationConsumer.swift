@@ -66,7 +66,7 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
         ]) else {
     throw FixtureError.invalidFormalProjection
 }
-let actor = try DeviceContract.Machine.Actor(configuration: configuration)
+let actor = try await DeviceContract.Machine.Actor(configuration: configuration)
 try await actor.step(.advance(process: .east))
 guard await actor.state == machine.state else {
     throw FixtureError.invalidActorTransition
