@@ -142,9 +142,9 @@ extension ExecutableFieldIdentityTests {
         let rendered = try model.render()
         let bundle = rendered.tlaBundle
         try #require(bundle.usesConfiguredInt64)
-        let hostile = try CompiledModel(source: fixture.model + "\n\n" + fixture.overloads,
-                                       declarationNamed: fixture.modelName).render().tlaBundle
-        #expect(bundle.root == hostile.root && bundle.imports == hostile.imports && bundle.cfg == hostile.cfg)
+        #expect(throws: SourceParseDiagnostic.self) {
+            try CompiledModel(source: fixture.model + "\n\n" + fixture.overloads, declarationNamed: fixture.modelName)
+        }
         let formal = try model.program.renderModule()
         let removal = try action("removeMember", in: rendered).emittedInvocationName
         let insertion = try action("appendValue", in: rendered).emittedInvocationName
