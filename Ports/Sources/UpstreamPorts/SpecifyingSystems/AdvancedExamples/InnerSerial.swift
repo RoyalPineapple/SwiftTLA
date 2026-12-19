@@ -104,15 +104,13 @@ package struct InnerSerialModel {
 
     private mutating func selectOrderExtension() throws {
         let ids = operationIDs
-        let edges = Set(ids.flatMap { first in ids.map { second in [first, second] } })
-        let total = try #oneOf(Set.all(subsetsOf: edges))
-        try #when(ids.allSatisfy { id in !total.contains([id, id]) })
-        try #when(ids.allSatisfy { first in ids.allSatisfy { second in
-            first == second || total.contains([first, second]) || total.contains([second, first])
-        } })
-        try #when(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
-            !total.contains([first, second]) || !total.contains([second, third]) || total.contains([first, third])
-        } } })
+        // A total order is one arrangement of the operations: each one comes before all that follow it.
+        let arrangement = try #oneOf(Self.arrangements(ids))
+        let requests = requestAt
+        let positions = Set(0..<arrangement.count)
+        let total = Set(positions.flatMap { earlier in
+            positions.filter { later in earlier < later }.map { later in [arrangement[earlier], arrangement[later]] }
+        })
         try #when(ids.allSatisfy { first in ids.allSatisfy { second in
             first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
         } })
@@ -123,14 +121,24 @@ package struct InnerSerialModel {
                 let afterSource = isInitial || ids.contains { origin in
                     origin == source.firstValue! && total.contains([origin, write])
                 }
-                return requestAt[write]!.op == "Wr" && requestAt[write]!.adr == requestAt[read]!.adr
+                return requests[write]!.op == "Wr" && requests[write]!.adr == requests[read]!.adr
                     && total.contains([write, read]) && afterSource
             }
         })
         try #when(operationOrder.isSubset(of: total))
-        let candidate = try #oneOf(Set.all(subsetsOf: total))
-        try #when(operationOrder.isSubset(of: candidate))
-        operationOrder = candidate
+        let added = try #oneOf(Set.all(subsetsOf: total.subtracting(operationOrder)))
+        operationOrder.formUnion(added)
+    }
+
+    /// Every way to put `members` in a row.
+    private static func arrangements<Element: Hashable>(_ members: Set<Element>) -> Set<[Element]> {
+        func rows(_ remaining: Set<Element>) -> Set<[Element]> {
+            guard !remaining.isEmpty else { return Set([[]]) }
+            return Set(remaining.flatMap { last in
+                rows(remaining.subtracting([last])).map { row in row + [last] }
+            })
+        }
+        return rows(members)
     }
 
     @TLAName("IssueRequest") @Action
@@ -231,10 +239,12 @@ package struct InnerSerialModel {
     var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id]! == Atom.done } }
 
     @TLAName("AlwaysResponds") @Temporal func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
-        .conditional(subject.idx == -1,
-            then: .leadsTo(registerFile[subject.proc]![subject.reg]!.op != "Free", registerFile[subject.proc]![subject.reg]!.op == "Free"),
-            else: .leadsTo(operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
-                completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx))))
+        // A register subject asks that a busy register becomes free; a queue subject that an issued operation completes.
+        .leadsTo(
+            subject.idx == -1 ? registerFile[subject.proc]![subject.reg]!.op != "Free"
+                : operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
+            subject.idx == -1 ? registerFile[subject.proc]![subject.reg]!.op == "Free"
+                : completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)))
     }
 }
 

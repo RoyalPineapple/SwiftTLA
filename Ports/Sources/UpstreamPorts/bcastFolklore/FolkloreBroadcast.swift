@@ -48,9 +48,10 @@ package struct FolkloreBroadcastModel {
 
     @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
         try #when(correct.contains(process) && phases[process]! != .cr)
-        let delivery = try #oneOf(Set.all(subsetsOf: sent))
-        try #when(inboxes[process]!.isSubset(of: delivery))
-        inboxes[process] = delivery
+        // A delivery keeps what the process has and adds some of the sent messages it lacks.
+        try #when(inboxes[process]!.isSubset(of: sent))
+        let arrivals = try #oneOf(Set.all(subsetsOf: sent.subtracting(inboxes[process]!)))
+        inboxes[process]!.formUnion(arrivals)
         let move = try #oneOf(Move.allCases)
         switch move {
         case .originate:
@@ -58,7 +59,7 @@ package struct FolkloreBroadcastModel {
             phases[process] = .ac
             sent.insert(Pair(first: process, second: MessageKind.echo))
         case .echo:
-            try #when((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
+            try #when((phases[process]! == .v0 || phases[process]! == .v1) && !inboxes[process]!.isEmpty)
             phases[process] = .ac
             sent.insert(Pair(first: process, second: MessageKind.echo))
         case .crash:

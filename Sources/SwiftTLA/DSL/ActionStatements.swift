@@ -18,9 +18,21 @@ public func _when(_ condition: Bool) throws {
 /// passing member in the order of the formal values. A `Set` has no such order of its own, so `first(where:)` on a
 /// `Set` can give another member each time.
 @_documentation(visibility: internal)
+@inlinable
 public func _choose<Members: Sequence>(
     from members: Members, where test: (Members.Element) throws -> Bool
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
+    // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
+    if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
+        var chosen: Members.Element?
+        for member in members where try test(member) {
+            if let held = chosen, !precedes(member, held) { continue }
+            chosen = member
+        }
+        guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
+        return chosen
+    }
+    // Any other member builds its formal value once.
     var chosen: (member: Members.Element, value: TLAValue)?
     for member in members where try test(member) {
         let value = member.tlaValue
@@ -64,19 +76,27 @@ public func _oneOf<Elements: Collection>(
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
-    return try script.choose(from: elements(), by: formalValueOrder(of: Elements.Element.self))
+    var order = Array(try elements())
+    knownFormalValueOrder(of: Elements.Element.self).sort(&order)
+    return try script.choose(from: order)
 }
 
 /// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
 ///
 /// The order of a type never changes, so it is worked out once for each type and kept.
 @inlinable
-func formalValueOrder<Element>(of _: Element.Type) -> (@Sendable (Element, Element) -> Bool)? {
+func formalValueOrder<Element>(of type: Element.Type) -> (@Sendable (Element, Element) -> Bool)? {
+    knownFormalValueOrder(of: type).precedes
+}
+
+/// TLA+'s order of formal values for `Element`, worked out once for each type and kept.
+@inlinable
+func knownFormalValueOrder<Element>(of _: Element.Type) -> _FormalValueOrder<Element> {
     let key = ObjectIdentifier(Element.self)
-    if let known = _formalValueOrders.withLock({ $0[key] }) as? _FormalValueOrder<Element> { return known.precedes }
+    if let known = _formalValueOrders.withLock({ $0[key] }) as? _FormalValueOrder<Element> { return known }
     let made = _FormalValueOrder<Element>.make()
     _formalValueOrders.withLock { $0[key] = made }
-    return made.precedes
+    return made
 }
 
 @usableFromInline let _formalValueOrders = Locked<[ObjectIdentifier: any _AnyFormalValueOrder]>([:])
@@ -88,14 +108,42 @@ protocol _AnyFormalValueOrder: AnyObject, Sendable {}
 @usableFromInline
 final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     @usableFromInline let precedes: (@Sendable (Element, Element) -> Bool)?
+    /// Whether `precedes` compares without building a formal value for each comparison: for integers and finite types.
+    @usableFromInline let isDirect: Bool
 
-    init(precedes: (@Sendable (Element, Element) -> Bool)?) { self.precedes = precedes }
+    init(precedes: (@Sendable (Element, Element) -> Bool)?, isDirect: Bool = false) {
+        self.precedes = precedes
+        self.isDirect = isDirect
+    }
+
+    /// Sorts `values` into TLA+'s order. A type that must build a formal value to compare builds one for each value,
+    /// not two for each comparison. Values of a type with no formal order keep their places.
+    @inlinable
+    func sort(_ values: inout [Element]) {
+        guard values.count > 1, let precedes else { return }
+        if isDirect {
+            values.sort(by: precedes)
+        } else {
+            values = Self.sortedByFormalValue(values, else: precedes)
+        }
+    }
+
+    @usableFromInline
+    static func sortedByFormalValue(_ values: [Element], else precedes: (Element, Element) -> Bool) -> [Element] {
+        let keyed = values.compactMap { value in (value as? any TLAValueType).map { (value: value, formal: $0.tlaValue) } }
+        guard keyed.count == values.count else { return values.sorted(by: precedes) }
+        return keyed.sorted { $0.formal < $1.formal }.map { $0.value }
+    }
+
+    /// `precedes` when it compares without building formal values; `nil` otherwise.
+    @inlinable
+    var direct: (@Sendable (Element, Element) -> Bool)? { isDirect ? precedes : nil }
 
     @usableFromInline
     static func make() -> _FormalValueOrder<Element> {
         // Integers and the values of a finite type compare without building a formal value for each comparison.
         let direct: (any _AnyFormalValueOrder)? = if Element.self == Int.self {
-            _FormalValueOrder<Int>(precedes: { $0 < $1 })
+            _FormalValueOrder<Int>(precedes: { $0 < $1 }, isDirect: true)
         } else if let finite = Element.self as? any FiniteTLAValueDomain.Type {
             rankOrder(of: finite)
         } else {
@@ -122,7 +170,7 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
         return _FormalValueOrder<Finite>(precedes: { left, right in
             guard let left = known[left], let right = known[right] else { return left.tlaValue < right.tlaValue }
             return left < right
-        })
+        }, isDirect: true)
     }
 }
 
@@ -299,7 +347,7 @@ public func printValue<Value: TLAValueType, Result: TLAValueType>(_ value: Value
 /// While a machine runs the action, every run of one step gets the same member from the same call, so the runs for
 /// the step's `#oneOf` choices all see one draw. An empty `domain` stops the program.
 public func randomElement<Member: Sendable>(from domain: Set<Member>) -> Member {
-    if let scope = _AuthoredRunScope.current { return scope.draw(from: domain) }
+    if let scope = ChoiceScript.current?.runScope { return scope.draw(from: domain) }
     return anyMember(of: domain)
 }
 
