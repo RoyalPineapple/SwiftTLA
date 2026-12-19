@@ -39,7 +39,7 @@ struct SwiftRecordOperationTests {
     func preservesConstructorIdentity() throws {
         let model = try swiftRecordModel()
         let variable = try #require(model.program.layout.variables.first { $0.declaration.name == "packet" })
-        let expected = CompiledValueType.nominalRecord("RecordMachine.Packet", [
+        let expected = CompiledValueType.nominalRecord("Packet", [
             .init(name: "count", type: .int), .init(name: "ready", type: .bool)
         ])
         #expect(model.program.variableTypes[variable.id] == expected)

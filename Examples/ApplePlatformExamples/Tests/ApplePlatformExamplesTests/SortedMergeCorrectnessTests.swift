@@ -73,7 +73,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
             let enabled = try stepped.enabledActions()
             XCTAssertEqual(enabled.count, 1)
             guard let action = enabled.first, action != .Terminating else { break }
-            try stepped.send(action)
+            try stepped.step(action)
             sent.append(action)
         }
         // 1 is picked and appended, the left 3 is picked and appended, the right 3 is picked and

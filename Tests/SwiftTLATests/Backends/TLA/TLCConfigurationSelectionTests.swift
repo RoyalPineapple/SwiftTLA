@@ -64,11 +64,7 @@ struct TLCConfigurationSelectionTests {
         let declared = try CompiledModel(source: """
         @TLAModel
         struct DeclaredSymmetry {
-            enum Member: String, CaseIterable, FiniteTLAValueDomain {
-                case m0, m1
-                static let defaultValue: Self = .m0
-                static let finiteValues: [Self] = [.m0, .m1]
-            }
+            enum Member: CaseIterable { case m0, m1 }
 
             private(set) var x: Int = 0
 

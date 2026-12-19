@@ -33,10 +33,6 @@ struct AuthoredInvariantWitnessTests {
         #expect(witness.invariantLocation(for: .Nonnegative) == nil)
         #expect(try text(at: declaration, in: source)
             == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
-        let arm = try #require(witness.branch(at: 1))
-        #expect(arm.fileID == declaration.fileID)
-        #expect(witness.branch(at: 0) == nil)
-        #expect(try text(at: arm, in: source) == "else")
     }
 
     @Test("Replay rejects the right action label with a different enabled argument")

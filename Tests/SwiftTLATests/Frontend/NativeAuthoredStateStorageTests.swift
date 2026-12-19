@@ -13,16 +13,16 @@ struct NativeAuthoredStateStorageTests {
     func storageIsReadAndWrittenDirectly() throws {
         let members = try generatedMembers()
         let invariant = try #require(members["_invariant0"])
-        // Hand-written: the invariant applies the stored dictionary itself, read once for each key.
-        #expect(invariant.contains("SwiftTLA._nativeFunctionValue(at: Key.`first`, in: state.state.values)"), "\(invariant)")
-        #expect(invariant.contains("SwiftTLA._nativeFunctionValue(at: Key.`second`, in: state.state.values)"), "\(invariant)")
+        // Hand-written: each invariant reads the author's own property on the model built from the stored state.
+        #expect(invariant.contains("let _model = try Self._authoredModel(state)"), "\(invariant)")
+        #expect(invariant.contains("return _model.`bounded`"), "\(invariant)")
         let membership = try #require(members["_invariant1"])
-        #expect(membership.contains("SwiftTLA._nativeSetContains("))
-        #expect(membership.contains("SwiftTLA._nativeFunctionValue(at: Key.`second`, in: state.state.members)"))
+        #expect(membership.contains("let _model = try Self._authoredModel(state)"), "\(membership)")
+        #expect(membership.contains("return _model.`membersKnown`"), "\(membership)")
+        // The successor stores the author's updated dictionaries as they are.
         let shift = try #require(members["_visitSuccessors0"])
-        #expect(shift.contains("var _value_values_0 = state.state.values"), "\(shift)")
-        #expect(shift.contains("var _value_members_1 = state.state.members"), "\(shift)")
-        #expect(shift.contains("Snapshot(state: State(values: _value_values_0, members: _value_members_1))"), "\(shift)")
+        #expect(shift.contains("SwiftTLA._authoredStep($0.`shift`())"), "\(shift)")
+        #expect(shift.contains("Snapshot(state: State(values: _next.values, members: _next.members))"), "\(shift)")
         for (name, source) in members {
             #expect(!source.contains("checkedProjection") && !source.contains("_nativeCheckedProjection"), "\(name) projects stored state")
         }

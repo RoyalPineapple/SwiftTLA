@@ -77,7 +77,7 @@ struct TransitionPlacementTests {
             message: "Use @Invariant or @SwiftTLAMacros.Invariant.", additionalFiles: foreign)
     }
 
-    private static let processMarker = "@SwiftTLAMacros.Process(\"Count\")"
+    private static let processMarker = "@SwiftTLAMacros.Process"
 
     private func processModel(misplaced: Bool = false, invariant: String = "@SwiftTLAMacros.TLAName(\"Safe\") @SwiftTLAMacros.Invariant") -> String {
         let fieldAttribute = misplaced ? Self.processMarker + " " : ""

@@ -467,6 +467,22 @@ extension SwiftEmitter {
             "case \(index + 1): return try _liveTurnOutcomes({ if case .\(action.swiftIdentifier) = $0 { true } else { false } }, "
                 + "requests: { next in \(requests) })"
         }
+        // Each member of a process population takes its turns as inside steps of its own, so that the runtime's round
+        // robin reaches every member. A machine with no process keeps the library's default.
+        let memberCases = turns.enumerated().map { index, action in
+            "case \(index + 1): return try _liveTurnOutcomesByMember({ if case .\(action.swiftIdentifier) = $0 { true } "
+                + "else { false } }, requests: { next in \(requests) })"
+        }
+        let members = turns.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+                -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
+                switch number {
+                \(memberCases.joined(separator: "\n"))
+                default: return []
+                }
+            }
+            """
         return try nativeDeclarations("""
         public typealias Output = \(output)
         @_documentation(visibility: internal)
@@ -492,6 +508,7 @@ extension SwiftEmitter {
             default: return []
             }
         }
+        \(members)
         """)
     }
 

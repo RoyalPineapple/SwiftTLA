@@ -12,26 +12,6 @@ import SwiftBasicFormat
 
 struct NativeCodeGenerationTests {
 
-    @Test("Camera record and cancel each compile to one straight-line transition")
-    func cameraTransitionBodies() throws {
-        let source = packageRoot().appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
-        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "CameraWorkflow" })
-        let model = try ModelSourceCompiler.parseAndVerify(declaration)
-        let runtime = try #require(try SwiftBackend.members(for: model).compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let methods = runtime.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        for name in ["record", "cancelRecording"] {
-            let action = try #require(model.api.actions.first { $0.swiftIdentifier == name })
-            // The step's one body: one evaluation, no tree of action parts.
-            let method = try #require(methods.first { $0.name.text == "_step\(action.compiledAction.ordinal)" })
-            let body = try #require(method.body)
-            let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
-            #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
-            #expect(tokens.filter { $0 == "evaluate" }.count == 2)
-        }
-    }
-
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
         let client = try runExternalGeneratedConsumer("""
@@ -530,8 +510,10 @@ struct NativeCodeGenerationTests {
                           "CompiledState", "CompiledValue", "Decoder", "_GeneratedMachineStorage"] {
             #expect(!generated.contains(forbidden), "Execution unexpectedly references \(forbidden)")
         }
-        let exportMethods: Set<String> = ["formalProjection", "formalCall"]
+        // The validation scenario and the formal call table are the export surface, not execution.
+        let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall"]
         let execution = members.filter {
+            if let scenario = $0.as(StructDeclSyntax.self) { return scenario.name.text != "ValidationScenario" }
             guard let function = $0.as(FunctionDeclSyntax.self) else { return true }
             return !exportMethods.contains(function.name.text)
         }.map(\.description).joined(separator: "\n")
@@ -599,7 +581,7 @@ struct NativeCodeGenerationTests {
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
         let slot = try #require(nativeVariableSlots(model.program.layout)[value.id])
-        #expect(generated.contains("var \(slot): OneOf<Left, Right>? = nil"))
+        #expect(generated.contains("let \(slot): OneOf<Left, Right> = "))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

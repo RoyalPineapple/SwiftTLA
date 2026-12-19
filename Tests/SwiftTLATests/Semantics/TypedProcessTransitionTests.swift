@@ -123,7 +123,7 @@ struct TypedProcessTransitionTests {
                 try verify(try location(machine) == .string("collect"), "initial control")
                 let refused = machine.snapshot
                 do {
-                    try machine.send(.finish)
+                    try machine.step(.finish)
                     throw Mismatch(observation: "finish was admitted before collect")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 try verify(machine.snapshot == refused, "refusal changed the first snapshot")
@@ -146,7 +146,7 @@ struct TypedProcessTransitionTests {
                 } onEvaluationFailure: { _, reason in throw reason }
                 try verify(found && Set(arrivals.keys) == [action], "visitor action before \(action)")
                 try verify(machine.snapshot == before, "visitor changed the live \(action) entry")
-                try machine.send(action)
+                try machine.step(action)
                 try verify(machine.state == state, "state after \(action)")
                 try verify(try location(machine) == .string(next), "control after \(action): expected \(next)")
                 try verify(arrivals[action] == [machine.snapshot], "full visitor snapshot after \(action)")

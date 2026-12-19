@@ -129,9 +129,10 @@ struct SpecificationSourceAuthorityTests {
               """
             : "@Action mutating func stay() throws { try #when(true) }"
         let model = try declaration("""
+        let options: Set<Int>
         @TLAName("stored") private(set) var selected: Int
-        init() {
-            let options: Set<Int> = [1, 2]
+        init(options: Set<Int>) {
+            self.options = options
             selected = #anyOf(options)
         }
         \(step)

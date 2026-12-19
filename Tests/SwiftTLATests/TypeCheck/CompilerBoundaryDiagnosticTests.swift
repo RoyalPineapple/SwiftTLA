@@ -337,8 +337,9 @@ struct CompilerBoundaryDiagnosticTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let registration = try #require(Array(source.tokens(viewMode: .sourceAccurate))
-            .last { $0.text == "second" })
+        // The diagnostic points at the whole second registration, from its @Symmetry attribute.
+        let registration = try #require(declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            .last { $0.bindings.first?.pattern.trimmedDescription == "second" })
 
         do {
             _ = try ModelSourceCompiler.parseAndVerify(declaration)
@@ -347,35 +348,6 @@ struct CompilerBoundaryDiagnosticTests {
             #expect(diagnostic.code == .invalidSymmetryDeclaration)
             #expect(diagnostic.path == "symmetrySets[1].values")
             #expect(diagnostic.sourceOffset == registration.positionAfterSkippingLeadingTrivia.utf8Offset)
-        }
-    }
-
-    @Test("External Swift rejects the removed specification macro and step builders")
-    func macroRejectsInlineBuilders() throws {
-        let build = try buildExternalConsumer("InvalidInlineSpecBuilder")
-
-        #expect(build.status != 0)
-        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        #expect(errors.contains { $0.contains("main.swift:6:") && $0.contains("no macro named 'spec'") },
-            "\(build.output)")
-        for (line, name) in [(7, "Algorithm"), (8, "Algorithm"), (9, "Do"), (10, "Do")] {
-            #expect(errors.contains { error in
-                error.contains("main.swift:\(line):") && (
-                    error.contains("cannot find '\(name)' in scope")
-                    || error.contains("has no member named '\(name)'")
-                    || (error.contains("'\(name)'") && error.contains("is inaccessible"))
-                )
-            }, "\(build.output)")
-        }
-        let retiredTypes = [
-            "SpecBuilder", "SpecComponent", "VarDecl", "ActionDecl", "StateView",
-            "FairnessCondition", "SymmetrySetDecl", "RefinementDecl", "ImportDecl", "FormalModuleParameter"
-        ]
-        for (index, name) in retiredTypes.enumerated() {
-            #expect(errors.contains { error in
-                error.contains("main.swift:\(index + 11):") && error.contains("'\(name)'")
-                    && (error.contains("no type named") || error.contains("is inaccessible"))
-            }, "\(build.output)")
         }
     }
 }

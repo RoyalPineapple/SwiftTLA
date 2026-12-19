@@ -7,10 +7,10 @@ enum AssignmentFamilyFixtures {
     static let turns = imports + "\n" + """
         @TLAModel
         struct AssignmentFamilyModel {
-            var x = 2
-            var y = 5
-            var z = 0
-            var tail = 6
+            private(set) var x = 2
+            private(set) var y = 5
+            private(set) var z = 0
+            private(set) var tail = 6
 
         \(copy("equalWrites", second: 3))
 
@@ -23,9 +23,9 @@ enum AssignmentFamilyFixtures {
         \(nested("qualifiedNested", rhs: "self.x + (self.y + self.x)"))
 
             @TLAName("assignmentTurn") @Process
-            mutating func run() async { await overflow() }
+            private static func run() async throws { try await overflow() }
 
-            @Step mutating func overflow() {
+            @Step private mutating func overflow() {
                 z = 9
                 x = 9_223_372_036_854_775_807
                 y = (x + 1) + 0
@@ -62,9 +62,9 @@ enum AssignmentFamilyFixtures {
             let overflow: Int
             private static let maximum = 9_223_372_036_854_775_807
 
-            var x: Int
-            var y: Int
-            var z: Int
+            private(set) var x: Int
+            private(set) var y: Int
+            private(set) var z: Int
 
             init(overflow: Int) {
                 self.overflow = overflow

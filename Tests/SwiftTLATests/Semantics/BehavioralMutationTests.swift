@@ -67,8 +67,8 @@ struct BehavioralMutationTests {
 
             @TLAModel
             struct SupersededWriteSeed {
-                var count = 0
-                var limit = 9_223_372_036_854_775_807
+                private(set) var count = 0
+                private(set) var limit = 9_223_372_036_854_775_807
 
                 @Action mutating func advance() throws {
                     try #when(count == 0)
@@ -95,23 +95,23 @@ struct BehavioralMutationTests {
     }
 
     private func continuationSource(mutated: Bool) throws -> String {
-        try replacing("        await finish()\n        await cleanup()", with: "        await cleanup()\n        await finish()", in: """
+        try replacing("        try await finish()\n        try await cleanup()", with: "        try await cleanup()\n        try await finish()", in: """
             import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
             struct ContinuationSeed {
-                var marker = 0
+                private(set) var marker = 0
 
-                @Process static func run() async throws {
+                @Process private static func run() async throws {
                     try await launch()
                     try await finish()
                     try await cleanup()
                 }
 
-                @Step mutating func launch() { marker = 1 }
-                @Step mutating func finish() { marker = 2 }
-                @Step mutating func cleanup() { marker = 3 }
+                @Step private mutating func launch() { marker = 1 }
+                @Step private mutating func finish() { marker = 2 }
+                @Step private mutating func cleanup() { marker = 3 }
             }
             """, when: mutated)
     }

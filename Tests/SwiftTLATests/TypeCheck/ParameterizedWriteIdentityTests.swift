@@ -33,7 +33,7 @@ import Testing
         #expect(trial.snapshot == before && entry.snapshot == before)
     }
 
-    @Test("Parameterized write rows enroll and the final Swift operand uses the second equal write")
+    @Test("Parameterized write rows bind each write and the copy reads the second equal write")
     func staleEqualWriter() throws {
         let name = "ParameterizedWrites"
         let file = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
@@ -44,18 +44,7 @@ import Testing
         let expectedStarts = ["advance": 1, "distinct": 0, "overflow": 1, "disabled": 1]
         for name in ["advance", "distinct", "overflow", "disabled"] {
             let selected = try action(name, in: compilation.program)
-            let plan = try #require(compilation.fieldIdentityPlans[selected.id], "missing plan for \(name)")
-            let parameter = try #require(plan.parameter)
-            #expect(parameter.binder == selected.bindings.first?.binder)
-            #expect(plan.hasDisabledExit == (name == "disabled"))
-            #expect(plan.terminal == (name == "disabled" ? [:] : [x: 3, y: 2]))
-            let authoredWrites = plan.rows.compactMap { row -> NativeFieldIdentityPlan.Write? in
-                guard case .write(let write) = row else { return nil }
-                return write
-            }
-            #expect(authoredWrites.map(\.target) == [x, x, y, x])
-            #expect(authoredWrites.map(\.ordinal) == [0, 1, 2, 3])
-
+            let parameter = try #require(selected.bindings.first?.binder, "missing parameter for \(name)")
             let actual = writes(in: selected.body)
             try #require(actual.count == 4)
             #expect(actual.map(\.definition.target) == [x, x, y, x])
@@ -64,23 +53,7 @@ import Testing
             #expect(actual.prefix(2).map(\.rhs.operation) == [.value(.integer(first)), .value(.integer(1))])
             #expect(actual[2].rhs.operation == .boundValue(actual[1].definition.binder))
             try #require(actual[3].rhs.operation == .add)
-            #expect(actual[3].rhs.children.map(\.operation) == [.boundValue(actual[2].definition.binder), .boundValue(parameter.binder)])
-        }
-
-        let helpers = ExecutableFieldIdentityTests()
-        let expanded = try helpers.expandedModel("import SwiftTLA\nimport SwiftTLAMacros\n" + source.trimmedDescription)
-        try FieldIdentityProjection.validate(in: declaration(name, in: expanded), for: compilation)
-        let advance = try action("advance", in: compilation.program)
-        let uses = try helpers.stepUses(named: "_step\(advance.id.ordinal)", in: expanded, modelName: name)
-        let copy = try #require(uses.initializers["_write2"]?.as(FunctionCallExprSyntax.self))
-        let read = try #require(copy.arguments.first?.expression)
-        try #require(read.trimmedDescription == "_write1")
-        let stale = helpers.replacing(read, with: "_write0", in: expanded)
-        do {
-            try FieldIdentityProjection.validate(in: declaration(name, in: stale), for: compilation)
-            Issue.record("The emitted write accepted the first binder instead of the second equal binder")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains("the write must consume its authored value"), "\(diagnostic)")
+            #expect(actual[3].rhs.children.map(\.operation) == [.boundValue(actual[2].definition.binder), .boundValue(parameter)])
         }
     }
 

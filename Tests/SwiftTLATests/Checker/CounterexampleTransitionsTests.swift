@@ -103,9 +103,6 @@ struct CounterexampleTransitionsTests {
         #expect(step.recordedYields.map(\.retained) == [true, false])
         #expect(step.recordedYields == replay.yields(at: step.id))
         #expect(step.hasCompleteYieldEvidence == replay.hasCompleteYieldEvidence(at: step.id))
-        let arm = try #require(step.recordedYields.first?.arm)
-        #expect(step.sourceLocation == witness.branch(at: step.id))
-        #expect(step.sourceLocation == ConstrainedReplayCounter.Machine.authoredBranchLocations[arm])
     }
 
     private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])

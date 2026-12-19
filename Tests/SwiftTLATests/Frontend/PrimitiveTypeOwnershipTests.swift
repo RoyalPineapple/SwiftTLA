@@ -18,12 +18,12 @@ struct PrimitiveTypeOwnershipTests {
                 enum Bool: Swift.String, CaseIterable, Sendable { case before, after }
                 enum String: Swift.Int, CaseIterable, Sendable { case before = 17, after = 19 }
 
-                var nominalNumber: Int = Int.min
-                var nominalFlag: Bool = Bool.before
-                var nominalText: String = String.before
-                var number: Swift.Int = Swift.Int.min
-                var flag: Swift.Bool = false
-                var text: Swift.String = "begin"
+                private(set) var nominalNumber: Int = Int.min
+                private(set) var nominalFlag: Bool = Bool.before
+                private(set) var nominalText: String = String.before
+                private(set) var number: Swift.Int = Swift.Int.min
+                private(set) var flag: Swift.Bool = false
+                private(set) var text: Swift.String = "begin"
 
                 @Action mutating func advance() {
                     nominalNumber = Int.max
@@ -48,7 +48,7 @@ struct PrimitiveTypeOwnershipTests {
                 static func main() throws {
                     var machine = try NominalPrimitiveNames.Machine.makeMachine()
                     show(machine.state)
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     show(machine.state)
                 }
 
@@ -77,9 +77,9 @@ struct PrimitiveTypeOwnershipTests {
                 typealias Bool = Swift.String
                 typealias String = Swift.Int
 
-                var flag: Int = false
-                var text: Bool = "begin"
-                var number: String = 7
+                private(set) var flag: Int = false
+                private(set) var text: Bool = "begin"
+                private(set) var number: String = 7
 
                 @Action mutating func advance() {
                     flag = !flag
@@ -97,7 +97,7 @@ struct PrimitiveTypeOwnershipTests {
                 static func main() throws {
                     var machine = try PrimitiveAliases.Machine.makeMachine()
                     show(machine.state)
-                    try machine.send(.advance)
+                    try machine.step(.advance)
                     show(machine.state)
                 }
 

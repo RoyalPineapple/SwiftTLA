@@ -106,6 +106,7 @@ import Testing
             @TLAModel
             struct ParameterIdentity {
                 @TLAName(label: "\(label)") @In(0...2) let \(name): Int
+            private(set) var visits = 0
             }
             """, declarationNamed: "ParameterIdentity").specification
         }
@@ -148,6 +149,7 @@ import Testing
         struct ParameterLabels {
             @TLAName(label: "Shared label") let first: Bool
             @TLAName(label: "Shared label") let second: Bool
+            private(set) var visits = 0
         }
         """, declarationNamed: "ParameterLabels").specification.description.parameters
         #expect(parameters.map(\.name) == ["first", "second"])

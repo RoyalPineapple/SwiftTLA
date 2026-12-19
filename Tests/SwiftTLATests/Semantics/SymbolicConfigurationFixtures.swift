@@ -1,7 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// `limit` ranges over a large `@In` range, so the configuration checks membership without enumerating it.
+/// `limit` ranges over a large `@In` range and `input` must be a sequence of the configured `members`
+/// (`Seq(members)`), so the configuration checks membership without enumerating either domain.
 @TLAName("SymbolicConfiguration") @TLAModel
 struct SymbolicConfigurationModel {
     @In(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
@@ -26,6 +27,8 @@ struct SymbolicConfigurationModel {
         try #when(sequence.count < limit && members.contains(1))
         sequence.append(1)
     }
+
+    @TLAName("InputElements") @Assumption var inputElements: Bool { Array.all(of: members).contains(input) }
 
     @TLAName("Elements") @Invariant var elements: Bool { Array.all(of: members).contains(sequence) }
 

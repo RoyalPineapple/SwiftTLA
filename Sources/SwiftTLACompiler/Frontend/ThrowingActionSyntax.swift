@@ -97,8 +97,12 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
             insideMethod = true
             defer { insideMethod = false }
             guard var function = super.visit(node).as(FunctionDeclSyntax.self) else { return DeclSyntax(node) }
-            // A thrown type or `rethrows` is not the plain word, so it stays for the reader to refuse.
-            guard var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause, thrown.type == nil,
+            // A thrown type or `rethrows` is not the plain word, so it stays for the reader to refuse. An action
+            // constraint is a predicate and must not throw, so its `throws` also stays for the reader to refuse.
+            let isActionConstraint = node.attributes.contains {
+                $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "ActionConstraint"
+            }
+            guard !isActionConstraint, var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause, thrown.type == nil,
                   thrown.throwsSpecifier.tokenKind == .keyword(.throws) else { return DeclSyntax(function) }
             throwing.insert(node.name.text)
             let space = Self.blank(thrown.description)

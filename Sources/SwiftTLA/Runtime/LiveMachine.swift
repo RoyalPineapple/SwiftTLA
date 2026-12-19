@@ -34,6 +34,10 @@ public protocol LiveMachine: StateMachine {
     /// The outcomes of the inside step `number`: none when it cannot run.
     @_documentation(visibility: internal)
     func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    /// The outcomes of the inside step `number`, one list for each member of the process population whose turn it is,
+    /// in a fixed order: an empty list for a member that cannot run. Each member's turn is an inside step of its own.
+    @_documentation(visibility: internal)
+    func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]]
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -54,7 +58,8 @@ public enum MachineRunError: Error, Equatable, Sendable {
 struct MachineRun<Machine: LiveMachine> {
     typealias Outcome = (machine: Machine, requests: [TransitionEffectObservation])
 
-    /// The scheduler's order: every inside step once, the one that ran longest ago first.
+    /// The scheduler's order: every inside step once, the one that ran longest ago first. A process population has
+    /// one inside step for each turn of each member, in the order of `_liveMemberOutcomes`.
     private(set) var order: [Int]
     /// The inside steps the run has taken.
     private(set) var taken = 0
@@ -70,7 +75,9 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The inside step the model picks from `machine`, with its number, or nil when none can run.
     mutating func next(after machine: Machine) throws -> (number: Int, outcome: Outcome)? {
-        let inside = try (0..<Machine._liveInsideStepCount).map { try machine._liveInsideOutcomes($0 + 1) }
+        let inside = try (0..<Machine._liveInsideStepCount).flatMap { try machine._liveMemberOutcomes($0 + 1) }
+        // The members of a population are those of the machine's configuration, so their number is known here.
+        if order.count != inside.count { order = SystemScheduling.firstOrder(count: inside.count) }
         let enabled = inside.indices.filter { !inside[$0].isEmpty }.map { $0 + 1 }
         // Every wire is weakly fair: the running model takes the steps round robin.
         let chosen = SystemScheduling.nextToRun(order: order, enabled: enabled, oldestFirst: false)
@@ -91,6 +98,12 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
+    /// A machine with no process population: each inside step is one member's.
+    @_documentation(visibility: internal)
+    public func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]] {
+        [try _liveInsideOutcomes(number)]
+    }
+
     /// Takes the input `action`, then the inside steps the model picks until none can run, and returns the outputs
     /// that left the model, in the order its steps made them. After an error the machine holds the state after its
     /// last step.
@@ -132,6 +145,17 @@ extension StateMachine {
             }
         }
         return outcomes
+    }
+
+    /// The outcomes of one turn of the model's process for each candidate that `isTurn` selects, one list for each
+    /// candidate, in the order of `actionCandidates()`: a candidate is one member of the population.
+    @_documentation(visibility: internal)
+    public func _liveTurnOutcomesByMember(_ isTurn: (Action) -> Bool,
+                                          requests: (Self) throws -> [TransitionEffectObservation])
+        throws -> [[(machine: Self, requests: [TransitionEffectObservation])]] {
+        try actionCandidates().filter(isTurn).map { member in
+            try _liveTurnOutcomes({ $0 == member }, requests: requests)
+        }
     }
 }
 

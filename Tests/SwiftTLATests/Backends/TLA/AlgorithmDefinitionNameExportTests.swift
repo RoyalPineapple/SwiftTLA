@@ -10,6 +10,11 @@ import Testing
 struct AlgorithmDefinitionNameExportTests {
     /// One sequential process with one step that calls the model's only helper.
     private func program(definition: String) throws -> IRProgram {
+        // The model reader resolves `try await advance()` to a static helper `advance(_:)`, so when
+        // the helper takes the step's name the step keeps its formal name `advance` through @TLAName.
+        let step = definition == "advance" ? "@TLAName(\"advance\") @Step private mutating func advanceStep()"
+            : "@Step private mutating func advance()"
+        let call = definition == "advance" ? "advanceStep" : "advance"
         let source = """
             @TLAModel
             struct NamedSteps {
@@ -17,10 +22,10 @@ struct AlgorithmDefinitionNameExportTests {
 
                 @TLAName("NamedSteps") @Process
                 private static func run() async throws {
-                    try await advance()
+                    try await \(call)()
                 }
 
-                @Step private mutating func advance() {
+                \(step) {
                     count = Self.\(definition)(count)
                 }
 

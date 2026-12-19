@@ -35,7 +35,7 @@ struct ConfiguredCounterExecutionTests {
             for value in 1...limit {
                 let before = machine.state
                 let transitionBefore = machine.state
-                try machine.send(.advance(process: .only))
+                try machine.step(.advance(process: .only))
                 #expect(transitionBefore == before)
                 let expected = try projection([
                     ("value", .int(value)), ("previous", .int(value - 1)), ("copied", .int(value)),

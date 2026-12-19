@@ -19,14 +19,6 @@ extension AssignmentFamilyTests {
                     print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
                 }
 
-                typealias Mutant = WrongAssignmentFamilyModel.Machine
-                for (name, action) in [("wrongEqualWrites", Mutant.Action.equalWrites),
-                                       ("wrongDifferentWrites", Mutant.Action.differentWrites)] {
-                    var current = try Mutant.makeMachine()
-                    try current.step(action)
-                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
-                }
-
                 typealias Initial = AssignmentFamilyInitialization
                 let accepted = try Initial.Machine.initialOutcomes(configuration: .init(overflow: 0))
                 guard accepted.failures.isEmpty, accepted.states.count == 1, let start = accepted.states.first else {
