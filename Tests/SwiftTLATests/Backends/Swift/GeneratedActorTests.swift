@@ -4,13 +4,30 @@ import Testing
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-/// A process with one turn: `advance` counts once, then the process finishes.
+/// One input: `advance` counts once.
 @TLAModel
 struct ActorCounter {
     private(set) var count: Int = 0
 
-    @TLAName("actorCounter") @Process
-    private static func run() async throws {
+    @Action mutating func advance() throws {
+        try #when(count < 1)
+        count += 1
+    }
+}
+
+/// A process with one turn: `advance` counts once, then the process finishes. Its turn is an inside step, which
+/// the actor takes during startup.
+@TLAModel
+struct StartingCounter {
+    private(set) var count: Int = 0
+
+    // An input, so that the model has an actor.
+    @Action mutating func reset() throws {
+        try #when(count == 1)
+        count = 1
+    }
+
+    @Process private static func run() async throws {
         try await advance()
     }
 
@@ -49,5 +66,11 @@ struct GeneratedActorTests {
 
         #expect(await actor.state == .init(count: 0))
         #expect(try await actor.isEnabled(.advance))
+    }
+
+    @Test("The actor runs a process's turns during startup, before it is returned")
+    func startupRunsProcessTurns() async throws {
+        let actor = try await StartingCounter.Machine.Actor()
+        #expect(await actor.state == .init(count: 1))
     }
 }
