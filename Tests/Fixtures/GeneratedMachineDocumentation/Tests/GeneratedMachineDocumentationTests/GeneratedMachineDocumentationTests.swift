@@ -295,10 +295,13 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("generated actor owns the generated machine")
     func generatedActorExposesDocumentedBehavior() async throws {
-        let actor = try BoundedCounter.Machine.Actor()
-
+        let actor = try await IndependentCounter.Machine.Actor()
         try await actor.send(.advance)
         #expect(await actor.state.value == 1)
+
+        // A process runs until it is quiet before the actor accepts any input.
+        let process = try await BoundedCounter.Machine.Actor()
+        #expect(await process.state.value == 1)
     }
 }
 

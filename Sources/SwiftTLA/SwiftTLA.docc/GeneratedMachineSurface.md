@@ -47,13 +47,16 @@ SwiftUI stores the generated machine directly in `@State`. A successful
 
 ## Generated actor
 
-`Actor` owns one generated machine. It
-serializes `send(_:)` and exposes the same typed state and actions.
+`Actor` is the library's ``MachineActor``, the same type for every model with an
+input. It owns one machine, runs each input and the inside steps after it as one
+unbroken run, and exposes the same typed state and actions. A model with outputs
+needs a handler, which gets each output with the state after its step and an
+inbox to send inputs back.
 
 ```swift
-let actor = try BoundedCounter.Machine.Actor()
+let actor = try await IndependentCounter.Machine.Actor()
 try await actor.send(.advance)
-let seeded = try BoundedCounter.Machine.Actor(.init(value: 0))
+let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
 
 let actorState = await actor.state
 let seededState = await seeded.state

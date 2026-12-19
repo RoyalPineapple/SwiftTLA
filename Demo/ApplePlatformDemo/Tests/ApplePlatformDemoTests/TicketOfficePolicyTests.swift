@@ -28,7 +28,7 @@ struct TicketOfficePolicyTests {
             #expect(replay.machine.state.booked == [1, 2])
             #expect(replay.machine.state.pending.isEmpty)
 
-            let office = try TicketOffice.Machine.Actor(configuration: configuration)
+            let office = try await TicketOffice.Machine.Actor(configuration: configuration)
             for step in transitions {
                 let action = try #require(step.action)
                 #expect(await office.state == step.before.state)
