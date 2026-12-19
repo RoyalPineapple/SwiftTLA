@@ -87,12 +87,6 @@ struct NativeSupportBindingModel {
 
     private enum _NativeMachineOperations {
         static func add(_ lhs: Int, _ rhs: Int) throws -> Int { -1 }
-
-        static func mergeUpdate<Value: Equatable & Sendable>(
-            _ current: inout Value?, _ incoming: Value?
-        ) -> Bool {
-            SwiftTLA._NativeMachineOperations.mergeUpdate(&current, incoming)
-        }
     }
 
     private(set) var seed: Int

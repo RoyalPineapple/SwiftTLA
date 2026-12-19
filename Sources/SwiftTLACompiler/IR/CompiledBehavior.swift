@@ -14,7 +14,6 @@ package struct CompiledBehavior: Sendable {
     }
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
-    package let initialInvariant: PropertyID?
     package private(set) var actions: CompiledActionCatalog
     /// Indices into actions, with ENABLED dependencies before their users.
     package let enabledActionIndices: [Int]
@@ -126,7 +125,7 @@ package struct CompiledBehavior: Sendable {
         return mode.assemble(self) {
             .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
                 checkingRegisterInitializations: registerInitializations, namedViews: views,
-                validationScenarios: scenarios, initializations: initializations, initialInvariant: initialInvariant, actions: actions,
+                validationScenarios: scenarios, initializations: initializations, actions: actions,
                 enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
                 invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
                 fairness: fairness, fairnessProfiles: profiles, constraint: constraint, actionConstraint: actionConstraint, assume: assume)

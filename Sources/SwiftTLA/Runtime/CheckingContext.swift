@@ -232,10 +232,6 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         return .init(action: action, reason: first, orderedFailure: detail)
     }
 
-    fileprivate mutating func record(_ observation: AssignmentFailureObservation) {
-        assignmentFailures?.append(observation)
-    }
-
     package mutating func advanceLevel() throws {
         let (next, overflow) = currentLevel.addingReportingOverflow(1)
         guard !overflow else { throw ExplorationError.levelOverflow }
@@ -252,48 +248,4 @@ public func _nativeWithoutWriteHistory<Registers, Result>(
     context?.reachedWrites = nil
     defer { context?.reachedWrites = prefix }
     return try evaluate(&context)
-}
-
-@_documentation(visibility: internal)
-public func _nativeWriteHistoryCheckpoint<Registers>(_ context: CheckingContext<Registers>?) -> Int {
-    context?.reachedWrites?.count ?? 0
-}
-
-@_documentation(visibility: internal)
-public func _nativeRewindWriteHistory<Registers>(_ context: inout CheckingContext<Registers>?, to checkpoint: Int) {
-    guard let count = context?.reachedWrites?.count, count > checkpoint else { return }
-    context?.reachedWrites?.removeLast(count - checkpoint)
-}
-
-@_documentation(visibility: internal)
-public func _nativeRecordReachedWrite<Registers>(
-    _ context: inout CheckingContext<Registers>?,
-    binding: Int, target: Int, value: @autoclosure () throws -> TLAValue
-) {
-    guard context?.reachedWrites != nil else { return }
-    let projected = try? value()
-    context?.reachedWrites?.append(projected.map { .init(binding: binding, target: target, value: $0) })
-}
-
-@_documentation(visibility: internal)
-public func _nativeRecordReachedWriteFailure<Registers>(
-    _ context: inout CheckingContext<Registers>?, action: Int, branch: Int?, site: Int, target: Int,
-    reason: NativeMachineEvaluationError
-) {
-    guard let writes = context?.reachedWrites else { return }
-    let before = writes.compactMap { $0 }
-    guard before.count == writes.count else { return }
-    if context?.recordsAlternativeFailures == true {
-        let location = branch.map(NativeAlternativeFailure.Location.arm) ?? .sharedPrefix
-        context?.record(.alternative(.init(action: action, location: location, site: site, target: target,
-                                           before: before, reason: reason)))
-    } else if case .integerOverflow(.addition, _) = reason {
-        let preceding = before.compactMap { binding -> Int? in
-            guard case .int(let value) = binding.value else { return nil }
-            return value
-        }
-        guard preceding.count == before.count else { return }
-        context?.record(.addition(.init(actionOrdinal: action, assignmentOrdinal: preceding.count + 1,
-                                        preceding: preceding, reason: reason)))
-    }
 }

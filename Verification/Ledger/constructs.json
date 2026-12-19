@@ -636,23 +636,11 @@
     {
       "id": "I5al",
       "title": "Preserve inferred scalar `Expr(...)` operands during source decoding.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/DSL/StateExprStaticCallTests.swift",
-          "suite": "StateExprStaticCallTests",
-          "test": "parseStaticFirstMatchWithFallback"
-        },
-        {
-          "file": "Tests/SwiftTLATests/DSL/StateExprStaticCallTests.swift",
-          "suite": "StateExprStaticCallTests",
-          "test": "parseStaticFirstMatchNoFallback"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Context-dependent wrapper type recovery, other undecodable case operands, general source-name binding and parser resources remain open."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Context-dependent wrapper type recovery, other undecodable case operands, general source-name binding and parser resources remain open.",
+      "note": "The guarding tests (parseStaticFirstMatchWithFallback, parseStaticFirstMatchNoFallback) decoded builder StateExpr text through ModelParser.decodeStateExpr (StateExprStaticCallTests); the test hook and the #spec builder reader were removed with them."
     },
     {
       "id": "I5am",
@@ -1162,11 +1150,11 @@
     },
     {
       "id": "M7.4",
-      "title": "Complete parameterized, expression and membership initialization, constraints and selected initial invariants.",
+      "title": "Complete parameterized, expression and membership initialization and constraints.",
       "state": "open",
       "tests": [],
       "layers": [],
-      "open": "Whole row is open: Complete parameterized, expression and membership initialization, constraints and selected initial invariants."
+      "open": "Whole row is open: Complete parameterized, expression and membership initialization and constraints."
     },
     {
       "id": "M7.5",
@@ -1619,8 +1607,7 @@
         "entryRule": "Public source and model plugin check the struct model surface. Some package fixtures and formal-core readers deliberately retain old routes.",
         "sources": [
           "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#requireStructAuthoring",
-          "Sources/SwiftTLAModelExpansion/ModelExpansion.swift#requireStructAuthoring",
-          "Sources/SwiftTLACompiler/Frontend/ModelSpecificationSyntax.swift#find"
+          "Sources/SwiftTLAModelExpansion/ModelExpansion.swift#requireStructAuthoring"
         ],
         "relatedConstructs": [
           "I5af",
@@ -1739,7 +1726,7 @@
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#constant",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerTypedInstances",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+SpecBuilder.swift#parseLocalDeclaration"
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructDeclarations.swift#parseLocalDeclaration"
         ],
         "relatedConstructs": [
           "I5e",
@@ -1794,26 +1781,6 @@
           "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
         ],
         "remaining": "Entry call-name ambiguity distinguished separately. Test empty and singleton starts, valid supplied member and rejected nonmember, all starts, equal choice values and an unbounded domain."
-      },
-      {
-        "id": "S06",
-        "family": "Initialization",
-        "placement": "@Initial with @Invariant",
-        "entryDisposition": "supported",
-        "entryRule": "The marked invariant constrains start admission and has independently selected invariant semantics.",
-        "sources": [
-          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#checkingDeclaration",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#property.selectsInitial"
-        ],
-        "relatedConstructs": [
-          "M2.5",
-          "M7.4"
-        ],
-        "testLeads": [
-          "Tests/SwiftTLATests/Checker/InvariantInitialStatesTests.swift",
-          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift"
-        ],
-        "remaining": "Add a boundary where a later state violates the named invariant after both filtered and unfiltered starts. Do not recover filtered starts from visited states."
       },
       {
         "id": "S07",
@@ -2733,7 +2700,6 @@
         "entryDisposition": "conditional",
         "entryRule": "A swap or optimized copy sequence is admitted only if the resulting reads and writes preserve the authored behavior, including write order and bounds.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/DirectCopyParserSyntax.swift#CopyObserver",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseCopyAssignment"
         ],
         "relatedConstructs": [
@@ -3220,7 +3186,6 @@
         "entryDisposition": "supported",
         "entryRule": "Typed options select behavior, configuration, labels and expected outcomes without changing transitions. Native observations and expectations remain separate.",
         "sources": [
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+Validation.swift#parse",
           "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#render"
         ],
         "relatedConstructs": [
@@ -3260,10 +3225,7 @@
         "placement": "Expect(sending:from:toProduce:) public interaction selection",
         "entryDisposition": "supported",
         "entryRule": "Evaluates one public send with typed State and Action. This native interaction check does not select a formal invariant or modify the exported behavior.",
-        "sources": [
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+Validation.swift#Expect",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+SpecBuilder.swift#== \"Expect\""
-        ],
+        "sources": [],
         "relatedConstructs": [
           "M7.7"
         ],
@@ -3585,14 +3547,6 @@
         "signature": "public macro Invariant(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
         "cases": [
           "C01"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 56,
-        "signature": "public macro Initial() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
-        "cases": [
-          "S06"
         ]
       },
       {

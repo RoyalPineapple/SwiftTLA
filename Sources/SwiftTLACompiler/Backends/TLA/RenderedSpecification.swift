@@ -25,7 +25,6 @@ public struct RenderedSpecification: Sendable {
     public let actions: [RenderedAction]
     private let renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?
     private let renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>]
-    private let plusCalInitialSelection: PlusCalInitialSelectionNames?
     let fairnessProfileOperators: [String: String]
     package let temporalObligations: [String: [_RenderedTemporalObligation]]
 
@@ -39,7 +38,6 @@ public struct RenderedSpecification: Sendable {
                  actions: [RenderedAction],
                  renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?,
                  renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>] = [:],
-                 plusCalInitialSelection: PlusCalInitialSelectionNames? = nil,
                  fairnessProfileOperators: [String: String] = [:],
                  temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         let tlaBundle = tlaModule.bundle
@@ -120,7 +118,7 @@ public struct RenderedSpecification: Sendable {
         let plusCalConfiguration = try Self.selectingPlusCalChecks(
             Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
             checkDeadlock: configuration.checkDeadlock, configuration: configuration,
-            profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
+            profileOperators: fairnessProfileOperators)
         func configuredResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
@@ -144,7 +142,6 @@ public struct RenderedSpecification: Sendable {
         self.actions = actions
         self.renderedPlusCalModule = try renderedPlusCalModule.map(configuredResult)
         self.renderedPlusCalProfiles = try renderedPlusCalProfiles.mapValues(configuredResult)
-        self.plusCalInitialSelection = plusCalInitialSelection
         self.fairnessProfileOperators = fairnessProfileOperators
         self.temporalObligations = temporalObligations.mapValues { obligations in
             obligations.sorted {
@@ -161,7 +158,6 @@ public struct RenderedSpecification: Sendable {
                  symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
                  actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
                  _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
-                 _generatedPlusCalInitialSelection: PlusCalInitialSelectionNames? = nil,
                  _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
                  _generatedParameters: [(name: String, value: TLAValue)] = [],
                  _generatedImports: [(name: String, source: String, structuralPath: [String])] = [],
@@ -225,7 +221,6 @@ public struct RenderedSpecification: Sendable {
             },
             actions: actions, renderedPlusCalModule: plusCal,
             renderedPlusCalProfiles: plusCalProfiles,
-            plusCalInitialSelection: _generatedPlusCalInitialSelection,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
     }
@@ -387,7 +382,6 @@ public struct RenderedSpecification: Sendable {
             orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModule: renderedPlusCalModule.map(linkedResult),
             renderedPlusCalProfiles: renderedPlusCalProfiles.mapValues(linkedResult),
-            plusCalInitialSelection: plusCalInitialSelection,
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
     }
 
@@ -614,7 +608,7 @@ public struct RenderedSpecification: Sendable {
         }
         let selectedPlusCal: Result<FramedModuleBundle, CompilationDiagnostic>?
         let plusCalConfiguration = try Self.selectingPlusCalChecks(names, checkDeadlock: checks.checkDeadlock,
-            configuration: selected, profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
+            configuration: selected, profileOperators: fairnessProfileOperators)
         if let fairnessProfile {
             if let profile = renderedPlusCalProfiles[fairnessProfile] {
                 selectedPlusCal = try selectedBundle(profile, using: plusCalConfiguration)
@@ -639,7 +633,6 @@ public struct RenderedSpecification: Sendable {
             orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModule: selectedPlusCal,
             renderedPlusCalProfiles: renderedPlusCalProfiles,
-            plusCalInitialSelection: plusCalInitialSelection,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
         result.publicActionChecks = try publicActions.enumerated().map { try result.publicActionCheck($0.element, index: $0.offset) }
@@ -684,17 +677,15 @@ public struct RenderedSpecification: Sendable {
     /// Selects checks on the already selected PlusCal behavior for an unreduced comparison.
     package func plusCalBundle(checking checks: Set<String>, checkDeadlock: Bool) throws -> TLAModuleBundle {
         let selected = try Self.selectingPlusCalChecks(checks, checkDeadlock: checkDeadlock,
-            configuration: configuration, profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
+            configuration: configuration, profileOperators: fairnessProfileOperators)
         return try plusCalBundle().replacingConfiguration(selected.render(usesSymmetryReduction: false))
     }
 
     private static func selectingPlusCalChecks(
         _ checks: Set<String>, checkDeadlock: Bool,
-        configuration: TLCConfiguration, profileOperators: [String: String],
-        initialSelection: PlusCalInitialSelectionNames?) throws -> TLCConfiguration {
+        configuration: TLCConfiguration, profileOperators: [String: String]) throws -> TLCConfiguration {
         let profileName = profileOperators.values.contains(configuration.specificationName) ? "Spec" : nil
-        return try configuration.selecting(checks, checkDeadlock: checkDeadlock,
-            specificationName: initialSelection?.specification ?? profileName, initialName: initialSelection?.initial)
+        return try configuration.selecting(checks, checkDeadlock: checkDeadlock, specificationName: profileName)
     }
 }
 

@@ -97,27 +97,6 @@ struct SearchAgreementTests {
         #expect(counterexample.trace.map(\.state.state.value) == [0, 2])
     }
 
-    // Like TLC, the search checks invariants of a state once, when it is first found. A state found
-    // again at a later behavior length is not checked again.
-    @Test("A state found again at a later behavior length is not checked again")
-    func seenStateReachedAgainAtALaterLevel() throws {
-        typealias Machine = SearchAgreementLevelBoundedCycle.Machine
-        let initial = try Machine.makeMachine()
-        let checks = ModelChecks<Machine.Property>(properties: [.BeforeThirdLevel], checkDeadlock: false)
-
-        guard case .exhausted(let graph) = try ReachabilityGraph.check(initialMachines: [initial],
-            maximumStates: 10, checking: checks) else {
-            Issue.record("No state is new at behavior length three")
-            return
-        }
-        #expect(graph.transitions.count == 2)
-        #expect(graph.safetyViolations.isEmpty)
-
-        let exhaustive = try ReachabilityGraph(initialMachines: [initial], maximumStates: 10, checking: checks)
-        #expect(exhaustive.safetyViolations.isEmpty)
-        #expect(exhaustive.transitions.count == 2)
-    }
-
     private func expectEarlierFailure<Machine: StateMachine>(_ initial: Machine, action: Machine.Action) throws {
         let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
         let failure = MachineActionEvaluationFailure(action: action, reason: .divisionByZero)

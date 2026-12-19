@@ -11,7 +11,6 @@ enum CheckReportText {
             "Left out: " + list(report.claimsLeftOut),
             "Constraints: " + list(report.constraintsApplied),
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
-            "A state with no possible step: " + (report.stoppingAllowed ? "allowed" : "a finding"),
             "State limit: \(report.maximumStates)"
         ]))
         if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
@@ -47,7 +46,7 @@ enum CheckReportText {
         case .violated(let claim):
             return "\(model) violated \(claim)."
         case .stopped:
-            return "\(model) stopped: the search reached a state where no step is possible and nothing has finished."
+            return "\(model) stopped: the search reached a state where a process has not finished and no step is possible."
         case .crashed(let crash):
             let place = crash.during.map { " in " + $0 } ?? ""
             return "\(model) crashed\(place)" + (crash.message.map { ": " + $0 } ?? "") + "."

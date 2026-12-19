@@ -9,10 +9,6 @@ struct AuthoredClaimTests {
             .nativeMembers().map(\.description).joined(separator: "\n")
         #expect(swift.contains("_model.`belowThree`"))
         #expect(swift.contains("_model.`reachesTwo`"))
-        // An invariant that reads `Checking.level` reads the author's property too, with the level the state was found at.
-        let level = try compiledFixture(CheckingLevelInvariantModel.self, in: "CheckingLevelInvariantFixtures.swift")
-            .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(level.contains("SwiftTLA._withCheckingLevel(level) { _model.`beforeThirdState` }"))
     }
 
     @Test("The machine checks a temporal claim by reading the author's property, and answers isEnabled(.next) itself")

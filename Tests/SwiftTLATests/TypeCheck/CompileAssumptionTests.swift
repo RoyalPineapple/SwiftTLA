@@ -1,9 +1,5 @@
 import Foundation
-import SwiftParser
-import SwiftSyntax
-import SwiftSyntaxMacroExpansion
 import SwiftTLA
-import SwiftTLAModelExpansion
 import Testing
 import UpstreamParity
 @testable import SwiftTLACompiler
@@ -28,49 +24,6 @@ struct CompileAssumptionTests {
         var expected = expectedClientLines(hostile: false)
         expected[1] = "ordered 1 [0, 47] false"
         #expect(lines(result.output) == expected)
-    }
-
-    @Test("Swift type-checks the actual emitted storage and operation witnesses in an unused body")
-    func compileOnlyWitnesses() throws {
-        let source = try expandedModel()
-        let uses = CompileWitnessUses(viewMode: .sourceAccurate)
-        uses.walk(Parser.parse(source: source))
-        let baseline = try compileOnly(source)
-        try #require(baseline.status == 0, "\(baseline.output)")
-
-        for control in witnessControls {
-            let operand = try #require(uses.operand(matching: control), "\(control)")
-            let wrongType = replace(operand, with: control.replacement, in: source)
-            let rejected = try compileOnly(wrongType)
-            #expect(rejected.status != 0, "\(control)\n\(rejected.output)")
-            #expect(rejected.output.contains("error:") && rejected.output.contains(control.function), "\(rejected.output)")
-            #expect(rejected.output.contains("Int") && rejected.output.contains("Bool"), "\(rejected.output)")
-        }
-
-        // Replacing an Int read by a different Int field is still well typed. The executable
-        // controls use separate inputs and expected values to detect that semantic change.
-        let operand = try #require(uses.operand(matching: WitnessMutation(function: "_checkModelSetInsertion",
-            receiver: #"\Self.seen"#, position: 1, original: #"\Self.count"#, replacement: #"\Self.spare"#)))
-        let wrongDeclaration = replace(operand, with: #"\Self.spare"#, in: source)
-        let accepted = try compileOnly(wrongDeclaration)
-        #expect(accepted.status == 0, "\(accepted.output)")
-    }
-
-    private var witnessControls: [WitnessMutation] {
-        let count = #"\Self.count"#
-        let ready = #"\Self.ready"#
-        let seen = #"\Self.seen"#
-        return [
-            .init(function: "_checkModelFieldTypes", receiver: count, position: 1, original: #"\State.count"#, replacement: #"\State.ready"#),
-            .init(function: "_checkModelWritableFieldType", receiver: count, position: 0, original: count, replacement: ready),
-            .init(function: "_checkModelReadType", receiver: ready, position: 0, original: ready, replacement: count),
-            .init(function: "_checkModelIntegerAddition", receiver: count, position: 0, original: count, replacement: ready),
-            .init(function: "_checkModelCopy", receiver: count, position: 1, original: #"\Self.spare"#, replacement: ready),
-            .init(function: "_checkModelIntegerComparison", receiver: ready, position: 0, original: ready, replacement: count),
-            .init(function: "_checkModelSetInsertion", receiver: seen, position: 1, original: count, replacement: ready),
-            .init(function: "_checkModelSetInsertion", receiver: seen, position: 1, original: count, replacement: ready, occurrence: 1),
-            .init(function: "_checkModelSetInsertion", receiver: #"\Self.flags"#, position: 1, original: ready, replacement: count)
-        ]
     }
 
     @Test("The whole-file reader rejects a standard collection overload in the model's file")
@@ -137,30 +90,6 @@ struct CompileAssumptionTests {
         ]
     }
 
-    private func expandedModel() throws -> String {
-        let file = Parser.parse(source: Source.model)
-        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
-            file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Model.swift")
-        ])
-        let source = try MacroExpansionHost.expandEngineModel(file, in: context)
-        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        return source
-    }
-
-    private func compileOnly(_ source: String) throws -> (status: Int32, output: String) {
-        try runExternalGeneratedConsumer(files: [
-            ("Model.swift", source), ("Client.swift", "@main struct Client { static func main() {} }")
-        ], run: false)
-    }
-
-    private func replace(_ expression: ExprSyntax, with replacement: String, in source: String) -> String {
-        var bytes = Array(source.utf8)
-        let start = expression.positionAfterSkippingLeadingTrivia.utf8Offset
-        let end = expression.endPositionBeforeTrailingTrivia.utf8Offset
-        bytes.replaceSubrange(start..<end, with: replacement.utf8)
-        return String(decoding: bytes, as: UTF8.self)
-    }
-
     private func runProbe(model source: String, id: String) throws -> (outcome: TLCExecutionOutcome, output: String) {
         let model = try CompiledModel(source: source, declarationNamed: Source.modelName)
         let rendered = try model.render()
@@ -224,39 +153,4 @@ struct CompileAssumptionTests {
     }
 
     enum ProbeError: Error { case missingCompilerDependencies }
-}
-
-private struct WitnessMutation: CustomStringConvertible {
-    let function: String
-    let receiver: String
-    let position: Int
-    let original: String
-    let replacement: String
-    var occurrence = 0
-
-    var description: String {
-        "\(function) on \(receiver), operand \(position), occurrence \(occurrence): \(original) → \(replacement)"
-    }
-}
-
-private final class CompileWitnessUses: SyntaxVisitor {
-    private var calls: [FunctionCallExprSyntax] = []
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.trimmedDescription.hasPrefix("SwiftTLA._checkModel") {
-            calls.append(node)
-        }
-        return .visitChildren
-    }
-
-    func operand(matching control: WitnessMutation) -> ExprSyntax? {
-        calls.compactMap { call -> ExprSyntax? in
-            guard call.calledExpression.trimmedDescription == "SwiftTLA.\(control.function)" else { return nil }
-            let arguments = Array(call.arguments)
-            guard arguments.first?.expression.trimmedDescription == control.receiver,
-                  arguments.indices.contains(control.position),
-                  arguments[control.position].expression.trimmedDescription == control.original else { return nil }
-            return arguments[control.position].expression
-        }.dropFirst(control.occurrence).first
-    }
 }

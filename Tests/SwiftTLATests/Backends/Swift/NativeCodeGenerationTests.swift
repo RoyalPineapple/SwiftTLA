@@ -350,11 +350,6 @@ struct NativeCodeGenerationTests {
             #expect(generated.contains("func _isEnabled\(action.ordinal)("))
             #expect(generated.contains("try Self._isEnabled\(action.ordinal)(in: state)"))
         }
-        // `ready` has one step body. `advance` asks whether `ready` is enabled, which reads a whole snapshot,
-        // so it stays on the successor visitor and `send` collects its outcomes.
-        #expect(generated.contains("func _step\(ready.ordinal)("))
-        #expect(generated.contains("func _visitUpdates\(advance.ordinal)("))
-        #expect(!generated.contains("func _step\(advance.ordinal)("))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         let temporal = try #require(program.behavior.temporalProperties.first)
         guard case .always(let predicate) = temporal.expression else {

@@ -65,15 +65,6 @@ struct EvidenceByteIdentityTests {
               Expected(count: 1_045, sha256: "31bdf276054b5b7d4e7c15f3c330c97b197e02f4a483ccea557e5daff1e258af"))
     }
 
-    @Test("evidence with an evaluated VIEW keeps its exact bytes")
-    func evaluatedViewEvidence() throws {
-        let scenario = try #require(ReachabilityExportModel.scenarios().first)
-        // The process is a loop of one turn and keeps no `pc`. The bytes are the earlier 598-byte payload
-        // without the field `pc = "advance"` (18 bytes) in each of the three state representatives.
-        check(try payloads(scenario, caseID: "level-view", maximumStates: 4),
-              Expected(count: 544, sha256: "c66d7929cf1a99aa9fa8518b6838f92b821be565eb4f976d55ff0af13edd9bb3"))
-    }
-
     @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")
     func tupleViewEvidence() throws {
         check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),

@@ -32,8 +32,6 @@ package struct RenderedModule: Sendable, Equatable {
     let properties: [PropertyID: String]
     let constraint: String?
     let actionConstraint: String?
-    let ordinaryInitialPredicates: [TLAExpressionSource]
-    let selectedInitialPredicates: [TLAExpressionSource]?
     let specificationDefinitions: [RenderedSpecificationDefinition]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
@@ -88,8 +86,6 @@ struct DirectModuleOutput {
     let initialFailureRecord: String?
     let actionFailures: [String: String]
     let orderedActionFailures: [String: [RenderedActionFailureSite]]
-    var ordinaryInitialPredicates: [TLAExpressionSource] = []
-    var selectedInitialPredicates: [TLAExpressionSource]?
     var specificationDefinitions: [RenderedSpecificationDefinition] = []
 }
 

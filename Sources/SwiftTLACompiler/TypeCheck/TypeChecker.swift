@@ -553,7 +553,6 @@ package struct TypeChecker: Sendable {
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
             validationScenarios: scenarios,
             initializations: initializations,
-            initialInvariant: inputs.semantics.behavior.initialInvariant,
             actions: actions,
             enabledActionIndices: inputs.semantics.behavior.enabledActionIndices,
             enabledActionDependencies: inputs.semantics.behavior.enabledActionDependencies,

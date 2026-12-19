@@ -408,11 +408,7 @@ package enum SourceDeclarationTypes {
 
 package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
     case invalidHost
-    case missingSpecification(typeName: String)
     case emptyState
-    case dynamicModuleName
-    case nonLiteralSpecification
-    case multipleEffectDeclarations
     case dynamicFiniteDomain(typeName: String)
     case invalidEnumRawValue(typeName: String, caseName: String)
     case duplicateTypeDeclaration(typeName: String)
@@ -425,14 +421,9 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
 
     package var description: String {
         switch self {
-        case .invalidHost: "A model declaration must be a struct. A legacy fixture may also use a case-less enum."
-        case .missingSpecification(let typeName): "\(typeName) has no specification in its legacy fixture declaration"
+        case .invalidHost: "A model declaration must be a struct."
         case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
-        case .multipleEffectDeclarations: "A legacy fixture accepts at most one effects declaration."
-        case .nonLiteralSpecification:
-            "The legacy fixture requires an inline specification closure in a static let initializer or getter. A module name must be literal."
-        case .dynamicModuleName: "The legacy fixture has a nonliteral module name."
         case .unsupportedEnumEncoding(let typeName): "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, directly or through an exhaustive switch self; dynamic encodings are not supported"
         case .duplicateTypeDeclaration(let typeName): "Type '\(typeName)' is declared more than once in the model"
         case .duplicateEnumCase(let typeName, let caseName): "Enum \(typeName) declares case '\(caseName)' more than once"

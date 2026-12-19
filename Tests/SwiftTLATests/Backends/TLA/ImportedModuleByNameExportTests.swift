@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import SwiftTLACompilerSupport
 import Testing
@@ -21,7 +20,7 @@ struct ImportedModuleByNameExportTests {
 
     private func arithmetic(_ name: String, kind: FormalModuleParameterKind = .constant) -> TLASpec {
         TLASpec(name) {
-            Parameter("Base", kind: kind)
+            FormalModuleParameter("Base", kind: kind)
             DefineRecursive("AddBase", params: ["number"]) {
                 StateExpr.variable("number") + StateExpr.variable("Base")
             }

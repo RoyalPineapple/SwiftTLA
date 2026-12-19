@@ -18,7 +18,6 @@ struct ChildProcessCheckTests {
         #expect(report.claimsLeftOut.isEmpty)
         #expect(report.constraintsApplied.isEmpty)
         #expect(report.fairnessAssumed == [])
-        #expect(!report.stoppingAllowed)
         #expect(report.maximumStates == 1_000_000)
         #expect(report.trace == nil)
     }
@@ -68,30 +67,32 @@ struct ChildProcessCheckTests {
         }
     }
 
-    @Test("a state with no possible step is a finding with the trace to it, unless stopping is allowed")
-    func stopping() async throws {
-        var stopped: CheckReport?
-        try await withKnownIssue {
-            stopped = try await #check(RunningOut.self)
-        } matching: { issue in
-            issue.comments.contains { $0.rawValue.hasPrefix("RunningOut stopped:") }
-        }
-        #expect(stopped?.outcome == .stopped)
-        #expect(stopped?.trace?.steps.map(\.action) == [nil, "take", "take"])
-        #expect(stopped?.trace?.steps.map { $0.state["left"] } == ["2", "1", "0"])
-
-        let allowed = try await #check(RunningOut.self, stopping: .allowed)
-        #expect(allowed.outcome == .held)
-        #expect(allowed.stoppingAllowed)
-        #expect(allowed.trace == nil)
+    @Test("a model with no process never stops: a state with no possible step is no finding")
+    func noProcessNeverStops() async throws {
+        let report = try await #check(RunningOut.self)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 3)
+        #expect(report.trace == nil)
     }
 
     @Test("a process that reaches its end has finished: its end is no stop")
     func finishedProcess() async throws {
         let report = try await #check(FinishingVisit.self)
         #expect(report.outcome == .held)
-        #expect(!report.stoppingAllowed)
         #expect(report.distinctStates == 3)
+    }
+
+    @Test("a process that has not finished, where no step can run, is a finding with the trace to it")
+    func stuckProcess() async throws {
+        var stopped: CheckReport?
+        try await withKnownIssue {
+            stopped = try await #check(StuckVisit.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("StuckVisit stopped:") }
+        }
+        #expect(stopped?.outcome == .stopped)
+        #expect(stopped?.trace?.steps.count == 2)
+        #expect(stopped?.trace?.steps.last?.state["visits"] == "1")
     }
 
     @Test("a violated invariant fails with the report's text and returns the trace from the checker's own search")
@@ -170,20 +171,14 @@ struct ChildProcessCheckTests {
 
     @Test("a model with members is checked as its system of members")
     func wiredModel() async throws {
-        let report = try await #check(Doorbell.self, stopping: .allowed)
+        // No member has a process, so the last state, where nothing is left to do, is no stop.
+        let report = try await #check(Doorbell.self)
         #expect(report.outcome == .held)
         #expect(report.claims["litOnlyAfterPress"] == .held)
         #expect(report.distinctStates == 3)
 
-        var stopped: CheckReport?
-        try await withKnownIssue {
-            stopped = try await #check(Doorbell.self, claims: \.litOnlyAfterPress)
-        } matching: { issue in
-            issue.comments.contains { $0.rawValue.hasPrefix("Doorbell stopped:") }
-        }
-        #expect(stopped?.outcome == .stopped)
-        #expect(stopped?.trace?.steps.count == 3)
-        #expect(stopped?.trace?.steps.last?.state["lamp.lit"] == "true")
-        #expect(stopped?.trace?.steps.last?.state["button.presses"] == "1")
+        let selected = try await #check(Doorbell.self, claims: \.litOnlyAfterPress)
+        #expect(selected.outcome == .held)
+        #expect(selected.claims["litOnlyAfterPress"] == .held)
     }
 }

@@ -442,44 +442,6 @@ struct BipartiteMatching {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.partner, \State.partner)
-        SwiftTLA._checkModelFieldTypes(\Self.owner, \State.owner)
-        SwiftTLA._checkModelFieldTypes(\Self.seen, \State.seen)
-        SwiftTLA._checkModelFieldTypes(\Self.from, \State.from)
-        SwiftTLA._checkModelFieldTypes(\Self.via, \State.via)
-        SwiftTLA._checkModelFieldTypes(\Self.cursor, \State.cursor)
-        SwiftTLA._checkModelFieldTypes(\Self.root, \State.root)
-        SwiftTLA._checkModelWritableFieldType(\Self.root, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.current, \State.current)
-        SwiftTLA._checkModelWritableFieldType(\Self.current, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.walker, \State.walker)
-        SwiftTLA._checkModelWritableFieldType(\Self.walker, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.gift, \State.gift)
-        SwiftTLA._checkModelWritableFieldType(\Self.gift, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.failed, \State.failed)
-        SwiftTLA._checkModelWritableFieldType(\Self.failed, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.leftCount, \Configuration.leftCount)
-        SwiftTLA._checkModelReadType(\Self.leftCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.rightCount, \Configuration.rightCount)
-        SwiftTLA._checkModelReadType(\Self.rightCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.root, 1)
-        SwiftTLA._checkModelCopy(\Self.current, \Self.root)
-    }
-
-    private static func _swiftTLACheckAction2() {
-        SwiftTLA._checkModelCopy(\Self.walker, \Self.current)
-        SwiftTLA._checkModelCopy(\Self.gift, \Self.candidate)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
@@ -1409,7 +1371,6 @@ struct BipartiteMatching {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and

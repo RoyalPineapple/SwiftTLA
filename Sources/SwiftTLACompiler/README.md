@@ -61,4 +61,4 @@ A preferred start can be one of several legal starts. Hidden control and queues 
 
 Two successful branches that yield the same complete snapshot retain two occurrences and permit one public commit. A difference in hidden control can produce distinct targets. Preserve branch observations through outcome selection and apply graph deduplication only at the graph boundary. Check that publication leaves untouched fields unchanged.
 
-[Choice and failure tests](../../Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift)
+[Alternative traversal tests](../../Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift)

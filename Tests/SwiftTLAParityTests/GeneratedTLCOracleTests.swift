@@ -82,20 +82,19 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = EWD840AnimationChecks.ewd840_anim
+        typealias Run = ConfiguredCounter.Machine.ValidationScenario
+        func sampled(traces: Int, depth: Int) throws -> Run {
+            .run("sampledCounter", configuration: try .init(limit: 2, stopAtLimit: true), checking: [], deadlock: nil,
+                 checkingMode: .simulation(traces: traces, maximumDepth: depth))
+        }
         let pin = try testReferencePin()
-        let base = try GeneratedTLCOracle.cacheKey(
-            scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
-            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
-            checkingMode: .simulation(traces: 101, maximumDepth: 100))
-        let deeper = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
-            checking: [], expectingViolations: [.AnimInv], deadlock: nil,
-            checkingMode: .simulation(traces: 100, maximumDepth: 101))
-        #expect(base != (try GeneratedTLCOracle.cacheKey(
-            scenario: moreTraces, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)))
-        #expect(base != (try GeneratedTLCOracle.cacheKey(
-            scenario: deeper, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)))
+        func key(_ scenario: Run) throws -> String {
+            try GeneratedTLCOracle.cacheKey(scenario: scenario, id: "diagnostic-counter-sampledcounter",
+                maximumStates: 1_000_000, pin: pin)
+        }
+        let base = try key(sampled(traces: 100, depth: 100))
+        #expect(base != (try key(sampled(traces: 101, depth: 100))))
+        #expect(base != (try key(sampled(traces: 100, depth: 101))))
     }
 
     @Test("cached TLC evidence is bound to its scenario, exploration limit, and bridge producer")

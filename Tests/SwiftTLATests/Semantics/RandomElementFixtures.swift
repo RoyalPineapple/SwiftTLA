@@ -1,16 +1,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAName("CheckingLevelRandomElement") @TLAModel
-struct CheckingLevelRandomElementModel {
-    private(set) var value: Int = 0
-
-    @Action mutating func advance() throws {
-        try #when(randomElement(from: Set(1...Checking.level)) == 1)
-        value = value + 1
-    }
-}
-
 /// Steps through the author's method: `randomElement` and `printValue` run as Swift under the checker.
 @TLAName("AuthoredRandomElement") @TLAModel
 struct AuthoredRandomElementModel {

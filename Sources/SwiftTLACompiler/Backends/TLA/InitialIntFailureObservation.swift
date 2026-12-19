@@ -151,7 +151,7 @@ package enum InitialIntFailureObservation {
     }
 
     static func required(_ behavior: CompiledBehavior, layout: DeclTable) -> (selected: Bool, events: Bool) {
-        guard layout.parameters.isEmpty, behavior.initialInvariant == nil,
+        guard layout.parameters.isEmpty,
               !behavior.initializations.isEmpty,
               behavior.initializations.count == layout.variables.count else { return (false, false) }
         let variables = Dictionary(uniqueKeysWithValues: layout.variables.map { ($0.id, $0) })

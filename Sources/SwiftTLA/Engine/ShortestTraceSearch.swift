@@ -527,53 +527,6 @@ package struct ShortestTraceSearch {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.level, \State.level)
-        SwiftTLA._checkModelFieldTypes(\Self.parent, \State.parent)
-        SwiftTLA._checkModelFieldTypes(\Self.parentEdge, \State.parentEdge)
-        SwiftTLA._checkModelFieldTypes(\Self.queue, \State.queue)
-        SwiftTLA._checkModelFieldTypes(\Self.admitted, \State.admitted)
-        SwiftTLA._checkModelWritableFieldType(\Self.admitted, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.head, \State.head)
-        SwiftTLA._checkModelWritableFieldType(\Self.head, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.current, \State.current)
-        SwiftTLA._checkModelWritableFieldType(\Self.current, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.edge, \State.edge)
-        SwiftTLA._checkModelWritableFieldType(\Self.edge, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.found, \State.found)
-        SwiftTLA._checkModelWritableFieldType(\Self.found, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.walker, \State.walker)
-        SwiftTLA._checkModelWritableFieldType(\Self.walker, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.trace, \State.trace)
-        SwiftTLA._checkModelFieldTypes(\Self.traceEdges, \State.traceEdges)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.stateCount, \Configuration.stateCount)
-        SwiftTLA._checkModelReadType(\Self.stateCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-        SwiftTLA._checkModelReadTypes(\Self.initial, \Configuration.initial)
-        SwiftTLA._checkModelReadTypes(\Self.goal, \Configuration.goal)
-        SwiftTLA._checkModelReadType(\Self.goal, SwiftTLA.TLAValue.IntegerLiteralType.self)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.admitted, 1)
-    }
-
-    private static func _swiftTLACheckAction1() {
-        SwiftTLA._checkModelIntegerAddition(\Self.head, 1)
-    }
-
-    private static func _swiftTLACheckAction5() {
-        SwiftTLA._checkModelIntegerAddition(\Self.edge, 1)
-    }
-
-    private static func _swiftTLACheckAction6() {
-        SwiftTLA._checkModelIntegerAddition(\Self.edge, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
@@ -1673,7 +1626,6 @@ package struct ShortestTraceSearch {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
