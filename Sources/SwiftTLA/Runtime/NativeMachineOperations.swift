@@ -487,17 +487,6 @@ public enum _NativeMachineOperations: Sendable {
 
     public static let maximumRecursiveDepth = 4_096
 
-    @inlinable
-    public static func mergeUpdate<Value: Equatable & Sendable>(
-        _ current: inout Value?, _ incoming: Value?,
-        equivalent: @Sendable (Value, Value) -> Bool = { $0 == $1 }
-    ) -> Bool {
-        guard let incoming else { return true }
-        if let current, !equivalent(current, incoming) { return false }
-        current = incoming
-        return true
-    }
-
     /// Keep the first representative of each equivalence class in input order.
     @inlinable
     public static func distinctMembers<Element: Sendable>(
@@ -919,24 +908,6 @@ public enum _NativeMachineOperations: Sendable {
             }
             cardinality = product.partialValue
         }
-    }
-
-    /// Each choice can produce one update. Errors thrown by the consumer stop traversal.
-    public static func visitCandidates<Choice: Sendable, Update: Sendable>(_ choices: [Choice], emit: (Update) throws -> Void,
-        candidate: (Choice) throws -> Update?) throws -> [NativeMachineEvaluationError] {
-        var failures: [NativeMachineEvaluationError] = []
-        for choice in choices {
-            let update: Update?
-            do { update = try candidate(choice) }
-            catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                failures.append(failure)
-                continue
-            }
-            if let update {
-                do { try emit(update) } catch { throw _preserveNativeEvaluationFailures(error, failures) }
-            }
-        }
-        return failures
     }
 
     /// The generator supplies structural order so CHOOSE remains deterministic.

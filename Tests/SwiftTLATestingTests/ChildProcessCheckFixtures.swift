@@ -111,7 +111,7 @@ struct DividingCounter {
     @Invariant var dividesEvenly: Bool { value / divisor == 0 }
 }
 
-/// Takes two steps and then has none: its last state is a stop, a finding unless `stopping: .allowed`.
+/// Takes two steps and then has none. It has no process, so its last state is no stop.
 @TLAModel
 struct RunningOut {
     private(set) var left = 2
@@ -161,7 +161,7 @@ struct DoorbellLamp {
 }
 
 /// A model with members: the button's ring is wired to the lamp. After the press and the delivery nothing is left to
-/// do, so the last state is a stop.
+/// do. No member has a process, so the last state is no stop.
 @TLAModel
 struct Doorbell {
     private(set) var button = DoorbellButton()
@@ -188,4 +188,23 @@ struct FinishingVisit {
     @Step private mutating func arrive() { visits += 1 }
 
     @Step private mutating func depart() { visits += 1 }
+}
+
+/// A process that arrives and then waits for a departure that never comes: it has not finished and no step can run, so
+/// the state after the arrival is a stop.
+@TLAModel
+struct StuckVisit {
+    private(set) var visits = 0
+
+    @Process private static func run() async throws {
+        try await arrive()
+        try await depart()
+    }
+
+    @Step private mutating func arrive() { visits += 1 }
+
+    @Step private mutating func depart() throws {
+        try #when(visits > 1)
+        visits += 1
+    }
 }

@@ -17,16 +17,13 @@ import Testing
 /// }
 ///
 /// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
-/// let report = try await #check(TicketOffice.self, stopping: .allowed)
 /// ```
 ///
-/// The arguments come in this order, each optional: `claims:`, `stopping:`, `maximumStates:`.
+/// The arguments come in this order, each optional: `claims:`, `maximumStates:`.
 ///
 /// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
 ///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
 ///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
-/// - `stopping:` says whether a reached state where no step is possible, and nothing has finished, is a finding
-///   (`.isFinding`, the default) or allowed (`.allowed`). A process that reached its end is finished.
 /// - `maximumStates:` is the state limit, one million when left out. The report names it.
 ///
 /// The checker runs the model's own compiled methods, so an overflow, a missing dictionary key or a failed
@@ -40,14 +37,14 @@ import Testing
 /// A model with members (`@Wiring`) is checked the same way: the checker explores its system of members.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
-    _ model: Model.Type, claims: (Model) -> Any..., stopping: Stopping = .isFinding, maximumStates: Int = 1_000_000
+    _ model: Model.Type, claims: (Model) -> Any..., maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
 /// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
-    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., stopping: Stopping = .isFinding,
+    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any...,
     maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
@@ -65,7 +62,7 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 /// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
 @_documentation(visibility: internal)
 public func _checkModel(
-    named model: String, stopping: Stopping, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
+    named model: String, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
     checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
@@ -82,7 +79,7 @@ public func _checkModel(
         }
         report = written
     case .signal(let signal):
-        report = await crashReport(model: model, stopping: stopping, maximumStates: maximumStates, signal: signal,
+        report = await crashReport(model: model, maximumStates: maximumStates, signal: signal,
                                    checked: checked, traced: tracing())
     case .exitCode(CheckChildExit.failed.rawValue):
         Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
@@ -111,12 +108,12 @@ private func disableErrorBacktraces() {
 
 /// The report of a check whose first child crashed, built from the traced rerun: what was running and the trace to it.
 /// Swift's message comes from the rerun when it crashed too, else from the first child.
-private func crashReport(model: String, stopping: Stopping, maximumStates: Int, signal: CInt, checked: ExitTest.Result,
+private func crashReport(model: String, maximumStates: Int, signal: CInt, checked: ExitTest.Result,
                          traced: ExitTest.Result?) -> CheckReport {
     let crashed: Bool = if case .signal = traced?.exitStatus { true } else { false }
     let failureText = ChildOutput(crashed ? traced?.standardErrorContent ?? [] : checked.standardErrorContent).text
     return TraceLog(traced.map { ChildOutput($0.standardErrorContent).text } ?? "")
-        .report(model: model, stopping: stopping, maximumStates: maximumStates, signal: signalName(signal),
+        .report(model: model, maximumStates: maximumStates, signal: signalName(signal),
                 failure: RuntimeFailure(failureText), crashed: crashed)
 }
 

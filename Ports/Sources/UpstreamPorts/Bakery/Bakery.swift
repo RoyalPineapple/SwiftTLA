@@ -1,4 +1,7 @@
-// Lamport's Bakery algorithm, checked from all states satisfying its inductive invariant.
+// Lamport's Bakery algorithm, checked from its ordinary Init under Spec.
+// Upstream MCBakery selects ISpec, which starts from every state satisfying Inv. A model's `init` chooses each field on
+// its own and every process starts at its first step, so this port starts where Init does and checks Inv on each
+// reachable state instead. The comparison case uses bakery/MCBakerySpec.cfg, MCBakery.cfg with SPECIFICATION Spec.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Bakery-Boulangerie/Bakery.tla
 
 import SwiftTLA
@@ -18,11 +21,11 @@ package struct BakeryModel {
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
         self.maximumNatural = maximumNatural
-        numbers = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 0...maximumNatural))
-        choosing = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: Set([false, true])))
-        unchecked = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: Set.all(subsetsOf: 1..<processCount + 1)))
-        maxima = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 0...maximumNatural))
-        nextMembers = #anyOf(Dictionary.all(from: 1..<processCount + 1, to: 1..<processCount + 1))
+        numbers = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 0) })
+        choosing = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, false) })
+        unchecked = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, Set<Int>()) })
+        maxima = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 0) })
+        nextMembers = Dictionary(uniqueKeysWithValues: (1..<processCount + 1).map { ($0, 1) })
     }
 
     var processes: Range<Int> { 1..<processCount + 1 }
@@ -170,7 +173,6 @@ package struct BakeryModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool { validState }
 
-    @SwiftTLAMacros.Initial
     @TLAName("Inv") @Invariant var inductiveInvariant: Bool {
         validState && processes.allSatisfy { id in
             let waiting = position[id] == .selectPeer || position[id] == .waitForTicket
@@ -213,7 +215,6 @@ package enum BakeryChecks {
     private static func run(_ name: String, _ configuration: BakeryModel.Configuration) -> Run {
         .run(name, configuration: configuration,
              checking: [.MutualExclusion, .TypeOK, .Inv],
-             deadlock: nil,
-             behavior: .initialAndNext)
+             deadlock: nil)
     }
 }

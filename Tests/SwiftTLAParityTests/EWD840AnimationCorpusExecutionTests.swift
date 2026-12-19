@@ -59,14 +59,6 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(!rendered.checksDeadlock)
     }
 
-    @Test("a simulation cannot be silently replaced by exhaustive graph search")
-    func graphRunnerRejectsSimulation() throws {
-        let scenario = EWD840AnimationChecks.ewd840_anim
-        #expect(throws: NativeValidationRunnerError.unavailable("simulation requires sampled validation")) {
-            _ = try NativeScenarioRun(scenario, maximumStates: 1)
-        }
-    }
-
     @Test("A replay seed sees the same candidate positions across process hash seeds")
     func configuredRangeOrder() throws {
         let starts = try EWD840AnimationModel.Machine.initialMachines(configuration: .init(nodeCount: 4))
@@ -94,7 +86,7 @@ struct EWD840AnimationCorpusExecutionTests {
             caseID: "ewd840-anim-0", report: result, in: output)
     }
 
-    @Test("animated steps preserve typed history and render the level check")
+    @Test("animated steps preserve typed history, count the trace level, and render the level check")
     func generatedHistoryAndCheck() throws {
         let configuration = EWD840AnimationModel.Machine.Configuration(nodeCount: 2)
         let initial = try EWD840AnimationModel.Machine.initialMachines(configuration: configuration)
@@ -103,11 +95,13 @@ struct EWD840AnimationCorpusExecutionTests {
             $0.state.active[0] == true && $0.state.active[1] == false
         })
         #expect(machine.state.tpos == 1)
+        #expect(machine.state.level == 1)
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(0), "action": .string("init")]))
 
         try machine.send(.animSendMsg(i: 0))
         #expect(machine.state.active[1] == true)
         #expect(machine.state.color[0] == .black)
+        #expect(machine.state.level == 2)
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("SendMsg")]))
 
         try machine.send(.animDeactivate(i: 1))
@@ -121,11 +115,11 @@ struct EWD840AnimationCorpusExecutionTests {
 
         try machine.send(.animInitiateProbe)
         #expect(machine.state.tpos == 1)
+        #expect(machine.state.level == 5)
         #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
         let rendered = try compiledFixture(EWD840AnimationModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/EWD840Animation.swift").render(configuration: configuration)
-        #expect(rendered.tlaBundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, TLC"))
-        #expect(rendered.tlaBundle.root.tla.contains("TLCGet(\"level\")"))
+        #expect(!rendered.tlaBundle.root.tla.contains("TLCGet("))
         #expect(rendered.checkNames.contains("AnimInv"))
     }
 }

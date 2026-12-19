@@ -25,9 +25,6 @@ struct SwiftEmitter {
     let stateMemberNames: [VariableID: String]
     let zeroBasedStateFields: Set<VariableID>
 
-    var convertsAuthoredStorage: Bool {
-        !zeroBasedStateFields.isEmpty || stateMemberNames.keys.contains(where: needsStateProjection)
-    }
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]

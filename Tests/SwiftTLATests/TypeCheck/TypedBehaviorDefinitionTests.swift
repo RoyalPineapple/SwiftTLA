@@ -4,11 +4,11 @@ import TLAPlusSyntax
 @testable import SwiftTLACompiler
 
 struct TypedBehaviorDefinitionTests {
-    @Test("Behavior combines a selected initial predicate, stuttering frame and fairness as ordered syntax")
+    @Test("Behavior combines the initial predicate, stuttering frame and fairness as ordered syntax")
     func keepsBehaviorOperandsTyped() throws {
         let weak = try #require(ExprSyntax.parsed("WF_counter(Next)"))
         let definition = RenderedSpecificationDefinition(name: "Spec", frame: ["counter", "saved"], fairness: [.syntax(weak)])
-        let selected = try definition.source(named: "Profile", startingWith: "SelectedInit")
+        let selected = try definition.source(named: "Profile")
         guard case .syntax(let declarations) = selected,
               let operation = declarations.first?.as(OperatorDeclSyntax.self) else {
             Issue.record("Expected an operator declaration")
@@ -20,7 +20,7 @@ struct TypedBehaviorDefinitionTests {
         #expect(items[1].operatorText == "[]" && items[2].is(FairnessExprSyntax.self))
         #expect(selected.text == """
             Profile ==
-              /\\ SelectedInit
+              /\\ Init
               /\\ [][Next]_<<counter, saved>>
               /\\ WF_counter(Next)
             """)

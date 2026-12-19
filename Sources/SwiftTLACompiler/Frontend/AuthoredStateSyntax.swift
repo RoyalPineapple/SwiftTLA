@@ -45,7 +45,6 @@ package struct AuthoredStateField {
 
     package let initial: ExprSyntax?
     package let preferredInitial: ExprSyntax?
-    package var fixedInitial: ExprSyntax? { preferredInitial ?? initial }
     /// The values a configuration field may be given, written `@In(values)` on it: any finite Swift collection of the
     /// field's type, read as a parameter's `@In` is. A field without `@In` has no domain: its value is always given.
     package let configurationDomain: ExprSyntax?
@@ -185,70 +184,10 @@ package struct SpecTypeHeader {
     package let actions: String?
     package let configuration: String?
     package let effects: String?
-    package let name: String?
-    package let domains: ExprSyntax?
-
-    /// Finds the typed field registration at its authored position after parameter declarations.
-    package func scopedFields(in closure: ClosureExprSyntax) throws -> (receiver: String, arguments: LabeledExprListSyntax)? {
-        var result: (String, LabeledExprListSyntax)?
-        for item in closure.statements {
-            guard let variable = item.item.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
-                  let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
-                  let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-                  member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == state,
-                  member.declName.baseName.text == "initially" else { continue }
-            guard result == nil, domains == nil, variable.bindingSpecifier.text == "let",
-                  variable.bindings.count == 1, let receiver = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                  let first = call.arguments.first, first.label?.text == "in",
-                  first.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == ModelSpecificationSyntax.parameterNames(in: closure).first
-            else { throw SourceParseDiagnostic(message: "Bind the initial state once in the enclosing specification scope.", source: variable) }
-            result = (receiver, LabeledExprListSyntax(call.arguments.dropFirst()))
-        }
-        return result
-    }
-
-    package func stateReceiver(in closure: ClosureExprSyntax) throws -> String? {
-        guard state != nil else { return nil }
-        return try scopedFields(in: closure)?.receiver ?? ModelSpecificationSyntax.parameterNames(in: closure).first
-    }
-
-    package func hasScope(parameterCount: Int) -> Bool {
-        parameterCount == (effects == nil ? 2 : 3)
-    }
 
     static func metatype(_ expr: ExprSyntax?) -> String? {
         guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
         else { return nil }
         return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-    }
-
-    package static func read(_ arguments: LabeledExprListSyntax) throws -> Self? {
-        guard let first = arguments.first else { return nil }
-        if first.label?.text == "configuration" {
-            guard metatype(first.expression) == "Configuration",
-                  arguments.count == 1 || (arguments.count == 2 && arguments.last?.label?.text == "named" &&
-                      arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue != nil) else {
-                throw SourceParseDiagnostic(message: "Register Configuration.self and an optional literal name for an assumption.", source: first)
-            }
-            return Self(state: nil, actions: nil, configuration: "Configuration", effects: nil,
-                        name: arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, domains: nil)
-        }
-        guard first.label == nil, let state = metatype(first.expression) else { return nil }
-        var values: [String: ExprSyntax] = [:]
-        for arg in arguments.dropFirst() {
-            guard let label = arg.label?.text, ["actions", "configuration", "effects", "named", "initially"].contains(label),
-                  values.updateValue(arg.expression, forKey: label) == nil else {
-                throw SourceParseDiagnostic(message: "Supply each #spec header argument once.", source: arg)
-            }
-        }
-        let name = values["named"]?.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-        let actions = metatype(values["actions"])
-        let configuration = metatype(values["configuration"])
-        let effects = metatype(values["effects"])
-        guard (values["named"] == nil || name != nil), (values["actions"] == nil || actions != nil),
-              (values["configuration"] == nil || configuration == "Configuration"), (values["effects"] == nil || effects != nil) else {
-            throw SourceParseDiagnostic(message: "Use a literal module name and explicit declaration metatypes.", source: first)
-        }
-        return Self(state: state, actions: actions, configuration: configuration, effects: effects, name: name, domains: values["initially"])
     }
 }

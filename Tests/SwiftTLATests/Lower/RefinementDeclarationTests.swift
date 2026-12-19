@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -18,8 +17,8 @@ struct RefinementDeclarationTests {
     }
     let first = Instance("First", of: abstract)
     let second = Instance("Second", of: abstract)
-    let firstClaim = Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: value)])
-    let secondClaim = Refinement(_name: "SecondClaim", instance: second, mappings: [.init(value, from: value)])
+    let firstClaim = RefinementDecl(name: "FirstClaim", instance: first.reference, operator: .spec, mappings: [.init(value, from: value)])
+    let secondClaim = RefinementDecl(name: "SecondClaim", instance: second.reference, operator: .spec, mappings: [.init(value, from: value)])
     var selected = TLASpec("ConcreteIdentity") {
       Variable(value, 0)
       Action("stay") { value.stays }
@@ -28,9 +27,9 @@ struct RefinementDeclarationTests {
       firstClaim
       secondClaim
     }
-    selected.validationScenarios = [Validation("Case") {}.checking(only: [firstClaim])]
+    selected.validationScenarios = [ValidationDeclaration(name: "Case", bindings: []).checking(only: [firstClaim])]
     var other = selected
-    other.validationScenarios = [Validation("Case") {}.checking(only: [secondClaim])]
+    other.validationScenarios = [ValidationDeclaration(name: "Case", bindings: []).checking(only: [secondClaim])]
 
     #expect(try selected.compile().identity != other.compile().identity)
   }
@@ -43,14 +42,14 @@ struct RefinementDeclarationTests {
       Action("stay") { value.stays }
     }
     let instance = Instance("Target", of: abstract)
-    let claim = Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
-    let foreign = Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
+    let claim = RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(value, from: value)])
+    let foreign = RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(value, from: value)])
     let source = TLASpec("Concrete") {
       Variable(value, 0)
       Action("stay") { value.stays }
       instance
       claim
-      Validation("Foreign expectation") {}.expect(foreign, .violated)
+      ValidationDeclaration(name: "Foreign expectation", bindings: []).expect(foreign, .violated)
     }
     do {
       _ = try source.compile()
@@ -76,8 +75,8 @@ struct RefinementDeclarationTests {
       Action("stay") { count.stays }
       first
       second
-      Refinement(_name: "SecondClaim", instance: second, mappings: [.init(value, from: count)])
-      Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
+      RefinementDecl(name: "SecondClaim", instance: second.reference, operator: .spec, mappings: [.init(value, from: count)])
+      RefinementDecl(name: "FirstClaim", instance: first.reference, operator: .spec, mappings: [.init(value, from: count)])
     }
     let compilation = try source.compile()
     let inputs = try SourceTypeResolver().resolve(in: compilation)
@@ -109,7 +108,7 @@ struct RefinementDeclarationTests {
       Variable(count, 0)
       Action("advance") { count.becomes(count + 1).when(count < 2) }
       instance
-      Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: count)])
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(value, from: count)])
     }
     let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: concrete.compile()))
     let refinement = try #require(program.refinements.first)
@@ -144,7 +143,7 @@ struct RefinementDeclarationTests {
       Variable(count)
       Action("hold") { count.stays }
       instance
-      Refinement(_name: "Refines", instance: instance, mappings: library ? [] : [.init(state, from: 0)])
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: library ? [] : [.init(state, from: 0)])
     }
 
     let compilation = try concrete.compile()
@@ -175,7 +174,7 @@ struct RefinementDeclarationTests {
     }
     let instance = Instance("C", of: abstract)
     let concrete = TLASpec("Concrete") {
-      Refinement(_name: "Refines", instance: instance, mappings: [])
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [])
     }
 
     do {
@@ -196,7 +195,7 @@ struct RefinementDeclarationTests {
     let instance = Instance("C", of: abstract)
     let concrete = TLASpec("Concrete") {
       instance
-      Refinement(_name: "Refines", instance: instance, mappings: [])
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [])
     }
 
     do {
@@ -207,72 +206,6 @@ struct RefinementDeclarationTests {
     } catch {
       Issue.record("Expected a CompilationDiagnostic, got \(error).")
     }
-  }
-
-  @Test("parser retains the same refinement source declaration")
-  func parserBindsDeclaredInstance() throws {
-    let source = """
-    {
-      let abstractProtocol = TLASpec("AbstractProtocol") {
-        Parameter("Value")
-        let chosen = Var<SetExpr<Int>>("chosen", SetExpr<Int>())
-        Variable(chosen)
-        Action("Next") { chosen.stays }
-      }
-      let C = Instance("C", of: abstractProtocol)
-      C
-      Refinement(_name: "Refines", instance: C, operator: .spec, mappings: [.init(FormalModuleParameter("Value"), from: SetExpr<Int>(0)), .init(Var<SetExpr<Int>>("chosen"), from: SetExpr<Int>())])
-    }
-    """
-    let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
-
-    #expect(parsed.diagnostics.isEmpty)
-    #expect(parsed.moduleInstances.count == 1)
-    #expect(parsed.refinements.count == 1)
-    #expect(parsed.refinements.first?.name == "Refines")
-    #expect(parsed.refinements.first?.instance.resolves(parsed.moduleInstances[0]) == true)
-
-    let value = FormalModuleParameter("Value")
-    let chosen = Var<SetExpr<Int>>("chosen", SetExpr<Int>())
-    let abstractProtocol = TLASpec("AbstractProtocol") {
-      value
-      Variable(chosen)
-      Action("Next") { chosen.stays }
-    }
-    let instance = Instance("C", of: abstractProtocol)
-    let builder = TLASpec("Parsed") {
-      instance
-      Refinement(_name: "Refines", instance: instance, mappings: [
-        .init(value, from: SetExpr<Int>(0)),
-        .init(chosen, from: SetExpr<Int>())
-      ])
-    }
-    #expect(parsed.moduleInstances == builder.moduleInstances)
-    let parsedCompilation = try parsed.compile()
-    let builderCompilation = try builder.compile()
-    #expect(parsedCompilation.identity == builderCompilation.identity)
-  }
-
-  @Test("parser retains typed temporal refinement target")
-  func parserRetainsTemporalTarget() throws {
-    let source = """
-    {
-      let abstractProtocol = TLASpec("AbstractProtocol") {
-        let chosen = Var<Int>("chosen", 0)
-        Variable(chosen)
-        Action("Next") { chosen.stays }
-      }
-      let C = Instance("C", of: abstractProtocol)
-      C
-      Refinement(_name: "Refines", instance: C, operator: .liveSpec, mappings: [])
-    }
-    """
-    let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
-
-    #expect(parsed.diagnostics.isEmpty)
-    #expect(parsed.refinements.first?.operator == .liveSpec)
   }
 
   @Test("local operators retain enabledness dependencies in refinement mappings")
@@ -298,9 +231,7 @@ struct RefinementDeclarationTests {
       concreteAdvance
       FormalDefinition("CanAdvance", parameters: [], body: StateExpr.enabled(concreteAdvance))
       instance
-      Refinement(
-        _name: "Refines",
-        instance: instance,
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec,
         mappings: [.init(abstractEnabled, from: StateExpr.letIn([
           LocalOperator("Here", parameters: [], body: FormalCall(as: Bool.self, "CanAdvance").stateExpr)
         ], .recursiveCall("Here", [])))]
@@ -325,7 +256,7 @@ struct RefinementDeclarationTests {
     let concrete = TLASpec("Concrete") {
       Variable(concreteValue)
       instance
-      Refinement(_name: "Refines", instance: instance, mappings: [.init(abstractValue, from: concreteValue)])
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [.init(abstractValue, from: concreteValue)])
     }
 
     do {
@@ -354,7 +285,7 @@ struct RefinementDeclarationTests {
       Variable(concreteValue)
       FormalDefinition("Current", parameters: [], body: concreteValue)
       instance
-      Refinement(_name: "Refines", instance: instance, mappings: [
+      RefinementDecl(name: "Refines", instance: instance.reference, operator: .spec, mappings: [
         .init(parameter, from: current),
         .init(abstractValue, from: concreteValue)
       ])

@@ -1266,7 +1266,7 @@ struct CompilerPipelineCanonicalizationTests {
             checkingRegisterInitializations: source.checkingRegisterInitializations,
             validationScenarios: source.validationScenarios,
             initializations: reorderedInitials,
-            initialInvariant: source.initialInvariant, actions: source.actions,
+            actions: source.actions,
             enabledActionIndices: source.enabledActionIndices,
             enabledActionDependencies: source.enabledActionDependencies,
             invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,

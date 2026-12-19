@@ -97,14 +97,14 @@ import SwiftTLATesting
 import Testing
 
 @Test func theSavedBadgeTellsTheTruth() async throws {
-    let report = try await #check(SaveBadge.self, stopping: .allowed, maximumStates: 64)
+    let report = try await #check(SaveBadge.self, maximumStates: 64)
 
     print(report)
     #expect(report.outcome == .held)
 }
 ```
 
-`#check` tries every action in every order from every start, up to 64 states. After two edits and a finished save, no action is possible; `stopping: .allowed` says that is fine for this editor.
+`#check` tries every action in every order from every start, up to 64 states. After two edits and a finished save, no action is possible. The editor has no process, so that is no finding.
 
 The first run should fail. The report's outcome is `.violated("honestBadge")`, and its trace is the starting state followed by the steps that break the rule. Here's the one to look for, with the revision numbers written out.
 
@@ -160,7 +160,7 @@ Run this test after fixing the completion handler. The regression protects the i
 
 ## Check a model in a test
 
-`#check` runs the whole check of a model from one line of a Swift Testing test and returns the full report. Its arguments (`configuration:`, `claims:`, `stopping:`, `maximumStates:`) and the report are described in the [authoring guide](AuthoringGuide.md#checking), with every detail in the [reference](ModelAuthoring.md#6-checking).
+`#check` runs the whole check of a model from one line of a Swift Testing test and returns the full report. Its arguments (`configuration:`, `claims:`, `maximumStates:`) and the report are described in the [authoring guide](AuthoringGuide.md#checking), with every detail in the [reference](ModelAuthoring.md#6-checking).
 
 ```swift
 import SwiftTLATesting
@@ -190,7 +190,7 @@ A check covers the starts, the configuration and the state limit it was given, a
 | Outcome | What you can say |
 |---|---|
 | `.violated(claim)` | "These steps break the claim." The issue at the `#check` shows the trace. |
-| `.stopped` | "A reached state has no possible step and nothing has finished." The trace leads to it. |
+| `.stopped` | "A process has not finished and no step is possible." The trace leads to it. |
 | `.crashed(crash)` | "The model's own code stopped the process here." The trace leads to the state it started from. |
 | `.held` | "Every checked claim held in every state this search could reach, from these starts and with this configuration." |
 | `.stateLimitReached` | "The search stopped with work left." Nothing is established. |

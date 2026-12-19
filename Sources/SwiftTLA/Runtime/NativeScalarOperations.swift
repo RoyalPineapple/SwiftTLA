@@ -44,12 +44,6 @@
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeRangeContains(_ bounds: ClosedRange<Int>?, _ value: @autoclosure () throws -> Int) rethrows -> Bool {
-    guard let bounds else { return false }
-    return try bounds.contains(value())
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeEqual<Value: Equatable>(_ lhs: Value, _ rhs: Value) -> Bool { lhs == rhs }
 
 @_documentation(visibility: internal)

@@ -401,7 +401,6 @@ Claims are what you expect to be true. They’re implemented as computed propert
 | `@Invariant` | True in each state that the machine can reach |
 | `@Reachable` | Some run gets to a state where this is true |
 | `@Temporal` | True of each complete run, over time |
-| `@Initial` (with `@Invariant`) | Limits which starting states are legal |
 | `@Assumption` | The configuration is correct before anything runs |
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
 | `@StateView` | Two states with the same view count as one state |
@@ -485,12 +484,11 @@ Rules
 
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
-- A reached state where no step is possible, and nothing has finished, is a finding by default. `stopping: .allowed` says such a state is fine.
+- A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.
 - Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
 - `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
 - An expected failure is still a failure in the report. The test just notes that you saw it coming.
-- `Checking.level` is the depth of the current state, starting at 1. Read it in a step or claim to bound a search by depth. It only has a value while the checker runs. Anywhere else it stops the program.
 - For a model composed of submodels, one `#check` on the outer model checks the submodels too.
 - Belt and suspenders: `#check` runs your real Swift. TLC checks the exported TLA+. The two should agree state for state, and the comparison tool shows you that they do.
 
@@ -509,12 +507,9 @@ import Testing
     let report = try await #check(TicketOffice.self,
                                   configuration: .init(buyers: [1, 2], seats: [1]),
                                   claims: \.noDoubleSale,
-                                  stopping: .allowed,
                                   maximumStates: 10_000)
     #expect(report.claims["noDoubleSale"] == .held)
 }
-
-@Constraint var shallow: Bool { Checking.level <= 8 }
 ```
 
 ## Naming

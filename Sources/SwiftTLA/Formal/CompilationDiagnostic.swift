@@ -51,6 +51,8 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case mixedCollectionSpelling
         /// A type that writes its own `==` or `hash(into:)` is used in model state.
         case customEqualityInModelState
+        /// The generated machine cannot step the model by calling the author's own methods.
+        case unsupportedAuthoredStep
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
         case cyclicFormalModule

@@ -92,10 +92,6 @@ public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Invariant() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Uses this computed @Invariant to select initial states. The invariant remains available for checking.
-@attached(peer)
-public macro Initial() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
 /// A state predicate the checker should try to reach, named by its property.
 @attached(peer)
 public macro Reachable() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -203,7 +199,7 @@ public macro _TLAActionPayloads(
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [], fieldProjections: [String: String]? = nil,
+public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [],
                        formalNames: [String: String] = [:]) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredStateMacro")
 

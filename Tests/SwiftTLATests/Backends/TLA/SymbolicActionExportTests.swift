@@ -139,31 +139,6 @@ struct SymbolicActionExportTests {
         #expect(obligation.contains("\\E actor \\in 1..member"))
         #expect(obligation.contains("actor_1(actor_2, actor)"))
         #expect(!obligation.contains("first("))
-
-        var surface = GeneratedSurface(typeName: "FairnessActorScope")
-        surface.namespace = true
-        let members = try generatedMemberSource(for: MacroCompilation(program: program, surface: surface))
-        let generated = "import SwiftTLA\nenum FairnessActorScope {\n\(members)\n}\n"
-        let observation = try runExternalGeneratedConsumer(generated + #"""
-
-            @main struct Probe {
-                static func main() throws {
-                    typealias Machine = FairnessActorScope.Machine
-                    let start = try Machine.makeMachine()
-                    let scenario = Machine.ValidationScenario.run("Profile", checking: [], deadlock: nil, fairness: .secondOnly)
-                    let conditions = try scenario.fairnessConditions(on: start)
-                    let one = Machine.Action.actor_1(member: 1, actor: 1)
-                    let twoFirst = Machine.Action.actor_1(member: 2, actor: 1)
-                    let twoSecond = Machine.Action.actor_1(member: 2, actor: 2)
-                    let candidates: [Machine.Action] = [one, twoFirst, twoSecond,
-                        .actor_1(member: 1, actor: 2), .first(actor: 1), .first(actor: 2)]
-                    precondition(conditions.count == 2 && conditions.allSatisfy(\.isStrong))
-                    let admitted = Set(conditions.map { condition in Set(candidates.filter(condition.matches)) })
-                    precondition(admitted == [Set([one]), Set([twoFirst, twoSecond])])
-                }
-            }
-            """#, packageInternal: true)
-        try #require(observation.status == 0, "\(observation.output)")
     }
 
     @Test("grouped fairness rejects actions with different process populations")

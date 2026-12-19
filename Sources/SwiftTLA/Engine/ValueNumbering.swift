@@ -417,40 +417,6 @@ package struct ValueNumbering {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.visited, \State.visited)
-        SwiftTLA._checkModelFieldTypes(\Self.value, \State.value)
-        SwiftTLA._checkModelFieldTypes(\Self.frames, \State.frames)
-        SwiftTLA._checkModelFieldTypes(\Self.cursors, \State.cursors)
-        SwiftTLA._checkModelFieldTypes(\Self.admitted, \State.admitted)
-        SwiftTLA._checkModelWritableFieldType(\Self.admitted, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.classes, \State.classes)
-        SwiftTLA._checkModelFieldTypes(\Self.counts, \State.counts)
-        SwiftTLA._checkModelFieldTypes(\Self.costs, \State.costs)
-        SwiftTLA._checkModelFieldTypes(\Self.order, \State.order)
-        SwiftTLA._checkModelFieldTypes(\Self.node, \State.node)
-        SwiftTLA._checkModelWritableFieldType(\Self.node, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.number, \State.number)
-        SwiftTLA._checkModelWritableFieldType(\Self.number, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.edge, \State.edge)
-        SwiftTLA._checkModelWritableFieldType(\Self.edge, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.count, \Configuration.count)
-        SwiftTLA._checkModelReadType(\Self.count, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.code, \Configuration.code)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-        SwiftTLA._checkModelReadTypes(\Self.roots, \Configuration.roots)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.admitted, 1)
-    }
-
-    private static func _swiftTLACheckAction4() {
-        SwiftTLA._checkModelIntegerAddition(\Self.edge, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
@@ -1373,7 +1339,6 @@ package struct ValueNumbering {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and

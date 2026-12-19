@@ -415,8 +415,6 @@ struct OrderedAssignmentLoweringTests {
             let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let compiled = try #require(program.behavior.actions.first)
             #expect(try compiledResult(compiled.body, program: program) == expected)
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignmentPrefix")))
-            _ = try emitter.machineMembers()
 
             let module = try program.renderModule().renderedModuleSource
             let header = "advance == "
@@ -479,8 +477,8 @@ struct OrderedAssignmentLoweringTests {
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
         let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
         #expect(try renderedResult(String(declaration), roots: roots) == expected)
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAlgorithmCopyProofModel")))
-        _ = try emitter.machineMembers()
+        // The machine the macro generates from the authored struct calls its `copy` step.
+        _ = try compiledFixture(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift").nativeMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
         #expect(machine.state.first == 1 && machine.state.second == 2)

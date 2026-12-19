@@ -29,13 +29,9 @@ package enum ModelSourceCompiler {
         declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
     }
 
-    /// The generated declaration names for a struct model, or the registered names from a legacy fixture header.
+    /// The generated declaration names for a struct model.
     package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
-        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
-        if let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: name) {
-            return specification.header
-        }
-        return (try? StructModelSyntax.read(declaration))??.header
+        (try? StructModelSyntax.read(declaration))??.header
     }
 
     package static func parseAndVerify(
@@ -67,7 +63,8 @@ package enum ModelSourceCompiler {
     struct ParsedModel {
         let typeName: String
         let members: MemberBlockItemListSyntax
-        let source: ModelSpecificationSyntax.Specification
+        let header: SpecTypeHeader
+        let effects: String?
         let sourceMetadata: SourceTypeMetadata
         /// The shared declarations of linked modules that the model's types name: top-level Swift types.
         let sharedTypeNames: Set<String>
@@ -81,13 +78,7 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> ParsedModel {
-        let typeName: String
-        if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
-        else if let model = declaration.as(EnumDeclSyntax.self),
-                !model.memberBlock.members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) {
-            typeName = model.name.text
-        } else { throw ModelMacroError.invalidHost }
-        let memberList = declaration.memberBlock.members
+        guard let typeName = declaration.as(StructDeclSyntax.self)?.name.text else { throw ModelMacroError.invalidHost }
 
         let arguments = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)
         if let named = arguments?.first(where: { $0.label?.text == "named" }) {
@@ -101,79 +92,14 @@ package enum ModelSourceCompiler {
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
         }
-        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
-            if declaration.is(StructDeclSyntax.self) {
-                throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
-                    source: declaration, expected: "a supported @TLAModel declaration",
-                    nextSafeAction: "Declare @Action methods or an @Process method. For an assumption-only model, "
-                        + "declare a Boolean @Assumption property.")
-            }
-            throw ModelMacroError.missingSpecification(typeName: typeName)
-        }
-        if let effects = arguments?.first(where: { $0.label?.text == "effects" }),
-           !effects.expression.is(NilLiteralExprSyntax.self) {
-            throw SourceParseDiagnostic(message: "Use effects: on a struct model with independent @Action methods.", source: effects)
-        }
-        if let name = moduleNames.first {
-            throw SourceParseDiagnostic(message: "The legacy fixture supplies its module name in the specification header.",
-                source: name)
-        }
-        try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
-
-        let typeParameters = try ModelTypeParameters.read(declaration)
-        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
-            actionNamespace: source.header?.actions)
-        let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions,
-            typeParameters: typeParameters, linked: shared)
-        var input = ModelParser.ParseInput(name: source.name, closure: source.closure)
-        input.modelTypeName = typeName
-        input.sourceTypes = sourceMetadata
-        input.importedModules = linked.modules
-        input.linkedLibrarySources = linked.librarySources
-        if let header = source.header {
-            if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
-                throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
-            }
-            if let stateName = header.state {
-                guard let state = sourceMetadata.structs[stateName] else {
-                    throw SourceParseDiagnostic(message: "#spec state must name a nested Swift struct.", source: source.closure)
-                }
-                input.authoredState = (header, state)
-            } else {
-                let names = ModelSpecificationSyntax.parameterNames(in: source.closure)
-                guard names.count == 1 else {
-                    throw SourceParseDiagnostic(message: "Name the configuration argument.", source: source.closure)
-                }
-                input.configurationReceiver = names[0]
-            }
-            if let name = header.configuration {
-                guard let configuration = sourceMetadata.structs[name] else {
-                    throw SourceParseDiagnostic(message: "Declare the registered Configuration as a nested struct.", source: source.closure)
-                }
-                input.configuration = configuration
-            }
-        }
-        input.armLocation = armLocation
-        input.invariantLocation = invariantLocation
-        input.helperFunctions = try ModelHelperFunctions.read(in: memberList, closure: source.closure)
-        input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
-        input.observesTransitionEffects = source.effects != nil
-        return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
-            sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
-                .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
-            parsed: try ModelParser.parse(input))
-    }
-
-    private static func structAuthoringDiagnostic(at source: some SyntaxProtocol) -> SourceParseDiagnostic {
-        SourceParseDiagnostic(message: "The #spec builder is no longer supported.", source: source,
-            expected: "a @TLAModel struct",
-            nextSafeAction: "Declare state on the struct and use @Action or @Process methods, "
-                + "or declare a Boolean @Assumption property for an assumption-only model.")
+        throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
+            source: declaration, expected: "a supported @TLAModel declaration",
+            nextSafeAction: "Declare @Action methods or an @Process method. For an assumption-only model, "
+                + "declare a Boolean @Assumption property.")
     }
 
     private static func modelHostDiagnostic(at source: some DeclGroupSyntax) -> SourceParseDiagnostic {
-        if source.is(EnumDeclSyntax.self) { return structAuthoringDiagnostic(at: source) }
-        return SourceParseDiagnostic(message: "@TLAModel requires a struct.", source: source,
+        SourceParseDiagnostic(message: "@TLAModel requires a struct.", source: source,
             expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
     }
 
@@ -187,14 +113,6 @@ package enum ModelSourceCompiler {
             }
             for member in group.memberBlock.members {
                 if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
-                guard let variable = member.decl.as(VariableDeclSyntax.self),
-                      variable.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
-                for binding in variable.bindings where binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" {
-                    let expression = binding.initializer?.value ?? ModelSpecificationSyntax.singleGetterExpression(binding)
-                    if let builder = expression?.as(MacroExpansionExprSyntax.self), builder.macroName.text == "spec" {
-                        throw structAuthoringDiagnostic(at: builder)
-                    }
-                }
             }
         }
     }
@@ -229,20 +147,16 @@ package enum ModelSourceCompiler {
             actionNamespace: header.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
-        let closure = ClosureExprSyntax(statements: [])
-        var input = ModelParser.ParseInput(name: moduleName, closure: closure)
-        input.modelTypeName = model.typeName
+        var input = ModelParser.ParseInput(name: moduleName, structModel: model)
         input.sourceTypes = sourceMetadata
         input.importedModules = linked.modules
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
-        input.structModel = model
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration.map { _ in "effects" }
         input.observesTransitionEffects = model.effectDeclaration != nil
-        let source: ModelSpecificationSyntax.Specification = (
-            name: moduleName, closure: closure, effects: header.effects.map { $0 + "Requests" }, header: header)
-        return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
+        return ParsedModel(typeName: model.typeName, members: withGenerated, header: header,
+            effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
@@ -300,7 +214,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation)
-        let source = read.source, parsed = read.specification
+        let parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
@@ -308,10 +222,6 @@ package enum ModelSourceCompiler {
             }
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
-            if let header = source.header, header.state == nil,
-               !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
-                throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
-            }
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
@@ -325,7 +235,7 @@ package enum ModelSourceCompiler {
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>
     ) -> GeneratedSurface {
-        let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
+        let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
@@ -334,7 +244,7 @@ package enum ModelSourceCompiler {
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
         })
-        if let action = source.header?.actions,
+        if let action = read.header.actions,
            let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
             // Implicit control steps have no authored method from which to recover their Swift spelling.
             for entry in labels.cases {
@@ -346,7 +256,7 @@ package enum ModelSourceCompiler {
             }
         }
         if let action = read.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: {
-            $0.name.text == source.header?.actions
+            $0.name.text == read.header.actions
         }) {
             for member in action.memberBlock.members {
                 guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
@@ -373,7 +283,7 @@ package enum ModelSourceCompiler {
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        let customEquality = CustomEqualityFinder.declarations(in: read.members, actionNamespace: source.header?.actions)
+        let customEquality = CustomEqualityFinder.declarations(in: read.members, actionNamespace: read.header.actions)
         surface.customEqualityTypes = Set(customEquality.enums.flatMap { [CompiledValueType.named($0), .named($0 + "?")] })
         surface.sharedTypeNames = read.sharedTypeNames
         for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
@@ -389,52 +299,13 @@ package enum ModelSourceCompiler {
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations
         surface.invariantLocations = facts.invariantLocations
-        surface.effectsType = source.effects
-        surface.authoredHeader = source.header
-        if isStructModel(declaration) {
-            surface.swiftStorageAssumptions = facts.authoredStateFields.map {
-                .init(field: $0.field, role: .state)
-            } + facts.configurationFields.map { .init(field: $0, role: .configuration) }
-            surface.swiftOperationAssumptions = facts.swiftOperationAssumptions
-            surface.fieldIdentitySourceActions = facts.fieldIdentitySourceActions
-            let names = declaration.memberBlock.members.flatMap { member -> [String] in
-                if let name = member.decl.asProtocol(NamedDeclSyntax.self)?.name { return [name.sourceIdentifierName] }
-                return member.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {
-                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
-                } ?? []
-            }
-            while names.contains(where: { $0.hasPrefix(surface.swiftAssumptionPrefix) }) {
-                surface.swiftAssumptionPrefix += "_"
-            }
-        }
+        surface.effectsType = read.effects
+        surface.authoredHeader = read.header
         surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
             (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
         }, uniquingKeysWith: { first, _ in first })
         return surface
     }
-
-    // MARK: - Helpers
-
-    /// Expression overloads used to type-check helper calls in legacy builder fixtures, even before lowering.
-    package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
-        let members = declaration.memberBlock.members
-        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
-        guard let source = try? findSpec(in: members, defaultName: name) else { return [] }
-        return ModelHelperFunctions.modelExpressionOverloads(in: members, closure: source.closure)
-    }
-
-    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String?) throws -> ModelSpecificationSyntax.Specification? {
-        do {
-            return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
-        } catch {
-            switch error {
-            case .multipleEffectDeclarations: throw ModelMacroError.multipleEffectDeclarations
-            case .nonLiteralSpecification: throw ModelMacroError.nonLiteralSpecification
-            case .dynamicModuleName: throw ModelMacroError.dynamicModuleName
-            }
-        }
-    }
-
 }
 
 /// How generated Swift writes an authored source location: one spelling for every driver.

@@ -497,47 +497,6 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.index, \State.index)
-        SwiftTLA._checkModelFieldTypes(\Self.lowlink, \State.lowlink)
-        SwiftTLA._checkModelFieldTypes(\Self.component, \State.component)
-        SwiftTLA._checkModelFieldTypes(\Self.parent, \State.parent)
-        SwiftTLA._checkModelFieldTypes(\Self.cursor, \State.cursor)
-        SwiftTLA._checkModelFieldTypes(\Self.stack, \State.stack)
-        SwiftTLA._checkModelFieldTypes(\Self.top, \State.top)
-        SwiftTLA._checkModelWritableFieldType(\Self.top, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.discovered, \State.discovered)
-        SwiftTLA._checkModelWritableFieldType(\Self.discovered, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.components, \State.components)
-        SwiftTLA._checkModelWritableFieldType(\Self.components, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.root, \State.root)
-        SwiftTLA._checkModelWritableFieldType(\Self.root, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.current, \State.current)
-        SwiftTLA._checkModelWritableFieldType(\Self.current, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.candidate, \State.candidate)
-        SwiftTLA._checkModelWritableFieldType(\Self.candidate, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.pc, \State.pc)
-        SwiftTLA._checkModelReadTypes(\Self.count, \Configuration.count)
-        SwiftTLA._checkModelReadType(\Self.count, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.offsets, \Configuration.offsets)
-        SwiftTLA._checkModelReadTypes(\Self.targets, \Configuration.targets)
-    }
-
-    private static func _swiftTLACheckAction0() {
-        SwiftTLA._checkModelIntegerAddition(\Self.root, 1)
-        SwiftTLA._checkModelCopy(\Self.candidate, \Self.root)
-    }
-
-    private static func _swiftTLACheckAction2() {
-        SwiftTLA._checkModelIntegerAddition(\Self.discovered, 1)
-        SwiftTLA._checkModelIntegerAddition(\Self.top, 1)
-        SwiftTLA._checkModelCopy(\Self.current, \Self.candidate)
-    }
-
-    private static func _swiftTLACheckAction4() {
-        SwiftTLA._checkModelIntegerAddition(\Self.components, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = StronglyConnectedComponents.State
         public typealias Action = StronglyConnectedComponents.Action
@@ -1533,7 +1492,6 @@ package struct StronglyConnectedComponents {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and

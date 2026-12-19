@@ -67,32 +67,6 @@ struct IndependentAtomicStepTests {
         #expect(module.contains(": SF_"))
     }
 
-    @Test("anyOf fairness is one obligation over independent actions with different bindings")
-    func actionDisjunctionFairness() throws {
-        let spec = ModelParser.parseSpecClosure(named: "FairActionDisjunction", try parseSpecTestClosure("""
-        {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            let next = Do(Step.next) { Assign(value, to: 1) }
-            let other = Do(Step.other, over: Set<Int>([1, 2])) { member in
-                Assign(value, to: member)
-            }
-            next
-            other
-            WeakFairness(anyOf: [next, other])
-        }
-        """), sourceTypes: sourceTypes)
-        #expect(spec.diagnostics.isEmpty)
-        #expect(spec.fairness == [.weakFairnessActionGroup(["next", "other"])])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let module = try program.renderModule().renderedModuleSource
-        let obligations = module.split(separator: "\n").filter { $0.contains("WF_") }
-        #expect(obligations.count == 1)
-        #expect(obligations[0].contains("next \\/ "))
-        #expect(obligations[0].contains("other"))
-        #expect(!obligations[0].contains("\\A "))
-    }
-
     @Test("a fairness rule for each member gives every member one obligation over the step disjunction")
     func perMemberActionDisjunctionFairness() throws {
         let program = try model("FairPerMemberDisjunction", """

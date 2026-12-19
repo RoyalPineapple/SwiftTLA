@@ -72,7 +72,7 @@ struct TransitionPropertyTests {
         }
     }
 
-    @Test("Transition-local aliases retain resolved bindings until native emission")
+    @Test("Transition-local aliases retain resolved bindings in the typed program")
     func resolvesAliasesBeforeStateSelection() throws {
         let specification = canonicalTestSpec(variables: [("value", .value(.int(0)))],
             temporal: [("increases", .always(.letValue("saved", .variable("value"),
@@ -94,21 +94,6 @@ struct TransitionPropertyTests {
         #expect(next.resultType == .int)
         #expect(next.children[0].operation == comparison.children[1].operation)
         #expect(next.children[0].operation == .boundValue(binding))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Aliases")))
-        let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(source.contains("nextState.state.value"))
-        #expect(!source.contains("CompiledRuntime"))
-    }
-
-    @Test("Successor reads hidden behind aliases cannot silently become single primes")
-    func rejectsPrimedAliases() throws {
-        let specification = canonicalTestSpec(variables: [("value", .value(.int(0)))],
-            temporal: [("invalid", .always(.letValue("saved", .nextState(.variable("value")),
-                .equal(.nextState(.variable("saved")), .value(.int(0))))))])
-        let compilation = try specification.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "PrimedAliases")))
-        #expect(throws: CompilationDiagnostic.self) { try emitter.machineMembers() }
     }
 
     @Test("Malformed step predicates fail compilation", arguments: [
@@ -152,12 +137,9 @@ struct TransitionPropertyTests {
         #expect(message?.contains("Its temporal words cannot depend on the state") == true)
     }
 
-    @Test("A temporal property cannot read a word that has no value on a whole behavior", arguments: [
-        ("Checking.level < 3", "Checking.level"),
-        ("effects.ping().wasOnlyRequest", "wasOnlyRequest")
-    ])
-    func rejectsBehaviorlessWords(_ leaf: String, _ word: String) {
-        let message = rejection(".always(\(leaf))")
-        #expect(message?.contains("cannot read `\(word)`") == true)
+    @Test("A temporal property cannot read wasOnlyRequest, which has no value on a whole behavior")
+    func rejectsBehaviorlessWords() {
+        let message = rejection(".always(effects.ping().wasOnlyRequest)")
+        #expect(message?.contains("cannot read `wasOnlyRequest`") == true)
     }
 }
