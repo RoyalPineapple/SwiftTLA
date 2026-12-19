@@ -30,11 +30,6 @@ package struct EchoModel {
     package struct Edge: Hashable, Sendable {
         package let from: NodeID
         package let to: NodeID
-
-        package init(from: NodeID, to: NodeID) {
-            self.from = from
-            self.to = to
-        }
     }
 
     @TLAName("Node") package let nodes: Set<NodeID>
@@ -175,5 +170,11 @@ package struct EchoModel {
             remaining > 0 && (entry == ancestor || (nodes.contains(entry)
                 && Self.isAncestor(ancestor, of: entry, in: parent, nodes: nodes, remaining: remaining - 1)))
         }
+    }
+}
+
+extension EchoModel.Edge {
+    package static func directed(from: EchoModel.NodeID, to: EchoModel.NodeID) -> Self {
+        .init(from: from, to: to)
     }
 }
