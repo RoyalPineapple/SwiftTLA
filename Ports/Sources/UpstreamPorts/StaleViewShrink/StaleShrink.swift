@@ -54,12 +54,12 @@ package struct StaleShrink {
         try #when(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
         let age = try #oneOf(1...maximumLag)
         let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
-        let holders = view.first.subtracting(Set([node]))
+        let holders = view.first.subtracting([node])
         let announcers = view.second
         let lowerIDs = announcers.filter { $0 < node }
         let higherIDs = announcers.filter { $0 > node }
         // V3 discounts lower IDs only. V6 discounts every other announcer.
-        let discounted = isPatient ? announcers.subtracting(Set([node])) : lowerIDs
+        let discounted = isPatient ? announcers.subtracting([node]) : lowerIDs
         let canLeave = holders.subtracting(discounted).count >= minimumHolders
         let shouldWait = isPatient && !canLeave && !higherIDs.isEmpty && lowerIDs.isEmpty
         if canLeave { holds.remove(node) }

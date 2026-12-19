@@ -19,13 +19,13 @@ package struct PrisonersModel {
     private(set) package var timesSwitched: [PrisonerID: Int]
     private(set) package var count = 0
 
-    var otherPrisoners: Set<PrisonerID> { prisoners.subtracting(Set([designatedCounter])) }
+    var otherPrisoners: Set<PrisonerID> { prisoners.subtracting([designatedCounter]) }
     var done: Bool { count == 2 * (prisoners.count - 1) }
 
     init(prisoners: Set<PrisonerID>, designatedCounter: PrisonerID) {
         self.prisoners = prisoners
         self.designatedCounter = designatedCounter
-        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set([designatedCounter])).map { prisoner in
+        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting([designatedCounter]).map { prisoner in
             (prisoner, 0)
         })
     }
@@ -60,7 +60,7 @@ package struct PrisonersModel {
         func total(_ remaining: Set<PrisonerID>) -> Int {
             guard !remaining.isEmpty else { return 0 }
             let prisoner = #choose(from: remaining) { _ in true }
-            return counts[prisoner]! + total(remaining.subtracting(Set([prisoner])))
+            return counts[prisoner]! + total(remaining.subtracting([prisoner]))
         }
         return total(members)
     }

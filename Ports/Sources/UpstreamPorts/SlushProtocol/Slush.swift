@@ -75,7 +75,7 @@ package struct SlushModel {
     @TLAName("pc") private(set) package var locations: [ID: Location]
 
     static let colors = Set([Color.red, Color.blue])
-    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])) }
+    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union([ID.client]) }
     var hostOf: [ID: ID] { Self.hosts(slushLoopProcess.union(slushQueryProcess), node, hostMapping) }
 
     static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> [ID: ID] {
@@ -102,7 +102,7 @@ package struct SlushModel {
         pick = Dictionary(uniqueKeysWithValues: node.map { member in (member, noColor) })
         sampleSet = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, Set<ID>()) })
         loopVariant = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, 0) })
-        locations = Dictionary(uniqueKeysWithValues: slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])).map { pid in
+        locations = Dictionary(uniqueKeysWithValues: slushQueryProcess.union(slushLoopProcess).union([ID.client]).map { pid in
             (pid, slushQueryProcess.contains(pid) ? Location.queryLoop
                 : (slushLoopProcess.contains(pid) ? Location.requireColor : Location.clientLoop))
         })
@@ -208,7 +208,7 @@ package struct SlushModel {
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(pick.keys) == node && node.allSatisfy { id in Self.colors.union(Set([noColor])).contains(pick[id]!) }
+        Set(pick.keys) == node && node.allSatisfy { id in Self.colors.union([noColor]).contains(pick[id]!) }
             && message.allSatisfy { entry in
                 finished.contains(entry) || (envelopes.contains(entry) && Self.colors.contains(entry.firstValue!.color)
                     && ((entry.firstValue!.type == .query && slushLoopProcess.contains(entry.firstValue!.src)

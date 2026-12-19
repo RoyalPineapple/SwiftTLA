@@ -60,7 +60,7 @@ package struct BoulangerModel {
             return .pending
         } else {
             choosing[id] = true
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             maxima[id] = 0
             return .completed()
         }
@@ -101,7 +101,7 @@ package struct BoulangerModel {
             return .pending
         } else {
             choosing[id] = false
-            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting(Set([id]))
+            unchecked[id] = numbers[id]! == 1 ? Set(1..<id) : Set(processes).subtracting([id])
             return .completed()
         }
     }

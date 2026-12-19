@@ -54,7 +54,7 @@ package struct TeachingSimpleRegularModel {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                !flags[process]!.isEmpty && flags[process]!.isSubset(of: Set([0, 1]))
+                !flags[process]!.isEmpty && flags[process]!.isSubset(of: [0, 1])
                     && (0...1).contains(observations[process]!)
             }
     }

@@ -37,7 +37,7 @@ package struct BlockDAGAssumptions {
         func order(_ rest: Set<Vertex>) -> [Vertex] {
             guard !rest.isEmpty else { return [] }
             let chosen = anyVertex(rest)
-            return order(rest.subtracting(Set([chosen]))) + [chosen]
+            return order(rest.subtracting([chosen])) + [chosen]
         }
         return order(input)
     }
@@ -56,7 +56,7 @@ package struct BlockDAGAssumptions {
     }
 
     @TLAName("Latest") static func latest(_ earlier: Set<Int>) -> Int {
-        #choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
+        earlier.max()!
     }
 
     @TLAName("PreviousLeader") static func previousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {
@@ -68,7 +68,7 @@ package struct BlockDAGAssumptions {
     }
 
     @TLAName("Remaining") static func remaining(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Set<Vertex> {
-        subDag(root, edges).subtracting(subDag(previousInSubDag(root, edges, genesis), edges)).subtracting(Set([root]))
+        subDag(root, edges).subtracting(subDag(previousInSubDag(root, edges, genesis), edges)).subtracting([root])
     }
 
     @TLAName("Linearize") static func linearize(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> [Vertex] {

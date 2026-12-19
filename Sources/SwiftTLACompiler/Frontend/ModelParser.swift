@@ -106,6 +106,8 @@ package final class ParserSession {
     var enablednessDiagnostic: SourceParseDiagnostic?
     /// The first `.first` read on a Swift Set or Dictionary in a model body; see `unorderedFirst`.
     var unorderedFirstDiagnostic: SourceParseDiagnostic?
+    /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
+    var extremumDiagnostic: SourceParseDiagnostic?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var authoredActionNames: [String: String] = [:]
     /// For each process turn that takes values earlier turns returned, by Swift name: where each parameter's value waits.
@@ -1793,17 +1795,17 @@ package final class ParserSession {
             return .in(member, base)
         case "intersection":
             guard let otherSyntax = call.arguments.first?.expression,
-                  let other = decodeTypedFacadeValue(otherSyntax, scope: scope)
+                  let other = decodeSetOperand(otherSyntax, receiverType: baseType, scope: scope)
             else { return nil }
             return .intersection(base, other)
         case "subtracting":
             guard let otherSyntax = call.arguments.first?.expression,
-                  let other = decodeTypedFacadeValue(otherSyntax, scope: scope)
+                  let other = decodeSetOperand(otherSyntax, receiverType: baseType, scope: scope)
             else { return nil }
             return .setDifference(base, other)
         case "isSubset":
             guard let otherSyntax = call.arguments.first(where: { $0.label?.text == "of" })?.expression,
-                  let other = decodeTypedFacadeValue(otherSyntax, scope: scope)
+                  let other = decodeSetOperand(otherSyntax, receiverType: baseType, scope: scope)
             else { return nil }
             return .subset(base, other)
         case "appending":
@@ -1941,6 +1943,27 @@ package final class ParserSession {
         }
     }
 
+    /// The other operand of `intersection`, `subtracting` or `isSubset(of:)`. Only a Set has these members, and Swift's
+    /// take any sequence of its elements, so an array literal there is a Set, read as `Set([...])` reads it, with the
+    /// receiver's element type when the reader knows it. Any other operand is read as it is.
+    func decodeSetOperand(_ syntax: ExprSyntax, receiverType: CompiledValueType?, scope: TypedFacadeScope) -> StateExpr? {
+        guard let array = syntax.as(ArrayExprSyntax.self) else { return decodeTypedFacadeValue(syntax, scope: scope) }
+        let elementType: CompiledValueType? = if case .set(let element) = receiverType { element } else {
+            typedFacadeValueType(syntax, scope: scope)?.selectedElement
+        }
+        return decodeSetLiteral(array, elementType: elementType, scope: scope)
+    }
+
+    /// `Set([a, b])`: each element read as `elementType`, with repeats dropped as a Swift Set drops them.
+    func decodeSetLiteral(_ array: ArrayExprSyntax, elementType: CompiledValueType?, scope: TypedFacadeScope) -> StateExpr? {
+        let elements = array.elements.compactMap {
+            decodeTypedFacadeValue($0.expression, scope: scope, expectedType: elementType)
+        }
+        guard elements.count == array.elements.count else { return nil }
+        var seen: Set<StateExpr> = []
+        return .setLiteral(elements.filter { seen.insert($0).inserted })
+    }
+
     /// `updatingValue(_:forKey:)` adds or replaces one key of a dictionary; `removingValue(forKey:)` removes one.
     func decodeDictionaryKeyChange(_ name: String, base: StateExpr, arguments: LabeledExprListSyntax,
                                    type: CompiledValueType?, scope: TypedFacadeScope) -> StateExpr? {
@@ -1989,6 +2012,7 @@ package final class ParserSession {
             }
             return .choose(domain, binder, predicate)
         }
+        if let extremum = decodeExtremum(expression, scope: scope) { return extremum }
         if let diagnostic = unorderedFirst(expression, scope: scope) {
             unorderedFirstDiagnostic = unorderedFirstDiagnostic ?? diagnostic
             return nil
@@ -2224,13 +2248,8 @@ package final class ParserSession {
                 let index = structuralBinderName(.expression, of: call)
                 return .setMap(.tupleDynamicAccess(sequence, .variable(index)), index, .domain(sequence))
             }
-            let elementType = typedFacadeValueType(expression, scope: scope)?.selectedElement
-            let elements = array.elements.compactMap {
-                decodeTypedFacadeValue($0.expression, scope: scope, expectedType: elementType)
-            }
-            guard elements.count == array.elements.count else { return .some(nil) }
-            var seen: Set<StateExpr> = []
-            return .setLiteral(elements.filter { seen.insert($0).inserted })
+            return decodeSetLiteral(array, elementType: typedFacadeValueType(expression, scope: scope)?.selectedElement,
+                scope: scope)
         }
         if let call = expression.as(FunctionCallExprSyntax.self),
            compilerGrammarName(in: call.calledExpression) == (authoredState.namesFieldsBare ? "sum" : "Sum"),
@@ -2653,6 +2672,10 @@ package final class ParserSession {
         }
         if let variant = variantValueType(expression, scope: scope) { return variant }
         if let chosen = chooseCall(expression) { return typedFacadeValueType(chosen.receiver, scope: scope)?.selectedElement }
+        if let extremum = extremumCall(expression),
+           let type = extremumReceiverType(extremum.receiver, scope: scope, untyped: .set(.int)) {
+            return type.selectedElement
+        }
         if let call = expression.as(FunctionCallExprSyntax.self) {
             return typedCallValueType(call, scope: scope)
         }
@@ -3963,7 +3986,8 @@ package enum ModelParser {
         let parser = session(authoredState, configurationFields: configurationFields)
         let helpers = try parser.helperDefinitions(input.helperFunctions)
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
-        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first {
+        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.linkedLibraryDiagnostic
+            ?? specification.diagnostics.first {
             throw diagnostic
         }
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)

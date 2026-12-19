@@ -99,7 +99,7 @@ package struct DijkstraMutexModel {
     @TLAName("Li4a")
     @Step private mutating func beginPeerCheck(_ process: Process) {
         outsideFinalCheck[process] = false
-        let peers = processes.subtracting(Set([process]))
+        let peers = processes.subtracting([process])
         let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
         temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
     }
@@ -111,7 +111,7 @@ package struct DijkstraMutexModel {
             return .completed(true)
         } else {
             let peer = try #oneOf(remaining)
-            let peers = remaining.subtracting(Set([peer]))
+            let peers = remaining.subtracting([peer])
             let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
             temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
             if outsideFinalCheck[peer]! {

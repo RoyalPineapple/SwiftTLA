@@ -34,7 +34,7 @@ package struct SailfishConsensus {
     var nodes: Set<Member> { Set(schedule) }
     var correct: Set<Member> { Self.correctMembers(schedule) }
 
-    static func correctMembers(_ schedule: [Member]) -> Set<Member> { Set(schedule).subtracting(Set([Member.n1])) }
+    static func correctMembers(_ schedule: [Member]) -> Set<Member> { Set(schedule).subtracting([Member.n1]) }
     var gst: Int { schedule.count == 3 ? 3 : 6 }
 
     static func vertexRound(_ vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1].secondValue! }
@@ -58,7 +58,7 @@ package struct SailfishConsensus {
         let votes = vertices.filter { vertex in
             vertexRound(vertex) == round && !children(vertex, edges).contains(priorLeader)
         }
-        let voters = Set(votes.map { vertex in vertex[0].firstValue! }).union(Set([node]))
+        let voters = Set(votes.map { vertex in vertex[0].firstValue! }).union([node])
         return quorum(voters, schedule)
     }
 
@@ -87,7 +87,7 @@ package struct SailfishConsensus {
         let earlier = Set((0..<vertexRound(vertex)).filter { candidate in
             ancestry.contains(leaderVertex(candidate, schedule))
         })
-        let latest = #choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
+        let latest = earlier.max()!
         return leaderVertex(latest, schedule)
     }
 
@@ -158,7 +158,7 @@ package struct SailfishConsensus {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        vs.subtracting(Set([Self.genesisVertex()])).allSatisfy { vertex in
+        vs.subtracting([Self.genesisVertex()]).allSatisfy { vertex in
             nodes.contains(vertex[0].firstValue!) && Self.vertexRound(vertex) > 0
                 && Self.children(vertex, es).allSatisfy { child in Self.vertexRound(child) == Self.vertexRound(vertex) - 1 }
         } && es.allSatisfy { edge in vs.contains(edge.first) && vs.contains(edge.second) }

@@ -98,12 +98,12 @@ package struct EchoModel {
             let message = try #oneOf(inbox[id]!)
             // Built whole so that this step assigns inbox once.
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
-                (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
+                (node, node == id ? inbox[node]!.subtracting([message]) : inbox[node]!)
             })
             if id != initiator && received[id]! == 0 {
                 assert(message.kind == .message)
                 parent[id] = Parent.first(message.sndr)
-                let destinations = neighbors[id]!.subtracting(Set([message.sndr]))
+                let destinations = neighbors[id]!.subtracting([message.sndr])
                 inbox = Self.multicast(Message(kind: .message, sndr: id), to: destinations, in: networkAfterReceive)
             } else {
                 inbox = networkAfterReceive

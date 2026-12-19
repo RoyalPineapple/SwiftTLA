@@ -82,7 +82,7 @@ package struct KVsnapModel {
         func ordered(_ remaining: Set<Operation>) -> [Operation] {
             guard !remaining.isEmpty else { return [] }
             let first = #choose(from: remaining) { _ in true }
-            return [first] + ordered(remaining.subtracting(Set([first])))
+            return [first] + ordered(remaining.subtracting([first]))
         }
         return ordered(operations)
     }
@@ -117,7 +117,7 @@ package struct KVsnapModel {
         func perms(_ remaining: Set<Element>) -> Set<[Element]> {
             guard !remaining.isEmpty else { return Set([[]]) }
             return Set(remaining.flatMap { last in
-                perms(remaining.subtracting(Set([last]))).map { ordering in ordering + [last] }
+                perms(remaining.subtracting([last])).map { ordering in ordering + [last] }
             })
         }
         return perms(members)
@@ -168,7 +168,7 @@ package struct KVsnapModel {
         let emptyTransactionReadStates = Set(executionStates(execution)).filter { earlier in
             beforeOrEqualInExecution(execution, earlier, parent)
         }
-        return intersection(operationReadStates.union(Set([emptyTransactionReadStates]))).contains(state)
+        return intersection(operationReadStates.union([emptyTransactionReadStates])).contains(state)
     }
 
     @TLAName("WriteSet")

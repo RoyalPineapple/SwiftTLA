@@ -54,7 +54,7 @@ package struct ChangRobertsModel {
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try #oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
-        let remaining = messages[process]!.subtracting(Set([candidate]))
+        let remaining = messages[process]!.subtracting([candidate])
         if status[process]! == .lost || candidate < ownID {
             let successor = process == nodeCount ? 1 : process + 1
             // Self-relay removes and reinserts the same member in this turn.

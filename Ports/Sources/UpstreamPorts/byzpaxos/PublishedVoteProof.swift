@@ -125,7 +125,7 @@ package struct PublishedVoteProofModel {
             try #when(proposals.allSatisfy { candidate in
                 !votes[acceptor]!.contains(Pair(first: round, second: candidate))
             })
-            try #when(voters.subtracting(Set([acceptor])).allSatisfy { peer in
+            try #when(voters.subtracting([acceptor]).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
                     !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
                 }

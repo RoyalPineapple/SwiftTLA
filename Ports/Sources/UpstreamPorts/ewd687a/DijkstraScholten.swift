@@ -34,10 +34,10 @@ package struct DijkstraScholtenModel {
         acknowledgments = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingAcknowledgment = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
         awaitingReply = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
-        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting(Set([leader])).map { node in (node, [Node]()) })
+        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting([leader]).map { node in (node, [Node]()) })
     }
 
-    var others: Set<Node> { processes.subtracting(Set([leader])) }
+    var others: Set<Node> { processes.subtracting([leader]) }
     @Assumption var validLeader: Bool { processes.contains(leader) }
     @Assumption var validEdges: Bool {
         edges.allSatisfy { edge in processes.contains(edge[0]) && others.contains(edge[1]) && edge[0] != edge[1] }

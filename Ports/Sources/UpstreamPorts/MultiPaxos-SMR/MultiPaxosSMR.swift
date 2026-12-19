@@ -93,9 +93,9 @@ package struct MultiPaxosSMRModel {
     private var slots: ClosedRange<Int> { 1...slotCount }
     private var ballots: ClosedRange<Int> { 1...maxBallot }
     private var majority: Int { replicas.count / 2 + 1 }
-    private var validCommands: Set<Value> { Set(commands.map { command in Value.second(command) }).union(Set([Value.first("nil")])) }
-    private var validValues: Set<Value> { Set(writes.map { write in Value.second(write) }).union(Set([Value.first("nil")])) }
-    private var validLeaders: Set<Value> { Set(replicas.map { replica in Value.second(replica) }).union(Set([Value.first("none")])) }
+    private var validCommands: Set<Value> { Set(commands.map { command in Value.second(command) }).union([Value.first("nil")]) }
+    private var validValues: Set<Value> { Set(writes.map { write in Value.second(write) }).union([Value.first("nil")]) }
+    private var validLeaders: Set<Value> { Set(replicas.map { replica in Value.second(replica) }).union([Value.first("none")]) }
     private var events: Set<Event> { Set(observed) }
     private var requests: Set<Request> { Set(events.filter { event in event.firstValue != nil }.map { event in event.firstValue! }) }
     private var acknowledgments: Set<Ack> { Set(events.filter { event in event.secondValue != nil }.map { event in event.secondValue! }) }
@@ -177,8 +177,8 @@ package struct MultiPaxosSMRModel {
             current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[index]) }
         }
         try #when(!emptySlots.isEmpty && !unseen.isEmpty)
-        let index = #choose(from: emptySlots) { candidate in emptySlots.allSatisfy { other in candidate <= other } }
-        let first = #choose(from: unseen) { candidate in unseen.allSatisfy { other in candidate <= other } }
+        let index = emptySlots.min()!
+        let first = unseen.min()!
         let command = pending[first]
         let value = Value.second(command)
         let updated = Slot(status: .accepting, cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))

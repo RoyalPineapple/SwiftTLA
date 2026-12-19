@@ -85,7 +85,7 @@ package struct YoYoAllGraphsModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        #choose(from: values) { value in values.allSatisfy { other in value <= other } }
+        values.min()!
     }
 
     static func value(from sender: Int, in proposals: Set<Message>) -> Int {
@@ -148,7 +148,7 @@ package struct YoYoAllGraphsModel {
         let nextIncoming = rejected.isEmpty
             ? (lone ? Set<Int>() : Set([keep[minimum]!])) : rejected.subtracting(pruned)
         let nextOutgoing = rejected.isEmpty
-            ? outgoing[node]!.subtracting(pruned).union(Set(values.subtracting(Set([minimum])).map { keep[$0]! }))
+            ? outgoing[node]!.subtracting(pruned).union(Set(values.subtracting([minimum]).map { keep[$0]! }))
             : outgoing[node]!.subtracting(rejected.union(pruned)).union(Set(values.map { keep[$0]! }))
         let accepted = rejected.isEmpty
         let consumed = replies.union(proposals)

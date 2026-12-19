@@ -58,7 +58,7 @@ package struct BakeryModel {
             return .pending
         } else {
             choosing[id] = true
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             maxima[id] = 0
             return .completed()
         }
@@ -100,7 +100,7 @@ package struct BakeryModel {
             return .pending
         } else {
             choosing[id] = false
-            unchecked[id] = Set(processes).subtracting(Set([id]))
+            unchecked[id] = Set(processes).subtracting([id])
             return .completed()
         }
     }

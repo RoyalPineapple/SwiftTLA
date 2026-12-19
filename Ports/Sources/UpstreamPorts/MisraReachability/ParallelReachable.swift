@@ -38,7 +38,7 @@ package struct ParallelReachableModel {
     /// so the least function holds the least 2-node set at each node: the two least nodes.
     static func leastSuccessors(_ nodes: Set<Node>) -> [Node: Set<Node>] {
         let first = #choose(from: nodes) { _ in true }
-        let pair = Set([first, #choose(from: nodes.subtracting(Set([first]))) { _ in true }])
+        let pair = Set([first, #choose(from: nodes.subtracting([first])) { _ in true }])
         return Dictionary(uniqueKeysWithValues: nodes.map { node in (node, pair) })
     }
 

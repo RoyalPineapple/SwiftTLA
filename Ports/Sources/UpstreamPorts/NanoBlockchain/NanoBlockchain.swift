@@ -165,7 +165,7 @@ package struct NanoBlockchainModel {
         let h = hashOf(b)
         let message = SignedBlock(block: b, signature: Signature(data: h, signedWith: signer))
         received = Dictionary(uniqueKeysWithValues: Self.nodes.map { node in
-            (node, received[node]!.union(Set([message])))
+            (node, received[node]!.union([message]))
         })
         lastHash = h
         hashFunction[h] = HashEntry.second(b)

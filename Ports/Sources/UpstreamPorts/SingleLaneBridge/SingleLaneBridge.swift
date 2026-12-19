@@ -39,11 +39,11 @@ package struct SingleLaneBridgeModel {
     }
 
     static func first(_ positions: Set<Int>) -> Int {
-        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate <= position } }
+        positions.min()!
     }
 
     static func last(_ positions: Set<Int>) -> Int {
-        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
+        positions.max()!
     }
 
     @TLAName("FirstWaitingCar") static func anyCar(_ members: Set<Car>) -> Car { #choose(from: members) { _ in true } }
@@ -52,7 +52,7 @@ package struct SingleLaneBridgeModel {
         func queue(_ remaining: Set<Car>) -> [Car] {
             guard !remaining.isEmpty else { return [] }
             let car = anyCar(remaining)
-            return [car] + queue(remaining.subtracting(Set([car])))
+            return [car] + queue(remaining.subtracting([car]))
         }
         return queue(members)
     }
