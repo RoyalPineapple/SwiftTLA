@@ -114,10 +114,10 @@ struct SimulationControlModelTests {
     @Test("The first decisive randomized observation ends the scan and raw violations have priority")
     func inspectionSelectsFirstDecisiveAction() throws {
         let start: [SimulationControl.Action] = [.admitInitial, .finishAdmission, .startTrace]
-        #expect(SimulationControl.inspect(raw: true, violation: true, eligible: true) == .violation)
-        #expect(SimulationControl.inspect(raw: true, violation: false, eligible: true) == .selected)
-        #expect(SimulationControl.inspect(raw: true, violation: false, eligible: false) == .rejected)
-        #expect(SimulationControl.inspect(raw: false, violation: false, eligible: false) == .noRawSuccessor)
+        #expect(SimulationControl.inspect(violation: true, eligible: true) == .violation)
+        #expect(SimulationControl.inspect(violation: false, eligible: true) == .selected)
+        #expect(SimulationControl.inspect(violation: false, eligible: false) == .searching)
+        #expect(SimulationControl.inspect(violation: true, eligible: false) == .violation)
         let rejected = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .inspectAction(raw: false, violation: false, hasEligible: false)])
         #expect(rejected.rawSuccessorSeen)
         #expect(throws: (any Error).self) { _ = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false), .deadlock]) }
@@ -162,7 +162,7 @@ struct SimulationControlModelTests {
             == [.selectedActionHasRawSuccessor])
 
         var finding = try replay(start + [violationObservation, .successorViolation])
-        finding.inspection = .noRawSuccessor
+        finding.inspection = .searching
         let unseenViolation = SimulationControl.Machine._machineForRefinement(finding, configuration: configuration)
         #expect(try unseenViolation.violatedInvariants(checking: [.successorFindingCameFromInspection], atLevel: 1)
             == [.successorFindingCameFromInspection])

@@ -95,7 +95,7 @@ receiver must complete the original and detect the changed request. The job
 also requires swapped jug labels and missing starts to fail graph comparison,
 the original and redirected read to give different outcomes, superseded success
 and overflow, distinct formal and Unicode keys, Unicode ordered selection,
-three exploration budgets and the expected shortest path through a tie.
+three exploration budgets, two simulation depth limits and the expected shortest path through a tie.
 It checks both fairness outcomes, vacuity,
 constraints at reached boundaries, signed arithmetic and overflow, bounded
 queues, traversal-dependent writes, VIEW and refinement. Missing, skipped

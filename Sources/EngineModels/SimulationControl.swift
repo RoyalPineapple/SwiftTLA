@@ -24,7 +24,7 @@ struct SimulationControl {
     }
 
     enum Inspection: String, CaseIterable, Sendable {
-        case noRawSuccessor, rejected, selected, violation
+        case searching, selected, violation
     }
 
     /// The number of walks requested and the most steps one walk may take.
@@ -40,7 +40,7 @@ struct SimulationControl {
     private(set) var tracesDone: Int = 0
     /// Steps taken in the current walk.
     private(set) var depth: Int = 0
-    private(set) var inspection: Inspection = .noRawSuccessor
+    private(set) var inspection: Inspection = .searching
     private(set) var rawSuccessorSeen: Bool = false
 
     /// A draw is an external input, as is the permutation of actions supplied by the sampling driver.
@@ -50,8 +50,8 @@ struct SimulationControl {
     }
 
     /// The current action's first raw violation wins even if a successor was already admitted.
-    static func inspect(raw: Bool, violation: Bool, eligible: Bool) -> Inspection {
-        violation ? .violation : (eligible ? .selected : (raw ? .rejected : .noRawSuccessor))
+    static func inspect(violation: Bool, eligible: Bool) -> Inspection {
+        violation ? .violation : (eligible ? .selected : .searching)
     }
 
     /// A trace with no selected action has either stopped or exhausted permitted successors.
@@ -95,7 +95,7 @@ struct SimulationControl {
         phase = .walking
         result = .none
         depth = 0
-        inspection = .noRawSuccessor
+        inspection = .searching
         rawSuccessorSeen = false
     }
 
@@ -105,15 +105,14 @@ struct SimulationControl {
         try #when(phase == .walking && depth < maximumDepth
             && inspection != .selected && inspection != .violation)
         try #when(raw || (!violation && !hasEligible))
-        let observation = Self.inspect(raw: raw, violation: violation, eligible: hasEligible)
-        inspection = observation == .rejected ? .noRawSuccessor : observation
+        inspection = Self.inspect(violation: violation, eligible: hasEligible)
         rawSuccessorSeen = rawSuccessorSeen || raw
     }
 
     @Action mutating func step() throws {
         try #when(phase == .walking && depth < maximumDepth && inspection == .selected)
         depth += 1
-        inspection = .noRawSuccessor
+        inspection = .searching
         rawSuccessorSeen = false
     }
 
@@ -244,7 +243,7 @@ struct SimulationControl {
     }
 
     @Invariant var selectedActionHasRawSuccessor: Bool {
-        inspection == .noRawSuccessor || rawSuccessorSeen
+        inspection == .searching || rawSuccessorSeen
     }
 
     @Invariant var successorFindingCameFromInspection: Bool {
