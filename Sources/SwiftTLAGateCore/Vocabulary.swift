@@ -6,6 +6,7 @@ enum Vocabulary {
     static let action = "Action"
     static let invariant = "Invariant"
     static let constraint = "Constraint"
+    static let assumption = "Assumption"
     static let temporal = "Temporal"
     static let domain = "In"
     static let fair = "Fair"

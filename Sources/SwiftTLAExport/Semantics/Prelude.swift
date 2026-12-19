@@ -11,6 +11,8 @@ enum Prelude: CaseIterable {
     case reversed
     /// The members of a set of integers as a sequence, least first.
     case sorted
+    /// A sequence of integers, least first.
+    case sortedSequence
     /// A function without one key of its domain; the same function when the key is not there.
     case removingKey
 
@@ -28,6 +30,7 @@ enum Prelude: CaseIterable {
         case .maximum: TLAName("SwiftMax")!
         case .reversed: TLAName("SwiftReversed")!
         case .sorted: TLAName("SwiftSorted")!
+        case .sortedSequence: TLAName("SwiftSortedSeq")!
         case .removingKey: TLAName("SwiftRemovingKey")!
         }
     }
@@ -51,9 +54,11 @@ enum Prelude: CaseIterable {
         return allCases.filter(all.contains)
     }
 
-    var declaration: TLADeclaration {
-        let n = TLAName("n")!, a = TLAName("a")!, b = TLAName("b")!, s = TLAName("s")!, i = TLAName("i")!
-        let x = TLAName("x")!, y = TLAName("y")!, d = TLAName("d")!, k = TLAName("k")!
+    /// `fresh` gives a name no declaration of the module has: SANY refuses a parameter or a bound
+    /// variable that is also a definition, and a model may well have a property called `a`.
+    func declaration(fresh: (String) -> TLAName) -> TLADeclaration {
+        let n = fresh("n"), a = fresh("a"), b = fresh("b"), s = fresh("s"), i = fresh("i")
+        let x = fresh("x"), y = fresh("y"), d = fresh("d"), k = fresh("k")
         func negative(_ name: TLAName) -> TLA { .infix(.less, .name(name), .int(0)) }
         func extreme(_ order: TLAInfixOperator) -> TLA {
             .choose(x, in: .name(s), .quantified(.forAll, y, in: .name(s), .infix(order, .name(x), .name(y))))
@@ -77,13 +82,16 @@ enum Prelude: CaseIterable {
             return .define(name, parameters: [s], as: .function(i, in: .infix(.range, .int(1), length), .apply(.name(s), [mirrored])))
         case .sorted:
             // Exactly one sequence holds every member once in rising order, so the choice is fixed.
-            let f = TLAName("f")!, j = TLAName("j")!
+            let f = fresh("f"), j = fresh("j")
             func at(_ index: TLAName) -> TLA { .apply(.name(f), [.name(index)]) }
             let positions = TLA.infix(.range, .int(1), .call(TLAName("Cardinality")!, [.name(s)]))
             let rising = TLA.quantified(
                 .forAll, i, in: positions,
                 .quantified(.forAll, j, in: positions, .infix(.implies, .infix(.less, .name(i), .name(j)), .infix(.less, at(i), at(j)))))
             return .define(name, parameters: [s], as: .choose(f, in: .functionSet(positions, .name(s)), rising))
+        case .sortedSequence:
+            return .define(
+                name, parameters: [s], as: .call(TLAName("SortSeq")!, [.name(s), .lambda([a, b], .infix(.less, .name(a), .name(b)))]))
         case .removingKey:
             let kept = TLA.infix(.setDifference, .prefix(.domain, .name(d)), .set([.name(k)]))
             return .define(name, parameters: [d, k], as: .function(x, in: kept, .apply(.name(d), [.name(x)])))

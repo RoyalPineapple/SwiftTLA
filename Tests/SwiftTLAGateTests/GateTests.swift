@@ -181,6 +181,8 @@ import Testing
         ("var s: Set<Bool> = []\n    var b: Bool { s.min()! }", "`.min()` is for a set or an array of `Int` in the subset.", "min"),
         ("var a = 0\n    var b: Int { min(a, 1, 2) }", "`min` takes two `Int`s in the subset.", "min(a, 1, 2)"),
         ("var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
+        ("var a = 0\n    @Assumption var still: Bool { a == 0 }",
+            "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.", "a == 0"),
         ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
         ("var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
             "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
@@ -314,6 +316,26 @@ import Testing
         #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
         // `d[k] == nil` is a test for the key.
         #expect(module.contains("voter \\notin DOMAIN cast"))
+    }
+
+    @Test func anAssumptionIsAskedOnceBeforeAnyState() throws {
+        let source = """
+            @TLAModel struct M {
+                static let nodes: Set<Int> = Set(1...3)
+                let other: Int
+                var a = 0
+                @Assumption var validOther: Bool { !Self.nodes.contains(other) && 6 / other > 0 }
+                @Action mutating func f() throws { try #when(a < other); a += 1 }
+            }
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty)
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla.contains("validOther_defined == ~other \\in nodes => other /= 0\n\nASSUME validOther_defined\n"))
+        #expect(exported.tla.contains("\n\nASSUME validOther\n"))
+        #expect(!exported.configuration.contains("validOther"))
+        // The model has a property `a`, so the prelude's own parameter moves aside.
+        #expect(exported.tla.contains("SwiftDiv(a_, b) =="))
     }
 
     @Test func aNumberTLCCannotHoldIsNotExported() throws {

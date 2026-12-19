@@ -93,12 +93,7 @@ extension Op {
                     return Self.subSeq($0[0], .ifThenElse(.infix(.lessOrEqual, $0[1], Self.len($0[0])), from, .int(1)), Self.len($0[0]))
                 }, module: .sequences, definedWhen: { .infix(.greaterOrEqual, $0[1], .int(0)) })
         case .arrayReversed: Rule(tla: { .call(Prelude.reversed.name, [$0[0]]) }, module: .sequences, prelude: .reversed)
-        case .arraySorted:
-            Rule(
-                tla: {
-                    let a = TLAName("a")!, b = TLAName("b")!
-                    return .call(TLAName("SortSeq")!, [$0[0], .lambda([a, b], .infix(.less, .name(a), .name(b)))])
-                }, module: .tlc)
+        case .arraySorted: Rule(tla: { .call(Prelude.sortedSequence.name, [$0[0]]) }, module: .tlc, prelude: .sortedSequence)
         case .setSorted: Rule(tla: { .call(Prelude.sorted.name, [$0[0]]) }, module: .finiteSets, prelude: .sorted)
         case .arrayRemovingAt:
             Rule(

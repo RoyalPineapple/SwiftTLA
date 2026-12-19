@@ -102,10 +102,16 @@ extension Model {
             let condition = try translate.expression(claim.condition, .init())
             if let defined = condition.defined {
                 declarations.append(.define(names.claimsDefined[index], as: defined))
-                invariants.append(names.claimsDefined[index])
+                // An assumption reads no state, so whether it can crash is asked once too.
+                if claim.role == .assumption {
+                    declarations.append(.assume(.name(names.claimsDefined[index])))
+                } else {
+                    invariants.append(names.claimsDefined[index])
+                }
             }
             declarations.append(.define(names.claims[index], as: condition.tla))
             switch claim.role {
+            case .assumption: declarations.append(.assume(.name(names.claims[index])))
             case .invariant: invariants.append(names.claims[index])
             case .constraint: constraints.append(names.claims[index])
             }
@@ -147,7 +153,7 @@ extension Model {
         }
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
-        declarations.insert(contentsOf: Prelude.closure(of: translate.prelude).map(\.declaration), at: preludeAt)
+        declarations.insert(contentsOf: Prelude.closure(of: translate.prelude).map { $0.declaration(fresh: names.fresh) }, at: preludeAt)
         if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)

@@ -30,6 +30,16 @@ struct Names {
     let specification: TLAName
     let variables: TLAName
     let typeInvariant: TLAName
+    /// Every name the module declares at its top level.
+    let declared: Set<String>
+
+    /// `base`, or `base` with underscores added until no declaration has that name.
+    func fresh(_ base: String) -> TLAName {
+        var text = base
+        while declared.contains(text) { text += "_" }
+        return TLAName(text)!
+    }
+
     /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
     let position: TLAName
     /// Every name the module uses, so a name made later is new.
@@ -84,6 +94,7 @@ struct Names {
             authored += list
         }
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
+        declared = Set(authored.map(\.text))
 
         // A parameter, a `let` and a bound variable are seen only inside their definition, and
         // SANY refuses one that is also a definition. So such a name moves aside.

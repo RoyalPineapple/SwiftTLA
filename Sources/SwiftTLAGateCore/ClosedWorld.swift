@@ -22,7 +22,7 @@ struct ClosedWorld {
     static let freeWords: Set<String> = ["min", "max", "abs"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
-    static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting"]
+    static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     let file: String
     let hasModel: Bool

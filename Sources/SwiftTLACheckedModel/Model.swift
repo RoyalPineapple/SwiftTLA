@@ -109,7 +109,7 @@ public struct Model: Hashable, Sendable {
     public struct Claim: Hashable, Sendable {
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
-        public enum Role: String, Hashable, Sendable { case invariant, constraint }
+        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
         public init(name: Name, role: Role, condition: Expr, span: SourceSpan) {
             self.name = name; self.role = role; self.condition = condition; self.span = span

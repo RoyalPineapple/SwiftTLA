@@ -381,7 +381,8 @@ struct ModelReader {
 
         for variable in others {
             do throws(Refusal) {
-                let marks = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.temporal].filter { variable.attributes.has($0) }
+                let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal]
+                let marks = known.filter { variable.attributes.has($0) }
                 guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
                     let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
                     let named = other ?? marks.joined(separator: " @")
@@ -401,7 +402,23 @@ struct ModelReader {
                 }
                 let condition = try expressions.read(only, &scope, expecting: .bool)
                 guard condition.type == .bool else { throw expressions.refuse(only, "A claim is a Bool, not \(condition.type).") }
-                let role: Model.Claim.Role = mark == Vocabulary.invariant ? .invariant : .constraint
+                let roles: [String: Model.Claim.Role] = [
+                    Vocabulary.invariant: .invariant, Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
+                ]
+                guard let role = roles[mark] else { continue }
+                // An assumption is about the constants and settings: it is asked once, before any state.
+                if role == .assumption {
+                    var reads = condition.readFields
+                    var waiting = Array(condition.calledHelpers), seen: Set<Int> = []
+                    while let next = waiting.popLast() {
+                        guard seen.insert(next).inserted, helpers.indices.contains(next), let helper = helpers[next] else { continue }
+                        reads.formUnion(helper.value.readFields)
+                        waiting += helper.value.calledHelpers
+                    }
+                    guard reads.isEmpty else {
+                        throw expressions.refuse(only, "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
+                    }
+                }
                 claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
             } catch { refusals.append(error) }
         }
