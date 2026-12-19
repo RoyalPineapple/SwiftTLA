@@ -176,7 +176,8 @@ final class NativeCoverageClientTests: XCTestCase {
         }
         XCTAssertTrue(currentReasons.contains(.startsNotExhaustive(.currentSnapshot)))
 
-        let report = try ClockChecks.clockSafety.checkReport(maximumStates: 1)
+        let clockSafety = ClockModel.Machine.ValidationScenario.run("clockSafety", checking: [.validTime])
+        let report = try clockSafety.checkReport(maximumStates: 1)
         XCTAssertEqual(report.coverage.stopReason, .stateLimit)
         XCTAssertEqual(report.coverage.context.startingSelection, .configuredCandidates)
         XCTAssertEqual(report.coverage.startingCandidates, 86_400)
