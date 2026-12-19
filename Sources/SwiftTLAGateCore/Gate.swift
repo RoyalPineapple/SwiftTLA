@@ -26,6 +26,12 @@ public enum Gate {
         var diagnostics: [Diagnostic] = []
         let shared = tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
         let plain = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { !$0.attributes.has(Vocabulary.model) }
+        let hasModel = tree.statements.contains { $0.item.as(StructDeclSyntax.self)?.attributes.has(Vocabulary.model) == true }
+        var world = ClosedWorld(file: file, hasModel: hasModel)
+        world.scan(tree)
+        diagnostics += world.refusals.map { Diagnostic($0, locations) }
+        // With a standard word redefined, nothing read from this file can be trusted.
+        guard world.refusals.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
         for item in tree.statements {
             guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
             var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)

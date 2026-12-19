@@ -29,6 +29,12 @@ public struct TLADeclaration: Sendable {
             constantSpecifier: .keyword(names.count == 1 ? .CONSTANT : .CONSTANTS, trailingTrivia: .space), items: list)))
     }
 
+    /// `ASSUME condition`: TLC checks it once, before any state.
+    public static func assume(_ condition: TLA) -> TLADeclaration {
+        TLADeclaration(syntax: DeclSyntax(AssumptionDeclSyntax(
+            assumeSpecifier: .keyword(.ASSUME, trailingTrivia: .space), body: condition.syntax)))
+    }
+
     /// `name(p, q) == body`.
     public static func define(_ name: TLAName, parameters: [TLAName] = [], as body: TLA) -> TLADeclaration {
         let last = parameters.count - 1

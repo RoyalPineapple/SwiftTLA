@@ -11,6 +11,8 @@ vars == <<level, drained>>
 
 room == capacity - level
 
+ASSUME 0 <= capacity
+
 Init ==
     /\ level \in 0..capacity
     /\ drained = 0

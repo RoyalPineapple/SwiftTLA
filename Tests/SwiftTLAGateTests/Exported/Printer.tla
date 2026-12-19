@@ -55,7 +55,7 @@ Spec == Init /\ [][Next]_vars
 
 jobsAreKnown == waiting \union done \subseteq jobs /\ done \intersect waiting = {}
 
-queueIsInOrder_defined == \A each2 \in 0..Len(queue) - 1 : each2 = 0 \/ (each2 - 1 \in 0..Len(queue) - 1 /\ each2 \in 0..Len(queue) - 1)
+queueIsInOrder_defined == 0 <= Len(queue) /\ (\A each2 \in 0..Len(queue) - 1 : each2 = 0 \/ (each2 - 1 \in 0..Len(queue) - 1 /\ each2 \in 0..Len(queue) - 1))
 
 queueIsInOrder == \A each2 \in 0..Len(queue) - 1 : IF each2 = 0 THEN TRUE ELSE queue[each2 - 1 + 1] < queue[each2 + 1]
 

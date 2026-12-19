@@ -210,8 +210,10 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
-            // A range is the set of its members; nothing in the subset reads its bounds.
-            if ["ClosedRange<Int>", "Range<Int>"].contains(named.trimmedDescription) { return .set(.int) }
+            // In Swift two empty ranges with different bounds are different values, and a set cannot say that.
+            if ["ClosedRange", "Range"].contains(named.name.text) {
+                throw expressions.refuse(node, "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.")
+            }
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int
             case ("Bool", nil): return .bool
@@ -267,6 +269,7 @@ struct EnumReader {
                         let segment = literal.segments.first?.as(StringSegmentSyntax.self)
                     else { throw expressions.refuse(raw, "A raw value is a plain string in the subset.") }
                     text = segment.content.text
+                    guard text.unicodeScalars.allSatisfy(\.isASCII) else { throw expressions.refuse(raw, ExprReader.asciiOnly) }
                 }
                 guard !cases.contains(where: { $0.text == text }) else {
                     throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")

@@ -53,8 +53,13 @@ extension Op {
         case .and: Rule(tla: { .infix(.and, $0[0], $0[1]) })
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
-        case .closedRange: Rule(tla: { .infix(.range, $0[0], $0[1]) }, module: .integers)
-        case .halfOpenRange: Rule(tla: { .infix(.range, $0[0], .infix(.minus, $0[1], .int(1))) }, module: .integers)
+        // Swift traps when a range's lower bound is above its upper bound; TLA+ gives the empty set.
+        case .closedRange:
+            Rule(tla: { .infix(.range, $0[0], $0[1]) }, module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
+        case .halfOpenRange:
+            Rule(
+                tla: { .infix(.range, $0[0], .infix(.minus, $0[1], .int(1))) }, module: .integers,
+                definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
         case .setIsSubset: Rule(tla: { .infix(.subsetOrEqual, $0[0], $0[1]) })
         case .arrayConcat: Rule(tla: { .infix(.concatenation, $0[0], $0[1]) }, module: .sequences)
         // `SubSeq` from 2 is the empty sequence when there is nothing after the first element.

@@ -19,8 +19,10 @@ extension Model {
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
         var invariants: [TLAName] = []
+        // What must hold of the settings for the constants and starting values to exist at all.
+        var assumed: [TLA] = []
         for (index, constant) in constants.enumerated() {
-            declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value)))
+            declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value, &assumed)))
         }
         if fields.count > 1 {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
@@ -47,13 +49,14 @@ extension Model {
         for (index, field) in fields.enumerated() {
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value)))
+                starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value, &assumed)))
             case .anyOf(let choices):
                 let members = try translate.members(choices, .init())
-                guard members.defined == nil else { throw ExportDefect("a starting value that can trap is not written yet") }
+                if let defined = members.defined { assumed.append(defined) }
                 starts.append(.infix(.isIn, .name(names.fields[index]), members.tla))
             }
         }
+        for condition in assumed { declarations.append(.assume(condition)) }
         declarations.append(.define(names.initial, as: .conjunction(starts)))
 
         var steps: [TLA] = []
@@ -160,7 +163,10 @@ extension Model {
             guard value.isConfigurationValue else {
                 throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
             }
-            configuration.append("CONSTANT \(names.settings[index].text) = \(try translate.fixed(value).text)")
+            var traps: [TLA] = []
+            let written = try translate.fixed(value, &traps)
+            guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
+            configuration.append("CONSTANT \(names.settings[index].text) = \(written.text)")
         }
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
         configuration += names.temporals.map { "PROPERTY \($0.text)" }

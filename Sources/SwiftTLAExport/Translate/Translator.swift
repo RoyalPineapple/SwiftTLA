@@ -178,6 +178,11 @@ final class Translator {
             if op == .or, parts[1].defined != nil {
                 return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
             }
+            // `1...3`: both bounds are written numbers in order, so there is nothing to ask.
+            let isRange = op == .closedRange || op == .halfOpenRange
+            if isRange, let low = operands[0].writtenNumber, let high = operands[1].writtenNumber, low <= high {
+                return Translated(tla: rule.tla(values), defined: operandsDefined)
+            }
             return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
         case .conditional(let condition, let yes, let no):
             let test = try self.expression(condition, scope)
@@ -232,12 +237,11 @@ final class Translator {
     }
 
     /// An expression that is evaluated once, before any state exists: a constant or a starting
-    /// value. A trap there needs an `ASSUME`, which is not written yet.
-    func fixed(_ expression: Expr, _ scope: Scope = .init()) throws(ExportDefect) -> TLA {
+    /// value. It reads no state, so the condition under which Swift does not trap there is an
+    /// `ASSUME`, which the caller collects.
+    func fixed(_ expression: Expr, _ assumed: inout [TLA], _ scope: Scope = .init()) throws(ExportDefect) -> TLA {
         let translated = try self.expression(expression, scope)
-        guard translated.defined == nil else {
-            throw ExportDefect("a constant or starting value that can trap is not written yet")
-        }
+        if let defined = translated.defined { assumed.append(defined) }
         return translated.tla
     }
 
@@ -321,6 +325,17 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .enumCase: true
         default: false
+        }
+    }
+}
+
+extension Expr {
+    /// The value of `3` or `-3` as written.
+    fileprivate var writtenNumber: Int? {
+        switch kind {
+        case .int(let value): value
+        case .apply(.intNegate, let operands): operands[0].writtenNumber.map { -$0 }
+        default: nil
         }
     }
 }

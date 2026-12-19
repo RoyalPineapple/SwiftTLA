@@ -176,6 +176,14 @@ import Testing
         ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "var a: Int"),
         ("var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
+        ("var window: ClosedRange<Int> = 1...3", "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.",
+            "ClosedRange<Int>"),
+        ("var a = 0\n    var same: Bool { (1..<a) == (2..<a) }", "Ranges are not compared in the subset; compare `Set(low...high)`.", "=="),
+        ("var name = \"caf\u{E9}\"", "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently.",
+            "\"caf\u{E9}\""),
+        ("var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
+            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+        ("var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    \(member)\n}\n"
@@ -185,6 +193,51 @@ import Testing
         #expect(diagnostic.message == message)
         let bytes = Array(source.utf8)[diagnostic.span.utf8]
         #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    /// The reader knows which operation Swift runs only while the standard words keep their meaning.
+    @Test(arguments: [
+        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("typealias IntegerLiteralType = Int16",
+            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module.", "IntegerLiteralType"),
+        ("extension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
+        ("extension [Int] { var count: Int { 0 } }",
+            "An extension of `[Int]` can give a standard word another meaning for every model in the module.", "[Int]"),
+        ("infix operator <>", "A new operator is not in the subset.", "<>"),
+        ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
+        ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+        ("extension M { static func == (l: M, r: M) -> Bool { true } }",
+            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+        ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
+            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+        ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
+    ] as [(String, String, String)])
+    func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
+        let source = "\(declaration)\n@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() { a = 100 + 100 }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == message)
+        let bytes = Array(source.utf8)[diagnostic.span.utf8]
+        #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {
+        let source = """
+            @TLAModel struct M {
+                var low = 0
+                var seen: Set<Int> = []
+                @Action mutating func widen() { seen = Set(low...2); low += 1 }
+                @Action mutating func fixed() { seen = Set(1...3) }
+            }
+
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla.contains("widen_defined == low <= 2"), "\(exported.tla)")
+        #expect(!exported.tla.contains("fixed_defined"))
     }
 
     @Test func enumsAndLiteralsBecomeTheCommittedModule() throws {

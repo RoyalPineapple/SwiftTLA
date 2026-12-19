@@ -42,6 +42,7 @@ struct ExprReader {
             guard literal.segments.count == 1, let text = literal.segments.first?.as(StringSegmentSyntax.self) else {
                 throw refuse(node, "A string with interpolation is not in the subset.")
             }
+            guard text.content.text.unicodeScalars.allSatisfy(\.isASCII) else { throw refuse(node, Self.asciiOnly) }
             return .string(text.content.text, at: at)
         }
         if node.is(NilLiteralExprSyntax.self) {
@@ -222,6 +223,16 @@ struct ExprReader {
         return try apply(op, [value], access, span(access))
     }
 
+    /// Swift calls two spellings of one accented letter equal; TLC compares them unit by unit.
+    static let asciiOnly = "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently."
+
+    private static func isRange(_ node: ExprSyntax) -> Bool {
+        var inner = node
+        while let tuple = inner.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first { inner = only.expression }
+        guard let token = inner.as(InfixOperatorExprSyntax.self)?.operator.as(BinaryOperatorExprSyntax.self)?.operator else { return false }
+        return ["...", "..<"].contains(token.text)
+    }
+
     private func infix(_ node: InfixOperatorExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
         guard let token = node.operator.as(BinaryOperatorExprSyntax.self)?.operator else {
             throw refuse(node.operator, "An assignment is a statement here, not a value.")
@@ -233,6 +244,10 @@ struct ExprReader {
             return token.text == "==" ? empty : try apply(.not, [empty], node, at)
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
+        // `(1..<1) == (2..<2)` is false in Swift, and both are the empty set outside it.
+        if ["==", "!="].contains(token.text), Self.isRange(node.leftOperand) || Self.isRange(node.rightOperand) {
+            throw refuse(token, "Ranges are not compared in the subset; compare `Set(low...high)`.")
+        }
         // Each side may need the other to say its type (`.red == light`, `x == []`).
         let left: Expr, right: Expr
         if Self.needsContext(node.leftOperand) {
