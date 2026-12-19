@@ -96,7 +96,7 @@ struct ScenarioExpectationTests {
         let changedBundle = try compiledFixture(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift").render(validation: changed).tlaBundle
         #expect(originalBundle.tla == changedBundle.tla)
         #expect(originalBundle.cfg == changedBundle.cfg)
-        #expect(originalBundle.tla.contains("WF_<<selected, pc>>(visit(_process))"))
+        #expect(originalBundle.tla.contains("WF_<<selected, pc>>(visit(process))"))
         try originalRun.validateExpectations()
         #expect(throws: ScenarioExpectationError.unexpectedOutcome(
             check: .property("AllVisited"), expected: .violated, actual: .satisfied)) {

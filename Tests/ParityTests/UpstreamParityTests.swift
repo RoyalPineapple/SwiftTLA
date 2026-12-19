@@ -230,9 +230,9 @@ struct UpstreamParityTests {
         let fairness = module[..<profileStart.lowerBound].split(separator: "\n").filter { $0.contains("WF_") }
         #expect(fairness.count == 1)
         let obligation = try #require(fairness.first)
-        #expect(obligation.contains("\\A _process \\in Proc : WF_"))
-        #expect(obligation.contains("Li0(_process)"))
-        #expect(obligation.contains("ncs(_process)"))
+        #expect(obligation.contains("\\A process \\in Proc : WF_"))
+        #expect(obligation.contains("Li0(process)"))
+        #expect(obligation.contains("ncs(process)"))
         let configuration = try #require(rendered.tlaBundle.root.cfg)
         #expect(configuration.contains("SPECIFICATION Spec"))
         #expect(configuration.contains("INVARIANT MutualExclusion"))
@@ -259,8 +259,8 @@ struct UpstreamParityTests {
         let module = rendered.tlaBundle.root.tla
         let profile = try #require(module.components(separatedBy: "SwiftTLAProfile0 ==").last)
         let obligation = try #require(profile.split(separator: "\n").first { $0.contains("WF_") })
-        #expect(obligation.contains("Li0(_process)"))
-        #expect(!obligation.contains("ncs(_process)"))
+        #expect(obligation.contains("Li0(process)"))
+        #expect(!obligation.contains("ncs(process)"))
 
         let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         #expect(graphBundle.tla == module)

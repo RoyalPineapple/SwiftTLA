@@ -321,15 +321,15 @@ struct CompilerPipelineCanonicalizationTests {
     @Test("compiled binder rendered names resolve reserved-name collisions")
     func compiledBinderRenderedNamesResolveReservedNameCollisions() throws {
         let spec = TLASpec("ReservedBinderCollision") {
-            Var("_process", 0)
-            Action("stay", parameters: [ActionParameter("process", values: [0])]) {
-                ActionExpr.unchanged(.named("_process"))
+            Var("_CASE", 0)
+            Action("stay", parameters: [ActionParameter("CASE", values: [0])]) {
+                ActionExpr.unchanged(.named("_CASE"))
             }
         }
 
         let module = try spec.compile().productExport().tlaBundle.root.tla
 
-        #expect(module.contains("stay(_process_1) =="))
+        #expect(module.contains("stay(_CASE_1) =="))
     }
 
     @Test("nested same-spelling binders retain distinct compiler identities")

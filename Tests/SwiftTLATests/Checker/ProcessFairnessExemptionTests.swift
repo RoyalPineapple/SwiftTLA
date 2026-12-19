@@ -154,7 +154,7 @@ struct ProcessFairnessExemptionTests {
         let rendered = try compiledFixture(ProcessFairnessExemptionModel.self, in: "ProcessFairnessExemptionFixtures.swift").render()
         let fairness = rendered.tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
         #expect(fairness.contains("WF_<<entered, pc>>"))
-        #expect(fairness.contains("cs(_process)"))
+        #expect(fairness.contains("cs(process)"))
         #expect(!fairness.contains("ncs__0"))
     }
 }
