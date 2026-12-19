@@ -79,6 +79,24 @@ final class ChoiceScript: Sendable {
         return order[index]
     }
 
+    /// The order an earlier run of the step kept for the choice that comes next, when the choices before it are the same.
+    ///
+    /// The same run then asks the same question, so the caller need not build the values again.
+    @usableFromInline
+    func knownOrder<Element>(of _: Element.Type) -> [Element]? {
+        run.withLock {
+            let position = $0.taken.count
+            guard position < $0.orders.count, let known = $0.orders[position] else { return nil }
+            return known.values as? [Element]
+        }
+    }
+
+    /// The next choice from an order that `knownOrder` gave.
+    @usableFromInline
+    func choose<Element>(fromKnown order: [Element]) throws -> Element {
+        order[try choose(among: order.count)]
+    }
+
     /// The script after the last run in odometer order, or `nil` when every combination has run.
     @usableFromInline
     var next: [Int]? {

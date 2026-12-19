@@ -40,12 +40,15 @@ public func _choose<Members: Sequence>(
 /// array could take one member twice and never take another.
 @_documentation(visibility: internal)
 @inlinable
-public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element
-where Elements.Element: Sendable {
+public func _oneOf<Elements: RandomAccessCollection>(
+    _ elements: @autoclosure () throws -> Elements
+) throws -> Elements.Element where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
-    return try script.choose(from: elements)
+    // A step runs once for each member. Only the first of those runs builds the collection.
+    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
+    return try script.choose(from: elements())
 }
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
@@ -54,11 +57,14 @@ where Elements.Element: Sendable {
 /// a seeded simulation's, gives the same member for every instance of the same set.
 @_documentation(visibility: internal)
 @inlinable
-public func _oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element where Elements.Element: Sendable {
+public func _oneOf<Elements: Collection>(
+    _ elements: @autoclosure () throws -> Elements
+) throws -> Elements.Element where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
-    return try script.choose(from: elements, by: formalValueOrder(of: Elements.Element.self))
+    if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
+    return try script.choose(from: elements(), by: formalValueOrder(of: Elements.Element.self))
 }
 
 /// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
