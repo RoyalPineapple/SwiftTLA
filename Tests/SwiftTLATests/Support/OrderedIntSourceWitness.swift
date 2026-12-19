@@ -484,7 +484,7 @@ enum OrderedIntSourceWitness {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation, path: path,
                 expected: "the authored deterministic Int initializers in declaration and operand order",
                 actual: "the parsed initializers change a declaration, value, read, or checked addition",
-                nextSafeAction: "Report this #spec initialization translation failure.")
+                nextSafeAction: "Report this initializer translation failure.")
         }
     }
 

@@ -105,3 +105,18 @@ extension StandardFunctionLibraryTests {
         #expect(bundle.tla.contains("ZeroBasedSequenceOperators!lexicographicallyPrecedesOrEquals("))
     }
 }
+
+// The last element of an empty array is a read outside it: the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension StandardFunctionLibraryTests {
+    @Test("the last element of an empty array stops the process")
+    func missingLastStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? StandardUtilityModel.Machine.makeMachine()
+            _ = try? machine?.send(.clear)
+            _ = try? machine?.send(.last)
+        }
+    }
+}
+#endif

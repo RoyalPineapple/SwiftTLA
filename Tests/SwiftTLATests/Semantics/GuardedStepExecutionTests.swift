@@ -166,3 +166,17 @@ struct GuardedStepExecutionTests {
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
     }
 }
+
+// An overflow in the author's guard stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension GuardedStepExecutionTests {
+    @Test("A step guard that overflows stops the process")
+    func guardOverflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            let machine = try? CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
+            _ = try? machine?.successors(for: .advance)
+        }
+    }
+}
+#endif

@@ -39,3 +39,17 @@ struct NativeEnablednessTests {
         #expect(rendered.contains("IF (count > 0) THEN (ENABLED divide) ELSE FALSE"))
     }
 }
+
+// `divide` divides by zero from the first state: the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension NativeEnablednessTests {
+    @Test("the action that divides by zero stops the process when it is asked for its successors")
+    func divisionStops() async {
+        await #expect(processExitsWith: .failure) {
+            let machine = try? GuardedEnabledness.Machine.makeMachine()
+            _ = try? machine?.successors(for: .divide)
+        }
+    }
+}
+#endif

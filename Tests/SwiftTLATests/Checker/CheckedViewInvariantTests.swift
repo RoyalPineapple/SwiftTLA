@@ -5,6 +5,36 @@ import Testing
 
 @Suite("Checked record views in invariant predicates")
 struct CheckedViewInvariantTests {
+    @Test("A short-circuited predicate holds without reading the missing record")
+    func shortCircuitSkipsMissingRecord() throws {
+        var machine = try CheckedViewInvariantMachine.Machine.makeMachine()
+        #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
+        try machine.step(.replace)
+        #expect(try machine.violatedInvariants(checking: [.ShortCircuit], atLevel: 1).isEmpty)
+    }
+
+    #if os(macOS) || os(Linux)
+    @Test("A predicate that divides by a zero record field stops the process")
+    func divisionByZeroStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
+            guard (try? machine.step(.zero)) != nil else { return }
+            _ = try? machine.violatedInvariants(checking: [.EarlierFailure], atLevel: 1)
+        }
+    }
+
+    @Test("A predicate that reads the record of a slot holding an Int stops the process")
+    func missingRecordStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard var machine = try? CheckedViewInvariantMachine.Machine.makeMachine() else { return }
+            guard (try? machine.step(.replace)) != nil else { return }
+            _ = try? machine.violatedInvariants(checking: [.WithinLimit], atLevel: 1)
+        }
+    }
+    #endif
+
     @Test("A view in a skipped branch cannot justify a later read")
     func skippedViewCannotBeReused() throws {
         let compiled = try syntaxSpecification(CheckedViewInvariantMachine.self, in: "CheckedViewInvariantFixtures.swift")

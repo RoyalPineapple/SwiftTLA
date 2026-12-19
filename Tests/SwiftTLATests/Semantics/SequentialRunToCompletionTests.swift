@@ -289,5 +289,18 @@ extension SequentialRunToCompletionTests {
             _ = try? machine?.step(.advance)
         }
     }
+
+    @Test("an overflow in a step stops the process, whether the run or a step takes it")
+    func overflowStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            _ = try? machine?.runToCompletion(maximumSteps: 10)
+        }
+        await #expect(processExitsWith: .failure) {
+            var machine = try? SequentialDoubling.Machine.makeMachine(.init(value: 2_305_843_009_213_693_952, rounds: 0))
+            _ = try? machine?.step(.grow)
+            _ = try? machine?.step(.grow)
+        }
+    }
 }
 #endif

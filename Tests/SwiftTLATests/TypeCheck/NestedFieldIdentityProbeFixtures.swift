@@ -8,27 +8,27 @@ enum NestedFieldIdentityProbeFixtures {
 
         @TLAModel
         struct SignedNestedIdentity {
-            var x: Int = 6
-            var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
-            var delta: Int = 3
-            var divisor: Int = 3
-            var zero: Int = 0
-            var unread: Int = 17
-            var sum: Int = 0
-            var product: Int = 0
-            var quotient: Int = 0
-            var remainder: Int = 0
-            var ready: Bool = true
-            var decoy: Bool = false
-            var lt: Bool = true
-            var le: Bool = false
-            var gt: Bool = false
-            var ge: Bool = false
-            var eq: Bool = false
-            var ne: Bool = true
-            var inverted: Bool = false
-            var either: Bool = false
-            var both: Bool = true
+            private(set) var x: Int = 6
+            private(set) var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
+            private(set) var delta: Int = 3
+            private(set) var divisor: Int = 3
+            private(set) var zero: Int = 0
+            private(set) var unread: Int = 17
+            private(set) var sum: Int = 0
+            private(set) var product: Int = 0
+            private(set) var quotient: Int = 0
+            private(set) var remainder: Int = 0
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
+            private(set) var lt: Bool = true
+            private(set) var le: Bool = false
+            private(set) var gt: Bool = false
+            private(set) var ge: Bool = false
+            private(set) var eq: Bool = false
+            private(set) var ne: Bool = true
+            private(set) var inverted: Bool = false
+            private(set) var either: Bool = false
+            private(set) var both: Bool = true
 
             @Action mutating func combine() throws {
                 try #when(ready)
@@ -74,15 +74,15 @@ enum NestedFieldIdentityProbeFixtures {
 
         @TLAModel
         struct WideNestedIdentity {
-            var x: Int = 6
-            var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
-            var unread: Int = 17
-            var maximum: Int = 9_223_372_036_854_775_807
-            var sum: Int = 0
-            var ready: Bool = true
-            var decoy: Bool = false
-            var either: Bool = false
-            var both: Bool = true
+            private(set) var x: Int = 6
+            private(set) var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
+            private(set) var unread: Int = 17
+            private(set) var maximum: Int = 9_223_372_036_854_775_807
+            private(set) var sum: Int = 0
+            private(set) var ready: Bool = true
+            private(set) var decoy: Bool = false
+            private(set) var either: Bool = false
+            private(set) var both: Bool = true
 
             @Action mutating func lazy() throws {
                 try #when(ready)
