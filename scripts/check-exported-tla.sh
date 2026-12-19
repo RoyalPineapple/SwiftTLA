@@ -7,9 +7,9 @@
 # TLC_JAR and JAVA name the pinned TLC and a Java to run it; without TLC_JAR only step 1 runs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MODELS="$ROOT/Tests/SwiftTLAGateTests/Models"
-EXPORTED="$ROOT/Tests/SwiftTLAGateTests/Exported"
-EXPECTED="$ROOT/Tests/SwiftTLAGateTests/Exported.expected"
+MODELS="$ROOT/Tests/GateTests/Models"
+EXPORTED="$ROOT/Tests/GateTests/Exported"
+EXPECTED="$ROOT/Tests/GateTests/Exported.expected"
 cd "$ROOT"
 # Values for the models' settings, one `name=value` a line.
 SETTINGS=()

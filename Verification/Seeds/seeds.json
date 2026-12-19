@@ -2,7 +2,7 @@
   {
     "id": "standard-pointwise-enumerates-second-domain",
     "construct": "Pointwise function domain",
-    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "file": "Sources/StandardLibraries/FunctionOperators.swift",
     "find": "Swift.Dictionary(uniqueKeysWithValues: left.keys.map { key in",
     "replace": "Swift.Dictionary(uniqueKeysWithValues: right.keys.map { key in",
     "expect_layer": "tests",
@@ -72,7 +72,7 @@
   {
     "id": "emitter-subtract-calls-add",
     "construct": "Int subtraction",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "case .subtract: operation = \"Subtract\"",
     "replace": "case .subtract: operation = \"Add\"",
     "expect_layer": "tests",
@@ -82,7 +82,7 @@
   {
     "id": "emitter-multiply-calls-add",
     "construct": "Int multiplication",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "case .multiply: operation = \"Multiply\"",
     "replace": "case .multiply: operation = \"Add\"",
     "expect_layer": "tests",
@@ -92,7 +92,7 @@
   {
     "id": "tla-less-or-equal-renders-less",
     "construct": "comparison <=",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "case .lessOrEqual: .lessThanOrEqual",
     "replace": "case .lessOrEqual: .lessThan",
     "expect_layer": "tests",
@@ -102,7 +102,7 @@
   {
     "id": "tla-greater-renders-greater-or-equal",
     "construct": "comparison >",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "case .greaterThan: .greaterThan",
     "replace": "case .greaterThan: .greaterThanOrEqual",
     "expect_layer": "tests",
@@ -112,7 +112,7 @@
   {
     "id": "tla-subtract-renders-add",
     "construct": "Int subtraction",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "case .subtract: .subtract",
     "replace": "case .subtract: .add",
     "expect_layer": "tests",
@@ -122,7 +122,7 @@
   {
     "id": "tla-union-renders-intersection",
     "construct": "set union",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "case .union: .union",
     "replace": "case .union: .intersection",
     "expect_layer": "tests",
@@ -162,13 +162,13 @@
   {
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "members of one example model: coordination effect",
-    "file": "Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift",
+    "file": "Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift",
     "find": "            phase = .resetting\n            effects.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
     "expect_test": "ApplePlatformExamplesTests/BluetoothLinkCheckTests",
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with liveDeviceNeedsRadio violated.",
-    "package": "Examples/ApplePlatformExamples",
+    "package": "Demo/ApplePlatformDemo",
     "expect_only": "ApplePlatformExamplesTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
@@ -214,7 +214,7 @@
   {
     "id": "array-write-out-of-range-export-is-silent",
     "construct": "array element write: index outside the array",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]",
     "replace": "let indices = value.children[1..<1]",
     "expect_layer": "tests",
@@ -244,7 +244,7 @@
   {
     "id": "emitter-native-authored-storage-is-projected-again",
     "construct": "state read: authored storage of the computing type is read directly",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "if authored == computed { return nil }",
     "replace": "if authored == computed { return .checked }",
     "expect_layer": "tests",
@@ -254,7 +254,7 @@
   {
     "id": "emitter-initial-selection-nests-the-rest",
     "construct": "initial states: one nesting level per variable",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
     "find": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + body\n",
     "replace": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + [CodeBlockItemSyntax(item: .stmt(StmtSyntax(DoStmtSyntax(body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(body))))))]\n",
     "expect_layer": "tests",
@@ -264,7 +264,7 @@
   {
     "id": "emitter-initial-guard-runs-into-next-statement",
     "construct": "initial states: a selection's guard is followed by the rest of the branch on a new line",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
     "find": "                    body[0] = first.with(\\.leadingTrivia, .newlines(1) + first.leadingTrivia)\n",
     "replace": "                    body[0] = first\n",
     "expect_layer": "tests",
@@ -274,7 +274,7 @@
   {
     "id": "mapped-sequence-binder-named-by-offset",
     "construct": "compiler-generated binder name",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser.swift",
     "find": "let proposed = structuralBinderName(.expression, of: context, ordinal: ordinal)",
     "replace": "let proposed = \"__binder_\\(context.positionAfterSkippingLeadingTrivia.utf8Offset)_e\\(ordinal)\"",
     "expect_layer": "tests",
@@ -314,7 +314,7 @@
   {
     "id": "type-checker-nullary-local-reference-is-not-a-call",
     "construct": "local operator: a nullary LET operator named in a root expression",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "                        pending.append(.call(expression, .reference(id, arity: 0), [], expected: expected))\n",
     "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
     "expect_layer": "tests",
@@ -324,7 +324,7 @@
   {
     "id": "export-root-without-behavior-writes-an-empty-module",
     "construct": "export: a root that declares only definitions",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "                || behavior.assume != nil || authoredAlgorithm != nil else {\n",
     "replace": "                || behavior.assume != nil || authoredAlgorithm != nil || true else {\n",
     "expect_layer": "tests",
@@ -334,7 +334,7 @@
   {
     "id": "export-repeated-author-name-loses-its-suffix",
     "construct": "export names: instances of one author's name whose texts differ",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "                    result.names[id] = candidate\n",
     "replace": "                    result.names[id] = name\n",
     "expect_layer": "tests",
@@ -344,7 +344,7 @@
   {
     "id": "export-invariant-level-counts-ignored-arguments",
     "construct": "invariant witness: a call whose operator ignores its state argument",
-    "file": "Sources/SwiftTLACompiler/IR/StateLevelDependencies.swift",
+    "file": "Sources/Compiler/IR/StateLevelDependencies.swift",
     "find": "for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {",
     "replace": "for (index, argument) in expression.children.enumerated() where index >= 0 {",
     "expect_layer": "tests",
@@ -354,7 +354,7 @@
   {
     "id": "export-refinement-of-module-without-behavior-names-nothing",
     "construct": "refinement: an abstract module that declares no behaviour",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
     "replace": "            guard true else {\n",
     "expect_layer": "tests",
@@ -364,7 +364,7 @@
   {
     "id": "export-suffixed-copy-counts-as-instance-call",
     "construct": "named instance: a typed copy written under a suffixed name",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }\n",
     "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
     "expect_layer": "tests",
@@ -374,7 +374,7 @@
   {
     "id": "compiled-model-arm-lines-from-the-declaration",
     "construct": "authored arm source location",
-    "file": "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift",
+    "file": "Sources/Compiler/Driver/ModelSourceCompiler.swift",
     "find": "if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }",
     "replace": "if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model.detached }",
     "expect_layer": "tests",
@@ -384,7 +384,7 @@
   {
     "id": "saved-step-value-named-by-the-host",
     "construct": "generated State default helper name",
-    "file": "Sources/SwiftTLAModelExpansion/AuthoredStateMacro.swift",
+    "file": "Sources/ModelExpansion/AuthoredStateMacro.swift",
     "find": "let name = prefix + field.name",
     "replace": "let name = context.makeUniqueName(prefix + field.name).text",
     "expect_layer": "tests",
@@ -414,7 +414,7 @@
   {
     "id": "pluscal-module-omits-called-instance",
     "construct": "named instance called by name in a model with a PlusCal algorithm",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "instances.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
     "replace": "instances.filter { _ in false }.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
     "expect_layer": "tests",
@@ -424,7 +424,7 @@
   {
     "id": "pluscal-prelude-instance-reads-state",
     "construct": "named instance whose substitution reads a state variable, in a model with a PlusCal algorithm",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "                    || (!imported.readsState && !translatorNames.contains(imported.formalName))\n",
     "replace": "                    || !translatorNames.contains(imported.formalName)\n",
     "expect_layer": "tests",
@@ -434,7 +434,7 @@
   {
     "id": "lowering-keeps-uncalled-procedures",
     "construct": "procedure that no step calls",
-    "file": "Sources/SwiftTLACompiler/Desugar/TLASpec+Desugar.swift",
+    "file": "Sources/Compiler/Desugar/TLASpec+Desugar.swift",
     "find": "    let sourceAlgorithms = sourceAlgorithms.map { $0.droppingUncalledProcedures() }\n",
     "replace": "    let sourceAlgorithms = sourceAlgorithms\n",
     "expect_layer": "tests",
@@ -444,7 +444,7 @@
   {
     "id": "fold-export-swaps-base-and-sequence",
     "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "schedule([.expression(fold.body), .text(\", \"), .expression(fold.sequence), .text(\", \"),\n                                  .expression(fold.initial), .text(\")\")])",
     "replace": "schedule([.expression(fold.body), .text(\", \"), .expression(fold.initial), .text(\", \"),\n                                  .expression(fold.sequence), .text(\")\")])",
     "expect_layer": "tests",
@@ -464,7 +464,7 @@
   {
     "id": "choose-over-keys-accepted-by-type-checker",
     "construct": "type checker: no order-dependent choice over a set of keys",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "                    if choosing, result.typeParameter != nil {",
     "replace": "                    if !choosing, result.typeParameter != nil {",
     "expect_layer": "tests",
@@ -474,7 +474,7 @@
   {
     "id": "key-subsets-assert-concrete-shape",
     "construct": "an inferred configuration power set over sequences of generic keys",
-    "file": "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift",
+    "file": "Sources/Compiler/Frontend/AuthoredStateSyntax.swift",
     "find": "if identifier.name.text == \"Set\", !inferred, ModelTypeParameters.mentions(element, typeParameters) {",
     "replace": "if identifier.name.text == \"Set\", inferred, ModelTypeParameters.mentions(element, typeParameters) {",
     "expect_layer": "tests",
@@ -484,7 +484,7 @@
   {
     "id": "enabled-action-closure-skips-transitive-reads",
     "construct": "compile-time algorithm run by the compiler: ENABLED dependency closure",
-    "file": "Sources/SwiftTLACompiler/Lower/Lowerer.swift",
+    "file": "Sources/Compiler/Lower/Lowerer.swift",
     "find": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: dependencies[index]))",
     "replace": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: []))",
     "expect_layer": "tests",
@@ -494,7 +494,7 @@
   {
     "id": "initialization-certificate-skips-the-tie-break",
     "construct": "compile-time algorithm run by the compiler: initialization certificate",
-    "file": "Sources/SwiftTLACompiler/IR/IRProgram+InitializationDependencies.swift",
+    "file": "Sources/Compiler/IR/IRProgram+InitializationDependencies.swift",
     "find": "complete: effect.requiresCompleteState, independent: effect.hasIndependentReadSet)",
     "replace": "complete: effect.requiresCompleteState, independent: false)",
     "expect_layer": "tests",
@@ -504,7 +504,7 @@
   {
     "id": "value-numbering-codes-collapse",
     "construct": "compile-time algorithm run by the compiler: expression value numbering",
-    "file": "Sources/SwiftTLACompiler/IR/ExpressionOutlining.swift",
+    "file": "Sources/Compiler/IR/ExpressionOutlining.swift",
     "find": "            codes[key] = codes.count + 1\n            return codes.count",
     "replace": "            codes[key] = 1\n            return 1",
     "expect_layer": "tests",
@@ -514,7 +514,7 @@
   {
     "id": "closed-initial-value-identity-unfolded",
     "construct": "Compiler: identity of a specification with a closed initial value",
-    "file": "Sources/SwiftTLACompiler/Driver/Compile.swift",
+    "file": "Sources/Compiler/Driver/Compile.swift",
     "find": "let identity = folding(module.foldedInitializations).compilationIdentity",
     "replace": "let identity = compilationIdentity",
     "expect_layer": "tests",
@@ -524,7 +524,7 @@
   {
     "id": "temporal-obligation-checks-every-initial-state",
     "construct": "temporal obligation: a property claimed only from a partition of the initial states",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/RenderedSpecification.swift",
+    "file": "Sources/Compiler/Backends/TLA/RenderedSpecification.swift",
     "find": "                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
     "replace": "                ? .specification(configuration.specificationName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
     "expect_layer": "tests",
@@ -534,7 +534,7 @@
   {
     "id": "fold-export-prints-fold-left",
     "construct": "TLA+ renderer: sequence fold printed as FoldRight",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "parts.append(.text(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
     "replace": "parts.append(.text(\"FoldLeft(LAMBDA",
     "expect_layer": "tests",
@@ -544,7 +544,7 @@
   {
     "id": "operator-parameter-call-written-as-callback-copy",
     "construct": "TLA+ renderer: definitions with operator parameters written as authored",
-    "file": "Sources/SwiftTLACompiler/Specialize/Specializer.swift",
+    "file": "Sources/Compiler/Specialize/Specializer.swift",
     "find": "            parameterCalls[function, default: [:]][target] = origin",
     "replace": "            directCalls[function, default: []].insert(target)",
     "expect_layer": "tests",
@@ -554,7 +554,7 @@
   {
     "id": "emitter-mirrors-an-authored-record-again",
     "construct": "authored record: the author's struct is the only storage",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/NativeTypeDeclarations.swift",
+    "file": "Sources/Compiler/Backends/Swift/NativeTypeDeclarations.swift",
     "find": "                nominalRecords.append(type)\n",
     "replace": "                nominalRecords.append(type)\n                names[type] = \"Mirror\\(records.count)\"\n                records.append(type)\n",
     "expect_layer": "tests",
@@ -564,7 +564,7 @@
   {
     "id": "emitter-computes-swift-collections-with-formal-identity",
     "construct": "authored collection: a Swift Set or Dictionary of the model's own types is computed as the author spelled it",
-    "file": "Sources/SwiftTLACompiler/Driver/MacroCompilation.swift",
+    "file": "Sources/Compiler/Driver/MacroCompilation.swift",
     "find": "            swift.insert(type)",
     "replace": "            switch type {\n            case .set(.named), .dictionary(.named, .set(.named)):\n                formal.insert(type)\n            default:\n                swift.insert(type)\n            }",
     "expect_layer": "tests",
@@ -574,7 +574,7 @@
   {
     "id": "helper-call-lambda-loses-its-parameter",
     "construct": "TLA+ renderer: a LAMBDA passed for a helper's closure parameter",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "        return \"LAMBDA \\(parameters.joined(separator: \", \")) : \\(value)\"",
     "replace": "        return \"LAMBDA \\(parameters.dropFirst().joined(separator: \", \")) : \\(value)\"",
     "expect_layer": "tests",
@@ -604,7 +604,7 @@
   {
     "id": "helper-conditional-swaps-its-branches",
     "construct": "Parser: Swift's conditional `c ? a : b` in a helper function",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser.swift",
     "find": "            return .ifThenElse(condition, yes, no)",
     "replace": "            return .ifThenElse(condition, no, yes)",
     "expect_layer": "tests",
@@ -614,7 +614,7 @@
   {
     "id": "derived-key-symmetry-ignores-the-configuration",
     "construct": "TLA+ export: symmetry derived from a key type parameter",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/DerivedKeySymmetry.swift",
+    "file": "Sources/Compiler/Backends/TLA/DerivedKeySymmetry.swift",
     "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
     "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
     "expect_layer": "tests",
@@ -634,7 +634,7 @@
   {
     "id": "typeok-drops-a-record-field",
     "construct": "TLA+ export: TypeOK from the state variables' resolved types",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TypeOKRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
     "find": "let names = fields.map { Operand.literal(.string($0.name)) }",
     "replace": "let names = fields.dropLast().map { Operand.literal(.string($0.name)) }",
     "expect_layer": "tests",
@@ -644,7 +644,7 @@
   {
     "id": "shared-type-qualified-by-model",
     "construct": "@TLAShared types in generated Swift",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "if model.sharedTypeNames.contains(name) { return name }",
     "replace": "if model.sharedTypeNames.contains(name) && name.isEmpty { return name }",
     "expect_layer": "tests",
@@ -654,7 +654,7 @@
   {
     "id": "shared-record-not-linked",
     "construct": "@TLAShared records in a model's types",
-    "file": "Sources/SwiftTLACompilerSupport/SourceDeclarationTypes.swift",
+    "file": "Sources/CompilerSupport/SourceDeclarationTypes.swift",
     "find": "if let record = declaration.as(StructDeclSyntax.self) { structs[record.name.text] = record }",
     "replace": "if let record = declaration.as(StructDeclSyntax.self), record.name.text.isEmpty { structs[record.name.text] = record }",
     "expect_layer": "tests",
@@ -664,7 +664,7 @@
   {
     "id": "shared-type-linked-by-incidental-name",
     "construct": "@TLAShared linkage from type positions",
-    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "file": "Sources/CompilerSupport/LinkedDeclarations.swift",
     "find": "        let finder = TypeNameFinder(viewMode: .sourceAccurate)\n        finder.walk(syntax)\n        return finder.names",
     "replace": "        syntax.tokens(viewMode: .sourceAccurate).compactMap {\n            if case .identifier = $0.tokenKind { return $0 }\n            return nil\n        }",
     "expect_layer": "tests",
@@ -674,7 +674,7 @@
   {
     "id": "shared-type-linkage-picks-the-first-candidate",
     "construct": "@TLAShared declarations with colliding Swift names",
-    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "file": "Sources/CompilerSupport/LinkedDeclarations.swift",
     "find": "                sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
     "replace": "                if sharedSources[entry.tlaSwiftName] == nil {\n                    sharedSources[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]\n                }",
     "expect_layer": "tests",
@@ -684,7 +684,7 @@
   {
     "id": "refinement-binding-enum-literal-untyped",
     "construct": "Refinement Bind/Map of an enum literal",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "try checkOperand(expression, expected: binding.expectedType ?? .unknown)",
     "replace": "try checkOperand(expression, expected: .unknown)",
     "expect_layer": "tests",
@@ -694,7 +694,7 @@
   {
     "id": "definition-order-places-dependency-on-instance-reader-early",
     "construct": "compile-time algorithm run by the export: definition declaration order (DependencyOrder)",
-    "file": "Sources/SwiftTLACompiler/IR/LoweredModule.swift",
+    "file": "Sources/Compiler/IR/LoweredModule.swift",
     "find": "positions[$0] ?? (second ? nil : position + 1)",
     "replace": "positions[$0] ?? nil",
     "expect_layer": "tests",
@@ -704,7 +704,7 @@
   {
     "id": "define-section-keeps-function-called-from-outside",
     "construct": "compile-time algorithm run by the export: PlusCal define section (ShortestTraceSearch, PostOrderClosure)",
-    "file": "Sources/SwiftTLACompiler/IR/LoweredModule.swift",
+    "file": "Sources/Compiler/IR/LoweredModule.swift",
     "find": "let section = candidates.filter { !calledFromOutside[$0 - 1] }",
     "replace": "let section = candidates",
     "expect_layer": "tests",
@@ -714,7 +714,7 @@
   {
     "id": "import-closure-drops-direct-imports",
     "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
-    "file": "Sources/SwiftTLACompiler/IR/LoweredModule.swift",
+    "file": "Sources/Compiler/IR/LoweredModule.swift",
     "find": "from: directImports.compactMap { numbers[$0] })",
     "replace": "from: [])",
     "expect_layer": "tests",
@@ -724,7 +724,7 @@
   {
     "id": "state-reading-closure-ignores-initializer-calls",
     "construct": "compile-time algorithm run by the export: functions called against substituted initial state (ShortestTraceSearch)",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "from: ResolvedFunction.calledFunctions(in: roots).map { $0.ordinal + 1 })",
     "replace": "from: [])",
     "expect_layer": "tests",
@@ -734,7 +734,7 @@
   {
     "id": "initializer-order-returns-declaration-order",
     "construct": "Initializer dependency order consumed by the production lowerer",
-    "file": "Sources/SwiftTLACompiler/Lower/Lowerer.swift",
+    "file": "Sources/Compiler/Lower/Lowerer.swift",
     "find": "return ordering.order.map { declared[$0 - 1] }",
     "replace": "return declared",
     "expect_layer": "tests",
@@ -744,7 +744,7 @@
   {
     "id": "call-cycles-forget-self-calls",
     "construct": "compile-time algorithm run by the compiler: recursive functions (CallCycles)",
-    "file": "Sources/SwiftTLACompiler/Specialize/CallCycles.swift",
+    "file": "Sources/Compiler/Specialize/CallCycles.swift",
     "find": "components.members(of: components.component(of: NodeID(node))).count > 1 || successors[node].contains(node)",
     "replace": "components.members(of: components.component(of: NodeID(node))).count > 1",
     "expect_layer": "tests",
@@ -754,7 +754,7 @@
   {
     "id": "sequence-mapping-offset-index",
     "construct": "SequenceMapping over 1...n in generated Swift",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "let \\(binder(binding)): \\(nativeIntType) = _offset + 1",
     "replace": "let \\(binder(binding)): \\(nativeIntType) = _offset + 2",
     "expect_layer": "tests",
@@ -774,7 +774,7 @@
   {
     "id": "variant-case-exported-without-tag",
     "construct": "enum with payloads: a case's tagged record",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+RecursiveData.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser+RecursiveData.swift",
     "find": "var fields: [StateRecordExpression.Field] = [.init(name: declared.tagField, value: .value(.string(declared.tag)))]",
     "replace": "var fields: [StateRecordExpression.Field] = []",
     "expect_layer": "tests",
@@ -784,7 +784,7 @@
   {
     "id": "variant-switch-reads-wrong-payload-position",
     "construct": "switch with payload bindings: TLA+ CASE and LET",
-    "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
+    "file": "Sources/Compiler/IR/CompiledEnums+Variants.swift",
     "find": "?? .tupleElement(index + 1)",
     "replace": "?? .tupleElement(index)",
     "expect_layer": "tests",
@@ -794,7 +794,7 @@
   {
     "id": "variant-switch-binds-payload-in-reverse",
     "construct": "switch with payload bindings: generated Swift",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "for slot in arm.slots {",
     "replace": "for slot in arm.slots.reversed() {",
     "expect_layer": "tests",
@@ -804,7 +804,7 @@
   {
     "id": "variant-typeok-skips-payload",
     "construct": "TypeOK of an enum with payloads",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TypeOKRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
     "find": "            conjuncts += try zip(reads, item.payload).compactMap { read, type in",
     "replace": "            conjuncts += try zip(reads, item.payload).dropFirst(item.payload.count).compactMap { read, type in",
     "expect_layer": "tests",
@@ -814,7 +814,7 @@
   {
     "id": "variant-start-from-every-value",
     "construct": "start chosen from every value of an enum with payloads",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+RecursiveData.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser+RecursiveData.swift",
     "find": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all\",",
     "replace": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all_\",",
     "expect_layer": "tests",
@@ -824,7 +824,7 @@
   {
     "id": "engine-generator-omits-model-members",
     "construct": "Engine generator inserts the formatted model member expansion",
-    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "file": "Sources/ModelExpansion/MacroExpansionHost.swift",
     "find": "guard !members.isEmpty else { return expanded.description }",
     "replace": "guard members.isEmpty else { return expanded.description }",
     "expect_layer": "tests",
@@ -844,7 +844,7 @@
   {
     "id": "host-table-drops-conformance",
     "construct": "macro tables: declarations, the plugin's list and the generator host's table",
-    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "file": "Sources/ModelExpansion/MacroExpansionHost.swift",
     "find": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self, conformances: [\"_AuthoredModelState\"]),",
     "replace": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self),",
     "expect_layer": "tests",
@@ -854,7 +854,7 @@
   {
     "id": "typed-library-call-omits-import",
     "construct": "Typed call routes to its linked authored library",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser+StructModel.swift",
     "find": "        specification.moduleInstances += try parser.linkedLibraryInstances()",
     "replace": "        _ = try parser.linkedLibraryInstances()",
     "expect_layer": "tests",
@@ -864,7 +864,7 @@
   {
     "id": "linked-library-keeps-one-metatype-per-short-name",
     "construct": "Resolution of linked authored Swift library names",
-    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "file": "Sources/CompilerSupport/LinkedDeclarations.swift",
     "find": "                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
     "replace": "                libraries[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]",
     "expect_layer": "tests",
@@ -874,7 +874,7 @@
   {
     "id": "declaration-plugin-drops-library-macro",
     "construct": "Declaration plugin inventory",
-    "file": "Sources/SwiftTLADeclarationPlugin/Plugin.swift",
+    "file": "Sources/DeclarationPlugin/Plugin.swift",
     "find": "        LibraryMacro.self,\n",
     "replace": "",
     "expect_layer": "tests",
@@ -884,7 +884,7 @@
   {
     "id": "standard-function-range-drops-values",
     "construct": "Typed finite function image",
-    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "file": "Sources/StandardLibraries/FunctionOperators.swift",
     "find": "Swift.Set(function.keys.map { key in function[key]! })",
     "replace": "Swift.Set<Value>()",
     "expect_layer": "tests",
@@ -894,7 +894,7 @@
   {
     "id": "standard-function-restrict-ignores-domain",
     "construct": "Typed finite function restriction",
-    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "file": "Sources/StandardLibraries/FunctionOperators.swift",
     "find": "Swift.Dictionary(uniqueKeysWithValues: domain.map { key in (key, function[key]!) })",
     "replace": "Swift.Dictionary(uniqueKeysWithValues: function.keys.map { key in (key, function[key]!) })",
     "expect_layer": "tests",
@@ -904,7 +904,7 @@
   {
     "id": "standard-zero-based-length-always-empty",
     "construct": "Typed zero-based sequence length",
-    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "file": "Sources/StandardLibraries/ZeroBasedSequenceOperators.swift",
     "find": "        sequence.count",
     "replace": "        0",
     "expect_layer": "tests",
@@ -914,7 +914,7 @@
   {
     "id": "standard-utility-sequence-image-empty",
     "construct": "Typed sequence image",
-    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "file": "Sources/StandardLibraries/CollectionOperators.swift",
     "find": "Swift.Set(sequence)",
     "replace": "Swift.Set<Element>()",
     "expect_layer": "tests",
@@ -924,7 +924,7 @@
   {
     "id": "standard-utility-last-selects-first",
     "construct": "Typed last element selection",
-    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "file": "Sources/StandardLibraries/CollectionOperators.swift",
     "find": "sequence[sequence.count - 1]",
     "replace": "sequence[0]",
     "expect_layer": "tests",
@@ -964,7 +964,7 @@
   {
     "id": "standard-zero-based-order-skips-first-index",
     "construct": "Typed recursive zero-based sequence comparison",
-    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "file": "Sources/StandardLibraries/ZeroBasedSequenceOperators.swift",
     "find": "isLexLeq(left, right, index + 1)",
     "replace": "isLexLeq(left, right, index + 2)",
     "expect_layer": "tests",
@@ -974,7 +974,7 @@
   {
     "id": "linked-formal-operator-missing-recursion-declaration",
     "construct": "A recursive typed helper in an imported TLA+ module",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "definitionsBeforeInstances: (formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] })",
     "replace": "definitionsBeforeInstances: (formalRecursion.filter { _ in false } + module.definitionsBeforeInstances.map { definitions[$0] })",
     "expect_layer": "tests",
@@ -984,7 +984,7 @@
   {
     "id": "resolved-call-skips-checked-overflow",
     "construct": "The checked arithmetic operation in a resolved callback of a recursive fold",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands)",
     "replace": "let failure = result",
     "expect_layer": "tests",
@@ -994,7 +994,7 @@
   {
     "id": "checked-helper-definition-left-in-pluscal-translation",
     "construct": "A checked helper called from an authored PlusCal guard",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/ModuleRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
     "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
     "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
     "expect_layer": "tests",
@@ -1004,7 +1004,7 @@
   {
     "id": "typed-empty-boolean-set-loses-its-element",
     "construct": "An explicitly typed empty Swift set passed to a polymorphic helper",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser.swift",
     "find": "return .typedEmptySet(.init(element))",
     "replace": "return element == .bool ? .setLiteral([]) : .typedEmptySet(.init(element))",
     "expect_layer": "tests",
@@ -1014,7 +1014,7 @@
   {
     "id": "standard-zero-based-rotation-negative-remainder",
     "construct": "Typed zero-based rotation at a negative shift",
-    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "file": "Sources/StandardLibraries/ZeroBasedSequenceOperators.swift",
     "find": "return remainder < 0 ? remainder + count : remainder",
     "replace": "return remainder < 0 ? 0 - remainder : remainder",
     "expect_layer": "tests",
@@ -1024,7 +1024,7 @@
   {
     "id": "concrete-record-swaps-type-arguments",
     "construct": "Concrete generic Swift record fields",
-    "file": "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift",
+    "file": "Sources/Compiler/Frontend/SourceTypeResolver.swift",
     "find": "zip(parameters, spellings.map { TypeSyntax(stringLiteral: $0) })",
     "replace": "zip(parameters, spellings.reversed().map { TypeSyntax(stringLiteral: $0) })",
     "expect_layer": "tests",
@@ -1034,7 +1034,7 @@
   {
     "id": "unspecialized-record-missing-location",
     "construct": "Missing type arguments on an authored Swift record",
-    "file": "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift",
+    "file": "Sources/Compiler/Frontend/SourceTypeResolver.swift",
     "find": "throw arguments == nil ? located(diagnostic, at: declaration.name) : diagnostic",
     "replace": "throw diagnostic",
     "expect_layer": "tests",
@@ -1044,7 +1044,7 @@
   {
     "id": "fold-local-read-captures-outer-parameter",
     "construct": "Lexical value parameter of a scoped recursive authored helper",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser+HelperFunctions.swift",
     "find": "let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),",
     "replace": "let localScope = recursiveScope.extending(binding: name, to: .variable(name),",
     "expect_layer": "tests",
@@ -1054,7 +1054,7 @@
   {
     "id": "fold-recurses-before-mapping",
     "construct": "Order of higher-order operands in a scoped set fold",
-    "file": "Sources/SwiftTLAStandardLibraries/FoldOperators.swift",
+    "file": "Sources/StandardLibraries/FoldOperators.swift",
     "find": "return combine(mapping(selected), iter(elements.subtracting(Set([selected]))))",
     "replace": "let accumulated = iter(elements.subtracting(Set([selected])))\n            return combine(mapping(selected), accumulated)",
     "expect_layer": "tests",
@@ -1064,7 +1064,7 @@
   {
     "id": "pluscal-define-omits-transitive-outside-reachability",
     "construct": "PlusCal definition placement around a mutually recursive call graph",
-    "file": "Sources/SwiftTLACompiler/IR/LoweredModule.swift",
+    "file": "Sources/Compiler/IR/LoweredModule.swift",
     "find": "        let section = candidates.filter { !calledFromOutside[$0 - 1] }",
     "replace": "        _ = calledFromOutside\n        let section = candidates",
     "expect_layer": "tests",
@@ -1074,7 +1074,7 @@
   {
     "id": "resolved-call-graph-ignores-domain-guard",
     "construct": "Resolved function recursion and PlusCal placement through domain guards",
-    "file": "Sources/SwiftTLACompiler/Specialize/CallCycles.swift",
+    "file": "Sources/Compiler/Specialize/CallCycles.swift",
     "find": "        Self.calledFunctions(in: [body] + (domainGuard.map { [$0] } ?? []))",
     "replace": "        Self.calledFunctions(in: [body])",
     "expect_layer": "tests",
@@ -1084,7 +1084,7 @@
   {
     "id": "linked-library-helper-loses-instance-dependency",
     "construct": "authored library calls across module instances",
-    "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift",
+    "file": "Sources/Compiler/Frontend/ModelParser+HelperFunctions.swift",
     "find": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }\n            + (helperLibraryDependencies ?? []).sorted()",
     "replace": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }",
     "expect_layer": "tests",
@@ -1094,7 +1094,7 @@
   {
     "id": "linked-export-discards-nested-instance-path",
     "construct": "compiler-owned imports through nested module instances",
-    "file": "Sources/SwiftTLACompiler/IR/LoweredModule.swift",
+    "file": "Sources/Compiler/IR/LoweredModule.swift",
     "find": "        var path = [importName]",
     "replace": "        guard qualifiers.isEmpty else { return nil }\n        var path = [importName]",
     "expect_layer": "tests",
@@ -1104,7 +1104,7 @@
   {
     "id": "checked-operator-callback-drops-state-capture",
     "construct": "ordered checked results from operator parameters that read state",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "case .stateVariable(let id):\n                stateCaptures.insert(id)\n                return success(stateParameter(id))",
     "replace": "case .stateVariable:\n                return nil",
     "expect_layer": "tests",
@@ -1124,7 +1124,7 @@
   {
     "id": "authored-model-allows-custom-swift-identity",
     "construct": "source validation of Swift identity for enum state",
-    "file": "Sources/SwiftTLACompiler/Driver/MacroCompilation.swift",
+    "file": "Sources/Compiler/Driver/MacroCompilation.swift",
     "find": "        try Self.rejectCustomEquality(program: program, surface: surface)",
     "replace": "",
     "expect_layer": "tests",
@@ -1134,7 +1134,7 @@
   {
     "id": "pluscal-drops-translator-termination-definition",
     "construct": "selected Termination operator in an exported PlusCal translation",
-    "file": "Sources/SwiftTLACompiler/Backends/PlusCal/PlusCalTranslationSection.swift",
+    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
     "find": "guard declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
     "replace": "guard !declaration.names.contains(\"Termination\"),\n                  declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
     "expect_layer": "tests",
@@ -1144,7 +1144,7 @@
   {
     "id": "pluscal-embedded-spec-retains-default-fairness",
     "construct": "fairness profile in a PlusCal file and its bundled translation",
-    "file": "Sources/SwiftTLACompiler/Backends/PlusCal/PlusCalTranslationSection.swift",
+    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
     "find": "body[baseline] = try InspectedSection(definition.source(named: \"Spec\"))",
     "replace": "_ = (baseline, definition)",
     "expect_layer": "tests",
@@ -1154,7 +1154,7 @@
   {
     "id": "tuple-view-start-skips-admission",
     "construct": "Validation of externally supplied typed tuple VIEW starts",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Validation.swift",
     "find": "if level == 1 { try Self.__swifttlaValidateViewStart(machine) }",
     "replace": "if level == 0 { try Self.__swifttlaValidateViewStart(machine) }",
     "expect_layer": "tests",
@@ -1164,7 +1164,7 @@
   {
     "id": "pluscal-assert-omits-tlc",
     "construct": "Nested PlusCal assertion",
-    "file": "Sources/SwiftTLACompiler/Lower/Lowerer.swift",
+    "file": "Sources/Compiler/Lower/Lowerer.swift",
     "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
     "replace": "case .assert(let expression):",
     "expect_layer": "tests",
@@ -1204,7 +1204,7 @@
   {
     "id": "type-ok-omits-nested-variant-declaration",
     "construct": "TypeOK predicates for variants nested in payloads",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TypeOKRendering.swift",
+    "file": "Sources/Compiler/Backends/TLA/TypeOKRendering.swift",
     "find": "recursiveDeclaration(names.map(variantPredicateName))",
     "replace": "recursiveDeclaration(names.prefix(1).map(variantPredicateName))",
     "expect_layer": "tests",
@@ -1214,7 +1214,7 @@
   {
     "id": "ordered-call-forgets-scheduled-binding",
     "construct": "Overflow in a scheduled library call with a choice",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }",
     "replace": "guard body.hasOnlyTotalFrameOperations() else { return nil }",
     "expect_layer": "tests",
@@ -1244,7 +1244,7 @@
   {
     "id": "authored-string-equality-binds-caller-operator",
     "construct": "Library binding of native authored string equality",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter.swift",
     "find": "let comparison = \"SwiftTLA._nativeAuthoredStringsEqual(\\(lhs), \\(rhs))\"",
     "replace": "let comparison = \"(\\(lhs) == \\(rhs))\"",
     "expect_layer": "tests",
@@ -1394,7 +1394,7 @@
   {
     "id": "implicit-terminal-case-not-emitted",
     "construct": "Real authored enum case for the compiler-owned terminal edge",
-    "file": "Sources/SwiftTLAModelExpansion/ModelExpansion.swift",
+    "file": "Sources/ModelExpansion/ModelExpansion.swift",
     "find": "                members.append(DeclSyntax(terminal))",
     "replace": "                // The terminal remains in the expansion's internal case inventory only.",
     "expect_layer": "tests",
@@ -1404,7 +1404,7 @@
   {
     "id": "left-fold-checks-wrong-end",
     "construct": "TLA+ checked left reduction",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "let position = foldPosition(fold.direction, index: index, sequence: \"\\(setup)[1]\")",
     "replace": "let position = foldPosition(.right, index: index, sequence: \"\\(setup)[1]\")",
     "expect_layer": "tests",
@@ -1414,7 +1414,7 @@
   {
     "id": "checked-sequence-fold-stores-base",
     "construct": "TLA+ checked intrinsic fold: successful assignment uses the returned cell",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter.swift",
     "find": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
     "replace": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
     "expect_layer": "tests",
@@ -1424,7 +1424,7 @@
   {
     "id": "authored-string-selected-read-throws",
     "construct": "Generated selected initial value for an authored String",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
     "find": "let effect = storesAuthoredString(id) ? \"\" : \"try \"",
     "replace": "let effect = \"try \"",
     "expect_layer": "tests",
@@ -1434,7 +1434,7 @@
   {
     "id": "generated-record-keys-use-client-equality",
     "construct": "Exact field names in the generated record decoder",
-    "file": "Sources/SwiftTLACompilerSupport/NativeRecordValueMembers.swift",
+    "file": "Sources/CompilerSupport/NativeRecordValueMembers.swift",
     "find": "\"record.fields[\\($0.offset)].name.utf8.elementsEqual(\\(String(reflecting: $0.element)).utf8)\"",
     "replace": "\"record.fields[\\($0.offset)].name == \\(String(reflecting: $0.element))\"",
     "expect_layer": "tests",
@@ -1444,7 +1444,7 @@
   {
     "id": "preferred-initializer-loses-field-type",
     "construct": "Preferred initial values retain the authored field type",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
     "find": "let native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource",
     "replace": "let native: String\n            if case .dictionary(let key, let element) = type, typeDeclarations.usesFormalIdentity(type) {\n                native = \"(\\(valueSource) as [\\(try swiftType(key)): \\(try swiftType(element))])\"\n            } else {\n                native = needsType ? \"(\\(valueSource) as \\(try swiftType(type)))\" : valueSource\n            }",
     "expect_layer": "tests",
@@ -1454,7 +1454,7 @@
   {
     "id": "preferred-zero-based-sequence-loses-native-type",
     "construct": "Preferred initial values for zero-based sequence fields",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
     "find": "let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)",
     "replace": "let needsType = needsStateProjection(field.id)",
     "expect_layer": "tests",
@@ -1464,7 +1464,7 @@
   {
     "id": "control-label-preserves-reserved-spelling",
     "construct": "PlusCal control label and translated operator identity",
-    "file": "Sources/SwiftTLACompiler/Lower/DeclTable.swift",
+    "file": "Sources/Compiler/Lower/DeclTable.swift",
     "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
@@ -1514,7 +1514,7 @@
   {
     "id": "every-instance-hash-is-a-custom-witness",
     "construct": "classification of Swift Hashable witnesses",
-    "file": "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift",
+    "file": "Sources/Compiler/Driver/ModelSourceCompiler.swift",
     "find": "switch function.name.text {\n            case \"hash\":",
     "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n            switch function.name.text {\n            case \"hash\":",
     "expect_layer": "tests",
@@ -1524,7 +1524,7 @@
   {
     "id": "custom-record-witness-matches-a-sibling-by-leaf-name",
     "construct": "qualified identity of the declaration owning a custom Swift witness",
-    "file": "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift",
+    "file": "Sources/Compiler/Driver/ModelSourceCompiler.swift",
     "find": "if customEquality.records.contains(record.declarationName) {",
     "replace": "if customEquality.records.contains(record.declarationName)\n                || customEquality.records.contains(where: { $0.split(separator: \".\").last == Substring(record.shortName) }) {",
     "expect_layer": "tests",
@@ -1534,7 +1534,7 @@
   {
     "id": "resolved-instance-name-falls-back-to-raw-source",
     "construct": "compiler-owned instance name validation",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter+Instances.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter+Instances.swift",
     "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias)\",\n                expected: \"a valid instance alias, module name and substitution parameter names\",\n                actual: \"alias '\\(alias)', module '\\(module)', parameters \\(bindings.map(\\.0))\",\n                nextSafeAction: \"Use valid formal names and resolve the module instance again.\")",
     "replace": "return legacyInstance()",
     "expect_layer": "tests",
@@ -1544,7 +1544,7 @@
   {
     "id": "let-value-binding-leaks-to-sibling-operand",
     "construct": "lexical value binding lifetime during operand checking",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "                case .restoreValueBinding(let outer):\n                    bindings[outer.id] = outer.type\n                    bindingSources[outer.id] = outer.source\n                    bindingDomains[outer.id] = outer.domain",
     "replace": "                case .restoreValueBinding: break",
     "expect_layer": "tests",
@@ -1554,7 +1554,7 @@
   {
     "id": "invalid-refinement-name-is-emitted-as-opaque-definition",
     "construct": "compiler-owned forwarding declaration names",
-    "file": "Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter+Instances.swift",
+    "file": "Sources/Compiler/Backends/TLA/TLAEmitter+Instances.swift",
     "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias).forwarding.\\(definition)\", expected: \"a valid formal alias, member and definition name\",\n                actual: \"\\(definition) == \\(alias)!\\(member)\", nextSafeAction: \"Use valid formal names for the forwarded definition.\")",
     "replace": "return .rendered(\"\\(definition) == \\(alias)!\\(member)\")",
     "expect_layer": "tests",
@@ -1594,7 +1594,7 @@
   {
     "id": "authored-type-spelling-uses-debug-nesting-limit",
     "construct": "authored type spelling parser depth",
-    "file": "Sources/SwiftTLACompilerSupport/AuthoredSwiftSource.swift",
+    "file": "Sources/CompilerSupport/AuthoredSwiftSource.swift",
     "find": "var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)",
     "replace": "var parser = Parser(source, maximumNestingLevel: grammar == .type ? 20 : maximumNestingLevel)",
     "expect_layer": "tests",
@@ -1664,7 +1664,7 @@
   {
     "id": "conversion-route-published-unchecked",
     "construct": "value entering a union: publication",
-    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
+    "file": "Sources/Compiler/IR/IRProgram.swift",
     "find": "        try validateProjections()\n",
     "replace": "",
     "expect_layer": "tests",
@@ -1674,7 +1674,7 @@
   {
     "id": "finite-member-conversion-takes-first-alternative",
     "construct": "finite value entering a union",
-    "file": "Sources/SwiftTLACompiler/IR/CompiledTypeInputs.swift",
+    "file": "Sources/Compiler/IR/CompiledTypeInputs.swift",
     "find": "targets.firstIndex(of: source).map(ResolvedUnionInjection.alternative) ?? .members",
     "replace": "targets.firstIndex(of: source).map(ResolvedUnionInjection.alternative) ?? .alternative(0)",
     "expect_layer": "tests",
@@ -1684,7 +1684,7 @@
   {
     "id": "variant-switch-accepts-foreign-declaration",
     "construct": "switch over an enum with payloads",
-    "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
+    "file": "Sources/Compiler/IR/CompiledEnums+Variants.swift",
     "find": "guard declared == variant else {",
     "replace": "guard declared.name == variant.name else {",
     "expect_layer": "tests",
@@ -1694,7 +1694,7 @@
   {
     "id": "sibling-scope-read-accepted-by-type-checker",
     "construct": "lexical scope: lowered program entering type checking",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "        try inputs.requireBindersInScope()\n",
     "replace": "",
     "expect_layer": "tests",
@@ -1704,7 +1704,7 @@
   {
     "id": "sibling-scope-read-published",
     "construct": "lexical scope: publication of the specialized program",
-    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
+    "file": "Sources/Compiler/IR/IRProgram.swift",
     "find": "        var scopes = BinderScopeCheck(parameters: layout.parameters)\n        for root in roots { try scopes.require(root.expression, in: root.scope, at: path(of: root.scope.owner)) }\n",
     "replace": "",
     "expect_layer": "tests",
@@ -1714,7 +1714,7 @@
   {
     "id": "quantified-capture-reaches-recursive-call",
     "construct": "lexical scope: captures of a local operator",
-    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "file": "Sources/Compiler/TypeCheck/TypeChecker.swift",
     "find": "            values = localCaptures[id] ?? [:]\n",
     "replace": "            values = (dependencies?.operators ?? []).union([id]).reduce(into: [:]) { captured, dependency in\n                captured.merge(localCaptures[dependency] ?? [:]) { current, _ in current }\n            }\n",
     "expect_layer": "tests",
@@ -1724,7 +1724,7 @@
   {
     "id": "quantified-capture-reaches-later-lambda",
     "construct": "lexical scope: transitive captures of a lambda",
-    "file": "Sources/SwiftTLACompiler/IR/IRExpr+Operators.swift",
+    "file": "Sources/Compiler/IR/IRExpr+Operators.swift",
     "find": "required.bindings.intersection(definition.enclosingBindings)",
     "replace": "required.bindings.union(definition.capturedBindings)",
     "expect_layer": "tests",
@@ -1734,7 +1734,7 @@
   {
     "id": "variant-literal-ignores-field-names",
     "construct": "enum with payloads: a case's tagged record",
-    "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
+    "file": "Sources/Compiler/IR/CompiledEnums+Variants.swift",
     "find": "guard let declared, fields == declared.recordFieldNames else {",
     "replace": "guard let declared, fields.count == declared.recordFieldNames.count else {",
     "expect_layer": "tests",

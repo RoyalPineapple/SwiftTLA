@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks every row of the word table against real Swift and against TLC.
 
-For each row of Tests/SwiftTLAGateTests/WordTable/rows.txt this
+For each row of Tests/GateTests/WordTable/rows.txt this
   1. runs the expression as plain Swift on every combination of small values, built with and
      without optimisation; a run that stops the program is recorded as a crash at that point;
   2. exports the same expression through the gate as a TLA+ definition;
@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROWS = os.path.join(ROOT, "Tests/SwiftTLAGateTests/WordTable/rows.txt")
+ROWS = os.path.join(ROOT, "Tests/GateTests/WordTable/rows.txt")
 
 UNIVERSE = {
     "Int": "[-2, -1, 0, 1, 2, 3]",

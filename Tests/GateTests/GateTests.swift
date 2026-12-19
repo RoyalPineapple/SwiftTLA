@@ -1,0 +1,474 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+/// Swift source in, checked model out, and from there the same TLA+ the export tests pin down.
+@Suite struct GateTests {
+    static func golden(_ folder: String, _ name: String) throws -> String {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("ExportTests/Goldens/\(folder)/\(name).tla")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    static func model(_ source: String) throws -> Model {
+        let result = Gate.check(source: source, file: "Model.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try #require(result.models.first)
+    }
+
+    static let counter = """
+        @TLAModel struct Counter {
+            static let limit = 5
+            var count = 0
+
+            @Action mutating func add(@In(1...3) amount: Int) throws {
+                try #when(count + amount <= Self.limit)
+                count += amount
+            }
+
+            @Invariant var bounded: Bool { count <= Self.limit }
+        }
+        """
+
+    @Test func counterSourceBecomesTheGoldenModule() throws {
+        #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
+    }
+
+    @Test func aLaterStatementSeesAnEarlierAssignment() throws {
+        let source = """
+            @TLAModel struct Counter {
+                static let limit = 5
+                var count = 0
+                var steps = 0
+
+                @Action mutating func add(@In(1...3) amount: Int) throws {
+                    try #when(count + amount <= Self.limit)
+                    count += amount
+                    if count == Self.limit { steps = 0 } else { steps += 1 }
+                }
+
+                @Action @Fair mutating func reset() throws {
+                    try #when(count == Self.limit)
+                    count = 0
+                }
+
+                @Invariant var bounded: Bool { count <= Self.limit }
+            }
+            """
+        #expect(try Self.model(source).exported().tla == Self.golden("CounterWithSteps", "Counter"))
+    }
+
+    @Test func divisionSourceBecomesTheGoldenModule() throws {
+        let source = """
+            @TLAModel struct Divider {
+                var count = 7
+                var last = 0
+
+                @Action mutating func divide(@In(-2...2) by: Int) throws {
+                    try #when(by != 0 && count / by > -10)
+                    last = count % by
+                    count = count / by
+                }
+
+                @Invariant var truncates: Bool {
+                    -7 / 2 == -3 && (-7 % 2 == -1 && (7 / -2 == -3 && (7 % -2 == 1 && true)))
+                }
+            }
+            """
+        #expect(try Self.model(source).exported().tla == Self.golden("Divider", "Divider"))
+    }
+
+    @Test func chooseAndOptionalSourceBecomesTheGoldenModule() throws {
+        let source = """
+            @TLAModel struct Seats {
+                var free: Set<Int> = Set(1...3)
+                var holder: Int?
+
+                @Action mutating func take() throws {
+                    try #when(holder == nil)
+                    try #when(!free.isEmpty)
+                    let pick = #choose(from: free) { seat in free.allSatisfy { other in seat <= other } }
+                    holder = pick
+                    free = free.subtracting(free.filter { seat in seat == pick })
+                }
+
+                @Action mutating func give() throws {
+                    try #when(holder != nil)
+                    free = free.union((1...3).filter { seat in seat == holder! })
+                    holder = nil
+                }
+
+                @Invariant var heldSeatIsNotFree: Bool { holder == nil || !free.contains(holder!) }
+            }
+            """
+        let model = try Self.model(source)
+        // Two closures use the name `seat`; each gets its own TLA+ name so neither can capture.
+        #expect(model.locals.map { $0.name.tla ?? $0.name.swift } == ["seat", "other", "pick", "seat2", "seat3"])
+        #expect(try model.exported().tla.contains("LET pick == CHOOSE seat \\in free : \\A other \\in free : seat <= other IN "))
+    }
+
+    @Test func ifLetNamesTheValueInsideItsArm() throws {
+        let source = """
+            @TLAModel struct Slot {
+                var held: Int?
+                var last = 0
+
+                @Action mutating func clear() throws {
+                    if let value = held { last = value }
+                    held = nil
+                }
+
+                @Action mutating func put(@In(1...2) value: Int) throws {
+                    try #when(held == nil)
+                    held = value
+                }
+            }
+            """
+        let exported = try Self.model(source).exported()
+        #expect(exported.tla.contains("IF ~held = None THEN LET value == held IN "), "\(exported.tla)")
+        // The unwrap sits under its own test, so the trap condition is trivially true but written.
+        #expect(exported.tla.contains("clear_defined == ~held = None => held /= None"))
+    }
+
+    /// The negative table: one refused construct per row, with the place the message points at.
+    @Test(arguments: [
+        ("var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
+        ("var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
+        ("var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
+        ("var count: Int", "Give the property its starting value here or in `init`.", "var count: Int"),
+        ("var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
+        ("var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
+        ("var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
+        ("var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
+        ("var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
+        ("var a = 0\n    @Action mutating func f() throws { a += 1; try #when(a < 3) }",
+            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
+        ("var a = 0\n    @Action mutating func f() throws { if a > 0 { a = 0 }; try #when(a < 3) }",
+            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
+        ("var a = 0\n    @Action mutating func f() throws { a = 1; if a > 0 { try #when(a < 3) } }",
+            "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
+        ("var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
+            "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
+        ("var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
+        ("var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
+        ("var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.shuffled() }", "`.shuffled(...)` on set(int) is not in the subset.",
+            "shuffled"),
+        ("var d: [Int: Int] = [:]\n    var n: Int { d.values.count(where: { $0 > 0 }) }",
+            "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`.", "count"),
+        ("enum E { case a(Int) }\n    var e = 0", "A case that carries values is not in the subset yet.", "a(Int)"),
+        ("enum E { case a }\n    var e: E = .b", "`E` has no case `b`.", ".b"),
+        ("enum E { case a }\n    var e = E.a\n    @Action mutating func f(x: E) { e = x }",
+            "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
+        ("var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
+        ("var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
+            "var twice: Int { if a > 0 { return 1 } }"),
+        ("var a = 0\n    var twice: Int { var b = a; return b * 2 }", "A local is `let name = value` in the subset.", "var b = a"),
+        ("var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
+        ("var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
+        ("var a = 0\n    mutating func bump() { a += 1 }",
+            "A function that is not an `@Action` returns a value and changes nothing, in the subset.", "bump"),
+        ("struct P: Hashable { var x: Int }\n    var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
+            "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
+        ("struct P: Hashable { var x: Int }\n    var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
+        ("struct P: Hashable { var x = 0 }\n    var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
+        ("var d: [Int: Int] = [1: 2, 1: 3]", "This key is in the literal twice; Swift stops the program there.", "1"),
+        ("var d = [:]", "An empty literal needs a place that says its type, such as a typed property.", "[:]"),
+        ("var d: [Int: Int] = Dictionary(uniqueKeysWithValues: [1, 2].map { k in (k, k) })",
+            "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set.", "[1, 2]"),
+        ("var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
+            "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.", "map"),
+        ("var a: [Int] = []\n    var b: [Int] { a.reversed() }", "`.reversed(...)` on array(int) is not in the subset.", "reversed"),
+        ("var s: Set<Bool> = []\n    var b: Bool { s.min()! }", "`.min()` is for a set or an array of `Int` in the subset.", "min"),
+        ("var a = 0\n    var b: Int { min(a, 1, 2) }", "`min` takes two `Int`s in the subset.", "min(a, 1, 2)"),
+        ("var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
+        ("var a = 0\n    @Assumption var still: Bool { a == 0 }",
+            "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.", "a == 0"),
+        ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
+        ("var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
+            "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
+            ".sometimes(a == 0)"),
+        ("var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
+            "@Reachable var r: Bool { a == 1 }"),
+        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
+        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "var a: Int"),
+        ("var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
+        ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
+        ("var window: ClosedRange<Int> = 1...3", "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.",
+            "ClosedRange<Int>"),
+        ("var a = 0\n    var same: Bool { (1..<a) == (2..<a) }", "Ranges are not compared in the subset; compare `Set(low...high)`.", "=="),
+        ("var name = \"caf\u{E9}\"", "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently.",
+            "\"caf\u{E9}\""),
+        ("var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
+            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+        ("var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+    ] as [(String, String, String)])
+    func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
+        let source = "@TLAModel struct M {\n    \(member)\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == message)
+        let bytes = Array(source.utf8)[diagnostic.span.utf8]
+        #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    /// The reader knows which operation Swift runs only while the standard words keep their meaning.
+    @Test(arguments: [
+        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("typealias IntegerLiteralType = Int16",
+            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module.", "IntegerLiteralType"),
+        ("extension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
+        ("extension [Int] { var count: Int { 0 } }",
+            "An extension of `[Int]`, which is `Array`, can give a standard word another meaning for every model in the module.", "[Int]"),
+        ("extension Swift.Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Swift.Set`, which is `Set`, can give a standard word another meaning for every model in the module.",
+            "Swift.Set"),
+        ("typealias Bag = Set<Int>\nextension Bag { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Bag`, which is `Set`, can give a standard word another meaning for every model in the module.", "Bag"),
+        ("typealias Bag<T: Hashable> = Swift.Set<T>\ntypealias Sack = Bag<Int>\nextension Sack { var isEmpty: Bool { true } }",
+            "An extension of `Sack`, which is `Set`, can give a standard word another meaning for every model in the module.", "Sack"),
+        ("enum Names { typealias Row = [Int] }\nextension Names.Row { var count: Int { 0 } }",
+            "An extension of `Names.Row`, which is `Array`, can give a standard word another meaning for every model in the module.",
+            "Names.Row"),
+        ("extension Dictionary.Values where Value == Int { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Dictionary.Values`, which is `Dictionary`, can give a standard word another meaning for every model in the module.",
+            "Dictionary.Values"),
+        ("extension Set<Int> { func contains(_ x: Int) -> Bool { false } }",
+            "An extension of `Set<Int>`, which is `Set`, can give a standard word another meaning for every model in the module.", "Set<Int>"),
+        ("#if DEBUG\nextension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }\n#endif",
+            "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
+        ("#if DEBUG\n#else\ntypealias Int = Int8\n#endif",
+            "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
+            "A function named `max` hides the standard one the subset reads.", "max"),
+        ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
+            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+        ("infix operator <>", "A new operator is not in the subset.", "<>"),
+        ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
+        ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+        ("extension M { static func == (l: M, r: M) -> Bool { true } }",
+            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+        ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
+            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+        ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
+    ] as [(String, String, String)])
+    func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
+        let source = "\(declaration)\n@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() { a = 100 + 100 }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == message)
+        let bytes = Array(source.utf8)[diagnostic.span.utf8]
+        #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {
+        let source = """
+            @TLAModel struct M {
+                var low = 0
+                var seen: Set<Int> = []
+                @Action mutating func widen() { seen = Set(low...2); low += 1 }
+                @Action mutating func fixed() { seen = Set(1...3) }
+            }
+
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla.contains("widen_defined == low <= 2"), "\(exported.tla)")
+        #expect(!exported.tla.contains("fixed_defined"))
+    }
+
+    @Test func enumsAndLiteralsBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Crossing.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Crossing.swift")
+        #expect(result.diagnostics.isEmpty)
+        let model = try #require(result.models.first)
+        #expect(model.dump.contains("action change(to: enum(Light) in arrayElements(Light.allCases))"))
+        #expect(model.dump.contains("constant stopped: set(enum(Light)) = set[Light.red]"))
+        let exported = try model.exported()
+        #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Crossing.tla"), encoding: .utf8)))
+    }
+
+    @Test func helpersBecomeDefinitionsAndFollowAnEarlierAssignment() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Thermostat.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Thermostat.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // Before any assignment the helper is called by name.
+        #expect(module.contains("/\\ within(after(by) - 20, 4)"))
+        // After `room = after(by)`, `wanted` must read the new room, so its body is written in place.
+        #expect(module.contains("mode' = (IF after(by) < low THEN \"heat\""))
+        // A parameter that shares a name with an action moves aside; the action keeps its name.
+        #expect(module.contains("after(drift2) == room + drift2"))
+    }
+
+    @Test func structsOfValuesBecomeRecords() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Depot.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Depot.swift")
+        #expect(result.diagnostics.isEmpty)
+        let model = try #require(result.models.first)
+        // An assignment to a part is the whole property with that part replaced.
+        #expect(model.dump.contains("assign shelf = with(shelf, parcel: with(shelf.parcel, stamps: intAdd(shelf.parcel.stamps, 1)))"))
+        let committed = try String(contentsOf: folder.appendingPathComponent("Exported/Depot.tla"), encoding: .utf8)
+        #expect(try model.exported().tla == committed)
+    }
+
+    @Test func dictionariesBecomeFunctions() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Ballot.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Ballot.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // `d[k]!` must find the key; a plain `d[k] = v` reads nothing and so asks for nothing.
+        #expect(module.contains("ask_defined == \\A voter \\in {\"ann\", \"bo\", \"cy\"} : voter \\in DOMAIN asked"))
+        #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
+        // `d[k] == nil` is a test for the key.
+        #expect(module.contains("voter \\notin DOMAIN cast"))
+    }
+
+    @Test func anAssumptionIsAskedOnceBeforeAnyState() throws {
+        let source = """
+            @TLAModel struct M {
+                static let nodes: Set<Int> = Set(1...3)
+                let other: Int
+                var a = 0
+                @Assumption var validOther: Bool { !Self.nodes.contains(other) && 6 / other > 0 }
+                @Action mutating func f() throws { try #when(a < other); a += 1 }
+            }
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty)
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla.contains("validOther_defined == ~other \\in nodes => other /= 0\n\nASSUME validOther_defined\n"))
+        #expect(exported.tla.contains("\n\nASSUME validOther\n"))
+        #expect(!exported.configuration.contains("validOther"))
+        // The model has a property `a`, so the prelude's own parameter moves aside.
+        #expect(exported.tla.contains("SwiftDiv(a_, b) =="))
+    }
+
+    @Test func aTypeAliasIsAnotherNameForItsType() throws {
+        let source = "@TLAModel struct M {\n    typealias Seat = Int\n    typealias Row = [Seat]\n    var row: Row = [1]\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(try #require(result.models.first).fields.first?.type == .array(.int))
+    }
+
+    @Test func aNumberTLCCannotHoldIsNotExported() throws {
+        let source = "@TLAModel struct M {\n    var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
+        let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
+        #expect(throws: ExportDefect.self) { try model.exported() }
+    }
+
+    @Test func positionsEndsAndExtremesBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Shelf.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Shelf.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // The least member is chosen by its order, not by how a set happens to be stored.
+        #expect(module.contains("SwiftMin(s) == CHOOSE x \\in s : \\A y \\in s : x <= y"))
+        // A module carries only the definitions it uses.
+        #expect(!module.contains("SwiftDiv"))
+        // `insert(_:at:)` stops the program unless the position is an index or the length.
+        #expect(module.contains("=> position \\in 0..Len(row)\n"))
+    }
+
+    @Test func collectionOperationsBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Printer.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Printer.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // TLC evaluates both sides of `\/` in a guard, so a right side that can trap goes under IF.
+        #expect(module.contains("/\\ IF Len(queue) = 0 THEN TRUE ELSE queue[Len(queue) - 1 + 1] < job"))
+        #expect(module.contains("tray = <<\"plain\", \"Glossy\">>"))
+    }
+
+    @Test func temporalClaimsAndConstraintsReachTheConfiguration() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Lift.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Lift.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.configuration.contains("PROPERTY theLowestCallIsServed\nCONSTRAINT fewServed\n"))
+        #expect(exported.tla.contains("theLowestCallIsServed == \\A at \\in floors : "))
+        #expect(try result.models[1].exported().tla.contains("theCallIsServed == called ~> floor = 1"))
+    }
+
+    @Test func settingsBecomeConstantsWithTheGivenValues() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Tank.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Tank.swift", values: ["capacity": "3", "open": "[.inlet, .outlet]"])
+        #expect(result.diagnostics.isEmpty)
+        let exported = try #require(result.models.first).exported()
+        #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Tank.tla"), encoding: .utf8)))
+        #expect(exported.configuration.contains("CONSTANT capacity = 3\nCONSTANT open = {\"inlet\", \"outlet\"}\n"))
+        // Without a value the module is the same and the configuration says what is missing.
+        let bare = try #require(Gate.check(source: source, file: "Tank.swift").models.first).exported()
+        #expect(bare.tla == exported.tla)
+        #expect(bare.configuration.contains("\\* CONSTANT capacity = (give a value)"))
+        let wrong = Gate.check(source: source, file: "Tank.swift", values: ["capacity": "true"])
+        #expect(wrong.diagnostics.map(\.message) == ["The value given for `capacity` (true) is not int."])
+    }
+
+    @Test func aHelperThatCallsItselfIsRefused() {
+        let source = "@TLAModel struct M {\n    var a = 0\n    func f(_ n: Int) -> Int { n == 0 ? 0 : g(n - 1) }\n"
+            + "    func g(_ n: Int) -> Int { f(n) }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        // Each helper on the cycle is refused at its own name.
+        #expect(result.diagnostics.map(\.message) == ["f", "g"].map {
+            "`\($0)` calls itself, directly or through another helper; that is not in the subset yet."
+        })
+        #expect(result.diagnostics.map(\.line) == [3, 4])
+    }
+
+    @Test func aFileEnumTheModelCannotUseIsRefusedOnlyWhenNamed() {
+        let unused = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a = 0\n}\n", file: "M.swift")
+        #expect(unused.diagnostics.isEmpty)
+        let used = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a: Odd = .a\n}\n", file: "M.swift")
+        #expect(used.diagnostics.map(\.message) == ["The type `Odd` is not in the subset."])
+    }
+
+    @Test func aDiagnosticCarriesItsLineAndColumn() {
+        let result = Gate.check(source: "@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() { a = b }\n}\n", file: "M.swift")
+        #expect(result.diagnostics.map(\.description) == ["M.swift:3:37: error: `b` is not a property, parameter or `let` of this model."])
+    }
+
+    @Test func aStructWithoutTheMarkIsNotAModel() {
+        let result = Gate.check(source: "struct Plain { var a = 0.5 }", file: "P.swift")
+        #expect(result.models.isEmpty && result.diagnostics.isEmpty)
+    }
+}

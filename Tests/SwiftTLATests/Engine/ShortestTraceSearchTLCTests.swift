@@ -29,7 +29,7 @@ struct ShortestTraceSearchTLCTests {
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "shortest-trace-search-\(index)")

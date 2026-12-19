@@ -1,7 +1,7 @@
 name: Exported TLA+
 
 # The committed TLA+ export of the example models must match their Swift sources, and the pinned
-# TLC must report for each module what Tests/SwiftTLAGateTests/Exported.expected says.
+# TLC must report for each module what Tests/GateTests/Exported.expected says.
 on:
   push:
     branches: [main]

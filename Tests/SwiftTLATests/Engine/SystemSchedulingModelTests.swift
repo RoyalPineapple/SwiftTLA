@@ -334,7 +334,7 @@ struct SystemSchedulingModelTests {
     // MARK: Export and TLC
 
     private static func rendered(_ scenario: Machine.ValidationScenario) throws -> RenderedSpecification {
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/SystemScheduling.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/SystemScheduling.swift")
         return try CompiledModel(contentsOf: source, declarationNamed: "SystemScheduling").render(validation: scenario)
     }
 

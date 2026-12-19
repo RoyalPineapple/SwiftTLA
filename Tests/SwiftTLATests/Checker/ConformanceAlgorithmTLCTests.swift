@@ -17,7 +17,7 @@ struct ConformanceAlgorithmTLCTests {
     ]
 
     private static func source(_ name: String) -> URL {
-        packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(name).swift")
+        packageRoot().appendingPathComponent("Sources/EngineModels/\(name).swift")
     }
 
     @Test("TLC checks the exported bipartite matching model and finds the same number of states",

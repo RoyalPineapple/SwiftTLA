@@ -40,7 +40,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             .terminates
         ]
         let scenario = Machine.ValidationScenario.run(id, configuration: configuration, checking: checks, deadlock: nil)
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
         let compiler = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let rendered = try compiler.render(validation: scenario)
 

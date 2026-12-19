@@ -219,7 +219,7 @@ struct ShortestTraceSearchModelTests {
 
     @Test("the search can run to completion")
     func reportsExecution() throws {
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
         let model = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let report = model.executionReport
         #expect(report.runToCompletion == .available)
@@ -228,7 +228,7 @@ struct ShortestTraceSearchModelTests {
 
     @Test("the exported TLA+ writes the level and the found-from state of a discovered state with EXCEPT")
     func exportsElementWrites() throws {
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
             .render(validation: scenario(fixedGraphs[7], goal: 4))
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: true)

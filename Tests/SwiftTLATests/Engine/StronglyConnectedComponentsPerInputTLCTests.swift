@@ -19,7 +19,7 @@ struct StronglyConnectedComponentsPerInputTLCTests {
             checking: [.edgesLeaveAFinishedComponentOnlyForEarlierOnes,
                 .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent, .terminates],
             deadlock: nil)
-        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/StronglyConnectedComponents.swift")
+        let source = packageRoot().appendingPathComponent("Sources/EngineModels/StronglyConnectedComponents.swift")
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "StronglyConnectedComponents")
             .render(validation: scenario)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

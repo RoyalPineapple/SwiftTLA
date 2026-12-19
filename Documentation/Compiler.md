@@ -7,7 +7,7 @@ SwiftTLA's compiler reads a `@TLAModel` struct and produces two outputs from one
 
 This page is the map. It names each phase, its input and output types and the folder that holds it.
 
-See [Compiler invariants](../Sources/SwiftTLACompiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
+See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
 ## Pipeline
 
@@ -33,13 +33,13 @@ flowchart TD
 
 | # | Phase | Input | Output | Where |
 |---|---|---|---|---|
-| 1 | Parse | Swift syntax of the model declaration | `TLASpec` (the AST) | `SwiftTLACompiler/Frontend` |
-| 2 | Desugar | `TLASpec` | `TLASpec` with the process expanded to actions | `SwiftTLACompiler/Desugar` |
-| 3 | Link | root `TLASpec` and its imports | `ModuleLinker` (module closure) | `SwiftTLACompiler/Link` |
-| 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `SwiftTLACompiler/Lower` |
-| 5 | TypeCheck | `LoweredModule` + Swift type facts | `CheckedIR` with result types filled in | `SwiftTLACompiler/TypeCheck` |
-| 6 | Specialize and seal | `CheckedIR` | `IRProgram.Storage` with specialized functions and explicit captures, validated before publication as `IRProgram` | `SwiftTLACompiler/Specialize` |
-| 7 | Emit | `IRProgram` | Swift, TLA+ and its configuration | `SwiftTLACompiler/Backends` |
+| 1 | Parse | Swift syntax of the model declaration | `TLASpec` (the AST) | `Compiler/Frontend` |
+| 2 | Desugar | `TLASpec` | `TLASpec` with the process expanded to actions | `Compiler/Desugar` |
+| 3 | Link | root `TLASpec` and its imports | `ModuleLinker` (module closure) | `Compiler/Link` |
+| 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `Compiler/Lower` |
+| 5 | TypeCheck | `LoweredModule` + Swift type facts | `CheckedIR` with result types filled in | `Compiler/TypeCheck` |
+| 6 | Specialize and seal | `CheckedIR` | `IRProgram.Storage` with specialized functions and explicit captures, validated before publication as `IRProgram` | `Compiler/Specialize` |
+| 7 | Emit | `IRProgram` | Swift, TLA+ and its configuration | `Compiler/Backends` |
 
 `Driver/Pipeline.swift` runs these steps in this order. Start reading there.
 

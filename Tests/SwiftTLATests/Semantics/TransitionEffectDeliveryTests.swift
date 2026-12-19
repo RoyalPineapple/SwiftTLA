@@ -33,7 +33,7 @@ struct TransitionEffectDeliveryTests {
           arguments: ["missingMember", "wrongArgument", "shadowedEffects"])
     func rejectsUntypedStructEffect(control: String) throws {
         let source = try String(contentsOf: packageRoot().appendingPathComponent(
-            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+            "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
         let original = "effects.startWriter(attempt: currentAttempt)"
         try #require(source.components(separatedBy: original).count == 2)
         let bad: String
@@ -71,8 +71,8 @@ struct TransitionEffectDeliveryTests {
         let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
         var source = try String(contentsOf: project.appendingPathComponent(
-            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
-        source += try "\n" + String(contentsOf: project.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
+            "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        source += try "\n" + String(contentsOf: project.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
         let original = "phase = .discarding\n            effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
