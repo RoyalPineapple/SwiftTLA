@@ -65,9 +65,8 @@ public func _oneOf<Elements: RandomAccessCollection>(
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
 ///
-/// The step offers integers and the values of a finite type in TLA+'s order of values, which equal sets share. Members
-/// of any other type keep the order the collection gave them in this step; equal sets can list them differently, so
-/// the order in which a check finds the successors of such a step can differ from run to run. The successors do not.
+/// The step offers formal values in TLA+'s order of values, which equal sets share, so a choice by position, such as
+/// a seeded simulation's, gives the same member for every instance of the same set.
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: Collection>(
@@ -78,10 +77,7 @@ public func _oneOf<Elements: Collection>(
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
     var order = Array(try elements())
-    // Integers and finite types sort for almost nothing. Any other member would build a formal value to sort, in
-    // every state, and no result of a check depends on the order: the script keeps this order for the whole step.
-    let formalOrder = knownFormalValueOrder(of: Elements.Element.self)
-    if formalOrder.isDirect { formalOrder.sort(&order) }
+    knownFormalValueOrder(of: Elements.Element.self).sort(&order)
     return try script.choose(from: order)
 }
 
