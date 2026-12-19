@@ -1545,7 +1545,6 @@ struct ExplorationControl {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         public typealias Output = Never
