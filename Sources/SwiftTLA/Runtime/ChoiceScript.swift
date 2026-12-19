@@ -83,7 +83,7 @@ final class ChoiceScript: Sendable {
     ///
     /// The same run then asks the same question, so the caller need not build the values again.
     @usableFromInline
-    func knownOrder<Element>(of _: Element.Type) -> [Element]? {
+    func knownOrder<Element: Sendable>(of _: Element.Type) -> [Element]? {
         run.withLock {
             let position = $0.taken.count
             guard position < $0.orders.count, let known = $0.orders[position] else { return nil }
