@@ -95,8 +95,10 @@ def swift_program(rows):
 def run_swift(binary, index):
     """[(arguments, value or None for a crash)] for one row."""
     results = []
+    # A crash is an expected answer here; the backtrace Swift would print for each one takes seconds.
+    env = dict(os.environ, SWIFT_BACKTRACE="enable=no")
     while True:
-        done = subprocess.run([binary, str(index), str(len(results))], capture_output=True, text=True)
+        done = subprocess.run([binary, str(index), str(len(results))], capture_output=True, text=True, env=env)
         lines = done.stdout.split("\n")
         for line in lines[:-1]:
             arguments, value = line.split("\t")
