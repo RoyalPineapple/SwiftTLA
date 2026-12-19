@@ -24,6 +24,28 @@ package enum WiredSystemSyntax {
             /// The member's model type, as the system spells it: `Phone` or `Devices.Phone`.
             package let typeName: String
             package let site: Syntax
+            /// The member's Configuration, as the system builds the member: one argument for each of its
+            /// configuration fields, by label. Nil for a member built with no arguments, which has no Configuration.
+            package let configuration: [ConfigurationArgument]?
+        }
+
+        /// One argument of a member's init: a configuration field of the member, and the system's value for it.
+        package struct ConfigurationArgument {
+            package let label: String
+            package let value: ConfigurationValue
+        }
+
+        package enum ConfigurationValue {
+            /// One of the system's own configuration fields.
+            case field(String)
+            /// A literal, as written.
+            case literal(String)
+        }
+
+        /// One of the system's own configuration fields: a stored `let` without a value.
+        package struct ConfigurationField {
+            package let name: String
+            package let type: String
         }
 
         package enum ClaimKind {
@@ -58,6 +80,8 @@ package enum WiredSystemSyntax {
         package let ignored: [Ignored]
         package let claims: [Claim]
         package let own: Own?
+        /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
+        package let configuration: [ConfigurationField]
         /// The `@Wiring` property.
         package let source: Syntax
     }
@@ -136,7 +160,8 @@ package enum WiredSystemSyntax {
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine", "Delivery"
+        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine", "Delivery",
+        "Configuration"
     ]
 
     /// The read-only properties `@TLAModel` gives a model with members for its claims: the messages waiting on its own
@@ -219,14 +244,43 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Mark '\(unmarked.handle)' @Child: a stored property the wiring names is a "
                 + "member, and every member says how it runs.", source: unmarked.source)
         }
-        let members = try marked.map {
-            try member($0.variable, binding: $0.binding, name: $0.name, in: system)
+        // The system's own configuration: each stored `let` without a value that is no member. Its init sets them and
+        // builds the members that have no value of their own.
+        let configuration = try stored.filter { field in
+            field.variable.bindingSpecifier.tokenKind == .keyword(.let) && field.binding.initializer == nil
+                && !markedNames.contains(field.name)
+        }.map { field -> (field: System.ConfigurationField, site: SyntaxIdentifier) in
+            guard let type = field.binding.typeAnnotation?.type else {
+                throw SourceParseDiagnostic(message: "Give the configuration field '\(field.name)' a type.", source: field.variable)
+            }
+            return (.init(name: field.name, type: type.trimmedDescription), field.variable.id)
         }
-        // The own part is the rest: not the members, the wiring, the claims, or the models declared inside.
+        let built = try initializedMembers(of: system, members: marked.map(\.name),
+            configuration: Set(configuration.map(\.field.name)))
+        let members = try marked.map {
+            try member($0.variable, binding: $0.binding, name: $0.name, in: system, built: built.members[$0.name])
+        }
+        let fields = Set(configuration.map(\.field.name))
+        for member in members {
+            for argument in member.configuration ?? [] {
+                if case .field(let field) = argument.value, !fields.contains(field) {
+                    throw SourceParseDiagnostic(message: "'\(field)' is not a configuration field of "
+                        + "'\(system.name.text)'. Build the member '\(member.handle)' from configuration fields and "
+                        + "literals.", source: member.site)
+                }
+            }
+        }
+        // The own part is the rest: not the members, the wiring, the claims, the models declared inside, or the
+        // configuration and the init that builds the members.
         let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
-        let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models)
+        let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models
+            + configuration.map(\.site) + (built.initializer.map { [$0] } ?? []))
         let own = try ownPart(of: system, members: members, removed: removed, wires: wires)
+        if own != nil, let first = configuration.first {
+            throw SourceParseDiagnostic(message: "A model with members and actions of its own has no configuration yet. "
+                + "Move '\(first.field.name)' into a member, or give it a value.", source: system.name)
+        }
         try checkOwnEnds(of: wires, own: own, in: system)
         if let wire = wires.first(where: { $0.actionOwner.map { generatedNames.contains($0.model) } == true }),
            let owner = wire.actionOwner {
@@ -279,7 +333,7 @@ package enum WiredSystemSyntax {
                 + "Give the passthrough another name with as: \"name\".", source: line.source)
         }
         return System(members: members, wires: wires, passthroughs: ownLines + lines, ignored: ignored, claims: claims,
-            own: own, source: Syntax(wiring))
+            own: own, configuration: configuration.map(\.field), source: Syntax(wiring))
     }
 
     /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
@@ -312,7 +366,7 @@ package enum WiredSystemSyntax {
 
     /// A stored property that holds one member model: `private(set) var phone = Phone()`.
     private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String,
-                               in system: StructDeclSyntax) throws -> System.Member {
+                               in system: StructDeclSyntax, built: FunctionCallExprSyntax?) throws -> System.Member {
         let notState = "'\(name)' is named in the wiring, so it is a member, but it does not hold a model."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
               binding.accessorBlock == nil else {
@@ -327,10 +381,23 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: many, source: variable)
         }
         // The member's type is the type its initial value is built with. Swift checks that the type is a model.
-        guard let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+        if built != nil, binding.initializer != nil {
+            throw SourceParseDiagnostic(message: "The member '\(name)' has a value and the init builds it again. "
+                + "Build it in one place.", source: variable)
+        }
+        guard let call = built ?? binding.initializer?.value.as(FunctionCallExprSyntax.self),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let typeName = typeSpelling(call.calledExpression) else {
             throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
+        }
+        // A member built with arguments has a Configuration: each argument is one of its configuration fields, and
+        // its value is one of the system's own configuration fields (in the init) or a literal.
+        let configuration = try call.arguments.isEmpty ? nil : call.arguments.map { argument -> System.ConfigurationArgument in
+            guard let label = argument.label?.text else {
+                throw SourceParseDiagnostic(message: "Build the member '\(name)' with labeled arguments, one for each "
+                    + "of its configuration fields.", source: argument)
+            }
+            return .init(label: label, value: try configurationValue(argument.expression, member: name))
         }
         if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
             throw SourceParseDiagnostic(message: "Rename the model '\(typeName)': a system declares its own '\(root)'.",
@@ -356,12 +423,106 @@ package enum WiredSystemSyntax {
                       !field.modifiers.contains(where: { $0.name.text == "static" }) else { return false }
                 return field.bindings.contains { $0.initializer == nil && $0.accessorBlock == nil }
             }
-            if configured {
-                throw SourceParseDiagnostic(message: "A member with a Configuration is not supported in a system yet. "
-                    + "Give each of its `let` properties a value.", source: variable)
+            if configured && configuration == nil {
+                throw SourceParseDiagnostic(message: "The member '\(name)' has a Configuration. Build it with a value "
+                    + "for each configuration field: `\(typeName)(field: value)`.", source: variable)
             }
         }
-        return .init(handle: name, typeName: typeName, site: Syntax(variable))
+        return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration)
+    }
+
+    /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,
+    /// or the init's parameter of that name), or a literal.
+    private static func configurationValue(_ expression: ExprSyntax, member: String) throws -> System.ConfigurationValue {
+        if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
+            return .field(name.baseName.sourceIdentifierName)
+        }
+        if let access = expression.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?
+            .baseName.tokenKind == .keyword(.self) {
+            return .field(access.declName.baseName.sourceIdentifierName)
+        }
+        if isLiteral(expression) { return .literal(expression.trimmedDescription) }
+        throw SourceParseDiagnostic(message: "Build the member '\(member)' from the model's configuration fields and "
+            + "literals: this argument is neither.", source: expression)
+    }
+
+    private static func isLiteral(_ expression: ExprSyntax) -> Bool {
+        if expression.is(IntegerLiteralExprSyntax.self) || expression.is(BooleanLiteralExprSyntax.self) { return true }
+        if let text = expression.as(StringLiteralExprSyntax.self) {
+            return text.segments.allSatisfy { $0.is(StringSegmentSyntax.self) }
+        }
+        if let negative = expression.as(PrefixOperatorExprSyntax.self), negative.operator.text == "-" {
+            return negative.expression.is(IntegerLiteralExprSyntax.self)
+        }
+        if let array = expression.as(ArrayExprSyntax.self) {
+            return array.elements.allSatisfy { isLiteral($0.expression) }
+        }
+        return false
+    }
+
+    /// The members the system's init builds (`scc = SCC(count: count)`), and the init. Its other statements set the
+    /// system's configuration fields from parameters of the same name (`self.count = count`); nothing else. A system
+    /// without an init has none.
+    private static func initializedMembers(of system: StructDeclSyntax, members: [String], configuration: Set<String>)
+        throws -> (members: [String: FunctionCallExprSyntax], initializer: SyntaxIdentifier?) {
+        let initializers = system.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+        guard let initializer = initializers.first else {
+            if let field = configuration.sorted().first {
+                throw SourceParseDiagnostic(message: "Set the configuration field '\(field)' in an init of "
+                    + "'\(system.name.text)'.", source: system.name)
+            }
+            return ([:], nil)
+        }
+        guard initializers.count == 1 else {
+            throw SourceParseDiagnostic(message: "A model with members has one init.", source: initializers[1])
+        }
+        let parameters = Set(initializer.signature.parameterClause.parameters.map {
+            ($0.secondName ?? $0.firstName).sourceIdentifierName
+        })
+        let message = "The init of a model with members sets each configuration field from the parameter of its name "
+            + "(`self.count = count`) and builds members (`scc = SCC(count: count)`), and does nothing else."
+        var built: [String: FunctionCallExprSyntax] = [:], set: Set<String> = []
+        for statement in initializer.body?.statements ?? [] {
+            guard case .expr(let expression) = statement.item, let (left, value) = assignment(expression),
+                  let target = assignedName(left) else {
+                throw SourceParseDiagnostic(message: message, source: statement)
+            }
+            if members.contains(target), let call = value.as(FunctionCallExprSyntax.self), built[target] == nil {
+                built[target] = call
+                continue
+            }
+            if configuration.contains(target), parameters.contains(target),
+               value.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == target,
+               set.insert(target).inserted {
+                continue
+            }
+            throw SourceParseDiagnostic(message: message, source: statement)
+        }
+        if let field = configuration.subtracting(set).sorted().first {
+            throw SourceParseDiagnostic(message: "Set the configuration field '\(field)' in the init: "
+                + "`self.\(field) = \(field)`.", source: initializer)
+        }
+        return (built, initializer.id)
+    }
+
+    /// The two sides of `a = b`, folded or not: the parser leaves it a sequence of three elements.
+    private static func assignment(_ expression: ExprSyntax) -> (ExprSyntax, ExprSyntax)? {
+        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
+            return (infix.leftOperand, infix.rightOperand)
+        }
+        guard let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count == 3 else { return nil }
+        let elements = Array(sequence.elements)
+        return elements[1].is(AssignmentExprSyntax.self) ? (elements[0], elements[2]) : nil
+    }
+
+    /// `name` or `self.name`.
+    private static func assignedName(_ expression: ExprSyntax) -> String? {
+        if let name = expression.as(DeclReferenceExprSyntax.self) { return name.baseName.sourceIdentifierName }
+        if let access = expression.as(MemberAccessExprSyntax.self),
+           access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            return access.declName.baseName.sourceIdentifierName
+        }
+        return nil
     }
 
     /// `Phone` or `Devices.Phone`: a type named by identifiers, without generic arguments.

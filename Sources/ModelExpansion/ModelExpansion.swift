@@ -561,7 +561,20 @@ extension ModelExpansion {
         // the author's struct like a model's of `@Action` steps.
         if WiredSystemSyntax.recognizes(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
-            if let own = (try? WiredSystemSyntax.read(declaration))?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
+            let system = try? WiredSystemSyntax.read(declaration)
+            // A system with a configuration is built at each state with its configuration and its members, without
+            // running the author's init, which builds the members from the start.
+            if let system, !system.configuration.isEmpty {
+                func name(_ identifier: String) -> String { "`" + identifier + "`" }
+                let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
+                    + system.members.enumerated().map { "\($1.handle) _swiftTLAMember\($0): \($1.typeName)" }
+                let assignments = system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
+                    + system.members.enumerated().map { "self.\(name($1.handle)) = _swiftTLAMember\($0)" }
+                extensions.append(try loadingExtension(of: type, members: [
+                    "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
+                ]))
+            }
+            if let own = system?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
                let syntax = try StructModelSyntax.read(own.view), let loading = syntax.loadingInitializer {
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }

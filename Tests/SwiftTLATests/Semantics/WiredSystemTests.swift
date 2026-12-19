@@ -399,13 +399,13 @@ struct WiredSystemTests {
             """), "Remove 'unaccepted'")
     }
 
-    @Test("A member with a Configuration declared inside the system is reported at the member")
+    @Test("A member with a Configuration built without its fields is reported at the member")
     func memberWithConfiguration() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Child private(set) var worker = Worker()",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"),
-            "A member with a Configuration is not supported in a system yet")
+            "The member 'worker' has a Configuration. Build it with a value for each configuration field")
     }
 
     @Test("A claim is not named after a built-in check")

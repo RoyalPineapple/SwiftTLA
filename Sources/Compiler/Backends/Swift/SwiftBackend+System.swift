@@ -142,10 +142,25 @@ extension SwiftBackend {
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
+        // A member built with arguments takes its Configuration from the system's: each argument is a field of the
+        // member's Configuration, and Swift checks the labels against it.
+        let memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
+            member.configuration.map { arguments in
+                (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
+                    + arguments.map { argument in
+                        let value = switch argument.value {
+                        case .field(let field): "_configuration.\(name(field))"
+                        case .literal(let literal): literal
+                        }
+                        return "\(argument.label): \(value)"
+                    }.joined(separator: ", ") + ") },")
+            }
+        })
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
             SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
+                \(memberConfigurations[member.handle] ?? "")
                 action: Action.\(inside),
                 memberAction: { action in
                     guard case .\(inside)(let memberAction) = action else { return nil }
@@ -164,10 +179,30 @@ extension SwiftBackend {
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
         // The author's struct: the own part's, with its own state, or a new one; then each member at its state.
-        let start = system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            "_system.\(name(member.handle)) = try _models.model(\(position), as: \(member.machine).self)"
+        // A system with a configuration is built with the loading init, which sets its fields and its members.
+        let configured = !system.configuration.isEmpty
+        let memberLoads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
+            (handle: member.handle, value: "try _models.model(\(position), as: \(member.machine).self)")
         }
+        let start = configured
+            ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
+                + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
+            : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
+        let loads = configured ? [] : memberLoads.map { "_system.\(name($0.handle)) = \($0.value)" }
+        let configurationType = configured ? """
+            /// The model's own configuration: its `let` fields without a value, from which it builds its members.
+            public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
+                \(system.configuration.map { "public let \(name($0.name)): \($0.type)" }.joined(separator: "\n"))
+                public init(\(system.configuration.map { "\(name($0.name)): \($0.type)" }.joined(separator: ", "))) {
+                    \(system.configuration.map { "self.\(name($0.name)) = \(name($0.name))" }.joined(separator: "\n"))
+                }
+                public static var modelCompilationIdentity: SwiftTLA.TLAValue.StringLiteralType? { nil }
+                public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [:] }
+                /// A model with members has no TLA+ export yet, so its configuration has no formal parameters.
+                public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try .init(validating: []) }
+            }
+
+            """ : ""
         // The own part's actions and effects, as a `Wire` with an own end names them.
         let ownTypes = system.own == nil ? "" : """
             public typealias OwnAction = \(typeName).\(ownMachineName).Action
@@ -196,7 +231,7 @@ extension SwiftBackend {
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
 
-        return observed.declarations + """
+        return observed.declarations + configurationType + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
         public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
@@ -207,6 +242,7 @@ extension SwiftBackend {
         /// The system as `SystemMachine` runs it: its members, its wiring and its claims, in the order written.
         public enum \(specification): SwiftTLA.SystemSpecification {
             public typealias Model = \(typeName)
+            \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(ownTypes)
 
             /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
