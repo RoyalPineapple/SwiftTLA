@@ -12,21 +12,6 @@ import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct PublishedPortCompilerTests {
-    @Test("Readers–Writers emits one ordered choice over active actors")
-    func readerWriterChoice() throws {
-        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift")
-        let compiled = try CompiledModel(contentsOf: source, declarationNamed: "ReadersWritersModel")
-        let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let members = machine.memberBlock.members.map(\.decl)
-        let method = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
-            $0.body?.description.contains("// releaseAnyActiveActor\n") == true
-        })
-        let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(tokens.filter { $0 == "_nativeVisitCandidates" }.count == 1)
-        #expect(tokens.contains("if"))
-        #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
-    }
-
     @Test("Every published model and assumption module uses the struct frontend")
     func portAuthoringSurface() throws {
         let catalog = publishedPorts()

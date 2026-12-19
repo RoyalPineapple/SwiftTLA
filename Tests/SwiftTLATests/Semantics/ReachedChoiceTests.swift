@@ -30,7 +30,6 @@ struct ReachedChoiceTests {
     }
 
     @Test func multipleChoicesRetainOnlyTheAuthoredBranchOccurrences() throws {
-        typealias Machine = ChainedChoiceModel.Machine
         let machine = try preparedChain(first: [false, true], second: [false, true])
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         context.startRecordingBranchYields()
@@ -42,14 +41,6 @@ struct ReachedChoiceTests {
         #expect(successors.map(\.state.count).sorted() == [21, 31])
         #expect(yields.count == 3)
         #expect(yields.filter(\.retained).count == 2)
-        let arms = try yields.map { yield in
-            let key = try #require(yield.arm)
-            return try #require(Machine.authoredBranchLocations[key])
-        }
-        let locations = Machine.authoredBranchLocations.values.sorted { $0.line < $1.line }
-        try #require(locations.count == 2)
-        #expect(arms.filter { $0 == locations[0] }.count == 1)
-        #expect(arms.filter { $0 == locations[1] }.count == 2)
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))

@@ -25,11 +25,6 @@ public struct CameraWorkflow {
         case succeeded, failed
     }
 
-    public struct ClipResult: Hashable, Sendable {
-        public let attempt: Int
-        public let outcome: Outcome
-    }
-
     public let attemptLimit: Int
     public let mediaLimit: Int
 
@@ -39,16 +34,10 @@ public struct CameraWorkflow {
     private(set) public var lastSavedAttempt = 0
     private(set) public var lastFailedAttempt = 0
 
-    var media: ClosedRange<Int> { 1...mediaLimit }
-    var attempts: ClosedRange<Int> { 1...attemptLimit }
-    var clipResults: Set<ClipResult> {
-        Set(attempts.flatMap { attempt in
-            [
-                CameraWorkflow.ClipResult(attempt: attempt, outcome: Outcome.succeeded),
-                CameraWorkflow.ClipResult(attempt: attempt, outcome: Outcome.failed)
-            ]
-        })
-    }
+    // Half-open, so a limit of 0 leaves the domain empty; the TLA+ export is `1..limit`. A limit must stay below
+    // `Int.max`, where `limit + 1` traps. Each `send` tests an argument with the range's own `contains`.
+    var media: Range<Int> { 1..<mediaLimit + 1 }
+    var attempts: Range<Int> { 1..<attemptLimit + 1 }
 
     @Action mutating func start() throws {
         try #when(phase == .starting)
@@ -120,22 +109,22 @@ public struct CameraWorkflow {
         effects.discardClip(attempt: attempt)
     }
 
-    @Action mutating func saveCompleted(@In(\Self.clipResults) result: ClipResult) throws {
-        try #when(result.attempt == currentAttempt)
+    @Action mutating func saveCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+        try #when(attempt == currentAttempt)
         try #when(phase == .saving)
-        if result.outcome == .succeeded {
-            lastSavedAttempt = result.attempt
+        if outcome == .succeeded {
+            lastSavedAttempt = attempt
         } else {
-            lastFailedAttempt = result.attempt
+            lastFailedAttempt = attempt
         }
         phase = .live
     }
 
-    @Action mutating func discardCompleted(@In(\Self.clipResults) result: ClipResult) throws {
-        try #when(result.attempt == currentAttempt)
+    @Action mutating func discardCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+        try #when(attempt == currentAttempt)
         try #when(phase == .discarding)
-        if result.outcome == .failed {
-            lastFailedAttempt = result.attempt
+        if outcome == .failed {
+            lastFailedAttempt = attempt
         }
         phase = .live
     }
@@ -209,11 +198,4 @@ public struct CameraWorkflow {
 
 extension CameraWorkflow.Action {
     public typealias Outcome = CameraWorkflow.Outcome
-    public typealias ClipResult = CameraWorkflow.ClipResult
-}
-
-extension CameraWorkflow.ClipResult {
-    public init(_ outcome: CameraWorkflow.Outcome, attempt: Int) {
-        self.init(attempt: attempt, outcome: outcome)
-    }
 }

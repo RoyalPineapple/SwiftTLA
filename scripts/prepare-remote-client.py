@@ -59,7 +59,9 @@ let package = Package(
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
         ]),
         .testTarget(name: "AccessoryResetClientTests", dependencies: [
-            "AccessoryReset", .product(name: "SwiftTLA", package: "SwiftTLA")
+            "AccessoryReset",
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLATesting", package: "SwiftTLA")
         ]),
         .target(name: "TicketOfficeWalkthrough", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),

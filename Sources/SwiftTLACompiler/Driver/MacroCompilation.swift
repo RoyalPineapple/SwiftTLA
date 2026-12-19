@@ -327,8 +327,11 @@ package final class MacroCompilation: Sendable {
             default: nil
             }
             if let name, surface.customEqualityTypes.contains(type) {
+                // Only the model's own declarations are listed. A struct model's members are read apart from the struct,
+                // so their resolved names lack the owner; name the type as Swift does.
+                let qualified = name.hasPrefix(surface.typeName + ".") ? name : surface.typeName + "." + name
                 throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
-                    path: "types.\(name)", expected: "a type that compares by its formal identity",
+                    path: "types.\(qualified)", expected: "a type that compares by its formal identity",
                     actual: "\(name) writes its own == or hash(into:)",
                     nextSafeAction: "Remove the hand-written == and hash(into:) from \(name); "
                         + "model state compares every value by its formal identity.")

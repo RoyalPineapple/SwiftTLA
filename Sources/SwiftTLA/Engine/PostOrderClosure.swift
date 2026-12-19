@@ -486,7 +486,7 @@ package struct PostOrderClosure {
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
         fileprivate static var _configurationIdentity: String {
-            "4a0a1d250c5433fcb19a819a25fda09e53bb63f420f4d4053ac76dd693919286"
+            "7182f9b5ee30504eba156c9630e15cdc4e601387f724b06e7006b53a6228cac9"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -555,7 +555,7 @@ package struct PostOrderClosure {
             }
             public typealias Property = PostOrderClosure.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "4a0a1d250c5433fcb19a819a25fda09e53bb63f420f4d4053ac76dd693919286"
+                "7182f9b5ee30504eba156c9630e15cdc4e601387f724b06e7006b53a6228cac9"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1655,6 +1655,11 @@ package struct PostOrderClosure {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

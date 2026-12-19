@@ -543,7 +543,7 @@ package struct StronglyConnectedComponents {
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c72c784155156d641c23d6c5eb3eb88e64a8e633bee17f11922dae6fc6759f37"
+            "41cab52de41f47c4e1e5a3e2f27e1516e5afcc28eacb890128262c0f51689bc5"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -635,7 +635,7 @@ package struct StronglyConnectedComponents {
             }
             public typealias Property = StronglyConnectedComponents.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "c72c784155156d641c23d6c5eb3eb88e64a8e633bee17f11922dae6fc6759f37"
+                "41cab52de41f47c4e1e5a3e2f27e1516e5afcc28eacb890128262c0f51689bc5"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1771,6 +1771,11 @@ package struct StronglyConnectedComponents {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

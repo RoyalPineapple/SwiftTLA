@@ -1882,6 +1882,11 @@ struct SimulationControl {
             public func send(_ action: Action) throws {
                 try machine.send(action)
             }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
+            }
         }
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {

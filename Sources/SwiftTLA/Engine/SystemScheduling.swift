@@ -688,7 +688,7 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "e928c9164e117b40eeadb0a1bbb4c911b1addc4e0c02015c55cd93caa59968af"
+            "422cd31b97fa70b4a95f9d04e7a080c3cb8a4ff6d6dedbfe196f37cd3d77abd9"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
@@ -785,7 +785,7 @@ struct SystemScheduling {
             }
             public typealias Property = SystemScheduling.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "e928c9164e117b40eeadb0a1bbb4c911b1addc4e0c02015c55cd93caa59968af"
+                "422cd31b97fa70b4a95f9d04e7a080c3cb8a4ff6d6dedbfe196f37cd3d77abd9"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1332,7 +1332,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _wire_31: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors1(from state: Snapshot, _wire_29: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1344,7 +1344,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`accept`(wire: _wire_31))
+                    try SwiftTLA._authoredStep($0.`accept`(wire: _wire_29))
                 }) { _next in
 
 
@@ -1358,7 +1358,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors2(from state: Snapshot, _wire_32: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1370,7 +1370,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_36))
+                    try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_32))
                 }) { _next in
 
 
@@ -1384,7 +1384,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _step_38: SwiftTLA.TLAValue.IntegerLiteralType, _sending_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors3(from state: Snapshot, _step_34: SwiftTLA.TLAValue.IntegerLiteralType, _sending_35: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1396,7 +1396,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answer`(step: _step_38, sending: _sending_39))
+                    try SwiftTLA._authoredStep($0.`answer`(step: _step_34, sending: _sending_35))
                 }) { _next in
 
 
@@ -1410,7 +1410,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _step_41: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors4(from state: Snapshot, _step_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1422,7 +1422,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`enable`(step: _step_41))
+                    try SwiftTLA._authoredStep($0.`enable`(step: _step_37))
                 }) { _next in
 
 
@@ -1436,7 +1436,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _step_43: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors5(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try Self._authoredModel(state, configuration: configuration)
@@ -1448,7 +1448,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`disable`(step: _step_43))
+                    try SwiftTLA._authoredStep($0.`disable`(step: _step_39))
                 }) { _next in
 
 
@@ -1519,16 +1519,16 @@ struct SystemScheduling {
             switch action {
                 case .input(box: let _box_22, first: let _first_23, second: let _second_24):
                 return FormalActionCall(name: "input", arguments: [SwiftTLA._nativeFormalInt(_box_22), SwiftTLA._nativeFormalInt(_first_23), SwiftTLA._nativeFormalInt(_second_24)])
-            case .accept(wire: let _wire_31):
-                return FormalActionCall(name: "accept", arguments: [SwiftTLA._nativeFormalInt(_wire_31)])
-            case .refuse(wire: let _wire_36):
-                return FormalActionCall(name: "refuse", arguments: [SwiftTLA._nativeFormalInt(_wire_36)])
-            case .answer(step: let _step_38, sending: let _sending_39):
-                return FormalActionCall(name: "answer", arguments: [SwiftTLA._nativeFormalInt(_step_38), SwiftTLA._nativeFormalInt(_sending_39)])
-            case .enable(step: let _step_41):
-                return FormalActionCall(name: "enable", arguments: [SwiftTLA._nativeFormalInt(_step_41)])
-            case .disable(step: let _step_43):
-                return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_43)])
+            case .accept(wire: let _wire_29):
+                return FormalActionCall(name: "accept", arguments: [SwiftTLA._nativeFormalInt(_wire_29)])
+            case .refuse(wire: let _wire_32):
+                return FormalActionCall(name: "refuse", arguments: [SwiftTLA._nativeFormalInt(_wire_32)])
+            case .answer(step: let _step_34, sending: let _sending_35):
+                return FormalActionCall(name: "answer", arguments: [SwiftTLA._nativeFormalInt(_step_34), SwiftTLA._nativeFormalInt(_sending_35)])
+            case .enable(step: let _step_37):
+                return FormalActionCall(name: "enable", arguments: [SwiftTLA._nativeFormalInt(_step_37)])
+            case .disable(step: let _step_39):
+                return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_39)])
             case .pick:
                 return FormalActionCall(name: "pick", arguments: [])
             }
@@ -1562,39 +1562,39 @@ struct SystemScheduling {
                 return []
             }
             return try Self._visitSuccessors0(from: _execution, _box_22: _box_22, _first_23: _first_23, _second_24: _second_24, configuration: configuration, checking: &context, visit)
-            case .accept(wire: let _wire_31):
+            case .accept(wire: let _wire_29):
                 let _model = try Self._authoredModel(_execution, configuration: configuration)
-            guard _model._swiftTLADomain_accept_0(contains: _wire_31) else {
+            guard _model._swiftTLADomain_accept_0(contains: _wire_29) else {
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _wire_31: _wire_31, configuration: configuration, checking: &context, visit)
-            case .refuse(wire: let _wire_36):
+                return try Self._visitSuccessors1(from: _execution, _wire_29: _wire_29, configuration: configuration, checking: &context, visit)
+            case .refuse(wire: let _wire_32):
                 let _model = try Self._authoredModel(_execution, configuration: configuration)
-            guard _model._swiftTLADomain_refuse_0(contains: _wire_36) else {
+            guard _model._swiftTLADomain_refuse_0(contains: _wire_32) else {
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _wire_36: _wire_36, configuration: configuration, checking: &context, visit)
-            case .answer(step: let _step_38, sending: let _sending_39):
+                return try Self._visitSuccessors2(from: _execution, _wire_32: _wire_32, configuration: configuration, checking: &context, visit)
+            case .answer(step: let _step_34, sending: let _sending_35):
                 let _model = try Self._authoredModel(_execution, configuration: configuration)
-            guard _model._swiftTLADomain_answer_0(contains: _step_38) else {
+            guard _model._swiftTLADomain_answer_0(contains: _step_34) else {
                 return []
             }
-            guard _model._swiftTLADomain_answer_1(contains: _sending_39) else {
+            guard _model._swiftTLADomain_answer_1(contains: _sending_35) else {
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _step_38: _step_38, _sending_39: _sending_39, configuration: configuration, checking: &context, visit)
-            case .enable(step: let _step_41):
+                return try Self._visitSuccessors3(from: _execution, _step_34: _step_34, _sending_35: _sending_35, configuration: configuration, checking: &context, visit)
+            case .enable(step: let _step_37):
                 let _model = try Self._authoredModel(_execution, configuration: configuration)
-            guard _model._swiftTLADomain_enable_0(contains: _step_41) else {
+            guard _model._swiftTLADomain_enable_0(contains: _step_37) else {
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _step_41: _step_41, configuration: configuration, checking: &context, visit)
-            case .disable(step: let _step_43):
+                return try Self._visitSuccessors4(from: _execution, _step_37: _step_37, configuration: configuration, checking: &context, visit)
+            case .disable(step: let _step_39):
                 let _model = try Self._authoredModel(_execution, configuration: configuration)
-            guard _model._swiftTLADomain_disable_0(contains: _step_43) else {
+            guard _model._swiftTLADomain_disable_0(contains: _step_39) else {
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _step_43: _step_43, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, _step_39: _step_39, configuration: configuration, checking: &context, visit)
             case .pick:
 
                 return try Self._visitSuccessors6(from: _execution, configuration: configuration, checking: &context, visit)
@@ -1639,34 +1639,34 @@ struct SystemScheduling {
             }
 
             do {
-                for _wire_31 in _model._swiftTLADomain_accept_0() {
-                    try visit(.accept(wire: _wire_31))
+                for _wire_29 in _model._swiftTLADomain_accept_0() {
+                    try visit(.accept(wire: _wire_29))
                 }
             }
 
             do {
-                for _wire_36 in _model._swiftTLADomain_refuse_0() {
-                    try visit(.refuse(wire: _wire_36))
+                for _wire_32 in _model._swiftTLADomain_refuse_0() {
+                    try visit(.refuse(wire: _wire_32))
                 }
             }
 
             do {
-                for _step_38 in _model._swiftTLADomain_answer_0() {
-                    for _sending_39 in _model._swiftTLADomain_answer_1() {
-                        try visit(.answer(step: _step_38, sending: _sending_39))
+                for _step_34 in _model._swiftTLADomain_answer_0() {
+                    for _sending_35 in _model._swiftTLADomain_answer_1() {
+                        try visit(.answer(step: _step_34, sending: _sending_35))
                     }
                 }
             }
 
             do {
-                for _step_41 in _model._swiftTLADomain_enable_0() {
-                    try visit(.enable(step: _step_41))
+                for _step_37 in _model._swiftTLADomain_enable_0() {
+                    try visit(.enable(step: _step_37))
                 }
             }
 
             do {
-                for _step_43 in _model._swiftTLADomain_disable_0() {
-                    try visit(.disable(step: _step_43))
+                for _step_39 in _model._swiftTLADomain_disable_0() {
+                    try visit(.disable(step: _step_39))
                 }
             }
 
@@ -1884,10 +1884,10 @@ struct SystemScheduling {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal10(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_65_0_4_0_1_0_s0_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal10(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_65_0_4_0_1_0_s0_77: SwiftTLA.TLAValue.IntegerLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`enabledStepRuns`(step: ___binder_4_1_65_0_4_0_1_0_s0_81)
+                return _model.`enabledStepRuns`(step: ___binder_4_1_65_0_4_0_1_0_s0_77)
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
@@ -1895,14 +1895,14 @@ struct SystemScheduling {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
                 var _temporalMembers10: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
-                for ___binder_4_1_65_0_4_0_1_0_s0_81 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                for ___binder_4_1_65_0_4_0_1_0_s0_77 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                 let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                             }()))) {
-                    _temporalMembers10.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_65_0_4_0_1_0_s0_81] state, nextState in
-                            try Self._temporal10(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_65_0_4_0_1_0_s0_81: ___binder_4_1_65_0_4_0_1_0_s0_81)
+                    _temporalMembers10.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_65_0_4_0_1_0_s0_77] state, nextState in
+                            try Self._temporal10(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_65_0_4_0_1_0_s0_77: ___binder_4_1_65_0_4_0_1_0_s0_77)
                         })
                 }
 
@@ -1962,6 +1962,11 @@ struct SystemScheduling {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

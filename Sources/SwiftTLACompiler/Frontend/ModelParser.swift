@@ -3859,7 +3859,11 @@ package final class ParserSession {
         case "!=": return .notEqual(lhs, rhs)
         case "&&": return .and(lhs, rhs)
         case "||": return .or(lhs, rhs)
-        case "..<": return formalHalfOpenRange(lhs, rhs)
+        case "..<":
+            // `a..<b + 1` is the TLA+ range `a..b`, which is empty when b < a. This keeps a population written to
+            // allow zero members (`1..<count + 1`) exported as `1..count`. `b + 1` at `Int.max` traps only in Swift.
+            if case .add(let upper, .value(.int(1))) = rhs { return .integerRange(lhs, upper) }
+            return formalHalfOpenRange(lhs, rhs)
         case "...":
             // Plain Swift: `lower...upper` over any Int expressions, such as a configuration input.
             if !decodesHelperBody {

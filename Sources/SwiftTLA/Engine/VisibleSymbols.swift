@@ -560,7 +560,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "142c983b82b548c345c536994669e364470aa7adbbea773b29a4e3772b0982c6"
+            "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -634,7 +634,7 @@ package struct VisibleSymbols {
             }
             public typealias Property = VisibleSymbols.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "142c983b82b548c345c536994669e364470aa7adbbea773b29a4e3772b0982c6"
+                "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1768,6 +1768,11 @@ package struct VisibleSymbols {
 
             public func send(_ action: Action) throws {
                 try machine.send(action)
+            }
+
+            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
+            public func step(_ action: Action) throws {
+                try machine.step(action)
             }
         }
         @_documentation(visibility: internal)

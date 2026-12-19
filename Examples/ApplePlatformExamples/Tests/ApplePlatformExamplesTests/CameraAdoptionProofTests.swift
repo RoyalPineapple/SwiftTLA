@@ -125,8 +125,8 @@ final class CameraAdoptionProofTests: XCTestCase {
             try machine.send(.writerFinished(attempt: 1))
             XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), cancel ? ["discardClip(attempt: 1)"] : ["keepClip(attempt: 1)"])
             XCTAssertEqual(machine.state.lastSavedAttempt, 0)
-            let result = CameraWorkflow.Action.ClipResult(.succeeded, attempt: 1)
-            try machine.send(cancel ? .discardCompleted(result: result) : .saveCompleted(result: result))
+            try machine.send(cancel ? .discardCompleted(attempt: 1, outcome: .succeeded)
+                : .saveCompleted(attempt: 1, outcome: .succeeded))
             XCTAssertEqual(machine.state.phase, .live)
             XCTAssertEqual(machine.state.lastSavedAttempt, cancel ? 0 : 1)
         }
@@ -160,7 +160,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         for id in 1...6 {
             try session.send(.record)
             try send(.writerFinished(attempt: id))
-            try send(.saveCompleted(result: .init(.succeeded, attempt: id)))
+            try send(.saveCompleted(attempt: id, outcome: .succeeded))
         }
         try session.send(.record)
         XCTAssertTrue(try session.machine.isEnabled(.cancelRecording))
@@ -183,7 +183,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(writer.discarded, [7])
         XCTAssertEqual(writer.kept, Array(1...6))
 
-        try send(.discardCompleted(result: .init(.succeeded, attempt: 7)))
+        try send(.discardCompleted(attempt: 7, outcome: .succeeded))
         try session.send(.record)
         let before = session.machine.snapshot
         do {

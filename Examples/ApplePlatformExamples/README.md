@@ -68,18 +68,20 @@ A sale is an expected terminal state, so this check leaves deadlock detection of
 ## Accessory Reset
 
 Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-example` in the package.
-The [model](Sources/AccessoryReset/AccessoryResetPair.swift) checks a hub and an accessory together.
+The [model](Sources/AccessoryReset/AccessoryResetPair.swift) holds a hub and an accessory as members and wires them.
 No Bluetooth hardware is involved.
 
+Connecting the accessory sends a link request to the hub. The request waits until the hub is powered.
 A hub reset can leave the accessory reporting a connection after the hub loses power.
-Once both message queues are empty, the check applies the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift).
-A connected accessory requires a powered hub. Both invariants call that policy through the same linked library.
-Replay the failure, install reset notifications, then check the same rule again.
-Installation also sends a disconnect so it can repair a connection left over from an earlier reset.
+When no message waits, the model's claims apply the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift):
+a connected accessory requires a powered hub. The claims and the app call that policy through the same linked library.
+The fix is the reset notice: once it is installed, every reset sends a link-lost notice that disconnects the accessory.
+Installing it also sends a notice, so it repairs a connection left over from an earlier reset.
+The accessory takes the notice in every state, and only a connected accessory disconnects.
 
-The hub can power on independently. Connecting the accessory sends a request to the hub.
-The checker can explore message delivery as a separate step. In the app a single send includes delivery.
-If the unpowered hub refuses the request, both machines and their queues retain their previous state.
+The [checks](Tests/ApplePlatformExamplesTests/AccessoryResetPairTests.swift) find the missed reset without the
+notice and show that the rule holds once it is installed. The app's buttons send the same inputs to the same machine
+and show whether the policy accepts the current state.
 
 ## Browse a peripheral
 
@@ -133,7 +135,7 @@ Run **av-pipeline-example**. Take a photo, record a clip, then select the clip i
 
 [CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends the attempt and its typed outcome, for example `saveCompleted(attempt: 7, outcome: .succeeded)`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Merge two sorted lists
 
@@ -219,4 +221,4 @@ The tests are in the main package, which builds the same directory as its target
 
 From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
 
-Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts up to `Int.max`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformExamplesTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.
+Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts and roll items up to `Int.max - 1`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformExamplesTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.
