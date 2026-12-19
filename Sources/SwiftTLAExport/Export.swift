@@ -22,10 +22,10 @@ extension Model {
             declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value)))
         }
         if fields.count > 1 {
-            declarations.append(.define(Names.variables, as: .tuple(names.fields.map { .name($0) })))
+            declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
         // With one variable, `vars` would only rename it.
-        let variables = fields.count == 1 ? names.fields[0] : Names.variables
+        let variables = fields.count == 1 ? names.fields[0] : names.variables
 
         var starts: [TLA] = []
         for (index, field) in fields.enumerated() {
@@ -36,7 +36,7 @@ extension Model {
                 starts.append(.infix(.isIn, .name(names.fields[index]), try translate.fixed(choices)))
             }
         }
-        declarations.append(.define(Names.initial, as: .conjunction(starts)))
+        declarations.append(.define(names.initial, as: .conjunction(starts)))
 
         var steps: [TLA] = []
         var fairness: [TLA] = []
@@ -71,10 +71,10 @@ extension Model {
             case .strong: fairness.append(.fairness(.strong, variables, step))
             }
         }
-        declarations.append(.define(Names.next, as: .disjunction(steps)))
+        declarations.append(.define(names.next, as: .disjunction(steps)))
 
-        let behaviour = [.name(Names.initial), .prefix(.always, .stepOrStutter(.name(Names.next), variables))] + fairness
-        declarations.append(.define(Names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
+        let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
+        declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 
         for (index, claim) in claims.enumerated() {
             let condition = try translate.expression(claim.condition, .init())
@@ -88,15 +88,15 @@ extension Model {
         let typed = fields.enumerated().map { index, field in
             TLA.infix(.isIn, .name(names.fields[index]), translate.values(of: field.type))
         }
-        declarations.append(.define(Names.typeInvariant, as: .conjunction(typed)))
+        declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
         if translate.usesPrelude { declarations.insert(contentsOf: Prelude.declarations, at: preludeAt) }
         if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
-        var configuration = ["SPECIFICATION \(Names.specification.text)"]
+        var configuration = ["SPECIFICATION \(names.specification.text)"]
         if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
-        configuration += (invariants + [Names.typeInvariant]).map { "INVARIANT \($0.text)" }
+        configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine.
         configuration.append("CHECK_DEADLOCK FALSE")
         return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n")

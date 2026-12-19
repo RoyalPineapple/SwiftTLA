@@ -15,12 +15,13 @@ struct Names {
     let actionsDefined: [TLAName]
     let claimsDefined: [TLAName]
 
-    // Names the export defines itself. The gate keeps authored names off them.
-    static let initial = TLAName("Init")!
-    static let next = TLAName("Next")!
-    static let specification = TLAName("Spec")!
-    static let variables = TLAName("vars")!
-    static let typeInvariant = TLAName("TypeOK")!
+    // Names the export defines itself. An authored name always survives unchanged; when one
+    // of these is taken by the author (a port's own `TypeOK`, say), the export's moves aside.
+    let initial: TLAName
+    let next: TLAName
+    let specification: TLAName
+    let variables: TLAName
+    let typeInvariant: TLAName
 
     init(_ model: Model) throws(ExportDefect) {
         func name(_ name: Name) throws(ExportDefect) -> TLAName {
@@ -44,9 +45,25 @@ struct Names {
         claims = try names(model.claims.map(\.name))
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
-        var global: [TLAName] = [Self.initial, Self.next, Self.specification, Self.variables, Self.typeInvariant]
-        for list in [Prelude.names, constants, fields, actions, claims, actionsDefined, claimsDefined] { global += list }
-        guard Set(global).count == global.count else { throw ExportDefect("two declarations share a TLA+ name") }
+        var authored: [TLAName] = []
+        for list in [Prelude.names, constants, fields, actions, claims, actionsDefined, claimsDefined] { authored += list }
+        guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
+        var taken = Set(authored.map(\.text))
+        func own(_ wanted: String) -> TLAName {
+            var name = wanted
+            var suffix = 2
+            while taken.contains(name) {
+                name = "\(wanted)\(suffix)"
+                suffix += 1
+            }
+            taken.insert(name)
+            return TLAName(name)!
+        }
+        initial = own("Init")
+        next = own("Next")
+        specification = own("Spec")
+        variables = own("vars")
+        typeInvariant = own("TypeOK")
     }
 }
 
