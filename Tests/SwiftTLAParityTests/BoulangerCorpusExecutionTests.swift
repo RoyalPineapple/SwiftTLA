@@ -25,7 +25,7 @@ struct BoulangerCorpusExecutionTests {
         #expect(try machine.formalCall(for: outside) == FormalActionCall(name: "ncs", arguments: [.int(1)]))
         let successors = try machine.successors().filter { $0.action == outside }
         #expect(successors.count == 1)
-        try machine.send(outside)
+        try machine.step(outside)
         #expect(machine.snapshot == successors.first?.machine.snapshot)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try Set(machine.enabledActions()) == [
@@ -49,7 +49,7 @@ struct BoulangerCorpusExecutionTests {
         }
         let before = machine.snapshot
         do {
-            try machine.send(begin)
+            try machine.step(begin)
             Issue.record("Distinct control successors must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.snapshot == before)
@@ -66,16 +66,16 @@ struct BoulangerCorpusExecutionTests {
         let wait = BoulangerModel.Action.waitForTicket(process: process)
         let critical = BoulangerModel.Action.criticalSection(process: process)
 
-        try machine.send(.outside(process: process))
+        try machine.step(.outside(process: process))
         machine = try successor(of: machine, after: .beginChoosing(process: process), enabling: scan)
         machine = try successor(of: machine, after: scan, enabling: scan)
         machine = try successor(of: machine, after: scan, enabling: scan)
-        try machine.send(scan)
+        try machine.step(scan)
         machine = try successor(of: machine, after: choose, enabling: finish)
         #expect(machine.state.numbers[process] == 1)
         machine = try successor(of: machine, after: finish, enabling: select)
         machine = try successor(of: machine, after: select, enabling: wait)
-        try machine.send(wait)
+        try machine.step(wait)
 
         if process == 2 {
             #expect(try machine.isEnabled(critical))

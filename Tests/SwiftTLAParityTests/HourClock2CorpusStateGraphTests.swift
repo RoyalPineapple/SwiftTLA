@@ -36,7 +36,9 @@ struct HourClock2CorpusStateGraphTests {
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(rendered.invariantNames == ["HCini"])
         #expect(rendered.checksDeadlock)
-        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
+        // A struct model exports PlusCal only from a `@Process`; this clock has none.
+        let noPlusCal = #expect(throws: CompilationDiagnostic.self) { try rendered.plusCalBundle() }
+        #expect(noPlusCal?.code == .invalidAuthoredPlusCalPlan)
     }
 
     @Test("HourClock2 admission retains the pinned INSTANCE and EXTENDS module chain")

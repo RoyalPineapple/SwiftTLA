@@ -8,14 +8,14 @@ struct PetersonCorpusExecutionTests {
     func turnBreaksContention() throws {
         var machine = try PetersonModel.Machine.makeMachine()
         for process in PetersonModel.Process.allCases {
-            try machine.send(.noncriticalSection(process: process.rawValue))
-            try machine.send(.raiseInterestFlag(process: process.rawValue))
-            try machine.send(.giveOtherProcessPriority(process: process.rawValue))
+            try machine.step(.noncriticalSection(process: process.rawValue))
+            try machine.step(.raiseInterestFlag(process: process.rawValue))
+            try machine.step(.giveOtherProcessPriority(process: process.rawValue))
         }
         #expect(machine.state.turn == .one)
         #expect(try machine.isEnabled(.awaitPermissionToEnter(process: 1)))
         #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: 2)))
-        try machine.send(.awaitPermissionToEnter(process: 1))
+        try machine.step(.awaitPermissionToEnter(process: 1))
         #expect(try machine.isEnabled(.criticalSection(process: 1)))
     }
 

@@ -23,15 +23,15 @@ struct DiningAndHighestProcessCorpusTests {
         #expect(try machine.formalCall(for: eat) == .init(name: "Eat", arguments: [.int(1)]))
         #expect(try machine.formalCall(for: think) == .init(name: "Think", arguments: [.int(1)]))
         try position("Loop", clean: false)
-        try machine.send(turn)
+        try machine.step(turn)
         try position("Loop", clean: true)
-        try machine.send(turn)
+        try machine.step(turn)
         try position("Eat", clean: true)
-        try machine.send(eat)
+        try machine.step(eat)
         try position("Loop", clean: false)
-        try machine.send(turn)
+        try machine.step(turn)
         try position("Think", clean: true)
-        try machine.send(think)
+        try machine.step(think)
         try position("Loop", clean: true)
     }
 
@@ -49,13 +49,13 @@ struct DiningAndHighestProcessCorpusTests {
             #expect(try machine.formalCall(for: .scanNextValue) == .init(name: "lb"))
             try position("lb")
             for index in input.indices {
-                try machine.send(.scanNextValue)
+                try machine.step(.scanNextValue)
                 #expect(machine.state.nextIndex == index + 2)
                 #expect(machine.state.highest == input[...index].max())
                 try position("lb")
             }
             let atEnd = machine.state
-            try machine.send(.scanNextValue)
+            try machine.step(.scanNextValue)
             try position("Done")
             #expect(machine.state == atEnd)
             let enabled = try machine.enabledActions()
@@ -63,7 +63,7 @@ struct DiningAndHighestProcessCorpusTests {
             let terminal = try #require(enabled.first)
             #expect(try machine.formalCall(for: terminal) == .init(name: "Terminating"))
             let completed = machine.snapshot
-            try machine.send(terminal)
+            try machine.step(terminal)
             #expect(machine.snapshot == completed)
         }
     }

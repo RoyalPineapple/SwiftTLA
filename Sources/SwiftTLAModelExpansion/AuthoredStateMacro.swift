@@ -39,7 +39,27 @@ extension AuthoredStateExpansion {
             "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        let keys = fields.map { "\\\(state.name.text).\($0.identifier.text): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.tlaName ?? $0.name)))" }.joined(separator: ", ")
+        // The compiler resolves formal names (a field `Init` is `Init__2` beside the generated `Init`) and passes them here.
+        var formalNames: [String: String] = [:]
+        if let argument = arguments?.first(where: { $0.label?.text == "formalNames" }) {
+            guard let mapping = argument.expression.as(DictionaryExprSyntax.self) else {
+                throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
+            }
+            if case .elements(let entries) = mapping.content {
+                for entry in entries {
+                    guard let field = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                          let formal = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                        throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
+                    }
+                    formalNames[field] = formal
+                }
+            }
+        }
+        let keys = fields.map { field in
+            let formal = formalNames[field.name] ?? field.tlaName ?? field.name
+            return "\\\(state.name.text).\(field.identifier.text): .init(swiftName: \(String(reflecting: field.name)), "
+                + "formalName: \(String(reflecting: formal)))"
+        }.joined(separator: ", ")
         let names = fields.map { "\\\(state.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
         var members: [DeclSyntax] = [
             "public init(\(raw: parameters)) { \(raw: assignments) }",

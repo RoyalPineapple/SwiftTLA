@@ -33,14 +33,19 @@ public func _choose<Members: Sequence>(
 
 /// `try #oneOf(elements)`: any element of `elements`. `let x = try #oneOf(s)` is `with (x \in s)`, one successor for
 /// each element.
+///
+/// Each run of the step builds the collection again, and an array made from a set, such as `set.filter { … }` or
+/// `Array(set)`, can list the same members in another order in each run. So the first run that asks keeps the order it
+/// saw, and the later runs of the step take their member from that order, as for a `Set`. Indexing each run's own
+/// array could take one member twice and never take another.
 @_documentation(visibility: internal)
 @inlinable
-public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {
+public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element
+where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
-    let index = try script.choose(among: elements.count)
-    return elements[elements.index(elements.startIndex, offsetBy: index)]
+    return try script.choose(from: elements)
 }
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.

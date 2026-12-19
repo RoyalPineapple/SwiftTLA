@@ -55,6 +55,7 @@ private struct DeclarationFacts {
     let configured: Bool
     let stateIdentityFields: [String]
     let stateProjectionFields: [FieldIdentityProjection]
+    let stateFormalNames: [(field: String, formal: String)]
     /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
     let variants: Set<String>
     let configurationIdentityFields: [String]
@@ -78,6 +79,7 @@ private struct DeclarationFacts {
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateProjectionFields = model.fieldIdentityProjections
+        stateFormalNames = model.authoredStateFormalNames
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
@@ -196,6 +198,10 @@ extension ModelExpansion {
                 if let fields = facts?.stateProjectionFields, !fields.isEmpty {
                     let names = fields.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.type))" }.joined(separator: ", ")
                     arguments.append("fieldProjections: [\(names)]")
+                }
+                if let names = facts?.stateFormalNames, !names.isEmpty {
+                    let entries = names.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.formal))" }
+                    arguments.append("formalNames: [\(entries.joined(separator: ", "))]")
                 }
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]

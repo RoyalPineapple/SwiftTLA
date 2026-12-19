@@ -42,7 +42,7 @@ struct KVsnapCorpusExecutionTests {
         })
         let before = native.state
         do {
-            try native.send(.start(process: .t1))
+            try native.step(.start(process: .t1))
             Issue.record("Distinct read/write key choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(native.state == before)
@@ -90,14 +90,14 @@ struct KVsnapCorpusExecutionTests {
         var machine = try start(.t1, from: Model.Machine.makeMachine())
         machine = try start(.t2, from: machine)
         for transaction in [Model.Transaction.t1, .t2] {
-            try machine.send(.read(process: transaction))
-            try machine.send(.update(process: transaction))
+            try machine.step(.read(process: transaction))
+            try machine.step(.update(process: transaction))
         }
-        try machine.send(.commit(process: .t1))
+        try machine.step(.commit(process: .t1))
         #expect(machine.state.store[.k1] == .first(.t1))
         #expect(machine.state.missed[.t2] == [.k1])
         let beforeConflict = machine.state
-        try machine.send(.commit(process: .t2))
+        try machine.step(.commit(process: .t2))
         #expect(machine.state == beforeConflict)
         let completed = try machine.formalProjection(of: machine.snapshot)
         guard case .function(let positions) = completed.value(for: pc) else {

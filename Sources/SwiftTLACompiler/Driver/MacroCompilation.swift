@@ -521,6 +521,15 @@ package final class MacroCompilation: Sendable {
         }
     }
 
+    /// The TLA+ name the compiler gave each State field whose name differs from its Swift name, such as `Init__2` for
+    /// a field `Init`. The State macro writes these into `fieldIdentities`, so the export and the State agree.
+    package var authoredStateFormalNames: [(field: String, formal: String)] {
+        api.variables.compactMap { field in
+            let formal = program.layout.variables[field.id.ordinal].formalName
+            return formal == field.argumentLabel ? nil : (field: field.argumentLabel, formal: formal)
+        }
+    }
+
     package var authoredConfigurationIdentityFields: [String] {
         program.layout.parameters.compactMap { parameter in
             guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }

@@ -70,13 +70,13 @@ struct LoopInvarianceCorpusCheckingTests {
         #expect(try machine.enabledActions() == [partition])
         #expect(machine.state.pendingRanges == [[1]])
 
-        try machine.send(partition)
+        try machine.step(partition)
         #expect(machine.state.pendingRanges.isEmpty)
         #expect(machine.state.sequence == [2])
         #expect(try machine.enabledActions() == [partition])
 
         let beforeCompletion = machine.snapshot
-        try machine.send(partition)
+        try machine.step(partition)
         #expect(machine.state == beforeCompletion.state)
         #expect(machine.snapshot != beforeCompletion)
         let enabled = try machine.enabledActions()
@@ -85,7 +85,7 @@ struct LoopInvarianceCorpusCheckingTests {
         #expect(try machine.formalCall(for: terminal).name == "Terminating")
 
         let completed = machine.snapshot
-        try machine.send(terminal)
+        try machine.step(terminal)
         #expect(machine.snapshot == completed)
     }
 

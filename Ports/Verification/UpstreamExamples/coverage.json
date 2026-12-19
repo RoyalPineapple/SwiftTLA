@@ -4433,9 +4433,9 @@
         {
           "path": "specifications/KeyValueStore/ClientCentric.tla",
           "role": "operator helper",
-          "reason": "KVsnap instantiates this isolation library with Key and TxId plus NoVal. The Swift helper supplies isolation predicates. Full helper semantics and unused operators still need an audit.",
+          "reason": "KVsnap instantiates this isolation library with Key and TxId plus NoVal. KVsnap.swift ports the isolation predicates it uses as helper functions. Full helper semantics and unused operators still need an audit.",
           "implementations": [
-            "Sources/UpstreamPorts/KeyValueStore/Modules/ClientCentric.swift"
+            "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift"
           ],
           "dispositionComplete": false
         },
@@ -4483,9 +4483,9 @@
         {
           "path": "specifications/KeyValueStore/Util.tla",
           "role": "operator helper",
-          "reason": "This helper supplies set reduction, sequence reduction, lookup, intersection, and permutation operators. KeyValueStoreUtil is a partial port. Complete operator coverage and semantic evidence remain unresolved.",
+          "reason": "This helper supplies set reduction, sequence reduction, lookup, intersection, and permutation operators. KVsnap.swift ports the operators it uses as helper functions. Complete operator coverage and semantic evidence remain unresolved.",
           "implementations": [
-            "Sources/UpstreamPorts/KeyValueStore/Modules/KeyValueStoreUtil.swift"
+            "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift"
           ],
           "dispositionComplete": false
         }

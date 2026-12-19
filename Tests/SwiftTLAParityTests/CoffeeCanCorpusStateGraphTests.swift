@@ -60,7 +60,9 @@ struct CoffeeCanCorpusStateGraphTests {
         for scenario in scenarios {
             let rendered = try renderCorpusValidation(scenario)
             modules.insert(rendered.tlaBundle.tla)
-            #expect(rendered.tlaBundle.tla.contains("[black : 0..MaxBeanCount, white : 0..MaxBeanCount]"))
+            // `validCans(_:)` is a helper with a parameter: the record set ranges over its argument, MaxBeanCount.
+            #expect(rendered.tlaBundle.tla.contains("[black : 0..maximum, white : 0..maximum]"))
+            #expect(rendered.tlaBundle.tla.contains("Init == can \\in validCans(MaxBeanCount)"))
             #expect(!rendered.tlaBundle.tla.contains("UNION"))
             #expect(rendered.checksDeadlock)
             #expect(rendered.tlaBundle.cfg.contains("CONSTANT MaxBeanCount = \(scenario.configuration.maximumBeans)"))

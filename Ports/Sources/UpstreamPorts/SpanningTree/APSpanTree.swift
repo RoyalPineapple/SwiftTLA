@@ -32,7 +32,11 @@ package struct APSpanTreeModel {
         let node = try #oneOf(nodes)
         let neighbor = try #oneOf(nodes)
         try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = try #oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+        // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+        let lower = distanceFromRoot[neighbor]! + 1
+        let upper = distanceFromRoot[node]! - 1
+        try #when(lower <= upper)
+        let distance = try #oneOf(lower...upper)
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
