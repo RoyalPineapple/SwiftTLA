@@ -27,11 +27,11 @@ struct ScopedInvariantMachine {
     @Invariant var stable: Bool { value == 0 }
     @Invariant var unvisited: Bool { nodes.allSatisfy { member in !visited[member]! } }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("all", label: "All", configuration: .init(nodes: [1, 2]), checking: [.stable, .top],
+            .init("all", label: "All", configuration: .init(nodes: [1, 2]), checking: [.stable, .top],
                  expectingViolations: [.unvisited]),
-            .run("selected", label: "Selected", configuration: .init(nodes: [1, 2]), checking: [.stable, .top])
+            .init("selected", label: "Selected", configuration: .init(nodes: [1, 2]), checking: [.stable, .top])
         ]
     }
 }

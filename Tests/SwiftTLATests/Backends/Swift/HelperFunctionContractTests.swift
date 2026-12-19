@@ -47,7 +47,7 @@ struct HelperFunctionContractTests {
     /// level 1 (eleven), at level 0 (nine: the first shipment comes first) or at level 2 (nine).
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try Warehouse.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<Warehouse.Machine>(
             "warehouse", checking: Set(Warehouse.Machine.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 40)

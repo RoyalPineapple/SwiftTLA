@@ -4,11 +4,11 @@ import Testing
 
 struct ExactExplorationEvidenceTests {
     private typealias Machine = ExactExplorationCounter.Machine
-    private typealias Scenario = Machine.ValidationScenario
+    private typealias Scenario = CheckRequest<Machine>
 
     @Test("Exact exploration requires complete snapshots, every legal start, exhaustion, and the requested checks")
     func strictScope() throws {
-        let scenario = Scenario.run("all starts", checking: [.Bounded], deadlock: nil)
+        let scenario = Scenario("all starts", checking: [.Bounded], deadlock: nil)
         let exact = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         #expect(exact.stateComparison == .exact)
         #expect(exact.context.enumeratesAllInitialStates)
@@ -32,7 +32,7 @@ struct ExactExplorationEvidenceTests {
         #expect(fingerprint.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.fingerprintComparison])
         #expect(fingerprint.propertyResults[.Bounded]?.observed == .satisfied)
 
-        let view = try Scenario.run("by parity", checking: [.Bounded], deadlock: nil, view: .parity)
+        let view = try Scenario("by parity", checking: [.Bounded], deadlock: nil, view: "parity")
             .checkReport(maximumStates: 3, stateComparison: .fingerprint64)
         #expect(view.stateComparison == .exact)
         #expect(view.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch])
@@ -58,7 +58,7 @@ struct ExactExplorationEvidenceTests {
 
     @Test("A decisive expected violation is preserved even when strict exploration is incomplete")
     func expectedViolation() throws {
-        let scenario = Scenario.run("expected counterexample", checking: [], expectingViolations: [.BelowTwo], deadlock: nil)
+        let scenario = Scenario("expected counterexample", checking: [], expectingViolations: [.BelowTwo], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         let evidence = report.coverage
         #expect(evidence.propertyResults[.BelowTwo]?.expected == .violated)

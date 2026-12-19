@@ -7,11 +7,11 @@ import UpstreamParity
 struct ConstantProjectionRefinementTests {
     private typealias Concrete = ConstantProjectionRefinement.Machine
 
-    private var scenario: Concrete.ValidationScenario {
-        .run("constantProjection", checking: [.Step], expectingViolations: [.Progress], deadlock: nil)
+    private var scenario: CheckRequest<Concrete> {
+        .init("constantProjection", checking: [.Step], expectingViolations: [.Progress], deadlock: nil)
     }
 
-    private func render(_ run: Concrete.ValidationScenario) throws -> RenderedSpecification {
+    private func render(_ run: CheckRequest<Concrete>) throws -> RenderedSpecification {
         let concrete = try compiledFixture(ConstantProjectionRefinement.self, in: "ConstantProjectionRefinementTests.swift")
         let abstract = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
         return try concrete.render(validation: run, linking: [abstract])

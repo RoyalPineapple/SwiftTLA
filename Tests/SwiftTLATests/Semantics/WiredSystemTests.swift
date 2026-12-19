@@ -5,14 +5,14 @@ import Testing
 struct WiredSystemTests {
     @Test("The wired pairing system, with its members at file scope, reaches the states of the one written by hand")
     func pairingMatchesHandWrittenSystem() throws {
-        let wired = try Pairing.Machine.ValidationScenario.run("pairing", checking: Set(Pairing.Machine.Property.allCases))
+        let wired = try CheckRequest<Pairing.Machine>("pairing", checking: Set(Pairing.Machine.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = wired.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(wired)")
             return
         }
         #expect(wired.description.contains("pairedMeansBound"))
-        let byHand = try PairingByHand.Machine.ValidationScenario.run("pairing",
+        let byHand = try CheckRequest<PairingByHand.Machine>("pairing",
             checking: Set(PairingByHand.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
         guard case .exhausted(let handGraph) = byHand.outcome else {
             Issue.record("the hand-written system did not finish:\n\(byHand)")
@@ -165,8 +165,9 @@ struct WiredSystemTests {
 
             @main struct Client {
                 static func main() throws {
-                    let report = try Linked.Machine.ValidationScenario.run("linked",
-                        checking: Set(Linked.Machine.Property.allCases)).checkReport(maximumStates: 1_000)
+                    guard let start = try Linked.Machine.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Linked.Machine.Property.allCases),
+                        checkDeadlock: true, maximumStates: 1_000)
                     print("\\(report)")
                 }
             }

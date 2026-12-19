@@ -32,7 +32,7 @@ struct SourceLayoutModel {
         }
     }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("bounded", checking: [], deadlock: nil)]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("bounded", checking: [], deadlock: nil)]
     }
 }

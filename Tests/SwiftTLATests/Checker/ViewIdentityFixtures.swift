@@ -15,7 +15,7 @@ struct ViewIdentityCounter {
 
     @StateView var quotient: Int { phase }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("quotient", checking: [], view: .quotient)]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("quotient", checking: [], view: "quotient")]
     }
 }

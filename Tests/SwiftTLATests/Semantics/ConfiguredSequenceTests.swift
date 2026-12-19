@@ -44,7 +44,7 @@ struct ConfiguredSequenceTests {
 
     @Test("sequence elements retain nominal enum types through generated initial states")
     func preservesNominalElements() throws {
-        let scenario = NominalSequenceMachine.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<NominalSequenceMachine.Machine>(
             "nominal", label: "Nominal", configuration: .init(members: [.one, .two], limit: 2), checking: [.Bounded])
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])

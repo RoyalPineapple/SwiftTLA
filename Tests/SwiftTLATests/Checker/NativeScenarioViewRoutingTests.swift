@@ -8,7 +8,7 @@ struct NativeScenarioViewRoutingTests {
         typealias Machine = SearchAgreementViewedInvariants.Machine
         let scenarios = try SearchAgreementViewedInvariants.scenarios()
         let viewed = try #require(scenarios.first { $0.name == "merged" })
-        let concrete = Machine.ValidationScenario.run("concrete", checking: viewed.checking.properties,
+        let concrete = CheckRequest<Machine>("concrete", checking: viewed.checking.properties,
             deadlock: nil, behavior: viewed.behavior)
         let model = try compiledFixture(SearchAgreementViewedInvariants.self, in: "SearchAgreementFixtures.swift")
 

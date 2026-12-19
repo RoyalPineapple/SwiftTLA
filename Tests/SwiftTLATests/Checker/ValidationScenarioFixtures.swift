@@ -16,9 +16,9 @@ struct ScenarioExpectations {
     @TLAName("BeyondLimit") @Reachable var beyondLimit: Bool { value > limit }
 
     /// The goal is expected to stay unreachable, and the counter to stop at its limit.
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("expectedUnreachableGoal", label: "Expected unreachable goal", configuration: .init(limit: 2),
+            .init("expectedUnreachableGoal", label: "Expected unreachable goal", configuration: .init(limit: 2),
                  checking: [.Bounded], expectingViolations: [.BeyondLimit], deadlock: .violated)
         ]
     }

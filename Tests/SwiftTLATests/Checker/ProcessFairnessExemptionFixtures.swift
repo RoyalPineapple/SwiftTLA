@@ -70,11 +70,11 @@ struct ScenarioFairnessSelectionModel {
     @Fairness var mayWait: FairnessRule<Action> { .excluding([.ncs]) }
     @Fairness var noTurns: FairnessRule<Action> { .excluding([.ncs, .cs]) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("strict", checking: [.Entered], deadlock: nil),
-            .run("relaxed", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: .mayWait),
-            .run("noFairness", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: .noTurns)
+            .init("strict", checking: [.Entered], deadlock: nil),
+            .init("relaxed", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: "mayWait"),
+            .init("noFairness", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: "noTurns")
         ]
     }
 }
@@ -100,10 +100,10 @@ struct WaitingLockModel {
 
     @Fairness var noGrantAssumption: FairnessRule<Action> { .excluding([.grantBob]) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("weakGrant", checking: [.eventuallyOwns], deadlock: nil),
-            .run("noFairness", checking: [.eventuallyOwns], deadlock: nil, fairness: .noGrantAssumption)
+            .init("weakGrant", checking: [.eventuallyOwns], deadlock: nil),
+            .init("noFairness", checking: [.eventuallyOwns], deadlock: nil, fairness: "noGrantAssumption")
         ]
     }
 }

@@ -14,8 +14,8 @@ enum ValidationSliceFixture {
 
         @Invariant var bounded: Bool { value <= 1 }
 
-        static func scenarios() throws -> [Machine.ValidationScenario] {
-            [.run("safety", checking: [.bounded])]
+        static func scenarios() throws -> [CheckRequest<Machine>] {
+            [.init("safety", checking: [.bounded])]
         }
     }
 }
@@ -34,8 +34,8 @@ enum LongerValidationOwner {
 
             @Invariant var bounded: Bool { value <= 1 }
 
-            static func scenarios() throws -> [Machine.ValidationScenario] {
-                [.run("safety", checking: [.bounded])]
+            static func scenarios() throws -> [CheckRequest<Machine>] {
+                [.init("safety", checking: [.bounded])]
             }
         }
     }

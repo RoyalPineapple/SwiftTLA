@@ -5,7 +5,7 @@ import UpstreamParity
 
 struct ViewRefinementTests {
     private typealias Machine = RefinementViewWalk.Machine
-    private typealias Run = Machine.ValidationScenario
+    private typealias Run = CheckRequest<Machine>
 
     @Test("a redirected edge cannot establish refinement of the omitted concrete step")
     func redirectedEdgeLeavesRefinementUndetermined() throws {
@@ -29,7 +29,7 @@ struct ViewRefinementTests {
         try #require(fullReport.propertyResults[.History]?.observed == .violated)
         #expect(fullReport.selectionSummary == .failed)
 
-        let projected = try scenario(view: .phaseOnly).checkReport(maximumStates: 4, stateComparison: .exact)
+        let projected = try scenario(view: "phaseOnly").checkReport(maximumStates: 4, stateComparison: .exact)
         guard case .exhausted(let projectedGraph) = projected.outcome else {
             Issue.record("Expected the two-representative search to exhaust")
             return
@@ -64,7 +64,7 @@ struct ViewRefinementTests {
         #expect(rejected.state.history == 2)
         #expect(full.propertyResults[.History]?.observed == .violated)
 
-        let projected = try scenario(view: .phaseOnly, limit: 0, includeTerminalStart: true).checkReport(maximumStates: 4)
+        let projected = try scenario(view: "phaseOnly", limit: 0, includeTerminalStart: true).checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = projected.outcome else {
             Issue.record("Expected the one-representative search to exhaust")
             return
@@ -80,7 +80,7 @@ struct ViewRefinementTests {
 
     @Test("an injective VIEW can establish refinement and a retained concrete violation still decides it")
     func supportedRefinementVerdictsSurviveView() throws {
-        let good = try scenario(view: .byHistory, limit: 1).checkReport(maximumStates: 4, stateComparison: .exact)
+        let good = try scenario(view: "byHistory", limit: 1).checkReport(maximumStates: 4, stateComparison: .exact)
         #expect(good.searchIdentity == .view)
         #expect(good.propertyResults[.History]?.observed == .satisfied)
         #expect(good.selectionSummary == .metWithinScope)
@@ -90,7 +90,7 @@ struct ViewRefinementTests {
         }
         #expect(reasons.contains(.projectedSearch))
 
-        let bad = try scenario(view: .phaseOnly, property: .ScaledHistory).checkReport(maximumStates: 4)
+        let bad = try scenario(view: "phaseOnly", property: .ScaledHistory).checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = bad.outcome,
               case .transition(let source, let action, let target)? = graph.refinementFailures[.ScaledHistory] else {
             Issue.record("Expected the retained first step to fail the scaled refinement")
@@ -99,7 +99,7 @@ struct ViewRefinementTests {
         #expect(action == .advance)
         #expect(source.state.history == 0)
         #expect(target.state.history == 1)
-        var replay = try #require(try scenario(view: .phaseOnly, property: .ScaledHistory).initialMachines().first)
+        var replay = try #require(try scenario(view: "phaseOnly", property: .ScaledHistory).initialMachines().first)
         #expect(replay.snapshot == source)
         try replay.send(action)
         #expect(replay.snapshot == target)
@@ -115,7 +115,7 @@ struct ViewRefinementTests {
 
     @Test("The direct refinement query cannot confirm an omitted VIEW edge")
     func directQueryRejectsOmittedBehavior() throws {
-        var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
+        var graph = try scenario(view: "phaseOnly").explore(maximumStates: 4)
         let configuration = FairRefinementTarget.Configuration(N: 1)
         let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
         let abstractStart = try #require(initial.first)
@@ -138,7 +138,7 @@ struct ViewRefinementTests {
             rendered: source.render(validation: full, linking: [abstract]), maximumStates: 4)
         #expect(checked.report.properties["History"] == .violated)
 
-        let projected = try scenario(view: .phaseOnly)
+        let projected = try scenario(view: "phaseOnly")
         let rendered = try source.render(validation: projected, linking: [abstract])
         #expect(throws: NativeValidationRunnerError.unavailable("History")) {
             try NativeValidationRunner.check(scenario: projected, rendered: rendered, maximumStates: 4)
@@ -153,8 +153,8 @@ struct ViewRefinementTests {
             try NativeScenarioRun(run, rendered: source.render(validation: run, linking: [abstract]), maximumStates: 4)
         }
 
-        let omitted = [try scenario(view: .phaseOnly),
-                       try scenario(view: .phaseOnly, limit: 0, includeTerminalStart: true)]
+        let omitted = [try scenario(view: "phaseOnly"),
+                       try scenario(view: "phaseOnly", limit: 0, includeTerminalStart: true)]
         for scenario in omitted {
             let run = try export(scenario)
             let graph = try #require(run.native.graph)
@@ -166,7 +166,7 @@ struct ViewRefinementTests {
             }
         }
 
-        let retained = try export(scenario(view: .phaseOnly, property: .ScaledHistory))
+        let retained = try export(scenario(view: "phaseOnly", property: .ScaledHistory))
         let retainedGraph = try #require(retained.native.graph)
         guard case .violated(let trace)? = retained.native.checks.properties["ScaledHistory"] else {
             Issue.record("Expected native parity evidence to retain the concrete refinement violation")
@@ -175,15 +175,15 @@ struct ViewRefinementTests {
         try trace.validate(in: retainedGraph.graph)
         #expect(trace.steps.map(\.action) == [nil, "advance"])
 
-        let injective = try export(scenario(view: .byHistory, limit: 1))
+        let injective = try export(scenario(view: "byHistory", limit: 1))
         #expect(injective.native.graph?.usesView == true)
         #expect(injective.native.checks.properties["History"] == .satisfied)
         try injective.validateExpectations()
     }
 
-    private func scenario(view: Run.View?, limit: Int = 2, includeTerminalStart: Bool = false,
+    private func scenario(view: String?, limit: Int = 2, includeTerminalStart: Bool = false,
         property: Machine.Property = .History) throws -> Run {
-        .run("refinement", configuration: .init(limit: limit, includeTerminalStart: includeTerminalStart),
+        .init("refinement", configuration: .init(limit: limit, includeTerminalStart: includeTerminalStart),
             checking: [property], deadlock: nil, behavior: .initialAndNext, view: view)
     }
 }

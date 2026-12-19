@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import SwiftTLA
 struct SingleLaneBridgeCorpusStateGraphTests {
     @Test("cars one position from the bridge start in the waiting queue")
     func adjacentLanes() throws {
-        let run = SingleLaneBridgeChecks.adjacentLanes
+        let run = SingleLaneBridgeChecks.adjacentLanes.request
         let machine = try SingleLaneBridgeModel.Machine.makeMachine(configuration: run.configuration)
         #expect(machine.state.waiting == [.leftOne, .rightOne])
         #expect(try machine.isEnabled(.enterBridge))
@@ -16,7 +17,7 @@ struct SingleLaneBridgeCorpusStateGraphTests {
 
     @Test("published bridge configuration checks the complete native graph and selected properties")
     func publishedConfiguration() throws {
-        let scenario = SingleLaneBridgeChecks.mc
+        let scenario = SingleLaneBridgeChecks.mc.request
         #expect(scenario.name == "MC")
 
         let run = try NativeScenarioRun(scenario, maximumStates: 5_000)

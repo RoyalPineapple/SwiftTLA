@@ -52,7 +52,7 @@ struct BehavioralMutationTests {
         let source = try replacing("canEatAtStart = leftFork.holder == process && rightFork", with: "canEatAtStart = rightFork",
             in: String(contentsOf: file, encoding: .utf8), when: mutated)
         let observation = try nativeObservation(source: source, packageInternal: true, body: #"""
-            let graph = try DiningPhilosophersModel.Machine.ValidationScenario.run("ThreeSeats",
+            let graph = try CheckRequest<DiningPhilosophersModel.Machine>("ThreeSeats",
                 configuration: .init(tableSize: 3), checking: [.TypeOK, .ExclusiveAccess]).explore(maximumStates: 1_000)
             let shared = graph.safetyViolations.values.filter { $0 == [.invariant(.ExclusiveAccess)] }
             print("\(graph.transitions.count),\(graph.safetyViolations.count),\(shared.count)")

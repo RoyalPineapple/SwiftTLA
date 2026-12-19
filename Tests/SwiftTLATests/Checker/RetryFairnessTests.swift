@@ -38,8 +38,8 @@ struct RetryFairnessTests {
     @Test("global weak scheduling allows starvation; member weak scheduling does not require completion",
           arguments: [false, true])
     func processFamily(perMember: Bool) throws {
-        let run = Family.ValidationScenario.run("retryFamily", checking: [.RightPulses, .AllFinish],
-            deadlock: nil, fairness: perMember ? nil : .globalOnly)
+        let run = CheckRequest<Family>("retryFamily", checking: [.RightPulses, .AllFinish],
+            deadlock: nil, fairness: perMember ? nil : "globalOnly")
         let graph = try run.explore(maximumStates: 10, stateComparison: .exact)
         let start = try #require(try run.initialMachines().first)
         let scopes = try run.fairnessConditions(on: start)
@@ -153,7 +153,7 @@ struct RetryFairnessTests {
         var weakGraph: ReachabilityGraph<Toggle>?
         for strong in [0, 1] {
             let configuration = IntermittentRetryFairness.Configuration(strong: strong)
-            let run = Toggle.ValidationScenario.run("intermittentRetry", configuration: configuration,
+            let run = CheckRequest<Toggle>("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
             let graph = try run.explore(maximumStates: 5, stateComparison: .exact)
             let start = try #require(try run.initialMachines().first)
@@ -243,8 +243,8 @@ struct RetryFairnessTests {
         let properties: [Family.Property] = [.RightPulses, .AllFinish]
         for perMember in [false, true] {
             for property in properties {
-                let run = Family.ValidationScenario.run("retryFamily", checking: [property],
-                    deadlock: nil, fairness: perMember ? nil : .globalOnly)
+                let run = CheckRequest<Family>("retryFamily", checking: [property],
+                    deadlock: nil, fairness: perMember ? nil : "globalOnly")
                 let bundle = try family.render(validation: run).tlaBundle
                 let result = try pinnedTLCRun(bundle: bundle, id: "retry-family-\(perMember)-\(property)")
                 #expect(result.outcome == (perMember && property == .RightPulses ? .completed : .livenessViolation),
@@ -256,7 +256,7 @@ struct RetryFairnessTests {
         let toggle = try compiledFixture(IntermittentRetryFairness.self, in: "RetryFairnessFixtures.swift")
         for strong in [0, 1] {
             let configuration = IntermittentRetryFairness.Configuration(strong: strong)
-            let run = Toggle.ValidationScenario.run("intermittentRetry", configuration: configuration,
+            let run = CheckRequest<Toggle>("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
             let result = try pinnedTLCRun(bundle: toggle.render(validation: run).tlaBundle, id: "retry-toggle-\(strong)")
             #expect(result.outcome == (strong == 0 ? .livenessViolation : .completed), "\(result.output)")

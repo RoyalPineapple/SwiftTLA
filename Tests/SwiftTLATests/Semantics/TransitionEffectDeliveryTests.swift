@@ -70,9 +70,8 @@ struct TransitionEffectDeliveryTests {
         #endif
         let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
-        var source = try String(contentsOf: project.appendingPathComponent(
+        let source = try String(contentsOf: project.appendingPathComponent(
             "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
-        source += try "\n" + String(contentsOf: project.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
         let original = "phase = .discarding\n            effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
@@ -86,10 +85,12 @@ struct TransitionEffectDeliveryTests {
             import Foundation
             @main struct Client {
                 static func main() throws {
-                    let scenario = CameraChecks.cameraStart
+                    let configuration = CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2)
+                    let names = CameraWorkflow.Machine.formalPropertyNames
                     let property = CameraWorkflow.Machine.Property.cancellingDiscardsTheClip
-                    let name = CameraWorkflow.Machine.formalPropertyNames[property]!
-                    let report = try scenario.checkReport(maximumStates: 256)
+                    let name = names[property]!
+                    let report = try CameraWorkflow.Machine.makeMachine(configuration: configuration).checkReport(
+                        properties: Set(CameraWorkflow.Machine.Property.allCases), checkDeadlock: true, maximumStates: 256)
                     switch report.outcome {
                     case .counterexample(let witness):
                         precondition(\#(corrupt) && witness.violations.contains(.invariant(property)))
@@ -101,7 +102,7 @@ struct TransitionEffectDeliveryTests {
                     case .exhausted: precondition(!\#(corrupt))
                     case .incomplete: throw ExplorationError.noInitialStates
                     }
-                    let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "CameraWorkflow").render(validation: scenario)
+                    let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "CameraWorkflow").render(configuration: configuration)
                     let directory = URL(fileURLWithPath: \#(String(reflecting: directory.path)))
                     let checks = rendered.checkNames.subtracting(rendered.reachabilityNames)
                     let bundle = try rendered.tlaBundle(checking: checks, checkDeadlock: rendered.checksDeadlock)
@@ -110,11 +111,11 @@ struct TransitionEffectDeliveryTests {
                     }
                     try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
                     if case .exhausted = report.outcome {
-                        let names = Set(report.goals.keys.compactMap { scenario.formalPropertyNames[$0] })
+                        let names = Set(report.goals.keys.compactMap { names[$0] })
                         precondition(names == rendered.reachabilityNames)
                         for (goal, result) in report.goals {
                             guard case .reached(let path, _) = result, path.count > 1 else { fatalError(report.description) }
-                            let goalName = scenario.formalPropertyNames[goal]!
+                            let goalName = names[goal]!
                             let cfg = try rendered.tlaBundle(checking: [goalName], checkDeadlock: false).cfg
                             try Data(cfg.utf8).write(to: directory.appendingPathComponent(goalName + ".cfg"))
                         }

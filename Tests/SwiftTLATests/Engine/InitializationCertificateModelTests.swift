@@ -73,7 +73,7 @@ private func generatedCertificate(count: Int, declared: Int, _ entries: [PlanEnt
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(count: Int, declared: Int, _ entries: [PlanEntry]) throws -> String? {
-    let report = try InitializationCertificate.Machine.ValidationScenario.run(
+    let report = try CheckRequest<InitializationCertificate.Machine>(
         "certificate", configuration: .init(count: count, declared: declared, entries: entries),
         checking: Set(InitializationCertificate.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
@@ -181,7 +181,7 @@ struct InitializationCertificateModelTests {
 
     @Test("a check rejects a read that names no variable")
     func rejectsMalformedPlans() throws {
-        let scenario = InitializationCertificate.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<InitializationCertificate.Machine>(
             "malformed", configuration: .init(count: 1, declared: 1, entries: [(1, [2], false, true)]),
             checking: Set(InitializationCertificate.Machine.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }

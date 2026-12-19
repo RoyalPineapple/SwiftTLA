@@ -178,7 +178,7 @@ struct SimulationCheckingTests {
         #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
         #expect(retained.temporalResults[.EventuallyOne]?.status == .vacuous)
 
-        let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario.run(scenario.name,
+        let exhaustive = CheckRequest<SampledFairTemporalModel.Machine>(scenario.name,
             label: scenario.displayName, checking: [.EventuallyOne], deadlock: scenario.deadlockExpectation,
             checkingMode: .exhaustive, behavior: scenario.behavior)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

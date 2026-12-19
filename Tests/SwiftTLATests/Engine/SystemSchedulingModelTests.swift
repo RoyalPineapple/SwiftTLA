@@ -32,11 +32,11 @@ struct SystemSchedulingModelTests {
               oldestFirst: oldestFirst)
     }
 
-    private static func scenario(_ name: String, _ configuration: Configuration) -> Machine.ValidationScenario {
-        .run(name, configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
+    private static func scenario(_ name: String, _ configuration: Configuration) -> CheckRequest<Machine> {
+        .init(name, configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
     }
 
-    private static func exhausted(_ scenario: Machine.ValidationScenario) throws -> ReachabilityGraph<Machine>? {
+    private static func exhausted(_ scenario: CheckRequest<Machine>) throws -> ReachabilityGraph<Machine>? {
         let report = try scenario.checkReport(maximumStates: 200_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -366,7 +366,7 @@ struct SystemSchedulingModelTests {
 
     // MARK: Export and TLC
 
-    private static func rendered(_ scenario: Machine.ValidationScenario) throws -> RenderedSpecification {
+    private static func rendered(_ scenario: CheckRequest<Machine>) throws -> RenderedSpecification {
         let source = packageRoot().appendingPathComponent("Sources/EngineModels/SystemScheduling.swift")
         return try CompiledModel(contentsOf: source, declarationNamed: "SystemScheduling").render(validation: scenario)
     }

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 @testable import UpstreamPorts
 import Foundation
 import Testing
@@ -10,7 +11,7 @@ import Testing
 struct UpstreamParityTests {
     @Test("two-process Lock generated machine explores its complete bounded graph")
     func lockGeneratedGraph() throws {
-        let scenario = try #require(LockChecks.scenarios.first)
+        let scenario = try #require(LockChecks.scenarios.map(\.request).first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -46,7 +47,7 @@ struct UpstreamParityTests {
             let action: ChannelModel.Machine.Action
             let target: ChannelModel.Machine.Snapshot
         }
-        for scenario in ChannelChecks.scenarios {
+        for scenario in ChannelChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
@@ -106,7 +107,7 @@ struct UpstreamParityTests {
             let action: AsynchInterfaceModel.Machine.Action
             let target: AsynchInterfaceModel.Machine.Snapshot
         }
-        for scenario in AsynchInterfaceChecks.scenarios {
+        for scenario in AsynchInterfaceChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
@@ -210,7 +211,7 @@ struct UpstreamParityTests {
         #expect(try modelValidationScenarios().contains {
             $0.id == "dijkstra-mutex-0" && $0.scenario.name == "Safety4Processors"
         })
-        let scenario = DijkstraMutexChecks.fourProcessSafety
+        let scenario = DijkstraMutexChecks.fourProcessSafety.request
         #expect(scenario.name == "Safety4Processors")
         #expect(scenario.configuration.processes == [.one, .two, .three, .four])
         #expect(scenario.behavior == .specification)
@@ -244,7 +245,7 @@ struct UpstreamParityTests {
         #expect(try modelValidationScenarios().contains {
             $0.id == "dijkstra-mutex-1" && $0.scenario.name == "Liveness3Processors"
         })
-        let scenario = DijkstraMutexChecks.threeProcessLiveness
+        let scenario = DijkstraMutexChecks.threeProcessLiveness.request
         #expect(scenario.configuration.processes == [.one, .two, .three])
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion, .DeadlockFreedom])
@@ -272,7 +273,7 @@ struct UpstreamParityTests {
 
     @Test("three-process Dijkstra generated checker completes its selected liveness")
     func dijkstraGeneratedLivenessCompletes() throws {
-        let scenario = DijkstraMutexChecks.threeProcessLiveness
+        let scenario = DijkstraMutexChecks.threeProcessLiveness.request
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(
@@ -288,7 +289,7 @@ struct UpstreamParityTests {
 
     @Test("bounded Consensus fixture retains terminal deadlocks and temporal progress")
     func consensusGeneratedChecking() throws {
-        let scenario = try #require(ConsensusChecks.scenarios.first)
+        let scenario = try #require(ConsensusChecks.scenarios.map(\.request).first)
         let published = try scenario.explore(maximumStates: 100)
         #expect(published.safetyViolations.isEmpty)
         #expect(published.temporalResults[.Success]?.status == .satisfied)
@@ -311,7 +312,7 @@ struct UpstreamParityTests {
 
     @Test("Parallel Reachable bounded source port checks its generated machine")
     func parallelReachableBoundedPort() throws {
-        let scenario = ParallelReachableChecks.upstream
+        let scenario = ParallelReachableChecks.upstream.request
         let graph = try ReachabilityGraph(
             initialMachines: scenario.initialMachines(),
             maximumStates: 50_000

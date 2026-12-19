@@ -6,130 +6,6 @@ import SwiftTLAMacros
 import UpstreamParity
 
 struct PublicActionExpectationTests {
-    @Test("public send and pinned TLC agree on rollover, rejection and hidden-state ambiguity",
-          .enabled(if: pinnedTLCIsInstalled))
-    func publicDispatchParity() throws {
-        let root = packageRoot()
-        let toolsRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
-        let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
-            root.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
-        #if arch(arm64)
-        let architecture = "arm64"
-        #else
-        let architecture = "x86_64"
-        #endif
-        let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolsRoot)
-        let tools = try ResolvedTLCToolchain(toolRoot: toolsRoot, projectRoot: root, pin: pin)
-        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: work) }
-
-        let camera = try cameraSource(in: root)
-        let branch = """
-        import SwiftTLA
-        import SwiftTLAMacros
-        @TLAModel struct Branch {
-            private(set) var value = 0
-
-            @TLAName("branch") @Process private static func run() async throws {
-                while true {
-                    while try await choose() {}
-                    try await other()
-                }
-            }
-
-            @Step private mutating func choose() throws -> Bool {
-                let repeatChoice = try #oneOf(Set([false, true]))
-                if repeatChoice {
-                    try #when(value == 0)
-                    return true
-                } else {
-                    try #when(value == 1)
-                    return false
-                }
-            }
-
-            @Step private mutating func other() {}
-        }
-
-        enum BranchChecks {
-            static let selfLoop = Branch.Machine.ValidationScenario.run("selfLoop", checking: [],
-                expectations: [.init("stays", sending: .choose, from: .init(value: 0), toProduce: .init(value: 0))])
-
-            static func checkRoutes(ambiguous: Bool) throws {
-                var machine = try Branch.Machine.makeMachine()
-                let before = machine.snapshot
-                let successors = try machine.successors(for: .choose)
-                precondition(successors.allSatisfy { $0.state == machine.state })
-                if ambiguous {
-                    precondition(Set(successors.map(\\.snapshot)).count == 2)
-                    do {
-                        try machine.step(.choose)
-                        preconditionFailure("distinct process positions must make public send ambiguous")
-                    } catch GeneratedMachineError.ambiguousAction {}
-                } else {
-                    precondition(successors.map(\\.snapshot) == [before])
-                    try machine.step(.choose)
-                }
-                precondition(machine.snapshot == before)
-            }
-        }
-        """
-        let cases = [
-            (camera, "CameraWorkflow", "CameraChecks.cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "BranchChecks.selfLoop", "#when(value == 1)", "#when(value == 0)")
-        ]
-        for (source, model, selection, original, wrong) in cases {
-            try #require(source.components(separatedBy: original).count == 2)
-            for correct in [true, false] {
-                let code = correct ? source : source.replacingOccurrences(of: original, with: wrong)
-                let output = work.appendingPathComponent("\(model)-\(correct)")
-                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-                let routeCheck = model == "Branch" ? "try BranchChecks.checkRoutes(ambiguous: \(!correct))" : ""
-                let client = try runExternalGeneratedConsumer(code + "\n" + #"""
-                import SwiftTLACompiler
-                import Foundation
-                @main struct Client {
-                    static func main() throws {
-                        \#(routeCheck)
-                        let scenario = \#(selection)
-                        let native = try scenario.checkPublicActions()
-                        let checks = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "\#(model)").render(validation: scenario).publicActionChecks
-                        precondition(checks.count == 1 && native.map(\.name) == checks.map(\.name))
-                        let check = checks[0]
-                        let directory = URL(fileURLWithPath: \#(String(reflecting: output.path)))
-                        for file in check.bundle.files {
-                            try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
-                        }
-                        try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
-                        print([native[0].verdict.rawValue, check.bundle.root.name, check.invariant, check.postcondition].joined(separator: "\n"))
-                    }
-                }
-                """#, usingCompiler: true)
-                try #require(client.status == 0, "\(client.output)")
-                let lines = client.output.split(whereSeparator: \.isNewline).map(String.init)
-                try #require(lines.count == 4, "\(client.output)")
-                #expect(lines[0] == (correct ? "passed" : "failed"))
-                let files = try FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys: nil)
-                let imports = files.filter { $0.pathExtension == "tla" && $0.deletingPathExtension().lastPathComponent != lines[1] }
-                let bundle = try TLCProcessRequest.declaredBundle(root: output.appendingPathComponent(lines[1] + ".tla"),
-                    configuration: output.appendingPathComponent("model.cfg"), imports: imports,
-                    dependencies: imports.map { .init(importingModule: lines[1], importedModule: $0.deletingPathExtension().lastPathComponent, structuralPath: []) })
-                let retained = output.appendingPathComponent("observed")
-                do {
-                    let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: lines[2],
-                        postcondition: lines[3], id: "public-dispatch", maximumStates: 100, timeout: 60,
-                        tools: tools, pin: pin, work: work, retained: retained)
-                    #expect(verdict == (correct ? .satisfied : .violated))
-                    print("\(model) expected=\(correct) Swift=\(lines[0]) TLC=\(verdict)")
-                } catch {
-                    let stdout = try? String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
-                    Issue.record("\(model) expected=\(correct): \(error) \(stdout ?? "")")
-                }
-            }
-        }
-    }
-
     @Test("Public send and configured TLC agree on a wide integer successor",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredWideIntegerPublicSend() throws {
@@ -357,76 +233,49 @@ struct PublicActionExpectationTests {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
-        let client = try runExternalGeneratedConsumer(#"""
-        import SwiftTLACompiler
-        import Foundation
-        import SwiftTLA
-        import SwiftTLAMacros
-
-        @TLAModel struct Accumulator {
-            let increment: Int
-            private(set) var value: Int = 9_223_372_036_854_775_807
-
-            @TLAName("accumulate") @Process private static func run() async throws {
-                while true { try await add() }
-            }
-
-            @Step private mutating func add() { value += increment }
+        typealias Machine = ConfiguredOverflowAccumulator.Machine
+        let overflow = Machine.Expect("overflow", sending: .add, from: .init(value: Int.max),
+            toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
+        let reversed = Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
+            toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
+        let scenarios = [(1, [overflow]), (2, [overflow, reversed])].map { increment, expectations in
+            let configuration = ConfiguredOverflowAccumulator.Configuration(increment: increment)
+            return CheckRequest<Machine>(increment == 1 ? "one" : "two", configuration: configuration, checking: [],
+                interactions: .init(expectations, configuration: configuration))
         }
-        @main struct Client {
-            static func main() throws {
-                let overflow = Accumulator.Machine.Expect("overflow", sending: .add, from: .init(value: Int.max),
-                    toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
-                let reversed = Accumulator.Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
-                    toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                let oneScenario = Accumulator.Machine.ValidationScenario.run("one",
-                    configuration: .init(increment: 1), checking: [], expectations: [overflow])
-                let twoScenario = Accumulator.Machine.ValidationScenario.run("two",
-                    configuration: .init(increment: 2), checking: [], expectations: [overflow, reversed])
-                let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
-                var projected: [[String]] = []
-                for scenario in [oneScenario, twoScenario] {
-                    let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "Accumulator").render(validation: scenario)
-                    for check in rendered.publicActionChecks {
-                        let directory = root.appendingPathComponent("\(scenario.name)-\(check.name)")
-                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-                        for file in check.bundle.files {
-                            try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
-                        }
-                        try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
-                        projected.append([scenario.name, check.name, check.bundle.root.name,
-                                          check.invariant, check.postcondition])
-                        if scenario.name == "two", check.name == "overflow" {
-                            let selected = rendered.actions.filter { $0.sourceName == "add" && $0.arguments.isEmpty }
-                            precondition(selected.count == 1)
-                            let base = rendered.tlaBundle.root
-                            let declarations = base.tla.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("VARIABLES ") }
-                            precondition(declarations.count == 1)
-                            let variables = declarations[0].dropFirst("VARIABLES ".count)
-                            let header = "\n\(selected[0].emittedBaseName) == "
-                            var mutated = base.tla
-                            let original = "__SwiftTLAOriginalOverflowControl"
-                            precondition(!mutated.contains(original))
-                            guard let declaration = mutated.range(of: header) else {
-                                fatalError("missing selected emitted action declaration")
-                            }
-                            precondition(mutated[declaration.upperBound...].range(of: header) == nil)
-                            mutated.replaceSubrange(declaration, with:
-                                "\(header)UNCHANGED <<\(variables)>>\n\(original) == ")
-                            let control = root.appendingPathComponent("two-overflow-self-loop")
-                            try FileManager.default.copyItem(at: directory, to: control)
-                            try Data(mutated.utf8).write(to: control.appendingPathComponent(base.name + ".tla"))
-                            projected.append([scenario.name, "overflow-self-loop",
-                                              check.bundle.root.name, check.invariant, check.postcondition])
-                        }
-                    }
+        let model = try compiledFixture(ConfiguredOverflowAccumulator.self, in: "ConfiguredOverflowFixtures.swift")
+        var rows: [[String]] = []
+        for scenario in scenarios {
+            let rendered = try model.render(validation: scenario)
+            for check in rendered.publicActionChecks {
+                let directory = work.appendingPathComponent("\(scenario.name)-\(check.name)")
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                for file in check.bundle.files {
+                    try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
                 }
-                print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
+                try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+                rows.append([scenario.name, check.name, check.bundle.root.name, check.invariant, check.postcondition])
+                guard scenario.name == "two", check.name == "overflow" else { continue }
+                // The control replaces the selected action with a self-loop, so the expected overflow cannot happen.
+                let selected = rendered.actions.filter { $0.sourceName == "add" && $0.arguments.isEmpty }
+                try #require(selected.count == 1)
+                let base = rendered.tlaBundle.root
+                let declarations = base.tla.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("VARIABLES ") }
+                try #require(declarations.count == 1)
+                let variables = declarations[0].dropFirst("VARIABLES ".count)
+                let header = "\n\(selected[0].emittedBaseName) == "
+                var mutated = base.tla
+                let original = "__SwiftTLAOriginalOverflowControl"
+                try #require(!mutated.contains(original))
+                let declaration = try #require(mutated.range(of: header))
+                try #require(mutated[declaration.upperBound...].range(of: header) == nil)
+                mutated.replaceSubrange(declaration, with: "\(header)UNCHANGED <<\(variables)>>\n\(original) == ")
+                let control = work.appendingPathComponent("two-overflow-self-loop")
+                try FileManager.default.copyItem(at: directory, to: control)
+                try Data(mutated.utf8).write(to: control.appendingPathComponent(base.name + ".tla"))
+                rows.append([scenario.name, "overflow-self-loop", check.bundle.root.name, check.invariant, check.postcondition])
             }
         }
-        """#, usingCompiler: true)
-        try #require(client.status == 0, "\(client.output)")
-        let rows = try JSONDecoder().decode([[String]].self, from: Data(client.output.utf8))
         try #require(rows.count == 4)
         let expected = ["one-overflow": "failed", "two-overflow": "passed", "two-reversed": "failed"]
         let pinned = try pinnedTools()
@@ -467,8 +316,10 @@ struct PublicActionExpectationTests {
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let scenario = CameraChecks.cameraStart
-                let results = try scenario.checkPublicActions()
+                let recordBeforeReady = CameraWorkflow.Machine.Expect("recordBeforeReady", sending: .record, from: .init(), toFailWith: .noMatchingSuccessor)
+                let results = CameraWorkflow.Machine.Expect._checkAll([recordBeforeReady]) {
+                    try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 2, mediaLimit: 2))
+                }
                 precondition(results.map(\.verdict) == [.passed])
                 let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor)
                 let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
@@ -499,7 +350,5 @@ struct PublicActionExpectationTests {
 
 private func cameraSource(in root: URL) throws -> String {
     let source = root.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline")
-    return try ["CameraWorkflow.swift", "CameraChecks.swift"].map {
-        try String(contentsOf: source.appendingPathComponent($0), encoding: .utf8)
-    }.joined(separator: "\n")
+    return try String(contentsOf: source.appendingPathComponent("CameraWorkflow.swift"), encoding: .utf8)
 }

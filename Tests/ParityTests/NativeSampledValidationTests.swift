@@ -14,7 +14,7 @@ struct NativeSampledValidationTests {
         }
     }
 
-    private func sampledScenario(_ name: String = "sampledFailure") throws -> TraceReplayInitialFailure.Machine.ValidationScenario {
+    private func sampledScenario(_ name: String = "sampledFailure") throws -> CheckRequest<TraceReplayInitialFailure.Machine> {
         try #require(TraceReplayInitialFailure.scenarios().first { $0.name == name })
     }
 
@@ -133,8 +133,8 @@ struct NativeSampledValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let caseID = "sampled-stream-mutations"
-        func scenario(_ rejectedValue: Int) throws -> Model.Machine.ValidationScenario {
-            .run(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
+        func scenario(_ rejectedValue: Int) throws -> CheckRequest<Model.Machine> {
+            .init(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
                 deadlock: nil, checkingMode: .simulation(traces: 12, maximumDepth: 1))
         }
         let allowed = try scenario(3)
@@ -209,7 +209,7 @@ struct NativeSampledValidationTests {
     func respectsSampledConstraints(includeBoundary: Bool) throws {
         typealias Model = TraceReplaySampledConstraints
         let caseID = includeBoundary ? "sampled-disallowed-action" : "sampled-excluded-endpoint"
-        let scenario = Model.Machine.ValidationScenario.run(caseID, configuration: .init(includeBoundary: includeBoundary),
+        let scenario = CheckRequest<Model.Machine>(caseID, configuration: .init(includeBoundary: includeBoundary),
             checking: [.BelowThree], expectingViolations: [.BelowThree], deadlock: nil,
             checkingMode: .simulation(traces: 2, maximumDepth: 4))
         let rendered = try compiledFixture(Model.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)

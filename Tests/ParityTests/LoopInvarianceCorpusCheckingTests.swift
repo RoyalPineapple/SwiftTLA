@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -47,7 +48,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort exhausts its native graph with every upstream property satisfied")
     func completeQuicksortGraph() throws {
-        let scenario = try #require(QuicksortChecks.scenarios.first)
+        let scenario = try #require(QuicksortChecks.scenarios.map(\.request).first)
         let run = try NativeScenarioRun(scenario, maximumStates: 10_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -64,7 +65,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("Quicksort removes a singleton before the process completes")
     func singletonQuicksortCompletes() throws {
-        var machine = try #require(try QuicksortChecks.mcQuicksort.initialMachines().first { $0.state.sequence == [2] })
+        var machine = try #require(try QuicksortChecks.mcQuicksort.request.initialMachines().first { $0.state.sequence == [2] })
         let partition = QuicksortModel.Action.partitionOrRemoveSingleton
         #expect(try machine.formalCall(for: partition).name == "a")
         #expect(try machine.enabledActions() == [partition])
@@ -91,7 +92,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCBinarySearch exhausts its native graph with every upstream property satisfied")
     func completeBinarySearchGraph() throws {
-        let scenario = try #require(BinarySearchChecks.scenarios.first)
+        let scenario = try #require(BinarySearchChecks.scenarios.map(\.request).first)
         let run = try NativeScenarioRun(scenario, maximumStates: 100_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -106,7 +107,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCQuicksort retains every pivot and duplicate-preserving partition")
     func preservesQuicksortChoices() throws {
-        let scenario = try #require(QuicksortChecks.scenarios.first)
+        let scenario = try #require(QuicksortChecks.scenarios.map(\.request).first)
         #expect(scenario.name == "MCQuicksort")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 120)
@@ -135,7 +136,7 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("MCBinarySearch preserves positive sorted inputs and every selected property")
     func preservesBinarySearchConfiguration() throws {
-        let scenario = try #require(BinarySearchChecks.scenarios.first)
+        let scenario = try #require(BinarySearchChecks.scenarios.map(\.request).first)
         #expect(scenario.name == "MCBinarySearch")
         let initial = try scenario.initialMachines()
         #expect(initial.count == 6_430)

@@ -39,7 +39,7 @@ struct EscapedStateNamesModel {
 
     @Invariant var `defer`: Bool { `default` <= 2 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("one", label: "One", configuration: .init(switch: 1), checking: [.`defer`])]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("one", label: "One", configuration: .init(switch: 1), checking: [.`defer`])]
     }
 }

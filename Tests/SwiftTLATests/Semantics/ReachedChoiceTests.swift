@@ -45,7 +45,7 @@ struct ReachedChoiceTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails() throws {
-        let scenario = ReachedChoiceModel.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<ReachedChoiceModel.Machine>(
             "ReachedChoice", configuration: .init(allowsPreparation: false), checking: [], deadlock: nil)
         let rendered = try CompiledModel(contentsOf: testSourceFile("ReachedChoiceFixtures.swift"),
                                          declarationNamed: "ReachedChoiceModel").render(validation: scenario)

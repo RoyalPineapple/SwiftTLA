@@ -63,7 +63,7 @@ struct DictionaryKeyIdentityTests {
 
         let expected = Set([left.snapshot, right.snapshot, original.snapshot])
         #expect(expected.count == 3)
-        let graph = try Model.Machine.ValidationScenario.run("dictionaryStarts", checking: []).explore(maximumStates: 4)
+        let graph = try CheckRequest<Model.Machine>("dictionaryStarts", checking: []).explore(maximumStates: 4)
         #expect(graph.initialStates == expected)
         #expect(Set(graph.transitions.keys) == expected)
         #expect(graph.transitions.allSatisfy { source, edges in

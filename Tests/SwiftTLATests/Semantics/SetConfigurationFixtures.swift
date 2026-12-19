@@ -22,12 +22,12 @@ struct SetConfiguredMachine {
     @TLAName("Members") @Invariant var members: Bool { selected.isSubset(of: nodes) }
     @TLAName("Quorum") @Reachable var quorumReached: Bool { selected.count >= quorum }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("oneNode", label: "One node", configuration: try .init(nodes: [1], quorum: 1),
+            .init("oneNode", label: "One node", configuration: try .init(nodes: [1], quorum: 1),
                  checking: properties, deadlock: .violated),
-            .run("threeNodes", label: "Three nodes", configuration: try .init(nodes: [1, 2, 3], quorum: 2),
+            .init("threeNodes", label: "Three nodes", configuration: try .init(nodes: [1, 2, 3], quorum: 2),
                  checking: properties, deadlock: .violated)
         ]
     }

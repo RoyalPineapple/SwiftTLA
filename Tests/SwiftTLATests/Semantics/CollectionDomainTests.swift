@@ -92,7 +92,7 @@ struct CollectionDomainTests {
 
     @Test("Unbounded sequence membership checks each reached row without trying to enumerate Seq")
     func membership() throws {
-        let scenario = Model.Machine.ValidationScenario.run("membership",
+        let scenario = CheckRequest<Model.Machine>("membership",
             configuration: .init(alphabet: [1, 2], lengths: [0, 2]), checking: [.Members])
         let graph = try scenario.explore(maximumStates: 100)
         #expect(graph.safetyViolations.count == 5)

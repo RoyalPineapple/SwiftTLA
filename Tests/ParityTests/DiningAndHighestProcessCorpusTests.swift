@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamPorts
@@ -7,7 +8,7 @@ import UpstreamPorts
 struct DiningAndHighestProcessCorpusTests {
     @Test("One philosopher takes the published Loop, Eat and Think edges with one physical fork")
     func oneSeatControl() throws {
-        var machine = try #require(try DiningPhilosophersChecks.oneSeat.initialMachines().first)
+        var machine = try #require(try DiningPhilosophersChecks.oneSeat.request.initialMachines().first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let forks = try #require(TLAStateProjection.Token(validating: "forks"))
         let turn = DiningPhilosophersModel.Action.takeTurn(process: 1)
@@ -37,7 +38,7 @@ struct DiningAndHighestProcessCorpusTests {
 
     @Test("Find Highest terminates with a separate lb turn after the final value")
     func findHighestTerminalControl() throws {
-        let initialMachines = try FindHighestChecks.shortSequences.initialMachines()
+        let initialMachines = try FindHighestChecks.shortSequences.request.initialMachines()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         for input in [[], [2, 1]] {
             var machine = try #require(initialMachines.first { $0.state.values == input })

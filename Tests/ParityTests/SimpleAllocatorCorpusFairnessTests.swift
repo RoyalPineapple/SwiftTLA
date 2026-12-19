@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamParity
@@ -6,14 +7,14 @@ import UpstreamParity
 struct SimpleAllocatorCorpusFairnessTests {
     @Test("An allocation obligation covers every possible grant to its client, and no other client")
     func allocationPerClient() throws {
-        let simple = try #require(try SimpleAllocatorChecks.published.initialMachines().first)
+        let simple = try #require(try SimpleAllocatorChecks.published.request.initialMachines().first)
         let strong = try simple.fairnessConditions().filter { $0.isStrong }
         #expect(strong.count == 3)
         let first = try #require(strong.first { $0.matches(.allocate(client: .c1, granted: [.r1])) })
         #expect(first.matches(.allocate(client: .c1, granted: [.r2])))
         #expect(!first.matches(.allocate(client: .c2, granted: [.r1])))
 
-        let scheduled = try #require(try SchedulingAllocatorChecks.published.initialMachines().first)
+        let scheduled = try #require(try SchedulingAllocatorChecks.published.request.initialMachines().first)
         let obligations = try scheduled.fairnessConditions()
         #expect(obligations.count == 7)
         #expect(!obligations.contains { $0.isStrong })
@@ -27,7 +28,7 @@ struct SimpleAllocatorCorpusFairnessTests {
 
     @Test("A partial grant keeps the earlier client scheduled until the outstanding request is filled")
     func scheduledGrants() throws {
-        var machine = try #require(try SchedulingAllocatorChecks.published.initialMachines().first)
+        var machine = try #require(try SchedulingAllocatorChecks.published.request.initialMachines().first)
         try machine.send(.request(client: .c1, requested: [.r1, .r2]))
         try machine.send(.schedule)
         try machine.send(.request(client: .c2, requested: [.r2]))
@@ -46,7 +47,7 @@ struct SimpleAllocatorCorpusFairnessTests {
 
     @Test("returning one of two held resources leaves the client's fair return outstanding")
     func returnAllHeldResources() throws {
-        let scenario = try SimpleAllocatorChecks.published
+        let scenario = try SimpleAllocatorChecks.published.request
         var machine = try #require(scenario.initialMachines().first)
         try machine.send(.request(client: .c1, requested: [.r1, .r2]))
         try machine.send(.allocate(client: .c1, granted: [.r1, .r2]))

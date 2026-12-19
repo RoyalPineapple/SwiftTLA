@@ -28,16 +28,16 @@ struct DecisiveCounter {
     @Invariant var belowThree: Bool { value < 3 }
     @Temporal var nonnegative: TemporalProperty { .always(value >= 0) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("infinite", label: "Infinite", configuration: .init(start: 0, unbounded: true),
+            .init("infinite", label: "Infinite", configuration: .init(start: 0, unbounded: true),
                  checking: properties, expectingViolations: [.belowThree]),
-            .run("initialViolation", label: "Initial violation", configuration: .init(start: 3, unbounded: true),
+            .init("initialViolation", label: "Initial violation", configuration: .init(start: 3, unbounded: true),
                  checking: properties, expectingViolations: [.belowThree]),
-            .run("deadlock", label: "Deadlock", configuration: .init(start: 0, unbounded: false),
+            .init("deadlock", label: "Deadlock", configuration: .init(start: 0, unbounded: false),
                  checking: properties, deadlock: .violated),
-            .run("exhaustive", label: "Exhaustive", configuration: .init(start: 0, unbounded: false),
+            .init("exhaustive", label: "Exhaustive", configuration: .init(start: 0, unbounded: false),
                  checking: properties, deadlock: nil)
         ]
     }
@@ -56,7 +56,7 @@ struct DecisiveConstraintCounter {
 
     @Invariant var belowTwo: Bool { value < 2 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("boundary", label: "Boundary", checking: Set(Machine.Property.allCases), expectingViolations: [.belowTwo])]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("boundary", label: "Boundary", checking: Set(Machine.Property.allCases), expectingViolations: [.belowTwo])]
     }
 }
