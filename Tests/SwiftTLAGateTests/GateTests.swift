@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLACheckedModel
 import SwiftTLAExport
-import SwiftTLAGate
+import SwiftTLAGateCore
 import Testing
 
 /// Swift source in, checked model out, and from there the same TLA+ the export tests pin down.

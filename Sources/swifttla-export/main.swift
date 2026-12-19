@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLAExport
-import SwiftTLAGate
+import SwiftTLAGateCore
 
 // Reads Swift files, and for every `@TLAModel` writes `<Name>.tla` and `<Name>.cfg`.
 //
@@ -111,7 +111,7 @@ if let record {
     let names = seen.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
     let text = """
         // Written by swifttla-export: every Swift file of this target passed the gate.
-        enum SwiftTLAModuleGateRecord {
+        enum SwiftTLAGateRecord {
             static let models: [String] = [\(names)]
         }
 

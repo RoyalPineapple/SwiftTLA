@@ -23,7 +23,7 @@ let package = Package(
         .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"]),
         .executable(name: "swifttla-export", targets: ["swifttla-export"]),
         .plugin(name: "ExportTLA", targets: ["ExportTLA"]),
-        .plugin(name: "SwiftTLAModuleGate", targets: ["SwiftTLAModuleGate"])
+        .plugin(name: "SwiftTLAGate", targets: ["SwiftTLAGate"])
     ],
     dependencies: [
         .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.5")),
@@ -59,22 +59,22 @@ let package = Package(
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
-        .target(name: "SwiftTLAGate", dependencies: [
+        .target(name: "SwiftTLAGateCore", dependencies: [
             "SwiftTLACheckedModel",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ], swiftSettings: settings),
-        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGate", "SwiftTLAExport", "SwiftTLACheckedModel"],
+        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
             exclude: ["Models", "Exported", "Exported.expected"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
-        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGate", "SwiftTLAExport"], swiftSettings: settings),
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
         .plugin(name: "ExportTLA", capability: .command(
             intent: .custom(verb: "export-tla", description: "Write each model's TLA+ module and configuration."),
             permissions: [.writeToPackageDirectory(reason: "Writes the exported .tla and .cfg files.")]),
             dependencies: ["swifttla-export"]),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
-        .plugin(name: "SwiftTLAModuleGate", capability: .buildTool(), dependencies: ["swifttla-export"]),
+        .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"]),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),
