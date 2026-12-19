@@ -204,6 +204,20 @@ package struct VisibleSymbols {
         pc = .done
     }
 
+    /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
+    /// first, or zero when it is not qualified by them.
+    func stripped(_ symbol: Int, from: Int, end: Int) -> Int {
+        from == end ? symbol
+            : (symbol > atomCount && pairAtoms[symbol - atomCount - 1] == chainAtoms[from]
+                ? stripped(pairSymbols[symbol - atomCount - 1], from: from + 1, end: end) : 0)
+    }
+
+    /// How many symbols the related modules of `folded` show, counting its relationships from position `edge` on.
+    func importedCount(_ folded: Int, from edge: Int) -> Int {
+        edge == edgeOffsets[folded] ? 0
+            : start[edgeTargets[edge]] - start[edgeTargets[edge] - 1] + importedCount(folded, from: edge + 1)
+    }
+
     mutating func nextLocal() throws {
         try SwiftTLA._when(pc == .nextLocal)
         if local < localOffsets[module] {
@@ -381,6 +395,31 @@ package struct VisibleSymbols {
                 })
     }
 
+    // A folded module shows exactly what it declares and what it relates to: each local symbol, with its name's
+    // namespaces, each symbol of each related module, qualified by the relationship's namespace, and nothing else.
+    // Its symbols are distinct (above), so showing each of them and having as many as they number means no more.
+    var foldedModuleShowsExactly: Bool {
+        (1..<(1 < module ? module : 1)).allSatisfy { folded in
+            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
+                let last = chainOffsets[locals[position]] - 1
+                return (start[folded - 1]..<start[folded]).contains { member in
+                    stripped(members[member], from: chainOffsets[locals[position] - 1], end: last) == chainAtoms[last]
+                }
+            }
+            let showsRelated = (edgeOffsets[folded - 1]..<edgeOffsets[folded]).allSatisfy { edge in
+                (start[edgeTargets[edge] - 1]..<start[edgeTargets[edge]]).allSatisfy { imported in
+                    (start[folded - 1]..<start[folded]).contains { member in
+                        stripped(members[member], from: chainOffsets[edgeChains[edge] - 1],
+                                 end: chainOffsets[edgeChains[edge]]) == members[imported]
+                    }
+                }
+            }
+            let showsNoMore = start[folded] - start[folded - 1]
+                == localOffsets[folded] - localOffsets[folded - 1] + importedCount(folded, from: edgeOffsets[folded - 1])
+            return showsLocals && showsRelated && showsNoMore
+        }
+    }
+
     var terminates: TemporalProperty { .eventually(pc == .done) }
 
     package struct State {
@@ -497,7 +536,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
+            "c2251c633bd4afa9ab7aaf697bc36338b69a4dc9827cec5417e8cb89f8de9db0"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -531,6 +570,7 @@ package struct VisibleSymbols {
             case eachModuleShowsEachSymbolOnce
             case aFoldedModuleShowsWhatItDeclaresAndImports
             case finishedRunHasTheSymbolsOrTheFirstClash
+            case foldedModuleShowsExactlyItsLocalsAndRelatedSymbols
             case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
@@ -539,6 +579,7 @@ package struct VisibleSymbols {
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
                 .aFoldedModuleShowsWhatItDeclaresAndImports: "aFoldedModuleShowsWhatItDeclaresAndImports",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactlyItsLocalsAndRelatedSymbols",
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
@@ -547,6 +588,7 @@ package struct VisibleSymbols {
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
                 .aFoldedModuleShowsWhatItDeclaresAndImports: "aFoldedModuleShowsWhatItDeclaresAndImports",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactlyItsLocalsAndRelatedSymbols",
                 .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
@@ -555,14 +597,16 @@ package struct VisibleSymbols {
                 .eachModuleShowsEachSymbolOnce: "eachModuleShowsEachSymbolOnce",
                 .aFoldedModuleShowsWhatItDeclaresAndImports: "foldedModuleShowsLocalsAndImports",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: "foldedModuleShowsExactly",
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 246, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 262, column: 5, endLine: 271, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 274, column: 5, endLine: 291, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 295, column: 5, endLine: 320, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 323, column: 5, endLine: 331, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 260, column: 5, endLine: 273, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 276, column: 5, endLine: 285, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 288, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 309, column: 5, endLine: 334, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 337, column: 5, endLine: 345, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 350, column: 5, endLine: 370, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine
@@ -571,7 +615,7 @@ package struct VisibleSymbols {
             }
             public typealias Property = VisibleSymbols.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "0fd27490fa2239b40adc37279dc5859009551136482a8fbbdf223eaccfdde748"
+                "c2251c633bd4afa9ab7aaf697bc36338b69a4dc9827cec5417e8cb89f8de9db0"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1637,8 +1681,12 @@ package struct VisibleSymbols {
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`finishedRunHasTheSymbolsOrTheFirstClash`
         }
+        private static func _invariant5(in state: Snapshot, model _model: VisibleSymbols,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`foldedModuleShowsExactly`
+        }
         public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .aFoldedModuleShowsWhatItDeclaresAndImports, .finishedRunHasTheSymbolsOrTheFirstClash]
+            [.cursorsStayInRange, .internTableHoldsEachPairOnce, .eachModuleShowsEachSymbolOnce, .aFoldedModuleShowsWhatItDeclaresAndImports, .finishedRunHasTheSymbolsOrTheFirstClash, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1660,6 +1708,9 @@ package struct VisibleSymbols {
             if SwiftTLA._nativeSetContains(checking, .finishedRunHasTheSymbolsOrTheFirstClash), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .finishedRunHasTheSymbolsOrTheFirstClash)
             }
+            if SwiftTLA._nativeSetContains(checking, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols)
+            }
             return result
         }
         public static var reachabilityProperties: [Property] {
@@ -1668,7 +1719,7 @@ package struct VisibleSymbols {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal5(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal6(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
                 return _model.`terminates`
@@ -1679,7 +1730,7 @@ package struct VisibleSymbols {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
                 result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
-                    try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
+                    try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result

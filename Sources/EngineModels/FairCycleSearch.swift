@@ -190,6 +190,23 @@ package struct FairCycleSearch {
         return nodes != 0 ? nodes < 0 : (actions != 0 ? actions < 0 : ranks[lhsEdge - 1] < ranks[rhsEdge - 1])
     }
 
+    /// The statuses after configuration `from` takes the edge at position `through`.
+    func statusesAfter(_ from: Int, through: Int) -> [Int] {
+        (1..<conditionCount + 1).map { condition in advancedStatus(condition, from: from, through: through) }
+    }
+
+    /// Whether the edge at position `through` completes a fair cycle from configuration `from`.
+    func completes(_ from: Int, through: Int) -> Bool {
+        targets[through - 1] == root
+            && isFair(statusesAfter(from, through: through), hasVisited: visited[from - 1] || required[root - 1])
+    }
+
+    /// Whether every edge of configuration `configuration` has been dealt with.
+    func isExpanded(_ configuration: Int) -> Bool {
+        configuration < head || (configuration == head && pc != .scan && pc != .complete && pc != .discover
+            && pc != .revisit)
+    }
+
     @Action mutating func start() throws {
         try #when(pc == .start)
         let first = (1..<conditionCount + 1).map { condition in initialStatus(condition) }
@@ -370,6 +387,62 @@ package struct FairCycleSearch {
                         && targets[cycleEdges[position] - 1] == cycle[position + 1]
                 }
         )
+    }
+
+    // Breadth-first completeness: every edge of an expanded configuration either completes a fair cycle, and then the
+    // kept completion is no deeper, or leads to a configuration that is numbered no more than one level later.
+    @Invariant var expandedEdgesAreAccountedFor: Bool {
+        (1..<node.count + 1).allSatisfy { configuration in
+            !isExpanded(configuration)
+                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
+                    let after = statusesAfter(configuration, through: position + 1)
+                    let reached = key(at: targets[position],
+                                      hasVisited: visited[configuration - 1] || required[targets[position] - 1],
+                                      statuses: after)
+                    let completed = completes(configuration, through: position + 1)
+                        && bestParent != 0 && level[bestParent - 1] <= level[configuration - 1]
+                    let numberedNearby = numbered.keys.contains(reached)
+                        && level[numbered[reached]! - 1] <= level[configuration - 1] + 1
+                    return completed || (!completes(configuration, through: position + 1) && numberedNearby)
+                }
+        }
+    }
+
+    // The kept completion is the shortest: no configuration on an earlier level has an edge that completes a cycle.
+    @Invariant var keptCompletionIsShortest: Bool {
+        bestParent == 0 || (1..<node.count + 1).allSatisfy { configuration in
+            level[configuration - 1] >= level[bestParent - 1]
+                || (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
+                    !completes(configuration, through: position + 1)
+                }
+        }
+    }
+
+    // A search that finds nothing has expanded every configuration it reached, and none has an edge that completes a
+    // cycle: with the invariant above, no fair cycle through the root exists.
+    @Invariant var notFoundMeansNoFairCycle: Bool {
+        pc != .done || found || (head == node.count && bestParent == 0)
+    }
+
+    // The finished cycle is fair by the definition, read off the cycle itself: it visits a required node when one is
+    // required, and each condition is taken on it, or for a weak one disabled at some node of it, or for a strong one
+    // enabled at none.
+    @Invariant var finishedCycleIsFairByDefinition: Bool {
+        let finished = pc == .done && found
+        let visitsRequired = !finished || !needsRequired
+            || (0..<cycle.count).contains { position in required[cycle[position] - 1] }
+        return !finished || (visitsRequired && (0..<conditionCount).allSatisfy { condition in
+            let taken = (0..<cycleEdges.count).contains { position in
+                takes[(cycleEdges[position] - 1) * conditionCount + condition]
+            }
+            let enabledSomewhere = (0..<cycle.count).contains { position in
+                enabled[(cycle[position] - 1) * conditionCount + condition]
+            }
+            let disabledSomewhere = (0..<cycle.count).contains { position in
+                !enabled[(cycle[position] - 1) * conditionCount + condition]
+            }
+            return taken || (strong[condition] ? !enabledSomewhere : disabledSomewhere)
+        })
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

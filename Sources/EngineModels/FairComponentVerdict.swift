@@ -159,6 +159,13 @@ package struct FairComponentVerdict {
         return pc != .done || fairWhenAllHold || unfairWhenOnlyStrongHold || reducedWhenAStrongOneFails
     }
 
+    // A reduction always makes progress: the failing strong condition is enabled somewhere, so at least one node
+    // leaves the component, and its action is taken nowhere in it, so no fair cycle uses a node that leaves. The
+    // caller searches `remaining` again; this is why that search ends.
+    @Invariant var reductionShrinksTheComponent: Bool {
+        verdict != .reducible || (remaining.count < nodeCount && !taken(failing))
+    }
+
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 

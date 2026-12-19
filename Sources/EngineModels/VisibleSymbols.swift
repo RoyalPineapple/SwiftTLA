@@ -153,6 +153,20 @@ package struct VisibleSymbols {
         pc = .done
     }
 
+    /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
+    /// first, or zero when it is not qualified by them.
+    func stripped(_ symbol: Int, from: Int, end: Int) -> Int {
+        from == end ? symbol
+            : (symbol > atomCount && pairAtoms[symbol - atomCount - 1] == chainAtoms[from]
+                ? stripped(pairSymbols[symbol - atomCount - 1], from: from + 1, end: end) : 0)
+    }
+
+    /// How many symbols the related modules of `folded` show, counting its relationships from position `edge` on.
+    func importedCount(_ folded: Int, from edge: Int) -> Int {
+        edge == edgeOffsets[folded] ? 0
+            : start[edgeTargets[edge]] - start[edgeTargets[edge] - 1] + importedCount(folded, from: edge + 1)
+    }
+
     @Action mutating func nextLocal() throws {
         try #when(pc == .nextLocal)
         if local < localOffsets[module] {
@@ -328,6 +342,31 @@ package struct VisibleSymbols {
                 && (start[module - 1]..<members.count).contains { member in
                     members[member] == clash
                 })
+    }
+
+    // A folded module shows exactly what it declares and what it relates to: each local symbol, with its name's
+    // namespaces, each symbol of each related module, qualified by the relationship's namespace, and nothing else.
+    // Its symbols are distinct (above), so showing each of them and having as many as they number means no more.
+    @TLAName("foldedModuleShowsExactlyItsLocalsAndRelatedSymbols") @Invariant var foldedModuleShowsExactly: Bool {
+        (1..<(1 < module ? module : 1)).allSatisfy { folded in
+            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
+                let last = chainOffsets[locals[position]] - 1
+                return (start[folded - 1]..<start[folded]).contains { member in
+                    stripped(members[member], from: chainOffsets[locals[position] - 1], end: last) == chainAtoms[last]
+                }
+            }
+            let showsRelated = (edgeOffsets[folded - 1]..<edgeOffsets[folded]).allSatisfy { edge in
+                (start[edgeTargets[edge] - 1]..<start[edgeTargets[edge]]).allSatisfy { imported in
+                    (start[folded - 1]..<start[folded]).contains { member in
+                        stripped(members[member], from: chainOffsets[edgeChains[edge] - 1],
+                                 end: chainOffsets[edgeChains[edge]]) == members[imported]
+                    }
+                }
+            }
+            let showsNoMore = start[folded] - start[folded - 1]
+                == localOffsets[folded] - localOffsets[folded - 1] + importedCount(folded, from: edgeOffsets[folded - 1])
+            return showsLocals && showsRelated && showsNoMore
+        }
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

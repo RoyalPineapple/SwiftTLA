@@ -94,6 +94,43 @@ struct FairComponentVerdictModelTests {
         #expect(try generatedDecision(problem) == .reducible([1]))
     }
 
+    @Test("on a strongly connected component the verdict matches the fair cycles the cycle search finds")
+    func agreesWithTheFairCyclesOfTheComponent() throws {
+        var generator = SeededGenerator(state: 0xC0_3D1C9)
+        for _ in 0..<1_000 {
+            let random = ComponentProblem.random(using: &generator)
+            // A cycle through every node makes the component strongly connected.
+            let count = random.edges.count
+            let conditions = random.strong.count
+            let problem = ComponentProblem(
+                edges: random.edges.enumerated().map { node, edges in
+                    edges + [((node + 1) % count + 1, Array(repeating: false, count: conditions))]
+                },
+                strong: random.strong, enabled: random.enabled)
+            let cycles = try (1...count).map { root in
+                try generatedFairCycle(FairCycleProblem(
+                    edges: problem.edges.enumerated().map { node, edges in
+                        edges.map { FairCycleProblem.Edge(target: $0.target, rank: 1, takes: $0.takes) }
+                            + [FairCycleProblem.Edge(target: node + 1, rank: 2,
+                                                     takes: Array(repeating: false, count: conditions))]
+                    },
+                    strong: problem.strong, enabled: problem.enabled, required: [], root: root))
+            }
+            switch try generatedDecision(problem) {
+            case .fair:
+                // A walk through every node and edge is fair, so every node lies on a fair cycle.
+                #expect(cycles.allSatisfy { $0 != nil }, "\(problem)")
+            case .unfair:
+                // A weak condition is enabled everywhere and never taken: no cycle inside the component is fair.
+                #expect(cycles.allSatisfy { $0 == nil }, "\(problem)")
+            case .reducible(let remaining):
+                // No fair cycle visits a node where the failing strong condition is enabled.
+                #expect(cycles.allSatisfy { cycle in cycle.map { Set($0.nodes).isSubset(of: remaining) } ?? true },
+                        "\(problem)")
+            }
+        }
+    }
+
     @Test("the model keeps its invariants and always ends on small components")
     func modelHoldsItsClaims() throws {
         var generator = SeededGenerator(state: 0xC0_3D1C8)

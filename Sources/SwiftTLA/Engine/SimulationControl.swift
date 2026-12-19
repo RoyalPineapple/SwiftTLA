@@ -343,6 +343,10 @@ struct SimulationControl {
         phase != .reporting || tracesDone > 0 || (result == .violation && depth == 0)
     }
 
+    // Every run ends: each action moves the run forward within its budget, and until the run is done some action
+    // that changes the state is enabled.
+    var terminates: TemporalProperty { .eventually(phase == .done) }
+
     struct State {
         var phase: Phase = .admitting
         var outcome: Outcome = .running
@@ -434,7 +438,7 @@ struct SimulationControl {
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "bdcdde6e40d16c1376fe3eeb71705d60637c3d2873cdb8d3c152f5bd40505eb7"
+            "2702d9e04eabf36400290ec505cf288e35dae6aac8ecfc5d7b8ec138538f5775"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount"),
@@ -462,6 +466,7 @@ struct SimulationControl {
             case finishingHasStopReason
             case stopBeforeTheLimitIsBelowTheLimit
             case reportFollowsAWalkOrAnInitialViolation
+            case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.bounded: "bounded",
@@ -476,7 +481,8 @@ struct SimulationControl {
                 .nextWalkFollowsOnlyAnInconclusiveOne: "nextWalkFollowsOnlyAnInconclusiveOne",
                 .finishingHasStopReason: "finishingHasStopReason",
                 .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
-                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
+                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation",
+                .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.bounded: "bounded",
@@ -491,7 +497,8 @@ struct SimulationControl {
                 .nextWalkFollowsOnlyAnInconclusiveOne: "nextWalkFollowsOnlyAnInconclusiveOne",
                 .finishingHasStopReason: "finishingHasStopReason",
                 .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
-                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
+                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation",
+                .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.bounded: "bounded",
@@ -506,22 +513,23 @@ struct SimulationControl {
                 .nextWalkFollowsOnlyAnInconclusiveOne: "nextWalkFollowsOnlyAnInconclusiveOne",
                 .finishingHasStopReason: "finishingHasStopReason",
                 .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
-                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
+                .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation",
+                .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.bounded: .init(file: "SimulationControl.swift", line: 151, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 155, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .returnedHasResult: .init(file: "SimulationControl.swift", line: 159, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 168, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .walkHasBudget: .init(file: "SimulationControl.swift", line: 172, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 189, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 193, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 197, column: 5, endLine: 200, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
-                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 202, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
+            [.bounded: .init(file: "SimulationControl.swift", line: 152, column: 5, endLine: 154, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 156, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnedHasResult: .init(file: "SimulationControl.swift", line: 160, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 164, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 169, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkHasBudget: .init(file: "SimulationControl.swift", line: 173, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 178, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 182, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 186, column: 5, endLine: 188, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 190, column: 5, endLine: 192, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 194, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 198, column: 5, endLine: 201, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 203, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SimulationControl.Machine
@@ -530,7 +538,7 @@ struct SimulationControl {
             }
             public typealias Property = SimulationControl.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "bdcdde6e40d16c1376fe3eeb71705d60637c3d2873cdb8d3c152f5bd40505eb7"
+                "2702d9e04eabf36400290ec505cf288e35dae6aac8ecfc5d7b8ec138538f5775"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1820,12 +1828,26 @@ struct SimulationControl {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
+        private static func _temporal13(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
+                let _model = try Self._authoredModel(state, configuration: configuration)
+                return _model.`terminates`
+            }
+        }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
 
-            return [:]
+            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+            if SwiftTLA._nativeSetContains(checking, .terminates) {
+                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                    try Self._temporal13(in: state, nextState: nextState, configuration: configuration)
+                }
+            }
+            return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = []
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+                        true
+                    }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name

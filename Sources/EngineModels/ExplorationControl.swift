@@ -6,6 +6,7 @@ import SwiftTLAMacros
 ///
 /// The model owns order and termination only. Which successor is new, which check fails and
 /// what a snapshot hashes to are answers the driver supplies by choosing the action.
+@Fair
 @TLAModel
 struct ExplorationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, expanding, done }
@@ -166,4 +167,8 @@ struct ExplorationControl {
     @Invariant var visitingOnlyWhileExpanding: Bool {
         !visiting || phase == .expanding
     }
+
+    // Every run ends: each action moves the run forward within its budget, and until the run is done some action
+    // that changes the state is enabled.
+    @Temporal var terminates: TemporalProperty { .eventually(phase == .done) }
 }

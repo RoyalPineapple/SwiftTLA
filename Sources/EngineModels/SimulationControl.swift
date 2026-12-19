@@ -12,6 +12,7 @@ import SwiftTLAMacros
 ///
 /// A walk counts as done when it has a result, before that result is reported. `depth` counts
 /// completed steps, so a failure while a step is being taken is sent before the step.
+@Fair
 @TLAModel
 struct SimulationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, ready, walking, finishing, reporting, done }
@@ -202,4 +203,8 @@ struct SimulationControl {
     @Invariant var reportFollowsAWalkOrAnInitialViolation: Bool {
         phase != .reporting || tracesDone > 0 || (result == .violation && depth == 0)
     }
+
+    // Every run ends: each action moves the run forward within its budget, and until the run is done some action
+    // that changes the state is enabled.
+    @Temporal var terminates: TemporalProperty { .eventually(phase == .done) }
 }

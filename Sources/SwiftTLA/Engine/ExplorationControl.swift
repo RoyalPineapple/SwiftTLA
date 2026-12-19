@@ -258,6 +258,10 @@ struct ExplorationControl {
         !visiting || phase == .expanding
     }
 
+    // Every run ends: each action moves the run forward within its budget, and until the run is done some action
+    // that changes the state is enabled.
+    var terminates: TemporalProperty { .eventually(phase == .done) }
+
     struct State {
         var phase: Phase = .admitting
         var outcome: Outcome = .running
@@ -351,7 +355,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a49b6fddf272f135eadfa2144320713c30185a8502d78d586b939cc46f7ec28b"
+            "5e1a2f501cc9d2d16ca9ebc9b9d099af54442b73059eb4ea6b4b2a55a70acf37"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -370,6 +374,7 @@ struct ExplorationControl {
             case exhaustedMeansNothingPending
             case exhaustedMeansNoRecordedFailure
             case visitingOnlyWhileExpanding
+            case terminates
         }
         public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
@@ -377,7 +382,8 @@ struct ExplorationControl {
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
                 .exhaustedMeansNoRecordedFailure: "exhaustedMeansNoRecordedFailure",
-                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
+                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding",
+                .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
@@ -385,7 +391,8 @@ struct ExplorationControl {
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
                 .exhaustedMeansNoRecordedFailure: "exhaustedMeansNoRecordedFailure",
-                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
+                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding",
+                .terminates: "terminates"]
         }
         public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
             [.ordered: "ordered",
@@ -393,15 +400,16 @@ struct ExplorationControl {
                 .everyLayerIsNonempty: "everyLayerIsNonempty",
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
                 .exhaustedMeansNoRecordedFailure: "exhaustedMeansNoRecordedFailure",
-                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
+                .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding",
+                .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.ordered: .init(file: "ExplorationControl.swift", line: 146, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 150, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 158, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 166, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+            [.ordered: .init(file: "ExplorationControl.swift", line: 147, column: 5, endLine: 149, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 151, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 155, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 159, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 167, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ExplorationControl.Machine
@@ -410,7 +418,7 @@ struct ExplorationControl {
             }
             public typealias Property = ExplorationControl.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "a49b6fddf272f135eadfa2144320713c30185a8502d78d586b939cc46f7ec28b"
+                "5e1a2f501cc9d2d16ca9ebc9b9d099af54442b73059eb4ea6b4b2a55a70acf37"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1672,12 +1680,26 @@ struct ExplorationControl {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
+        private static func _temporal6(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
+                let _model = try Self._authoredModel(state, configuration: configuration)
+                return _model.`terminates`
+            }
+        }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
 
-            return [:]
+            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+            if SwiftTLA._nativeSetContains(checking, .terminates) {
+                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                    try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
+                }
+            }
+            return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = []
+            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+                        true
+                    }, changes: nil)]
 
             return _fairness.sorted {
                 $0.name < $1.name
