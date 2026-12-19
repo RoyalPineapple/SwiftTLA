@@ -16,7 +16,7 @@ struct StructQuantifiedTemporalTests {
             #expect(result.status == (members.contains(2) ? .violated : .satisfied))
             let bundle = try model.render(validation: scenario).tlaBundle
             #expect(bundle.tla.contains("EveryMember == (\\A "))
-            #expect(bundle.tla.contains("\\in members: []<>"))
+            #expect(bundle.tla.contains("\\in members : []<>"))
             #expect(bundle.cfg.contains("EveryMember"))
         }
     }

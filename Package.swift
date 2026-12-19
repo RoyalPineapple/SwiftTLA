@@ -23,7 +23,7 @@ let package = Package(
         .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"])
     ],
     dependencies: [
-        .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.3")),
+        .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", .upToNextMinor(from: "0.2.5")),
         .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
@@ -61,6 +61,7 @@ let package = Package(
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusBasicFormat", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",

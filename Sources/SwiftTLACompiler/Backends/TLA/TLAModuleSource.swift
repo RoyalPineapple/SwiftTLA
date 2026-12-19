@@ -1,3 +1,4 @@
+import TLAPlusBasicFormat
 import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
@@ -169,7 +170,8 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     package var text: String {
-        let text = syntax?.description ?? ([moduleLine] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
+        let text = syntax?.formatted().description
+            ?? ([moduleLine] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
         return text
     }
 
