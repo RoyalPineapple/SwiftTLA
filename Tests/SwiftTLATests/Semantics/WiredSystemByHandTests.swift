@@ -98,7 +98,7 @@ struct WiredSystemByHandTests {
     @Test("The hand-written pairing system is small and keeps its claims")
     func handWrittenSystemIsSmall() throws {
         typealias Machine = PairingByHand.Machine
-        let report = try Machine.ValidationScenario.run("pairing", checking: Set(Machine.Property.allCases))
+        let report = try CheckRequest<Machine>("pairing", checking: Set(Machine.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")

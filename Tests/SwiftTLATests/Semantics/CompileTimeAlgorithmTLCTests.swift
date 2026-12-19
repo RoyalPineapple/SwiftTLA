@@ -37,7 +37,7 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
     func tlcFindsTheOrderingStates(index: Int) throws {
-        let scenario = DependencyOrder.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<DependencyOrder.Machine>(
             "Order\(index)", configuration: .init(dependencies: Self.orderings[index]),
             checking: Set(DependencyOrder.Machine.Property.allCases))
         let maximumStates = 100_000
@@ -56,7 +56,7 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: closures.indices)
     func tlcFindsTheClosureStates(index: Int) throws {
         let closure = Self.closures[index]
-        let scenario = ShortestTraceSearch.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<ShortestTraceSearch.Machine>(
             "Closure\(index)", configuration: .init(successors: closure.successors, initial: closure.seeds),
             checking: Set(ShortestTraceSearch.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
@@ -77,7 +77,7 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: walks.indices)
     func tlcFindsTheDepthFirstStates(index: Int) throws {
         let walk = Self.walks[index]
-        let scenario = PostOrderClosure.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<PostOrderClosure.Machine>(
             "Walk\(index)", configuration: .init(successors: walk.successors, roots: walk.roots),
             checking: Set(PostOrderClosure.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
@@ -98,7 +98,7 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC checks the exported symbol fold and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: folds.indices)
     func tlcFindsTheSymbolFoldStates(index: Int) throws {
-        let scenario = VisibleSymbols.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<VisibleSymbols.Machine>(
             "Fold\(index)", configuration: ModuleLinker.symbolConfiguration(Self.folds[index]).configuration,
             checking: Set(VisibleSymbols.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
@@ -112,7 +112,7 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC checks the exported certificate model and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: certificates.indices)
     func tlcFindsTheCertificateStates(index: Int) throws {
-        let scenario = InitializationCertificate.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<InitializationCertificate.Machine>(
             "Certificate\(index)", configuration: .init(count: 3, declared: 2, entries: Self.certificates[index]),
             checking: Set(InitializationCertificate.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
@@ -127,7 +127,7 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: numberings.indices)
     func tlcFindsTheNumberingStates(index: Int) throws {
         let dag = Self.numberings[index]
-        let scenario = ValueNumbering.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<ValueNumbering.Machine>(
             "Numbering\(index)", configuration: .init(code: dag.code, children: dag.children, roots: dag.roots),
             checking: Set(ValueNumbering.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)

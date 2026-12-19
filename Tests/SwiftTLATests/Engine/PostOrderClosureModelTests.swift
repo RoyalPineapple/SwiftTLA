@@ -16,7 +16,7 @@ private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> DepthF
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ successors: [[Int]], roots: [Int]) throws -> String? {
-    let report = try PostOrderClosure.Machine.ValidationScenario.run(
+    let report = try CheckRequest<PostOrderClosure.Machine>(
         "walk", configuration: .init(successors: successors, roots: roots),
         checking: Set(PostOrderClosure.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
@@ -124,7 +124,7 @@ struct PostOrderClosureModelTests {
         for configuration in [PostOrderClosure.Configuration(count: 1, offsets: [0, 1], targets: [2], roots: [1]),
                               PostOrderClosure.Configuration(count: 1, offsets: [0, 0], targets: [], roots: [2]),
                               PostOrderClosure.Configuration(count: 0, offsets: [0], targets: [], roots: [0])] {
-            let scenario = PostOrderClosure.Machine.ValidationScenario.run(
+            let scenario = CheckRequest<PostOrderClosure.Machine>(
                 "malformed", configuration: configuration, checking: Set(PostOrderClosure.Machine.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }

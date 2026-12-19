@@ -20,10 +20,6 @@ struct ViewedHistoryReport {
     @TLAName("phaseKey") @StateView var phaseIdentity: Int { phase }
 }
 
-extension ViewedHistoryReport {
-    static let byPhase = Machine.ValidationScenario.run("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey)
-    static let viewedViolation = Machine.ValidationScenario.run("viewedViolation", checking: [.historyAtZero], deadlock: nil, view: .phaseKey)
-}
 
 @TLAModel
 struct ConstraintReport {
@@ -59,10 +55,4 @@ struct BrokenMidnightReport {
     @Invariant var validTime: Bool {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
-}
-
-extension BrokenMidnightReport {
-    static let midnight = Machine.ValidationScenario.run("midnight", checking: [.validTime], deadlock: nil,
-        expectations: [.init("midnightRollover", sending: .tick,
-            from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))])
 }

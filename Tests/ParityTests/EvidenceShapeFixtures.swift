@@ -64,20 +64,20 @@ struct EvidenceShapesModel {
 }
 
 enum EvidenceShapesChecks {
-    typealias Run = EvidenceShapesModel.Machine.ValidationScenario
+    typealias Run = CheckRequest<EvidenceShapesModel.Machine>
 
     /// The complete state is the identity; both invariants fail on some states.
     static var complete: Run {
-        .run("Complete", checking: [], expectingViolations: [.ShortHistory, .Unpainted])
+        .init("Complete", checking: [], expectingViolations: [.ShortHistory, .Unpainted])
     }
 
     /// A VIEW that is a tuple of two state variables, one of them a set of sets.
     static var tupleView: Run {
-        .run("TupleView", checking: [], expectingViolations: [.ShortHistory], view: .stepAndGroups)
+        .init("TupleView", checking: [], expectingViolations: [.ShortHistory], view: "stepAndGroups")
     }
 
     /// A VIEW evaluated to a pair of an integer and a set of a union of records, with an invariant failing under it.
     static var evaluatedView: Run {
-        .run("EvaluatedView", checking: [], expectingViolations: [.Unpainted], view: .parityAndEvents)
+        .init("EvaluatedView", checking: [], expectingViolations: [.Unpainted], view: "parityAndEvents")
     }
 }

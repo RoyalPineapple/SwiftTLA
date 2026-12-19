@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import SwiftTLA
@@ -40,7 +41,7 @@ struct CoffeeCanCorpusStateGraphTests {
                 }
             }
         }
-        let ap = CoffeeCanChecks.ap
+        let ap = CoffeeCanChecks.ap.request
         let run = try NativeScenarioRun(ap, maximumStates: 100)
         try run.validateExpectations()
         #expect(run.native.checks.properties == ["TypeInvariant": .satisfied])
@@ -49,7 +50,7 @@ struct CoffeeCanCorpusStateGraphTests {
 
     @Test("CoffeeCan retains every published configuration and independent source pin")
     func allPublishedConfigurations() throws {
-        let scenarios = CoffeeCanChecks.scenarios
+        let scenarios = CoffeeCanChecks.scenarios.map(\.request)
         #expect(scenarios.map(\.name) == ["CoffeeCan100Beans", "CoffeeCan1000Beans", "CoffeeCan3000Beans", "TwoBeans", "APCoffeeCan"])
         #expect(scenarios.map { $0.configuration.maximumBeans } == [100, 1000, 3000, 2, 5])
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,

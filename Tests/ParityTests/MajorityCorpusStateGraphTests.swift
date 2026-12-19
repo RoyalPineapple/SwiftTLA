@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import SwiftTLA
@@ -9,7 +10,7 @@ import Testing
 struct MajorityCorpusStateGraphTests {
     @Test("Majority preserves all bounded initial choices, transitions, and invariants")
     func completeBoundedGraph() throws {
-        let scenario = MajorityChecks.mcMajority
+        let scenario = MajorityChecks.mcMajority.request
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)

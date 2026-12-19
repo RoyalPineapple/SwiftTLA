@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamParity
@@ -6,7 +7,7 @@ import UpstreamParity
 struct AtomicCommitCorpusFairnessTests {
     @Test("non-blocking progress can use either peer but must belong to the same participant")
     func participantFairness() throws {
-        let scenario = try #require(NonBlockingAtomicCommitChecks.scenarios.first)
+        let scenario = try #require(NonBlockingAtomicCommitChecks.scenarios.map(\.request).first)
         let machine = try #require(scenario.initialMachines().first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)

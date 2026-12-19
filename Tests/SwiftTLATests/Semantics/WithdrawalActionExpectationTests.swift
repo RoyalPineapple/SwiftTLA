@@ -4,11 +4,12 @@ import Testing
 struct WithdrawalActionExpectationTests {
     private typealias Machine = WithdrawalAccount.Machine
 
-    private func scenario(shortDebit: Bool) -> Machine.ValidationScenario {
+    private func scenario(shortDebit: Bool) -> CheckRequest<Machine> {
         let exactDebit = Machine.Expect("exactDebit", sending: .withdraw(amount: 10),
             from: .init(balance: 20), toProduce: .init(balance: 10))
-        return .run("Withdrawal", configuration: .init(shortDebit: shortDebit), checking: [.nonNegativeBalance],
-            deadlock: nil, expectations: [exactDebit])
+        let configuration = WithdrawalAccount.Configuration(shortDebit: shortDebit)
+        return .init("Withdrawal", configuration: configuration, checking: [.nonNegativeBalance],
+            deadlock: nil, interactions: .init([exactDebit], configuration: configuration))
     }
 
     @Test("The exact public send catches a short debit that the balance invariant permits",

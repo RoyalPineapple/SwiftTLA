@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import SwiftTLA
 struct TwoPhaseCorpusStateGraphTests {
     @Test("TwoPhase's configured machine alternates both steps and retains its invariant")
     func configuredHandshake() throws {
-        let scenario = try #require(TwoPhaseChecks.scenarios.first)
+        let scenario = try #require(TwoPhaseChecks.scenarios.map(\.request).first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)

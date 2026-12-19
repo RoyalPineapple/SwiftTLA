@@ -29,7 +29,7 @@ struct StructNamedHelperTests {
         #expect(machine.state == .init(input: 7, output: 5, toggled: true))
 
         let model = try compiledFixture(NamedStateHelperCounter.self, in: "StructNamedHelperTests.swift")
-        let scenario = NamedStateHelperCounter.Machine.ValidationScenario.run("Named", checking: [])
+        let scenario = CheckRequest<NamedStateHelperCounter.Machine>("Named", checking: [])
         let source = try model.render(validation: scenario).tlaBundle.root.tla
         #expect(source.contains("\nReadInput(delta) =="))
         #expect(source.contains("ReadInput(3)"))

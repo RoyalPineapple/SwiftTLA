@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import SwiftTLA
@@ -9,7 +10,7 @@ import Testing
 struct QueensCorpusStateGraphTests {
     @Test("direct Queens preserves its complete graph without PlusCal control or termination steps")
     func completeConfiguredGraph() throws {
-        let scenario = QueensChecks.fourQueens
+        let scenario = QueensChecks.fourQueens.request
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         #expect(initial[0].state.pending == [[]])

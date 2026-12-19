@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
@@ -10,13 +11,13 @@ struct PublishedAssumptionClauseTests {
     func tokenRingConfiguration() throws {
         let source = try syntaxSource(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
         #expect(source.assumptions.count == 3)
-        let invalid = TokenRingModel.Machine.ValidationScenario.run("TooFewValues",
+        let invalid = CheckRequest<TokenRingModel.Machine>("TooFewValues",
             configuration: .init(nodeCount: 4, counterModulus: 2), checking: [.TypeOK], deadlock: nil)
         #expect(throws: ExplorationError.assumptionViolated) {
             try invalid.explore(maximumStates: 16)
         }
         let model = try compiledFixture(TokenRingModel.self, in: "../../Examples/Sources/UpstreamPorts/ewd426/TokenRing.swift")
-        let rendered = try model.render(validation: TokenRingChecks.sixNodes).tlaBundle
+        let rendered = try model.render(validation: TokenRingChecks.sixNodes.request).tlaBundle
         let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
         for predicate in ["(N > 0)", "(M > 0)", "(N <= (M + 1))"] {
             #expect(assumptions.contains { $0.contains(predicate) })

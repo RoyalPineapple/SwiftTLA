@@ -44,13 +44,6 @@ struct Counter {
     }
 }
 
-let scenarios = ["complete", "repeated"].map {
-    Counter.Machine.ValidationScenario.run($0, label: "Complete run", checking: [], deadlock: nil)
-}
-guard scenarios.map(\.name) == ["complete", "repeated"],
-      scenarios.map(\.displayName) == ["Complete run", "Complete run"] else {
-    throw FixtureError.invalidTransition
-}
 var counter = try Counter.Machine.makeMachine()
 try counter.step(.advance(process: .only))
 guard counter.state.value == 1,

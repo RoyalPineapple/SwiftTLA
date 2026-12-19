@@ -1,4 +1,5 @@
 import Crypto
+import PortRegistry
 import Foundation
 import PortTestScope
 import SwiftTLA
@@ -67,13 +68,13 @@ struct EvidenceByteIdentityTests {
 
     @Test("evidence with a record VIEW over typed fields keeps its exact bytes")
     func recordViewEvidence() throws {
-        check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),
+        check(try payloads(try NanoBlockchainChecks.small.request, caseID: "nano-small", maximumStates: 1_000_000),
               Expected(count: 10_289_559, sha256: "b4015427225e53459c8e6392c0541f61ea5d67832c2c5e4a90fdd48dfeda41e5"))
     }
 
     @Test("evidence for typed fields without a VIEW keeps its exact bytes")
     func typedCompleteStateEvidence() throws {
-        check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
+        check(try payloads(try InternalMemoryChecks.upstream.request, caseID: "internal-memory", maximumStates: 1_000_000),
               Expected(count: 2_404_148, sha256: "12d529d91d2663bfded1f1f352419c9e8104adcfb5c7da041eb5767644811ae5"))
     }
 
@@ -99,7 +100,7 @@ struct EvidenceByteIdentityTests {
 
     @Test("evidence with a sequence of request records and string-valued enum cases keeps its exact bytes")
     func sequenceOfRecordsEvidence() throws {
-        check(try payloads(try WriteThroughCacheChecks.upstream, caseID: "write-through-cache", maximumStates: 1_000_000,
+        check(try payloads(try WriteThroughCacheChecks.upstream.request, caseID: "write-through-cache", maximumStates: 1_000_000,
                            checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false)),
               Expected(count: 3_513_422, sha256: "5ac8fad5f7ee55aef0fd58cc727fbb5b71049c08b92520b015c9beb6ffcf735b"))
     }
@@ -151,14 +152,14 @@ struct EvidenceByteIdentityTests {
     @Test("a sequence of tuples and string-valued enum cases are written by the typed walk")
     func sequenceOfTuplesAgrees() throws {
         // Evidence capture checks invariants only; the scenario also selects a refinement property.
-        let result = try agree(try WriteThroughCacheChecks.upstream,
+        let result = try agree(try WriteThroughCacheChecks.upstream.request,
             checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false))
         #expect(result.states > 1)
     }
 
     @Test("a model with dictionaries over model values and unions of records is written by the typed walk")
     func constantDomainAgrees() throws {
-        let result = try agree(try NanoBlockchainChecks.small)
+        let result = try agree(try NanoBlockchainChecks.small.request)
         #expect(result.states > 1)
     }
 }

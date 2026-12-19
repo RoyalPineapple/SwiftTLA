@@ -16,7 +16,7 @@ private struct RootedEdge: Hashable {
 
 /// The scenario's export over `count` model values, with every invariant selected.
 private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
-    let scenario = KeyedVisit<Value>.Machine.ValidationScenario.run(
+    let scenario = CheckRequest<KeyedVisit<Value>.Machine>(
         "keys\(count)", configuration: .init(keys: Set(Value.first(count))),
         checking: Set(KeyedVisit<Value>.Machine.Property.allCases))
     return try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
@@ -25,7 +25,7 @@ private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
 
 private func rootedVisitExport(keys count: Int) throws -> TLAModuleBundle {
     let keys = Value.first(count)
-    let scenario = RootedVisit<Value>.Machine.ValidationScenario.run(
+    let scenario = CheckRequest<RootedVisit<Value>.Machine>(
         "rooted\(count)", configuration: .init(keys: Set(keys), first: keys[0]),
         checking: Set(RootedVisit<Value>.Machine.Property.allCases))
     return try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
@@ -66,7 +66,7 @@ struct DerivedKeySymmetryTests {
         let model = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
         for first in keys {
             let remaining = keys.filter { $0 != first }
-            let run = RootedMachine.ValidationScenario.run("rooted-\(count)-\(first)",
+            let run = CheckRequest<RootedMachine>("rooted-\(count)-\(first)",
                 configuration: .init(keys: Set(keys), first: first),
                 checking: [.seenIsConfigured], deadlock: .violated)
             let starts = try run.initialMachines()
@@ -139,7 +139,7 @@ struct DerivedKeySymmetryTests {
     func everyKeyDistinguished() throws {
         // A sequence of seeds orders its keys, and a chain of successors names each key differently.
         let (k1, k2, k3) = (Value.first(3)[0], Value.first(3)[1], Value.first(3)[2])
-        let scenario = KeyedClosure<Value>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<KeyedClosure<Value>.Machine>(
             "chain", configuration: .init(successors: [k1: [k2], k2: [k3], k3: []], seeds: [k1]),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
         let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
@@ -151,7 +151,7 @@ struct DerivedKeySymmetryTests {
     @Test("keys with equal entries in a configured dictionary are interchangeable")
     func dictionaryEntriesAreCompared() throws {
         let (k1, k2) = (Value.first(2)[0], Value.first(2)[1])
-        let scenario = KeyedClosure<Value>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<KeyedClosure<Value>.Machine>(
             "isolated", configuration: .init(successors: [k1: [], k2: []], seeds: []),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
         let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
@@ -163,12 +163,12 @@ struct DerivedKeySymmetryTests {
     func temporalScenarioIsUnreduced() throws {
         let model = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "SettlingKeyedVisit")
         let configuration = SettlingKeyedVisit<Value>.Configuration(keys: Set(Value.first(3)))
-        let temporal = SettlingKeyedVisit<Value>.Machine.ValidationScenario.run(
+        let temporal = CheckRequest<SettlingKeyedVisit<Value>.Machine>(
             "temporal", configuration: configuration,
             checking: Set(SettlingKeyedVisit<Value>.Machine.Property.allCases))
         let rendered = try model.render(validation: temporal).tlaBundle
         #expect(!rendered.cfg.contains("SYMMETRY"), "\(rendered.cfg)")
-        let safety = SettlingKeyedVisit<Value>.Machine.ValidationScenario.run(
+        let safety = CheckRequest<SettlingKeyedVisit<Value>.Machine>(
             "safety", configuration: configuration, checking: [.seenIsConfigured])
         #expect(try model.render(validation: safety).tlaBundle.cfg.contains("SYMMETRY KeySymmetry"))
     }
@@ -176,11 +176,11 @@ struct DerivedKeySymmetryTests {
     @Test("keys that export as strings or integers get no symmetry: TLC permutes only model values")
     func nonModelValueKeysAreUnreduced() throws {
         let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let names = KeyedVisit<String>.Machine.ValidationScenario.run(
+        let names = CheckRequest<KeyedVisit<String>.Machine>(
             "names", configuration: .init(keys: ["Root", "Leaf"]),
             checking: Set(KeyedVisit<String>.Machine.Property.allCases))
         #expect(!(try model.render(validation: names).tlaBundle.cfg.contains("SYMMETRY")))
-        let numbers = KeyedVisit<Int>.Machine.ValidationScenario.run(
+        let numbers = CheckRequest<KeyedVisit<Int>.Machine>(
             "numbers", configuration: .init(keys: [7, 9]),
             checking: Set(KeyedVisit<Int>.Machine.Property.allCases))
         #expect(!(try model.render(validation: numbers).tlaBundle.cfg.contains("SYMMETRY")))

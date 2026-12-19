@@ -22,35 +22,23 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testRejectedTypedActionPreservesGeneratedState() throws {
-        let scenario = CameraChecks.cameraStart
-        let observed = try scenario.checkPublicActions()
-        XCTAssertEqual(observed.map(\.name), ["recordBeforeReady"])
-        XCTAssertEqual(observed.map(\.verdict), [.passed])
+        var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+        let before = machine.state
+        XCTAssertThrowsError(try machine.send(.record)) { error in
+            XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor)
+        }
+        XCTAssertEqual(machine.state, before)
     }
 
-    func testCameraValidationCoversCaptureDecisionsAndReachesEachWorkflow() throws {
-        let scenario = CameraChecks.cameraStart
-        let report = try scenario.checkReport(maximumStates: 256)
-        guard case .exhausted(let graph) = report.outcome else { return XCTFail(report.description) }
-        XCTAssertEqual(report.checking.properties, [
-            .busyCameraRejectsNewWork, .recordingOffersSaveAndDiscard, .stopAcceptsWriterResult,
-            .discardAcceptsWriterResult, .cancellingDiscardsTheClip, .savingRequestsTheClip, .finishingReturnsToLive, .canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview
-        ])
+    func testExportCarriesTheCheckedConfiguration() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources/AVPipeline/CameraWorkflow.swift")
         let compiled = try CompiledModel(contentsOf: file, declarationNamed: "CameraWorkflow")
-        XCTAssertEqual(scenario.configuration, .init(attemptLimit: 2, mediaLimit: 2))
-        let rendered = try compiled.render(validation: scenario)
+        let rendered = try compiled.render(configuration: CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2))
         let cfg = rendered.tlaBundle.cfg.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         for field in [\CameraWorkflow.Configuration.attemptLimit, \CameraWorkflow.Configuration.mediaLimit] {
             let identity = try XCTUnwrap(CameraWorkflow.Configuration.fieldIdentities[field])
             XCTAssertTrue(cfg.contains("CONSTANT \(identity.formalName) = 2"), rendered.tlaBundle.cfg)
         }
-        XCTAssertEqual(rendered.checkNames, Set(report.checking.properties.compactMap { CameraWorkflow.Machine.formalPropertyNames[$0] }))
-        XCTAssertEqual(graph.temporalResults[.finishingReturnsToLive]?.status, .satisfied)
-        for goal: CameraWorkflow.Machine.Property in [.canTakePhoto, .canRecord, .canStop, .canDiscard, .canPreview] {
-            guard case .reached(_, false) = report.goals[goal] else { return XCTFail(report.description) }
-        }
-        XCTAssertEqual(report.publicActions.map(\.verdict), [.passed])
     }
 
     func testGeneratedActorSerializesConcurrentDuplicateRecords() async throws {

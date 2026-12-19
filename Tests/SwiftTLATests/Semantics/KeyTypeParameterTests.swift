@@ -79,7 +79,7 @@ struct KeyTypeParameterTests {
 
     @Test("a check over model values finds no violation")
     func checkOverModelValues() throws {
-        let report = try KeyedVisit<SwiftTLA.ModelValue>.Machine.ValidationScenario.run(
+        let report = try CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
             "three", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(3))),
             checking: Set(KeyedVisit<SwiftTLA.ModelValue>.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {

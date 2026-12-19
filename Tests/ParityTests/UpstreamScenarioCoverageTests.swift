@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -34,7 +35,7 @@ struct UpstreamScenarioCoverageTests {
 
     @Test("Echo's complete selected checks annotate exact upstream evidence")
     func annotatesEchoChecks() throws {
-        let scenario = try EchoChecks.mcEcho
+        let scenario = try EchoChecks.mcEcho.request
         let url = try retainedReport(properties: [
             "AncestorProperties": .satisfied, "TypeOK": .satisfied
         ], deadlockSelected: true)
@@ -45,7 +46,7 @@ struct UpstreamScenarioCoverageTests {
 
     @Test("step assertions checked as generated invariants need no named reference property")
     func annotatesStepAssertionChecks() throws {
-        let scenario = try OrderedGraphCheckerChecks.graph1
+        let scenario = try OrderedGraphCheckerChecks.graph1.request
         let url = try retainedReport(properties: [
             "Termination": .satisfied, "Live": .satisfied, "Refinement": .satisfied
         ], deadlockSelected: true)

@@ -70,16 +70,16 @@ struct ActionConstraintCheckingTests {
     @Test("A decisive boundary probe preserves its actual admission status and the public transition")
     func reportsDecisiveFirstStepBoundary() throws {
         typealias Machine = FirstStepBoundary.Machine
-        typealias Run = Machine.ValidationScenario
-        let examples: [(excludeAction: Bool, view: Run.View?, admission: NativeCounterexampleAdmission,
+        typealias Run = CheckRequest<Machine>
+        let examples: [(excludeAction: Bool, view: String?, admission: NativeCounterexampleAdmission,
                         actionRejections: Int, stateRejections: Int)] = [
             (true, nil, .excludedByActionConstraint, 1, 0),
-            (false, .byValue, .excludedByStateConstraint, 0, 1),
+            (false, "byValue", .excludedByStateConstraint, 0, 1),
             (false, nil, .excludedByStateConstraint, 0, 1)
         ]
         for example in examples {
             let config = FirstStepBoundary.Configuration(excludeAction: example.excludeAction)
-            let scenario = Run.run("boundary", configuration: config, checking: [.AtZero], deadlock: nil, view: example.view)
+            let scenario = Run("boundary", configuration: config, checking: [.AtZero], deadlock: nil, view: example.view)
             let report = try scenario.checkReport(maximumStates: 2)
             let coverage = report.coverage
             #expect(coverage.stopReason == .counterexample)

@@ -22,7 +22,7 @@ struct StructSequenceInputTests {
             #expect(try start.violatedInvariants(atLevel: 1).isEmpty)
         }
 
-        let scenario = Model.Machine.ValidationScenario.run("Sorted", configuration: configuration, checking: [.Prefix])
+        let scenario = CheckRequest<Model.Machine>("Sorted", configuration: configuration, checking: [.Prefix])
         let source = try compiledFixture(Model.self, in: "StructSequenceInputFixtures.swift")
             .render(validation: scenario).tlaBundle.tla
         #expect(source.contains("FoldRight("))

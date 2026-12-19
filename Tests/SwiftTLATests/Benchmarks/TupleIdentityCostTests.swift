@@ -24,7 +24,7 @@ struct TupleIdentityCostTests {
     @Test("The generated checker and capture use formal keys for both tuple views")
     func tupleViewsUseFormalProbeKeys() throws {
         let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
-        let scenario = try #require(members["ValidationScenario"])
+        let scenario = members.values.sorted().joined(separator: "\n")
         // The validator needs concrete Hashable witnesses for both the field and the computed view.
         for index in 0..<2 {
             let key = "__SwiftTLAViewKey\(index)"
@@ -76,7 +76,7 @@ extension TupleIdentityCostTests {
     @Test("Generated tuple VIEW checking and capture merge only states with the same projection")
     func generatedViewQuotient() throws {
         typealias Machine = TupleViewAdmissionModel.Machine
-        let scenario = Machine.ValidationScenario.run("admission", checking: [], deadlock: nil, view: .evaluated)
+        let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: "evaluated")
         let starts = try scenario.initialMachines()
         #expect(starts.count == 4)
         #expect(Set(starts.map(\.snapshot)).count == 4)
@@ -110,7 +110,7 @@ extension TupleIdentityCostTests {
     @Test("An unchecked refinement snapshot is validated before evaluating its tuple VIEW")
     func rejectsMalformedViewStart() throws {
         typealias Machine = TupleViewAdmissionModel.Machine
-        let scenario = Machine.ValidationScenario.run("admission", checking: [], deadlock: nil, view: .evaluated)
+        let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: "evaluated")
         let bad = Machine._machineForRefinement(.init(offsets: .init(_function: [1: 7]), key: Int.max, omitted: 0))
         let diagnostic = TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
         #expect(throws: diagnostic) {

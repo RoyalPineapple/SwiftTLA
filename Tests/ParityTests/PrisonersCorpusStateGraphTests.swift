@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -22,7 +23,7 @@ struct PrisonersCorpusStateGraphTests {
 
     @Test("the configured puzzle preserves four initial states, its complete graph, and every selected check")
     func configuredPuzzle() throws {
-        let scenario = PrisonersChecks.prisoners
+        let scenario = PrisonersChecks.prisoners.request
         #expect(scenario.name == "Prisoners")
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

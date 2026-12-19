@@ -23,7 +23,7 @@ struct StructConditionalDomainTests {
         #expect(Set(openStarts.map { $0.state.phases }) == expected)
 
         let model = try compiledFixture(Model.self, in: "StructConditionalDomainFixtures.swift")
-        let scenario = Model.Machine.ValidationScenario.run("Open", configuration: open, checking: [])
+        let scenario = CheckRequest<Model.Machine>("Open", configuration: open, checking: [])
         let source = try model.render(validation: scenario).tlaBundle.root.tla
         #expect(source.contains("IF restricted THEN"))
     }

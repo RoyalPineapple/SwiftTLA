@@ -44,7 +44,7 @@ struct DefaultStartTests {
         #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine.makeMachine(.init(count: 4)) }
         let starts = try Machine.initialMachines()
         #expect(Set(starts.map { $0.state.count }) == [1, 2, 3])
-        let graph = try Machine.ValidationScenario.run("allStarts", checking: []).explore(maximumStates: 4)
+        let graph = try CheckRequest<Machine>("allStarts", checking: []).explore(maximumStates: 4)
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
 
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)

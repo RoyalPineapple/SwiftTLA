@@ -21,6 +21,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     private let samplesStarts: Bool
     private let parameters: @Sendable () throws -> TLAStateProjection?
     private let interactions: Interactions
+    private var configurationValue: (any Sendable)?
 
     /// The public-action expectations a search also checks, and their formal contracts for the TLA+ export.
     package struct Interactions: Sendable {
@@ -159,6 +160,15 @@ extension CheckRequest where Machine: GeneratedModelMachine {
                   globalFreeze: freezing?.policy, interactions: interactions, samplesStarts: Machine._samplesStarts,
                   parameters: { try configuration.formalParameters() },
                   starts: { try Machine._starts(configuration: configuration, sampled: $0) })
+        configurationValue = configuration
+    }
+
+    /// The configuration the search starts from.
+    package var configuration: Machine.Configuration {
+        guard let configuration = configurationValue as? Machine.Configuration else {
+            preconditionFailure("every generated-machine request stores its configuration")
+        }
+        return configuration
     }
 }
 

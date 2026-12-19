@@ -23,7 +23,7 @@ private func recursiveOperators(_ successors: [[Int]]) throws -> Set<Int> {
 /// What a checked run with no goal found: nil when it exhausted the graph with no violation and the run
 /// always ends.
 private func violation(_ successors: [[Int]], seeds: [Int]) throws -> String? {
-    let report = try ShortestTraceSearch.Machine.ValidationScenario.run(
+    let report = try CheckRequest<ShortestTraceSearch.Machine>(
         "reachable", configuration: .init(successors: successors, initial: seeds),
         checking: Set(ShortestTraceSearch.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }

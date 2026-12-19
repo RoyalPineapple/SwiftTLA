@@ -1,5 +1,6 @@
 import PortTestScope
 import SwiftTLA
+import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import UpstreamParity
@@ -15,7 +16,7 @@ struct BakeryCorpusConfigurationTests {
 
     @Test("MCBakery starts from Init with weak fairness for each baker outside ncs")
     func publishedInitialPopulation() throws {
-        let scenario = BakeryChecks.mcBakery
+        let scenario = BakeryChecks.mcBakery.request
         let starts = try scenario.initialMachines()
         #expect(starts.count == 1)
 
@@ -37,7 +38,7 @@ struct BakeryCorpusConfigurationTests {
 
     @Test("MCBakery binds the published constants and checks")
     func publishedConfiguration() throws {
-        let scenario = BakeryChecks.mcBakery
+        let scenario = BakeryChecks.mcBakery.request
         #expect(scenario.name == "MCBakery")
         #expect(scenario.configuration.processCount == 2)
         #expect(scenario.configuration.maximumNatural == 2)

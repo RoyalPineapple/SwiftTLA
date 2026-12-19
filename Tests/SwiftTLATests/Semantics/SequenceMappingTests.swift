@@ -7,7 +7,9 @@ import SwiftSyntax
 struct SequenceMappingTests {
     @Test("one-based mapping preserves order in compiled, generated, and rendered semantics")
     func oneBasedMapping() throws {
-        let scenario = SequenceMappingFixture.ValidationScenario(name: "mapped")
+        let scenario = AssumptionCheck("mapped", model: SequenceMappingFixture._modelDeclarationName,
+                                       compilationIdentity: SequenceMappingFixture._compilationIdentity,
+                                       evaluate: { try SequenceMappingFixture.evaluateAssumptions() })
         #expect(try scenario.evaluateAssumptions().satisfied)
         let rendered = try compiledFixture(SequenceMappingFixture.self, in: "SequenceMappingFixtures.swift")
             .render(validation: scenario).tlaBundle.tla

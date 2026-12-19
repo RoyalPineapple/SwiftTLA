@@ -65,8 +65,8 @@ struct SearchAgreementViewedCounter {
 
     @StateView var byPhase: Int { phase }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("byPhase", checking: [], view: .byPhase)]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("byPhase", checking: [], view: "byPhase")]
     }
 }
 
@@ -88,10 +88,10 @@ struct SearchAgreementViewedInvariants {
 
     @StateView var byPhase: Int { phase }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("merged", checking: [.historyBelowTwo], deadlock: nil, view: .byPhase),
-            .run("separate", checking: [.phaseStaysZero], deadlock: nil, view: .byPhase)
+            .init("merged", checking: [.historyBelowTwo], deadlock: nil, view: "byPhase"),
+            .init("separate", checking: [.phaseStaysZero], deadlock: nil, view: "byPhase")
         ]
     }
 }

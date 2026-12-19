@@ -12,7 +12,7 @@ struct StructModelContractTests {
         #expect(machine.state.p == 1 && machine.state.c == 0)
         try machine.send(.consume)
         #expect(machine.state.p == 1 && machine.state.c == 1)
-        let graph = try StructHandshake.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<StructHandshake.Machine>(
             "handshake", checking: Set(StructHandshake.Machine.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 4)
@@ -20,7 +20,7 @@ struct StructModelContractTests {
 
     @Test("configuration, parameter domains and oneOf reach the hand-counted 9 states")
     func tokens() throws {
-        let graph = try StructTokens.Machine.ValidationScenario.run("tokens",
+        let graph = try CheckRequest<StructTokens.Machine>("tokens",
             configuration: .init(limit: 2), checking: Set(StructTokens.Machine.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 9)
@@ -28,7 +28,7 @@ struct StructModelContractTests {
 
     @Test("a domain read from the configuration through a computed property reaches the hand-counted 4 states")
     func ballots() throws {
-        let graph = try StructBallots.Machine.ValidationScenario.run("ballots",
+        let graph = try CheckRequest<StructBallots.Machine>("ballots",
             configuration: .init(maxBallot: 3), checking: Set(StructBallots.Machine.Property.allCases))
             .explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
@@ -37,7 +37,7 @@ struct StructModelContractTests {
 
     @Test("an init start, a fair action and temporal properties: weak fairness is what makes the countdown finish")
     func countdown() throws {
-        let fair = try StructCountdown.Machine.ValidationScenario.run("fair", configuration: .init(start: 3),
+        let fair = try CheckRequest<StructCountdown.Machine>("fair", configuration: .init(start: 3),
             checking: [.Done, .Down], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = fair.outcome else {
             Issue.record("\(fair)")
@@ -47,7 +47,7 @@ struct StructModelContractTests {
         #expect(graph.temporalResults[.Done]?.status == .satisfied)
         #expect(graph.temporalResults[.Down]?.status == .satisfied)
 
-        let unfair = try StructUnfairCountdown.Machine.ValidationScenario.run("unfair", configuration: .init(start: 3),
+        let unfair = try CheckRequest<StructUnfairCountdown.Machine>("unfair", configuration: .init(start: 3),
             checking: [], expectingViolations: [.Done], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let unfairGraph) = unfair.outcome else {
             Issue.record("\(unfair)")
@@ -55,7 +55,7 @@ struct StructModelContractTests {
         }
         #expect(unfairGraph.temporalResults[.Done]?.status == .violated)
 
-        let nextFair = try StructNextFairCountdown.Machine.ValidationScenario.run("next", configuration: .init(start: 3),
+        let nextFair = try CheckRequest<StructNextFairCountdown.Machine>("next", configuration: .init(start: 3),
             checking: [.Done], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let nextFairGraph) = nextFair.outcome else {
             Issue.record("\(nextFair)")

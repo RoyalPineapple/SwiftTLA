@@ -30,7 +30,7 @@ struct ProcessTurnContractTests {
         #expect(completed.value(for: saved) == .int(3))
         try machine.step(.record)
         #expect(machine.state.total == 3)
-        let graph = try PendingScan.Machine.ValidationScenario.run("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
+        let graph = try CheckRequest<PendingScan.Machine>("Scan", checking: [.FinalTotal]).explore(maximumStates: 6)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 5)
     }
