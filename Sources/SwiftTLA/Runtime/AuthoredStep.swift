@@ -145,6 +145,18 @@ public func _authoredIsEnabled<Action>(_ action: Action) -> Bool {
     }
 }
 
+/// The author's struct loaded once for a state, or the error that loading it threw. Generated code names it through
+/// `SwiftTLA`, so that a model's own type named `Swift` or `Result` cannot shadow it.
+@_documentation(visibility: internal)
+public typealias _AuthoredLoad<Model> = Result<Model, any Error>
+
+/// Loads the author's struct once and keeps the error that loading it threw.
+@_documentation(visibility: internal)
+@inlinable
+public func _authoredLoad<Model>(_ load: () throws -> Model) -> _AuthoredLoad<Model> {
+    Result(catching: load)
+}
+
 /// Where each member of a process family stands, from the machine's stored program counter.
 /// The machine stores the counter as a function from member to location; `position` names one location.
 @_documentation(visibility: internal)
