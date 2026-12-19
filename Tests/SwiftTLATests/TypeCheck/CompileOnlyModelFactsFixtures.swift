@@ -3,7 +3,6 @@ import SwiftTLAMacros
 
 @TLAModel
 struct CompileOnlyModelFacts {
-    typealias _swiftTLACheckStorage = Swift.Bool
 
     private(set) var count: Int = 0
     private(set) var ready: Bool = true

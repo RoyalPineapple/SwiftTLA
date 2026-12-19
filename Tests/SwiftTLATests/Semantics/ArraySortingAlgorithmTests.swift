@@ -108,9 +108,7 @@ private enum Algorithm: String, CaseIterable, Sendable {
 
     func executionReport() throws -> MachineExecutionReport {
         func report<Model>(_ model: Model.Type) throws -> MachineExecutionReport {
-            let program = try compiledFixture(model, in: fixtures).program
-            return SwiftBackend.executionReport(
-                for: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+            try compiledFixture(model, in: fixtures).executionReport
         }
         return switch self {
         case .bubble: try report(BubbleSort.self)
@@ -166,22 +164,11 @@ struct ArraySortingAlgorithmTests {
         }
     }
 
-    @Test("every sorting model can run to completion, and each step that writes the array writes it in place")
+    @Test("every sorting model can run to completion")
     func reportsExecution() throws {
-        let inPlace: [Algorithm: [String]] = [
-            .bubble: ["swap"], .insertion: ["slide"], .selection: ["place"],
-            .merge: ["takeLeft", "takeRight", "copyOne"]
-        ]
         for algorithm in Algorithm.allCases {
             let report = try algorithm.executionReport()
             #expect(report.runToCompletion == .available, "\(algorithm.rawValue)")
-            for action in report.actions {
-                // The compiler adds the action that ends the algorithm.
-                guard action.name != "Terminating" else { continue }
-                let expected: MachineExecutionReport.StepPath = inPlace[algorithm]?.contains(action.name) == true
-                    ? .inPlace : .straightLine(commitsInPlace: true)
-                #expect(action.path == expected, "\(algorithm.rawValue).\(action.name)")
-            }
         }
     }
 

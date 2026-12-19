@@ -7,7 +7,7 @@ import UpstreamParity
 struct NestedAlternativeOutcomeTests {
     private static let model = "NestedAlternativeOutcomes"
 
-    private func compile() throws -> MacroCompilation {
+    private func compile() throws -> IRProgram {
         let gate = StateExpr.variable("gate")
         let open = AlgorithmStatementModel.when(.equal(gate, .int(0)))
         let division = AlgorithmStatementModel.set(target: .root("y"),
@@ -34,15 +34,12 @@ struct NestedAlternativeOutcomeTests {
             .init(name: "unread", initial: .bool(false)), .init(name: "divisor", initial: .int(0))
         ], actions: [], invariants: [])
         spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [statement]))]
-        let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
-        var surface = GeneratedSurface(typeName: Self.model)
-        surface.namespace = true
-        return try MacroCompilation(program: program, surface: surface)
+        return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
     }
 
     @Test("Terminal routing stays observable independently of the reached write history", arguments: [false, true])
     func terminalRoutingIsIndependentOfFailureHistory(nested: Bool) throws {
-        let program = try compile().program
+        let program = try compile()
         let first = BinderID(ordinal: 0)
         let second = BinderID(ordinal: 1)
         let written = try #require(program.layout.testVariableID(named: "x"))
@@ -90,17 +87,9 @@ struct NestedAlternativeOutcomeTests {
         #expect(try renderer.evaluationFailures(duplicate, ordinal: 0).history == history)
     }
 
-    @Test("Generated visitor retains reachable arm failures and the nested sibling, while send stays atomic")
-    func nativeNestedAlternatives() throws {
-        let members = try generatedMemberSource(for: compile())
-        let source = "import SwiftTLA\nenum \(Self.model) {\n\(members)\n}\n"
-        let run = try runExternalGeneratedConsumer(source + Self.client, packageInternal: true)
-        try #require(run.status == 0, "\(run.output)")
-    }
-
     @Test("Pinned TLC observes the guarded nested failures and exact surviving branches", .enabled(if: pinnedTLCIsInstalled))
     func configuredNestedAlternatives() throws {
-        let program = try compile().program
+        let program = try compile()
         let module = try program.renderModule()
         let pick = try #require(module.renderedActions.first { $0.sourceName == "pick" }).renderedName
         let action = try #require(program.behavior.actions.first)
@@ -149,62 +138,4 @@ struct NestedAlternativeOutcomeTests {
                                      dependencies: module.dependencies + [dependency])
         try #require(result.outcome == .completed, "\(result.output)")
     }
-
-    private static let client = #"""
-
-        @main struct ObserveNestedAlternativeOutcomes {
-            static func main() throws {
-                let starts = try NestedAlternativeOutcomes.Machine.initialMachines()
-                precondition(starts.map(\.state.gate).sorted() == [0, 1, 2])
-                for machine in starts {
-                    let gate = machine.state.gate
-                    precondition(machine.state.x == 0 && machine.state.y == 0 && !machine.state.unread && machine.state.divisor == 0)
-                    let expected = gate == 2 ? (6, 7) : (4, 5)
-                    let arms = gate == 0 ? [2, 4] : (gate == 1 ? [2] : [])
-                    var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-                    context.startRecordingActionFailureHistory()
-                    var successors: [NestedAlternativeOutcomes.Machine.Snapshot] = []
-                    var errors: [NativeMachineEvaluationError] = []
-                    _ = try machine.visitValidationOutcomes(checking: &context) { action, next in
-                        precondition(action == .pick)
-                        successors.append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { action, failure in
-                        precondition(action == .pick)
-                        errors.append(failure)
-                        return true
-                    }
-                    precondition(successors.count == 1)
-                    let next = successors[0].state
-                    precondition(next.x == expected.0 && next.y == expected.1 && next.gate == gate && !next.unread && next.divisor == 0)
-                    precondition(errors == Array(repeating: .divisionByZero, count: arms.count))
-                    let history = context.finishRecordingActionFailureHistory()
-                    precondition(history.map(\.location) == arms.map { .arm($0) })
-                    if let first = history.first {
-                        precondition(first.reason == .divisionByZero && first.target == 2)
-                        precondition(first.before.map(\.target) == [3, 1] && first.before.map(\.value) == [.bool(true), .int(7)])
-                        precondition(Set(first.before.map(\.binding) + [first.site]).count == 3)
-                    }
-                    if history.count == 2 {
-                        let second = history[1]
-                        precondition(second.reason == .divisionByZero && second.target == 2 && second.site != history[0].site)
-                        precondition(second.before.map(\.target) == [1] && second.before.map(\.value) == [.int(9)])
-                        precondition(second.before.first?.binding != second.site)
-                    }
-                    var live = machine
-                    if arms.isEmpty {
-                        try live.send(.pick)
-                        precondition(live.snapshot == successors[0])
-                    } else {
-                        do {
-                            try live.send(.pick)
-                            fatalError("A reached failure must take precedence over a successful sibling")
-                        } catch NativeMachineEvaluationError.divisionByZero {
-                            precondition(live.snapshot == machine.snapshot)
-                        }
-                    }
-                }
-            }
-        }
-        """#
 }

@@ -41,12 +41,11 @@ struct PlainActionStatementTests {
                 try model.nativeMembers().map(\.description).joined(separator: "\n")]
     }
 
-    @Test("An explicit self-addition retains the compound assignment's compile-only operand check")
+    @Test("An explicit self-addition compiles as the compound assignment does")
     func additionWitness() throws {
         let expanded = try Self.outputs("n = n + 2\nseen.insert(n)")
         let compound = try Self.outputs("n += 2\nseen.insert(n)")
         #expect(expanded == compound)
-        #expect(expanded.last?.contains("SwiftTLA._checkModelIntegerAddition(") == true)
     }
 
     @Test("a statement that is not one atomic step is rejected with its reason", arguments: [

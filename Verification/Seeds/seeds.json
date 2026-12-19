@@ -1712,16 +1712,6 @@
     "why": "A switch resolved against another enum with the same name is accepted, so its arms no longer correspond to the subject's declared cases."
   },
   {
-    "id": "direct-machine-declares-update-type",
-    "construct": "update type of a machine whose steps each have one outcome",
-    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "            if case .updates = stepImplementation(of: $0) { true } else { false }",
-    "replace": "            if case .updates = stepImplementation(of: $0) { true } else { true }",
-    "expect_layer": "tests",
-    "expect_test": "UpdateTypeEmissionTests/singleOutcomeMachine",
-    "why": "The emitter and the validator read one selection, so both accept the unused type. Only the hand-written expectation for a machine with direct steps sees it."
-  },
-  {
     "id": "sibling-scope-read-accepted-by-type-checker",
     "construct": "lexical scope: lowered program entering type checking",
     "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",

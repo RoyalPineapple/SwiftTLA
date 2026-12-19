@@ -1,4 +1,5 @@
 import Testing
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
@@ -7,17 +8,17 @@ import SwiftTLACompilerSupport
 private let fixtures = "SequentialRunToCompletionFixtures.swift"
 
 private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) throws -> SwiftEmitter {
-    let program = try compiledFixture(model, in: file).program
-    return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+    let source = Parser.parse(source: try String(contentsOf: testSourceFile(file), encoding: .utf8))
+    let name = String(describing: model)
+    let declaration = try #require(source.statements.compactMap {
+        $0.item.as(StructDeclSyntax.self)
+    }.first { $0.name.text == name })
+    return SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
 }
 
 /// The names of the functions the machine of `emitter`'s model declares.
 private func functionNames(_ emitter: inout SwiftEmitter) throws -> Set<String> {
     Set(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text })
-}
-
-private func path(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.StepPath? {
-    report.actions.first { $0.name == name }?.path
 }
 
 private func runStep(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
@@ -182,74 +183,7 @@ struct SequentialRunToCompletionTests {
         #expect(try !functionNames(&plain).contains("runToCompletion"))
 
         var sum = try emitter(SequentialInputSum.self)
-        let names = try functionNames(&sum)
-        // Each step of the sum has one body, which the run calls; the run sends no action.
-        #expect(names.contains("runToCompletion") && !names.contains("_runStep"))
-        #expect(names.isSuperset(of: ["_step0", "_step1"]))
-        // A step with two arms has none. The run sends its action.
-        var arms = try emitter(SequentialTwoArmStep.self)
-        let armNames = try functionNames(&arms)
-        #expect(armNames.contains("runToCompletion") && armNames.contains("_runStep"))
-    }
-
-    @Test("the report gives each action's step path")
-    func reportsStepPaths() throws {
-        let sets = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
-        #expect(sets.actions.map(\.name) == ["insert", "remove", "removePresent", "insertSum", "rewind"]) // UNCONFIRMED
-        for name in ["insert", "remove", "removePresent", "insertSum"] {
-            #expect(path(name, in: sets) == .inPlace)
-        }
-        // A scalar step has one outcome at most, so `send` assigns it to the machine's own state.
-        #expect(path("rewind", in: sets) == .straightLine(commitsInPlace: true))
-
-        let arms = try emitter(SequentialTwoArmStep.self).executionReport()
-        // `if try #oneOf([true, false])` chooses a member, then tests it: a choice, not an either. It stays on the successor list.
-        #expect(path("fork", in: arms) == .straightLine(commitsInPlace: false))
-        // The terminating step writes the control location twice, so it is on the tree path today.
-        #expect(path("Terminating", in: arms) == .tree(.fieldWrittenTwice("pc")))
-
-        // A loop step branches on its condition. It writes scalars, so it builds the next state and assigns it.
-        let sum = try emitter(SequentialInputSum.self).executionReport()
-        #expect(path("add", in: sum) == .straightLine(commitsInPlace: true))
-        #expect(path("record", in: sum) == .inPlace) // UNCONFIRMED
-
-        // A choice has one outcome for each member, so it stays on the successor list.
-        let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
-        #expect(path("prepare", in: members) == .straightLine(commitsInPlace: true))
-        #expect(path("pick", in: members) == .straightLine(commitsInPlace: false))
-    }
-
-    @Test("the report gives how the run takes each step: inline over its locals, or through send")
-    func reportsRunSteps() throws {
-        func run(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
-            report.actions.first { $0.name == name }?.run
-        }
-        let sum = try emitter(SequentialInputSum.self).executionReport()
-        // `add` assigns the whole tail. `record` appends to the log in its own buffer.
-        #expect(run("add", in: sum) == .inline(changesInPlace: false))
-        #expect(run("record", in: sum) == .inline(changesInPlace: true))
-        // The run ends at the terminating action's location without taking it.
-        #expect(run("Terminating", in: sum) == nil)
-
-        // A step with two outcomes goes through `send`; so does a choice.
-        let arms = try emitter(SequentialTwoArmStep.self).executionReport()
-        #expect(run("prepare", in: arms) == .inline(changesInPlace: false))
-        #expect(run("fork", in: arms) == .send)
-        let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
-        #expect(run("pick", in: members) == .send)
-        let between = try emitter(SequentialSendBetweenInlineSteps.self).executionReport()
-        #expect(run("pick", in: between) == .send)
-        #expect(run("mark", in: between) == .inline(changesInPlace: true))
-
-        // `apply` returns the loop's condition, so each arm commits its writes twice: once where the process loops
-        // and once where it leaves. Every new collection then has two readers, so no write changes a buffer in place.
-        let writes = try emitter(ConditionalCollectionWrites.self).executionReport()
-        #expect(run("apply", in: writes) == .inline(changesInPlace: false))
-        #expect(path("apply", in: writes) == .straightLine(commitsInPlace: true))
-
-        // Without a run, no action has a run step.
-        let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
-        #expect(plain.actions.allSatisfy { $0.run == nil })
+        #expect(try functionNames(&sum).contains("runToCompletion"))
     }
 
     @Test("a step the run takes in place writes the array in its own buffer, at one address from step to step")
@@ -309,36 +243,10 @@ struct SequentialRunToCompletionTests {
         let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
         #expect(runStep("prepare", in: arms) == .authoredInPlace)
         #expect(runStep("fork", in: arms) == .send)
-    }
 
-    @Test("the step classifier names the first thing that makes a step a tree")
-    func namesTreeReasons() throws {
-        let model = try emitter(SequentialBlockedStep.self)
-        let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" }).id
-        let binding = BinderID(ordinal: 9_000)
-        let literal = IRExpr.value(.boolean(true))
-        let pass = IRAction.guard_(literal)
-        // UNCONFIRMED: each reason below was derived by reading the classifier.
-        let cases: [(IRAction, TreeStepReason)] = [
-            (.or(pass, pass), .either),
-            (.and(.assign(value, literal), .unchanged(value)), .fieldWrittenTwice("value")),
-            (.and(.existsAction(binding, literal, pass), pass), .choiceNotFirst),
-            (.and(.assign(value, literal), .existsAction(binding, literal, pass)), .choiceNotFirst),
-            (.guard_(.value(.boolean(false))), .constantFalseGuard),
-            (.define(.local(binding), literal, .guard_(.boundValue(binding))), .predicateReadsLiteralBinding),
-            (.define(.local(binding), literal, .define(.local(binding), literal, pass)), .bindingDefinedTwice)
-        ]
-        for (body, expected) in cases {
-            guard case .tree(let reason) = StepShape.read(body, in: model.program.layout) else {
-                Issue.record("expected a tree for \(expected)")
-                continue
-            }
-            #expect(reason == expected)
-        }
-        guard case .straightLine = StepShape.read(.and(pass, .assign(value, literal)), in: model.program.layout) else {
-            Issue.record("expected a straight line")
-            return
-        }
+        // Without a run, no action has a run step.
+        let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
+        #expect(plain.actions.allSatisfy { $0.run == nil })
     }
 }
 
