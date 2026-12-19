@@ -105,6 +105,8 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     static var _fairnessGroupNames: [String] { get }
     @_documentation(visibility: internal)
+    static var _formalFairnessGroupNames: [String] { get }
+    @_documentation(visibility: internal)
     func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>]
     /// The search in which the view at `view` decides when two states are the same.
     @_documentation(visibility: internal)
@@ -159,6 +161,8 @@ extension StateMachine {
     public static var _viewNames: [String] { [] }
     @_documentation(visibility: internal)
     public static var _fairnessGroupNames: [String] { [] }
+    @_documentation(visibility: internal)
+    public static var _formalFairnessGroupNames: [String] { _fairnessGroupNames }
     @_documentation(visibility: internal)
     public func _fairnessGroupConditions(_ group: Int) throws -> [MachineFairnessCondition<Snapshot, Action>] {
         throw ExplorationError.configurationMismatch

@@ -199,7 +199,7 @@ struct ViewWitnessReplayTests {
             let rendered = try model.render(validation: run)
             let checked = try NativeValidationRunner.check(scenario: run, rendered: rendered, maximumStates: 3)
             let evidence = try NativeScenarioRun(run, rendered: rendered, maximumStates: 3)
-            if view == .phaseOnly {
+            if view == "phaseOnly" {
                 #expect(checked.report.properties["atEnd"] == .unavailable)
                 #expect(evidence.native.checks.properties["atEnd"] == .unavailable)
 
