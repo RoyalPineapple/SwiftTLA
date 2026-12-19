@@ -12,7 +12,7 @@ extension ModelParser {
             ownerName: model.typeName, source: Syntax(model.model), configuration: true)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
-                linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
+                linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
                 modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
@@ -100,7 +100,6 @@ extension ParserSession {
         authoredActionNames = [:]
         declarationLocations.properties = [:]
         declarationLocations.symmetries = []
-        specBindings = .init()
         sourceScope = .empty
         registerConfigurationParameters(into: &components)
         for constant in model.constants {
@@ -363,7 +362,7 @@ extension ParserSession {
         }
         swiftAssumptionAction = action.formalName
         defer { swiftAssumptionAction = nil }
-        guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope,
+        guard let statements = parseAlgorithmStatements(action.body, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                 message: algorithmParseFailure ?? "The action's body is not a supported atomic step.", source: action.function))

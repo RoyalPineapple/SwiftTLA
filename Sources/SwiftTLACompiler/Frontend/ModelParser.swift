@@ -108,7 +108,6 @@ package final class ParserSession {
     var unorderedFirstDiagnostic: SourceParseDiagnostic?
     /// The first `min()` or `max()` in a model body that the reader cannot read as CHOOSE; see `decodeExtremum`.
     var extremumDiagnostic: SourceParseDiagnostic?
-    var symmetryDeclarations: [SymmetrySetDecl] = []
     var authoredActionNames: [String: String] = [:]
     /// For each process turn that takes values earlier turns returned, by Swift name: where each parameter's value waits.
     var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
@@ -136,65 +135,6 @@ package final class ParserSession {
         armKeys[path] = key
         branchLocations[key] = location
         return key
-    }
-
-    func recordStateDeclaration(named name: String, at binding: PatternBindingSyntax) {
-        declarationLocations.state[name, default: []].append(
-            binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordActionDeclaration(label: String, procedure: String? = nil, at call: FunctionCallExprSyntax) {
-        let prefix = procedure.map { "procedure.\($0)." } ?? ""
-        let name = prefix + label
-        if let member = call.arguments.first?.expression.as(MemberAccessExprSyntax.self) {
-            authoredActionNames[name] = prefix + member.declName.baseName.sourceIdentifierName
-        }
-        declarationLocations.actions[name, default: []].append(
-            call.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordPropertyDeclaration(named name: String, reachability: Bool, at call: FunctionCallExprSyntax) {
-        let kind = reachability ? "reachabilityProperties" : "invariants"
-        declarationLocations.properties["\(kind).\(name)", default: []].append(
-            call.positionAfterSkippingLeadingTrivia.utf8Offset)
-        if !reachability, let location = invariantLocation?(Syntax(call)) {
-            invariantLocations[name] = location
-        }
-    }
-
-    func recordTemporalDeclaration(named name: String, at call: FunctionCallExprSyntax) {
-        declarationLocations.properties["temporalProperties.\(name)", default: []].append(
-            call.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordRefinementDeclaration(named name: String, at call: FunctionCallExprSyntax) {
-        declarationLocations.properties["refinements.\(name)", default: []].append(
-            call.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordRefinementMapping(named name: String, target: String, at expression: ExprSyntax) {
-        declarationLocations.properties["refinements.\(name).mappings.\(target)", default: []].append(
-            expression.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordFormalDependency(named definition: String, target: String, at expression: ExprSyntax) {
-        declarationLocations.formalDependencies["definitions.\(definition).dependencies.\(target)", default: []].append(
-            expression.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordValidationBinding(named scenario: String, parameter: String, at value: ExprSyntax) {
-        declarationLocations.properties["validation.\(scenario).\(parameter)", default: []].append(
-            value.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordValidationSymmetry(named scenario: String, at value: ExprSyntax) {
-        declarationLocations.properties["validation.\(scenario).symmetry", default: []].append(
-            value.positionAfterSkippingLeadingTrivia.utf8Offset)
-    }
-
-    func recordValidationFairness(named scenario: String, at value: ExprSyntax) {
-        declarationLocations.properties["validation.\(scenario).fairness", default: []].append(
-            value.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
 
     /// The lexical bindings visible while decoding one typed facade expression.
@@ -232,10 +172,6 @@ package final class ParserSession {
 
         private init(bindings: [Binding]) {
             self.bindings = bindings
-        }
-
-        func extendingCheckingScope(_ name: String) -> Self {
-            Self(bindings: bindings + [.init(sourceName: name, meaning: .checkingScope, shape: nil)])
         }
 
         func isCheckingScope(_ reference: DeclReferenceExprSyntax) -> Bool {
@@ -426,17 +362,8 @@ package final class ParserSession {
             nativeType: type)))
     }
 
-    /// Source bindings visible to the source expression currently being parsed.
-    let configurationReceiver: String?
     let configurationFields: [AuthoredStateField]
     var configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)] = [:]
-
-    func configurationParameter(_ expression: ExprSyntax, in scope: TypedFacadeScope) -> (reference: ParameterReference, type: CompiledValueType)? {
-        guard let member = expression.as(MemberAccessExprSyntax.self),
-              let receiver = member.base?.as(DeclReferenceExprSyntax.self),
-              receiver.baseName.text == configurationReceiver, scope.isCheckingScope(receiver) else { return nil }
-        return configurationParameters[member.declName.baseName.sourceIdentifierName]
-    }
 
     /// The model's registered State: its fields, how the closure names it, and its preferred start.
     package struct AuthoredStateBinding {
@@ -449,23 +376,16 @@ package final class ParserSession {
             let isDomain: Bool
         }
         package init() {}
-        var fieldsAreScoped = false
         /// A struct model names its own properties without a receiver: `msgs`, not `state.msgs`.
         var namesFieldsBare = false
         var typeName: String?
-        var stateReceiver: String?
-        var scopeReceiver: String?
-        var configurationReceiver: String?
         var fields: [Field] = []
         /// The default start: each field's closed expression, which the lowerer folds.
         var preferredStart: [(field: String, value: StateExpr)]?
     }
 
     let authoredState: AuthoredStateBinding
-    var authoredFieldsAreScoped: Bool { authoredState.fieldsAreScoped }
     var authoredStateTypeName: String? { authoredState.typeName }
-    var authoredStateReceiver: String? { authoredState.stateReceiver }
-    var authoredScopeReceiver: String? { authoredState.scopeReceiver }
     var authoredStateFields: [AuthoredStateBinding.Field] { authoredState.fields }
     var initializingStateField: Int?
 
@@ -483,14 +403,9 @@ package final class ParserSession {
         }
         guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
               let receiver = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-        let fields: ArraySlice<AuthoredStateBinding.Field>
-        if authoredState.namesFieldsBare, receiver.baseName.tokenKind == .keyword(.self) {
-            // An explicit self selects a stored field even when a local shadows its bare name.
-            fields = authoredStateFields.prefix(initializingStateField ?? authoredStateFields.count)
-        } else {
-            guard receiver.baseName.text == authoredStateReceiver, scope.isCheckingScope(receiver) else { return nil }
-            fields = authoredStateFields[...]
-        }
+        // An explicit self selects a stored field even when a local shadows its bare name.
+        guard authoredState.namesFieldsBare, receiver.baseName.tokenKind == .keyword(.self) else { return nil }
+        let fields = authoredStateFields.prefix(initializingStateField ?? authoredStateFields.count)
         let name = member.declName.baseName.sourceIdentifierName
         guard let field = fields.first(where: { $0.field.name.utf8.elementsEqual(name.utf8) }) else { return nil }
         return (field.field.name, field.type)
@@ -499,21 +414,6 @@ package final class ParserSession {
     var sourceScope = TypedFacadeScope.empty
     var boundedZSequencesMaximumLength: StateExpr?
     var allowsUnboundValueNames = true
-    struct SpecBindings {
-        var statementMacros: [String: AlgorithmMacroDefinition] = [:]
-        var publicActions: [String: ParsedPublicAction] = [:]
-        var properties: [String: any ModelProperty] = [:]
-        var parameters: [String: ActionBinding] = [:]
-        var actions: [String: NamedAction] = [:]
-        var atomicSteps: [String: AtomicStep] = [:]
-        var instances: [String: FormalModuleInstance] = [:]
-        var generatedInstances: [String: ParsedGeneratedModelInstance] = [:]
-        var algorithms: [String: (algorithm: Algorithm, copySyntax: DirectCopyParserSyntax?)] = [:]
-        var validations: [String: ValidationDeclaration] = [:]
-        var fairnessProfiles: [String: FairnessProfileDecl] = [:]
-        var symmetries: [String: SymmetrySetDecl] = [:]
-        var modules: [String: TLASpec] = [:]
-    }
     let importedModules: [String: LinkedDeclarations.FormalModule]
     package enum LinkedLibrary {
         case source(String, formalModule: TLASpec?)
@@ -535,7 +435,6 @@ package final class ParserSession {
     var linkedLibraries: [String: LinkedLibrary]
     var linkedLibraryDiagnostic: SourceParseDiagnostic?
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
-    var specBindings = SpecBindings()
     var requiresFunctionsModule = false
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
@@ -557,7 +456,7 @@ package final class ParserSession {
         sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: LinkedDeclarations.FormalModule] = [:],
         linkedLibraries: [String: LinkedLibrary] = [:],
         modelTypeName: String? = nil, effectBinding: String? = nil,
-        configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
+        configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
         structActions: [StructModelSyntax.ActionMethod] = [], modelDeclaration: StructDeclSyntax? = nil,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
@@ -570,7 +469,6 @@ package final class ParserSession {
         sourceTypeResolver = SourceTypeResolver(metadata: sourceTypes)
         sourceModelTypeName = modelTypeName
         self.effectBinding = effectBinding
-        self.configurationReceiver = authoredState.configurationReceiver ?? configurationReceiver
         self.configurationFields = configurationFields
         self.authoredState = authoredState
         self.structActions = structActions
@@ -673,7 +571,6 @@ package final class ParserSession {
     }
 
     func decodeStateExpr(_ expression: ExprSyntax) -> StateExpr? {
-        if let input = configurationParameter(expression, in: sourceScope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: sourceScope) { return .variable(field.0) }
         if let domain = builtinDomain(expression, scope: sourceScope) { return domain.value }
         if let enabled = decodeStepEnabledness(expression, scope: sourceScope) { return enabled }
@@ -2000,7 +1897,6 @@ package final class ParserSession {
             }
             if scope.operatorParameter(for: reference) != nil { return decodeHelperFunctionCall(call, scope: scope) }
         }
-        if let input = configurationParameter(expression, in: scope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
         if let cases = allCases(expression) { return cases }
         if let constant = staticConstant(expression) { return decodeTypedFacadeValue(constant, scope: scope) }
@@ -2534,16 +2430,7 @@ package final class ParserSession {
            reference.baseName.sourceIdentifierName == "isEnabled", !scope.containsBinding(named: "isEnabled") {
             return decodeStructEnabledness(call, scope: scope)
         }
-        guard let member = (call?.calledExpression ?? expression).as(MemberAccessExprSyntax.self),
-              let reference = member.base?.as(DeclReferenceExprSyntax.self),
-              scope.value(for: reference) == nil,
-              let step = specBindings.atomicSteps[reference.baseName.sourceIdentifierName] else { return nil }
-        let name = member.declName.baseName.sourceIdentifierName
-        guard let call else { return name == "enabled" ? step.enabled.stateExpr : nil }
-        guard name == "isEnabled", call.arguments.count == 1, let arg = call.arguments.first,
-              arg.label?.text == "for", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              let value = decodeTypedFacadeValue(arg.expression, scope: scope) else { return nil }
-        return .enabledAction(step.model.label.name, argument: value)
+        return nil
     }
 
     private func decodeEnumCase(
@@ -2650,7 +2537,6 @@ package final class ParserSession {
         _ expression: ExprSyntax,
         scope: TypedFacadeScope
     ) -> CompiledValueType? {
-        if let input = configurationParameter(expression, in: scope) { return input.type }
         if let field = authoredField(expression, scope: scope) { return field.1 }
         if effectObservation(expression, scope: scope) != nil { return .bool }
         if let domain = builtinDomain(expression, scope: scope) { return domain.type }
@@ -3598,11 +3484,6 @@ package final class ParserSession {
                   let upper = decodeStateExpr(args[1].expression)
             else { return nil }
             return .integerRange(lower, upper)
-        case "enabled":
-            guard memberAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "StateExpr",
-                  let action = actionReference(args.first?.expression)
-            else { return nil }
-            return .enabledAction(action.name)
         case "letValue":
             guard memberAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "StateExpr",
                   args.count == 3,
@@ -3904,30 +3785,21 @@ package enum ModelParser {
     /// The source and type information for one model parse.
     package struct ParseInput {
         package var name: String
-        package var closure: ClosureExprSyntax
-        package var modelTypeName: String?
+        /// The model, written as one struct.
+        package var structModel: StructModelSyntax
         package var sourceTypes = SourceTypeMetadata()
         package var importedModules: [String: LinkedDeclarations.FormalModule] = [:]
         package var linkedLibrarySources: [String: LinkedDeclarations.LibrarySource] = [:]
-        /// The registered State, when the header names one.
-        package var authoredState: (header: SpecTypeHeader, state: StructDeclSyntax)?
-        package var configurationReceiver: String?
-        /// The registered Configuration, when the header names one.
-        package var configuration: StructDeclSyntax?
         package var effectBinding: String?
         package var observesTransitionEffects = false
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((Syntax, Syntax) -> String?)?
         /// The authored declaration range of an invariant, written into the generated machine.
         package var invariantLocation: ((Syntax) -> String?)?
-        /// The helper functions the closure calls, each after the helpers it calls.
-        package var helperFunctions = ModelHelperFunctions.empty
-        /// A model written as one struct, read in place of the closure.
-        package var structModel: StructModelSyntax?
 
-        package init(name: String, closure: ClosureExprSyntax) {
+        package init(name: String, structModel: StructModelSyntax) {
             self.name = name
-            self.closure = closure
+            self.structModel = structModel
         }
     }
 
@@ -3953,66 +3825,7 @@ package enum ModelParser {
 
     /// Parses one model and throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
-        let libraries = ParserSession.readLinkedLibraries(input.linkedLibrarySources)
-        func session(_ authoredState: ParserSession.AuthoredStateBinding = .init(),
-                     configurationFields: [AuthoredStateField] = []) -> ParserSession {
-            ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
-                linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
-                configurationReceiver: input.configurationReceiver, configurationFields: configurationFields,
-                authoredState: authoredState, armLocation: input.armLocation,
-                invariantLocation: input.invariantLocation)
-        }
-        if let model = input.structModel {
-            return try parseStructModel(model, input: input, libraries: libraries)
-        }
-        let authoredState = try input.authoredState.map {
-            let parser = session()
-            let binding: ParserSession.AuthoredStateBinding
-            do {
-                binding = try parser.authoredStateBinding($0.header, state: $0.state, closure: input.closure)
-            } catch {
-                throw parser.linkedLibraryDiagnostic ?? error
-            }
-            if let diagnostic = parser.linkedLibraryDiagnostic { throw diagnostic }
-            return binding
-        } ?? .init()
-        var configurationFields: [AuthoredStateField] = []
-        if let configuration = input.configuration {
-            configurationFields = try AuthoredStateField.read(configuration, configuration: true)
-            guard !configurationFields.isEmpty else {
-                throw SourceParseDiagnostic(message: "Omit Configuration for a parameterless model.", source: configuration)
-            }
-        }
-        let parser = session(authoredState, configurationFields: configurationFields)
-        let helpers = try parser.helperDefinitions(input.helperFunctions)
-        var specification = parser.parseSpecClosure(named: input.name, input.closure)
-        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.linkedLibraryDiagnostic
-            ?? specification.diagnostics.first {
-            throw diagnostic
-        }
-        try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
-        specification.moduleInstances += try parser.linkedLibraryInstances()
-        specification.observesTransitionEffects = input.observesTransitionEffects
-        specification.preferredStart = authoredState.preferredStart
-        return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
-            configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, swiftOperationAssumptions: [], fieldIdentitySourceActions: [],
-            branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations)
-    }
-
-    package static func parseSpecClosure(
-        named name: String,
-        _ closure: ClosureExprSyntax,
-        sourceTypes: SourceTypeMetadata = .init(),
-        linked: [any TLALinked.Type] = TLAStandardLibrary.linked
-    ) -> TLASpec {
-        ParserSession(sourceTypes: sourceTypes, importedModules: LinkedDeclarations(linked).modules)
-            .parseSpecClosure(named: name, closure)
-    }
-
-    static func decodeStateExpr(_ expression: ExprSyntax) -> StateExpr? {
-        ParserSession().decodeStateExpr(expression)
+        try parseStructModel(input.structModel, input: input, libraries: ParserSession.readLinkedLibraries(input.linkedLibrarySources))
     }
 
     static func decodeTypedFacadeValue(
@@ -4021,195 +3834,9 @@ package enum ModelParser {
         ParserSession().decodeTypedFacadeValue(expression, scope: .empty)
     }
 
-    static func decodeActionExpr(_ expression: ExprSyntax) -> ActionExpr? {
-        ParserSession().decodeActionExpr(expression)
-    }
-
-    static func decodeActionFromClosure(_ closure: ClosureExprSyntax) throws(SourceParseDiagnostic) -> ActionExpr {
-        try ParserSession().decodeActionFromClosure(closure)
-    }
-
-    static func decodeTemporal(_ call: FunctionCallExprSyntax) -> TemporalCondition<StateExpr>? {
-        ParserSession().decodeTemporal(call)
-    }
-
 }
 
 extension ParserSession {
-    func decodeActionExpr(
-        _ expression: ExprSyntax,
-        scope: TypedFacadeScope = .empty
-    ) -> ActionExpr? {
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           access.declName.baseName.sourceIdentifierName == "update",
-           let base = access.base,
-           case .variable(let collection)? = decodeTypedFacadeValue(base, scope: scope),
-           call.arguments.count == 2,
-           let memberSyntax = call.arguments.first?.expression,
-           let member = decodeTypedFacadeValue(memberSyntax, scope: scope),
-           let valueSyntax = call.arguments.first(where: { $0.label?.text == "to" })?.expression,
-           let value = decodeTypedFacadeValue(valueSyntax, scope: scope) {
-            return .assign(.named(collection), .except(.variable(collection), member, value))
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let constructor = call.calledExpression.as(MemberAccessExprSyntax.self),
-           compilerGrammarName(in: constructor.base) == "ActionExpr",
-           constructor.declName.baseName.sourceIdentifierName == "assign",
-           call.arguments.count == 2,
-           let target = call.arguments.first?.expression.as(FunctionCallExprSyntax.self),
-           let selector = target.calledExpression.as(MemberAccessExprSyntax.self),
-           selector.base == nil || compilerGrammarName(in: selector.base) == "ActionTarget",
-           selector.declName.baseName.sourceIdentifierName == "named",
-           target.arguments.count == 1,
-           let name = target.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-           let valueSyntax = call.arguments.last?.expression,
-           let value = decodeTypedFacadeValue(valueSyntax, scope: scope) {
-            return .assign(.named(name), value)
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           access.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "ActionExpr",
-           access.declName.baseName.sourceIdentifierName == "exists",
-           let binder = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-           let domainSyntax = call.arguments.first(where: { $0.label?.text == "from" })?.expression,
-           let domain = decodeTypedFacadeValue(domainSyntax, scope: scope),
-           let closure = call.trailingClosure,
-           let parameter = closureParameterNames(in: closure).first,
-           closureParameterNames(in: closure).count == 1,
-           closure.statements.count == 1,
-           case .expr(let bodySyntax) = closure.statements.first?.item,
-           let body = decodeActionExpr(
-                bodySyntax,
-                scope: scope.extending(binding: parameter, to: .variable(binder))
-           ) {
-            return .existsAction(binder, domain, body)
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           access.declName.baseName.sourceIdentifierName == "becomes",
-           let base = access.base,
-           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope) {
-            if let arg = call.arguments.first?.expression,
-               let state = decodeTypedFacadeValue(arg, scope: scope) {
-                return .assign(.named(varName), state)
-            }
-            return nil
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           let base = access.base,
-           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope),
-           let elementSyntax = call.arguments.first?.expression,
-           let element = decodeTypedFacadeValue(elementSyntax, scope: scope) {
-            switch access.declName.baseName.sourceIdentifierName {
-            case "inserting":
-                return .assign(
-                    .named(varName),
-                    .union(.variable(varName), .setLiteral([element]))
-                )
-            case "removing":
-                return .assign(
-                    .named(varName),
-                    .setDifference(.variable(varName), .setLiteral([element]))
-                )
-            default:
-                break
-            }
-        }
-        if let access = expression.as(MemberAccessExprSyntax.self),
-           access.declName.baseName.sourceIdentifierName == "stays",
-           let base = access.base,
-           case .variable(let varName)? = decodeTypedFacadeValue(base, scope: scope) {
-            return .unchanged(.named(varName))
-        }
-        if let call = expression.as(FunctionCallExprSyntax.self),
-           let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           access.declName.baseName.sourceIdentifierName == "when" {
-            guard call.arguments.count == 1,
-                  let condition = call.arguments.first,
-                  let outer = decodeTypedFacadeValue(condition.expression, scope: scope),
-                  let inner = access.base.flatMap({ decodeActionExpr($0, scope: scope) })
-            else { return nil }
-            // Merge: inner is always .and(.guard_(innerConditions), innerAction) or just .guard_ + .assign
-            // We want: .and(.guard_(outer && innerConditions), innerAction)
-            if case .and(.guard_(let innerCond), let innerAction) = inner {
-                return .and(.guard_(.and(outer, innerCond)), innerAction)
-            }
-            return .and(.guard_(outer), inner)
-        }
-        if let seq = expression.as(SequenceExprSyntax.self) {
-            return decodeActionSequence(Array(seq.elements), scope: scope)
-        }
-        if let infix = expression.as(InfixOperatorExprSyntax.self),
-           let opText = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text {
-            let leftAction = decodeActionExpr(infix.leftOperand, scope: scope)
-            let rightAction = decodeActionExpr(infix.rightOperand, scope: scope)
-            let leftState = decodeTypedFacadeValue(infix.leftOperand, scope: scope)
-            let rightState = decodeTypedFacadeValue(infix.rightOperand, scope: scope)
-            if opText == "||" {
-                let l = leftAction ?? leftState.map(ActionExpr.guard_)
-                let r = rightAction ?? rightState.map(ActionExpr.guard_)
-                if let l, let r { return combineActionOperands(l, r, disjunction: true) }
-            }
-            if opText == "&&" {
-                let l = leftAction ?? leftState.map(ActionExpr.guard_)
-                let r = rightAction ?? rightState.map(ActionExpr.guard_)
-                if let l, let r { return combineActionOperands(l, r, disjunction: false) }
-            }
-        }
-        if let tuple = expression.as(TupleExprSyntax.self),
-           let single = tuple.elements.first?.expression {
-            return decodeActionExpr(single, scope: scope)
-        }
-        if let state = decodeTypedFacadeValue(expression, scope: scope) {
-            return .guard_(state)
-        }
-        return nil
-    }
-
-    func decodeActionSequence(
-        _ elements: [ExprSyntax],
-        scope: TypedFacadeScope = .empty
-    ) -> ActionExpr? {
-        guard elements.count >= 1 else { return nil }
-        if elements.count == 1 { return decodeActionExpr(elements[0], scope: scope) }
-        if let orIdx = stride(from: 1, to: elements.count, by: 2).first(where: {
-            elements[$0].as(BinaryOperatorExprSyntax.self)?.operator.text == "||"
-        }) {
-            guard let left = decodeActionSequence(Array(elements[0..<orIdx]), scope: scope),
-                  let right = decodeActionSequence(Array(elements[(orIdx + 1)..<elements.count]), scope: scope)
-            else { return nil }
-            return combineActionOperands(left, right, disjunction: true)
-        }
-        if let andIdx = stride(from: 1, to: elements.count, by: 2).first(where: {
-            elements[$0].as(BinaryOperatorExprSyntax.self)?.operator.text == "&&"
-        }) {
-            guard let left = decodeActionSequence(Array(elements[0..<andIdx]), scope: scope),
-                  let right = decodeActionSequence(Array(elements[(andIdx + 1)..<elements.count]), scope: scope)
-            else { return nil }
-            return combineActionOperands(left, right, disjunction: false)
-        }
-        return decodeInfixExpr(
-            elements,
-            enumType: { typedFacadeValueType($0, scope: scope)?.enumerationType },
-            decoding: { decodeTypedFacadeValue($0, scope: scope, expectedEnumType: $1) }
-        ).map(ActionExpr.guard_)
-    }
-
-    /// Guard nodes retain the state expressions decoded from their operands.
-    /// Combining two predicates must retain boolean short-circuit semantics;
-    /// an operand containing a transition still composes as an action.
-    private func combineActionOperands(
-        _ left: ActionExpr,
-        _ right: ActionExpr,
-        disjunction: Bool
-    ) -> ActionExpr {
-        if case .guard_(let lhs) = left, case .guard_(let rhs) = right {
-            return .guard_(disjunction ? .or(lhs, rhs) : .and(lhs, rhs))
-        }
-        return disjunction ? .or(left, right) : .and(left, right)
-    }
 
     func unparenthesized(_ expression: ExprSyntax) -> ExprSyntax {
         var expression = expression
@@ -4220,44 +3847,6 @@ extension ParserSession {
             expression = element.expression
         }
         return expression
-    }
-
-    func decodeActionFromClosure(
-        _ closure: ClosureExprSyntax,
-        scope initialScope: TypedFacadeScope = .empty,
-        context: String = "Action"
-    ) throws(SourceParseDiagnostic) -> ActionExpr {
-        func unsupported(_ source: some SyntaxProtocol) -> SourceParseDiagnostic {
-            if let expression = source.as(ExprSyntax.self),
-               let update = typedUpdateExpression(in: expression) {
-                return .init(message: "\(context) contains an unsupported typed update; "
-                    + "use a statically named field or finite enum case.", source: update)
-            }
-            return .init(message: "\(context) contains an unsupported action expression.", source: source)
-        }
-        var actions: [ActionExpr] = []
-        var scope = initialScope
-        for statement in closure.statements {
-            switch statement.item {
-            case .decl(let declaration):
-                guard let binding = typedLocalBinding(declaration, scope: scope) else {
-                    throw unsupported(declaration)
-                }
-                scope = scope.extending(binding: binding.name, to: binding.value, shape: binding.shape)
-            case .expr(let expression):
-                guard let action = decodeActionExpr(expression, scope: scope) else {
-                    throw unsupported(expression)
-                }
-                actions.append(action)
-            default:
-                throw unsupported(statement.item)
-            }
-        }
-        guard let first = actions.first else {
-            guard closure.statements.isEmpty else { throw unsupported(closure) }
-            return .guard_(.value(.bool(true)))
-        }
-        return actions.dropFirst().reduce(first) { .and($0, $1) }
     }
 
     func typedLocalBinding(
@@ -4410,79 +3999,6 @@ extension ParserSession {
         default:
             return nil
         }
-    }
-
-    func decodeFairness(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> FairnessCondition? {
-        guard let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else {
-            return nil
-        }
-        let condition: FairnessCondition
-        let arguments = Array(call.arguments)
-        let hasAction = name == "WeakFairness" || name == "StrongFairness"
-        if hasAction, arguments.count == 1,
-           let group = arguments[0].label?.text, group == "anyOf" || group == "eachOf" {
-            guard let array = arguments[0].expression.as(ArrayExprSyntax.self), !array.elements.isEmpty else {
-                return nil
-            }
-            let names = array.elements.compactMap { atomicStepName($0.expression) }
-            guard names.count == array.elements.count, Set(names).count == names.count else { return nil }
-            if group == "eachOf" {
-                return name == "WeakFairness" ? .weakFairnessEachActionGroup(names)
-                    : .strongFairnessEachActionGroup(names)
-            }
-            return name == "WeakFairness" ? .weakFairnessActionGroup(names)
-                : .strongFairnessActionGroup(names)
-        }
-        if name == "WeakFairnessNext", arguments.count == 2,
-           arguments[0].label?.text == "on", arguments[1].label?.text == "preserving",
-           let projection = decodeTypedFacadeValue(arguments[0].expression, scope: scope),
-           let preserved = decodeTypedFacadeValue(arguments[1].expression, scope: scope) {
-            return .projected(.weakFairnessNextPreserving(preserved), projection)
-        }
-        let offset = hasAction ? 1 : 0
-        guard arguments.count == offset || arguments.count == offset + 1 else { return nil }
-        let eachAction = hasAction && arguments.first?.label?.text == "each"
-        if hasAction, arguments.first?.label != nil, !eachAction { return nil }
-        switch name {
-        case "WeakFairness":
-            guard let name = eachAction
-                ? atomicStepName(call.arguments.first?.expression)
-                : actionName(call.arguments.first?.expression) else { return nil }
-            condition = eachAction ? .weakFairnessEachAction(name) : .weakFairness(name)
-        case "StrongFairness":
-            guard let name = eachAction
-                ? atomicStepName(call.arguments.first?.expression)
-                : actionName(call.arguments.first?.expression) else { return nil }
-            condition = eachAction ? .strongFairnessEachAction(name) : .strongFairness(name)
-        case "WeakFairnessNext": condition = .weakFairnessNext
-        case "StrongFairnessNext": condition = .strongFairnessNext
-        default: return nil
-        }
-        if eachAction, arguments.count > offset { return nil }
-        guard arguments.count > offset else { return condition }
-        if name == "WeakFairnessNext", arguments[offset].label?.text == "preserving",
-           let value = decodeTypedFacadeValue(arguments[offset].expression, scope: scope) {
-            return .weakFairnessNextPreserving(value)
-        }
-        guard arguments[offset].label?.text == "on",
-              let projection = decodeTypedFacadeValue(arguments[offset].expression, scope: scope) else { return nil }
-        return .projected(condition, projection)
-    }
-
-    func actionReference(_ expression: ExprSyntax?) -> NamedAction? {
-        guard let reference = expression?.as(DeclReferenceExprSyntax.self) else { return nil }
-        return specBindings.actions[reference.baseName.sourceIdentifierName]
-    }
-
-    private func actionName(_ expression: ExprSyntax?) -> String? {
-        guard let reference = expression?.as(DeclReferenceExprSyntax.self) else { return nil }
-        return specBindings.atomicSteps[reference.baseName.sourceIdentifierName]?.model.label.name
-            ?? actionReference(expression)?.name
-    }
-
-    private func atomicStepName(_ expression: ExprSyntax?) -> String? {
-        guard let reference = expression?.as(DeclReferenceExprSyntax.self) else { return nil }
-        return specBindings.atomicSteps[reference.baseName.sourceIdentifierName]?.model.label.name
     }
 
 }

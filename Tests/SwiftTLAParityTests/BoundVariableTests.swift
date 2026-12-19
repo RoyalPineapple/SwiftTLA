@@ -152,38 +152,6 @@ import UpstreamParity
     #expect(try compiledValue(predicate) == .bool(true))
   }
 
-  @Test("ModelParser preserves explicit choice binders")
-  func specParserBoundChoiceCall() throws {
-    let source = "ActionExpr.exists(\"selected\", from: q) { member in picked.becomes(Expr<Int>(member)) }"
-    let statement = try #require(Parser.parse(source: source).statements.first)
-    let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedAction = ModelParser.decodeActionExpr(expr)
-    #expect(decodedAction == ActionExpr.existsAction("selected", .variable("q"),
-      .assign(.named("picked"), .variable("selected"))))
-  }
-
-  @Test("ModelParser parses singleton()")
-  func specParserSingleton() throws {
-    let source = "StateExpr.singleton(x)"
-    let statement = try #require(Parser.parse(source: source).statements.first)
-    let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedState = ModelParser.decodeStateExpr(expr)
-    #expect(decodedState == StateExpr.setLiteral([.variable("x")]))
-  }
-
-  @Test("ModelParser parses functionLiteral(p, in: domain, body)")
-  func specParserFunctionLiteral() throws {
-    let source = "StateExpr.functionLiteral(StateExpr.set([1]), \"value\", value + 3)"
-    let statement = try #require(Parser.parse(source: source).statements.first)
-    let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedFunction = ModelParser.decodeStateExpr(expr)
-    #expect(decodedFunction == .functionLiteral(
-      .setLiteral([.int(1)]),
-      "value",
-      .add(.variable("value"), .int(3))
-    ))
-  }
-
   @Test("Compiled function literals render with their canonical binder")
   func functionTLAOutput() throws {
     let p = Var<Int>("p")

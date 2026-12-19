@@ -238,15 +238,5 @@ private final class HelperNameCollector: SyntaxVisitor {
 // MARK: - Expression overloads for legacy fixtures
 
 extension ModelHelperFunctions {
-    /// For each helper called by a legacy fixture, each value parameter in the overload is a typed
-    /// model expression, each closure takes and returns typed model expressions, and the result is a typed model
-    /// expression.
-    ///
-    /// The macro compiles the call from its syntax; the overload exists so that Swift accepts the call. At run
-    /// time it builds the same call, `Name(args)` with a `LAMBDA` for each closure. A helper whose signature has
-    /// no such overload gets none; the parse reports it.
-    package static func modelExpressionOverloads(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [DeclSyntax] {
-        calledFunctions(in: members, startingAt: referencedNames(in: closure)).compactMap { HelperFunctionSyntax.modelExpressionOverload($0) }
-    }
 
 }

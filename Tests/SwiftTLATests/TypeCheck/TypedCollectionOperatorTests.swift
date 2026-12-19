@@ -425,35 +425,6 @@ struct FoldGeneratedModel {
         #expect(try compiledValue(sequence.at(Expr<Int>(.int(2))).raw) == .int(5))
     }
 
-    @Test("source parser preserves typed collection operators")
-    func parserPreservesTypedOperators() throws {
-        let source = "IntRange(1, through: 4).filtering { value in value.expr % 2 == 0 }.mapping { value in value.expr * value.expr }.union(SetExpr<Int>.literal(25))"
-        let syntax = try parseExpression(source)
-        let parsed = ModelParser.decodeStateExpr(syntax)
-
-        let values = IntRange(1, through: 4)
-        let built = values.filtering { value in value.expr % 2 == 0 }
-            .mapping { value in value.expr * value.expr }
-            .union(SetExpr<Int>.literal(25))
-
-        guard let parsed else {
-            Issue.record("The typed collection expression did not parse")
-            return
-        }
-
-        let parsedSpecification = canonicalTestSpec(
-            variables: [],
-            actions: [("evaluate", .guard_(parsed), [])],
-            invariants: []
-        )
-        let builtSpecification = canonicalTestSpec(
-            variables: [],
-            actions: [("evaluate", .guard_(built.raw), [])],
-            invariants: []
-        )
-        #expect(try parsedSpecification.compile().identity == builtSpecification.compile().identity)
-    }
-
     @Test("typed collection operators execute in a generated machine")
     func generatedMachineUsesTypedCollectionOperators() throws {
 
@@ -464,45 +435,6 @@ struct FoldGeneratedModel {
         #expect(transitionBefore.values == [1, 2, 3, 4])
         #expect(machine.state.values == [4, 16])
         #expect(try compiledFixture(TypedCollectionGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render().tlaBundle.tla.contains("keepEvenSquares"))
-    }
-
-    @Test("typed conditional values parse without losing their result type")
-    func typedConditionalValueParses() throws {
-        let source = "If(true, then: 1, else: 2)"
-        let syntax = try parseExpression(source)
-
-        #expect(
-            ModelParser.decodeStateExpr(syntax)
-                == .ifThenElse(.value(.bool(true)), .value(.int(1)), .value(.int(2)))
-        )
-    }
-
-    @Test("formal folds evaluate, emit TLC syntax, and survive parser fidelity")
-    func foldFunctionIsFormalAndRoundTrips() throws {
-        let values = TupleExpr<Int>.literal(1, 2, 3)
-        let built = Fold(values, startingWith: 0) { element, accumulated in
-            element + accumulated
-        }
-        let source = "Fold(TupleExpr<Int>.literal(1, 2, 3), startingWith: 0) { element, accumulated in element + accumulated }"
-        let syntax = try parseExpression(source)
-        let parsed = try #require(ModelParser.decodeStateExpr(syntax))
-
-        #expect(try compiledValue(built.raw) == .int(6))
-        #expect(try canonicalTestSpec(
-            variables: [], actions: [("fold", .guard_(built.raw), [])], invariants: []
-        ).compile().identity == canonicalTestSpec(
-            variables: [], actions: [("fold", .guard_(parsed), [])], invariants: []
-        ).compile().identity)
-
-        let ordered = StateExpr.foldFunction(
-            FormalLambda(
-                parameters: ["element", "accumulated"],
-                body: .subtract(.variable("element"), .variable("accumulated"))
-            ),
-            initial: .int(4),
-            sequence: .tupleLiteral([.int(1), .int(2), .int(2), .int(3)])
-        )
-        #expect(try compiledValue(ordered) == .int(2))
     }
 
     @Test("Sequence membership finds a value at any position and evaluates the argument on an empty sequence")
@@ -527,31 +459,6 @@ struct FoldGeneratedModel {
         }
     }
 
-    @Test("Sequence prefixes preserve position and render as SubSeq")
-    func sequencePrefixIsPositional() throws {
-        let values = TupleExpr<Int>.literal(2, 1, 2)
-        let cases: [(Int, [Int])] = [(-2, []), (0, []), (1, [2]), (2, [2, 1]), (3, [2, 1, 2])]
-        for (length, expected) in cases {
-            let prefix = values.prefix(length: length)
-            #expect(try compiledValue(prefix.stateExpr) == .tuple(expected.map(TLAValue.int)))
-        }
-        #expect(throws: EvalError.indexOutOfBounds(4, 3)) {
-            try compiledValue(values.prefix(length: 4).stateExpr)
-        }
-
-        let source = "TupleExpr<Int>.literal(2, 1, 2).prefix(length: 2)"
-        let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression(source)))
-        let built = values.prefix(length: 2).stateExpr
-        #expect(parsed == built)
-        let rendered = try canonicalTestSpec(
-            variables: [], actions: [("prefix", .guard_(.equal(built, .tupleLiteral([.int(2), .int(1)]))), [])],
-            invariants: []
-        ).compile().productExport().tlaBundle.tla
-        #expect(rendered.contains("Init == TRUE"))
-        #expect(!rendered.contains("VARIABLES "))
-        #expect(rendered.contains("SubSeq(<<2, 1, 2>>, 1, 2)"))
-    }
-
     @Test("Sequence folds process duplicate positions from right to left")
     func generatedMachineFoldsEveryPositionFromTheRight() throws {
         var machine = try FoldGeneratedModel.Machine.makeMachine()
@@ -563,36 +470,6 @@ struct FoldGeneratedModel {
             .first { $0.hasPrefix("fold == ") })
         #expect(formalAction.contains("value |-> (element - accumulated)"))
         #expect(!formalAction.contains("FoldRight("))
-    }
-
-    @Test("bounded sequence domains and terminal predicates parse as formal expressions")
-    func boundedSequencesAndFinishedParse() throws {
-        let sequenceSource = "Sequences(of: SetExpr<Int>.literal(0, 1), lengths: 0...2)"
-        let sequenceSyntax = try parseExpression(sequenceSource)
-        let sortedSource = "SortedSequences(of: SetExpr<Int>.literal(0, 1, 2), lengths: 0...2)"
-        let sortedSyntax = try parseExpression(sortedSource)
-        let terminalSource = "(!Finished()) || i == f.count + 1"
-        let terminalSyntax = try parseExpression(terminalSource)
-
-        let sequences = Sequences(of: SetExpr<Int>.literal(0, 1), lengths: 0...2)
-        let sortedSequences = SortedSequences(of: SetExpr<Int>.literal(0, 1, 2), lengths: 0...2)
-        let parsed = try #require(ModelParser.decodeStateExpr(sequenceSyntax))
-        let parsedSorted = try #require(ModelParser.decodeStateExpr(sortedSyntax))
-
-        #expect(try compiledValue(sequences.raw) == .set([
-            .tuple([]), .tuple([.int(0)]), .tuple([.int(1)]),
-            .tuple([.int(0), .int(0)]), .tuple([.int(0), .int(1)]),
-            .tuple([.int(1), .int(0)]), .tuple([.int(1), .int(1)])
-        ]))
-        #expect(parsed == sequences.raw)
-        #expect(parsedSorted == sortedSequences.raw)
-        #expect(try compiledValue(sortedSequences.raw) == .set([
-            .tuple([]),
-            .tuple([.int(0)]), .tuple([.int(1)]), .tuple([.int(2)]),
-            .tuple([.int(0), .int(0)]), .tuple([.int(0), .int(1)]), .tuple([.int(0), .int(2)]),
-            .tuple([.int(1), .int(1)]), .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(2)])
-        ]))
-        #expect(ModelParser.decodeStateExpr(terminalSyntax) != nil)
     }
 
     @Test("configured Swift-set subsets preserve type and exclude the empty set")

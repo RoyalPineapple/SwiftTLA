@@ -277,7 +277,7 @@ extension ParserSession {
         if kind != .unit, let value = Self.singleExpression(in: action.body), let direct = result(value, scope) {
             return requesting(direct)
         }
-        guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: scope,
+        guard let statements = parseAlgorithmStatements(action.body, scope: scope,
             helpers: helpers, processReturn: kind == .unit ? nil : result) else {
             throw algorithmSourceDiagnostic ?? SourceParseDiagnostic(
                 message: algorithmParseFailure ?? "Unsupported process step.", source: action.function)
