@@ -35,8 +35,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
         case .not:
             operands == [.bool] ? .bool : nil
         case .closedRange:
-            // `1...3` is used as a collection of its members; the order is the numeric order.
-            operands == [.int, .int] ? .array(.int) : nil
+            // `1...3` is the set of its members. Nothing in the subset reads a range's order.
+            operands == [.int, .int] ? .set(.int) : nil
         case .setContains:
             if operands.count == 2, case .set(let element) = operands[0], element == operands[1] { .bool } else { nil }
         case .setUnion, .setIntersection, .setSubtracting:

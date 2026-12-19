@@ -44,16 +44,17 @@ let package = Package(
         .testTarget(name: "SwiftTLACheckedModelTests", dependencies: ["SwiftTLACheckedModel"], swiftSettings: settings),
         // The new TLA+ export. It depends on TLAPlusSyntax only, never on the runtime or the old compiler.
         .target(name: "SwiftTLAExport", dependencies: [
+            "SwiftTLACheckedModel",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
         .testTarget(name: "SwiftTLAExportTests", dependencies: [
-            "SwiftTLAExport",
+            "SwiftTLAExport", "SwiftTLACheckedModel",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], swiftSettings: settings),
+        ], exclude: ["Goldens"], swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftParser", package: "swift-syntax"),

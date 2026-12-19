@@ -133,3 +133,85 @@ extension TLA {
         })
     }
 }
+
+// MARK: - Lists, quantifiers and temporal forms
+
+extension TLA {
+    public enum Quantifier: Sendable { case forAll, exists }
+
+    /// A bulleted `/\` list, one conjunct per line. One conjunct is written bare; none is `TRUE`.
+    public static func conjunction(_ conjuncts: [TLA]) -> TLA {
+        guard conjuncts.count > 1 else { return conjuncts.first ?? .bool(true) }
+        let items = conjuncts.map { conjunct in
+            ConjunctionItemSyntax(
+                leadingTrivia: .newline + .spaces(4),
+                conjunctionBullet: .conjunctionBullet("/\\", trailingTrivia: .space),
+                expression: conjunct.listItem)
+        }
+        return TLA(ConjunctionExprSyntax(items: ConjunctionItemListSyntax(items)), .open)
+    }
+
+    /// A bulleted `\/` list, one disjunct per line. One disjunct is written bare; none is `FALSE`.
+    public static func disjunction(_ disjuncts: [TLA]) -> TLA {
+        guard disjuncts.count > 1 else { return disjuncts.first ?? .bool(false) }
+        let items = disjuncts.map { disjunct in
+            DisjunctionItemSyntax(
+                leadingTrivia: .newline + .spaces(4),
+                disjunctionBullet: .disjunctionBullet("\\/", trailingTrivia: .space),
+                expression: disjunct.listItem)
+        }
+        return TLA(DisjunctionExprSyntax(items: DisjunctionItemListSyntax(items)), .open)
+    }
+
+    /// `\A x \in S : p` or `\E x \in S : p`.
+    public static func quantified(_ quantifier: Quantifier, _ variable: TLAName, in domain: TLA, _ body: TLA) -> TLA {
+        let token: TokenSyntax =
+            switch quantifier {
+            case .forAll: .universalQuantifier("\\A", trailingTrivia: .space)
+            case .exists: .existentialQuantifier("\\E", trailingTrivia: .space)
+            }
+        let bound = QuantifierBoundSyntax(
+            binder: .names(NameListSyntax([NameElementSyntax(name: .identifier(variable.text))])),
+            inOperator: .infixOperator("\\in", leadingTrivia: .space, trailingTrivia: .space),
+            // The domain ends at the colon, so only another open form inside it needs brackets.
+            domain: domain.binding == .open ? domain.bracketed : domain.syntax)
+        return TLA(
+            BoundQuantifierExprSyntax(
+                quantifier: token,
+                bounds: QuantifierBoundListSyntax([bound]),
+                colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                body: body.syntax),
+            .open)
+    }
+
+    /// `[A]_v`: a step that is an `A` step or leaves `v` unchanged.
+    public static func stepOrStutter(_ action: TLA, _ subscript: TLAName) -> TLA {
+        TLA(
+            ActionExprSyntax(
+                leftDelimiter: .leftSquareToken(),
+                actions: exprList([action]),
+                rightDelimiter: .rightSquareUnderscoreToken(),
+                subscript: GeneralIdentifierExprSyntax(name: .identifier(`subscript`.text))),
+            .closed)
+    }
+
+    public enum FairnessKind: Sendable { case weak, strong }
+
+    /// `WF_v(A)` or `SF_v(A)`.
+    public static func fairness(_ kind: FairnessKind, _ subscript: TLAName, _ action: TLA) -> TLA {
+        TLA(
+            FairnessExprSyntax(
+                fairnessSpecifier: .keyword(kind == .weak ? .WF_ : .SF_),
+                subscript: GeneralIdentifierExprSyntax(name: .identifier(`subscript`.text)),
+                leftParen: .leftParenToken(),
+                action: action.syntax,
+                rightParen: .rightParenToken()),
+            .closed)
+    }
+
+    /// As an item of a bulleted list. A nested bulleted list would need its own column, so it is
+    /// bracketed; everything else ends at the next bullet.
+    private var listItem: ExprSyntax {
+        syntax.is(ConjunctionExprSyntax.self) || syntax.is(DisjunctionExprSyntax.self) ? bracketed : syntax
+    }
+}

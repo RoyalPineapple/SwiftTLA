@@ -1,0 +1,118 @@
+import SwiftTLACheckedModel
+
+/// A model as a TLA+ module and the configuration that tells TLC what to check.
+public struct ExportedModule: Sendable, Equatable {
+    public let tla: String
+    public let configuration: String
+}
+
+extension Model {
+    /// Writes the model as TLA+. Every model the gate accepts can be written; a thrown
+    /// `ExportDefect` is a defect in this package.
+    public func exported() throws(ExportDefect) -> ExportedModule {
+        let names = try Names(self)
+        let translate = Translator(self, names)
+        let sequencer = Sequencer(translate: translate)
+        var declarations: [TLADeclaration] = []
+
+        if !fields.isEmpty { declarations.append(.variables(names.fields)) }
+        for (index, constant) in constants.enumerated() {
+            declarations.append(.define(names.constants[index], as: try translate.expression(constant.value, .init())))
+        }
+        if fields.count > 1 {
+            declarations.append(.define(Names.variables, as: .tuple(names.fields.map { .name($0) })))
+        }
+        // With one variable, `vars` would only rename it.
+        let variables = fields.count == 1 ? names.fields[0] : Names.variables
+
+        var starts: [TLA] = []
+        for (index, field) in fields.enumerated() {
+            switch field.start {
+            case .value(let value):
+                starts.append(.infix(.equal, .name(names.fields[index]), try translate.expression(value, .init())))
+            case .anyOf(let choices):
+                starts.append(.infix(.isIn, .name(names.fields[index]), try translate.expression(choices, .init())))
+            }
+        }
+        declarations.append(.define(Names.initial, as: .conjunction(starts)))
+
+        var steps: [TLA] = []
+        var fairness: [TLA] = []
+        for (index, action) in actions.enumerated() {
+            let parameters = names.parameters[index]
+            let scope = Translator.Scope(parameters: parameters)
+            let body = formula(try sequencer.transition(action.body, scope), names)
+            declarations.append(.define(names.actions[index], parameters: parameters, as: body))
+
+            // Whoever calls the action picks each parameter; the checker tries every choice.
+            var step = TLA.call(names.actions[index], parameters.map { .name($0) })
+            for (position, parameter) in action.parameters.enumerated().reversed() {
+                let domain: TLA
+                switch parameter.domain {
+                case .wholeType: domain = translate.values(of: parameter.type)
+                case .members(let members):
+                    domain = try translate.expression(members, .init(parameters: Array(parameters.prefix(position))))
+                }
+                step = .quantified(.exists, parameters[position], in: domain, step)
+            }
+            steps.append(step)
+            switch action.fairness {
+            case .none: break
+            case .weak: fairness.append(.fairness(.weak, variables, step))
+            case .strong: fairness.append(.fairness(.strong, variables, step))
+            }
+        }
+        declarations.append(.define(Names.next, as: .disjunction(steps)))
+
+        let behaviour = [.name(Names.initial), .prefix(.always, .stepOrStutter(.name(Names.next), variables))] + fairness
+        declarations.append(.define(Names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
+
+        for (index, claim) in claims.enumerated() {
+            declarations.append(.define(names.claims[index], as: try translate.expression(claim.condition, .init())))
+        }
+        let typed = fields.enumerated().map { index, field in
+            TLA.infix(.isIn, .name(names.fields[index]), translate.values(of: field.type))
+        }
+        declarations.append(.define(Names.typeInvariant, as: .conjunction(typed)))
+
+        let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
+        let module = TLAModule(name: names.module, extending: extending, declarations)
+        var configuration = ["SPECIFICATION \(Names.specification.text)"]
+        configuration += (names.claims + [Names.typeInvariant]).map { "INVARIANT \($0.text)" }
+        // An action that is not possible is a caller waiting, not a stuck machine.
+        configuration.append("CHECK_DEADLOCK FALSE")
+        return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n")
+    }
+
+    /// One formula for a step: its guards, the new value of each assigned field, and the rest
+    /// unchanged.
+    ///
+    /// The outermost list is bulleted, one conjunct per line. The arms of an `IF` are written on
+    /// one line with `/\\`: a bulleted list inside another is placed by column, and laying that
+    /// out is the formatter's job, which this path does not use yet.
+    private func formula(_ transition: Transition, _ names: Names, bulleted: Bool = true) -> TLA {
+        var conjuncts: [TLA] = []
+        var current = transition
+        while case .guarded(let condition, let rest) = current {
+            conjuncts.append(condition)
+            current = rest
+        }
+        switch current {
+        case .guarded:
+            break
+        case .branch(let condition, let yes, let no):
+            conjuncts.append(.ifThenElse(condition, formula(yes, names, bulleted: false), formula(no, names, bulleted: false)))
+        case .update(let assigned):
+            for index in fields.indices {
+                if let value = assigned[index] { conjuncts.append(.infix(.equal, .prime(.name(names.fields[index])), value)) }
+            }
+            let untouched = fields.indices.filter { assigned[$0] == nil }.map { TLA.name(names.fields[$0]) }
+            if !untouched.isEmpty {
+                conjuncts.append(.prefix(.unchanged, untouched.count == 1 ? untouched[0] : .tuple(untouched)))
+            }
+        }
+        if bulleted { return .conjunction(conjuncts) }
+        guard let first = conjuncts.first else { return .bool(true) }
+        return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+    }
+}
