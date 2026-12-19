@@ -9,6 +9,8 @@ enum Prelude: CaseIterable {
     case minimum, maximum
     /// A sequence back to front.
     case reversed
+    /// The members of a set of integers as a sequence, least first.
+    case sorted
     /// A function without one key of its domain; the same function when the key is not there.
     case removingKey
 
@@ -25,6 +27,7 @@ enum Prelude: CaseIterable {
         case .minimum: TLAName("SwiftMin")!
         case .maximum: TLAName("SwiftMax")!
         case .reversed: TLAName("SwiftReversed")!
+        case .sorted: TLAName("SwiftSorted")!
         case .removingKey: TLAName("SwiftRemovingKey")!
         }
     }
@@ -72,6 +75,15 @@ enum Prelude: CaseIterable {
             let length = TLA.call(TLAName("Len")!, [.name(s)])
             let mirrored = TLA.infix(.minus, .infix(.plus, length, .int(1)), .name(i))
             return .define(name, parameters: [s], as: .function(i, in: .infix(.range, .int(1), length), .apply(.name(s), [mirrored])))
+        case .sorted:
+            // Exactly one sequence holds every member once in rising order, so the choice is fixed.
+            let f = TLAName("f")!, j = TLAName("j")!
+            func at(_ index: TLAName) -> TLA { .apply(.name(f), [.name(index)]) }
+            let positions = TLA.infix(.range, .int(1), .call(TLAName("Cardinality")!, [.name(s)]))
+            let rising = TLA.quantified(
+                .forAll, i, in: positions,
+                .quantified(.forAll, j, in: positions, .infix(.implies, .infix(.less, .name(i), .name(j)), .infix(.less, at(i), at(j)))))
+            return .define(name, parameters: [s], as: .choose(f, in: .functionSet(positions, .name(s)), rising))
         case .removingKey:
             let kept = TLA.infix(.setDifference, .prefix(.domain, .name(d)), .set([.name(k)]))
             return .define(name, parameters: [d, k], as: .function(x, in: kept, .apply(.name(d), [.name(x)])))

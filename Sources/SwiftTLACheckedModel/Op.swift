@@ -26,6 +26,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// on an empty array; `Array(a.prefix(n))` and `Array(a.suffix(n))`, which trap on a negative
     /// `n` and take the whole array when `n` is past its length; `Array(a.reversed())`.
     case arrayDroppingLast, arrayRemovingLast, arrayPrefix, arraySuffix, arrayReversed
+    /// `a.sorted()` on an array of `Int`, and `s.sorted()` on a set of `Int`: least first.
+    case arraySorted, setSorted
     /// What `a.remove(at: i)` leaves, which traps unless `i` is an index of `a`; the array after
     /// `a.insert(x, at: i)`, which traps unless `i` is an index of `a` or its length.
     case arrayRemovingAt, arrayInserting
@@ -39,6 +41,9 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case dictValue, dictLookup, dictValueOrDefault, dictSetting, dictKeys, dictCount, dictIsEmpty
     /// The dictionary after `d[k] = nil` or `d.removeValue(forKey: k)`: unchanged without the key.
     case dictRemoving
+    /// `d.values`, where only which values are there matters and not how often: `Set(d.values)`,
+    /// `d.values.contains(v)`, `d.values.allSatisfy { }`, `d.values.contains { }`.
+    case dictValues
     /// `Dictionary.all(from: keys, to: values)`: every dictionary with exactly those keys and
     /// each value among those values.
     case dictAll
@@ -69,6 +74,12 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .set = operands[0], operands[0] == operands[1] { .bool } else { nil }
         case .arrayConcat:
             if operands.count == 2, case .array = operands[0], operands[0] == operands[1] { operands[0] } else { nil }
+        case .arraySorted:
+            operands == [.array(.int)] ? .array(.int) : nil
+        case .setSorted:
+            operands == [.set(.int)] ? .array(.int) : nil
+        case .dictValues:
+            if operands.count == 1, case .dictionary(_, let value) = operands[0] { .set(value) } else { nil }
         case .setMinimum, .setMaximum:
             operands == [.set(.int)] ? .int : nil
         case .arrayPrefix, .arraySuffix, .arrayRemovingAt:

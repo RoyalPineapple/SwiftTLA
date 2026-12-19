@@ -303,6 +303,7 @@ struct ExprReader {
                 }
                 return try malformed(call) { () throws(Expr.Malformed) in try .setLiteral(elements, of: element, at: at) }
             }
+            if let values = try self.values(only.expression, &scope) { return values }
             let members = try read(only.expression, &scope, expecting: only.expression.is(ArrayExprSyntax.self) ? wanted : nil)
             if case .set = members.type { return members }
             if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
@@ -377,9 +378,30 @@ struct ExprReader {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }
         let name = access.declName.baseName.text
+        // `d.values.contains(v)`, `.allSatisfy { }` and `.contains { }` ask which values are there.
+        // Anything that counts or orders them is refused: a value can be there more than once.
+        if let values = try self.values(base, &scope) {
+            guard ["contains", "allSatisfy"].contains(name) else {
+                throw refuse(access.declName, Self.valuesAreAsked)
+            }
+            if let closure = call.trailingClosure ?? call.arguments.first?.expression.as(ClosureExprSyntax.self) {
+                guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, Self.valuesAreAsked) }
+                return try quantified(quantifier, over: values, closure, scope: &scope, whole: ExprSyntax(call))
+            }
+            guard name == "contains", call.arguments.count == 1, let only = call.arguments.first else {
+                throw refuse(access.declName, Self.valuesAreAsked)
+            }
+            return try apply(.setContains, [values, try read(only.expression, &scope, expecting: values.type.element)], call, at)
+        }
         let receiver = try read(base, &scope)
+        let labelled = call.arguments.count == 1 && call.arguments.first?.label?.text == "where" && name == "count"
         let closure = call.trailingClosure ?? (call.arguments.count == 1 ? call.arguments.first?.expression.as(ClosureExprSyntax.self) : nil)
         if let closure {
+            // `xs.count(where: { ... })`: how many elements, or members of a set, pass.
+            if labelled || name == "count" {
+                guard labelled else { throw refuse(access.declName, "Write `.count(where: { element in condition })`.") }
+                return try quantified(.countWhere, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
+            }
             if name == "map" {
                 guard case .array = receiver.type else {
                     throw refuse(access.declName, "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.")
@@ -395,6 +417,7 @@ struct ExprReader {
             let held = try apply(.optionalSome, [try apply(op, [members], call, at)], call, at)
             return try malformed(call) { () throws(Expr.Malformed) in try .conditional(empty, try .none(.int, at: at), held, at: at) }
         }
+        if call.arguments.isEmpty, let op = Subset.nullary(name, on: receiver.type) { return try apply(op, [receiver], call, at) }
         guard call.arguments.count == 1, let only = call.arguments.first else {
             throw refuse(access.declName, "`.\(name)(...)` on \(receiver.type) is not in the subset.")
         }
@@ -415,6 +438,19 @@ struct ExprReader {
         }
         let expected = op == .setContains ? receiver.type.element : receiver.type
         return try apply(op, [receiver, try read(only.expression, &scope, expecting: expected)], call, at)
+    }
+
+    static let valuesAreAsked =
+        "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`."
+
+    /// `d.values` on a dictionary, as the set of the values. `nil` when the node is something else.
+    private func values(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+        guard let access = node.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "values", let base = access.base,
+            !["self", "Self"].contains(base.trimmedDescription)
+        else { return nil }
+        let receiver = try read(base, &scope)
+        guard case .dictionary = receiver.type else { return nil }
+        return try apply(.dictValues, [receiver], node, span(node))
     }
 
     /// `base.min()` or `base.max()` on a set or an array of `Int`: the operation and the members

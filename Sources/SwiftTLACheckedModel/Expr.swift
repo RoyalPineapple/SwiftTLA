@@ -49,7 +49,7 @@ public struct Expr: Hashable, Sendable {
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 
-    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter, choose }
+    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter, countWhere, choose }
 
     /// A rule of this file was broken by the code that builds a model. It is never an author's
     /// mistake: the gate refuses the author's Swift before it gets here.
@@ -177,6 +177,7 @@ public struct Expr: Hashable, Sendable {
             switch quantifier {
             case .allSatisfy, .containsWhere: .bool
             case .filter: collection.type
+            case .countWhere: .int
             case .choose: element
             }
         return Expr(.quantified(quantifier, variable, over: collection, body: body), type, span)

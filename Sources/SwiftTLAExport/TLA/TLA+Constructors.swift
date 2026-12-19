@@ -93,6 +93,20 @@ extension TLA {
             .closed)
     }
 
+    /// `LAMBDA x, y : e`: an operator written where an operator is wanted as an argument.
+    public static func lambda(_ parameters: [TLAName], _ body: TLA) -> TLA {
+        precondition(!parameters.isEmpty, "A LAMBDA takes at least one parameter")
+        let last = parameters.count - 1
+        let list = NameListSyntax(parameters.enumerated().map { index, name in
+            NameElementSyntax(name: .identifier(name.text), trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLA(
+            LambdaExprSyntax(
+                lambdaKeyword: .keyword(.LAMBDA, trailingTrivia: .space), parameters: list,
+                colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space), body: body.syntax),
+            .open)
+    }
+
     // MARK: Collections
 
     /// `{a, b}`.

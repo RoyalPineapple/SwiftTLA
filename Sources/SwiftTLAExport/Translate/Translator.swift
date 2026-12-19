@@ -136,6 +136,11 @@ final class Translator {
                 defined: Defined.all([whole.defined, new.defined]))
         case .apply(.arrayElements, let operands):
             return try members(operands[0], scope)
+        case .apply(.dictValues, let operands):
+            let function = try self.expression(operands[0], scope)
+            let key = TLA.name(names.position)
+            return Translated(
+                tla: .map(.apply(function.tla, [key]), names.position, in: .prefix(.domain, function.tla)), defined: function.defined)
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .setting(let id): return plain(.name(names.settings[id.index]))
@@ -191,16 +196,24 @@ final class Translator {
                 tla: .ifThenElse(test.tla, taken.tla, other.tla),
                 defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
         case .quantified(let quantifier, let variable, let collection, let body):
-            // Filtering an array keeps its order, which a set of elements does not have.
-            if case .array = collection.type, quantifier == .filter { throw ExportDefect("`filter` on an array is not written yet") }
             let domain = try members(collection, scope)
             let inner = try self.expression(body, scope)
             let bound = names.locals[variable.index]
             let defined = Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)])
+            // An array keeps its order and counts an element as often as it is there, which the
+            // set of its elements does not. `SelectSeq` keeps both.
+            if case .array = collection.type, [.filter, .countWhere].contains(quantifier) {
+                modules.insert(.sequences)
+                let kept = TLA.call(TLAName("SelectSeq")!, [try self.expression(collection, scope).tla, .lambda([bound], inner.tla)])
+                return Translated(tla: quantifier == .filter ? kept : .call(TLAName("Len")!, [kept]), defined: defined)
+            }
             switch quantifier {
             case .allSatisfy: return Translated(tla: .quantified(.forAll, bound, in: domain.tla, inner.tla), defined: defined)
             case .containsWhere: return Translated(tla: .quantified(.exists, bound, in: domain.tla, inner.tla), defined: defined)
             case .filter: return Translated(tla: .filter(bound, in: domain.tla, inner.tla), defined: defined)
+            case .countWhere:
+                modules.insert(.finiteSets)
+                return Translated(tla: .call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
             case .choose:
                 // Swift's pick among several matches follows the set's order, which differs from
                 // run to run. Exactly one match makes the order irrelevant.

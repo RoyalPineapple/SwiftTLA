@@ -93,6 +93,13 @@ extension Op {
                     return Self.subSeq($0[0], .ifThenElse(.infix(.lessOrEqual, $0[1], Self.len($0[0])), from, .int(1)), Self.len($0[0]))
                 }, module: .sequences, definedWhen: { .infix(.greaterOrEqual, $0[1], .int(0)) })
         case .arrayReversed: Rule(tla: { .call(Prelude.reversed.name, [$0[0]]) }, module: .sequences, prelude: .reversed)
+        case .arraySorted:
+            Rule(
+                tla: {
+                    let a = TLAName("a")!, b = TLAName("b")!
+                    return .call(TLAName("SortSeq")!, [$0[0], .lambda([a, b], .infix(.less, .name(a), .name(b)))])
+                }, module: .tlc)
+        case .setSorted: Rule(tla: { .call(Prelude.sorted.name, [$0[0]]) }, module: .finiteSets, prelude: .sorted)
         case .arrayRemovingAt:
             Rule(
                 tla: {
@@ -146,6 +153,8 @@ extension Op {
         // `@@` keeps the left side where both have the key, so this replaces or adds.
         case .dictSetting: Rule(tla: { .infix(.functionMerge, .infix(.functionPair, $0[1], $0[2]), $0[0]) }, module: .tlc)
         case .dictRemoving: Rule(tla: { .call(Prelude.removingKey.name, [$0[0], $0[1]]) }, prelude: .removingKey)
+        // The values, as a set. `Translator` writes this one itself: it binds a name.
+        case .dictValues: Rule(tla: { $0[0] })
         case .dictKeys: Rule(tla: { .prefix(.domain, $0[0]) })
         case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
         case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })

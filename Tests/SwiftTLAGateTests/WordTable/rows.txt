@@ -80,6 +80,13 @@
 (xs: [Int]) -> Int : xs.min()!
 (xs: [Int]) -> Int? : xs.max()
 (xs: [Int], a: Int) -> Bool : xs.allSatisfy { $0 > a }
+(xs: [Int], a: Int) -> [Int] : xs.filter { $0 > a }
+(xs: [Int], a: Int) -> [Int] : xs.filter { a / ($0 - 1) > 0 }
+(xs: [Int], a: Int) -> Int : xs.count(where: { $0 > a })
+(s: Set<Int>, a: Int) -> Int : s.count(where: { $0 > a })
+(xs: [Int]) -> [Int] : xs.sorted()
+(s: Set<Int>) -> [Int] : s.sorted()
+(xs: [Int], ys: [Int]) -> [Int] : (xs + ys).sorted()
 
 # Dictionaries
 (d: [Int: Int], a: Int) -> Int? : d[a]
@@ -88,6 +95,10 @@
 (d: [Int: Int]) -> Set<Int> : Set(d.keys)
 (d: [Int: Int]) -> Int : d.count
 (d: [Int: Int]) -> Bool : d.isEmpty
+(d: [Int: Int]) -> Set<Int> : Set(d.values)
+(d: [Int: Int], a: Int) -> Bool : d.values.contains(a + 5)
+(d: [Int: Int], a: Int) -> Bool : d.values.allSatisfy { $0 > a + 4 }
+(d: [Int: Int], a: Int) -> Bool : d.values.contains { $0 > a + 4 }
 
 # Optionals
 (o: Int?) -> Bool : o == nil

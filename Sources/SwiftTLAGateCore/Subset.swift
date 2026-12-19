@@ -53,6 +53,15 @@ enum Subset {
     /// `base.name()` on a set or an array of `Int`: `nil` when there is nothing in it.
     static let extremes: [String: Op] = ["min": .setMinimum, "max": .setMaximum]
 
+    /// `base.name()`, by the kind of `base`.
+    static func nullary(_ name: String, on type: ModelType) -> Op? {
+        switch (type, name) {
+        case (.array(.int), "sorted"): .arraySorted
+        case (.set(.int), "sorted"): .setSorted
+        default: nil
+        }
+    }
+
     /// `base.name { element in condition }`.
     static let closures: [String: Expr.Quantifier] = ["allSatisfy": .allSatisfy, "contains": .containsWhere, "filter": .filter]
 
