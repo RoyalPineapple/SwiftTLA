@@ -76,7 +76,9 @@ public func _oneOf<Elements: Collection>(
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order) }
-    return try script.choose(from: elements(), by: formalValueOrder(of: Elements.Element.self))
+    var order = Array(try elements())
+    knownFormalValueOrder(of: Elements.Element.self).sort(&order)
+    return try script.choose(from: order)
 }
 
 /// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
@@ -112,6 +114,25 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     init(precedes: (@Sendable (Element, Element) -> Bool)?, isDirect: Bool = false) {
         self.precedes = precedes
         self.isDirect = isDirect
+    }
+
+    /// Sorts `values` into TLA+'s order. A type that must build a formal value to compare builds one for each value,
+    /// not two for each comparison. Values of a type with no formal order keep their places.
+    @inlinable
+    func sort(_ values: inout [Element]) {
+        guard values.count > 1, let precedes else { return }
+        if isDirect {
+            values.sort(by: precedes)
+        } else {
+            values = Self.sortedByFormalValue(values, else: precedes)
+        }
+    }
+
+    @usableFromInline
+    static func sortedByFormalValue(_ values: [Element], else precedes: (Element, Element) -> Bool) -> [Element] {
+        let keyed = values.compactMap { value in (value as? any TLAValueType).map { (value: value, formal: $0.tlaValue) } }
+        guard keyed.count == values.count else { return values.sorted(by: precedes) }
+        return keyed.sorted { $0.formal < $1.formal }.map { $0.value }
     }
 
     /// `precedes` when it compares without building formal values; `nil` otherwise.
