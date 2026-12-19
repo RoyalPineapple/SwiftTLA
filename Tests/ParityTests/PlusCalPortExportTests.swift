@@ -14,7 +14,7 @@ struct PlusCalPortExportTests {
         let rendered: RenderedSpecification
         if id == "sum-sequence" {
             let model = try compiledFixture(SumSequenceModel.self,
-                in: "../../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift")
+                in: "../../Examples/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift")
             rendered = try model.render(configuration: SumSequenceModel.Configuration(values: [-2, 1]))
         } else {
             let root = projectURL("")
@@ -76,7 +76,7 @@ struct PlusCalPortExportTests {
 
     @Test("corpus exports retain every compiled check in both backends")
     func configurationIncludesAllDeclaredChecks() throws {
-        let sources = [try syntaxSource(BakeryModel.self, in: "../../Ports/Sources/UpstreamPorts/Bakery/Bakery.swift"), try syntaxSource(BoulangerModel.self, in: "../../Ports/Sources/UpstreamPorts/Bakery/Boulanger.swift"), try syntaxSource(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")]
+        let sources = [try syntaxSource(BakeryModel.self, in: "../../Examples/Sources/UpstreamPorts/Bakery/Bakery.swift"), try syntaxSource(BoulangerModel.self, in: "../../Examples/Sources/UpstreamPorts/Bakery/Boulanger.swift"), try syntaxSource(KVsnapModel.self, in: "../../Examples/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")]
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))

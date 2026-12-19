@@ -166,10 +166,10 @@
     "find": "            phase = .resetting\n            effects.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
-    "expect_test": "ApplePlatformExamplesTests/BluetoothLinkCheckTests",
+    "expect_test": "ApplePlatformDemoTests/BluetoothLinkCheckTests",
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with liveDeviceNeedsRadio violated.",
     "package": "Demo/ApplePlatformDemo",
-    "expect_only": "ApplePlatformExamplesTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
+    "expect_only": "ApplePlatformDemoTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
     "id": "dictionary-insert-keeps-present-value",
