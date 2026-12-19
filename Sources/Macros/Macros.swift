@@ -134,6 +134,17 @@ public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Marks a stored property of a model as a member that is part of this model: its steps and the deliveries on the
+/// wires between children run inside the same run as the input that caused them.
+/// `@Child private var phone = Phone()`. Every member carries `@Child` or `@Peer`.
+@attached(peer)
+public macro Child() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Marks a stored property of a model as a member that runs on its own, with its messages in flight. Not built yet:
+/// a model that uses it is refused; use `@Child`.
+@attached(peer)
+public macro Peer() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

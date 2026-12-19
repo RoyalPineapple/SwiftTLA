@@ -29,8 +29,8 @@ struct CapacityReceiver {
 
 @TLAModel
 struct WireCapacityOne {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Child private(set) var sender = CapacitySender()
+    @Child private(set) var receiver = CapacityReceiver()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sender, .message, to: \.receiver, .receive)
@@ -42,8 +42,8 @@ struct WireCapacityOne {
 
 @TLAModel
 struct WireCapacityTwo {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Child private(set) var sender = CapacitySender()
+    @Child private(set) var receiver = CapacityReceiver()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sender, .message, to: \.receiver, .receive, capacity: 2)
@@ -55,8 +55,8 @@ struct WireCapacityTwo {
 
 @TLAModel
 struct WireCapacityThree {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Child private(set) var sender = CapacitySender()
+    @Child private(set) var receiver = CapacityReceiver()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sender, .message, to: \.receiver, .receive, capacity: 3)

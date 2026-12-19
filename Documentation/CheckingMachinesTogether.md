@@ -19,9 +19,9 @@ a member; nothing outside drives it.
 ```swift
 @TLAModel
 struct Pairing {
-    private(set) var phone = Phone()
-    private(set) var device = Device()
-    private(set) var server = Server()
+    @Child private(set) var phone = Phone()
+    @Child private(set) var device = Device()
+    @Child private(set) var server = Server()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
@@ -74,8 +74,8 @@ as `capacity:` says, a whole-number literal of 1 or more:
 ```swift
 @TLAModel
 struct MeteredLog {
-    private(set) var meter = ReadingMeter()
-    private(set) var log = ReadingLog()
+    @Child private(set) var meter = ReadingMeter()
+    @Child private(set) var log = ReadingLog()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record, capacity: 2)
@@ -108,9 +108,9 @@ values, under its public name. An ignored output leaves no trace.
 ```swift
 @TLAModel
 struct RenamedSplit {
-    private(set) var splitter = Splitter()
-    private(set) var left = Echo()
-    private(set) var right = Echo()
+    @Child private(set) var splitter = Splitter()
+    @Child private(set) var left = Echo()
+    @Child private(set) var right = Echo()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
@@ -141,8 +141,8 @@ property is own state.
 @TLAModel(effects: AlarmOut.self)
 struct AlarmHome {
     private(set) var level = 0
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Child private(set) var sensor = HomeSensor()
+    @Child private(set) var siren = HomeSiren()
 
     @Action mutating func batteryWarning() throws {
         try #when(level == 0)
@@ -218,8 +218,8 @@ struct Worker {
 
 @TLAModel
 struct Office {
-    private(set) var dispatcher = Dispatcher()
-    private(set) var worker = Worker()
+    @Child private(set) var dispatcher = Dispatcher()
+    @Child private(set) var worker = Worker()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.dispatcher, .job, to: \.worker, .assign, capacity: 2)
@@ -268,7 +268,7 @@ A model with members is a member of another model like any other, to any depth.
 ```swift
 @TLAModel
 struct Remote {
-    private(set) var button = Button()
+    @Child private(set) var button = Button()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.button, .tap)
@@ -278,8 +278,8 @@ struct Remote {
 
 @TLAModel
 struct House {
-    private(set) var remote = Remote()
-    private(set) var room = Room()
+    @Child private(set) var remote = Remote()
+    @Child private(set) var room = Room()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.remote, .pressed, to: \.room, .switchOn)

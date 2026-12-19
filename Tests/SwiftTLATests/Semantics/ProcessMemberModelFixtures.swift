@@ -48,8 +48,8 @@ struct Worker {
 /// and 3.
 @TLAModel
 struct Office {
-    private(set) var dispatcher = Dispatcher()
-    private(set) var worker = Worker()
+    @Child private(set) var dispatcher = Dispatcher()
+    @Child private(set) var worker = Worker()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.dispatcher, .job, to: \.worker, .assign, capacity: 2)
@@ -100,7 +100,7 @@ struct FlatOffice {
 /// A wired model that holds the worker and passes its input through. The worker's turns are the desk's inside steps.
 @TLAModel
 struct WorkDesk {
-    private(set) var worker = Worker()
+    @Child private(set) var worker = Worker()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.worker, .assign)
@@ -110,8 +110,8 @@ struct WorkDesk {
 /// The office with the worker one wall further in: the same states and steps as `Office`.
 @TLAModel
 struct NestedOffice {
-    private(set) var dispatcher = Dispatcher()
-    private(set) var desk = WorkDesk()
+    @Child private(set) var dispatcher = Dispatcher()
+    @Child private(set) var desk = WorkDesk()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.dispatcher, .job, to: \.desk, .assign, capacity: 2)

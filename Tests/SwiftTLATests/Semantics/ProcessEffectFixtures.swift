@@ -75,8 +75,8 @@ struct ShiftTally {
 /// The worker's request from inside its process waits on the wire to the tally, like an action's request.
 @TLAModel
 struct Shift {
-    private(set) var worker = ShiftWorker()
-    private(set) var tally = ShiftTally()
+    @Child private(set) var worker = ShiftWorker()
+    @Child private(set) var tally = ShiftTally()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.worker, .finished, to: \.tally, .record)

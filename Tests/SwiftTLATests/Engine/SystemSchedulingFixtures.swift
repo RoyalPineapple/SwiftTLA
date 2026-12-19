@@ -40,9 +40,9 @@ struct Echo {
 
 @TLAModel
 struct SplitAndEcho {
-    private(set) var splitter = Splitter()
-    private(set) var left = Echo()
-    private(set) var right = Echo()
+    @Child private(set) var splitter = Splitter()
+    @Child private(set) var left = Echo()
+    @Child private(set) var right = Echo()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
@@ -60,8 +60,8 @@ struct SplitAndEcho {
 /// A button wired to an echo; the echo's answer leaves the model.
 @TLAModel
 struct ButtonEcho {
-    private(set) var button = Button()
-    private(set) var echo = Echo()
+    @Child private(set) var button = Button()
+    @Child private(set) var echo = Echo()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.button, .pressed, to: \.echo, .hear)
@@ -73,8 +73,8 @@ struct ButtonEcho {
 /// The echo's answer, two walls in, lights the bulb: the inner delivery is inside step 2 and sends on wire 1.
 @TLAModel
 struct EchoLamp {
-    private(set) var pair = ButtonEcho()
-    private(set) var bulb = Bulb()
+    @Child private(set) var pair = ButtonEcho()
+    @Child private(set) var bulb = Bulb()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.pair, .back, to: \.bulb, .switchOn)

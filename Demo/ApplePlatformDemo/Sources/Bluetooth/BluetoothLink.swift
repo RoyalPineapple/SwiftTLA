@@ -143,8 +143,8 @@ public struct BluetoothLink {
         @Reachable var canBrowseServices: Bool { phase == .ready }
     }
 
-    public private(set) var central = Central()
-    public private(set) var device = Device()
+    @Child public private(set) var central = Central()
+    @Child public private(set) var device = Device()
 
     // Every action of both members is an input, as CoreBluetooth or the user may cause it. Each wire holds two messages.
     @Wiring var wires: Wires<Self> {

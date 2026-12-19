@@ -30,7 +30,7 @@ struct Bulb {
 /// A wired model without a wire: its button's action is its input, its button's effect its output.
 @TLAModel
 struct Remote {
-    private(set) var button = Button()
+    @Child private(set) var button = Button()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.button, .tap)
@@ -41,7 +41,7 @@ struct Remote {
 /// A wired model without a wire: its bulb's action is its input.
 @TLAModel
 struct Room {
-    private(set) var bulb = Bulb()
+    @Child private(set) var bulb = Bulb()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.bulb, .switchOn)
@@ -53,8 +53,8 @@ struct Room {
 /// Two wired models and the one wire between them.
 @TLAModel
 struct House {
-    private(set) var remote = Remote()
-    private(set) var room = Room()
+    @Child private(set) var remote = Remote()
+    @Child private(set) var room = Room()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.remote, .pressed, to: \.room, .switchOn)
@@ -65,8 +65,8 @@ struct House {
 /// The two leaf models of `House`, wired directly.
 @TLAModel
 struct FlatHouse {
-    private(set) var button = Button()
-    private(set) var bulb = Bulb()
+    @Child private(set) var button = Button()
+    @Child private(set) var bulb = Bulb()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.button, .pressed, to: \.bulb, .switchOn)
@@ -78,7 +78,7 @@ struct FlatHouse {
 /// the counter's claim is checked and reported as `counting.counter.belowTwo`.
 @TLAModel
 struct TickBox {
-    private(set) var counting = TickCounting()
+    @Child private(set) var counting = TickCounting()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.counting, .advance)
@@ -98,7 +98,7 @@ struct Recorder {
 /// Passes the recorder's action with its argument through: the box's action is `.record(value:)`.
 @TLAModel
 struct RecorderBox {
-    private(set) var recorder = Recorder()
+    @Child private(set) var recorder = Recorder()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.recorder, .record)
@@ -108,7 +108,7 @@ struct RecorderBox {
 /// The same, under another name: `.store(value:)`.
 @TLAModel
 struct RenamedRecorderBox {
-    private(set) var recorder = Recorder()
+    @Child private(set) var recorder = Recorder()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.recorder, .record, as: "store")
@@ -118,7 +118,7 @@ struct RenamedRecorderBox {
 /// The box's passed-through action, passed through once more and renamed: `.keep(value:)`, two walls out.
 @TLAModel
 struct RecorderShelf {
-    private(set) var box = RecorderBox()
+    @Child private(set) var box = RecorderBox()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.box, .record, as: "keep")

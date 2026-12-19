@@ -164,8 +164,8 @@ struct DoorbellLamp {
 /// do. No member has a process, so the last state is no stop.
 @TLAModel
 struct Doorbell {
-    private(set) var button = DoorbellButton()
-    private(set) var lamp = DoorbellLamp()
+    @Child private(set) var button = DoorbellButton()
+    @Child private(set) var lamp = DoorbellLamp()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.button, .ring, to: \.lamp, .light)

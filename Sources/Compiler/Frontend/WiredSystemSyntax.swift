@@ -109,6 +109,15 @@ package enum WiredSystemSyntax {
         package let call: FunctionCallExprSyntax
     }
 
+    /// Whether `variable` is marked as a member. `@Peer` is refused until peers run on their own.
+    private static func memberMark(_ variable: VariableDeclSyntax) throws -> Bool {
+        if let peer = StructModelSyntax.attribute(named: "Peer", in: variable.attributes) {
+            throw SourceParseDiagnostic(message: "@Peer is not built yet: a peer's messages would be in flight while it "
+                + "runs on its own, and neither the check nor the runtime does that today. Use @Child.", source: peer)
+        }
+        return StructModelSyntax.attribute(named: "Child", in: variable.attributes) != nil
+    }
+
     package static func isWiring(_ variable: VariableDeclSyntax) -> Bool {
         StructModelSyntax.attribute(named: "Wiring", in: variable.attributes) != nil
     }
@@ -137,7 +146,7 @@ package enum WiredSystemSyntax {
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName]
 
-    private static let shapeMessage = "A model with members declares each member as `private(set) var name = Model()` "
+    private static let shapeMessage = "A model with members declares each member as `@Child private(set) var name = Model()` "
         + "and names it in its one @Wiring property. Its other stored properties and its @Action methods are its own."
 
     /// The system written in `declaration`, or nil when it has no `@Wiring` property.
@@ -198,10 +207,19 @@ package enum WiredSystemSyntax {
             default: throw SourceParseDiagnostic(message: lineMessage, source: statement)
             }
         }
-        // A member is a stored property that a line names. Any other stored property is own state.
-        let named = Set(wires.flatMap { [$0.senderHandle, $0.receiverHandle] } + lines.map(\.memberHandle)
-            + ignored.map(\.memberHandle))
-        let members = try stored.filter { named.contains($0.name) }.map {
+        // A member is a stored property marked `@Child` (or `@Peer`, not built yet). Any other stored property is own
+        // state, and a wiring line cannot name it.
+        let marked = try stored.filter { try memberMark($0.variable) }
+        let markedNames = Set(marked.map(\.name))
+        let named: [(handle: String, source: Syntax)] = wires.flatMap { [($0.senderHandle, Syntax($0.call)),
+            ($0.receiverHandle, Syntax($0.call))] } + lines.map { ($0.memberHandle, $0.source) }
+            + ignored.map { ($0.memberHandle, Syntax($0.call)) }
+        if let unmarked = named.first(where: { !markedNames.contains($0.handle) && $0.handle != ownRole }),
+           stored.contains(where: { $0.name == unmarked.handle }) {
+            throw SourceParseDiagnostic(message: "Mark '\(unmarked.handle)' @Child: a stored property the wiring names is a "
+                + "member, and every member says how it runs.", source: unmarked.source)
+        }
+        let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, in: system)
         }
         // The own part is the rest: not the members, the wiring, the claims, or the models declared inside.

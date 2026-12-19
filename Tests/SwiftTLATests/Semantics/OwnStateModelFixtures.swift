@@ -54,8 +54,8 @@ struct AlarmPanel {
 @TLAModel(effects: AlarmOut.self)
 struct AlarmHome {
     private(set) var level = 0
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Child private(set) var sensor = HomeSensor()
+    @Child private(set) var siren = HomeSiren()
 
     @Action mutating func batteryWarning() throws {
         try #when(level == 0)
@@ -84,9 +84,9 @@ struct AlarmHome {
 /// `AlarmHome` with its own part written as the member `panel`.
 @TLAModel
 struct FlatAlarmHome {
-    private(set) var panel = AlarmPanel()
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Child private(set) var panel = AlarmPanel()
+    @Child private(set) var sensor = HomeSensor()
+    @Child private(set) var siren = HomeSiren()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sensor, .lowBattery, to: \.panel, .batteryWarning)
@@ -102,7 +102,7 @@ struct FlatAlarmHome {
 @TLAModel(effects: AlarmOut.self)
 struct AlarmKeeper {
     private(set) var level = 0
-    private(set) var sensor = HomeSensor()
+    @Child private(set) var sensor = HomeSensor()
 
     @Action mutating func batteryWarning() throws {
         try #when(level == 0)
@@ -125,8 +125,8 @@ struct AlarmKeeper {
 /// through, so it is no input here.
 @TLAModel
 struct AlarmEstate {
-    private(set) var keeper = AlarmKeeper()
-    private(set) var siren = HomeSiren()
+    @Child private(set) var keeper = AlarmKeeper()
+    @Child private(set) var siren = HomeSiren()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.keeper, .alarm, to: \.siren, .ring)
@@ -139,9 +139,9 @@ struct AlarmEstate {
 /// `AlarmEstate` with every model one wall in.
 @TLAModel
 struct FlatAlarmEstate {
-    private(set) var panel = AlarmPanel()
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Child private(set) var panel = AlarmPanel()
+    @Child private(set) var sensor = HomeSensor()
+    @Child private(set) var siren = HomeSiren()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sensor, .lowBattery, to: \.panel, .batteryWarning)
@@ -195,8 +195,8 @@ struct BeepLog {
 @TLAModel
 struct Stereo {
     private(set) var quiet = false
-    private(set) var left = Speaker()
-    private(set) var right = Speaker()
+    @Child private(set) var left = Speaker()
+    @Child private(set) var right = Speaker()
 
     /// Mutes the right speaker, which refuses when it is muted already. Quiet when the left one was muted first.
     @Action mutating func muteRight() throws {
@@ -251,8 +251,8 @@ struct FlatStereo {
 @TLAModel
 struct Porch {
     private(set) var rings = 0
-    private(set) var speaker = Speaker()
-    private(set) var log = BeepLog()
+    @Child private(set) var speaker = Speaker()
+    @Child private(set) var log = BeepLog()
 
     /// Beeps the speaker: its `beeped` waits on the wire to the log.
     @Action mutating func ring() throws {

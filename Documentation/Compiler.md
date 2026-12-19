@@ -62,7 +62,7 @@ carries Swift names, payload labels and source locations.
 | Module | Holds | Who imports it |
 |---|---|---|
 | `SwiftTLA` | The compiler's input AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
-| `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action`, `@Process`, `@Step`, `@Wiring`, and the model words `#when`, `#oneOf`, `#anyOf` and `#choose` | Apps |
+| `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action`, `@Process`, `@Step`, `@Wiring`, `@Child`, `@Peer`, and the model words `#when`, `#oneOf`, `#anyOf` and `#choose` | Apps |
 | `SwiftTLATesting` | `#check` and its report | Test targets |
 | `SwiftTLACompiler` | Every phase above | Macro plugins, `swifttla-generate`, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
