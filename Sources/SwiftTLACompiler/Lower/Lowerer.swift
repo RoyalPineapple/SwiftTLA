@@ -251,23 +251,11 @@ struct Lowerer {
                     at: "\($0.1.declaration.kind == .invariant ? "invariants" : "reachabilityProperties").\($0.0.name).body", scope: rootScope)
             )
         }
-        guard spec.initialInvariantSelections.count <= 1 else {
-            throw CompilationDiagnostic(code: .duplicateInvariant, stage: .binding,
-                path: "initialStates", expected: "one selected invariant",
-                actual: "\(spec.initialInvariantSelections.count) selections",
-                nextSafeAction: "Mark one @Invariant property on the model with @Initial.")
-        }
-        let initialInvariant: PropertyID?
-        if let selected = spec.initialInvariantSelections.first {
-            guard let index = spec.invariants.firstIndex(where: { $0.reference == selected }) else {
-                throw CompilationDiagnostic(code: .unknownReference, stage: .binding,
-                    path: "initialStates", expected: "a declared invariant in this model",
-                    actual: "an undeclared or foreign invariant handle",
-                    nextSafeAction: "Mark an @Invariant declared on this model with @Initial.")
-            }
-            initialInvariant = layout.stateProperties[index].id
-        } else {
-            initialInvariant = nil
+        guard spec.initialInvariantSelections.isEmpty else {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding,
+                path: "initialStates", expected: "starting states written as initial values",
+                actual: "starting states selected by an invariant",
+                nextSafeAction: "Write the starting states in `init` with `#anyOf`.")
         }
         let temporalBodies = try zip(spec.temporalProperties, layout.temporalProperties).map { property, declaration in
             var scope = rootScope
@@ -476,7 +464,6 @@ struct Lowerer {
                 checkingRegisterInitializations: checkingRegisterInitializations,
                 namedViews: namedViews, validationScenarios: scenarios,
                 initializations: orderedInitializations,
-                initialInvariant: initialInvariant,
                 actions: actions,
                 enabledActionIndices: enabledActions.indices,
                 enabledActionDependencies: enabledActions.dependencies,

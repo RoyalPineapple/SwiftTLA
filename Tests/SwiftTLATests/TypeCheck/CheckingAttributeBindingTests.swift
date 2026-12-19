@@ -22,7 +22,7 @@ struct CheckingAttributeBindingTests {
         #expect(try model.render().invariantNames.contains("AtMostZero"))
     }
 
-    @Test(arguments: ["Invariant", "Reachable", "Temporal", "Assumption", "Constraint", "Symmetry", "Initial"])
+    @Test(arguments: ["Invariant", "Reachable", "Temporal", "Assumption", "Constraint", "Symmetry"])
     func rejectsForeignCheckingOwnersBeforeInterpretingTheProperty(_ name: String) throws {
         let source = """
         @TLAModel struct ForeignCheckingAttributeControl {

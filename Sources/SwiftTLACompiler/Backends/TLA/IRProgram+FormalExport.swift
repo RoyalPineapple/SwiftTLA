@@ -278,7 +278,6 @@ extension IRProgram {
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
             symmetry: explicitSymmetries + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
             viewOperators: config.viewOperators, actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
-            _generatedPlusCalInitialSelection: plusCalInitialSelectionNames,
             _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
             _generatedParameters: parameters, _generatedImports: try module.imports.map { file in
                 guard let owner = module.importedOwnership.first(where: { $0.moduleName == file.name }) else {

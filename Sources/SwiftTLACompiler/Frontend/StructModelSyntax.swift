@@ -60,7 +60,6 @@ package struct StructModelSyntax {
         let displayLabel: String?
         let resultType: TypeSyntax
         let body: CodeBlockItemListSyntax
-        let selectsInitial: Bool
     }
 
     package let model: StructDeclSyntax
@@ -128,9 +127,6 @@ package struct StructModelSyntax {
                 parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
             })
         }) { first, _ in first }
-        // `Checking.level` is the level of the state in the checker's search. The machine binds it around the author's code
-        // only for a model that writes it somewhere: a helper the action or the claim calls may read it.
-        facts.readsCheckingLevel = model.memberBlock.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         facts.defaultsChoose = stateFields.contains { field in
             field.decl.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.tokens(viewMode: .sourceAccurate)
                 .contains { $0.text == ModelPrimitive.anyOf.rawValue } == true
@@ -167,8 +163,6 @@ package struct StructModelSyntax {
     }
 
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
-    /// An invariant is checked at the level its state was found at, and the machine binds that level for `Checking.level`.
-    /// A reachability goal is checked with no level, so a model that writes `Checking` keeps its goals in generated code.
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
         Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
     }
@@ -177,9 +171,8 @@ package struct StructModelSyntax {
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
-        let readsLevelWithoutOne = role != .invariant && tokens.contains("Checking")
         // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
-        guard !readsLevelWithoutOne, !tokens.contains("wasOnlyRequest") else { return [] }
+        guard !tokens.contains("wasOnlyRequest") else { return [] }
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
@@ -315,7 +308,7 @@ package struct StructModelSyntax {
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
             configuration: configurationFields.isEmpty ? nil : Self.configurationTypeName,
-            effects: effectDeclaration, name: nil, domains: nil)
+            effects: effectDeclaration)
     }
 
     /// A struct model has an action, a process, an assumption, a constraint or a stored property. A struct holding
@@ -347,7 +340,6 @@ package struct StructModelSyntax {
             read?.throwingMethods = throwing.throwingMethods
             return read
         }
-        try validateInitialPlacement(in: model)
         try validateTransitionPlacement(in: model)
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
@@ -701,36 +693,15 @@ package struct StructModelSyntax {
         }
     }
 
-    private static func validateInitialPlacement(in model: StructDeclSyntax) throws {
-        if let initial = attribute(named: "Initial", in: model.attributes) {
-            throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
-        }
-        for member in model.memberBlock.members where !member.decl.is(VariableDeclSyntax.self) {
-            if let attributed = member.decl.asProtocol(WithAttributesSyntax.self),
-               let initial = attribute(named: "Initial", in: attributed.attributes) {
-                throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
-            }
-        }
-    }
-
     private static func checkingDeclaration(
         _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings
     ) throws -> CheckingProperty? {
-        let initialMarkers = attributes.compactMap { $0.as(AttributeSyntax.self) }
-            .filter { SourceDeclarationTypes.attributeName($0) == "Initial" }
-        if initialMarkers.count > 1 {
-            throw SourceParseDiagnostic(message: "Use @Initial only once on an invariant.", source: initialMarkers[1])
-        }
-        let initial = initialMarkers.first
-        if let initial, let arguments = initial.arguments, arguments.as(LabeledExprListSyntax.self)?.isEmpty != true {
-            throw SourceParseDiagnostic(message: "@Initial takes no arguments.", source: initial)
-        }
         var property: CheckingProperty?
         for entry in attributes {
             guard let attribute = entry.as(AttributeSyntax.self) else { continue }
             guard let kind = SourceDeclarationTypes.attributeName(attribute) else {
                 if let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.sourceIdentifierName,
-                   CheckingProperty.Role(rawValue: name) != nil || name == "Initial" {
+                   CheckingProperty.Role(rawValue: name) != nil {
                     throw SourceParseDiagnostic(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
                 }
                 continue
@@ -804,10 +775,7 @@ package struct StructModelSyntax {
             let displayLabel = [.invariant, .reachable, .temporal].contains(role)
                 ? try Self.propertyDisplayLabel(in: attributes) : nil
             property = CheckingProperty(role: role, declaration: declaration, parameters: parameters, name: name,
-                displayLabel: displayLabel, resultType: resultType, body: body, selectsInitial: initial != nil)
-        }
-        if let initial, property?.role != .invariant {
-            throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant.", source: initial)
+                displayLabel: displayLabel, resultType: resultType, body: body)
         }
         return property
     }

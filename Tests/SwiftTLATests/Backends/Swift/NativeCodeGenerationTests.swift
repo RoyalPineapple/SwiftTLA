@@ -66,8 +66,8 @@ struct NativeCodeGenerationTests {
 
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
     func boundsFiniteUnionOrderingSize() throws {
-        let compilation = try TLASpec(name: "FiniteOrdering", variables: [.init(name: "value", initial: .int(0))], actions: [],
-            invariants: []).compile()
+        // Ordering needs no state; a model with no state and no steps needs no authored struct.
+        let compilation = try TLASpec(name: "FiniteOrdering", variables: [], actions: [], invariants: []).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let first = CompiledValueType.finite((0..<32).map(CompiledValue.integer))
         let second = CompiledValueType.finite((32..<64).map(CompiledValue.integer))
@@ -120,9 +120,26 @@ struct NativeCodeGenerationTests {
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.actions.first?.bindings.first?.swiftIdentifier == sourceName)
             #expect(api.actions.first?.bindings.first?.isPublic == true)
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BindingNames")))
+
+            // The machine steps through the author's method, so the emitted declaration comes from an authored action
+            // whose parameter has the same source name.
+            let source = Parser.parse(source: """
+            struct BindingNames {
+                var count: Int = 0
+                @Action mutating func advance(@In(1...2) \(sourceName): Int) { count = \(sourceName) }
+            }
+            """)
+            let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+            let model = try ModelSourceCompiler.parseAndVerify(declaration)
+            let authored = try #require(model.program.behavior.actions.first?.bindings.first?.binder)
+            let authoredName = try #require(model.program.binderNames[authored])
+            #expect(authoredName == expected)
+            let authoredAPI = try GeneratedMachineAPI(layout: model.program.layout, actions: model.program.behavior.actions)
+            #expect(authoredAPI.actions.first?.bindings.first?.swiftIdentifier == sourceName)
+            var emitter = SwiftEmitter(model: model)
             let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-            #expect(generated.contains("_\(name)_\(parameter.ordinal)"))
+            #expect(generated.contains("_\(authoredName)_\(authored.ordinal)"))
+            #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         }
     }
 
@@ -244,21 +261,26 @@ struct NativeCodeGenerationTests {
 
     @Test("Fixed record updates omit unused storage while retaining operand evaluation")
     func fixedRecordUpdatesAvoidUnusedBindings() throws {
-        let specification = TLASpec(name: "RecordUpdate", variables: [
-            .init(name: "record", initial: .record(TLARecord([.init("count", .int(0))])))
-        ], actions: [
-            .init(name: "advance", body: .assign(.named("record"), .except(
-                .variable("record"), .value(.string("count")), .int(1))))
-        ], invariants: [])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordUpdate"))
-        var emitter = SwiftEmitter(model: model)
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        // A one-field record whose only field is replaced: the original is evaluated but not stored, and the key is
+        // fixed. Emitted directly, since the machine no longer generates action updates from a specification.
+        let recordType = CompiledValueType.record([.init(name: "count", type: .int)])
+        let compilation = try TLASpec(name: "RecordUpdate", variables: [], actions: [], invariants: []).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let declarations = NativeTypeDeclarations(types: [recordType], literals: [], namedDomains: [:])
+        var emitter = SwiftEmitter(
+            model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordUpdate")), sharedTypes: declarations)
+        let original = IRExpr(operation: .value(.record(.init([.init(key: .string("count"), value: .integer(0))]))),
+            resultType: recordType, children: [])
+        let key = IRExpr(operation: .value(.string("count")), resultType: .string, children: [])
+        let replacement = IRExpr(operation: .value(.integer(1)), resultType: .int, children: [])
+        let update = IRExpr(operation: .except, resultType: recordType, children: [original, key, replacement])
+        let operand = try emitter.expression(original)
+        let generated = try emitter.expression(update)
         #expect(!generated.contains("let _updatedKey"))
         #expect(!generated.contains("let _originalValue"))
-        #expect(generated.contains("_ = _value_record_0"))
+        #expect(generated.contains("_ = \(operand)"))
         #expect(generated.contains("let _replacementValue"))
-        #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
+        #expect(!Parser.parse(source: "struct Expansion {\nstatic let updated = \(generated)\n}").hasError)
     }
 
     @Test("Resolved checked views retain their formal constraint and failure behavior")
@@ -280,7 +302,7 @@ struct NativeCodeGenerationTests {
         }
     }
 
-    @Test("Native emission plans each execution and temporal function once")
+    @Test("Resolution plans each execution and temporal function once")
     func plansReachableFunctions() throws {
         func call(_ name: String, _ argument: StateExpr) -> StateExpr {
             .operatorApplication(.reference(name, arity: 1), [.value(argument)])
@@ -304,16 +326,9 @@ struct NativeCodeGenerationTests {
             Issue.record("Expected a resolved temporal function call")
             return
         }
-        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FunctionPlanning"))
-        var emitter = SwiftEmitter(model: model)
-        #expect(emitter.functionPlans.isEmpty)
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(emitter.functionPlans.count == 2)
-        #expect(emitter.functionPlans[temporalFunction] != nil)
-        for ordinal in program.functions.indices {
-            #expect(generated.components(separatedBy: "func _nativeOperatorBody\(ordinal)(").count == 2)
-        }
-        #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
+        #expect(program.functions.indices.contains(temporalFunction.ordinal))
+        // The machine no longer generates a step from a specification, so the operator bodies it planned for the
+        // actions are gone; an authored machine runs the author's helpers.
     }
 
     @Test("Predicate dependencies retain transitive enabledness through resolution")
@@ -341,21 +356,6 @@ struct NativeCodeGenerationTests {
         #expect(resolved.predicate.expression.resultType == .bool)
         #expect(compilation.semantics.behavior.constraint?.enabledActions == [ready])
         #expect(program.behavior.constraint?.enabledActions == [ready])
-        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InvariantDependencies"))
-        var emitter = SwiftEmitter(model: model)
-        #expect(emitter.enabledActionIDs == [ready, advance])
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(!generated.contains("func _enabledActions"))
-        for action in [ready, advance] {
-            #expect(generated.contains("func _isEnabled\(action.ordinal)("))
-            #expect(generated.contains("try Self._isEnabled\(action.ordinal)(in: state)"))
-        }
-        // `ready` has one step body. `advance` asks whether `ready` is enabled, which reads a whole snapshot,
-        // so it stays on the successor visitor and `send` collects its outcomes.
-        #expect(generated.contains("func _step\(ready.ordinal)("))
-        #expect(generated.contains("func _visitUpdates\(advance.ordinal)("))
-        #expect(!generated.contains("func _step\(advance.ordinal)("))
-        #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         let temporal = try #require(program.behavior.temporalProperties.first)
         guard case .always(let predicate) = temporal.expression else {
             Issue.record("Expected an always predicate")
@@ -384,16 +384,18 @@ struct NativeCodeGenerationTests {
 
     @Test("Native model values use their declared identity in Swift and formal export")
     func readableModelValueEmission() throws {
-        let specification = TLASpec(name: "ModelValues", variables: [
-            .init(name: "selected", initialization: .value(.constant("nodeA")), origin: .compiler)
-        ], actions: [], invariants: [])
+        // The value declarations, literal and formal conversion need no state; a model with no state and no steps
+        // needs no authored struct.
+        let specification = TLASpec(name: "ModelValues", variables: [], actions: [], invariants: [])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ModelValues")))
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let declarations = NativeTypeDeclarations(types: [.modelValue], literals: [.constant("nodeA")], namedDomains: [:])
+        let emitter = SwiftEmitter(
+            model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ModelValues")), sharedTypes: declarations)
+        let generated = try emitter.valueTypeDeclarations().map(\.description).joined(separator: "\n")
         #expect(generated.contains("enum _ModelValue"))
         #expect(generated.contains("case nodeA = \"nodeA\""))
         #expect(try emitter.literal(.constant("nodeA"), as: .modelValue) == "_ModelValue.nodeA")
-        #expect(generated.contains("TLAValue.constant("))
+        #expect(try emitter.formalValueExpression("value", type: .modelValue).contains("TLAValue.constant("))
     }
 
     @Test("Model value declarations include nested literals and referenced domains before emission")
@@ -476,10 +478,13 @@ struct NativeCodeGenerationTests {
 
     @Test("Models without actions omit unreachable dispatch methods")
     func actionlessModelsOmitDispatch() throws {
-        let specification = TLASpec(name: "StateOnly", variables: [.init(name: "count", initial: .int(0))], actions: [],
-            invariants: [])
-        let compilation = try specification.compile()
-        let model = try MacroCompilation(program: IRProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "StateOnly"))
+        let source = Parser.parse(source: """
+        struct StateOnly {
+            var count: Int = 0
+        }
+        """)
+        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("func enabledActions()"))
@@ -591,8 +596,8 @@ struct NativeCodeGenerationTests {
 extension NativeCodeGenerationTests {
     @Test("nested value conditionals emit on a 512 KiB secondary thread")
     func nestedValueEmissionFitsASecondaryThreadStack() async throws {
-        let compilation = try TLASpec(name: "NestedValueEmission", variables: [.init(name: "count", initial: .int(0))],
-            actions: [], invariants: []).compile()
+        // The conditionals read no state; a model with no state and no steps needs no authored struct.
+        let compilation = try TLASpec(name: "NestedValueEmission", variables: [], actions: [], invariants: []).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedValueEmission"))
         let condition = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
@@ -622,22 +627,21 @@ extension NativeCodeGenerationTests {
 
     @Test("Nested predicates emit Swift that remains valid after macro formatting")
     func nestedPredicateEmission() throws {
-        let leaf = StateExpr.forAll(.set(["ready"]), "member", .equal(.variable("count"), .int(0)))
+        // The predicate reads no state, so it is emitted directly from a model with no state and no steps.
+        let leaf = StateExpr.forAll(.set(["ready"]), "member", .equal(.variable("member"), .value(.string("ready"))))
         let predicate = (0..<8).reduce(leaf) { expression, _ in .and(leaf, expression) }
-        let compilation = try TLASpec(
-            name: "NestedPredicates",
-            variables: [
-                .init(name: "count", initialization: .value(.int(0)), origin: .compiler),
-                .init(name: "result", initialization: .value(.bool(false)), origin: .compiler)
-            ],
-            actions: [.init(name: "evaluate", body: .assign(.named("result"), predicate))],
-            invariants: []
-        ).compile()
-        let model = try MacroCompilation(program: try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "NestedPredicates"))
+        let compilation = try TLASpec(name: "NestedPredicates", variables: [], actions: [],
+            invariants: [.init(name: "Nested", body: predicate)]).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let expression = try #require(program.behavior.invariants.first).predicate.expression
+        #expect(expression.operation == .and)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedPredicates"))
         var emitter = SwiftEmitter(model: model)
-        let declarations = try emitter.machineMembers()
-        for source in [declarations.map(\.description), declarations.map { $0.formatted().description }] {
-            let syntax = Parser.parse(source: "struct Expansion {\n\(source.joined(separator: "\n"))\n}")
+        let emitted = try emitter.booleanExpression(expression, state: "state.", substitutions: [:], activeFunctions: [])
+        let declaration = "static func nested() throws -> Bool {\nreturn \(emitted)\n}"
+        let formatted = Parser.parse(source: declaration).formatted().description
+        for source in [declaration, formatted] {
+            let syntax = Parser.parse(source: "struct Expansion {\n\(source)\n}")
             #expect(!syntax.hasError, "\(ParseDiagnosticsGenerator.diagnostics(for: syntax).map(\.message))")
         }
     }
@@ -678,25 +682,5 @@ extension NativeCodeGenerationTests {
         """)
         #expect(!source.hasError)
         return try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-    }
-
-    @Test("Nested state-dependent updates emit valid Swift")
-    func nestedUpdateEmission() throws {
-        let update = (0..<12).reduce(StateExpr.variable("count")) { expression, _ in
-            .add(expression, .int(1))
-        }
-        let compilation = try TLASpec(
-            name: "NestedUpdate",
-            variables: [.init(name: "count", initialization: .value(.int(0)), origin: .compiler)],
-            actions: [.init(name: "advance", body: .assign(.named("count"), update))],
-            invariants: []
-        ).compile()
-        let model = try MacroCompilation(program: try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "NestedUpdate"))
-        var emitter = SwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        let generated = members.map(\.description).joined(separator: "\n")
-        let syntax = Parser.parse(source: "struct Expansion {\n\(generated)\n}")
-        let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: syntax).map(\.message)
-        #expect(!syntax.hasError, "\(diagnostics)")
     }
 }

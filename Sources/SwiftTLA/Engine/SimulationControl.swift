@@ -429,42 +429,6 @@ struct SimulationControl {
         }
     }
 
-    private static func _swiftTLACheckStorage() {
-        SwiftTLA._checkModelFieldTypes(\Self.phase, \State.phase)
-        SwiftTLA._checkModelFieldTypes(\Self.outcome, \State.outcome)
-        SwiftTLA._checkModelFieldTypes(\Self.result, \State.result)
-        SwiftTLA._checkModelFieldTypes(\Self.eligible, \State.eligible)
-        SwiftTLA._checkModelWritableFieldType(\Self.eligible, SwiftTLA.TLAValue.BooleanLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.tracesDone, \State.tracesDone)
-        SwiftTLA._checkModelWritableFieldType(\Self.tracesDone, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelFieldTypes(\Self.depth, \State.depth)
-        SwiftTLA._checkModelWritableFieldType(\Self.depth, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.traceCount, \Configuration.traceCount)
-        SwiftTLA._checkModelReadType(\Self.traceCount, SwiftTLA.TLAValue.IntegerLiteralType.self)
-        SwiftTLA._checkModelReadTypes(\Self.maximumDepth, \Configuration.maximumDepth)
-        SwiftTLA._checkModelReadType(\Self.maximumDepth, SwiftTLA.TLAValue.IntegerLiteralType.self)
-    }
-
-    private static func _swiftTLACheckAction6() {
-        SwiftTLA._checkModelIntegerAddition(\Self.depth, 1)
-    }
-
-    private static func _swiftTLACheckAction7() {
-        SwiftTLA._checkModelIntegerAddition(\Self.tracesDone, 1)
-    }
-
-    private static func _swiftTLACheckAction8() {
-        SwiftTLA._checkModelIntegerAddition(\Self.tracesDone, 1)
-    }
-
-    private static func _swiftTLACheckAction12() {
-        SwiftTLA._checkModelIntegerAddition(\Self.tracesDone, 1)
-    }
-
-    private static func _swiftTLACheckAction13() {
-        SwiftTLA._checkModelIntegerAddition(\Self.tracesDone, 1)
-    }
-
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
@@ -1704,7 +1668,6 @@ struct SimulationControl {
         /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
         /// application sends an input with `send(_:)`, which takes the inside steps after it too.
         public mutating func step(_ action: Action) throws {
-
             try _applySelected(action)
         }
         public typealias Output = Never

@@ -317,9 +317,10 @@ type must account for the case when it exists. An unfinished state with no
 enabled transition is a deadlock. A loop with enabled transitions can still
 fail a temporal progress property.
 
-`#check` reports such a state as the outcome `.stopped`, with the trace to it,
-unless the check passes `stopping: .allowed`. A finished process is never a
-stop.
+`#check` reports such a state as the outcome `.stopped`, with the trace to it.
+A stop is a finding only when some process has not finished and nothing can
+run. A model with no process never stops this way, and a finished process is
+never a stop.
 
 A model with state and claims but no `@Action` and no `@Process` is valid. Its
 states are its starting states, and the checker checks the claims on each of
@@ -369,7 +370,7 @@ even where another part decides the answer. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
 can step from the claim's state. A temporal property cannot read
-`Checking.level` or `wasOnlyRequest`: it is checked on whole behaviors.
+`wasOnlyRequest`: it is checked on whole behaviors.
 
 ### Constraints
 
@@ -491,11 +492,11 @@ fails without an assertion, and the report still comes back.
 
 The arguments after the model come in this order, each optional:
 `configuration:` for a model with configuration inputs (one `#check` for each
-configuration), `claims:`, `stopping:` and `maximumStates:`.
+configuration), `claims:` and `maximumStates:`.
 
 ```swift
 let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
-let report = try await #check(TicketOffice.self, stopping: .allowed)
+let report = try await #check(TicketOffice.self, maximumStates: 10_000)
 ```
 
 `claims:` names the claims to check: a key path to a claim property
@@ -503,9 +504,9 @@ let report = try await #check(TicketOffice.self, stopping: .allowed)
 `TicketOffice.respondsToEveryone` for a `@Temporal func`. Swift rejects a name
 the model does not have; a member that is not a claim fails the check with
 "`x` is not a claim of TicketOffice". The claims left out are not evaluated at
-all. `stopping:` is `.isFinding` by default: a reached state where no step is
-possible and nothing has finished ends the check as `.stopped`. `.allowed`
-accepts such a state. `maximumStates:` is one million by default; the report
+all. A reached state where some process has not finished and no step can run
+ends the check as `.stopped`; a model with no process never stops this way.
+`maximumStates:` is one million by default; the report
 names the limit it ran with. A model with members is checked as its system
 of members.
 

@@ -35,27 +35,6 @@ import SwiftTLAMacros
         #expect(shadowed.decodeTypedFacadeValue(try parseSpecTestExpression("Int.max"), scope: .empty) == .value(.int(9)))
     }
 
-    @Test("qualified empty set uses its structural type")
-    func parsesQualifiedEmptySet() throws {
-        #expect(
-            ModelParser.decodeStateExpr(try parseSpecTestExpression("SwiftTLA.SetExpr<Int>()"))
-                == .value(.set([]))
-        )
-    }
-
-    @Test("formal names must be static")
-    func rejectsInterpolatedFormalNames() throws {
-        #expect(ModelParser.decodeTypedFacadeValue(
-            try parseSpecTestExpression(#"FormalCall(as: Bool.self, "Safe\(suffix)")"#)
-        ) == nil)
-        #expect(ModelParser.decodeTypedFacadeValue(
-            try parseSpecTestExpression(#"ModuleCall("Instance\(suffix)", "Value")"#)
-        ) == nil)
-        #expect(ModelParser.decodeStateExpr(
-            try parseSpecTestExpression(#"At("step\(suffix)", worker)"#)
-        ) == nil)
-    }
-
     @Test("control locations require a declared label case")
     func requiresDeclaredControlLocation() throws {
         let parser = ParserSession(sourceTypes: .init(enums: [

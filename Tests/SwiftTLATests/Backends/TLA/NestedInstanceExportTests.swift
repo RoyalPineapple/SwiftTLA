@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import SwiftTLACompilerSupport
 import Testing
@@ -75,7 +74,7 @@ struct NestedInstanceExportTests {
             Variable(right, 5)
             Action("Stay") { left.stays && right.stays }
             inner
-            Refinement(_name: "InnerClaim", instance: inner,
+            RefinementDecl(name: "InnerClaim", instance: inner.reference, operator: .spec,
                 mappings: [.init(left, from: left), .init(right, from: right)])
         }
         let outer = Instance("Outer", of: middle)
@@ -88,7 +87,7 @@ struct NestedInstanceExportTests {
                 primary.becomes(primary + (secondary / secondary - 1)) && secondary.stays
             }
             outer
-            Refinement(_name: "OuterClaim", instance: outer,
+            RefinementDecl(name: "OuterClaim", instance: outer.reference, operator: .spec,
                 mappings: [.init(left, from: primary), .init(right, from: secondary)])
         }
         return try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))

@@ -1,9 +1,4 @@
 @_documentation(visibility: internal)
-@inlinable public func _nativeClearBuffer<Element>(_ buffer: inout [Element]) {
-    buffer.removeAll(keepingCapacity: true)
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeCandidateSet<Candidate: Hashable>(_: Candidate.Type) -> _NativeMachineOperations.CandidateSet<Candidate> {
     _NativeMachineOperations.CandidateSet()
 }
@@ -13,20 +8,6 @@
     _ candidates: inout _NativeMachineOperations.CandidateSet<Candidate>, _ candidate: Candidate
 ) -> Bool {
     candidates.insert(candidate)
-}
-
-@_documentation(visibility: internal)
-public func _nativeVisitCandidates<Choice: Sendable, Update: Sendable>(
-    _ choices: [Choice], emit: (Update) throws -> Void, candidate: (Choice) throws -> Update?
-) throws -> [NativeMachineEvaluationError] {
-    try _NativeMachineOperations.visitCandidates(choices, emit: emit, candidate: candidate)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeMergeUpdate<Value: Equatable & Sendable>(
-    _ current: inout Value?, _ incoming: Value?, equivalent: @Sendable (Value, Value) -> Bool = { $0 == $1 }
-) -> Bool {
-    _NativeMachineOperations.mergeUpdate(&current, incoming, equivalent: equivalent)
 }
 
 @_documentation(visibility: internal)
@@ -75,15 +56,6 @@ public func _nativeInitialCandidates<Value: Sendable>(
     _ context: inout CheckingContext<Registers>?, _ yields: [NativeBranchYield]?
 ) {
     if let yields { context?._appendBranchYields(yields) }
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativePublishSingleBranchYield<Registers: Sendable>(
-    _ context: inout CheckingContext<Registers>?, arm: Int?
-) {
-    if context?._recordsBranchYields == true {
-        context?._appendBranchYields([.init(arm: arm, retained: true)])
-    }
 }
 
 @_documentation(visibility: internal)

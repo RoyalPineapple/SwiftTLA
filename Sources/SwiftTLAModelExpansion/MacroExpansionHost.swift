@@ -90,7 +90,6 @@ package enum MacroExpansionHost {
         "Action": MacroSpec(type: FormalNameMacro.self),
         "Step": MacroSpec(type: FormalNameMacro.self),
         "Invariant": MacroSpec(type: FormalNameMacro.self),
-        "Initial": MacroSpec(type: FormalNameMacro.self),
         "Refinement": MacroSpec(type: FormalNameMacro.self),
         "Assumption": MacroSpec(type: FormalNameMacro.self),
         "Symmetry": MacroSpec(type: FormalNameMacro.self),

@@ -23,8 +23,8 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case held
         /// A claim, named by its Swift name, fails. The first by name when several fail. `trace` shows the steps.
         case violated(String)
-        /// The search reached a state where no step is possible and nothing has finished. A process that reached its
-        /// end is finished, so this is never its end. With `stopping: .allowed` such a state is no finding.
+        /// The search reached a state where a process has not finished and no step is possible. A model with no
+        /// process never stops this way, and a process that reached its end is finished.
         case stopped
         /// The model's own code stopped the process: an overflow, a missing value, a failed `precondition`.
         case crashed(Crash)
@@ -115,8 +115,6 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The fairness the search assumed, as the report writes it: `weak advance`, `strong serve`. Nil when the check
     /// crashed before the fairness was known.
     public let fairnessAssumed: [String]?
-    /// `stopping: .allowed`: a reached state where no step is possible is no finding.
-    public let stoppingAllowed: Bool
     /// The state limit the search ran with.
     public let maximumStates: Int
     /// The distinct states the search reached. Nil when the check crashed: the search did not finish counting.
@@ -133,7 +131,7 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public let witnesses: [String: Trace]
 
     public init(model: String, outcome: Outcome, claims: [String: ClaimResult], claimsLeftOut: [String],
-                constraintsApplied: [String], fairnessAssumed: [String]?, stoppingAllowed: Bool, maximumStates: Int,
+                constraintsApplied: [String], fairnessAssumed: [String]?, maximumStates: Int,
                 distinctStates: Int?, transitions: Int?, depth: Int?, trace: Trace?, witnesses: [String: Trace]) {
         self.model = model
         self.outcome = outcome
@@ -141,7 +139,6 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         self.claimsLeftOut = claimsLeftOut
         self.constraintsApplied = constraintsApplied
         self.fairnessAssumed = fairnessAssumed
-        self.stoppingAllowed = stoppingAllowed
         self.maximumStates = maximumStates
         self.distinctStates = distinctStates
         self.transitions = transitions

@@ -11,8 +11,9 @@ enum CheckingEffectsFixture {
         }
     }
 
-    /// The interpreter and emitters support these checking operations. The struct surface has no authoring API for them.
-    func compile() throws -> MacroCompilation {
+    /// The interpreter and the TLA+ export support these checking operations. The struct surface has no authoring API
+    /// for them, so no generated machine runs them: the resolved program is the subject.
+    func program() throws -> IRProgram {
         let visits = CheckingRegisterReference(name: "visits")
         var registers: [CheckingRegisterDeclaration] = [.init(reference: visits, swiftType: "Int", initial: .int(0))]
         let fields: [String]
@@ -53,9 +54,6 @@ enum CheckingEffectsFixture {
             actions: [], invariants: [])
         specification.sourceAtomicSteps = [.init(model: .init(label: .init(name: "advance"), statements: statements), bindings: [])]
         specification.checkingRegisters = registers
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        var surface = GeneratedSurface(typeName: name)
-        surface.namespace = true
-        return try MacroCompilation(program: program, surface: surface)
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 }

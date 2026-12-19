@@ -19,13 +19,6 @@ public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> M
     try withFirstChoices(load)
 }
 
-/// The value of an action argument that the machine holds with its declaration.
-@_documentation(visibility: internal)
-@inlinable
-public func _authoredArgument<Origin: _NativeFieldOrigin>(_ argument: _NativeFieldValue<Origin>) -> Origin.Value {
-    argument.value
-}
-
 /// Marks one call of an author's method. The machine writes `try _authoredStep(model.method())` for every method:
 /// a method that cannot throw needs no `try` of its own, and this function gives the `try` a throwing call.
 @_documentation(visibility: internal)

@@ -50,7 +50,6 @@ import Testing
                 name: "minimum", initialization: .value(.int(value)), generatedSwiftType: "Int", origin: .source)],
                 actions: [], invariants: [])
             let compilation = try specification.compile()
-            let field = try #require(compilation.layout.testVariableID(named: "minimum"))
             do {
                 let rendered = try compilation.productExport().tlaBundle.tla
                 let scalar = (-2_147_483_648...2_147_483_647).contains(value)
@@ -61,13 +60,27 @@ import Testing
                 Issue.record("A valid signed literal \(value) failed its emitted-output check: \(error)")
             }
             if value < 0, value != .min {
-                let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-                var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "MinimumIntegerLiteral")))
-                let declaration = try #require(try emitter.machineMembers().first {
-                    $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
-                })
+                // The generated machine of an authored struct whose stored state starts at the literal.
+                let model = try CompiledModel(fixtureSource: """
+                @TLAModel
+                struct MinimumIntegerLiteral {
+                    private(set) var minimum: Int = \(value)
+                }
+                """, declarationNamed: "MinimumIntegerLiteral")
+                let authoredField = try #require(model.program.layout.testVariableID(named: "minimum"))
+                let slot = try #require(nativeVariableSlots(model.program.layout)[authoredField])
+                func initialStates(in node: Syntax) -> FunctionDeclSyntax? {
+                    if let function = node.as(FunctionDeclSyntax.self), function.name.text == "_initialStates" {
+                        return function
+                    }
+                    for child in node.children(viewMode: .sourceAccurate) {
+                        if let found = initialStates(in: child) { return found }
+                    }
+                    return nil
+                }
+                let declaration = try #require(try model.nativeMembers().compactMap { initialStates(in: Syntax($0)) }.first)
                 try #require(!declaration.hasError)
-                let binding = "let \(emitter.variable(field)): \(nativeIntType) = \(value)"
+                let binding = "let \(slot): \(nativeIntType) = \(value)"
                 try #require(declaration.description.components(separatedBy: binding).count == 2)
             }
         }

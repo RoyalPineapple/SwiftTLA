@@ -124,8 +124,7 @@ and duplicate observations fail the job.
     Its overflow and fold tests also exercise native assertions without the
     tools. Only a pinned run covers their formal comparisons.
   - Scheduled writes and branch histories: `OrderedWriteOutcomeTests`,
-    `ScheduledWriteHistoryTests`, `ScheduledBranchHistoryTests`,
-    `NestedAlternativeOutcomeTests` and `ChoiceEvaluationFailureTests`.
+    `ScheduledWriteHistoryTests` and `NestedAlternativeOutcomeTests`.
     `ParameterizedWriteFormalTests`, `TypedFailurePayloadTests` and
     `ConfiguredWireActionDomainTests` extend `ExecutableFieldIdentityTests`.
     Select the enclosing suite to include all three.
