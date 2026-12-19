@@ -16,11 +16,6 @@ struct ReachabilityExportModel {
 
     @TLAName("Positive") @Reachable var positive: Bool { value > 0 }
     @TLAName("BeyondLimit") @Reachable var beyondLimit: Bool { value > 2 }
-    @StateView var levelKey: Pair<Int, Int> { Pair(first: value, second: Checking.level) }
-
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("levelView", checking: [], deadlock: nil, view: .levelKey)]
-    }
 }
 
 @TLAName("FailingExport") @TLAModel

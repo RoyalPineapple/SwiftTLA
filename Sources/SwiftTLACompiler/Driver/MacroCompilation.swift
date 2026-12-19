@@ -74,8 +74,6 @@ package struct GeneratedSurface: Sendable {
         package var isGeneric = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
-        /// The model writes `Checking`, so the machine binds the search level around the author's code.
-        package var readsCheckingLevel = false
         /// The process function, when the machine can run it to learn which turn follows a turn.
         package var process: Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
@@ -210,11 +208,10 @@ package final class MacroCompilation: Sendable {
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
     /// with no Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
-    /// The process's turns are the member's inside steps. A system has no search level to give a member, so a model
-    /// that reads `Checking.level` is none.
+    /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
         guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
-              surface.authoredStruct?.readsCheckingLevel == false, !isParameterlessRefinementTarget else { return false }
+              !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in

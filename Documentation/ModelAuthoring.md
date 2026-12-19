@@ -370,7 +370,7 @@ even where another part decides the answer. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. `isEnabled(.next)` in a claim asks whether some action
 can step from the claim's state. A temporal property cannot read
-`Checking.level` or `wasOnlyRequest`: it is checked on whole behaviors.
+`wasOnlyRequest`: it is checked on whole behaviors.
 
 ### Constraints
 

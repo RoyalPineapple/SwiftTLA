@@ -18,8 +18,7 @@ package func publishedPorts() -> PortCatalog {
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [Node.self, CacheState.self, Command.self],
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
-                          "bosco-bosco": votes, "bosco-apbosco": votes,
-                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
+                          "bosco-bosco": votes, "bosco-apbosco": votes],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
 }
@@ -53,7 +52,6 @@ private let models: [PortModel] = [
     .init(id: "dijkstra-scholten", file: "ewd687a/DijkstraScholten.swift", scenarios: { try [DijkstraScholtenChecks.counters, DijkstraScholtenChecks.twoProcesses, DijkstraScholtenChecks.unfairTwoProcesses] }),
     .init(id: "dijkstra-mutex", file: "dijkstra-mutex/DijkstraMutex.swift", scenarios: { DijkstraMutexChecks.scenarios }),
     .init(id: "ewd840", file: "ewd840/EWD840.swift", scenarios: { EWD840Checks.scenarios }),
-    .init(id: "ewd840-anim", file: "ewd840/EWD840Animation.swift", scenarios: { [EWD840AnimationChecks.ewd840_anim] }),
     .init(id: "echo", file: "echo/Echo.swift", scenarios: { try [EchoChecks.mcEcho] }),
     .init(id: "ewd998", file: "ewd998/EWD998Termination.swift", scenarios: { [EWD998TerminationChecks.asyncTerminationDetection] }),
     .init(id: "sync-termination-detection", file: "ewd840/SyncTerminationDetection.swift", scenarios: { SyncTerminationDetectionChecks.scenarios }),

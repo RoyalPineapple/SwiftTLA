@@ -73,9 +73,7 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
   exports the canonical PlusCal corpus. It includes the fair Graph 7 Live
   counterexample replay and the local counting checks.
 - `upstream` runs UpstreamParityTests in Release.
-- `scenarios` runs every registered scenario in Release. EWD840 Animation
-  follows its simulation selection and must replay the AnimInv violation.
-  The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
+- `scenarios` runs every registered scenario in Release. The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
   Graph 7 requires 100,000, and ElevatorSafetyLarge checks all 390,625 starts
   and ten million states. Unfinished checks remain undetermined. Set
   `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation

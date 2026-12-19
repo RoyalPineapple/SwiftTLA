@@ -363,10 +363,9 @@ extension SwiftEmitter {
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
-    /// machine's state is the struct's stored properties and, for a process, where the process stands, and the struct
-    /// needs nothing from a check, such as `Checking.level`.
+    /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
-        guard model.loadsAuthoredState, let authored = model.surface.authoredStruct, !authored.readsCheckingLevel,
+        guard model.loadsAuthoredState, let authored = model.surface.authoredStruct,
               authored.process?.procedures == nil,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.

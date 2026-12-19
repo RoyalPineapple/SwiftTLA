@@ -3346,10 +3346,8 @@
         {
           "path": "specifications/ewd840/EWD840_anim.tla",
           "role": "configured root",
-          "reason": "This is a behavioral variant, not just an output wrapper: AnimInit fixes tpos=N-1 and introduces history, while AnimNext updates history for each action. The generated typed model and N=9 model-owned simulation scenario select AnimInv, disable deadlock, and expect a safety failure; both hosted paths match that sampled outcome with retained witnesses at 77ef17da. This is not complete-graph parity. The output-only SVG alias is retained with SVG.tla from tlaplus/CommunityModules@4c5f27346a94a8b54b432a990fd6804080baea00.",
-          "implementations": [
-            "Sources/UpstreamPorts/ewd840/EWD840Animation.swift"
-          ],
+          "reason": "Not ported. Its one check, AnimInv, bounds the animation by TLCGet(\"level\"), and Swift models have no word for the search level. AnimInit and the history updates add no other claim to check.",
+          "implementations": [],
           "dispositionComplete": true
         },
         {
@@ -3438,20 +3436,14 @@
           "module": "specifications/ewd840/EWD840_anim.tla",
           "configuration": "specifications/ewd840/EWD840_anim.cfg",
           "required": true,
-          "status": "implemented",
+          "status": "missing",
           "upstreamMode": {
             "simulate": {
               "traceCount": 100
             }
           },
           "upstreamExpectedResult": "safety failure",
-          "implementations": [
-            {
-              "file": "Sources/UpstreamPorts/ewd840/EWD840Animation.swift",
-              "scenario": "EWD840_anim",
-              "caseID": "ewd840-anim-0"
-            }
-          ],
+          "implementations": [],
           "evidence": []
         },
         {

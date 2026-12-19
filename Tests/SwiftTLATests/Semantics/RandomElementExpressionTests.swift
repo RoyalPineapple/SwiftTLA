@@ -11,18 +11,6 @@ struct RandomElementExpressionTests {
         }
     }
 
-    @Test("level-dependent random guard uses generated Swift and renders TLC RandomElement")
-    func generatedGuard() throws {
-        let machine = try CheckingLevelRandomElementModel.Machine.makeMachine()
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        try context.advanceLevel()
-        let successors = try machine.successors(checking: &context)
-        #expect(successors.count == 1)
-        #expect(successors.first?.machine.state.value == 1)
-        let tla = try compiledFixture(CheckingLevelRandomElementModel.self, in: "RandomElementFixtures.swift").render().tlaBundle.tla
-        #expect(tla.contains("RandomElement(1..TLCGet(\"level\"))"))
-    }
-
     @Test("an authored random draw gives one member to every oneOf choice of the step")
     func authoredDrawIsStableAcrossRuns() throws {
         var successors: [(choice: Int, drawn: Int)] = []

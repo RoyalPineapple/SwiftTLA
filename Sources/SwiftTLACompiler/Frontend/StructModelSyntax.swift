@@ -128,9 +128,6 @@ package struct StructModelSyntax {
                 parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
             })
         }) { first, _ in first }
-        // `Checking.level` is the level of the state in the checker's search. The machine binds it around the author's code
-        // only for a model that writes it somewhere: a helper the action or the claim calls may read it.
-        facts.readsCheckingLevel = model.memberBlock.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         facts.defaultsChoose = stateFields.contains { field in
             field.decl.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.tokens(viewMode: .sourceAccurate)
                 .contains { $0.text == ModelPrimitive.anyOf.rawValue } == true
@@ -167,8 +164,6 @@ package struct StructModelSyntax {
     }
 
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
-    /// An invariant is checked at the level its state was found at, and the machine binds that level for `Checking.level`.
-    /// A reachability goal is checked with no level, so a model that writes `Checking` keeps its goals in generated code.
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
         Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
     }
@@ -177,9 +172,8 @@ package struct StructModelSyntax {
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
-        let readsLevelWithoutOne = role != .invariant && tokens.contains("Checking")
         // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
-        guard !readsLevelWithoutOne, !tokens.contains("wasOnlyRequest") else { return [] }
+        guard !tokens.contains("wasOnlyRequest") else { return [] }
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil

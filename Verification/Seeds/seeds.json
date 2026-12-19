@@ -1298,7 +1298,7 @@
     "find": "        if case .simulation = scenario.checkingMode {\n            throw NativeValidationRunnerError.unavailable(\"simulation requires sampled validation\")\n        }\n        let rendered = try renderCorpusValidation(scenario, rendered: supplied)",
     "replace": "        let rendered = try renderCorpusValidation(scenario, rendered: supplied)",
     "expect_layer": "tests",
-    "expect_test": "EWD840AnimationCorpusExecutionTests/graphRunnerRejectsSimulation",
+    "expect_test": "NativeSampledValidationTests/graphRunnerRejectsSimulation",
     "why": "The graph runner ignores the published simulation request and reaches the one-state cap instead of rejecting the unsupported mode."
   },
   {

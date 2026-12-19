@@ -77,7 +77,7 @@ invariant, or a miscompiled invariant, that is weaker than upstream's but still
 holds on every reachable state produces the same "satisfied" verdict and
 passes. Graph equality protects states and transitions, not property text.
 
-**Seven upstream comparisons rewrite the upstream states first.** For these
+**Six upstream comparisons rewrite the upstream states first.** For these
 cases the port stores a variable in a different shape from upstream. The
 `upstream-parity` job rewrites each upstream TLC state into the port's shape
 before comparing it with the generated-TLA graph. The rewrites are declared in
@@ -93,7 +93,6 @@ and applied only to the upstream reference graph, in `readBinary` in
 | `dining-philosophers`, `ap-dining-philosophers` | `hungry`, a per-process sequence of Booleans | Renamed to `philosopher`; element *i* becomes the one-field record `[hungry \|-> hungry[i]]`. |
 | `readers-writers`, `ap-readers-writers` | `waiting`, a sequence of pairs | Each pair `<<k, a>>` becomes the record `[kind \|-> k, actor \|-> a]`. Sequence order is kept. |
 | `bosco-bosco`, `bosco-apbosco` | `sent`, a set of pairs; `rcvd`, a per-process sequence of sets of pairs | Each pair `<<s, e>>` becomes `[sender \|-> s, echo \|-> e]`. Set elements are re-sorted into canonical order. |
-| `ewd840-anim-0` | `history`, a triple | `<<s, r, a>>` becomes `[lastSender \|-> s, lastRecipient \|-> r, action \|-> a]`. |
 
 Each rewrite maps every tuple slot to exactly one named field and drops no
 participant, field, or value. A state that does not have the declared shape,
