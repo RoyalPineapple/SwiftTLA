@@ -236,8 +236,10 @@ package enum WiredSystemSyntax {
         // state, and a wiring line cannot name it.
         let marked = try stored.filter { try memberMark($0.variable) }
         let markedNames = Set(marked.map(\.name))
-        let named: [(handle: String, source: Syntax)] = wires.flatMap { [($0.senderHandle, Syntax($0.call)),
-            ($0.receiverHandle, Syntax($0.call))] } + lines.map { ($0.memberHandle, $0.source) }
+        let wireEnds: [(handle: String, source: Syntax)] = wires.flatMap { wire in
+            [(wire.senderHandle, Syntax(wire.call)), (wire.receiverHandle, Syntax(wire.call))]
+        }
+        let named: [(handle: String, source: Syntax)] = wireEnds + lines.map { ($0.memberHandle, $0.source) }
             + ignored.map { ($0.memberHandle, Syntax($0.call)) }
         if let unmarked = named.first(where: { !markedNames.contains($0.handle) && $0.handle != ownRole }),
            stored.contains(where: { $0.name == unmarked.handle }) {
