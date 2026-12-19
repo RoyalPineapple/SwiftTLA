@@ -58,7 +58,13 @@ final class Translator {
         }
         switch expression.kind {
         case .bool(let value): return plain(.bool(value))
-        case .int(let value): return plain(.int(value))
+        case .int(let value):
+            // TLC holds numbers in 32 bits and cannot even read a larger one, so a module with one
+            // could not be run there. (`-2147483648` is refused too: it is written as a negation.)
+            guard value <= Int(Int32.max) else {
+                throw ExportDefect("the number \(value) is larger than any TLC can hold (\(Int32.max)), so it cannot be exported")
+            }
+            return plain(.int(value))
         case .string(let value): return plain(.string(value))
         case .none:
             usesNone = true

@@ -316,6 +316,12 @@ import Testing
         #expect(module.contains("voter \\notin DOMAIN cast"))
     }
 
+    @Test func aNumberTLCCannotHoldIsNotExported() throws {
+        let source = "@TLAModel struct M {\n    var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
+        let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
+        #expect(throws: ExportDefect.self) { try model.exported() }
+    }
+
     @Test func positionsEndsAndExtremesBecomeTheCommittedModule() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let source = try String(contentsOf: folder.appendingPathComponent("Models/Shelf.swift"), encoding: .utf8)
