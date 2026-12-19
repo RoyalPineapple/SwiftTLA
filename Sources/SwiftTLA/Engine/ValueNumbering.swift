@@ -417,7 +417,7 @@ package struct ValueNumbering {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -1538,39 +1538,7 @@ package struct ValueNumbering {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: ValueNumbering.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try ValueNumbering.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try ValueNumbering.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -1580,63 +1548,6 @@ package struct ValueNumbering {
             case location4 = 4
             case location5 = 5
             case location6 = 6
-        }
-        public typealias SystemModel = ValueNumbering
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var admit: SwiftTLA.SystemAction<Action> {
-                .init(Action.admit)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var descend: SwiftTLA.SystemAction<Action> {
-                .init(Action.descend)
-            }
-            public var numberNode: SwiftTLA.SystemAction<Action> {
-                .init(Action.numberNode)
-            }
-            public var price: SwiftTLA.SystemAction<Action> {
-                .init(Action.price)
-            }
-            public var record: SwiftTLA.SystemAction<Action> {
-                .init(Action.record)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-
-        }
-
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> ValueNumbering {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: ValueNumbering) throws -> Self {
-            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1762,7 +1673,7 @@ extension ValueNumbering.State: SwiftTLA._AuthoredModelState {
 extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ValueNumbering: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
+extension ValueNumbering: SwiftTLA.ModelDefinition {
 }
 
 extension ValueNumbering {

@@ -527,7 +527,7 @@ package struct ShortestTraceSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -1897,39 +1897,7 @@ package struct ShortestTraceSearch {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: ShortestTraceSearch.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try ShortestTraceSearch.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try ShortestTraceSearch.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -1943,75 +1911,6 @@ package struct ShortestTraceSearch {
             case location8 = 8
             case location9 = 9
             case location10 = 10
-        }
-        public typealias SystemModel = ShortestTraceSearch
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var admit: SwiftTLA.SystemAction<Action> {
-                .init(Action.admit)
-            }
-            public var take: SwiftTLA.SystemAction<Action> {
-                .init(Action.take)
-            }
-            public var endSearch: SwiftTLA.SystemAction<Action> {
-                .init(Action.endSearch)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var admitState: SwiftTLA.SystemAction<Action> {
-                .init(Action.admitState)
-            }
-            public var scan: SwiftTLA.SystemAction<Action> {
-                .init(Action.scan)
-            }
-            public var discover: SwiftTLA.SystemAction<Action> {
-                .init(Action.discover)
-            }
-            public var startTrace: SwiftTLA.SystemAction<Action> {
-                .init(Action.startTrace)
-            }
-            public var walk: SwiftTLA.SystemAction<Action> {
-                .init(Action.walk)
-            }
-            public var extendTrace: SwiftTLA.SystemAction<Action> {
-                .init(Action.extendTrace)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-
-        }
-
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> ShortestTraceSearch {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: ShortestTraceSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges, pc: _model.pc)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ShortestTraceSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ShortestTraceSearch {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2137,7 +2036,7 @@ extension ShortestTraceSearch.State: SwiftTLA._AuthoredModelState {
 extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ShortestTraceSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
+extension ShortestTraceSearch: SwiftTLA.ModelDefinition {
 }
 
 extension ShortestTraceSearch {

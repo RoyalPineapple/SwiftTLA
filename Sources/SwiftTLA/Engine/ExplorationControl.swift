@@ -346,7 +346,7 @@ struct ExplorationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
         public typealias State = ExplorationControl.State
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
@@ -1697,39 +1697,7 @@ struct ExplorationControl {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: ExplorationControl.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try ExplorationControl.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try ExplorationControl.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -1750,96 +1718,6 @@ struct ExplorationControl {
             case location15 = 15
             case location16 = 16
             case location17 = 17
-        }
-        public typealias SystemModel = ExplorationControl
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var admitInitial: SwiftTLA.SystemAction<Action> {
-                .init(Action.admitInitial)
-            }
-            public var initialOverBudget: SwiftTLA.SystemAction<Action> {
-                .init(Action.initialOverBudget)
-            }
-            public var initialViolation: SwiftTLA.SystemAction<Action> {
-                .init(Action.initialViolation)
-            }
-            public var initialReachability: SwiftTLA.SystemAction<Action> {
-                .init(Action.initialReachability)
-            }
-            public var initialEvaluationFailure: SwiftTLA.SystemAction<Action> {
-                .init(Action.initialEvaluationFailure)
-            }
-            public var finishAdmission: SwiftTLA.SystemAction<Action> {
-                .init(Action.finishAdmission)
-            }
-            public var noInitialStates: SwiftTLA.SystemAction<Action> {
-                .init(Action.noInitialStates)
-            }
-            public var startLayer: SwiftTLA.SystemAction<Action> {
-                .init(Action.startLayer)
-            }
-            public var takeSource: SwiftTLA.SystemAction<Action> {
-                .init(Action.takeSource)
-            }
-            public var discoverSuccessor: SwiftTLA.SystemAction<Action> {
-                .init(Action.discoverSuccessor)
-            }
-            public var successorOverBudget: SwiftTLA.SystemAction<Action> {
-                .init(Action.successorOverBudget)
-            }
-            public var successorViolation: SwiftTLA.SystemAction<Action> {
-                .init(Action.successorViolation)
-            }
-            public var successorReachability: SwiftTLA.SystemAction<Action> {
-                .init(Action.successorReachability)
-            }
-            public var successorEvaluationFailure: SwiftTLA.SystemAction<Action> {
-                .init(Action.successorEvaluationFailure)
-            }
-            public var recordEvaluationFailure: SwiftTLA.SystemAction<Action> {
-                .init(Action.recordEvaluationFailure)
-            }
-            public var finishSource: SwiftTLA.SystemAction<Action> {
-                .init(Action.finishSource)
-            }
-            public var exhaust: SwiftTLA.SystemAction<Action> {
-                .init(Action.exhaust)
-            }
-            public var exhaustAfterFailure: SwiftTLA.SystemAction<Action> {
-                .init(Action.exhaustAfterFailure)
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-
-        }
-
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> ExplorationControl {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: ExplorationControl) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ExplorationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExplorationControl {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1960,7 +1838,7 @@ extension ExplorationControl.State: SwiftTLA._AuthoredModelState {
 extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ExplorationControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
+extension ExplorationControl: SwiftTLA.ModelDefinition {
 }
 
 extension ExplorationControl {

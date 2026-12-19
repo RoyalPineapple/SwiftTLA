@@ -383,7 +383,7 @@ package struct InitializationCertificate {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
@@ -1382,39 +1382,7 @@ package struct InitializationCertificate {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: InitializationCertificate.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try InitializationCertificate.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try InitializationCertificate.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -1423,60 +1391,6 @@ package struct InitializationCertificate {
             case location3 = 3
             case location4 = 4
             case location5 = 5
-        }
-        public typealias SystemModel = InitializationCertificate
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var admit: SwiftTLA.SystemAction<Action> {
-                .init(Action.admit)
-            }
-            public var cover: SwiftTLA.SystemAction<Action> {
-                .init(Action.cover)
-            }
-            public var certify: SwiftTLA.SystemAction<Action> {
-                .init(Action.certify)
-            }
-            public var compare: SwiftTLA.SystemAction<Action> {
-                .init(Action.compare)
-            }
-            public var finish: SwiftTLA.SystemAction<Action> {
-                .init(Action.finish)
-            }
-            public var Terminating: SwiftTLA.SystemAction<Action> {
-                .init(Action.Terminating)
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-
-        }
-
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> InitializationCertificate {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: InitializationCertificate) throws -> Self {
-            Self(execution: Snapshot(state: State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1579,7 +1493,7 @@ extension InitializationCertificate.State: SwiftTLA._AuthoredModelState {
 extension InitializationCertificate.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension InitializationCertificate: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
+extension InitializationCertificate: SwiftTLA.ModelDefinition {
 }
 
 extension InitializationCertificate {

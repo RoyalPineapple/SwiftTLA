@@ -54,7 +54,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testGeneratedActorSerializesConcurrentDuplicateRecords() async throws {
-        let actor = try CameraWorkflow.Machine.Actor(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        let actor = try await CameraWorkflow.Machine.Actor(configuration: .init(attemptLimit: 8, mediaLimit: 2)) { _, _, _ in }
         try await actor.send(.start)
         try await actor.send(.ready)
 

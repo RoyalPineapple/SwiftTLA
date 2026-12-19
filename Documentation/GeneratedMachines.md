@@ -341,12 +341,23 @@ returns. `session.close()` ends the session; every later send throws
 
 ## Actor
 
-`Actor` owns one generated machine. Actor isolation serializes `send(_:)`,
-and it exposes the same generated `State` and `Action`
-values. A separate `await actor.state` reads the state when that call runs.
-Other callers can send actions between the two calls. Its initializer accepts
-the same typed initial state as `makeMachine(_:)`. The counter below is the
-same declaration used by the SwiftUI view.
+`Actor` is the library's `MachineActor`, the same type for every model with an
+input. It owns one machine and runs it the way `send(_:)` does: each input as
+one step, then the inside steps the model picks until none can run, as one
+unbroken run. The initializer is `async`: it runs the startup turns of the
+model's process before it returns. Its initializers take the same
+configuration and the same typed initial state as `makeMachine`. A model with
+outputs needs a handler, `{ output, state, inbox in }`, called on the actor
+after the step that made each output; `inbox.send` sends an input back.
+
+`send` refuses an input before any step, and changes nothing, when the model
+does not take it now or when it is outside its `@In` domain
+(`MachineActorError.outOfDomain`). A run that fails after a committed step
+(the step budget, a step with several outcomes) stops the actor: the steps
+taken stand, and every later `send` throws `MachineActorError.stopped`. A
+separate `await actor.state` reads the state when that call runs. Other
+callers can send actions between the two calls. The counter below is the same
+declaration used by the SwiftUI view.
 
 **Example ID:** `generated-machine-actor`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/ActorAccess.swift`
@@ -357,9 +368,9 @@ same declaration used by the SwiftUI view.
 import SwiftTLA
 
 func runActorAccess() async throws {
-    let actor = try BoundedCounter.Machine.Actor()
+    let actor = try await IndependentCounter.Machine.Actor()
     try await actor.send(.advance)
-    let seeded = try BoundedCounter.Machine.Actor(.init(value: 0))
+    let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
 
     let actorState = await actor.state
     let seededState = await seeded.state

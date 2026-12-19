@@ -654,7 +654,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.LiveMachine, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1922,39 +1922,7 @@ struct SystemScheduling {
 
             return [:]
         }
-        public actor Actor {
-            private var machine: SystemScheduling.Machine
-
-            public init(configuration: Configuration) throws {
-                machine = try SystemScheduling.Machine.makeMachine(configuration: configuration)
-            }
-
-            public init(_ initial: State, configuration: Configuration) throws {
-                machine = try SystemScheduling.Machine.makeMachine(initial, configuration: configuration)
-            }
-
-            public var state: State {
-                machine.state
-            }
-
-
-            public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                try machine.isEnabled(action)
-            }
-
-            public func enabledActions() throws -> [Action] {
-                try machine.enabledActions()
-            }
-
-            public func send(_ action: Action) throws {
-                try machine.send(action)
-            }
-
-            /// Takes `action` as one step and nothing more, as the machine's `step(_:)` does.
-            public func step(_ action: Action) throws {
-                try machine.step(action)
-            }
-        }
+        public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
@@ -1964,216 +1932,6 @@ struct SystemScheduling {
             case location4 = 4
             case location5 = 5
             case location6 = 6
-        }
-        public typealias SystemModel = SystemScheduling
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var input: _SystemCall_input<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .input = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var accept: _SystemCall_accept<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .accept = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var refuse: _SystemCall_refuse<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .refuse = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var answer: _SystemCall_answer<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .answer = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var enable: _SystemCall_enable<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .enable = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var disable: _SystemCall_disable<Action> {
-                .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .disable = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public var pick: SwiftTLA.SystemAction<Action> {
-                .init(Action.pick)
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-            public static var input: Self {
-                Self()
-            }
-            public static var accept: Self {
-                Self()
-            }
-            public static var refuse: Self {
-                Self()
-            }
-            public static var answer: Self {
-                Self()
-            }
-            public static var enable: Self {
-                Self()
-            }
-            public static var disable: Self {
-                Self()
-            }
-        }
-        /// `input` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_input<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(box _a0: SwiftTLA.TLAValue.IntegerLiteralType, first _a1: SwiftTLA.TLAValue.IntegerLiteralType, second _a2: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.input(box: _a0, first: _a1, second: _a2))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_input<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `accept` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_accept<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(wire _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.accept(wire: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_accept<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `refuse` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_refuse<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(wire _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.refuse(wire: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_refuse<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `answer` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_answer<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(step _a0: SwiftTLA.TLAValue.IntegerLiteralType, sending _a1: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.answer(step: _a0, sending: _a1))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answer<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `enable` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_enable<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(step _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.enable(step: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_enable<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        /// `disable` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_disable<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(step _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
-                _lift.wrap(Action.disable(step: _a0))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_disable<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            public typealias input = (box: SwiftTLA.TLAValue.IntegerLiteralType, first: SwiftTLA.TLAValue.IntegerLiteralType, second: SwiftTLA.TLAValue.IntegerLiteralType)
-            public static func _decode_input(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> input {
-                try (box: SwiftTLA._systemDeliveryValue(_arguments, 0), first: SwiftTLA._systemDeliveryValue(_arguments, 1), second: SwiftTLA._systemDeliveryValue(_arguments, 2))
-            }
-            public typealias accept = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_accept(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> accept {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias refuse = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_refuse(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> refuse {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias answer = (step: SwiftTLA.TLAValue.IntegerLiteralType, sending: SwiftTLA.TLAValue.IntegerLiteralType)
-            public static func _decode_answer(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> answer {
-                try (step: SwiftTLA._systemDeliveryValue(_arguments, 0), sending: SwiftTLA._systemDeliveryValue(_arguments, 1))
-            }
-            public typealias enable = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_enable(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> enable {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias disable = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_disable(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> disable {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> SystemScheduling {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: SystemScheduling) throws -> Self {
-            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, overtaken: _model.overtaken)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2326,7 +2084,7 @@ extension SystemScheduling.State: SwiftTLA._AuthoredModelState {
 extension SystemScheduling.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension SystemScheduling: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
+extension SystemScheduling: SwiftTLA.ModelDefinition {
 }
 
 extension SystemScheduling {

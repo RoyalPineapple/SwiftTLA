@@ -89,6 +89,30 @@ struct MachineRun<Machine: LiveMachine> {
         return (number: chosen, outcome: outcome)
     }
 
+    /// The one run loop every way of running a model shares: the machine's `send`, a session's `send` and
+    /// `MachineActor`. It takes `input` as one step (no input: a startup run of inside steps only), then the inside
+    /// steps the model picks until none can run. After each step that made outputs it calls `deliver` with them, in
+    /// order, and the machine after that step. `committed` counts the steps taken, so a caller can tell an error
+    /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
+    /// state after its last step.
+    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int,
+                    deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        var run = MachineRun<Machine>()
+        var step: Outcome?
+        if let input {
+            step = try run.input(input, to: machine)
+        } else {
+            step = try run.next(after: machine)?.outcome
+        }
+        while let taken = step {
+            let outputs = try taken.requests.map(Machine._liveOutput)
+            machine = taken.machine
+            committed += 1
+            if !outputs.isEmpty { try deliver(outputs, machine) }
+            step = try run.next(after: machine)?.outcome
+        }
+    }
+
     /// The one outcome of a step an application takes.
     static func only(_ outcomes: [Outcome]) throws -> Outcome {
         guard let first = outcomes.first else { throw GeneratedMachineError.noMatchingSuccessor }
@@ -109,14 +133,9 @@ extension LiveMachine {
     /// last step.
     @discardableResult
     public mutating func send(_ action: Action) throws -> [Output] {
-        var run = MachineRun<Self>()
-        var step: MachineRun<Self>.Outcome? = try run.input(action, to: self)
         var outputs: [Output] = []
-        while let taken = step {
-            outputs += try taken.requests.map(Self._liveOutput)
-            self = taken.machine
-            step = try run.next(after: self)?.outcome
-        }
+        var committed = 0
+        try MachineRun.run(&self, input: action, committed: &committed) { made, _ in outputs += made }
         return outputs
     }
 
@@ -187,16 +206,14 @@ public final class MachineSession<Machine: LiveMachine> {
         guard SystemScheduling.takesInput(running: running) else { throw MachineRunError.sendInsideHandler }
         running = true
         defer { running = false }
-        var run = MachineRun<Machine>()
-        var step: MachineRun<Machine>.Outcome? = try run.input(action, to: machine)
-        while let taken = step {
-            let outputs = try taken.requests.map(Machine._liveOutput)
-            machine = taken.machine
-            if !outputs.isEmpty {
-                let state = try machine._liveState
-                for output in outputs { receive(output, state) }
-            }
-            step = try run.next(after: machine)?.outcome
+        // The run works on a copy, so a handler may read `machine`, which is already the machine after its step.
+        var current = machine
+        defer { machine = current }
+        var committed = 0
+        try MachineRun.run(&current, input: action, committed: &committed) { outputs, after in
+            machine = after
+            let state = try after._liveState
+            for output in outputs { receive(output, state) }
         }
     }
 

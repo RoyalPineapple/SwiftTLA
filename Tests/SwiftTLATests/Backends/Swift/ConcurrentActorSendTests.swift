@@ -4,7 +4,7 @@ import Testing
 struct ConcurrentActorSendTests {
     @Test("sends from many tasks are serialized: every increment counts and a once-enabled action commits once")
     func concurrentSendsAreSerialized() async throws {
-        let actor = try ConcurrentSendCounter.Machine.Actor()
+        let actor = try await ConcurrentSendCounter.Machine.Actor()
         let senders = 64
 
         let accepted = try await withThrowingTaskGroup(of: Bool.self, returning: Int.self) { group in

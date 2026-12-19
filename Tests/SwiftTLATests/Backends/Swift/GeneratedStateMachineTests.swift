@@ -131,7 +131,7 @@ struct GeneratedStateMachineTests {
         let expectedBefore = machine.state
         try machine.step(.transfer(source: 2, destination: 20, amount: 200))
 
-        let actor = try ThreeParameterActionMachine.Machine.Actor()
+        let actor = try await ThreeParameterActionMachine.Machine.Actor()
         let actedBefore = await actor.state
         try await actor.send(.transfer(source: 2, destination: 20, amount: 200))
         let actedAfter = await actor.state
@@ -152,9 +152,10 @@ struct GeneratedStateMachineTests {
         }
         #expect(machine.state == machineBefore)
 
-        let actor = try ThreeParameterActionMachine.Machine.Actor()
+        let actor = try await ThreeParameterActionMachine.Machine.Actor()
         let actorBefore = await actor.state
-        await #expect(throws: GeneratedMachineError.self) {
+        // 30 is outside the parameter's domain: the actor refuses it before any step.
+        await #expect(throws: MachineActorError.outOfDomain) {
             try await actor.send(.transfer(source: 2, destination: 30, amount: 200))
         }
         #expect(await actor.state == actorBefore)
