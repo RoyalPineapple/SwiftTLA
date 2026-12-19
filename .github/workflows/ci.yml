@@ -134,13 +134,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Run the external assignment and overflow contract
+      # The documented client package, built from outside the repository's own package, runs all of
+      # its tests here, as apple-client runs them on macOS.
+      - name: Run the documented client's tests on Linux
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: |
           set -euo pipefail
           swift --version
-          swift test -j 3 --filter 'copiesUseTheWorkingState|hourRangePreservesBounds' 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
-          grep -Eq 'Test run with 2 tests .*passed' "$RUNNER_TEMP/portable-spec.log"
+          swift test -j 3 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/portable-spec.log"
       # The unit tests compile the consumer products against their own build of SwiftTLA.
       # This step is the one clean build of a consumer from outside, through SwiftPM.
       - name: Build and run an external consumer through SwiftPM
@@ -284,6 +286,8 @@ jobs:
           # One saved copy per dependency set. A checkout gives every source file of this package a new
           # modification time, so SwiftPM rebuilds this package's targets and reuses only the dependencies.
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+          # A change to this file or the dependencies still starts from the last saved dependency builds.
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
 
       - name: Run complete Swift test suite
         timeout-minutes: ${{ matrix.suite == 'scenarios' && 340 || 115 }}
@@ -291,7 +295,7 @@ jobs:
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            ordinary) configuration=debug; selection=(--filter SwiftTLATests) ;;
+            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests') ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|ClientCentricModuleTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios) selection=(--filter ScenarioValidationTests) ;;
@@ -327,14 +331,19 @@ jobs:
               launch=(bash scripts/run-with-swift-resource-monitor.sh "${launch[@]}" -Xswiftc -gline-tables-only)
             fi
           fi
-          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}" --no-parallel "${selection[@]}" \
+          flags=(--configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}")
+          # The macro plugins (and the swift-syntax they link) run once per expanded declaration, so
+          # most of a debug test build is spent inside unoptimized plugins. Optimize the build tools
+          # only, keeping their assertions; the code under test stays a debug build.
+          flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
+          # The product tests run in parallel, as Swift Testing does by default; a suite that needs
+          # order says so with `.serialized`. The manual upstream lanes keep running one test at a time.
+          serial=()
+          [[ '${{ matrix.suite }}' == ordinary ]] || serial=(--no-parallel)
+          "${launch[@]}" "${flags[@]}" "${serial[@]}" "${selection[@]}" \
             2>&1 | tee .build/test-diagnostics/swift-test.log
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
-
-      - name: Require the committed engine machines to be what the current compiler generates
-        if: matrix.suite == 'ordinary'
-        run: scripts/generate-engine-machines.sh --check
 
       - name: Require semantic probes against pinned TLC
         if: matrix.suite == 'ordinary'
@@ -349,7 +358,7 @@ jobs:
           selection=$(python3 scripts/check-semantic-probes.py --filter)
           test -n "$selection"
           result=0
-          swift test --skip-build --no-parallel --filter "$selection" 2>&1 | tee "$log" || result=$?
+          swift test --skip-build --filter "$selection" 2>&1 | tee "$log" || result=$?
           python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$result"
 
@@ -378,6 +387,25 @@ jobs:
           path: .build/test-diagnostics
           if-no-files-found: error
           retention-days: 14
+
+  engine-machines:
+    # Its own job, so the generator's build runs beside the test build instead of after it.
+    name: Require the committed engine machines to be what the current compiler generates
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      # Reads the dependency builds swift-test-suites saves; only that job saves them.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
+      - run: scripts/generate-engine-machines.sh --check
 
   canonical-corpus-export:
     # A required check, so it reports on every run. The export itself is an upstream example
@@ -408,7 +436,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, portable-spec, apple-client]
+    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, apple-client]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -423,17 +451,19 @@ jobs:
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
           APPLE: ${{ needs.apple-client.result }}
+          ENGINE: ${{ needs.engine-machines.result }}
         run: |
           set -euo pipefail
           echo "$RESULTS"
           test "$CHANGES" = success
           test "$DOCUMENTATION" = success
           test "$LINT" = success
-          # A prose-only pull request skips all three suites; any other run must pass all three.
+          # A prose-only pull request skips these jobs; any other run must pass all of them.
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
           test "$APPLE" = "$expected"
+          test "$ENGINE" = "$expected"
 
   apple-client:
     needs: changes
