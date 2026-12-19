@@ -5,7 +5,7 @@ final class Translator {
     let model: Model
     let names: Names
     private(set) var modules: Set<StandardModule> = []
-    private(set) var usesPrelude = false
+    private(set) var prelude: Set<Prelude> = []
     private(set) var usesNone = false
 
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
@@ -160,7 +160,7 @@ final class Translator {
         case .apply(let op, let operands):
             let rule = op.rule
             if let module = rule.module { modules.insert(module) }
-            if rule.usesPrelude { usesPrelude = true }
+            if let needed = rule.prelude { prelude.insert(needed) }
             if rule.usesNone { usesNone = true }
             var parts: [Translated] = []
             for operand in operands { parts.append(try self.expression(operand, scope)) }

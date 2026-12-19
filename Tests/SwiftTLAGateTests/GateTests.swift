@@ -174,6 +174,10 @@ import Testing
             "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set.", "[1, 2]"),
         ("var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
             "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.", "map"),
+        ("var a: [Int] = []\n    var b: [Int] { a.reversed() }", "`.reversed(...)` on array(int) is not in the subset.", "reversed"),
+        ("var s: Set<Bool> = []\n    var b: Bool { s.min()! }", "`.min()` is for a set or an array of `Int` in the subset.", "min"),
+        ("var a = 0\n    var b: Int { min(a, 1, 2) }", "`min` takes two `Int`s in the subset.", "min(a, 1, 2)"),
+        ("var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
         ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
         ("var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
             "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
@@ -307,6 +311,25 @@ import Testing
         #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
         // `d[k] == nil` is a test for the key.
         #expect(module.contains("voter \\notin DOMAIN cast"))
+    }
+
+    @Test func positionsEndsAndExtremesBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Shelf.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Shelf.swift")
+        #expect(result.diagnostics.isEmpty)
+        #expect(result.models.count == 2)
+        for model in result.models {
+            let committed = folder.appendingPathComponent("Exported/\(model.name.swift).tla")
+            #expect(try model.exported().tla == (try String(contentsOf: committed, encoding: .utf8)))
+        }
+        let module = try #require(result.models.first).exported().tla
+        // The least member is chosen by its order, not by how a set happens to be stored.
+        #expect(module.contains("SwiftMin(s) == CHOOSE x \\in s : \\A y \\in s : x <= y"))
+        // A module carries only the definitions it uses.
+        #expect(!module.contains("SwiftDiv"))
+        // `insert(_:at:)` stops the program unless the position is an index or the length.
+        #expect(module.contains("=> position \\in 0..Len(row)\n"))
     }
 
     @Test func collectionOperationsBecomeTheCommittedModule() throws {

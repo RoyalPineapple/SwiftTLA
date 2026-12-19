@@ -13,6 +13,8 @@ Printer ok 55
 PrinterUnguarded violates print_defined
 Seats ok 2
 SeatsAmbiguous violates take_defined
+Shelf ok 624
+ShelfUnguarded violates take_defined
 Tank ok 8
 Thermostat ok 23
 ThermostatUnguarded violates shareIsOne_defined

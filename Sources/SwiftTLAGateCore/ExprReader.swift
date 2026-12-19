@@ -91,6 +91,10 @@ struct ExprReader {
                     return try apply(.arraySubscript, [receiver, access.declName.baseName.text == "first" ? .int(0, at: at) : last], node, at)
                 }
             }
+            // `s.min()!` and `s.max()!` are the least and greatest member, which must be there.
+            if let call = unwrap.expression.as(FunctionCallExprSyntax.self), let (op, members) = try extreme(call, &scope) {
+                return try apply(op, [members], node, at)
+            }
             return try apply(.optionalUnwrap, [try read(unwrap.expression, &scope)], node, at)
         }
         if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
@@ -217,6 +221,11 @@ struct ExprReader {
             let held = try apply(.optionalSome, [try apply(.arraySubscript, [value, index], access, at)], access, at)
             return try malformed(access) { () throws(Expr.Malformed) in try .conditional(empty, try .none(element, at: at), held, at: at) }
         }
+        // `xs.indices`: the positions, as the set of them.
+        if case .array = value.type, name == "indices" {
+            let at = span(access)
+            return try apply(.halfOpenRange, [.int(0, at: at), try apply(.arrayCount, [value], access, at)], access, at)
+        }
         guard let op = Subset.property(name, on: value.type) else {
             throw refuse(access.declName, "`.\(name)` on \(value.type) is not in the subset.")
         }
@@ -300,12 +309,36 @@ struct ExprReader {
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
         if let made = try dictionary(call, &scope) { return made }
-        // `Array(xs.dropFirst())`: the array without its first element, empty if it was empty.
+        // `Array(xs.dropFirst())` and its kin: a new array from part of another.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array", call.arguments.count == 1,
-            let dropped = call.arguments.first?.expression.as(FunctionCallExprSyntax.self), dropped.arguments.isEmpty,
-            let access = dropped.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "dropFirst",
-            let base = access.base {
-            return try apply(.arrayDroppingFirst, [try read(base, &scope)], call, at)
+            let inner = call.arguments.first?.expression.as(FunctionCallExprSyntax.self), inner.trailingClosure == nil,
+            let access = inner.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base,
+            let view = Subset.views[access.declName.baseName.text] {
+            let receiver = try read(base, &scope)
+            guard case .array = receiver.type else {
+                throw refuse(access.declName, "`Array(....\(access.declName.baseName.text)(...))` takes an array in the subset.")
+            }
+            guard view.takesCount else {
+                guard inner.arguments.isEmpty else {
+                    throw refuse(inner, "`.\(access.declName.baseName.text)()` takes no count in the subset.")
+                }
+                return try apply(view.op, [receiver], call, at)
+            }
+            guard inner.arguments.count == 1, let count = inner.arguments.first, count.label == nil else {
+                throw refuse(inner, "Write `Array(values.\(access.declName.baseName.text)(count))`.")
+            }
+            return try apply(view.op, [receiver, try read(count.expression, &scope, expecting: .int)], call, at)
+        }
+        // `min(a, b)`, `max(a, b)` and `abs(x)`, unless the model has a function of that name.
+        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let op = Subset.free[callee.baseName.text],
+            scope.function(callee.baseName.text) == nil {
+            let wanted = op == .intAbsolute ? 1 : 2
+            guard call.trailingClosure == nil, call.arguments.count == wanted, call.arguments.allSatisfy({ $0.label == nil }) else {
+                throw refuse(call, "`\(callee.baseName.text)` takes \(wanted == 1 ? "one `Int`" : "two `Int`s") in the subset.")
+            }
+            var values: [Expr] = []
+            for argument in call.arguments { values.append(try read(argument.expression, &scope, expecting: .int)) }
+            return try apply(op, values, call, at)
         }
         // `Point(x: 1, y: 2)`: a struct from a value for each stored property, in order.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let declared = records[callee.baseName.text] {
@@ -356,6 +389,12 @@ struct ExprReader {
             guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, "`.\(name) { }` is not in the subset.") }
             return try quantified(quantifier, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
         }
+        // `s.min()` and `s.max()`: `nil` when there is nothing to choose from.
+        if let (op, members) = try extreme(call, &scope) {
+            let empty = try apply(.setIsEmpty, [members], call, at)
+            let held = try apply(.optionalSome, [try apply(op, [members], call, at)], call, at)
+            return try malformed(call) { () throws(Expr.Malformed) in try .conditional(empty, try .none(.int, at: at), held, at: at) }
+        }
         guard call.arguments.count == 1, let only = call.arguments.first else {
             throw refuse(access.declName, "`.\(name)(...)` on \(receiver.type) is not in the subset.")
         }
@@ -376,6 +415,18 @@ struct ExprReader {
         }
         let expected = op == .setContains ? receiver.type.element : receiver.type
         return try apply(op, [receiver, try read(only.expression, &scope, expecting: expected)], call, at)
+    }
+
+    /// `base.min()` or `base.max()` on a set or an array of `Int`: the operation and the members
+    /// it chooses among. `nil` when the call is something else.
+    private func extreme(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> (Op, Expr)? {
+        guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+            let base = access.base, let op = Subset.extremes[access.declName.baseName.text]
+        else { return nil }
+        let receiver = try read(base, &scope)
+        if receiver.type == .set(.int) { return (op, receiver) }
+        if receiver.type == .array(.int) { return (op, try apply(.arrayElements, [receiver], call, span(call))) }
+        throw refuse(access.declName, "`.\(access.declName.baseName.text)()` is for a set or an array of `Int` in the subset.")
     }
 
     /// The two ways to make a dictionary from its keys:

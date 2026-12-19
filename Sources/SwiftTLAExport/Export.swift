@@ -147,7 +147,7 @@ extension Model {
         }
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
-        if translate.usesPrelude { declarations.insert(contentsOf: Prelude.declarations, at: preludeAt) }
+        declarations.insert(contentsOf: Prelude.closure(of: translate.prelude).map(\.declaration), at: preludeAt)
         if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)

@@ -67,6 +67,15 @@ struct StmtReader {
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
         }
         if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
+        // `d[k] = nil` takes the key out, whatever the values are.
+        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
+            infix.rightOperand.is(NilLiteralExprSyntax.self), let keyed = infix.leftOperand.as(SubscriptCallExprSyntax.self),
+            keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil {
+            let target = try place(keyed.calledExpression, &scope)
+            if case .dictionary(let key, _) = target.type {
+                return [try change(target, .dictRemoving, [try expressions.read(only.expression, &scope, expecting: key)], infix, at)]
+            }
+        }
         if let infix = expression.as(InfixOperatorExprSyntax.self) {
             let target = try place(infix.leftOperand, &scope)
             let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
@@ -89,9 +98,19 @@ struct StmtReader {
             let name = access.declName.baseName.text
             let target = try place(base, &scope)
             do {
-                if name == "removeFirst", call.arguments.isEmpty, case .array = target.type {
-                    let rest = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(.arrayRemovingFirst, [old], at: at) }
-                    return [.assign(target.id, rest, at)]
+                let labels = call.arguments.map { $0.label?.text }
+                let arguments = call.arguments.map(\.expression)
+                switch (target.type, name, labels) {
+                case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
+                case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
+                case (.array, "remove", ["at"]):
+                    return [try change(target, .arrayRemovingAt, [try expressions.read(arguments[0], &scope, expecting: .int)], call, at)]
+                case (.array(let element), "insert", [nil, "at"]):
+                    let value = try expressions.read(arguments[0], &scope, expecting: element)
+                    return [try change(target, .arrayInserting, [value, try expressions.read(arguments[1], &scope, expecting: .int)], call, at)]
+                case (.dictionary(let key, _), "removeValue", ["forKey"]):
+                    return [try change(target, .dictRemoving, [try expressions.read(arguments[0], &scope, expecting: key)], call, at)]
+                default: break
                 }
                 guard call.arguments.count == 1, let only = call.arguments.first, only.label == nil else {
                     throw expressions.refuse(call, "`.\(name)` as a statement is not in the subset.")
@@ -156,6 +175,17 @@ struct StmtReader {
             } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
         default:
             throw expressions.refuse(only, "This kind of condition is not in the subset.")
+        }
+    }
+
+    /// The place gets what `op` gives for its old value and `operands`.
+    private func change(
+        _ target: Place, _ op: Op, _ operands: [Expr], _ node: some SyntaxProtocol, _ at: SourceSpan
+    ) throws(Refusal) -> Stmt {
+        do {
+            return .assign(target.id, try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old] + operands, at: at) }, at)
+        } catch {
+            throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).")
         }
     }
 

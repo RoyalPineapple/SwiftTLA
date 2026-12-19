@@ -1,29 +1,80 @@
-/// Definitions a module carries when it uses a Swift operation that TLA+ spells differently.
-///
-/// Swift's `/` rounds toward zero and `%` takes the sign of the dividend. TLA+'s `\div` rounds
-/// down. The two agree on operands that are not negative, so the definitions divide absolute
-/// values and put the sign back.
-enum Prelude {
-    static let absolute = TLAName("SwiftAbs")!
-    static let quotient = TLAName("SwiftDiv")!
-    static let remainder = TLAName("SwiftRem")!
+/// Definitions a module carries when it uses a Swift word that TLA+ spells differently. A module
+/// gets only the ones it uses, and the ones those need.
+enum Prelude: CaseIterable {
+    /// Swift's `/` rounds toward zero and `%` takes the sign of the dividend. TLA+'s `\div`
+    /// rounds down. The two agree on operands that are not negative, so the definitions divide
+    /// absolute values and put the sign back.
+    case absolute, quotient, remainder
+    /// The least and the greatest member of a set of integers that is not empty.
+    case minimum, maximum
+    /// A sequence back to front.
+    case reversed
+    /// A function without one key of its domain; the same function when the key is not there.
+    case removingKey
+
     /// `nil`. It is a model value: the configuration sets it to itself, and TLC treats it as
     /// equal to nothing but itself.
     static let none = TLAName("None")!
-    static let names = [absolute, quotient, remainder, none]
+    static let names = allCases.map(\.name) + [none]
 
-    static var declarations: [TLADeclaration] {
-        let n = TLAName("n")!, a = TLAName("a")!, b = TLAName("b")!
+    var name: TLAName {
+        switch self {
+        case .absolute: TLAName("SwiftAbs")!
+        case .quotient: TLAName("SwiftDiv")!
+        case .remainder: TLAName("SwiftRem")!
+        case .minimum: TLAName("SwiftMin")!
+        case .maximum: TLAName("SwiftMax")!
+        case .reversed: TLAName("SwiftReversed")!
+        case .removingKey: TLAName("SwiftRemovingKey")!
+        }
+    }
+
+    /// The definitions this one is written with.
+    var needs: [Prelude] {
+        switch self {
+        case .quotient: [.absolute]
+        case .remainder: [.quotient]
+        default: []
+        }
+    }
+
+    /// `used` and everything it needs, in the order a module declares them.
+    static func closure(of used: Set<Prelude>) -> [Prelude] {
+        var all = used
+        var waiting = Array(used)
+        while let next = waiting.popLast() {
+            for needed in next.needs where all.insert(needed).inserted { waiting.append(needed) }
+        }
+        return allCases.filter(all.contains)
+    }
+
+    var declaration: TLADeclaration {
+        let n = TLAName("n")!, a = TLAName("a")!, b = TLAName("b")!, s = TLAName("s")!, i = TLAName("i")!
+        let x = TLAName("x")!, y = TLAName("y")!, d = TLAName("d")!, k = TLAName("k")!
         func negative(_ name: TLAName) -> TLA { .infix(.less, .name(name), .int(0)) }
-        let magnitude = TLA.infix(.integerDivision, .call(absolute, [.name(a)]), .call(absolute, [.name(b)]))
-        return [
-            .define(absolute, parameters: [n], as: .ifThenElse(negative(n), .prefix(.negate, .name(n)), .name(n))),
-            .define(
-                quotient, parameters: [a, b],
-                as: .ifThenElse(.infix(.equal, negative(a), negative(b)), magnitude, .prefix(.negate, magnitude))),
-            .define(
-                remainder, parameters: [a, b],
-                as: .infix(.minus, .name(a), .infix(.times, .name(b), .call(quotient, [.name(a), .name(b)]))))
-        ]
+        func extreme(_ order: TLAInfixOperator) -> TLA {
+            .choose(x, in: .name(s), .quantified(.forAll, y, in: .name(s), .infix(order, .name(x), .name(y))))
+        }
+        switch self {
+        case .absolute:
+            return .define(name, parameters: [n], as: .ifThenElse(negative(n), .prefix(.negate, .name(n)), .name(n)))
+        case .quotient:
+            let magnitude = TLA.infix(.integerDivision, .call(Prelude.absolute.name, [.name(a)]), .call(Prelude.absolute.name, [.name(b)]))
+            return .define(
+                name, parameters: [a, b], as: .ifThenElse(.infix(.equal, negative(a), negative(b)), magnitude, .prefix(.negate, magnitude)))
+        case .remainder:
+            return .define(
+                name, parameters: [a, b],
+                as: .infix(.minus, .name(a), .infix(.times, .name(b), .call(Prelude.quotient.name, [.name(a), .name(b)]))))
+        case .minimum: return .define(name, parameters: [s], as: extreme(.lessOrEqual))
+        case .maximum: return .define(name, parameters: [s], as: extreme(.greaterOrEqual))
+        case .reversed:
+            let length = TLA.call(TLAName("Len")!, [.name(s)])
+            let mirrored = TLA.infix(.minus, .infix(.plus, length, .int(1)), .name(i))
+            return .define(name, parameters: [s], as: .function(i, in: .infix(.range, .int(1), length), .apply(.name(s), [mirrored])))
+        case .removingKey:
+            let kept = TLA.infix(.setDifference, .prefix(.domain, .name(d)), .set([.name(k)]))
+            return .define(name, parameters: [d, k], as: .function(x, in: kept, .apply(.name(d), [.name(x)])))
+        }
     }
 }

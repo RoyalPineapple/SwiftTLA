@@ -9,6 +9,8 @@
 /// and traps on a zero divisor, as in Swift. How that is written in TLA+ is the export's concern.
 public enum Op: String, Hashable, Sendable, CaseIterable {
     case intAdd, intSubtract, intMultiply, intDivide, intRemainder, intNegate
+    /// The free functions `min(a, b)`, `max(a, b)` and `abs(x)` on `Int`.
+    case intMinimum, intMaximum, intAbsolute
     case intLess, intLessOrEqual, intGreater, intGreaterOrEqual
     case equal, notEqual
     case and, or, not
@@ -16,7 +18,17 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// `a..<b`: like `a...b`, the set of its members.
     case halfOpenRange
     case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty, setIsSubset
+    /// `s.symmetricDifference(t)`; `s.min()!` and `s.max()!` on a set of `Int`, which trap on an
+    /// empty set.
+    case setSymmetricDifference, setMinimum, setMaximum
     case arrayCount, arraySubscript, arrayAppending
+    /// `Array(a.dropLast())`, empty for an empty array; what `a.removeLast()` leaves, which traps
+    /// on an empty array; `Array(a.prefix(n))` and `Array(a.suffix(n))`, which trap on a negative
+    /// `n` and take the whole array when `n` is past its length; `Array(a.reversed())`.
+    case arrayDroppingLast, arrayRemovingLast, arrayPrefix, arraySuffix, arrayReversed
+    /// What `a.remove(at: i)` leaves, which traps unless `i` is an index of `a`; the array after
+    /// `a.insert(x, at: i)`, which traps unless `i` is an index of `a` or its length.
+    case arrayRemovingAt, arrayInserting
     /// `a + b` on arrays; `Array(a.dropFirst())`, which is empty for an empty array; and what
     /// `a.removeFirst()` leaves, which traps on an empty array.
     case arrayConcat, arrayDroppingFirst, arrayRemovingFirst
@@ -25,6 +37,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// `d[k]!`, which traps without the key; `d[k]`, which is `nil` without it; `d[k, default: v]`;
     /// the dictionary after `d[k] = v`; `d.keys`, `d.count`, `d.isEmpty`.
     case dictValue, dictLookup, dictValueOrDefault, dictSetting, dictKeys, dictCount, dictIsEmpty
+    /// The dictionary after `d[k] = nil` or `d.removeValue(forKey: k)`: unchanged without the key.
+    case dictRemoving
     /// `Dictionary.all(from: keys, to: values)`: every dictionary with exactly those keys and
     /// each value among those values.
     case dictAll
@@ -37,9 +51,9 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// ill-typed application cannot be built.
     public func resultType(for operands: [ModelType]) -> ModelType? {
         switch self {
-        case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder:
+        case .intAdd, .intSubtract, .intMultiply, .intDivide, .intRemainder, .intMinimum, .intMaximum:
             operands == [.int, .int] ? .int : nil
-        case .intNegate:
+        case .intNegate, .intAbsolute:
             operands == [.int] ? .int : nil
         case .intLess, .intLessOrEqual, .intGreater, .intGreaterOrEqual:
             operands == [.int, .int] ? .bool : nil
@@ -55,14 +69,26 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .set = operands[0], operands[0] == operands[1] { .bool } else { nil }
         case .arrayConcat:
             if operands.count == 2, case .array = operands[0], operands[0] == operands[1] { operands[0] } else { nil }
-        case .arrayDroppingFirst, .arrayRemovingFirst:
+        case .setMinimum, .setMaximum:
+            operands == [.set(.int)] ? .int : nil
+        case .arrayPrefix, .arraySuffix, .arrayRemovingAt:
+            if operands.count == 2, case .array = operands[0], operands[1] == .int { operands[0] } else { nil }
+        case .arrayInserting:
+            if operands.count == 3, case .array(let element) = operands[0], element == operands[1], operands[2] == .int {
+                operands[0]
+            } else {
+                nil
+            }
+        case .dictRemoving:
+            if operands.count == 2, case .dictionary(let key, _) = operands[0], key == operands[1] { operands[0] } else { nil }
+        case .arrayDroppingFirst, .arrayRemovingFirst, .arrayDroppingLast, .arrayRemovingLast, .arrayReversed:
             if operands.count == 1, case .array = operands[0] { operands[0] } else { nil }
         case .closedRange:
             // `1...3` is the set of its members. Nothing in the subset reads a range's order.
             operands == [.int, .int] ? .set(.int) : nil
         case .setContains:
             if operands.count == 2, case .set(let element) = operands[0], element == operands[1] { .bool } else { nil }
-        case .setUnion, .setIntersection, .setSubtracting:
+        case .setUnion, .setIntersection, .setSubtracting, .setSymmetricDifference:
             if operands.count == 2, case .set = operands[0], operands[0] == operands[1] { operands[0] } else { nil }
         case .setCount:
             if operands.count == 1, case .set = operands[0] { .int } else { nil }

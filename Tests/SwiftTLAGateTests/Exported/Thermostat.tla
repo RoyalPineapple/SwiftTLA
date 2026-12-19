@@ -7,8 +7,6 @@ SwiftAbs(n) == IF n < 0 THEN -n ELSE n
 
 SwiftDiv(a, b) == IF (a < 0) = (b < 0) THEN SwiftAbs(a) \div SwiftAbs(b) ELSE -SwiftAbs(a) \div SwiftAbs(b)
 
-SwiftRem(a, b) == a - b * SwiftDiv(a, b)
-
 low == 18
 
 high == 22

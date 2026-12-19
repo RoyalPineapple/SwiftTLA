@@ -77,7 +77,7 @@ import Testing
         // Each operation accepts at least one of these operand lists, so no row is dead.
         let samples: [[ModelType]] = [
             [.int, .int], [.int], [.bool, .bool], [.bool], [.set(.int), .int], [.set(.int), .set(.int)], [.set(.int)],
-            [.array(.int)], [.array(.int), .int], [.optional(.int)],
+            [.array(.int)], [.array(.int), .int], [.array(.int), .int, .int], [.optional(.int)],
             [.array(.int), .array(.int)], [.dictionary(.int, .bool)], [.dictionary(.int, .bool), .int], [.dictionary(.int, .bool), .int, .bool],
         ]
         for op in Op.allCases {

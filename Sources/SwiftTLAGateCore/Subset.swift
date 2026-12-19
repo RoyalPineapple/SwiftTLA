@@ -35,9 +35,23 @@ enum Subset {
         case (.set, "intersection"): .setIntersection
         case (.set, "subtracting"): .setSubtracting
         case (.set, "isSubset"): .setIsSubset
+        case (.set, "symmetricDifference"): .setSymmetricDifference
         default: nil
         }
     }
+
+    /// `name(a, b)` and `name(x)` that Swift itself declares, on `Int`.
+    static let free: [String: Op] = ["min": .intMinimum, "max": .intMaximum, "abs": .intAbsolute]
+
+    /// `Array(base.name())` and `Array(base.name(count))` on an array. Alone, each of these is a
+    /// view into the array and not an array, so it is accepted only inside `Array(...)`.
+    static let views: [String: (op: Op, takesCount: Bool)] = [
+        "dropFirst": (.arrayDroppingFirst, false), "dropLast": (.arrayDroppingLast, false), "reversed": (.arrayReversed, false),
+        "prefix": (.arrayPrefix, true), "suffix": (.arraySuffix, true)
+    ]
+
+    /// `base.name()` on a set or an array of `Int`: `nil` when there is nothing in it.
+    static let extremes: [String: Op] = ["min": .setMinimum, "max": .setMaximum]
 
     /// `base.name { element in condition }`.
     static let closures: [String: Expr.Quantifier] = ["allSatisfy": .allSatisfy, "contains": .containsWhere, "filter": .filter]
