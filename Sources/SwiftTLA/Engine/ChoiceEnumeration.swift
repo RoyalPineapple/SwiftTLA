@@ -25,7 +25,8 @@
 /// | `run.taken.removeLast()`                                       | `nextScript`: the choices after it are dropped |
 /// | `return false`                                                 | `hasNext` is false |
 package struct ChoiceEnumeration {
-    package enum Phase: String, CaseIterable, Sendable { case running, done 
+    package enum Phase: String, CaseIterable, Sendable {
+        case running, done
 
         private var _formalSetIndex: Swift.Int {
             switch self {
@@ -66,7 +67,7 @@ package struct ChoiceEnumeration {
         public static var finiteValues: [Self] {
             [.running, .done]
         }
-}
+    }
 
     /// For each node of the choice tree, how many values it offers; zero ends a run.
     package let offered: [Int]
@@ -282,9 +283,9 @@ package struct ChoiceEnumeration {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 117, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-                .noCombinationRunsTwice: .init(file: "ChoiceEnumeration.swift", line: 122, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
-                .everyCombinationRuns: .init(file: "ChoiceEnumeration.swift", line: 126, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
+            [.scriptNamesOfferedValues: .init(file: "ChoiceEnumeration.swift", line: 119, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+                .noCombinationRunsTwice: .init(file: "ChoiceEnumeration.swift", line: 124, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+                .everyCombinationRuns: .init(file: "ChoiceEnumeration.swift", line: 128, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ChoiceEnumeration.Machine

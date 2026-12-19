@@ -233,7 +233,6 @@ package struct VisibleSymbols {
         try SwiftTLA._when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
-            // A step assigns each variable once, as a PlusCal label does.
             let last = chainOffsets[locals[local - 1]]
             value = chainAtoms[last - 1]
             position = last - 1
@@ -598,12 +597,12 @@ package struct VisibleSymbols {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 271, column: 5, endLine: 284, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 287, column: 5, endLine: 296, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 299, column: 5, endLine: 316, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 320, column: 5, endLine: 341, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 345, column: 5, endLine: 349, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 365, column: 5, endLine: 367, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 270, column: 5, endLine: 283, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 286, column: 5, endLine: 295, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 298, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 319, column: 5, endLine: 340, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 344, column: 5, endLine: 348, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 364, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine

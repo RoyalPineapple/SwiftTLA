@@ -182,7 +182,6 @@ package struct VisibleSymbols {
         try #when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
-            // A step assigns each variable once, as a PlusCal label does.
             let last = chainOffsets[locals[local - 1]]
             value = chainAtoms[last - 1]
             position = last - 1

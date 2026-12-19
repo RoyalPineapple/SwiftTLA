@@ -1,6 +1,12 @@
 // Support for the types of authored process turns. The compiler resolves each continuation once,
 // and the generated machine runs the author's synchronous step then takes that continuation.
 
+/// Stops a direct call of the type-checking overload of an authored process turn.
+@_documentation(visibility: internal)
+public func _unavailableProcessCall() -> Never {
+    preconditionFailure("Execute the process through its generated Machine.")
+}
+
 /// What the process function gets in place of a value that one turn returns for the next turn to take.
 ///
 /// The function only passes such a value on, and for an optional tests whether it holds one: the compiler rejects every

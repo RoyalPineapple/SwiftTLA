@@ -28,7 +28,9 @@ import SwiftTLAMacros
 @Fair
 @TLAModel
 package struct ChoiceEnumeration {
-    package enum Phase: String, CaseIterable, Sendable { case running, done }
+    package enum Phase: String, CaseIterable, Sendable {
+        case running, done
+    }
 
     /// For each node of the choice tree, how many values it offers; zero ends a run.
     package let offered: [Int]

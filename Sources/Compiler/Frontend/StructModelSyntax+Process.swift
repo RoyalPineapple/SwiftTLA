@@ -55,7 +55,7 @@ extension StructModelSyntax {
                     let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                     source += """
                     private func \(head)\(effects)\(result) {
-                        Swift.preconditionFailure("Execute the process through its generated Machine.")
+                        SwiftTLA._unavailableProcessCall()
                     }
 
                     """
@@ -98,7 +98,7 @@ extension StructModelSyntax {
                 let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
                 source += """
                 private static func \(head) async throws\(result) {
-                    Swift.preconditionFailure("Execute the process through its generated Machine.")
+                    SwiftTLA._unavailableProcessCall()
                 }
 
                 """
