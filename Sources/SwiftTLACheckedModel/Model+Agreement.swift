@@ -23,7 +23,9 @@ extension Model {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
                 case .wholeType:
-                    try require(parameter.type == .bool, "\(parameter.name.swift): only bool has a whole-type domain")
+                    var finite = parameter.type == .bool
+                    if case .enumeration = parameter.type { finite = true }
+                    try require(finite, "\(parameter.name.swift): only bool and an enum have a whole-type domain")
                 case .members(let members):
                     // A domain may read state and the parameters before it, not its own or later ones.
                     try check(members, parameters: Array(action.parameters.prefix(index)))
@@ -68,8 +70,10 @@ extension Model {
     private func check(_ expression: Expr, parameters: [Parameter]) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         switch expression.kind {
-        case .bool, .int, .string, .none:
+        case .bool, .int, .string, .none, .enumCase, .allCases:
             break
+        case .setLiteral(let elements), .arrayLiteral(let elements):
+            for element in elements { try check(element, parameters: parameters) }
         case .field(let id):
             let declared = fields.indices.contains(id.index) ? fields[id.index].type : nil
             try require(declared == expression.type, "field \(id.index) is not \(expression.type)")

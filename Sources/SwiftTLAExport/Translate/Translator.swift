@@ -40,6 +40,19 @@ final class Translator {
         case .none:
             usesNone = true
             return plain(.name(Prelude.none))
+        case .enumCase(let index):
+            guard case .enumeration(let declared) = expression.type else { throw ExportDefect("an enum case without its enum") }
+            return plain(.string(declared.cases[index].text))
+        case .allCases:
+            guard case .array(.enumeration(let declared)) = expression.type else { throw ExportDefect("allCases without its enum") }
+            return plain(.tuple(declared.cases.map { .string($0.text) }))
+        case .setLiteral(let elements), .arrayLiteral(let elements):
+            var parts: [Translated] = []
+            for element in elements { parts.append(try self.expression(element, scope)) }
+            let isSet = if case .setLiteral = expression.kind { true } else { false }
+            return Translated(tla: isSet ? .set(parts.map(\.tla)) : .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
+        case .apply(.arrayElements, let operands):
+            return try members(operands[0], scope)
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .parameter(let id): return plain(.name(scope.parameters[id.index]))
@@ -67,9 +80,9 @@ final class Translator {
                 tla: .ifThenElse(test.tla, taken.tla, other.tla),
                 defined: Defined.all([test.defined, Defined.either(test.tla, taken.defined, other.defined)]))
         case .quantified(let quantifier, let variable, let collection, let body):
-            // A TLA+ sequence is a function, not the set of its elements.
-            if case .array = collection.type { throw ExportDefect("a closure over an array is not written yet") }
-            let domain = try self.expression(collection, scope)
+            // Filtering an array keeps its order, which a set of elements does not have.
+            if case .array = collection.type, quantifier == .filter { throw ExportDefect("`filter` on an array is not written yet") }
+            let domain = try members(collection, scope)
             let inner = try self.expression(body, scope)
             let bound = names.locals[variable.index]
             let defined = Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)])
@@ -90,6 +103,22 @@ final class Translator {
         }
     }
 
+    /// The members of a collection as a TLA+ set. A set is itself; a sequence is a function, so
+    /// its elements are collected.
+    func members(_ collection: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
+        guard case .array = collection.type else { return try expression(collection, scope) }
+        if case .allCases = collection.kind { return Translated(tla: values(of: collection.type.element!), defined: nil) }
+        if case .arrayLiteral(let elements) = collection.kind {
+            var parts: [Translated] = []
+            for element in elements { parts.append(try expression(element, scope)) }
+            return Translated(tla: .set(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
+        }
+        let sequence = try expression(collection, scope)
+        let position = TLA.name(names.position)
+        return Translated(
+            tla: .map(.apply(sequence.tla, [position]), names.position, in: .prefix(.domain, sequence.tla)), defined: sequence.defined)
+    }
+
     /// An expression that is evaluated once, before any state exists: a constant or a starting
     /// value. A trap there needs an `ASSUME`, which is not written yet.
     func fixed(_ expression: Expr, _ scope: Scope = .init()) throws(ExportDefect) -> TLA {
@@ -108,6 +137,7 @@ final class Translator {
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
+        case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
         case .optional(let wrapped):
             usesNone = true
             return .infix(.union, values(of: wrapped), .set([.name(Prelude.none)]))

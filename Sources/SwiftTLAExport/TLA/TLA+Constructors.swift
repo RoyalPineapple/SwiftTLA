@@ -198,6 +198,20 @@ extension TLA {
             .closed)
     }
 
+    /// `{e : x \in S}`: `e` for every member of `S`.
+    public static func map(_ element: TLA, _ variable: TLAName, in domain: TLA) -> TLA {
+        let bound = QuantifierBoundSyntax(
+            binder: .names(NameListSyntax([NameElementSyntax(name: .identifier(variable.text))])),
+            inOperator: .infixOperator("\\in", leadingTrivia: .space, trailingTrivia: .space),
+            domain: domain.binding == .open ? domain.bracketed : domain.syntax)
+        return TLA(
+            SetOfAllExprSyntax(
+                element: element.binding == .open ? element.bracketed : element.syntax,
+                colon: .colonToken(leadingTrivia: .space, trailingTrivia: .space),
+                bounds: QuantifierBoundListSyntax([bound])),
+            .closed)
+    }
+
     /// `CHOOSE x \in S : p`.
     public static func choose(_ variable: TLAName, in domain: TLA, _ predicate: TLA) -> TLA {
         TLA(

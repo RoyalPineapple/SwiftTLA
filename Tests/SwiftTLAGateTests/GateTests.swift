@@ -141,12 +141,17 @@ import Testing
         ("let fixed = 1", "State is a `var`; a value that never changes is `static let`.", "let fixed = 1"),
         ("var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
-        ("var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool needs none.", "n: Int"),
+        ("var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
         ("var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
         ("var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
         ("var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.sorted() }", "`.sorted(...)` on set(int) is not in the subset.", "sorted"),
+        ("enum E { case a(Int) }\n    var e = 0", "A case that carries values is not in the subset yet.", "a(Int)"),
+        ("enum E { case a }\n    var e: E = .b", "`E` has no case `b`.", ".b"),
+        ("enum E { case a }\n    var e = E.a\n    @Action mutating func f(x: E) { e = x }",
+            "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
+        ("var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
         ("var a = 0\n    var twice: Int { a * 2 }", "A computed property is a claim here and needs `@Invariant`; helpers are not accepted yet.", "var twice: Int { a * 2 }"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -157,6 +162,25 @@ import Testing
         #expect(diagnostic.message == message)
         let bytes = Array(source.utf8)[diagnostic.span.utf8]
         #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    @Test func enumsAndLiteralsBecomeTheCommittedModule() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Crossing.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Crossing.swift")
+        #expect(result.diagnostics.isEmpty)
+        let model = try #require(result.models.first)
+        #expect(model.dump.contains("action change(to: enum(Light) in Light.allCases)"))
+        #expect(model.dump.contains("constant stopped: set(enum(Light)) = set[Light.red]"))
+        let exported = try model.exported()
+        #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Crossing.tla"), encoding: .utf8)))
+    }
+
+    @Test func aFileEnumTheModelCannotUseIsRefusedOnlyWhenNamed() {
+        let unused = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a = 0\n}\n", file: "M.swift")
+        #expect(unused.diagnostics.isEmpty)
+        let used = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a: Odd = .a\n}\n", file: "M.swift")
+        #expect(used.diagnostics.map(\.message) == ["The type `Odd` is not in the subset."])
     }
 
     @Test func aDiagnosticCarriesItsLineAndColumn() {

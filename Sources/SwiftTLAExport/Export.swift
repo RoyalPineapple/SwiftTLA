@@ -33,7 +33,9 @@ extension Model {
             case .value(let value):
                 starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value)))
             case .anyOf(let choices):
-                starts.append(.infix(.isIn, .name(names.fields[index]), try translate.fixed(choices)))
+                let members = try translate.members(choices, .init())
+                guard members.defined == nil else { throw ExportDefect("a starting value that can trap is not written yet") }
+                starts.append(.infix(.isIn, .name(names.fields[index]), members.tla))
             }
         }
         declarations.append(.define(names.initial, as: .conjunction(starts)))
@@ -55,7 +57,7 @@ extension Model {
                 switch parameter.domain {
                 case .wholeType: domain = .init(tla: translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
-                    domain = try translate.expression(members, .init(parameters: Array(parameters.prefix(position))))
+                    domain = try translate.members(members, .init(parameters: Array(parameters.prefix(position))))
                 }
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])

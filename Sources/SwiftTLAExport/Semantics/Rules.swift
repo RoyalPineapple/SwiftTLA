@@ -68,6 +68,8 @@ extension Op {
                 definedWhen: {
                     .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, .call(TLAName("Len")!, [$0[0]]), .int(1))))
                 })
+        // The elements of a sequence, as a set. `Translator` writes this one itself: it binds a name.
+        case .arrayElements: Rule(tla: { $0[0] })
         // An optional that holds a value is written as the value; `nil` is `None`.
         case .optionalSome: Rule(tla: { $0[0] })
         case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)

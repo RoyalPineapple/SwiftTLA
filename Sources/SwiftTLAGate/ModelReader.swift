@@ -7,10 +7,26 @@ struct ModelReader {
     let file: String
     private(set) var refusals: [Refusal] = []
 
-    init(file: String) { self.file = file }
+    /// The enums declared beside the model, at the top of the file.
+    let shared: [EnumDeclSyntax]
+
+    init(file: String, shared: [EnumDeclSyntax] = []) {
+        self.file = file
+        self.shared = shared
+    }
 
     mutating func read(_ declaration: StructDeclSyntax) -> Model? {
-        let expressions = ExprReader(file: file)
+        var expressions = ExprReader(file: file)
+        // Types first, so a property can be of an enum declared below it. A file's enum that
+        // the model cannot use is refused only if the model names it.
+        let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+        for (position, declared) in (shared + nested).enumerated() {
+            do throws(Refusal) {
+                expressions.enums[declared.name.text] = try EnumReader(expressions: expressions).read(declared)
+            } catch where position >= shared.count {
+                refusals.append(error)
+            } catch {}
+        }
         let types = TypeReader(expressions: expressions)
         let statements = StmtReader(expressions: expressions)
         var scope = Scope()
@@ -78,6 +94,8 @@ struct ModelReader {
                     scope.declare(field: name, type)
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
                     functions.append(function)
+                } else if member.decl.is(EnumDeclSyntax.self) {
+                    continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")
                 }
@@ -124,14 +142,17 @@ struct ModelReader {
                         }
                         // A domain may read state and the parameters before it.
                         let members = try expressions.read(only.expression, &scope, expecting: .set(type))
-                        guard members.type.element == type else {
+                        guard members.type.element == type, !members.type.isOptional else {
                             throw expressions.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
                         }
                         domain = .members(members)
                     } else if type == .bool {
                         domain = .wholeType
+                    } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
+                        domain = .wholeType
                     } else {
-                        throw expressions.refuse(parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool needs none.")
+                        throw expressions.refuse(
+                            parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
                     }
                     parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                     scope.parameters.append((name, type))

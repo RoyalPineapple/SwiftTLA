@@ -5,6 +5,8 @@ import SwiftTLACheckedModel
 /// not a case is refused at its own source range.
 struct ExprReader {
     let file: String
+    /// The enums that can be named: the model's own and the file's.
+    var enums: [String: EnumReader.Declared] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -59,7 +61,8 @@ struct ExprReader {
         if let attempt = node.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
             return try bare(attempt.expression, &scope, expecting: expecting)
         }
-        if let access = node.as(MemberAccessExprSyntax.self) { return try member(access, &scope) }
+        if let access = node.as(MemberAccessExprSyntax.self) { return try member(access, &scope, expecting: expecting) }
+        if let literal = node.as(ArrayExprSyntax.self) { return try self.literal(literal, &scope, expecting: expecting) }
         if let prefix = node.as(PrefixOperatorExprSyntax.self) {
             guard let op = Subset.prefix[prefix.operator.text] else {
                 throw refuse(prefix.operator, "The operator `\(prefix.operator.text)` is not in the subset.")
@@ -76,7 +79,7 @@ struct ExprReader {
             let no = try read(ternary.elseExpression, &scope, expecting: yes.type)
             return try malformed(node) { () throws(Expr.Malformed) in try .conditional(condition, yes, no, at: at) }
         }
-        if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope) }
+        if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope, expecting: expecting) }
         if let index = node.as(SubscriptCallExprSyntax.self) {
             guard index.arguments.count == 1, let only = index.arguments.first, only.label == nil else {
                 throw refuse(node, "A subscript takes one index here.")
@@ -89,9 +92,57 @@ struct ExprReader {
         throw refuse(node, "This kind of expression is not in the subset.")
     }
 
-    private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+    /// `[a, b]`. The place decides whether it is a set or an array; with no word from the
+    /// place it is an array, as in Swift.
+    private func literal(_ node: ArrayExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        var wanted = expecting
+        if case .optional(let wrapped) = expecting { wanted = wrapped }
+        var isSet = false
+        var element: ModelType?
+        switch wanted {
+        case .set(let inner): (isSet, element) = (true, inner)
+        case .array(let inner): element = inner
+        default: break
+        }
+        var elements: [Expr] = []
+        for item in node.elements {
+            let read = try read(item.expression, &scope, expecting: element)
+            if element == nil { element = read.type }
+            elements.append(read)
+        }
+        guard let element else { throw refuse(node, "An empty literal needs a place that says its type, such as a typed property.") }
+        let at = span(node)
+        return try malformed(node) { () throws(Expr.Malformed) in
+            try isSet ? .setLiteral(elements, of: element, at: at) : .arrayLiteral(elements, of: element, at: at)
+        }
+    }
+
+    private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
+        guard let index = declared.cases.firstIndex(where: { $0.name == name }) else {
+            throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
+        }
+        let at = span(node)
+        return try malformed(node) { () throws(Expr.Malformed) in try .enumCase(declared, index, at: at) }
+    }
+
+    private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
-        guard let base = access.base else { throw refuse(access, "An implicit member such as `.\(name)` is not in the subset.") }
+        guard let base = access.base else {
+            // `.name`: the place says which enum.
+            var wanted = expecting
+            if case .optional(let wrapped) = expecting { wanted = wrapped }
+            guard case .enumeration(let declared) = wanted else {
+                throw refuse(access, "`.\(name)` needs a place that says which enum it belongs to; write `Type.\(name)`.")
+            }
+            return try enumCase(declared, name, access)
+        }
+        if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text] {
+            if name == "allCases" {
+                guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
+                return .allCases(found.type, at: span(access))
+            }
+            return try enumCase(found.type, name, access)
+        }
         if let owner = base.as(DeclReferenceExprSyntax.self), ["self", "Self"].contains(owner.baseName.text) {
             guard let value = scope.member(name, at: span(access)) else { throw refuse(access, "`\(name)` is not a property of this model.") }
             return value
@@ -114,22 +165,48 @@ struct ExprReader {
             return token.text == "==" ? empty : try apply(.not, [empty], node, at)
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
-        let left = try read(node.leftOperand, &scope)
-        let right = try read(node.rightOperand, &scope, expecting: left.type)
+        // Each side may need the other to say its type (`.red == light`, `x == []`).
+        let left: Expr, right: Expr
+        if Self.needsContext(node.leftOperand) {
+            right = try read(node.rightOperand, &scope)
+            left = try read(node.leftOperand, &scope, expecting: right.type)
+        } else {
+            left = try read(node.leftOperand, &scope)
+            right = try read(node.rightOperand, &scope, expecting: left.type)
+        }
         for op in candidates where op.resultType(for: [left.type, right.type]) != nil {
             return try apply(op, [left, right], node, at)
         }
         throw refuse(token, "`\(token.text)` does not take \(left.type) and \(right.type) in the subset.")
     }
 
-    private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+    /// A literal or an implicit member has no type of its own.
+    private static func needsContext(_ node: ExprSyntax) -> Bool {
+        if node.is(ArrayExprSyntax.self) || node.is(NilLiteralExprSyntax.self) { return true }
+        if let access = node.as(MemberAccessExprSyntax.self) { return access.base == nil }
+        return false
+    }
+
+    private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
-        // `Set(1...3)`: a range is already the set of its members.
+        // `Set(1...3)`: a range is already the set of its members. `Set([a, b])` is a set
+        // literal, and `Set(array)` is the array's elements.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,
             call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
-            let members = try read(only.expression, &scope)
-            guard case .set = members.type else { throw refuse(call, "`Set(...)` takes a range or a set in the subset.") }
-            return members
+            var wanted: ModelType?
+            if case .set = expecting { wanted = expecting }
+            if only.expression.is(ArrayExprSyntax.self), wanted == nil {
+                // No word from the place: read the elements as an array to learn their type.
+                let listed = try read(only.expression, &scope)
+                guard case .arrayLiteral(let elements) = listed.kind, let element = listed.type.element else {
+                    throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
+                }
+                return try malformed(call) { () throws(Expr.Malformed) in try .setLiteral(elements, of: element, at: at) }
+            }
+            let members = try read(only.expression, &scope, expecting: only.expression.is(ArrayExprSyntax.self) ? wanted : nil)
+            if case .set = members.type { return members }
+            if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
+            throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
             throw refuse(call.calledExpression, "Only methods of a value are called in the subset; helpers are not accepted yet.")

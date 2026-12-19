@@ -55,6 +55,12 @@ extension Model {
         case .int(let value): "\(value)"
         case .string(let value): "\"\(value)\""
         case .none: "nil"
+        case .enumCase(let index):
+            if case .enumeration(let declared) = expression.type { "\(declared.name).\(declared.cases[index].name)" } else { "?" }
+        case .allCases:
+            if case .array(.enumeration(let declared)) = expression.type { "\(declared.name).allCases" } else { "?" }
+        case .setLiteral(let elements): "set[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
+        case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
         case .field(let id): fields[id.index].name.swift
         case .constant(let id): constants[id.index].name.swift
         case .parameter(let id): parameters[id.index].name.swift

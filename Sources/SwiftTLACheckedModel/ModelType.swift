@@ -8,11 +8,24 @@ public indirect enum ModelType: Hashable, Sendable {
     case array(ModelType)
     /// `T?`, one level only: `Expr` and `Model` refuse an optional of an optional.
     case optional(ModelType)
+    /// A Swift `enum` whose cases carry no values.
+    case enumeration(Enumeration)
+
+    /// An enum by its name and its cases, in the order written. `text` is what a case is
+    /// called outside Swift: its raw `String` value when it has one, otherwise its name.
+    public struct Enumeration: Hashable, Sendable {
+        public struct Case: Hashable, Sendable {
+            public let name: String, text: String
+            public init(name: String, text: String) { self.name = name; self.text = text }
+        }
+        public let name: String, cases: [Case]
+        public init(name: String, cases: [Case]) { self.name = name; self.cases = cases }
+    }
 
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .enumeration: false
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .optional(.optional): true
         case .optional(let inner): inner.hasNestedOptional
@@ -25,7 +38,7 @@ public indirect enum ModelType: Hashable, Sendable {
     public var element: ModelType? {
         switch self {
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional: nil
+        case .bool, .int, .string, .optional, .enumeration: nil
         }
     }
 }
@@ -39,6 +52,7 @@ extension ModelType: CustomStringConvertible {
         case .set(let element): "set(\(element))"
         case .array(let element): "array(\(element))"
         case .optional(let wrapped): "optional(\(wrapped))"
+        case .enumeration(let declared): "enum(\(declared.name))"
         }
     }
 }

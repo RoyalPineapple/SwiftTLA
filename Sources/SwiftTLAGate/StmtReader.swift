@@ -136,7 +136,53 @@ struct TypeReader {
             case ("Array", .type(let element)?): return .array(try read(element))
             default: break
             }
+            if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
         }
         throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+    }
+}
+
+/// An `enum` declaration to an enumeration type.
+struct EnumReader {
+    struct Declared {
+        let type: ModelType.Enumeration
+        let isCaseIterable: Bool
+    }
+
+    let expressions: ExprReader
+
+    /// Cases that carry no values, with no raw type or `String`. Other members are refused: the
+    /// subset has no meaning for them yet.
+    func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
+        let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
+        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable"]
+        if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
+            throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
+        }
+        guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
+        var cases: [ModelType.Enumeration.Case] = []
+        for member in declaration.memberBlock.members {
+            guard let list = member.decl.as(EnumCaseDeclSyntax.self) else {
+                throw expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
+            }
+            for element in list.elements {
+                guard element.parameterClause == nil else {
+                    throw expressions.refuse(element, "A case that carries values is not in the subset yet.")
+                }
+                var text = element.name.text
+                if let raw = element.rawValue?.value {
+                    guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self), literal.segments.count == 1,
+                        let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                    else { throw expressions.refuse(raw, "A raw value is a plain string in the subset.") }
+                    text = segment.content.text
+                }
+                guard !cases.contains(where: { $0.text == text }) else {
+                    throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
+                }
+                cases.append(.init(name: element.name.text, text: text))
+            }
+        }
+        guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
+        return Declared(type: .init(name: declaration.name.text, cases: cases), isCaseIterable: inherited.contains("CaseIterable"))
     }
 }

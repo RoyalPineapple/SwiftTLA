@@ -22,6 +22,8 @@ struct Names {
     let specification: TLAName
     let variables: TLAName
     let typeInvariant: TLAName
+    /// The position variable in `{xs[i] : i \in DOMAIN xs}`.
+    let position: TLAName
 
     init(_ model: Model) throws(ExportDefect) {
         func name(_ name: Name) throws(ExportDefect) -> TLAName {
@@ -48,7 +50,7 @@ struct Names {
         var authored: [TLAName] = []
         for list in [Prelude.names, constants, fields, actions, claims, actionsDefined, claimsDefined] { authored += list }
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
-        var taken = Set(authored.map(\.text))
+        var taken = Set((authored + locals + perAction.flatMap { $0 }).map(\.text))
         func own(_ wanted: String) -> TLAName {
             var name = wanted
             var suffix = 2
@@ -64,6 +66,7 @@ struct Names {
         specification = own("Spec")
         variables = own("vars")
         typeInvariant = own("TypeOK")
+        position = own("i")
     }
 }
 

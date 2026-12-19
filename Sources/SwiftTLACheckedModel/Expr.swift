@@ -14,6 +14,13 @@ public struct Expr: Hashable, Sendable {
         case string(String)
         /// `nil`. Its type says which optional it is.
         case none
+        /// A case of an enum, by its position in the enum's list. The type says which enum.
+        case enumCase(Int)
+        /// `T.allCases`: every case, in the order written.
+        case allCases
+        /// `[a, b]` where a set is wanted, and where an array is.
+        case setLiteral([Expr])
+        case arrayLiteral([Expr])
         case field(FieldID)
         case constant(ConstantID)
         case parameter(ParameterID)
@@ -48,6 +55,32 @@ public struct Expr: Hashable, Sendable {
     public static func none(_ wrapped: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
         guard !wrapped.isOptional else { throw Malformed(description: "an optional of an optional is outside the subset") }
         return Expr(.none, .optional(wrapped), span)
+    }
+
+    public static func enumCase(_ declared: ModelType.Enumeration, _ index: Int, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard declared.cases.indices.contains(index) else { throw Malformed(description: "\(declared.name) has no case \(index)") }
+        return Expr(.enumCase(index), .enumeration(declared), span)
+    }
+
+    public static func allCases(_ declared: ModelType.Enumeration, at span: SourceSpan) -> Expr {
+        Expr(.allCases, .array(.enumeration(declared)), span)
+    }
+
+    /// A literal of `element`s. The element type is given, so an empty literal has a type.
+    public static func setLiteral(_ elements: [Expr], of element: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
+        try literal(elements, element)
+        return Expr(.setLiteral(elements), .set(element), span)
+    }
+
+    public static func arrayLiteral(_ elements: [Expr], of element: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
+        try literal(elements, element)
+        return Expr(.arrayLiteral(elements), .array(element), span)
+    }
+
+    private static func literal(_ elements: [Expr], _ element: ModelType) throws(Malformed) {
+        for item in elements where item.type != element {
+            throw Malformed(description: "a literal of \(element) holds \(item.type)")
+        }
     }
 
     /// A reference. The type is the declaration's, given by the scope that resolved the name.

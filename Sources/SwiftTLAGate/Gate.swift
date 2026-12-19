@@ -22,9 +22,10 @@ public enum Gate {
         let locations = SourceLocationConverter(fileName: file, tree: tree)
         var models: [Model] = []
         var diagnostics: [Diagnostic] = []
+        let shared = tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
         for item in tree.statements {
             guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
-            var reader = ModelReader(file: file)
+            var reader = ModelReader(file: file, shared: shared)
             if let model = reader.read(declaration) { models.append(model) }
             diagnostics += reader.refusals.map { Diagnostic($0, locations) }
         }
