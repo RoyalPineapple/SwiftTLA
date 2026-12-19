@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -28,7 +29,7 @@ struct DieHardestParallelCorpusCheckingTests {
     @Test("Parallel variants retain every jug transition and freeze only the current behavior", arguments: [false, true])
     func checksCompleteParallelGraph(freeze: Bool) throws {
         let name = freeze ? "NextParallelFreeze" : "NextParallel"
-        let scenario = try #require(DieHardestParallelChecks.scenarios.first { $0.name == name })
+        let scenario = try #require(DieHardestParallelChecks.scenarios.map(\.request).first { $0.name == name })
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.initialStates.count == 1)
         func next(_ contents: [String: Int], capacities: [String: Int]) -> Set<[String: Int]> {

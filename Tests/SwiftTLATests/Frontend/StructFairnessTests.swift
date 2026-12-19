@@ -17,9 +17,9 @@ struct StructFairnessTests {
         #expect(actual.map(\.isStrong) == [false])
         #expect(actual.first?.matches(.tick) == true)
 
-        let plainRun = StructNextFairCountdown.Machine.ValidationScenario.run("Countdown",
+        let plainRun = CheckRequest<StructNextFairCountdown.Machine>("Countdown",
             configuration: .init(start: 3), checking: [.Done], deadlock: nil)
-        let qualifiedRun = QualifiedNextFairCountdown.Machine.ValidationScenario.run("Countdown",
+        let qualifiedRun = CheckRequest<QualifiedNextFairCountdown.Machine>("Countdown",
             configuration: .init(start: 3), checking: [.Done], deadlock: nil)
         let plainGraph = try plainRun.explore(maximumStates: 10)
         let qualifiedGraph = try qualifiedRun.explore(maximumStates: 10)
@@ -77,8 +77,8 @@ struct StructFairnessTests {
     func selectedProfile() throws {
         let config = FairGroup.Configuration(seats: [1, 2])
         let machine = try FairGroup.Machine.makeMachine(configuration: config)
-        let run = FairGroup.Machine.ValidationScenario.run("Reduced", configuration: config,
-            checking: [], fairness: .onlyTake)
+        let run = CheckRequest<FairGroup.Machine>("Reduced", configuration: config,
+            checking: [], fairness: "onlyTake")
         let selected = try run.fairnessConditions(on: machine)
         #expect(selected.count == 3)
         #expect(selected.filter { $0.isStrong }.allSatisfy { !$0.matches(.drop(seat: 1)) })

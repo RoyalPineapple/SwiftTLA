@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamParity
@@ -8,9 +9,9 @@ import UpstreamPorts
 struct GermanProtocolLinkedModelTests {
     @Test("linked struct ports export their authored module names and refinements")
     func linkedModuleNames() throws {
-        let mutex = try renderCorpusValidation(GermanCMPWithMutexChecks.mcGermanCMPWithMutex)
-        let control = try renderCorpusValidation(APGermanControlChecks.mcGermanControl)
-        let data = try renderCorpusValidation(APGermanDataChecks.mcGermanData)
+        let mutex = try renderCorpusValidation(GermanCMPWithMutexChecks.mcGermanCMPWithMutex.request)
+        let control = try renderCorpusValidation(APGermanControlChecks.mcGermanControl.request)
+        let data = try renderCorpusValidation(APGermanDataChecks.mcGermanData.request)
         #expect(mutex.tlaBundle.root.name == "GermanCMPWithMutex")
         #expect(control.tlaBundle.root.name == "GermanControl")
         #expect(data.tlaBundle.root.name == "GermanData")
@@ -22,7 +23,7 @@ struct GermanProtocolLinkedModelTests {
 
     @Test("native linked ports preserve model values, request choices and correlated data starts")
     func linkedNativeValues() throws {
-        let starts = try APGermanDataChecks.mcGermanData.initialMachines()
+        let starts = try APGermanDataChecks.mcGermanData.request.initialMachines()
         #expect(starts.count == 2)
         #expect(Set(starts.map { $0.state.memoryData }) == [.d1, .d2])
         #expect(starts.allSatisfy { $0.state.latestData == $0.state.memoryData })

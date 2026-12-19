@@ -5,12 +5,12 @@ import UpstreamParity
 
 private let diagnosticModels: [PortModel] = [
     .init(id: "report-history", file: #filePath, scenarios: {
-        typealias Scenario = ReportCommandHistory.Machine.ValidationScenario
+        typealias Scenario = CheckRequest<ReportCommandHistory.Machine>
         return [
-            Scenario.run("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey),
-            Scenario.run("full", checking: [.historyBelowTwo], deadlock: nil),
-            Scenario.run("expected", checking: [], expectingViolations: [.historyBelowTwo], deadlock: nil),
-            Scenario.run("required", checking: [.phaseIsBit], deadlock: nil),
+            Scenario("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey"),
+            Scenario("full", checking: [.historyBelowTwo], deadlock: nil),
+            Scenario("expected", checking: [], expectingViolations: [.historyBelowTwo], deadlock: nil),
+            Scenario("required", checking: [.phaseIsBit], deadlock: nil),
         ]
     }),
     .init(id: "report-clock", file: #filePath, scenarios: {
@@ -61,11 +61,11 @@ struct ReportCommandClock {
         (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("midnight", checking: [.validTime], deadlock: nil, expectations: [
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("midnight", checking: [.validTime], deadlock: nil, interactions: .init([
             .init("midnightRollover", sending: .tick,
                   from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))
-        ])]
+        ]))]
     }
 }
 
@@ -73,9 +73,9 @@ struct ExactReportCommandScenario: ModelValidationScenario {
     typealias Machine = ReportCommandHistory.Machine
     typealias Property = Machine.Property
 
-    let base: Machine.ValidationScenario
+    let base: CheckRequest<Machine>
 
-    static var modelDeclarationName: String { Machine.ValidationScenario.modelDeclarationName }
+    static var modelDeclarationName: String { CheckRequest<Machine>.modelDeclarationName }
     var name: String { base.name }
     var displayName: String { base.displayName }
     var compilationIdentity: String { base.compilationIdentity }

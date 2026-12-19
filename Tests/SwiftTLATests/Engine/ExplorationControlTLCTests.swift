@@ -13,7 +13,7 @@ struct ExplorationControlTLCTests {
           .enabled(if: pinnedTLCIsInstalled),
           arguments: [1, 2, 3])
     func tlcFindsTheStatesOurCheckerFinds(budget: Int) throws {
-        let scenario = ExplorationControl.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<ExplorationControl.Machine>(
             "Budget\(budget)", configuration: .init(budget: budget),
             checking: Set(ExplorationControl.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100_000)

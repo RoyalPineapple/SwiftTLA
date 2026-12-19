@@ -71,8 +71,8 @@ private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SearchR
 /// Every goal to search for in a graph: none, then each state.
 private func goals(_ graph: SearchGraph) -> [Int?] { [nil] + graph.successors.indices.map { $0 } }
 
-private func scenario(_ graph: SearchGraph, goal: Int?) -> SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario {
-    .run("search", configuration: graph.configuration(goal: goal),
+private func scenario(_ graph: SearchGraph, goal: Int?) -> CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch.Machine> {
+    .init("search", configuration: graph.configuration(goal: goal),
          checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
 }
 
@@ -212,7 +212,7 @@ struct ShortestTraceSearchModelTests {
               SwiftTLAEngineModels.ShortestTraceSearch.Configuration(stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
           ])
     func rejectsMalformedGraphs(_ configuration: SwiftTLAEngineModels.ShortestTraceSearch.Configuration) throws {
-        let malformed = SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario.run(
+        let malformed = CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch.Machine>(
             "malformed", configuration: configuration, checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }
     }
@@ -249,7 +249,7 @@ struct ShortestTraceSearchModelTests {
         // State 2 is found from state 1 and wrongly stays at level one.
         let graph = SearchGraph(successors: [[1], []], initial: [0])
         let search = graph.configuration(goal: 1)
-        let defective = Machine.ValidationScenario.run("levelKept",
+        let defective = CheckRequest<Machine>("levelKept",
             configuration: .init(stateCount: search.stateCount, offsets: search.offsets, targets: search.targets,
                                  initial: search.initial, goal: search.goal),
             checking: [.levelIsOneMoreThanTheLevelOfTheStateFoundFrom, .finishedTraceReachesAnInitialState])

@@ -15,7 +15,7 @@ struct StronglyConnectedComponentsPerInputTLCTests {
         #expect((0..<components.count).map { components.members(of: $0).map(\.index) } == [[2], [0, 1]])
 
         let id = "scc-per-input-one-way-exit"
-        let scenario = Machine.ValidationScenario.run(id, configuration: configuration,
+        let scenario = CheckRequest<Machine>(id, configuration: configuration,
             checking: [.edgesLeaveAFinishedComponentOnlyForEarlierOnes,
                 .finishedComponentsAreStronglyConnected, .finishedRunPutsEveryStateInAComponent, .terminates],
             deadlock: nil)

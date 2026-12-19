@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -15,7 +16,7 @@ struct GameOfLifeCorpusConfigurationTests {
 
     @Test("Game of Life admits every configured grid and keeps upstream checks")
     func completeInitialFunctionSpace() throws {
-        let scenario = GameOfLifeChecks.gameOfLife
+        let scenario = GameOfLifeChecks.gameOfLife.request
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.checkNames == ["TypeOK"])
         #expect(rendered.checksDeadlock)
@@ -38,7 +39,7 @@ struct GameOfLifeCorpusConfigurationTests {
         func grid(_ alive: Set<Position>) -> [Position: Bool] {
             Dictionary(uniqueKeysWithValues: positions.map { ($0, alive.contains($0)) })
         }
-        let scenario = GameOfLifeChecks.gameOfLife
+        let scenario = GameOfLifeChecks.gameOfLife.request
         var machine = try GameOfLifeModel.Machine.makeMachine(
             .init(grid: grid(vertical)), configuration: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)

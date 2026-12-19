@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -9,11 +10,11 @@ import UpstreamParity
 struct AbstractGraphCorpusCheckingTests {
     private typealias Machine = AbstractGraphChecker.Machine
 
-    private func registeredGraph7() throws -> AbstractGraphCheckerChecks.Run {
+    private func registeredGraph7() throws -> CheckRequest<AbstractGraphChecker.Machine> {
         let cases = try modelValidationScenarios(caseID: "tlc-test-mc-reachability")
         try #require(cases.count == 1)
-        let run = try #require(cases.first?.scenario as? AbstractGraphCheckerChecks.Run)
-        let expected = try #require(try AbstractGraphCheckerChecks.upstream.initialMachines().first)
+        let run = try #require(cases.first?.scenario as? CheckRequest<AbstractGraphChecker.Machine>)
+        let expected = try #require(try AbstractGraphCheckerChecks.upstream.request.initialMachines().first)
         let initial = try #require(try run.initialMachines().first)
         try #require(initial.hasSameConfiguration(as: expected))
         try #require(initial.snapshot == expected.snapshot)

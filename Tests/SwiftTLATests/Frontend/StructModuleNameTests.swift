@@ -23,12 +23,12 @@ struct StructModuleNameTests {
     @Test("The published module name and Swift declaration name belong to the same compiled model")
     func publishedModule() throws {
         let configuration = NamedCounter.Configuration(start: 6)
-        let scenario = NamedCounter.Machine.ValidationScenario.run("Named", configuration: configuration, checking: [])
+        let scenario = CheckRequest<NamedCounter.Machine>("Named", configuration: configuration, checking: [])
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let module = try model.render(validation: scenario).tlaBundle.root
         #expect(module.name == "PublishedNamedCounter")
         #expect(module.tla.contains("MODULE PublishedNamedCounter "))
-        #expect(NamedCounter.Machine.ValidationScenario.modelDeclarationName == "NamedCounter")
+        #expect(CheckRequest<NamedCounter.Machine>.modelDeclarationName == "NamedCounter")
         #expect(model.program.identity.value == scenario.compilationIdentity)
 
         var machine = try NamedCounter.Machine.makeMachine(configuration: configuration)

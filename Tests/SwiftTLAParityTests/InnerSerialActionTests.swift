@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 @testable import UpstreamPorts
@@ -7,7 +8,7 @@ import Testing
 struct InnerSerialActionTests {
     @Test("Issuing a request extends the order using the newly queued operation")
     func seesNewlyQueuedOperation() throws {
-        let scenario = try InnerSerialChecks.upstream
+        let scenario = try InnerSerialChecks.upstream.request
         var firstIssued = try #require(scenario.initialMachines().first)
         let write = InnerSerialModel.RegisterValue(adr: .a1, val: .v1, op: "Wr")
         try firstIssued.send(.issueRequest(proc: .p1, req: write, reg: .r1))

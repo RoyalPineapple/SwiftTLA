@@ -32,7 +32,7 @@ Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and t
 
 This section and the next belong to the TLC comparison tool, whose home the owner has not decided yet.
 
-Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and Swift scenario. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered scenario alone establishes no graph match.
+Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and its check in the [registry](Sources/PortRegistry/Checks). A port model file holds only the model; the registry lists its checks. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered check alone establishes no graph match.
 
 At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two PlusCal Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version uses strong fairness per seat. Its animation selects the same transitions without the named properties. The animation alias affects upstream display only. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
 

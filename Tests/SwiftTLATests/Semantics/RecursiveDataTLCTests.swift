@@ -12,7 +12,7 @@ struct RecursiveDataTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheSearchTrees() throws {
         typealias Machine = SearchTreeProbe.Machine
-        let scenario = Machine.ValidationScenario.run("Trees", checking: Set(Machine.Property.allCases))
+        let scenario = CheckRequest<Machine>("Trees", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try compiledFixture(SearchTreeProbe.self, in: "RecursiveDataFixtures.swift")

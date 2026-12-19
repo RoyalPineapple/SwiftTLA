@@ -36,14 +36,14 @@ extension PortCheck where Machine: GeneratedModelMachine, Machine.Configuration 
 
 /// One evaluation of the assumptions of a port that has no state machine.
 public struct PortAssumptionCheck: Sendable {
-    package let check: AssumptionCheck
+    package let request: AssumptionCheck
 
     /// `model` and `compilationIdentity` are the module's generated `_modelDeclarationName` and `_compilationIdentity`.
     public init<Configuration: GeneratedModelConfiguration>(
         _ name: String, label: String? = nil, model: String,
         compilationIdentity: String, configuration: Configuration,
         evaluate: @escaping @Sendable (Configuration) throws -> AssumptionEvaluation) {
-        check = .init(name, label: label, model: model, compilationIdentity: compilationIdentity,
+        request = .init(name, label: label, model: model, compilationIdentity: compilationIdentity,
                       parameters: { try configuration.formalParameters() }, evaluate: { try evaluate(configuration) })
     }
 }
@@ -79,7 +79,7 @@ public struct PortAssumptions: Sendable {
         self.id = id
         self.file = file
         self.declaration = declaration
-        scenarios = { try checks().map(\.check) }
+        scenarios = { try checks().map(\.request) }
     }
 }
 

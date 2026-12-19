@@ -6,7 +6,7 @@ import Testing
 struct StructRefinementTests {
     @Test("An invisible read preserves steps but cannot guarantee the target's weak fairness")
     func progressAndSteps() throws {
-        let run = DelayedCounter.Machine.ValidationScenario.run("Delayed", checking: [.Steps],
+        let run = CheckRequest<DelayedCounter.Machine>("Delayed", checking: [.Steps],
             expectingViolations: [.progress, .Wrong], deadlock: nil)
         let graph = try run.explore(maximumStates: 6)
         #expect(graph.transitions.count == 5)
@@ -27,7 +27,7 @@ struct StructRefinementTests {
 
     @Test("A configured projection binds the abstract limit separately from the mapped value")
     func configured() throws {
-        let run = ConfiguredProjection.Machine.ValidationScenario.run("Configured",
+        let run = CheckRequest<ConfiguredProjection.Machine>("Configured",
             configuration: .init(bound: 3), checking: [.Bound], deadlock: nil)
         let graph = try run.explore(maximumStates: 5)
         #expect(graph.transitions.count == 4)
@@ -43,7 +43,7 @@ struct StructRefinementTests {
 
     @Test("Each projection constructs its declared destination, including execution control")
     func completeAndPublicProjections() throws {
-        let run = MixedProjectionCounter.Machine.ValidationScenario.run("Mixed", checking: [.Plain, .Phased],
+        let run = CheckRequest<MixedProjectionCounter.Machine>("Mixed", checking: [.Plain, .Phased],
             expectingViolations: [.OmittedRead], deadlock: nil)
         let graph = try run.explore(maximumStates: 6)
         guard case .satisfied = graph.refinementVerdict(for: .Plain),

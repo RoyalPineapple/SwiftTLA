@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -53,7 +54,7 @@ struct LearnProofsCorpusCheckingTests {
 
     @Test("MCFindHighest separates its substituted sequence domain from the state constraint")
     func preservesConfiguredDomain() throws {
-        let scenario = try #require(FindHighestChecks.scenarios.first)
+        let scenario = try #require(FindHighestChecks.scenarios.map(\.request).first)
         let initial = try scenario.initialMachines()
         #expect(initial.count == 781)
         #expect(initial.contains { $0.state.values.count == 4 })

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -9,9 +10,7 @@ import SwiftTLA
 struct StonesSourceContractTests {
     @Test("the published configuration prints the complete ordered solution")
     func publishedSolution() throws {
-        let scenario = StonesChecks.published
-        #expect(scenario.configuration.totalWeight == 40)
-        #expect(scenario.configuration.stoneCount == 4)
+        let scenario = StonesChecks.published.request
         let result = try scenario.evaluateAssumptions()
         #expect(result.satisfied)
         #expect(result.evaluatedValues == [

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -43,7 +44,7 @@ struct UpstreamTLCParityCacheTests {
 
     @Test("sampled upstream evidence changes identity with simulation bounds and source")
     func sampledInputsHaveDistinctKeys() throws {
-        let scenario = EWD840AnimationChecks.ewd840_anim
+        let scenario = EWD840AnimationChecks.ewd840_anim.request
         let rendered = try renderCorpusValidation(scenario)
         let pin = try testReferencePin()
         func key(module: String, traces: Int, depth: Int) throws -> String {

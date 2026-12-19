@@ -61,8 +61,10 @@ bridge, and TLC arguments. This identity can distinguish unchanged oracle
 inputs from a changed SwiftTLA revision.
 
 [`Ports/Verification/FiniteGraph/cases.json`](../Ports/Verification/FiniteGraph/cases.json)
-declares the currently represented upstream configurations. The generated
-machine scenarios are declared in the SwiftTLA corpus. Both lists are
+declares the currently represented upstream configurations. Each port's checks
+are listed in the comparison tool's registry,
+[`Ports/Sources/PortRegistry/Checks`](../Ports/Sources/PortRegistry/Checks), not
+in the port's model file. Both lists are
 enumerated by the validator, so a newly declared case enters the appropriate
 hosted matrix without a manually maintained workflow list.
 

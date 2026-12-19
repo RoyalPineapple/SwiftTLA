@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -47,7 +48,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated upstream configuration remains model-owned and bounded")
     func simulationConfiguration() throws {
-        let scenario = EWD840AnimationChecks.ewd840_anim
+        let scenario = EWD840AnimationChecks.ewd840_anim.request
         #expect(scenario.name == "EWD840_anim")
         #expect(scenario.configuration.nodeCount == 9)
         #expect(scenario.checkingMode == .simulation(traces: 100, maximumDepth: 100))
@@ -74,7 +75,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("the published nine-node simulation finds its selected safety witness")
     func sampledExpectedFailure() throws {
-        let scenario = EWD840AnimationChecks.ewd840_anim
+        let scenario = EWD840AnimationChecks.ewd840_anim.request
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let result = try NativeValidationRunner.run(scenario: scenario,

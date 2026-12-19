@@ -76,7 +76,7 @@ private func generatedNumbering(_ dag: NumberedDAG) throws -> Numbering {
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ dag: NumberedDAG) throws -> String? {
-    let report = try ValueNumbering.Machine.ValidationScenario.run(
+    let report = try CheckRequest<ValueNumbering.Machine>(
         "numbering", configuration: .init(code: dag.code, children: dag.children, roots: dag.roots),
         checking: Set(ValueNumbering.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }

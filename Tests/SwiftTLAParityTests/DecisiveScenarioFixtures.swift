@@ -10,8 +10,8 @@ struct TraceReplayCounter {
     @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
     }
 }
 
@@ -22,12 +22,12 @@ struct TraceReplayInitialFailure {
     @Action mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @TLAName("BelowThree") @Invariant var belowThree: Bool { x < 3 }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
+    static func scenarios() -> [CheckRequest<Machine>] {
         [
-            .run("initialFailure", label: "Initial failure", checking: [], expectingViolations: [.BelowThree]),
-            .run("sampledFailure", checking: [], expectingViolations: [.BelowThree], deadlock: nil,
+            .init("initialFailure", label: "Initial failure", checking: [], expectingViolations: [.BelowThree]),
+            .init("sampledFailure", checking: [], expectingViolations: [.BelowThree], deadlock: nil,
                  checkingMode: .simulation(traces: 2, maximumDepth: 3)),
-            .run("sampledUnchecked", checking: [], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 3))
+            .init("sampledUnchecked", checking: [], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 3))
         ]
     }
 }
@@ -61,8 +61,8 @@ struct TraceReplayDeadlock {
         x += 1
     }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("deadlock", label: "Deadlock", checking: [], deadlock: .violated)]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("deadlock", label: "Deadlock", checking: [], deadlock: .violated)]
     }
 }
 
@@ -76,8 +76,8 @@ struct TraceReplayQueries {
     @TLAName("ReachedTwo") @Reachable var reachedTwo: Bool { x == 2 }
     @TLAName("Later") @Reachable var later: Bool { x == 4 }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]
     }
 }
 

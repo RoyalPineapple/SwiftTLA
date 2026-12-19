@@ -145,10 +145,8 @@ final class TicketOfficeTests: XCTestCase {
             .appendingPathComponent("../../Sources/TicketBooking/TicketOffice.swift")
         let compiled = try CompiledModel(contentsOf: file, declarationNamed: "TicketOffice")
         for reserve in [false, true] {
-            let scenario = TicketOffice.Machine.ValidationScenario.run("ticket",
-                configuration: .init(reserveFirst: reserve), checking: [.oneSeat], deadlock: nil)
-            let rendered = try compiled.render(validation: scenario)
-            XCTAssertEqual(rendered.checkNames, Set(["oneSeat"]))
+            let rendered = try compiled.render(configuration: TicketOffice.Configuration(reserveFirst: reserve))
+            XCTAssertTrue(rendered.checkNames.contains("oneSeat"), "\(rendered.checkNames)")
             XCTAssertTrue(rendered.tlaBundle.cfg.contains("reserveFirst = " + (reserve ? "TRUE" : "FALSE")),
                           rendered.tlaBundle.cfg)
         }

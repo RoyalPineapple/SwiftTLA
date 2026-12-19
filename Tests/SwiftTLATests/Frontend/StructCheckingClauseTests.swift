@@ -18,7 +18,7 @@ struct StructCheckingClauseTests {
     @Test("An invalid configuration fails either assumption before exploration")
     func invalidConfiguration() throws {
         for (lower, upper) in [(-1, 1), (2, 1)] {
-            let scenario = BoundedClauseCounter.Machine.ValidationScenario.run("Invalid",
+            let scenario = CheckRequest<BoundedClauseCounter.Machine>("Invalid",
                 configuration: .init(lower: lower, upper: upper), checking: [], deadlock: nil)
             #expect(throws: ExplorationError.assumptionViolated) {
                 try scenario.explore(maximumStates: 6)
@@ -31,7 +31,7 @@ struct StructCheckingClauseTests {
         let model = try compiledFixture(BoundedClauseCounter.self, in: fixture)
         for (limit, states) in [(1, 2), (6, 4)] {
             let configuration = BoundedClauseCounter.Configuration(lower: 0, upper: limit)
-            let scenario = BoundedClauseCounter.Machine.ValidationScenario.run("Boundary",
+            let scenario = CheckRequest<BoundedClauseCounter.Machine>("Boundary",
                 configuration: configuration, checking: [], deadlock: nil)
             let report = try scenario.checkReport(maximumStates: 10)
             #expect(report.context.hasStateConstraint == true)
@@ -52,7 +52,11 @@ struct StructCheckingClauseTests {
     func assumptionsOnly() throws {
         let model = try compiledFixture(EvenCapacity.self, in: fixture)
         for (value, expected) in [(0, false), (1, false), (2, true)] {
-            let scenario = EvenCapacity.ValidationScenario(name: "Even", configuration: .init(capacity: value))
+            let configuration = try EvenCapacity.Configuration(capacity: value)
+            let scenario = AssumptionCheck("Even", model: EvenCapacity._modelDeclarationName,
+                                           compilationIdentity: EvenCapacity._compilationIdentity,
+                                           parameters: { try configuration.formalParameters() },
+                                           evaluate: { try EvenCapacity.evaluateAssumptions(configuration: configuration) })
             #expect(try scenario.evaluateAssumptions().satisfied == expected)
             let bundle = try model.render(validation: scenario).tlaBundle
             #expect(bundle.tla.contains("ASSUME"))

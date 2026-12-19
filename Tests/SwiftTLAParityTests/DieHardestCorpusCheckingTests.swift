@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -9,7 +10,7 @@ import UpstreamParity
 struct DieHardestCorpusCheckingTests {
     @Test("Global freeze keeps the faster instance at its shortest solution while the slower finishes")
     func checksGlobalFreeze() throws {
-        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze.request
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Global freeze must find the upstream running example's solution")
             return
@@ -27,7 +28,7 @@ struct DieHardestCorpusCheckingTests {
             let successors = try machine.successors()
             machine = try #require(successors.first { $0.action == .nextParallel && $0.machine.snapshot == step.after }?.machine)
         }
-        let plain = try renderCorpusValidation(DieHardestParallelChecks.nextParallel)
+        let plain = try renderCorpusValidation(DieHardestParallelChecks.nextParallel.request)
         #expect(!plain.tlaBundle.tla.contains("TLCGet("))
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("TLCGet(\"level\")"))
@@ -36,8 +37,8 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("Global freeze filters only existing moves and first hits affect sibling branches")
     func globalFreezeGraph() throws {
-        let ordinary = try DieHardestParallelChecks.nextParallel
-        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
+        let ordinary = try DieHardestParallelChecks.nextParallel.request
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze.request
         let plain = try ordinary.explore(maximumStates: 1_000)
         let restricted = try scenario.explore(maximumStates: 1_000)
         let moves = plain.transitions.mapValues { Set($0.map(\.target)) }
@@ -78,7 +79,7 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("Global-freeze trace replay includes discoveries outside the reported path")
     func replaysGlobalExploration() throws {
-        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze.request
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Expected global-freeze counterexample")
             return
@@ -127,7 +128,7 @@ struct DieHardestCorpusCheckingTests {
             DieHardestParallelModel.Machine.State(c1: state.c1,
                 c2: ["j1": fastCopy[index][0], "j2": fastCopy[index][1]], s1: state.s1, s2: state.s2)
         }
-        let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel)
+        let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel.request)
         let unrestricted = try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,
             renderedActions: ordinary.actions, maximumStates: 100_000, checkingDeadlock: false)
         #expect(unrestricted.final.state == delayed.last)
@@ -140,8 +141,8 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("Evidence cannot silently replace the selected global search with unrestricted exploration")
     func requiresSelectedSearch() throws {
-        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
-        let ordinary = try DieHardestParallelChecks.nextParallel
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze.request
+        let ordinary = try DieHardestParallelChecks.nextParallel.request
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         #expect(throws: ExplorationError.configurationMismatch) {
@@ -194,7 +195,7 @@ struct DieHardestCorpusCheckingTests {
 
     @Test("MCDieHardest retains unbounded counters and finds the shortest combined solution")
     func preservesInterleavedChecking() throws {
-        let scenario = try DieHardestChecks.mcDieHardest
+        let scenario = try DieHardestChecks.mcDieHardest.request
         let initial = try DieHardestModel.Machine.makeMachine(configuration: scenario.configuration)
         #expect(initial.state.c1 == ["j1": 0, "j2": 0])
         #expect(initial.state.c2 == ["j1": 0, "j2": 0, "j3": 0])

@@ -124,7 +124,7 @@ struct PublicDispatchAgreementTests {
         let omitted = checked[0].snapshot
 
         let freeze = try FreezeOnFirstHit<Model.State>([\.bins], whenContaining: 1)
-        let scenario = Model.Machine.ValidationScenario.run("firstOnly", checking: [], deadlock: nil, freezing: freeze)
+        let scenario = CheckRequest<Model.Machine>("firstOnly", checking: [], deadlock: nil, freezing: freeze)
         let frozen = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         guard case .exhausted(let graph) = frozen.outcome else {
             Issue.record("Expected to exhaust the two retained states")
@@ -148,7 +148,7 @@ struct PublicDispatchAgreementTests {
         #expect(live.state == .init(stage: 2, bins: ["only": 2], unchanged: 17))
         #expect(!graph.contains(live.snapshot))
 
-        let ordinary = Model.Machine.ValidationScenario.run("ordinary", checking: [], deadlock: nil)
+        let ordinary = CheckRequest<Model.Machine>("ordinary", checking: [], deadlock: nil)
         let graphWithoutFreeze = try ordinary.explore(maximumStates: 3)
         #expect(graphWithoutFreeze.transitions[goal.snapshot, default: []].map(\.target) == [live.snapshot])
     }

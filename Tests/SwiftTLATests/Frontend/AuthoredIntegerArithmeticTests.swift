@@ -105,7 +105,7 @@ import Testing
     @Test("Generated checking exhausts the signed inputs and reaches independently expected outcomes")
     func nativeSignedMatrix() throws {
         typealias Machine = SwiftSignedMatrixModel.Machine
-        let scenario = Machine.ValidationScenario.run("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<Machine>("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 24)
         try #require(graph.safetyViolations.isEmpty)
         try #require(graph.transitions.count == 12)
@@ -126,7 +126,7 @@ import Testing
           .enabled(if: pinnedTLCIsInstalled))
     func configuredSignedMatrix() throws {
         typealias Machine = SwiftSignedMatrixModel.Machine
-        let scenario = Machine.ValidationScenario.run("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<Machine>("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try compiledFixture(SwiftSignedMatrixModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")

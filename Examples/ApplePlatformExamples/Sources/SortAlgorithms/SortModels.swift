@@ -367,31 +367,3 @@ extension MergeSort.Configuration {
         return passes * 7 * input.count + 2
     }
 }
-
-/// One checked run of each sorting model for one input. A run selects every property of its model and
-/// keeps the deadlock check, so a reachable state with no step before the end fails the run.
-public enum ArraySortingChecks {
-    public static func bubble(_ name: String, input: [Int]) -> BubbleSort.Machine.ValidationScenario {
-        .run(name, configuration: .init(input: input),
-             checking: [.cursorsStayInRange, .itemsArePermutationOfInput, .settledSuffixIsSorted,
-                        .finishedItemsAreSorted, .terminates])
-    }
-
-    public static func insertion(_ name: String, input: [Int]) -> InsertionSort.Machine.ValidationScenario {
-        .run(name, configuration: .init(input: input),
-             checking: [.cursorsStayInRange, .itemsArePermutationOfInput, .prefixIsSortedApartFromTheSlidingValue,
-                        .finishedItemsAreSorted, .terminates])
-    }
-
-    public static func selection(_ name: String, input: [Int]) -> SelectionSort.Machine.ValidationScenario {
-        .run(name, configuration: .init(input: input),
-             checking: [.cursorsStayInRange, .itemsArePermutationOfInput, .settledPrefixIsSorted,
-                        .finishedItemsAreSorted, .terminates])
-    }
-
-    public static func merge(_ name: String, input: [Int]) -> MergeSort.Machine.ValidationScenario {
-        .run(name, configuration: .init(input: input),
-             checking: [.cursorsStayInRange, .itemsArePermutationOfInputOutsideTheCopyBack, .outputIsSorted,
-                        .finishedItemsAreSorted, .terminates])
-    }
-}

@@ -93,12 +93,9 @@ do {
         throw FixtureError.invalidRejectedAction
     }
 }
-let scenario = DeviceContract.Machine.ValidationScenario.run("twoDevices", configuration: configuration,
-                                                           checking: [.NonnegativePhase])
 let compiled = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "DeviceContract")
-let rendered = try compiled.render(validation: scenario)
-guard scenario.checking.properties == [.NonnegativePhase],
-      rendered.tlaBundle.root.name == "Devices",
+let rendered = try compiled.render(configuration: configuration)
+guard rendered.tlaBundle.root.name == "Devices",
       rendered.tlaBundle.cfg.contains("CONSTANT devices") else {
     throw FixtureError.invalidScenario
 }

@@ -50,7 +50,7 @@ private func agrees(_ generated: ModuleLinker.SymbolClash?, _ witness: WitnessCl
 
 /// The configuration the product builds for `scopes`, for a checked run.
 private func violation(_ scopes: [Scope]) throws -> String? {
-    let report = try VisibleSymbols.Machine.ValidationScenario.run(
+    let report = try CheckRequest<VisibleSymbols.Machine>(
         "symbols", configuration: ModuleLinker.symbolConfiguration(scopes).configuration,
         checking: Set(VisibleSymbols.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
@@ -183,7 +183,7 @@ struct VisibleSymbolsModelTests {
             VisibleSymbols.Configuration(atomCount: 1, chains: [[], [1]], locals: [[2], []], edges: [[(2, 1)], []]),
             VisibleSymbols.Configuration(atomCount: 1, chains: [[]], locals: [[1]], edges: [[]])
         ] {
-            let scenario = VisibleSymbols.Machine.ValidationScenario.run(
+            let scenario = CheckRequest<VisibleSymbols.Machine>(
                 "malformed", configuration: configuration, checking: Set(VisibleSymbols.Machine.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }

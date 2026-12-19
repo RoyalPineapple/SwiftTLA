@@ -57,7 +57,7 @@ struct PublishedPortCompilerTests {
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
     func preservesHourClockGraph() throws {
-        let scenario = try #require(HourClockChecks.scenarios.first)
+        let scenario = try #require(HourClockChecks.scenarios.map(\.request).first)
         let graph = try scenario.explore(maximumStates: 12)
         #expect(graph.initialStates.count == 12)
         #expect(graph.transitions.count == 12)
@@ -71,7 +71,7 @@ struct PublishedPortCompilerTests {
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
-        let channel = try #require(ChannelChecks.scenarios.first { $0.name == scenario.name })
+        let channel = try #require(ChannelChecks.scenarios.map(\.request).first { $0.name == scenario.name })
         #expect(throws: EvidenceFormatError.invalidField(record: channel.name, field: "compiled validation identity")) {
             try renderCorpusValidation(channel, rendered: rendered)
         }
@@ -82,7 +82,7 @@ struct PublishedPortCompilerTests {
 
     @Test("A linked Paxos export can be reused by its concrete validation")
     func reusesLinkedValidation() throws {
-        let scenario = try #require(try TuringPaxosChecks.scenarios.first { $0.name == "MCPaxos" })
+        let scenario = try #require(try TuringPaxosChecks.scenarios.map(\.request).first { $0.name == "MCPaxos" })
         let rendered = try renderCorpusValidation(scenario)
         guard case .compiled(let linked, _, _) = rendered.tlaBundle.provenance else {
             Issue.record("Expected a compiled Paxos bundle")
@@ -98,7 +98,7 @@ struct PublishedPortCompilerTests {
         let source = packageRoot()
             .appendingPathComponent("Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift")
         let compiled = try CompiledModel(source: String(contentsOf: source, encoding: .utf8), declarationNamed: "DijkstraMutexModel")
-        let scenarios = [DijkstraMutexChecks.fourProcessSafety, DijkstraMutexChecks.threeProcessLiveness]
+        let scenarios = [DijkstraMutexChecks.fourProcessSafety.request, DijkstraMutexChecks.threeProcessLiveness.request]
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Both configurations exercise the same machine with different populations and checks.
         let configurations = [

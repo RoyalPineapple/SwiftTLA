@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import UpstreamParity
 struct EWD840CorpusExecutionTests {
     @Test("the published EWD840 configurations retain their selected checks")
     func publishedConfigurations() throws {
-        let scenarios = EWD840Checks.scenarios
+        let scenarios = EWD840Checks.scenarios.map(\.request)
         let scenario = try #require(scenarios.first { $0.name == "EWD840" })
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.cfg.contains("N = 3"))
@@ -101,7 +102,7 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840's generated machine refines synchronous termination detection, including fairness")
     func synchronousTerminationRefinement() throws {
-        let scenario = try #require(EWD840Checks.scenarios.first { $0.name == "EWD840" })
+        let scenario = try #require(EWD840Checks.scenarios.map(\.request).first { $0.name == "EWD840" })
         let initial = try scenario.initialMachines()
         let machine = try #require(initial.first)
         var concrete = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000,
@@ -118,7 +119,7 @@ struct EWD840CorpusExecutionTests {
 
     @Test("the direct EWD840 scenario completes every selected native check")
     func directScenarioCheckResults() throws {
-        let scenario = try #require(EWD840Checks.scenarios.first { $0.name == "EWD840" })
+        let scenario = try #require(EWD840Checks.scenarios.map(\.request).first { $0.name == "EWD840" })
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
@@ -137,7 +138,7 @@ struct EWD840CorpusExecutionTests {
             ("APEWD840", ["TypeOK", "TerminationDetection"], 192),
             ("EWD840_json", ["JsonInv"], 1_024)
         ]
-        let scenarios = EWD840Checks.scenarios
+        let scenarios = EWD840Checks.scenarios.map(\.request)
         for configuration in configurations {
             let scenario = try #require(scenarios.first { $0.name == configuration.name })
             let run = try NativeScenarioRun(scenario, maximumStates: 100_000)
@@ -153,7 +154,7 @@ struct EWD840CorpusExecutionTests {
 
     @Test("the model-owned refinement exports the generated abstract module and check")
     func refinementExportsGeneratedAbstractModel() throws {
-        let scenario = try #require(EWD840Checks.scenarios.first { $0.name == "EWD840" })
+        let scenario = try #require(EWD840Checks.scenarios.map(\.request).first { $0.name == "EWD840" })
         let rendered = try renderCorpusValidation(scenario)
         let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
         let abstract = try compiledFixture(SyncTerminationDetectionModel.self, in: "../../Ports/Sources/UpstreamPorts/ewd840/SyncTerminationDetection.swift").render(configuration: abstractConfiguration)

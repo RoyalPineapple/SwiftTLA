@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamPorts
@@ -12,7 +13,7 @@ struct SailfishLeaderTests {
         func vertex(_ node: Node, _ round: Int) -> Vertex { [.first(node), .second(round)] }
 
         // Reach four complete rounds through the machine, delivering every available predecessor.
-        let scenario = try SailfishConsensusChecks.fourNodes
+        let scenario = try SailfishConsensusChecks.fourNodes.request
         var machine = try #require(try scenario.initialMachines().first)
         let nodes: [Node] = [.n1, .n2, .n3, .n4]
         for round in 1...4 {

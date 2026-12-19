@@ -61,15 +61,15 @@ struct NativeReportCommandTests {
 
     @Test("The plain and retained searches honor the scenario policy and an explicit override")
     func scenarioComparisonPolicy() throws {
-        let scenario = ExactReportCommandScenario(base: .run("exact", checking: [.historyBelowTwo], deadlock: nil))
+        let scenario = ExactReportCommandScenario(base: .init("exact", checking: [.historyBelowTwo], deadlock: nil))
         try expectReportedSearch(scenario, identity: .fullSnapshot, comparison: .exact)
         try expectReportedSearch(scenario, override: .fingerprint64, identity: .fullSnapshot, comparison: .fingerprint64)
     }
 
     @Test("The retained VIEW search reports exact equality after a fingerprint request")
     func viewComparisonPolicy() throws {
-        let scenario = ReportCommandHistory.Machine.ValidationScenario.run(
-            "view", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey)
+        let scenario = CheckRequest<ReportCommandHistory.Machine>(
+            "view", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey")
         try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .exact)
     }
 

@@ -81,7 +81,7 @@ struct ScenarioExpectationTests {
     func expectationsPreserveFairBehavior() throws {
         let original = try #require(WeaklyFairConfiguredProcessMachine.scenarios()
             .first { $0.configuration.nodes == [1] && $0.behavior == .specification })
-        let changed = WeaklyFairConfiguredProcessMachine.Machine.ValidationScenario.run(
+        let changed = CheckRequest<WeaklyFairConfiguredProcessMachine.Machine>(
             original.name, label: original.displayName, configuration: original.configuration,
             checking: original.checking.properties, expectingViolations: [.AllVisited], deadlock: original.deadlockExpectation,
             checkingMode: original.checkingMode, behavior: original.behavior)

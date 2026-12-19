@@ -16,7 +16,7 @@ struct StructQualifiedHelperTests {
             #expect(machine.state.value == before + 1)
         }
 
-        let scenario = QualifiedHelperCounter.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<QualifiedHelperCounter.Machine>(
             "Qualified", configuration: configuration, checking: [])
         let source = try model.render(validation: scenario).tlaBundle.root.tla
         #expect(source.contains("startingValues(limit)"))

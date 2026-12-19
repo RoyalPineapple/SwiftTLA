@@ -12,7 +12,7 @@ struct HelperFunctionTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheWarehouseStates() throws {
         typealias Machine = HelperFunctionWarehouse.Machine
-        let scenario = Machine.ValidationScenario.run("Warehouse", checking: Set(Machine.Property.allCases))
+        let scenario = CheckRequest<Machine>("Warehouse", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try compiledFixture(HelperFunctionWarehouse.self, in: "HelperFunctionFixtures.swift")

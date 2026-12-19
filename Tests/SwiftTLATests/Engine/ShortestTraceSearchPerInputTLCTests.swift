@@ -39,7 +39,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             .finishedTraceReachesAnInitialState,
             .terminates
         ]
-        let scenario = Machine.ValidationScenario.run(id, configuration: configuration, checking: checks, deadlock: nil)
+        let scenario = CheckRequest<Machine>(id, configuration: configuration, checking: checks, deadlock: nil)
         let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
         let compiler = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let rendered = try compiler.render(validation: scenario)
@@ -63,7 +63,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             // Both inputs have the same roots, goal, counts and verdicts. Swapping the two
             // native graphs preserves their union. Keep the case metadata fixed when crossing them.
             let other = Self.inputs[1]
-            let crossed = Machine.ValidationScenario.run(id, configuration: other.graph.configuration(goal: other.goal),
+            let crossed = CheckRequest<Machine>(id, configuration: other.graph.configuration(goal: other.goal),
                 checking: checks, deadlock: nil)
             let crossedNative = directory.appendingPathComponent("crossed-swift")
             let crossedReport = try NativeValidationRunner.run(scenario: crossed, caseID: id,
