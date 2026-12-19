@@ -7,6 +7,8 @@ struct ExprReader {
     let file: String
     /// The enums that can be named: the model's own and the file's.
     var enums: [String: EnumReader.Declared] = [:]
+    /// The structs of stored properties that can be named.
+    var records: [String: ModelType.Record] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -148,6 +150,13 @@ struct ExprReader {
             return value
         }
         let value = try read(base, &scope)
+        if case .record(let declared) = value.type {
+            guard let index = declared.fields.firstIndex(where: { $0.name == name }) else {
+                throw refuse(access.declName, "`\(declared.name)` has no stored property `\(name)`.")
+            }
+            let at = span(access)
+            return try malformed(access) { () throws(Expr.Malformed) in try .recordField(value, index, at: at) }
+        }
         guard let op = Subset.property(name, on: value.type) else {
             throw refuse(access.declName, "`.\(name)` on \(value.type) is not in the subset.")
         }
@@ -207,6 +216,18 @@ struct ExprReader {
             if case .set = members.type { return members }
             if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
+        }
+        // `Point(x: 1, y: 2)`: a struct from a value for each stored property, in order.
+        if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let declared = records[callee.baseName.text] {
+            guard call.trailingClosure == nil, call.arguments.map({ $0.label?.text }) == declared.fields.map(\.name) else {
+                let labels = declared.fields.map { "\($0.name):" }.joined(separator: " ")
+                throw refuse(call, "Write `\(declared.name)(\(labels))`, every property in order.")
+            }
+            var values: [Expr] = []
+            for (argument, field) in zip(call.arguments, declared.fields) {
+                values.append(try read(argument.expression, &scope, expecting: field.type))
+            }
+            return try malformed(call) { () throws(Expr.Malformed) in try .record(declared, values, at: at) }
         }
         // `name(...)`, `self.name(...)` and `Self.name(...)`: one of the model's own functions.
         var own = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text

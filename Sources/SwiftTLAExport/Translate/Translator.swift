@@ -69,6 +69,23 @@ final class Translator {
             for element in elements { parts.append(try self.expression(element, scope)) }
             let isSet = if case .setLiteral = expression.kind { true } else { false }
             return Translated(tla: isSet ? .set(parts.map(\.tla)) : .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
+        case .record(let values):
+            guard case .record(let declared) = expression.type else { throw ExportDefect("a record without its struct") }
+            var parts: [Translated] = []
+            for value in values { parts.append(try self.expression(value, scope)) }
+            var named: [(TLAName, TLA)] = []
+            for (field, part) in zip(declared.fields, parts) { named.append((try property(field.name), part.tla)) }
+            return Translated(tla: .record(named), defined: Defined.all(parts.map(\.defined)))
+        case .recordField(let base, let index):
+            guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
+            let whole = try self.expression(base, scope)
+            return Translated(tla: .field(whole.tla, try property(declared.fields[index].name)), defined: whole.defined)
+        case .recordWith(let base, let index, let value):
+            guard case .record(let declared) = base.type else { throw ExportDefect("a property of something that is not a struct") }
+            let whole = try self.expression(base, scope), new = try self.expression(value, scope)
+            return Translated(
+                tla: .except(whole.tla, field: try property(declared.fields[index].name), new.tla),
+                defined: Defined.all([whole.defined, new.defined]))
         case .apply(.arrayElements, let operands):
             return try members(operands[0], scope)
         case .field(let id): return plain(scope.assigned[id.index] ?? .name(names.fields[id.index]))
@@ -137,6 +154,12 @@ final class Translator {
         }
     }
 
+    /// A stored property's name as a record field. Field names are their own namespace in TLA+.
+    private func property(_ name: String) throws(ExportDefect) -> TLAName {
+        guard let checked = TLAName(name) else { throw ExportDefect("`\(name)` is not a TLA+ identifier") }
+        return checked
+    }
+
     /// The members of a collection as a TLA+ set. A set is itself; a sequence is a function, so
     /// its elements are collected.
     func members(_ collection: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
@@ -172,6 +195,9 @@ final class Translator {
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
         case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
+        case .record(let declared):
+            // The gate accepts only property names that are TLA+ identifiers.
+            return .recordSet(declared.fields.map { (TLAName($0.name)!, values(of: $0.type)) })
         case .optional(let wrapped):
             usesNone = true
             return .infix(.union, values(of: wrapped), .set([.name(Prelude.none)]))

@@ -66,6 +66,16 @@ extension Model {
             if case .array(.enumeration(let declared)) = expression.type { "\(declared.name).allCases" } else { "?" }
         case .setLiteral(let elements): "set[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
         case .arrayLiteral(let elements): "array[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
+        case .record(let values):
+            if case .record(let declared) = expression.type {
+                "\(declared.name)(\(zip(declared.fields, values).map { "\($0.name): \(text($1, parameters))" }.joined(separator: ", ")))"
+            } else { "?" }
+        case .recordField(let base, let index):
+            if case .record(let declared) = base.type { "\(text(base, parameters)).\(declared.fields[index].name)" } else { "?" }
+        case .recordWith(let base, let index, let value):
+            if case .record(let declared) = base.type {
+                "with(\(text(base, parameters)), \(declared.fields[index].name): \(text(value, parameters)))"
+            } else { "?" }
         case .field(let id): fields[id.index].name.swift
         case .constant(let id): constants[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift

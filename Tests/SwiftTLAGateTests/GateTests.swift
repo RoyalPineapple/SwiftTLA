@@ -157,6 +157,10 @@ import Testing
         ("var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
         ("var a = 0\n    mutating func bump() { a += 1 }",
             "A function that is not an `@Action` returns a value and changes nothing, in the subset.", "bump"),
+        ("struct P: Hashable { var x: Int }\n    var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
+            "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
+        ("struct P: Hashable { var x: Int }\n    var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
+        ("struct P: Hashable { var x = 0 }\n    var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
         ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -198,6 +202,18 @@ import Testing
         #expect(module.contains("mode' = (IF after(by) < low THEN \"heat\""))
         // A parameter that shares a name with an action moves aside; the action keeps its name.
         #expect(module.contains("after(drift2) == room + drift2"))
+    }
+
+    @Test func structsOfValuesBecomeRecords() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let source = try String(contentsOf: folder.appendingPathComponent("Models/Depot.swift"), encoding: .utf8)
+        let result = Gate.check(source: source, file: "Depot.swift")
+        #expect(result.diagnostics.isEmpty)
+        let model = try #require(result.models.first)
+        // An assignment to a part is the whole property with that part replaced.
+        #expect(model.dump.contains("assign shelf = with(shelf, parcel: with(shelf.parcel, stamps: intAdd(shelf.parcel.stamps, 1)))"))
+        let committed = try String(contentsOf: folder.appendingPathComponent("Exported/Depot.tla"), encoding: .utf8)
+        #expect(try model.exported().tla == committed)
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {

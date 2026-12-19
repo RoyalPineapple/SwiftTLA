@@ -21,6 +21,12 @@ public struct Expr: Hashable, Sendable {
         /// `[a, b]` where a set is wanted, and where an array is.
         case setLiteral([Expr])
         case arrayLiteral([Expr])
+        /// `Point(x: 1, y: 2)`: one value per stored property, in the order declared.
+        case record([Expr])
+        /// `value.name`, by the property's position.
+        case recordField(Expr, Int)
+        /// The record with one property replaced: what `value.name = new` leaves in `value`.
+        case recordWith(Expr, Int, Expr)
         case field(FieldID)
         case constant(ConstantID)
         case parameter(ParameterID)
@@ -77,6 +83,27 @@ public struct Expr: Hashable, Sendable {
     public static func arrayLiteral(_ elements: [Expr], of element: ModelType, at span: SourceSpan) throws(Malformed) -> Expr {
         try literal(elements, element)
         return Expr(.arrayLiteral(elements), .array(element), span)
+    }
+
+    public static func record(_ declared: ModelType.Record, _ values: [Expr], at span: SourceSpan) throws(Malformed) -> Expr {
+        guard values.map(\.type) == declared.fields.map(\.type) else {
+            throw Malformed(description: "\(declared.name) does not take (\(values.map { "\($0.type)" }.joined(separator: ", ")))")
+        }
+        return Expr(.record(values), .record(declared), span)
+    }
+
+    public static func recordField(_ base: Expr, _ index: Int, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard case .record(let declared) = base.type, declared.fields.indices.contains(index) else {
+            throw Malformed(description: "\(base.type) has no property \(index)")
+        }
+        return Expr(.recordField(base, index), declared.fields[index].type, span)
+    }
+
+    public static func recordWith(_ base: Expr, _ index: Int, _ value: Expr, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard case .record(let declared) = base.type, declared.fields.indices.contains(index), declared.fields[index].type == value.type else {
+            throw Malformed(description: "\(base.type) has no property \(index) of \(value.type)")
+        }
+        return Expr(.recordWith(base, index, value), base.type, span)
     }
 
     private static func literal(_ elements: [Expr], _ element: ModelType) throws(Malformed) {

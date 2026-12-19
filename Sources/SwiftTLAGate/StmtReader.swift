@@ -37,24 +37,29 @@ struct StmtReader {
         }
         if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
         if let infix = expression.as(InfixOperatorExprSyntax.self) {
-            let target = try field(infix.leftOperand, scope)
-            if infix.operator.is(AssignmentExprSyntax.self) {
-                return [.assign(target.id, try expressions.read(infix.rightOperand, &scope, expecting: target.type), at)]
-            }
-            if let token = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator, let op = Subset.compound[token.text] {
-                let old = Expr.field(target.id, target.type, at: expressions.span(infix.leftOperand))
+            let target = try place(infix.leftOperand, scope)
+            let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
+            if infix.operator.is(AssignmentExprSyntax.self) || compound != nil {
                 let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)
-                do { return [.assign(target.id, try Expr.apply(op, [old, operand], at: at), at)] } catch {
+                do {
+                    let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in
+                        // `x += e` is the operation applied to what the place holds now.
+                        if let compound { try Expr.apply(compound, [old, operand], at: at) } else { operand }
+                    }
+                    return [.assign(target.id, whole, at)]
+                } catch {
                     throw expressions.refuse(infix, "This does not type-check in the subset: \(error.description).")
                 }
             }
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
             let base = access.base, access.declName.baseName.text == "append", let only = call.arguments.first, call.arguments.count == 1 {
-            let target = try field(base, scope)
-            let old = Expr.field(target.id, target.type, at: expressions.span(base))
+            let target = try place(base, scope)
             let element = try expressions.read(only.expression, &scope, expecting: target.type.element)
-            do { return [.assign(target.id, try Expr.apply(.arrayAppending, [old, element], at: at), at)] } catch {
+            do {
+                let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in try Expr.apply(.arrayAppending, [old, element], at: at) }
+                return [.assign(target.id, whole, at)]
+            } catch {
                 throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
             }
         }
@@ -102,17 +107,48 @@ struct StmtReader {
         }
     }
 
-    /// The property an assignment changes: `name` or `self.name`.
-    private func field(_ node: ExprSyntax, _ scope: Scope) throws(Refusal) -> (id: FieldID, type: ModelType) {
+    /// What an assignment changes: a stored property of the model, or a part inside it reached
+    /// through stored properties of structs (`name`, `self.name`, `name.part.inner`).
+    struct Place {
+        let id: FieldID
+        /// The model's property as it is before the assignment.
+        let root: Expr
+        /// The positions of the properties that lead from the root to the place.
+        let path: [Int]
+        /// The type of the place itself.
+        let type: ModelType
+
+        /// The new value of the whole model property when the place gets `new(old)`.
+        func replacing(_ new: (Expr) throws(Expr.Malformed) -> Expr) throws(Expr.Malformed) -> Expr {
+            try Self.replace(in: root, path[...], new)
+        }
+
+        private static func replace(
+            in base: Expr, _ path: ArraySlice<Int>, _ new: (Expr) throws(Expr.Malformed) -> Expr
+        ) throws(Expr.Malformed) -> Expr {
+            guard let first = path.first else { return try new(base) }
+            let inner = try replace(in: try .recordField(base, first, at: base.span), path.dropFirst(), new)
+            return try .recordWith(base, first, inner, at: base.span)
+        }
+    }
+
+    private func place(_ node: ExprSyntax, _ scope: Scope) throws(Refusal) -> Place {
+        let refusal = expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
         var name: String?
         if let reference = node.as(DeclReferenceExprSyntax.self) { name = reference.baseName.text }
-        if let access = node.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            name = access.declName.baseName.text
+        if let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
+            if base.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+                name = access.declName.baseName.text
+            } else {
+                let outer = try place(base, scope)
+                guard case .record(let declared) = outer.type,
+                    let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
+                else { throw refusal }
+                return Place(id: outer.id, root: outer.root, path: outer.path + [index], type: declared.fields[index].type)
+            }
         }
-        guard let name, let (id, type) = scope.field(name) else {
-            throw expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
-        }
-        return (id, type)
+        guard let name, let (id, type) = scope.field(name) else { throw refusal }
+        return Place(id: id, root: .field(id, type, at: expressions.span(node)), path: [], type: type)
     }
 }
 
@@ -137,6 +173,7 @@ struct TypeReader {
             default: break
             }
             if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
+            if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] { return .record(found) }
         }
         throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
     }
@@ -184,5 +221,32 @@ struct EnumReader {
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
         return Declared(type: .init(name: declaration.name.text, cases: cases), isCaseIterable: inherited.contains("CaseIterable"))
+    }
+}
+
+/// A `struct` declaration to a record type.
+struct RecordReader {
+    let expressions: ExprReader
+
+    /// Stored properties with written types and no starting values, so the only way to make one
+    /// is with every property named. Anything else in the struct is refused.
+    func read(_ declaration: StructDeclSyntax) throws(Refusal) -> ModelType.Record {
+        let known = ["Hashable", "Sendable", "Equatable"]
+        if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
+            throw expressions.refuse(other, "A struct of values is `Hashable` here and nothing more.")
+        }
+        guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic struct is not in the subset.") }
+        let types = TypeReader(expressions: expressions)
+        var fields: [ModelType.Record.Field] = []
+        for member in declaration.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
+                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, binding.accessorBlock == nil,
+                binding.initializer == nil, let annotation = binding.typeAnnotation,
+                !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
+            else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }
+            fields.append(.init(name: name, type: try types.read(annotation.type)))
+        }
+        guard !fields.isEmpty else { throw expressions.refuse(declaration.name, "A struct of values has at least one stored property.") }
+        return .init(name: declaration.name.text, fields: fields)
     }
 }

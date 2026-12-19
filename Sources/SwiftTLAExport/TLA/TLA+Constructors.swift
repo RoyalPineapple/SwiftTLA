@@ -100,6 +100,48 @@ extension TLA {
         TLA(SetEnumerationExprSyntax(elements: exprList(elements)), .closed)
     }
 
+    /// `[a |-> x, b |-> y]`.
+    public static func record(_ fields: [(TLAName, TLA)]) -> TLA {
+        let last = fields.count - 1
+        let list = RecordFieldListSyntax(fields.enumerated().map { index, field in
+            RecordFieldSyntax(
+                name: .identifier(field.0.text), mapsTo: .mapsTo("|->", leadingTrivia: .space, trailingTrivia: .space),
+                value: field.1.syntax, trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLA(RecordConstructorExprSyntax(fields: list), .closed)
+    }
+
+    /// `[a: S, b: T]`: every record with those parts.
+    public static func recordSet(_ fields: [(TLAName, TLA)]) -> TLA {
+        let last = fields.count - 1
+        let list = RecordFieldSetListSyntax(fields.enumerated().map { index, field in
+            RecordFieldSetSyntax(
+                name: .identifier(field.0.text), colon: .colonToken(trailingTrivia: .space),
+                domain: field.1.syntax, trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLA(RecordSetExprSyntax(fields: list), .closed)
+    }
+
+    /// `r.a`.
+    public static func field(_ base: TLA, _ name: TLAName) -> TLA {
+        TLA(
+            RecordFieldAccessExprSyntax(
+                base: base.operand(of: .functionApplication, spelling: ".", side: .left), field: .identifier(name.text)),
+            .closed)
+    }
+
+    /// `[r EXCEPT !.a = x]`.
+    public static func except(_ base: TLA, field name: TLAName, _ value: TLA) -> TLA {
+        let path = ExceptComponentListSyntax([.exceptFieldComponent(ExceptFieldComponentSyntax(field: .identifier(name.text)))])
+        let spec = ExceptSpecSyntax(
+            components: path, equal: .infixOperator("=", leadingTrivia: .space, trailingTrivia: .space), value: value.syntax)
+        return TLA(
+            ExceptExprSyntax(
+                base: base.syntax, exceptKeyword: .keyword(.EXCEPT, leadingTrivia: .space, trailingTrivia: .space),
+                updates: ExceptSpecListSyntax([spec])),
+            .closed)
+    }
+
     /// `<<a, b>>`.
     public static func tuple(_ elements: [TLA]) -> TLA {
         TLA(TupleExprSyntax(leftAngle: .leftAngle("<<"), elements: exprList(elements), rightAngle: .rightAngle(">>")), .closed)

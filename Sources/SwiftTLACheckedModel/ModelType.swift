@@ -11,6 +11,18 @@ public indirect enum ModelType: Hashable, Sendable {
     /// A Swift `enum` whose cases carry no values.
     case enumeration(Enumeration)
 
+    /// A Swift `struct` of stored properties: a value with named parts.
+    case record(Record)
+
+    public struct Record: Hashable, Sendable {
+        public struct Field: Hashable, Sendable {
+            public let name: String, type: ModelType
+            public init(name: String, type: ModelType) { self.name = name; self.type = type }
+        }
+        public let name: String, fields: [Field]
+        public init(name: String, fields: [Field]) { self.name = name; self.fields = fields }
+    }
+
     /// An enum by its name and its cases, in the order written. `text` is what a case is
     /// called outside Swift: its raw `String` value when it has one, otherwise its name.
     public struct Enumeration: Hashable, Sendable {
@@ -27,6 +39,7 @@ public indirect enum ModelType: Hashable, Sendable {
         switch self {
         case .bool, .int, .string, .enumeration: false
         case .set(let inner), .array(let inner): inner.hasNestedOptional
+        case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
         case .optional(.optional): true
         case .optional(let inner): inner.hasNestedOptional
         }
@@ -38,7 +51,7 @@ public indirect enum ModelType: Hashable, Sendable {
     public var element: ModelType? {
         switch self {
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional, .enumeration: nil
+        case .bool, .int, .string, .optional, .enumeration, .record: nil
         }
     }
 }
@@ -53,6 +66,7 @@ extension ModelType: CustomStringConvertible {
         case .array(let element): "array(\(element))"
         case .optional(let wrapped): "optional(\(wrapped))"
         case .enumeration(let declared): "enum(\(declared.name))"
+        case .record(let declared): "record(\(declared.name))"
         }
     }
 }

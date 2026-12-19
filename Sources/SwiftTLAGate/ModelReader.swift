@@ -7,12 +7,14 @@ struct ModelReader {
     let file: String
     private(set) var refusals: [Refusal] = []
 
-    /// The enums declared beside the model, at the top of the file.
+    /// The enums and plain structs declared beside the model, at the top of the file.
     let shared: [EnumDeclSyntax]
+    let sharedStructs: [StructDeclSyntax]
 
-    init(file: String, shared: [EnumDeclSyntax] = []) {
+    init(file: String, shared: [EnumDeclSyntax] = [], sharedStructs: [StructDeclSyntax] = []) {
         self.file = file
         self.shared = shared
+        self.sharedStructs = sharedStructs
     }
 
     mutating func read(_ declaration: StructDeclSyntax) -> Model? {
@@ -24,6 +26,15 @@ struct ModelReader {
             do throws(Refusal) {
                 expressions.enums[declared.name.text] = try EnumReader(expressions: expressions).read(declared)
             } catch where position >= shared.count {
+                refusals.append(error)
+            } catch {}
+        }
+        // Structs in the order written: one may hold another declared above it.
+        let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+        for (position, declared) in (sharedStructs + ownStructs).enumerated() {
+            do throws(Refusal) {
+                expressions.records[declared.name.text] = try RecordReader(expressions: expressions).read(declared)
+            } catch where position >= sharedStructs.count {
                 refusals.append(error)
             } catch {}
         }
@@ -94,7 +105,7 @@ struct ModelReader {
                     scope.declare(field: name, type)
                 } else if let function = member.decl.as(FunctionDeclSyntax.self) {
                     functions.append(function)
-                } else if member.decl.is(EnumDeclSyntax.self) {
+                } else if member.decl.is(EnumDeclSyntax.self) || member.decl.is(StructDeclSyntax.self) {
                     continue
                 } else {
                     throw expressions.refuse(member.decl, "This kind of member is not accepted by the new reader yet.")

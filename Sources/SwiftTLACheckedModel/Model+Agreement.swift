@@ -76,8 +76,13 @@ extension Model {
         switch expression.kind {
         case .bool, .int, .string, .none, .enumCase, .allCases:
             break
-        case .setLiteral(let elements), .arrayLiteral(let elements):
+        case .setLiteral(let elements), .arrayLiteral(let elements), .record(let elements):
             for element in elements { try check(element, parameters: parameters) }
+        case .recordField(let base, _):
+            try check(base, parameters: parameters)
+        case .recordWith(let base, _, let value):
+            try check(base, parameters: parameters)
+            try check(value, parameters: parameters)
         case .field(let id):
             let declared = fields.indices.contains(id.index) ? fields[id.index].type : nil
             try require(declared == expression.type, "field \(id.index) is not \(expression.type)")
@@ -131,7 +136,9 @@ extension Expr {
     public var children: [Expr] {
         switch kind {
         case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .parameter, .local: []
-        case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts): parts
+        case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+        case .recordField(let base, _): [base]
+        case .recordWith(let base, _, let value): [base, value]
         case .conditional(let condition, let yes, let no): [condition, yes, no]
         case .quantified(_, _, let collection, let body): [collection, body]
         }

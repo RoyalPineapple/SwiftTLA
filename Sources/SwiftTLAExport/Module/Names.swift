@@ -40,6 +40,20 @@ struct Names {
             for item in list { result.append(try name(item)) }
             return result
         }
+        // A stored property of a struct is a record field. Checked here once, so the rest of
+        // the export can take these names as given.
+        func properties(_ type: ModelType) throws(ExportDefect) {
+            switch type {
+            case .bool, .int, .string, .enumeration: break
+            case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)
+            case .record(let declared):
+                for field in declared.fields {
+                    guard TLAName(field.name) != nil else { throw ExportDefect("`\(field.name)` is not a TLA+ identifier") }
+                    try properties(field.type)
+                }
+            }
+        }
+        for field in model.fields { try properties(field.type) }
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         fields = try names(model.fields.map(\.name))

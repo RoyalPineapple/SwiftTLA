@@ -2,6 +2,7 @@
 # What TLC must report for each exported module: `ok <distinct states>` or `violates <invariant>`.
 Counter ok 11
 Crossing ok 16
+Depot ok 25
 Divider ok 17
 DividerUnguarded violates divide_defined
 Seats ok 2
