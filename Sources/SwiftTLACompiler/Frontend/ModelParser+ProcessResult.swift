@@ -31,7 +31,8 @@ extension ParserSession {
                   location.indexed == (process.parameter != nil),
                   let field = authoredStateFields.first(where: { $0.field.name == location.root }),
                   resultStorageType(field.type, process: process) == type,
-                  action.resultKind != .optional || !location.indexed || payload.is(ForceUnwrapExprSyntax.self) else {
+                  action.resultKind != .optional || !location.indexed || payload.is(ForceUnwrapExprSyntax.self)
+                    || field.isTotalMap else {
                 let expected = process.parameter == nil ? "a state field" : "a state dictionary entry indexed by this process ID"
                 throw SourceParseDiagnostic(message: "Return the result directly from \(expected). Use `!` when a dictionary "
                     + "read in the value branch must succeed.", source: payload)

@@ -44,6 +44,46 @@ The native checker keeps these devices distinct. Formal symmetry requires an
 explicit declaration or an eligible equality-only key domain. See the
 [configuration and symmetry contracts](ModelAuthoring.md#fairness-and-symmetry).
 
+## Maps with fixed keys: `TotalMap`
+
+The device population never changes after `init`, so every read of `phase` above
+must find its key, and `phase[device]!` says so with a force unwrap. A model has
+no force unwraps. Store a map whose keys are fixed in a `TotalMap` instead: every
+key gets a value when the map is made, the key set never changes, and a read
+returns the value itself.
+
+```swift
+private(set) var phase: TotalMap<DeviceID, Int>
+
+init(devices: Set<DeviceID>) {
+    self.devices = devices
+    phase = TotalMap(keys: devices, repeating: 0)
+}
+
+@TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
+    phase[device] += 1
+}
+```
+
+A `TotalMap` is the dictionary with the same entries: the same formal value, the
+same checking and the same exported TLA+. Each spelling below exports what its
+dictionary spelling exports.
+
+| `TotalMap` | Dictionary spelling | TLA+ |
+|---|---|---|
+| `TotalMap<K, V>` | `[K: V]` | a function |
+| `TotalMap(keys: ks) { k in v }` | `Dictionary(uniqueKeysWithValues: ks.map { k in (k, v) })` | `[k \in ks \|-> v]` |
+| `TotalMap(keys: ks, repeating: v)` | the same, with `v` for every key | `[k \in ks \|-> v]` |
+| `TotalMap { k in v }`, `TotalMap(repeating: v)` | the same, over every case of a `CaseIterable` key enum | `[k \in {…} \|-> v]` |
+| `#anyOf(TotalMap.all(from: ks, to: vs))` | `#anyOf(Dictionary.all(from: ks, to: vs))` | `m \in [ks -> vs]` |
+| `m[k]` | `d[k]!` | `m[k]` |
+| `m[k] = v`, `m[k].field = v`, `m[a][b] = v`, `m[k].insert(x)` | `d[k] = v`, `d[k]!.field = v`, `d[a]![b] = v`, `d[k]!.insert(x)` | `[m EXCEPT ![k] = …]` |
+| `m.keys`, `m.values`, `m.count`, `m.mapValues { … }` | the same members of a dictionary | `DOMAIN m`, … |
+
+Reading or writing a key outside the map stops the program, as a failed force
+unwrap does. A `TotalMap` has no `removeValue`, `updateValue` or `[k] = nil`: a
+map whose keys come and go is a dictionary.
+
 ## Records and ordered collections
 
 Readers–Writers uses a queue because the order in which requests arrive matters.

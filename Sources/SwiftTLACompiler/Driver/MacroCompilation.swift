@@ -368,7 +368,9 @@ package final class MacroCompilation: Sendable {
             case (.set(let element), .formalSet(let member)):
                 spellings[type, default: []].insert(.formal)
                 walk(element, member)
-            case (.dictionary(let key, let value), .swiftDictionary(let keyType, let valueType)):
+            // A `TotalMap` stores a Swift `Dictionary`, and the machine computes with that dictionary.
+            case (.dictionary(let key, let value), .swiftDictionary(let keyType, let valueType)),
+                 (.dictionary(let key, let value), .totalMap(let keyType, let valueType)):
                 spellings[type, default: []].insert(.swift)
                 walk(key, keyType)
                 walk(value, valueType)
@@ -408,7 +410,7 @@ package final class MacroCompilation: Sendable {
         if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
             let names = spelled.map { spelling -> String in
                 switch spelling {
-                case .swift: "a Swift Set or Dictionary"
+                case .swift: "a Swift Set, Dictionary or TotalMap"
                 case .formal: "a FormalSet or FormalDictionary"
                 case .zeroBased: "a ZeroBasedSequence"
                 }

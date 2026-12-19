@@ -374,6 +374,12 @@ package final class ParserSession {
             let authored: AuthoredSwiftType?
             let input: ExprSyntax
             let isDomain: Bool
+
+            /// The field is a `TotalMap`, whose reads need no unwrap.
+            var isTotalMap: Bool {
+                if case .totalMap? = authored { return true }
+                return false
+            }
         }
         package init() {}
         /// A struct model names its own properties without a receiver: `msgs`, not `state.msgs`.
@@ -1915,6 +1921,7 @@ package final class ParserSession {
         if let observation = effectObservation(expression, scope: scope) { return observation }
         if decodesHelperBody, let payload = decodeOneOfPayload(expression, scope: scope) { return payload }
         if let variant = decodeVariantExpression(expression, scope: scope, expectedType: expectedType) { return variant }
+        if let totalMap = totalMapConstructor(expression, scope: scope, expectedType: expectedType) { return totalMap.value }
         if let decided = decodeTypedFacadeValueSection1(expression, scope: scope, expectedEnumType: expectedEnumType,
             expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
         if let decided = decodeTypedFacadeValueSection2(expression, scope: scope, expectedEnumType: expectedEnumType,
@@ -1946,7 +1953,7 @@ package final class ParserSession {
               ["all", "allSorted"].contains(member.declName.baseName.text),
               let base = member.base,
               let path = Self.sourceTypePath(base.as(GenericSpecializationExprSyntax.self)?.expression ?? base),
-              let name = path.last, path == [name] || path == ["Swift", name],
+              let name = path.last, path == [name] || path == ["Swift", name] || path == ["SwiftTLA", name],
               collectionOwnerIsUnbound(path, scope: scope),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let first = call.arguments.first, let input = choiceDomain(first.expression, scope: scope) else { return nil }
@@ -1964,7 +1971,7 @@ package final class ParserSession {
             let domain = formalSequenceDomain(elements: input.domain, lengths: counts.domain,
                 kind: operation == "allSorted" ? .sorted : .sequences)
             return (domain, .set(.array(input.element)))
-        case ("Dictionary", "all") where labels == ["from", "to"]:
+        case ("Dictionary", "all") where labels == ["from", "to"], ("TotalMap", "all") where labels == ["from", "to"]:
             guard let last = call.arguments.last, let values = choiceDomain(last.expression, scope: scope) else { return nil }
             return (.functionSet(input.domain, values.domain), .set(.dictionary(input.element, values.element)))
         default: return nil
@@ -2692,6 +2699,9 @@ package final class ParserSession {
            let arguments = tupleArguments(call, kind: kind),
            let type = plainTupleType(call, arguments: arguments, scope: scope) { return type }
         if let collection = collectionDomain(call, scope: scope) { return collection.type }
+        if let totalMap = totalMapConstructor(ExprSyntax(call), scope: scope, expectedType: nil, typeOnly: true) {
+            return totalMap.type
+        }
         if decodesHelperBody, call.arguments.first?.label?.text == "uniqueKeysWithValues",
            let mapping = collectionMapping(call, scope: scope),
            let element = typedFacadeValueType(mapping.body, scope: mapping.scope) {
@@ -3140,7 +3150,7 @@ package final class ParserSession {
         return (isSwiftCollection || isFormalSet) && collectionOwnerIsUnbound(path, scope: scope)
     }
 
-    private func collectionOwnerIsUnbound(_ path: [String], scope: TypedFacadeScope) -> Bool {
+    func collectionOwnerIsUnbound(_ path: [String], scope: TypedFacadeScope) -> Bool {
         guard let root = path.first else { return false }
         return !scope.containsBinding(named: root) && !sourceScope.containsBinding(named: root)
             && constants.value(named: root) == nil && !primitiveBindings.declares(root)

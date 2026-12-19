@@ -1,0 +1,117 @@
+/// A map whose key set is fixed when it is made: every key has a value, so reading one needs no unwrap.
+///
+/// `TotalMap` replaces a Swift dictionary whose keys never change. Its formal value is the TLA+ function with the
+/// same entries, the value of a `Dictionary` with those entries, and the reader exports it as that function:
+/// `TotalMap(keys: nodes) { _ in 0 }` is `[n \in nodes |-> 0]`, `counts[node]` is `counts[node]`, and
+/// `counts[node] = 1` is `[counts EXCEPT ![node] = 1]`. Reading or writing a key outside the map stops the program.
+public struct TotalMap<Key: Hashable, Value> {
+    fileprivate var storage: [Key: Value]
+
+    fileprivate init(storage: [Key: Value]) {
+        self.storage = storage
+    }
+
+    /// The map that gives each of `keys` the value `value(key)`.
+    public init<Keys: Sequence>(keys: Keys, _ value: (Key) -> Value) where Keys.Element == Key {
+        var storage: [Key: Value] = [:]
+        for key in keys where storage[key] == nil { storage[key] = value(key) }
+        self.init(storage: storage)
+    }
+
+    /// The map that gives each of `keys` the same value. Disfavored so that a trailing closure,
+    /// `TotalMap(keys: nodes) { $0 * 2 }`, computes each value rather than becoming the value.
+    @_disfavoredOverload
+    public init<Keys: Sequence>(keys: Keys, repeating value: Value) where Keys.Element == Key {
+        self.init(keys: keys) { _ in value }
+    }
+
+    /// The map that gives each case of `Key` the value `value(key)`.
+    public init(_ value: (Key) -> Value) where Key: CaseIterable {
+        self.init(keys: Key.allCases, value)
+    }
+
+    /// The map that gives each case of `Key` the same value.
+    @_disfavoredOverload
+    public init(repeating value: Value) where Key: CaseIterable {
+        self.init(keys: Key.allCases, repeating: value)
+    }
+
+    /// The value of `key`. A key outside the map is a precondition failure, when read and when written.
+    public subscript(key: Key) -> Value {
+        get {
+            guard let value = storage[key] else { preconditionFailure(Self.missing(key)) }
+            return value
+        }
+        set {
+            guard let index = storage.index(forKey: key) else { preconditionFailure(Self.missing(key)) }
+            storage.values[index] = newValue
+        }
+    }
+
+    /// The keys, fixed when the map was made.
+    public var keys: Set<Key> { Set(storage.keys) }
+
+    /// The values, in no particular order.
+    public var values: [Value] { Array(storage.values) }
+
+    public var count: Int { storage.count }
+
+    /// The map with the same keys, each value transformed.
+    public func mapValues<T>(_ transform: (Value) -> T) -> TotalMap<Key, T> {
+        TotalMap<Key, T>(storage: storage.mapValues(transform))
+    }
+
+    private static func missing(_ key: Key) -> String {
+        "TotalMap has no key \(key). A total map keeps the keys it was made with."
+    }
+}
+
+extension TotalMap where Value: Hashable {
+    /// Every total map from `keys` to `values`: TLA+ `[keys -> values]`, as `Dictionary.all(from:to:)`.
+    /// `#anyOf(TotalMap.all(from: nodes, to: [true, false]))` starts a model in each of them.
+    public static func all<Keys: Sequence, Values: Sequence>(from keys: Keys, to values: Values) -> Set<TotalMap>
+    where Keys.Element == Key, Values.Element == Value {
+        Set(Dictionary.all(from: keys, to: values).map { TotalMap(storage: $0) })
+    }
+}
+
+extension TotalMap: Equatable where Value: Equatable {}
+extension TotalMap: Hashable where Value: Hashable {}
+extension TotalMap: Sendable where Key: Sendable, Value: Sendable {}
+
+extension TotalMap: CustomStringConvertible {
+    public var description: String { storage.description }
+}
+
+extension TotalMap: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
+
+extension TotalMap: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
+where Key: TLAValueType, Value: TLAValueType {
+    /// The map with no keys, the function on the empty set.
+    public static var defaultValue: Self { Self(storage: [:]) }
+    public static var formalValueShape: FormalValueShape {
+        .function(key: Key.formalValueShape, value: Value.formalValueShape)
+    }
+    @inlinable public static var _formalKind: _FormalKind { .function }
+
+    public var sourceIssue: SourceModelIssue? { storage.sourceIssue }
+
+    public var tlaValue: TLAValue { storage.tlaValue }
+
+    public init?(formalValue: TLAValue) {
+        guard let storage = [Key: Value](formalValue: formalValue) else { return nil }
+        self.init(storage: storage)
+    }
+}
+
+/// The same entries as the Swift dictionary the generated machine computes with.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: TotalMap<Key, Value>) throws -> [Key: Value] {
+    source.storage
+}
+
+/// The total map on the keys of the Swift dictionary the generated machine computes with.
+@_documentation(visibility: internal)
+public func _nativeCheckedProjection<Key, Value>(_ source: [Key: Value]) throws -> TotalMap<Key, Value> {
+    TotalMap(storage: source)
+}
