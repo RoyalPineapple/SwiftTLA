@@ -129,10 +129,10 @@ steps. It has no mark and is ordinary Swift control flow between turns.
 A successful turn publishes its writes and next position together. Other
 processes can run between turns. A process function is `private static async
 throws` and is not `mutating`. Each step is a `private` instance method.
-The machine runs the process function itself to learn which turn follows a
-turn. It hands each `await` the result the machine holds for it, until it
-reaches the turn that has no result yet. A process model runs on macOS 15,
-iOS 18 or later, and on Linux.
+The compiler resolves the destination of every step result from the process
+function. The machine runs the authored step and advances to that destination.
+The Swift machine and TLA+ use the same resolved continuations. A process model
+runs on macOS 15, iOS 18 or later, and on Linux.
 
 Use the generated machine's actions to advance a process. A process function
 called outside its machine stops the program. Calling a helper

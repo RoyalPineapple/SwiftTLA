@@ -175,8 +175,10 @@ struct Doorbell {
     @Invariant var litOnlyAfterPress: Bool { !lamp.lit || button.presses == 1 }
 }
 
+@Effects enum VisitOut: Hashable, Sendable { case arrived }
+
 /// A process that arrives and departs, then ends. Its end is finished, not stopped.
-@TLAModel
+@TLAModel(effects: VisitOut.self)
 struct FinishingVisit {
     private(set) var visits = 0
 
@@ -185,14 +187,17 @@ struct FinishingVisit {
         try await depart()
     }
 
-    @Step private mutating func arrive() { visits += 1 }
+    @Step private mutating func arrive() {
+        visits += 1
+        effects.arrived()
+    }
 
     @Step private mutating func depart() { visits += 1 }
 }
 
 /// A process that arrives and then waits for a departure that never comes: it has not finished and no step can run, so
 /// the state after the arrival is a stop.
-@TLAModel
+@TLAModel(effects: VisitOut.self)
 struct StuckVisit {
     private(set) var visits = 0
 
@@ -201,10 +206,35 @@ struct StuckVisit {
         try await depart()
     }
 
-    @Step private mutating func arrive() { visits += 1 }
+    @Step private mutating func arrive() {
+        visits += 1
+        effects.arrived()
+    }
 
     @Step private mutating func depart() throws {
         try #when(visits > 1)
         visits += 1
+    }
+}
+
+@TLAModel
+struct FinishingVisitSystem {
+    private(set) var visit = FinishingVisit()
+    private(set) var doorbell = Doorbell()
+
+    @Wiring var wires: Wires<Self> {
+        Ignored(\.visit, .arrived)
+        Passthrough(\.doorbell, .press)
+    }
+}
+
+@TLAModel
+struct StuckVisitSystem {
+    private(set) var visit = StuckVisit()
+    private(set) var doorbell = Doorbell()
+
+    @Wiring var wires: Wires<Self> {
+        Ignored(\.visit, .arrived)
+        Passthrough(\.doorbell, .press)
     }
 }

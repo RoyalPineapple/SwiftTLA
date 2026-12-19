@@ -144,6 +144,10 @@ extension SystemMachine {
 
     public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
     public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: Bool {
+        get throws { try snapshot.members.contains { try $0.base._hasUnfinishedProcess } }
+    }
 
     /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
     public static var claimSwiftNames: [Property: String] {

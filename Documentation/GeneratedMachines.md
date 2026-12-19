@@ -55,8 +55,8 @@ after completion.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
 A method marked `@Process` is a `private static async throws` function. Its body
-awaits the modeled turns in order. The generated machine runs this function to
-learn which turn comes next. A direct call such as `try await BoundedCounter.count()`
+awaits the modeled turns in order. The compiler resolves each result's next
+turn and both backends use that continuation. A direct call such as `try await BoundedCounter.count()`
 stops the program, because no machine is running it. Use the generated
 `Machine`'s `step(_:)` or `send(_:)` instead. A process model runs on macOS 15, iOS 18 or later, and on Linux.
 

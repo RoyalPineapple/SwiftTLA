@@ -271,6 +271,7 @@ package enum ModelSourceCompiler {
             surface.authoredStruct = authored.generatedMachineFacts
             surface.authoredStruct?.process?.handed = facts.processHandedValues
             surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
+            surface.authoredStruct?.process?.destinations = facts.processDestinations
             for name in inPlaceSteps { surface.authoredStruct?.actions[name]?.refusesBeforeWriting = true }
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))

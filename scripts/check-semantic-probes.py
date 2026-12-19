@@ -106,6 +106,9 @@ def cases():
     for budget in (1, 2, 3):
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")
+    for depth in (1, 2):
+        yield ("SimulationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
+               f"Semantic probe · simulation-control-{depth} · TLC=completed")
 
     yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
            "Semantic probe · shortest-tie · states=0,2,3")

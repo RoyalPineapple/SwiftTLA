@@ -138,21 +138,15 @@ final class ChoiceScript: Sendable {
 
     /// Starts the run after the last one in odometer order, as `start` does; false when every combination has run.
     ///
-    /// The next script is what the last run took, with its last choice that has another value moved on and the
-    /// choices after it dropped. It is built in place: the arrays swap, so no run copies one.
-    @inlinable
+    /// The engine model `ChoiceEnumeration` decides the next script: what the last run took, with its last choice
+    /// that has another value moved on and the choices after it dropped.
+    @usableFromInline
     func advance() -> Bool {
         run.withLock { run in
-            while let last = run.taken.last {
-                if last + 1 < run.sizes[run.taken.count - 1] {
-                    run.taken[run.taken.count - 1] = last + 1
-                    swap(&run.script, &run.taken)
-                    run.begin()
-                    return true
-                }
-                run.taken.removeLast()
-            }
-            return false
+            guard ChoiceEnumeration.hasNext(taken: run.taken, sizes: run.sizes) else { return false }
+            run.script = ChoiceEnumeration.nextScript(taken: run.taken, sizes: run.sizes)
+            run.begin()
+            return true
         }
     }
 

@@ -60,6 +60,22 @@ struct ProcessMemberModelTests {
         #expect(edges(nested) == 16)
     }
 
+    @Test("A quiet system with finished processes is not stopped, also through nested members")
+    func finishedProcessesDoNotStopTheSystem() throws {
+        let office = try Office.Interleaving.makeMachine()
+        let nested = try NestedOffice.Interleaving.makeMachine()
+        #expect(try office._hasUnfinishedProcess)
+        #expect(try nested._hasUnfinishedProcess)
+        let report = try office.checkReport(properties: [], checkDeadlock: true, maximumStates: 100)
+        let nestedReport = try nested.checkReport(properties: [], checkDeadlock: true, maximumStates: 100)
+        guard case .exhausted(let graph) = report.outcome, case .exhausted(let nestedGraph) = nestedReport.outcome else {
+            Issue.record("a finished process was reported as stopped")
+            return
+        }
+        #expect(graph.deadlockedStates.isEmpty)
+        #expect(nestedGraph.deadlockedStates.isEmpty)
+    }
+
     @Test("A turn is an inside step under the member's role, and the member's own steps run it")
     func turnIsAnInsideStep() throws {
         var office = try Office.Interleaving.makeMachine()

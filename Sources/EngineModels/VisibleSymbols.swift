@@ -153,11 +153,35 @@ package struct VisibleSymbols {
         pc = .done
     }
 
+    /// Symbol `symbol` with the atoms at positions `from` up to `end` of `chainAtoms` taken off the front, first atom
+    /// first, or zero when it is not qualified by them.
+    func stripped(_ symbol: Int, from: Int, end: Int) -> Int {
+        from == end ? symbol
+            : (symbol > atomCount && pairAtoms[symbol - atomCount - 1] == chainAtoms[from]
+                ? stripped(pairSymbols[symbol - atomCount - 1], from: from + 1, end: end) : 0)
+    }
+
+    /// How many symbols the relationships of `folded` before position `edge` contribute, in order.
+    func importedCount(_ folded: Int, before edge: Int) -> Int {
+        edge == edgeOffsets[folded - 1] ? 0
+            : importedCount(folded, before: edge - 1) + start[edgeTargets[edge - 1]]
+                - start[edgeTargets[edge - 1] - 1]
+    }
+
+    func matchesLocal(_ symbol: Int, at position: Int) -> Bool {
+        let last = chainOffsets[locals[position]] - 1
+        return stripped(symbol, from: chainOffsets[locals[position] - 1], end: last) == chainAtoms[last]
+    }
+
+    func matchesImport(_ symbol: Int, edge: Int, at imported: Int) -> Bool {
+        stripped(symbol, from: chainOffsets[edgeChains[edge] - 1], end: chainOffsets[edgeChains[edge]])
+            == members[imported]
+    }
+
     @Action mutating func nextLocal() throws {
         try #when(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
-            // A step assigns each variable once, as a PlusCal label does.
             let last = chainOffsets[locals[local - 1]]
             value = chainAtoms[last - 1]
             position = last - 1
@@ -290,44 +314,55 @@ package struct VisibleSymbols {
             })
     }
 
-    // A folded module shows at least one symbol for each local symbol; it shows every one-atom local
-    // symbol, and every symbol of a module it imports.
-    @TLAName("aFoldedModuleShowsWhatItDeclaresAndImports") @Invariant var foldedModuleShowsLocalsAndImports: Bool {
-        (1..<(1 < module ? module : 1)).allSatisfy { module in
-            start[module] - start[module - 1]
-                >= localOffsets[module] - localOffsets[module - 1]
-                && (localOffsets[module - 1]..<localOffsets[module])
-                    .allSatisfy { position in
-                        chainOffsets[locals[position]]
-                            != chainOffsets[locals[position] - 1] + 1
-                            || (start[module - 1]..<start[module])
-                                .contains { member in
-                                    members[member]
-                                        == chainAtoms[chainOffsets[locals[position]] - 1]
-                                }
-                    }
-                && (edgeOffsets[module - 1]..<edgeOffsets[module])
-                    .allSatisfy { edge in
-                        chainOffsets[edgeChains[edge] - 1]
-                            != chainOffsets[edgeChains[edge]]
-                            || (start[edgeTargets[edge] - 1]..<start[edgeTargets[edge]])
-                                .allSatisfy { imported in
-                                    (start[module - 1]..<start[module])
-                                        .contains { member in members[member] == members[imported] }
-                                }
-                    }
+    // Each module's output is the prefix of its locals followed by its qualified imports, in declaration order.
+    // Once a module completes, the prefix must be the whole list, including the final module of a successful run.
+    @TLAName("foldedModuleShowsExactlyItsLocalsAndRelatedSymbols") @Invariant var foldedModuleShowsExactly: Bool {
+        (1..<module + 1).allSatisfy { folded in
+            let first = start[folded - 1]
+            let end = folded == module ? members.count : start[folded]
+            let localCount = localOffsets[folded] - localOffsets[folded - 1]
+            let expectedEnd = first + localCount + importedCount(folded, before: edgeOffsets[folded])
+            let complete = folded < module || (clash == 0 && (pc == .nextModule || pc == .finish || pc == .done))
+            let showsLocals = (localOffsets[folded - 1]..<localOffsets[folded]).allSatisfy { position in
+                let output = first + position - localOffsets[folded - 1]
+                return output >= end || matchesLocal(members[output], at: position)
+            }
+            let showsRelated = (edgeOffsets[folded - 1]..<edgeOffsets[folded]).allSatisfy { relationship in
+                let relatedFirst = start[edgeTargets[relationship] - 1]
+                let outputFirst = first + localCount + importedCount(folded, before: relationship)
+                return (relatedFirst..<start[edgeTargets[relationship]]).allSatisfy { imported in
+                    let output = outputFirst + imported - relatedFirst
+                    return output >= end || matchesImport(members[output], edge: relationship, at: imported)
+                }
+            }
+            return showsLocals && showsRelated && end <= expectedEnd && (!complete || end == expectedEnd)
         }
     }
 
-    // A finished run folded every module, or stopped at a symbol the module already showed.
+    // A clash is the next symbol in that ordered list and appears in its already emitted, distinct prefix.
+    // The local or relationship cursor identifies the origin of the clash reported by the runtime.
+    @Invariant var clashIsFirstDuplicate: Bool {
+        clash == 0 || (module >= 1 && clash == value
+            && (start[module - 1]..<members.count).contains { position in members[position] == clash }
+            && (fromEdge ? isNextImportedClash : isNextLocalClash))
+    }
+
+    var isNextLocalClash: Bool {
+        local > localOffsets[module - 1] && local <= localOffsets[module]
+            && members.count == start[module - 1] + local - localOffsets[module - 1] - 1
+            && matchesLocal(clash, at: local - 1)
+    }
+
+    var isNextImportedClash: Bool {
+        edge > edgeOffsets[module - 1] && edge <= edgeOffsets[module]
+            && member > start[edgeTargets[edge - 1] - 1] && member <= start[edgeTargets[edge - 1]]
+            && members.count == start[module - 1] + localOffsets[module] - localOffsets[module - 1]
+                + importedCount(module, before: edge - 1) + member - start[edgeTargets[edge - 1] - 1] - 1
+            && matchesImport(clash, edge: edge - 1, at: member - 1)
+    }
+
     @Invariant var finishedRunHasTheSymbolsOrTheFirstClash: Bool {
-        pc != .done
-            || (clash == 0 && module == moduleCount
-                && start[moduleCount] == members.count)
-            || (clash > 0 && module >= 1 && clash == value
-                && (start[module - 1]..<members.count).contains { member in
-                    members[member] == clash
-                })
+        pc != .done || (clash == 0 && module == moduleCount && start[moduleCount] == members.count) || clash > 0
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

@@ -160,6 +160,33 @@ struct ValueNumberingModelTests {
         }
     }
 
+    @Test("class claims reject a mispriced class, missing use and merged keys")
+    func rejectsCorruptedNumbering() throws {
+        let configuration = ValueNumbering.Configuration(code: [1, 2, 3], children: [[2, 3], [], []], roots: [1, 2])
+        var machine = try ValueNumbering.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        let state = machine.state
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+
+        var mispriced = state
+        mispriced.costs[2] = 2
+        let wrongCost = ValueNumbering.Machine._machineForRefinement(mispriced, configuration: configuration)
+        #expect(try wrongCost.violatedInvariants(checking: [.costsAreTheCostsOfTheKeys], atLevel: 1)
+            == [.costsAreTheCostsOfTheKeys])
+
+        var missingUse = state
+        missingUse.counts[0] -= 1
+        let wrongCount = ValueNumbering.Machine._machineForRefinement(missingUse, configuration: configuration)
+        #expect(try wrongCount.violatedInvariants(checking: [.finishedRunCountsEveryUse], atLevel: 1)
+            == [.finishedRunCountsEveryUse])
+
+        var merged = state
+        merged.classes[[3]] = 1
+        let wrongClasses = ValueNumbering.Machine._machineForRefinement(merged, configuration: configuration)
+        #expect(try wrongClasses.violatedInvariants(checking: [.classesHaveDistinctKeys], atLevel: 1)
+            == [.classesHaveDistinctKeys])
+    }
+
     @Test("on a cycle the run ends and no node on the cycle gets a class")
     func endsOnACycle() throws {
         let dag = NumberedDAG(code: [1, 1, 1], children: [[2], [1], []], roots: [1, 3])

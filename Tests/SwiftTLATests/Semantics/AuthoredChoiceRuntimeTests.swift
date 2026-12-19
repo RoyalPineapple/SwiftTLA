@@ -1,8 +1,7 @@
 import Testing
 @testable import SwiftTLA
 
-/// The runtime under the model words: one run of a step per combination of `#oneOf` choices, and the process control
-/// that learns which turn follows a turn's result.
+/// The runtime under the model words: one run of a step per combination of `#oneOf` choices.
 @Suite("Authored choice runtime")
 struct AuthoredChoiceRuntimeTests {
     @Test("a step runs once for each combination of choices, and a refused run leaves no state")
@@ -25,16 +24,4 @@ struct AuthoredChoiceRuntimeTests {
         #expect(count == 0)
     }
 
-    @Test("the process control follows each result of a turn to the turn it leads to")
-    func processControlFollowsResults() throws {
-        let control = _AuthoredProcessControl(turns: [.boolean, .nothing])
-        let process: @Sendable () async throws -> Void = {
-            if try await _awaitedTurn(0, returning: Bool.self) {
-                try await _awaitedTurn(1, returning: Void.self)
-            }
-        }
-        #expect(try control.next(after: 0, result: true, running: process) == 1)
-        #expect(try control.next(after: 0, result: false, running: process) == _AuthoredProcessControl.finished)
-        #expect(try control.next(after: 1, running: process) == _AuthoredProcessControl.finished)
-    }
 }

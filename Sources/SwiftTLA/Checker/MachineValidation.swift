@@ -1107,7 +1107,7 @@ public enum MachineValidator {
                     }
                     return summary(decision)
                 }
-                if (freeze == nil ? !hasSuccessor : !retainedMove) && !stateEvaluationFailed {
+                if try !stateEvaluationFailed && machine._isStopped(hasSuccessor: freeze == nil ? hasSuccessor : retainedMove) {
                     deadlockFound = true
                     try emitEvent(.deadlock(state: source))
                     if checking.checkDeadlock && stopOnViolation {
