@@ -65,16 +65,16 @@ struct EvidenceByteIdentityTests {
               Expected(count: 1_045, sha256: "31bdf276054b5b7d4e7c15f3c330c97b197e02f4a483ccea557e5daff1e258af"))
     }
 
-    @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")
-    func tupleViewEvidence() throws {
+    @Test("evidence with a record VIEW over typed fields keeps its exact bytes")
+    func recordViewEvidence() throws {
         check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),
-              Expected(count: 8_681_352, sha256: "ab208ece769e2a8ad03f904517dcdd77cfc8b777a4ad2b4856d1a078cfd0f6e7"))
+              Expected(count: 10_289_559, sha256: "b4015427225e53459c8e6392c0541f61ea5d67832c2c5e4a90fdd48dfeda41e5"))
     }
 
     @Test("evidence for typed fields without a VIEW keeps its exact bytes")
     func typedCompleteStateEvidence() throws {
         check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
-              Expected(count: 1_695_196, sha256: "531d964d31fb303071e5285dff9cd0c3da0d0ffa815119db979226cad5fbf2e5"))
+              Expected(count: 2_404_148, sha256: "12d529d91d2663bfded1f1f352419c9e8104adcfb5c7da041eb5767644811ae5"))
     }
 
     // Captured from the writer before every model got the generated typed walk and typed leaves.
@@ -97,11 +97,11 @@ struct EvidenceByteIdentityTests {
               Expected(count: 14_300, sha256: "517dfbcda69396b61b3a04b30cd205b7a117cd47b9fcfbf1aedbef94604c2839"))
     }
 
-    @Test("evidence with a sequence of tuples and string-valued enum cases keeps its exact bytes")
-    func sequenceOfTuplesEvidence() throws {
+    @Test("evidence with a sequence of request records and string-valued enum cases keeps its exact bytes")
+    func sequenceOfRecordsEvidence() throws {
         check(try payloads(try WriteThroughCacheChecks.upstream, caseID: "write-through-cache", maximumStates: 1_000_000,
                            checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false)),
-              Expected(count: 2_596_298, sha256: "ced9c1ecea6c70350b135c5f4c9724ff95b8e5d0a3981fd176ffd7456104fb8c"))
+              Expected(count: 3_513_422, sha256: "5ac8fad5f7ee55aef0fd58cc727fbb5b71049c08b92520b015c9beb6ffcf735b"))
     }
 
     // The typed walk writes every reachable state and evaluated VIEW without materialising it,

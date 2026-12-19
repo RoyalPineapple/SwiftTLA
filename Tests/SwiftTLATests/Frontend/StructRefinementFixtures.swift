@@ -101,3 +101,32 @@ struct MixedProjectionCounter {
     @TLAName("OmittedRead") @Refinement(behavior: .initialAndNext)
     var omittedRead: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: false) }
 }
+
+@TLAModel
+struct TaggedRefinementTarget {
+    enum Message: Hashable, Sendable {
+        case idle
+        case value(amount: Int)
+    }
+
+    private(set) var message: Message = .idle
+
+    @Action mutating func receive() { message = .value(amount: 3) }
+}
+
+@TLAModel
+struct TaggedRefinementSource {
+    enum Message: Hashable, Sendable {
+        case idle
+        case value(amount: Int)
+    }
+
+    private(set) var message: Message = .idle
+
+    @Action mutating func receive() { message = .value(amount: 3) }
+
+    @TLAName("Mapped") @Refinement(behavior: .initialAndNext)
+    var mapped: TaggedRefinementTarget.State {
+        .init(message: SwiftTLA.formalProjection(message))
+    }
+}

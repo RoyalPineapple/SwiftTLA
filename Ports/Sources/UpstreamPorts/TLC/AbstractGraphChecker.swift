@@ -73,9 +73,9 @@ package struct AbstractGraphChecker {
     }
 
     /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
-    /// a run: `L` stays a dictionary, and its one value at `node` is read as that value among its values.
+    /// a run. Every visited node has a level.
     static func level(of node: Int, in levels: [Int: Int]) -> Int {
-        #choose(from: Set(levels.values)) { found in levels[node] == found }
+        levels[node, default: 0]
     }
 
     @TLAName("Terminating") @Action mutating func stop() throws { try #when(done) }

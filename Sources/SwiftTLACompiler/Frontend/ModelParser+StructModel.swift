@@ -110,8 +110,7 @@ extension ParserSession {
             sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
         }
         for (name, body) in model.derived {
-            guard body.count == 1, let item = body.first?.item,
-                  let expression = item.as(ExprSyntax.self) ?? item.as(ReturnStmtSyntax.self)?.expression,
+            guard let expression = Self.singleExpression(in: body),
                   let value = decodeTypedFacadeValue(expression, scope: sourceScope) else {
                 components.diagnostics.append(.init(
                     message: "A derived property is one expression over the model's properties.", source: body))

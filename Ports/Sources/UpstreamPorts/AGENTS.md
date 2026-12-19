@@ -52,20 +52,20 @@ Check each configuration in a test:
 
 - Use ordinary Swift structs, enums, arrays, sets and dictionaries for model
   values.
-- Use a dictionary for indexed state. Express a total finite function domain
-  for starting values with `#anyOf(Dictionary.all(from: keys, to: values))`.
-- The checker runs the port's Swift as written, so a claim tests the state it
-  has, not a domain built for each state: write `f \in [S -> T]` as
-  `Set(f.keys) == s && s.allSatisfy { T.contains(f[$0]!) }`, never
-  `Dictionary.all(from:to:).contains(f)` or `Set.all(subsetsOf:).contains(x)`.
+- Use `TotalMap` for indexed state with a fixed key domain. Express a total
+  finite function domain for starting values with
+  `#anyOf(TotalMap.all(from: keys, to: values))`.
+- Check the stored keys and values directly. Express `f \in [S -> T]` as
+  `Set(f.keys) == s && f.values.allSatisfy { T.contains($0) }`.
+  Express subset membership with `isSubset(of:)`.
 - A closed set of string tags or control states is a `String` raw-value enum
   whose raw values are the published strings, so the exported values stay the
   same.
 - Do not test what the Swift type already proves: drop `X.allCases.contains(x)`
   and `[false, true].contains(b)` from `TypeOK`-style claims, and keep the key
   tests.
-- Write updates as Swift mutations: `d[k]! += 1`, `s.insert(e)`,
-  `s.remove(e)`, `d[k]!.formUnion(t)`, `a.append(e)`, not TLA+ `EXCEPT` copies.
+- Write updates as Swift mutations: `d[k] += 1`, `s.insert(e)`,
+  `s.remove(e)`, `d[k].formUnion(t)`, `a.append(e)`, not TLA+ `EXCEPT` copies.
 - Keep all model logic in the model declaration. A generated actor, test or
   demo view can send actions and render state. Do not reimplement guards or
   updates in these consumers.

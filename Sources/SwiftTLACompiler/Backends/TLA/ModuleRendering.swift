@@ -596,8 +596,10 @@ extension IRProgram {
         for (index, field) in freeze.fields.enumerated() {
             guard let variable = layout.variables.first(where: {
                 $0.formalName == field.formalName && $0.declaration.name == field.sourceName && $0.exposesPublicState
-            }), variable.authoredSwiftType == .swiftDictionary(.swiftString, .int), variableTypes[variable.id] == .dictionary(.string, .int) else {
-                throw CompiledValueType.diagnostic(path + "." + field.formalName, "expected a [String: Int] state field")
+            }), variableTypes[variable.id] == .dictionary(.string, .int),
+                variable.authoredSwiftType == .swiftDictionary(.swiftString, .int)
+                    || variable.authoredSwiftType == .totalMap(.swiftString, .int) else {
+                throw CompiledValueType.diagnostic(path + "." + field.formalName, "expected a [String: Int] or TotalMap<String, Int> state field")
             }
             let slot = index + 2
             guard !layout.checkingRegisters.contains(where: { $0.id.ordinal == slot }) else {

@@ -103,6 +103,41 @@ struct NativeCodeGenerationTests {
         }
     }
 
+    @Test("Cross ordering the same payload enum uses its declared ordering")
+    func ordersMatchingPayloadEnums() throws {
+        let source = Parser.parse(source: """
+        struct TaggedOrder {
+            enum Value: Hashable, Sendable { case absent; case present(Int) }
+            private(set) var value: Value = .absent
+            @Action mutating func replace() { value = Value.present(1) }
+        }
+        """)
+        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let emitter = SwiftEmitter(model: model)
+        let type = CompiledValueType.named("Value")
+        #expect(try emitter.crossOrdering(type, type) == emitter.ordering(type))
+    }
+
+    @Test("A derived property reads a payload enum through a switch expression")
+    func derivedPayloadSwitch() throws {
+        let source = """
+        @TLAModel struct DerivedPayload {
+            enum Value: Hashable, Sendable { case absent; case present(Int) }
+            private(set) var value: Value = .absent
+            var amount: Int {
+                switch value {
+                case .absent: 0
+                case .present(let amount): amount
+                }
+            }
+            @Action mutating func replace() { value = Value.present(amount + 1) }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "DerivedPayload").render().tlaBundle.root.tla
+        #expect(module.contains("CASE"))
+    }
+
     @Test("Bound parameters retain source APIs and valid emitted declaration names")
     func preservesBindingNames() throws {
         for (sourceName, expected) in [("amount", "amount"), ("WF_amount", "_WF_amount"),

@@ -66,6 +66,40 @@ struct TotalMapReadingTests {
         #expect(totalMap.contains("EXCEPT"))
     }
 
+    @Test("A helper uses its declared total map result to type its closure")
+    func helperResultTypesMapClosure() throws {
+        let source = """
+        @TLAModel struct MapHelper {
+            private(set) var marks: TotalMap<Int, Bool> = TotalMap(keys: 1...2, repeating: false)
+
+            static func combine(_ first: TotalMap<Int, Bool>, _ second: TotalMap<Int, Bool>) -> TotalMap<Int, Bool> {
+                TotalMap(keys: first.keys) { key in first[key] && second[key] }
+            }
+
+            @Action mutating func update() { marks = Self.combine(marks, marks) }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "MapHelper").render().tlaBundle.root.tla
+        #expect(module.contains("combine"))
+        #expect(module.contains("|->"))
+    }
+
+    @Test("A dictionary default read preserves the presence test and its fallback")
+    func dictionaryDefaultRead() throws {
+        let source = """
+        @TLAModel struct DefaultRead {
+            private(set) var marks: [Int: Int] = [1: 7]
+            private(set) var value = 0
+            @Action mutating func read(@In(1...2) key: Int) {
+                value = marks[key, default: 42]
+            }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "DefaultRead").render().tlaBundle.root.tla
+        #expect(module.contains("DOMAIN marks"))
+        #expect(module.contains("ELSE 42"))
+    }
+
     @Test("A nested total map reads and writes each entry, and the machine steps like plain Swift")
     func nestedMapSteps() throws {
         typealias Model = TotalMapGrid

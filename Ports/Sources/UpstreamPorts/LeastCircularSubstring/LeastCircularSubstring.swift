@@ -51,10 +51,9 @@ package struct LeastCircularSubstringModel {
     private var candidateCharacter: Int { Self.character(at: (bestStart + matched + 1) % length, of: input) }
 
     /// `b[index]` for an index of the word `b`. The word comes from the corpus `ZSequences.words`, whose words are
-    /// dictionaries over `0..<n`, so `b` stays a dictionary and its value at `index` is read as the one value among
-    /// its values that `b[index]` equals.
+    /// dictionaries over `0..<n`. Both comparisons use an index in that domain.
     static func character(at index: Int, of input: [Int: Int]) -> Int {
-        #choose(from: Set(input.values)) { value in input[index] == value }
+        input[index, default: 0]
     }
 
     @TLAName("L3")

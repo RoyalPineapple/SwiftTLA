@@ -53,7 +53,7 @@ struct PlusCalPortExportTests {
         let port = try #require(manifest.cases.first { $0.id == id })
         let rendered = try port.renderModel(root: root)
         let plusCal = try rendered.plusCalBundle()
-        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("LOCAL Has") }
+        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("__SwiftTLATypeOKIs") || ($0.hasPrefix("RECURSIVE ") && $0.contains("__SwiftTLATypeOKIs")) }
         try #require(!definitions.isEmpty)
         let algorithm = try #require(plusCal.root.tla.range(of: "algorithm "))
         for definition in definitions {

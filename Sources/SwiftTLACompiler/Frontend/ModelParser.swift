@@ -1160,12 +1160,15 @@ package final class ParserSession {
             return decodeTypedFacadeValue(unwrap.expression, scope: scope)
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
-            guard subscriptCall.arguments.count == 1,
-                  let base = decodeTypedFacadeValue(subscriptCall.calledExpression, scope: scope),
-                  let selector = subscriptCall.arguments.first?.expression else { return nil }
-            return typedSelection(
-                of: base, type: typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
-                at: selector, scope: scope)?.value
+            let type = typedFacadeValueType(subscriptCall.calledExpression, scope: scope)
+            guard let base = decodeTypedFacadeValue(subscriptCall.calledExpression, scope: scope),
+                  let selector = subscriptCall.arguments.first?.expression,
+                  let selection = typedSelection(of: base, type: type, at: selector, scope: scope) else { return nil }
+            if subscriptCall.arguments.count == 1 { return selection.value }
+            guard subscriptCall.arguments.count == 2, case .dictionary(_, let element) = type,
+                  let fallback = subscriptCall.arguments.last, fallback.label?.text == "default",
+                  let value = decodeTypedFacadeValue(fallback.expression, scope: scope, expectedType: element) else { return nil }
+            return .ifThenElse(.in(selection.selector, .domain(base)), selection.value, value)
         }
         if let member = expression.as(MemberAccessExprSyntax.self) {
             return decodeTypedMember(member, scope: scope)

@@ -4,7 +4,7 @@ import UpstreamPorts
 
 /// GetValue reads its key from the request in `args`. The request type holds `nil`, `<<k>>` or `<<k, v>>`, so an empty
 /// argument list or a first argument that is not a key cannot be built. `GetReq` is the only step that enters
-/// `get_value`, and it always stores a key; a state that reaches GetValue with no request is never reached.
+/// `get_value`, and it always stores a key; every reachable GetValue state stores a key.
 struct BoundedBTreeCorpusReadFailureTests {
     @Test("GetValue answers a key request from the tree")
     func keyRequest() throws {
@@ -13,11 +13,29 @@ struct BoundedBTreeCorpusReadFailureTests {
         #expect(machine.state.state == .ready)
     }
 
-    @Test("GetValue with no request leaves the reply unset and returns to ready")
-    func absentArguments() throws {
-        let machine = try read(.noArguments)
+    @Test("GetValue with a non-read request leaves the reply unset and returns to ready", arguments: [
+        BoundedBTree.Argument.noArguments, .entry(key: 1, value: .x),
+    ])
+    func absentArguments(_ request: BoundedBTree.Argument) throws {
+        let machine = try read(request)
         #expect(machine.state.ret == .atom(.absent))
         #expect(machine.state.state == .ready)
+    }
+
+    @Test("Every reachable GetValue state carries a key request")
+    func reachableRequests() throws {
+        let configuration = BoundedBTree.Machine.Configuration(maxKey: 1, maxNode: 2, capacity: 2, values: [.x])
+        let report = try BoundedBTree.Machine.makeMachine(configuration: configuration).checkReport(
+            properties: [], checkDeadlock: false, maximumStates: 10_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Exploration did not finish: \(report)")
+            return
+        }
+        let requests = graph.transitions.keys.map(\.state).filter { $0.state == .get }
+        try #require(!requests.isEmpty)
+        for request in requests {
+            #expect(request.args == .key(1))
+        }
     }
 
     /// Sends GetValue from the initial state with `arguments` as the request.

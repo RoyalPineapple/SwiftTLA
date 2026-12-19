@@ -196,8 +196,8 @@ struct DieHardestCorpusCheckingTests {
     func preservesInterleavedChecking() throws {
         let scenario = try DieHardestChecks.mcDieHardest
         let initial = try DieHardestModel.Machine.makeMachine(configuration: scenario.configuration)
-        #expect(initial.state.c1 == ["j1": 0, "j2": 0])
-        #expect(initial.state.c2 == ["j1": 0, "j2": 0, "j3": 0])
+        #expect(initial.state.c1 == TotalMap(["j1": 0, "j2": 0]))
+        #expect(initial.state.c2 == TotalMap(["j1": 0, "j2": 0, "j3": 0]))
         var stutteringJugs = initial
         for count in 1...100 {
             let next = try #require(try stutteringJugs.successors().first {

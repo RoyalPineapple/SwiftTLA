@@ -170,23 +170,19 @@ package struct SlushModel {
     @TLAName("TallyQueryReplies") @Action mutating func tally(@In(\Self.slushLoopProcess) process: ID) throws {
         try #when(locations[process] == .tally)
         let received = message.filter { entry in
-            if case .reply(let src, let dst, _) = entry, dst == process, sampleSet[process].contains(src) { return true }
-            return false
+            if case .reply(let src, let dst, _) = entry { dst == process && sampleSet[process].contains(src) } else { false }
         }
         try #when(sampleSet[process].allSatisfy { sender in
             received.contains { entry in
-                if case .reply(let src, _, _) = entry, src == sender { return true }
-                return false
+                if case .reply(let src, _, _) = entry { src == sender } else { false }
             }
         })
         let host = hostOf[process]
         let redReplies = received.filter { entry in
-            if case .reply(_, _, let color) = entry, color == .red { return true }
-            return false
+            if case .reply(_, _, let color) = entry { color == .red } else { false }
         }
         let blueReplies = received.filter { entry in
-            if case .reply(_, _, let color) = entry, color == .blue { return true }
-            return false
+            if case .reply(_, _, let color) = entry { color == .blue } else { false }
         }
         if redReplies.count >= pickFlipThreshold {
             pick[host] = .red

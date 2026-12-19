@@ -20,7 +20,8 @@ public func _when(_ condition: Bool) throws {
 @_documentation(visibility: internal)
 @inlinable
 public func _choose<Members: Sequence>(
-    from members: Members, where test: (Members.Element) throws -> Bool
+    from members: Members, where test: (Members.Element) throws -> Bool,
+    file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
@@ -29,7 +30,7 @@ public func _choose<Members: Sequence>(
             if let held = chosen, !precedes(member, held) { continue }
             chosen = member
         }
-        guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
+        guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
         return chosen
     }
     // Any other member builds its formal value once.
@@ -39,7 +40,7 @@ public func _choose<Members: Sequence>(
         if let held = chosen, !(value < held.value) { continue }
         chosen = (member, value)
     }
-    guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
+    guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
     return chosen.member
 }
 

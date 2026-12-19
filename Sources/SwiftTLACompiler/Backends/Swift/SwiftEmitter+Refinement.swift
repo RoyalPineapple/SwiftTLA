@@ -181,6 +181,24 @@ extension SwiftEmitter {
             return ("SwiftTLA._refinementInteger(\(value))", true)
         case .string:
             return ("SwiftTLA._refinementString(\(value))", true)
+        case .named(let name) where program.enums.variants[name] != nil && !program.enums.isRecursiveVariant(name):
+            guard let variant = program.enums.variants[name] else { throw unsupported("refinement variant \(name)") }
+            var throwing = false
+            let cases = try variant.cases.map { declared in
+                let caseName = ".`\(declared.name)`"
+                if declared.payload.isEmpty { return "case \(caseName): \(caseName)" }
+                let names = declared.payload.indices.map { "payload\($0)" }
+                let arguments = try declared.payload.indices.map { index in
+                    let converted = try refinementConversion(names[index], from: declared.payload[index])
+                    throwing = throwing || converted.throws
+                    let label = declared.labels.map { "\($0[index]): " } ?? ""
+                    return label + (converted.throws ? "try " : "") + converted.code
+                }
+                let pattern = names.map { "let \($0)" }.joined(separator: ", ")
+                return "case \(caseName)(\(pattern)): \(caseName)(\(arguments.joined(separator: ", ")))"
+            }
+            let mapped = try mapping("switch _refinementValue { \(cases.joined(separator: "\n")) }", throws: false)
+            return (mapped.code, throwing)
         case .named:
             return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:

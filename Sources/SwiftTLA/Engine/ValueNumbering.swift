@@ -197,7 +197,7 @@ package struct ValueNumbering {
                 value[targets[position] - 1]
             }
             if classes.keys.contains(key) {
-                number = classes[key]!
+                number = classes[key, default: 0]
                 pc = .record
             } else {
                 number = counts.count + 1
@@ -270,14 +270,14 @@ package struct ValueNumbering {
                 && order.filter { other in other == member }.count == 1
                 && classes[[code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { edge in
                     value[targets[edge] - 1]
-                }]! == value[member - 1]
+                }, default: 0] == value[member - 1]
         }
         && (0..<count).allSatisfy { node in
             value[node] == 0 || order.contains((node + 1))
         }
         && classes.keys.count == counts.count
         && classes.keys.allSatisfy { key in
-            classes[key]! >= 1 && classes[key]! <= counts.count
+            classes[key, default: 0] >= 1 && classes[key, default: 0] <= counts.count
         }
     }
 
@@ -422,7 +422,7 @@ package struct ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "fed111d26e47b361a0d6f2184caddef87498484760d31cdb5444d67e4ab1ddf6"
+            "bcef5c04a8ef4ae7a2f68db4f47387e1082054c92d1ba8b05aba341f4ea715e6"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -493,7 +493,7 @@ package struct ValueNumbering {
             }
             public typealias Property = ValueNumbering.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "fed111d26e47b361a0d6f2184caddef87498484760d31cdb5444d67e4ab1ddf6"
+                "bcef5c04a8ef4ae7a2f68db4f47387e1082054c92d1ba8b05aba341f4ea715e6"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

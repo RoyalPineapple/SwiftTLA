@@ -6,23 +6,30 @@ import SwiftTLAMacros
 
 @TLAName("FlashWithMutex") @TLAModel
 package struct FlashWithMutexModel {
-    package enum Symbol: CaseIterable {
-        case n1, n2, d1, d2
-        @TLAName("Undefined") case undefined
-        package static var defaultValue: Self { .undefined }
-    }
-
-    package enum Text: String, CaseIterable {
-        case n1, n2, d1, d2, undefined = "Undefined"
+    /// The finite values used by both configurations. Model values and strings have distinct cases.
+    package enum Atom: String, CaseIterable {
+        case symbolN1 = "n1", symbolN2 = "n2", symbolD1 = "d1", symbolD2 = "d2", symbolUndefined = "Undefined"
+        case textN1, textN2, textD1, textD2, textUndefined
         case uniNone = "UNI_None", get = "UNI_Get", getX = "UNI_GetX"
         case put = "UNI_Put", putX = "UNI_PutX", nak = "UNI_Nak"
-        package static var defaultValue: Self { .undefined }
-    }
 
-    /// An upstream value: a model value in MCFlashWithMutex, a string in APFlashWithMutex.
-    package enum Atom: Hashable, Sendable {
-        case symbol(Symbol)
-        case text(Text)
+        package static var defaultValue: Self { .symbolUndefined }
+        package var tlaValue: TLAValue {
+            switch self {
+            case .symbolN1, .symbolN2, .symbolD1, .symbolD2, .symbolUndefined: .constant(rawValue)
+            case .textN1: .string("n1")
+            case .textN2: .string("n2")
+            case .textD1: .string("d1")
+            case .textD2: .string("d2")
+            case .textUndefined: .string("Undefined")
+            case .uniNone, .get, .getX, .put, .putX, .nak: .string(rawValue)
+            }
+        }
+
+        package init?(formalValue: TLAValue) {
+            guard let match = Self.allCases.first(where: { $0.tlaValue == formalValue }) else { return nil }
+            self = match
+        }
     }
 
     package enum NodeCommand: String, CaseIterable, Sendable {
@@ -188,7 +195,7 @@ package struct FlashWithMutexModel {
         uniMsg[home] = UnicastMessage(Cmd: .get, Proc: dir.HeadPtr, Data: undefined)
         if dir.HeadPtr != home { fwdCmd = .get }
         pendReqSrc = home
-        pendReqCmd = Atom.text(Text.get)
+        pendReqCmd = Atom.get
         collecting = false
     }
 
@@ -200,7 +207,7 @@ package struct FlashWithMutexModel {
         uniMsg[home] = UnicastMessage(Cmd: .getX, Proc: dir.HeadPtr, Data: undefined)
         if dir.HeadPtr != home { fwdCmd = .getX }
         pendReqSrc = home
-        pendReqCmd = Atom.text(Text.getX)
+        pendReqCmd = Atom.getX
         collecting = false
     }
 
@@ -293,7 +300,7 @@ package struct FlashWithMutexModel {
         uniMsg[src] = UnicastMessage(Cmd: .get, Proc: dir.HeadPtr, Data: undefined)
         if dir.HeadPtr != home { fwdCmd = .get }
         pendReqSrc = src
-        pendReqCmd = Atom.text(Text.get)
+        pendReqCmd = Atom.get
         collecting = false
     }
 
@@ -310,7 +317,7 @@ package struct FlashWithMutexModel {
         uniMsg[src] = UnicastMessage(Cmd: .getX, Proc: dir.HeadPtr, Data: undefined)
         if dir.HeadPtr != home { fwdCmd = .getX }
         pendReqSrc = src
-        pendReqCmd = Atom.text(Text.getX)
+        pendReqCmd = Atom.getX
         collecting = false
     }
 
@@ -399,7 +406,7 @@ package struct FlashWithMutexModel {
                 dir.InvSet = invalidate
                 dir.Pending = true
                 pendReqSrc = src
-                pendReqCmd = Atom.text(Text.getX)
+                pendReqCmd = Atom.getX
                 collecting = true
                 prevData = currData
             } else {
@@ -527,8 +534,8 @@ package struct FlashWithMutexModel {
             && nodeOrUndefined.contains(wbMsg.Proc) && dataOrUndefined.contains(wbMsg.Data)
             && nodeOrUndefined.contains(shWbMsg.Proc) && dataOrUndefined.contains(shWbMsg.Data)
             && nodeOrUndefined.contains(pendReqSrc) && nodeOrUndefined.contains(fwdSrc)
-            && Set<Atom>([Atom.text(Text.uniNone), Atom.text(Text.get), Atom.text(Text.getX), Atom.text(Text.put),
-                          Atom.text(Text.putX), Atom.text(Text.nak)]).union([undefined]).contains(pendReqCmd)
+            && Set<Atom>([Atom.uniNone, Atom.get, Atom.getX, Atom.put,
+                          Atom.putX, Atom.nak]).union([undefined]).contains(pendReqCmd)
     }
 
     @TLAName("CacheStateProp") @Invariant var cacheState: Bool {
@@ -584,7 +591,7 @@ package enum FlashWithMutexChecks {
     package static var apFlashWithMutex: Run {
         get throws {
             .run("APFlashWithMutex",
-                     configuration: .init(nodes: [.text(.n1), .text(.n2)], data: [.text(.d1), .text(.d2)], undefined: .text(.undefined)),
+                     configuration: .init(nodes: [.textN1, .textN2], data: [.textD1, .textD2], undefined: .textUndefined),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5])
         }
     }
@@ -592,7 +599,7 @@ package enum FlashWithMutexChecks {
     package static var mcFlashWithMutex: Run {
         get throws {
             .run("MCFlashWithMutex",
-                     configuration: .init(nodes: [.symbol(.n1), .symbol(.n2)], data: [.symbol(.d1), .symbol(.d2)], undefined: .symbol(.undefined)),
+                     configuration: .init(nodes: [.symbolN1, .symbolN2], data: [.symbolD1, .symbolD2], undefined: .symbolUndefined),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5],
                      symmetry: .cacheSymmetry)
         }

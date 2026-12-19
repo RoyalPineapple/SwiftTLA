@@ -66,6 +66,10 @@ A `TotalMap` exports to TLA+ as a function.
 A read or a write with a key that is not in the map crashes. You cannot add or
 remove a key. If keys come and go, use a dictionary.
 
+Read a dictionary with `m[k, default: v]` when a key may be absent. The
+formal expression selects `m[k]` when `k` belongs to `DOMAIN m`, and `v`
+otherwise.
+
 ## Records and ordered collections
 
 Readers–Writers uses a queue because the order in which requests arrive matters.

@@ -147,6 +147,8 @@ extension SwiftEmitter {
 
     func crossOrderingBody(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
         switch left {
+        case .named(let name) where program.enums.variants[name] != nil && left == right:
+            return try ordering(left)
         case .int, .bool, .string, .modelValue, .controlLocation:
             if left == right { return try ordering(left) }
         default: break

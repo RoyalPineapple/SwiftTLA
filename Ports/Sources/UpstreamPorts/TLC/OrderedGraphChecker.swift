@@ -142,9 +142,9 @@ package struct OrderedGraphChecker {
     var frontier: Set<Int> { Set(s) }
 
     /// `L[node]` for a node of `C`. `L` gains a key when `C` gains the node, so its keys are `C` and grow during
-    /// a run: `L` stays a dictionary, and its one value at `node` is read as that value among its values.
+    /// a run. Every visited node has a level.
     static func level(of node: Int, in levels: [Int: Int]) -> Int {
-        #choose(from: Set(levels.values)) { found in levels[node] == found }
+        levels[node, default: 0]
     }
 
     var startsAtLevelZero: Bool {
@@ -152,9 +152,9 @@ package struct OrderedGraphChecker {
     }
 
     /// The successors still to visit, with the node that found them. `successors` is empty until `scsr` stores a node.
-    var pending: Set<AbstractGraphChecker.Pending> {
+    var pending: Set<Triple<Int, Int, Int>> {
         switch state {
-        case .null: Set<AbstractGraphChecker.Pending>()
+        case .null: Set<Triple<Int, Int, Int>>()
         case .node(let current):
             Set(successors.map { node in
                 Triple(first: startsAtLevelZero ? 0 : Self.level(of: current, in: levels) + 1, second: node, third: current)
