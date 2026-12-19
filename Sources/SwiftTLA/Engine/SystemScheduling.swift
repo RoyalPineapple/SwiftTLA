@@ -1277,10 +1277,11 @@ struct SystemScheduling {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _box_22: SwiftTLA.TLAValue.IntegerLiteralType, _first_23: SwiftTLA.TLAValue.IntegerLiteralType, _second_24: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors0(from state: Snapshot, _box_22: SwiftTLA.TLAValue.IntegerLiteralType, _first_23: SwiftTLA.TLAValue.IntegerLiteralType, _second_24: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1303,10 +1304,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _wire_29: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors1(from state: Snapshot, _wire_29: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1329,10 +1331,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _wire_32: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors2(from state: Snapshot, _wire_32: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1355,10 +1358,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _step_34: SwiftTLA.TLAValue.IntegerLiteralType, _sending_35: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors3(from state: Snapshot, _step_34: SwiftTLA.TLAValue.IntegerLiteralType, _sending_35: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1381,10 +1385,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _step_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors4(from state: Snapshot, _step_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1407,10 +1412,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors5(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1433,10 +1439,11 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+        private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            let _model = try Self._authoredModel(state, configuration: configuration)
+            let _model = try _loaded.get()
 
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
@@ -1470,7 +1477,7 @@ struct SystemScheduling {
             }
             var found = false
             do {
-                let failures = try _visitSuccessors(for: action, checking: &run) { execution in
+                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &run) { execution in
                     found = true
                     if try !visit(Self(execution: execution, configuration: configuration)) {
                         throw _StopSuccessorTraversal()
@@ -1510,7 +1517,7 @@ struct SystemScheduling {
         }
         private func _successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?) throws -> [Snapshot] {
             var result: [Snapshot] = []
-            let failures = try _visitSuccessors(for: action, checking: &context) {
+            let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
@@ -1518,11 +1525,16 @@ struct SystemScheduling {
             }
             return result
         }
-        private func _visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?,
+        private func _loadedModel() -> Swift.Result<SystemScheduling, any Swift.Error> {
+            Swift.Result(catching: {
+                    try Self._authoredModel(_execution, configuration: configuration)
+                })
+        }
+        private func _visitSuccessors(for action: Action, model _loaded: Swift.Result<SystemScheduling, any Swift.Error>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .input(box: let _box_22, first: let _first_23, second: let _second_24):
-            let _model = try Self._authoredModel(_execution, configuration: configuration)
+            let _model = try _loaded.get()
             guard _model._swiftTLADomain_input_0(contains: _box_22) else {
                 return []
             }
@@ -1532,43 +1544,43 @@ struct SystemScheduling {
             guard _model._swiftTLADomain_input_2(contains: _second_24) else {
                 return []
             }
-            return try Self._visitSuccessors0(from: _execution, _box_22: _box_22, _first_23: _first_23, _second_24: _second_24, configuration: configuration, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, _box_22: _box_22, _first_23: _first_23, _second_24: _second_24, configuration: configuration, model: _loaded, checking: &context, visit)
             case .accept(wire: let _wire_29):
-                let _model = try Self._authoredModel(_execution, configuration: configuration)
+                let _model = try _loaded.get()
             guard _model._swiftTLADomain_accept_0(contains: _wire_29) else {
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _wire_29: _wire_29, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, _wire_29: _wire_29, configuration: configuration, model: _loaded, checking: &context, visit)
             case .refuse(wire: let _wire_32):
-                let _model = try Self._authoredModel(_execution, configuration: configuration)
+                let _model = try _loaded.get()
             guard _model._swiftTLADomain_refuse_0(contains: _wire_32) else {
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _wire_32: _wire_32, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, _wire_32: _wire_32, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answer(step: let _step_34, sending: let _sending_35):
-                let _model = try Self._authoredModel(_execution, configuration: configuration)
+                let _model = try _loaded.get()
             guard _model._swiftTLADomain_answer_0(contains: _step_34) else {
                 return []
             }
             guard _model._swiftTLADomain_answer_1(contains: _sending_35) else {
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _step_34: _step_34, _sending_35: _sending_35, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, _step_34: _step_34, _sending_35: _sending_35, configuration: configuration, model: _loaded, checking: &context, visit)
             case .enable(step: let _step_37):
-                let _model = try Self._authoredModel(_execution, configuration: configuration)
+                let _model = try _loaded.get()
             guard _model._swiftTLADomain_enable_0(contains: _step_37) else {
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _step_37: _step_37, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, _step_37: _step_37, configuration: configuration, model: _loaded, checking: &context, visit)
             case .disable(step: let _step_39):
-                let _model = try Self._authoredModel(_execution, configuration: configuration)
+                let _model = try _loaded.get()
             guard _model._swiftTLADomain_disable_0(contains: _step_39) else {
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _step_39: _step_39, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, _step_39: _step_39, configuration: configuration, model: _loaded, checking: &context, visit)
             case .pick:
 
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1583,7 +1595,7 @@ struct SystemScheduling {
             var context: CheckingContext<CheckingRegisters>?
             var match: Self?
             do {
-                let failures = try _visitSuccessors(for: action, checking: &context) { execution in
+                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) { execution in
                     if SwiftTLA._nativeEqual(execution, target) {
                         match = Self(execution: execution, configuration: configuration)
                         throw _StopSuccessorTraversal()
@@ -1597,8 +1609,8 @@ struct SystemScheduling {
             }
             return nil
         }
-        private func _visitActionCandidates(_ visit: (Action) throws -> Void) throws {
-            let _model = try Self._authoredModel(_execution, configuration: configuration)
+        private func _visitActionCandidates(model _loaded: Swift.Result<SystemScheduling, any Swift.Error>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
             do {
                 for _box_22 in _model._swiftTLADomain_input_0() {
                     for _first_23 in _model._swiftTLADomain_input_1() {
@@ -1648,7 +1660,7 @@ struct SystemScheduling {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates {
+            try _visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1672,13 +1684,14 @@ struct SystemScheduling {
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
                                       onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
+            let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1703,7 +1716,7 @@ struct SystemScheduling {
                         }
                     }
                 }
-                try _visitActionCandidates(_visitAction)
+                try _visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1716,7 +1729,7 @@ struct SystemScheduling {
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
             return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitSuccessors(for: action, checking: &context, visit)
+                try _visitSuccessors(for: action, model: _loadedModel(), checking: &context, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
@@ -1771,44 +1784,44 @@ struct SystemScheduling {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant0(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`orderIsPermutation`
         }
-        private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant1(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`onlyAnEnabledStepIsPicked`
         }
-        private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant2(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`quietExactlyWhenNothingIsEnabled`
         }
-        private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant3(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`lastToRunEndsTheOrder`
         }
-        private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant4(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`boundedOvertaking`
         }
-        private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant5(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`idleSystemIsQuiet`
         }
-        private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant6(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`queueWithinCapacity`
         }
-        private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant7(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`firstInFirstOut`
         }
-        private static func _invariant8(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant8(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`removedOnlyByAcceptanceOrDiscard`
         }
-        private static func _invariant9(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
+        private static func _invariant9(in state: Snapshot, model _model: SystemScheduling,
+            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`insideSendsAreAdmitted`
         }
         public static var invariantProperties: [Property] {
@@ -1816,34 +1829,37 @@ struct SystemScheduling {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), try !Self._invariant0(in: _execution, atLevel: level, configuration: configuration) {
+            let _loaded: Swift.Result<SystemScheduling, any Swift.Error> = Swift.Result(catching: {
+                    try Self._authoredModel(_execution, configuration: configuration)
+                })
+            if SwiftTLA._nativeSetContains(checking, .orderIsPermutation), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .orderIsPermutation)
             }
-            if SwiftTLA._nativeSetContains(checking, .onlyAnEnabledStepIsPicked), try !Self._invariant1(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .onlyAnEnabledStepIsPicked), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .onlyAnEnabledStepIsPicked)
             }
-            if SwiftTLA._nativeSetContains(checking, .quietExactlyWhenNothingIsEnabled), try !Self._invariant2(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .quietExactlyWhenNothingIsEnabled), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .quietExactlyWhenNothingIsEnabled)
             }
-            if SwiftTLA._nativeSetContains(checking, .lastToRunEndsTheOrder), try !Self._invariant3(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .lastToRunEndsTheOrder), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .lastToRunEndsTheOrder)
             }
-            if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), try !Self._invariant4(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .boundedOvertaking)
             }
-            if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .idleSystemIsQuiet)
             }
-            if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .queueWithinCapacity)
             }
-            if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant7(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .firstInFirstOut)
             }
-            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptanceOrDiscard), try !Self._invariant8(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptanceOrDiscard), try !Self._invariant8(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptanceOrDiscard)
             }
-            if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant9(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant9(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .insideSendsAreAdmitted)
             }
             return result
@@ -2016,75 +2032,75 @@ struct SystemScheduling {
     }
 
     private func _swiftTLADomain_input_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.boxNumbers])
+        SwiftTLA._authoredDomain(self.boxNumbers)
     }
 
     private func _swiftTLADomain_input_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.boxNumbers]).contains(_swiftTLAValue)
+        (self.boxNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_input_1() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_input_1(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_input_2() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_input_2(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_accept_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireNumbers])
+        SwiftTLA._authoredDomain(self.wireNumbers)
     }
 
     private func _swiftTLADomain_accept_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireNumbers]).contains(_swiftTLAValue)
+        (self.wireNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_refuse_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireNumbers])
+        SwiftTLA._authoredDomain(self.wireNumbers)
     }
 
     private func _swiftTLADomain_refuse_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireNumbers]).contains(_swiftTLAValue)
+        (self.wireNumbers).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_answer_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_answer_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_answer_1() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.wireOrNothing])
+        SwiftTLA._authoredDomain(self.wireOrNothing)
     }
 
     private func _swiftTLADomain_answer_1(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.wireOrNothing]).contains(_swiftTLAValue)
+        (self.wireOrNothing).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_enable_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_enable_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_disable_0() -> [Int] {
-        SwiftTLA._authoredDomain(self[keyPath: \Self.insideSteps])
+        SwiftTLA._authoredDomain(self.insideSteps)
     }
 
     private func _swiftTLADomain_disable_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        (self[keyPath: \Self.insideSteps]).contains(_swiftTLAValue)
+        (self.insideSteps).contains(_swiftTLAValue)
     }
 }
 

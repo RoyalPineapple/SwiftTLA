@@ -233,6 +233,17 @@ package struct StructModelSyntax {
     ///
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
+    /// Reads the key path `\Self.name` on `self`. A path of plain property names is read as `self.name`: Swift builds a
+    /// key path object each time a subscript by key path runs, and a domain is read in every state.
+    private static func keyPathRead(_ keyPath: String) -> String {
+        let prefix = "\\Self."
+        let path = keyPath.dropFirst(prefix.count)
+        let isPlain = keyPath.hasPrefix(prefix) && !path.isEmpty && path.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { name in
+            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+        }
+        return isPlain ? "self.\(path)" : "self[keyPath: \(keyPath)]"
+    }
+
     package var domainFunctions: [String] {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
@@ -244,7 +255,7 @@ package struct StructModelSyntax {
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
                 constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
             }
-            let values = domain.is(KeyPathExprSyntax.self) ? "self[keyPath: \(domain.trimmedDescription)]"
+            let values = domain.is(KeyPathExprSyntax.self) ? Self.keyPathRead(domain.trimmedDescription)
                 : constant ?? domain.trimmedDescription
             let type = parameter.type.trimmedDescription
             return ["""

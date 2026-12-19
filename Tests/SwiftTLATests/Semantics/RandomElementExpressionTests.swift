@@ -36,11 +36,10 @@ struct RandomElementExpressionTests {
 
     @Test("a value that an earlier run of the step printed at the same call is not printed again")
     func authoredPrintOncePerStep() {
-        let scope = _AuthoredRunScope()
-        scope.startRun()
+        let scope = ChoiceScript()
         #expect(scope.admits(printing: "1"))
         #expect(scope.admits(printing: "x"))
-        scope.startRun()
+        scope.start([])
         #expect(!scope.admits(printing: "1"))
         #expect(scope.admits(printing: "y"))
         #expect(printValue(7))
