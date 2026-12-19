@@ -11,7 +11,7 @@ package struct TLAModuleSource: Sendable, Hashable {
     package let name: String
     private var headerComments: [String]
     private var imports: [String]
-    /// Legacy sections can contain multiline definitions or PlusCal comments. New
+    /// Legacy sections can contain multiline definitions or comments. New
     /// declarations stay in the library's syntax tree until the output boundary.
     enum Section: Sendable, Hashable {
         /// Declarations, one per line.
@@ -51,8 +51,8 @@ package struct TLAModuleSource: Sendable, Hashable {
     private var content: [Section]
     private var declarations: Declarations?
 
-    /// The compiler selects symbols and their order. The formal file and the PlusCal
-    /// translation consume the same declaration group, without scanning a module.
+    /// The compiler selects symbols and their order. The formal file consumes the declaration
+    /// group without scanning a module.
     struct Declarations: Sendable, Hashable {
         let wire: Section?
         let constants: [String]
@@ -139,7 +139,7 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     /// The module as one syntax tree, or nil while a section is still text outside the syntax library:
-    /// PlusCal, a configured Int64 checking view, or a name the identifier grammar rejects.
+    /// a configured Int64 checking view, or a name the identifier grammar rejects.
     ///
     /// The frame, comments and blank lines are parsed with one placeholder per declaration, and each
     /// placeholder is then replaced by its declaration tree, so the parser never reads a declaration again.
@@ -156,7 +156,7 @@ package struct TLAModuleSource: Sendable, Hashable {
             case .trivia(let text):
                 skeleton.append(text)
             case .rendered(let text):
-                // Names outside the identifier grammar, PlusCal and checking views are still text.
+                // Names outside the identifier grammar and checking views are still text.
                 skeleton.append(text)
             case .syntaxFragment:
                 return nil

@@ -421,7 +421,7 @@ package struct DeclTable: Hashable, Sendable {
         var used = Set(labels.map(\.sourceName))
         for index in labels.indices {
             let source = labels[index].sourceName
-            // A PlusCal label also becomes an operator name in the translated module.
+            // A label also becomes an action name in the exported module.
             guard counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source else { continue }
             var name = "__pcal_location_\(index)"
             while !used.insert(name).inserted { name += "_" }

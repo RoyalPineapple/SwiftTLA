@@ -220,15 +220,6 @@ struct ArraySortingAlgorithmTests {
         let reachedRead = try #require(failure.range(of: "\(read) \\in DOMAIN (output)"))
         let failedWrite = try #require(failure.range(of: "~((\(write) \\in DOMAIN (items)))"))
         #expect(reachedRead.lowerBound < failedWrite.lowerBound)
-
-        // The authored PlusCal binds the new array under a guard that each index is in the array.
-        let mergePlusCal = try Algorithm.merge.export([2, 1, 3]).rendered.plusCalBundle().root.tla
-        #expect(mergePlusCal.contains("= \(mergeWrite)) {"))
-        #expect(mergePlusCal.contains("(IF (\(write) \\in DOMAIN (items)) THEN TRUE ELSE FALSE)"))
-        let bubblePlusCal = try Algorithm.bubble.export([2, 1, 3]).rendered.plusCalBundle().root.tla
-        #expect(bubblePlusCal.contains("= \(bubbleSwap)) {"))
-        #expect(bubblePlusCal.contains(
-            "(IF (\(first) \\in DOMAIN (items)) THEN (IF (\(second) \\in DOMAIN (items)) THEN TRUE ELSE FALSE) ELSE FALSE)"))
     }
 
     @Test("TLC checks each exported sorting model and finds the same number of states",

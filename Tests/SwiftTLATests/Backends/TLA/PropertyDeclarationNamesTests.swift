@@ -50,7 +50,6 @@ struct PropertyDeclarationNamesTests {
         #expect(scenarios[1].checking.properties == [.reachable, .always])
         let rendered = try renderCorpusValidation(scenarios[0])
         #expect(!rendered.tlaBundle.tla.contains("Safety / progress"))
-        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
         #expect(QualifiedPropertyClaims.Machine.propertyDisplayNames == QualifiedPropertyClaims.Machine.formalPropertyNames)
     }
 
@@ -103,7 +102,6 @@ struct PropertyDeclarationNamesTests {
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("INVARIANT safe"))
         #expect(cfg.contains("PROPERTY response"))
-        #expect(try rendered.plusCalBundle().root.cfg == cfg)
         #expect(try syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity == syntaxSpecification(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").identity)
     }
 }

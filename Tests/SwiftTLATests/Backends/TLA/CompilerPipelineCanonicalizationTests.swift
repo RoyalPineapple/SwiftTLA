@@ -321,15 +321,15 @@ struct CompilerPipelineCanonicalizationTests {
     @Test("compiled binder rendered names resolve reserved-name collisions")
     func compiledBinderRenderedNamesResolveReservedNameCollisions() throws {
         let spec = TLASpec("ReservedBinderCollision") {
-            Var("_process", 0)
-            Action("stay", parameters: [ActionParameter("process", values: [0])]) {
-                ActionExpr.unchanged(.named("_process"))
+            Var("_CASE", 0)
+            Action("stay", parameters: [ActionParameter("CASE", values: [0])]) {
+                ActionExpr.unchanged(.named("_CASE"))
             }
         }
 
         let module = try spec.compile().productExport().tlaBundle.root.tla
 
-        #expect(module.contains("stay(_process_1) =="))
+        #expect(module.contains("stay(_CASE_1) =="))
     }
 
     @Test("nested same-spelling binders retain distinct compiler identities")
@@ -488,10 +488,8 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
-        let plusCal = try outputs.plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
-            #expect(plusCal.contains("\(location.formalName):"))
         }
         let processStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")
@@ -1282,8 +1280,7 @@ struct CompilerPipelineCanonicalizationTests {
             projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
             variableTypes: program.variableTypes,
             checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
-            binderNames: program.binderNames, functions: program.functions,
-            authoredAlgorithm: program.authoredAlgorithm)
+            binderNames: program.binderNames, functions: program.functions)
     }
 
     @Test("variable initialization follows dependencies instead of declaration order")

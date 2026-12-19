@@ -448,17 +448,7 @@ package enum ValidationEvidenceComparison {
     ) throws {
         let unnamed = kind.hasSuffix(unnamedKindSuffix)
         let baseKind = unnamed ? String(kind.dropLast(unnamedKindSuffix.count)) : kind
-        let declarations: [RenderedAction]
-        if baseKind == "pluscal-next" {
-            guard actions.count == 1, let action = actions.first, action.arguments.isEmpty else {
-                throw ValidationEvidenceComparisonError.invalidEvidence("expected a single unparameterized PlusCal action")
-            }
-            declarations = [RenderedAction(sourceName: action.sourceName, emittedBaseName: "Next",
-                arguments: [], renderedName: action.renderedName)]
-        } else {
-            declarations = actions
-        }
-        let spool = try readTLC(input, caseID: caseID, actions: declarations,
+        let spool = try readTLC(input, caseID: caseID, actions: actions,
             includeSourceNames: baseKind == "reference", unnamedActions: unnamed, in: directory)
         try writeManifest(spool, in: directory)
     }

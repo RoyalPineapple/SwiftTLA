@@ -325,8 +325,8 @@
     "id": "export-root-without-behavior-writes-an-empty-module",
     "construct": "export: a root that declares only definitions",
     "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                || behavior.assume != nil || authoredAlgorithm != nil else {\n",
-    "replace": "                || behavior.assume != nil || authoredAlgorithm != nil || true else {\n",
+    "find": "                || behavior.assume != nil else {\n",
+    "replace": "                || behavior.assume != nil || true else {\n",
     "expect_layer": "tests",
     "expect_test": "TLAModuleBundleTests",
     "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
@@ -369,7 +369,7 @@
     "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
     "expect_layer": "tests",
     "expect_test": "FormalOperatorTests",
-    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
+    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses."
   },
   {
     "id": "compiled-model-arm-lines-from-the-declaration",
@@ -410,26 +410,6 @@
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
     "why": "The generated insert step drops the appended symbol on the local-declaration branch. A duplicate local or imported symbol can then go undetected, contrary to the independent symbol fold."
-  },
-  {
-    "id": "pluscal-module-omits-called-instance",
-    "construct": "named instance called by name in a model with a PlusCal algorithm",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "instances.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
-    "replace": "instances.filter { _ in false }.map(\\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleByNameExportTests",
-    "why": "The PlusCal module calls Math!AddBase by name like the direct module, so it must declare Math == INSTANCE ... itself; without the line SANY rejects the PlusCal module."
-  },
-  {
-    "id": "pluscal-prelude-instance-reads-state",
-    "construct": "named instance whose substitution reads a state variable, in a model with a PlusCal algorithm",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "                    || (!imported.readsState && !translatorNames.contains(imported.formalName))\n",
-    "replace": "                    || !translatorNames.contains(imported.formalName)\n",
-    "expect_layer": "tests",
-    "expect_test": "ImportedModuleByNameExportTests",
-    "why": "The PlusCal module writes INSTANCE lines in its prelude, before the translation declares the variables; WITH Base <- value there names an undeclared variable."
   },
   {
     "id": "lowering-keeps-uncalled-procedures",
@@ -700,16 +680,6 @@
     "expect_layer": "tests",
     "expect_test": "DefinitionDeclarationOrderTests",
     "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
-  },
-  {
-    "id": "define-section-keeps-function-called-from-outside",
-    "construct": "compile-time algorithm run by the export: PlusCal define section (ShortestTraceSearch, PostOrderClosure)",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "let section = candidates.filter { !calledFromOutside[$0 - 1] }",
-    "replace": "let section = candidates",
-    "expect_layer": "tests",
-    "expect_test": "PlusCalDefineSectionTests",
-    "why": "A function that a definition outside the define section calls stays in the section. The translator writes define after every other definition, so the outside caller names a function declared after it and SANY rejects the PlusCal module."
   },
   {
     "id": "import-closure-drops-direct-imports",
@@ -992,16 +962,6 @@
     "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
   },
   {
-    "id": "checked-helper-definition-left-in-pluscal-translation",
-    "construct": "A checked helper called from an authored PlusCal guard",
-    "file": "Sources/Compiler/Backends/TLA/ModuleRendering.swift",
-    "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
-    "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
-    "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator. Its test, PlusCalEmitterTests/checkedGuardRetainsItsDefinition, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal translation code it mutates."
-  },
-  {
     "id": "typed-empty-boolean-set-loses-its-element",
     "construct": "An explicitly typed empty Swift set passed to a polymorphic helper",
     "file": "Sources/Compiler/Frontend/ModelParser.swift",
@@ -1060,16 +1020,6 @@
     "expect_layer": "tests",
     "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
     "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
-  },
-  {
-    "id": "pluscal-define-omits-transitive-outside-reachability",
-    "construct": "PlusCal definition placement around a mutually recursive call graph",
-    "file": "Sources/Compiler/IR/LoweredModule.swift",
-    "find": "        let section = candidates.filter { !calledFromOutside[$0 - 1] }",
-    "replace": "        _ = calledFromOutside\n        let section = candidates",
-    "expect_layer": "tests",
-    "expect_test": "PlusCalDefineSectionTests/excludesCalleesOfMutualRecursion",
-    "why": "The SCC excludes the recursive pair, but its acyclic callees must also move before the algorithm. The nonrecursive caller of the pair must remain in define, together with the independent definitions in their original order."
   },
   {
     "id": "resolved-call-graph-ignores-domain-guard",
@@ -1132,26 +1082,6 @@
     "why": "A stored enum can now supply custom Swift equality or hashing. The source control adds exactly one override to the accepted enum fixture per run and requires the resolved type diagnostic."
   },
   {
-    "id": "pluscal-drops-translator-termination-definition",
-    "construct": "selected Termination operator in an exported PlusCal translation",
-    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
-    "find": "guard declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
-    "replace": "guard !declaration.names.contains(\"Termination\"),\n                  declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),",
-    "expect_layer": "tests",
-    "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
-    "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
-  },
-  {
-    "id": "pluscal-embedded-spec-retains-default-fairness",
-    "construct": "fairness profile in a PlusCal file and its bundled translation",
-    "file": "Sources/Compiler/Backends/PlusCal/PlusCalTranslationSection.swift",
-    "find": "body[baseline] = try InspectedSection(definition.source(named: \"Spec\"))",
-    "replace": "_ = (baseline, definition)",
-    "expect_layer": "tests",
-    "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
-    "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
-  },
-  {
     "id": "tuple-view-start-skips-admission",
     "construct": "Validation of externally supplied typed tuple VIEW starts",
     "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Validation.swift",
@@ -1160,26 +1090,6 @@
     "expect_layer": "tests",
     "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
     "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
-  },
-  {
-    "id": "pluscal-assert-omits-tlc",
-    "construct": "Nested PlusCal assertion",
-    "file": "Sources/Compiler/Lower/Lowerer.swift",
-    "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
-    "replace": "case .assert(let expression):",
-    "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
-  },
-  {
-    "id": "inlined-pluscal-next-drops-label",
-    "construct": "Official translator single action correspondence",
-    "file": "Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift",
-    "find": "emittedBaseName: \"Next\",\n                arguments: [], renderedName: action.renderedName",
-    "replace": "emittedBaseName: action.emittedBaseName,\n                arguments: [], renderedName: action.renderedName",
-    "expect_layer": "tests",
-    "expect_test": "ValidationEvidenceComparisonTests/inlinedPlusCalNext",
-    "why": "The official translator writes Next for a single loop. Requiring the local action spelling rejects its matching edge before comparison."
   },
   {
     "id": "corpus-check-bypasses-selected-view",
@@ -1463,13 +1373,13 @@
   },
   {
     "id": "control-label-preserves-reserved-spelling",
-    "construct": "PlusCal control label and translated operator identity",
+    "construct": "Control label and exported action identity",
     "file": "Sources/Compiler/Lower/DeclTable.swift",
     "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
     "expect_test": "",
-    "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer's tests; the seed needs an owner and goes with the PlusCal control-label code it mutates."
+    "why": "A unique control label can still be illegal as a TLA+ operator name. The exported action and its jump must use the same fresh name while retaining the authored identity. Its suite, PlusCalEmitterTests, was removed with the PlusCal writer; the seed needs an owning test."
   },
   {
     "id": "view-redirect-admitted-as-concrete-edge",

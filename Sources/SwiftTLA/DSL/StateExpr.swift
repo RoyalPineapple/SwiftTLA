@@ -127,8 +127,8 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let name: String
     public let parameters: [FormalParameter]
     public let body: StateExpr
-    public let plusCalPhase: AuthoredPlusCalDeclarationPhase
-    public let plusCalDependencies: [String]
+    /// The declarations this definition must follow in the exported module.
+    public let dependencies: [String]
     package let declaredResultType: CompiledValueType?
     package let evaluatesArgumentsEagerly: Bool
     package let sourceIssue: SourceModelIssue?
@@ -137,15 +137,14 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
         name: String,
         parameters: [FormalParameter],
         body: StateExpr,
-        plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
-        plusCalDependencies: [String] = []
+        dependencies: [String] = []
     ) {
-        self.init(name: name, parameters: parameters, body: body, plusCalPhase: plusCalPhase,
-            plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: false)
+        self.init(name: name, parameters: parameters, body: body, dependencies: dependencies,
+            evaluatesArgumentsEagerly: false)
     }
 
     package init(name: String, parameters: [FormalParameter], body: StateExpr,
-                 plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude, plusCalDependencies: [String] = [],
+                 dependencies: [String] = [],
                  declaredResultType: CompiledValueType? = nil,
                  evaluatesArgumentsEagerly: Bool) {
         self.declaredResultType = declaredResultType
@@ -153,8 +152,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
         self.name = name
         self.parameters = parameters
         self.body = body
-        self.plusCalPhase = plusCalPhase
-        self.plusCalDependencies = plusCalDependencies
+        self.dependencies = dependencies
         if name.isEmpty {
             self.sourceIssue = .formalDeclaration(kind: "formal operator", name: nil, problem: "it has no name")
         } else if Set(parameters.map(\.name)).count != parameters.count {

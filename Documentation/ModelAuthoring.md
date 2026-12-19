@@ -697,13 +697,12 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyModelPlugin.ModelMacro")
 ```
 
-For a model with members (`@Wiring`), also name `SystemMemberModel` in the
-extension role's conformances, as `@TLAModel` does: such a model gets its
-conformance from it. The
+The extension role names the same conformances as `@TLAModel`. A model with
+members (`@Wiring`) gets its `SystemMemberModel` conformance from it. The
 [accessory reset example](../Demo/ApplePlatformDemo/Sources/AccessoryReset/AccessoryResetPair.swift)
 declares its plugin's macro that way.
 
@@ -712,6 +711,7 @@ Attach `@PolicyModel` to the model. Call the helper from an action or predicate 
 The same function is callable with ordinary Swift `Bool` arguments outside the
 model. During compilation, the linked declaration supplies the signature and
 body. The generated machine evaluates the reached helper, and a compatible
+TLA+ call such as this one uses the library operator through a named `INSTANCE`.
 The library target must build before the plugin. A missing link or two linked
 libraries with the same short name at the call produce a source diagnostic.
 

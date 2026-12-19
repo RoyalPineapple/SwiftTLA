@@ -37,7 +37,6 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case duplicateAction
         case duplicateInvariant
         case duplicateAlgorithm
-        case invalidAuthoredPlusCalPlan
         case invalidSymmetryDeclaration
         case unsupportedSymmetryReduction
         case unsupportedFairnessProfile

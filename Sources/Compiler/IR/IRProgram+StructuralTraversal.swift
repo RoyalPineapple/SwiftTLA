@@ -1,7 +1,6 @@
 /// The declarations that hold expressions, both before checking and in the specialized program.
 protocol CompiledDeclarations {
     var behavior: CompiledBehavior { get }
-    var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { get }
     var formalModuleReplacements: [CompiledFormalModuleReplacement] { get }
     var refinements: [CompiledRefinementProgram] { get }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { get }
@@ -16,12 +15,6 @@ extension CompiledDeclarations {
         _ = try behavior.traverse(mode: .read, observe: observe) { expression, scope, role in
             try visit(expression, scope, role)
             return expression
-        }
-        if let plan = authoredAlgorithm {
-            _ = try plan.traverse(mode: .read, observe: observe) { expression, scope, role in
-                try visit(expression, scope, role)
-                return expression
-            }
         }
         for replacement in formalModuleReplacements {
             try visit(replacement.expression, .init(), .replacement)
@@ -52,9 +45,6 @@ extension CompiledDeclarations {
         case .scenario(let name): "validation.\(name)"
         case .refinement(let name): "refinements.\(name)"
         case .function(let id): "function[\(id.ordinal)]"
-        case .sequential: "authoredPlusCal.sequentialSteps"
-        case .process(let index): "authoredPlusCal.processes[\(index)]"
-        case .procedure(let id): "authoredPlusCal.procedures[\(id.ordinal)]"
         }
     }
 }

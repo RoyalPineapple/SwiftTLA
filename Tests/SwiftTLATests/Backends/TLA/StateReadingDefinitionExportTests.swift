@@ -11,7 +11,7 @@ struct StateReadingDefinitionExportTests {
         case action
         /// The initializer of a later variable also calls the definition.
         case initializer
-        /// A PlusCal step calls the definition.
+        /// An algorithm step calls the definition.
         case algorithm
     }
 
@@ -65,26 +65,14 @@ struct StateReadingDefinitionExportTests {
         expectCheckedActionReadsCount(source)
     }
 
-    @Test("a definition of a model with an algorithm keeps the state it reads as a parameter in both modules")
-    func keepsStateParameterBesideAnAlgorithm() throws {
+    @Test("a definition that only algorithm steps call reads the state by name")
+    func readsStateByNameBesideAnAlgorithm() throws {
         let program = try program(.algorithm)
-        #expect(program.functionsReadingStateByName.isEmpty)
-        let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
-        for text in [module.renderedModuleSource, plusCal] {
-            #expect(text.contains("\nRECURSIVE Successor(_)\n"))
-            #expect(text.contains("\nSuccessor(__Totals_state0) == (__Totals_state0 + 1)\n"))
-        }
-        #expect(plusCal.contains("Successor(count)"))
-        let source = module.renderedModuleSource
-        #expect(source.contains("\nLOCAL __SwiftTLACheckedCall0(__SwiftTLACheckedCall0State0) == "))
-        #expect(source.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall0State0]"))
-        #expect(source.contains("\nadvance == (((pc = \"advance\")) = TRUE /\\ "
-            + "(LET __SwiftTLACheckedCall0Result == __SwiftTLACheckedCall0(count) "
-            + "IN IF __SwiftTLACheckedCall0Result.site = 0 THEN "
-            + "(LET __atomic_0 == __SwiftTLACheckedCall0Result.value IN ((TRUE /\\ count' = __atomic_0) "
-            + "/\\ (pc' = \"Done\" /\\ UNCHANGED limit))) ELSE FALSE))\n"))
-        #expect(source.contains("\n__SwiftTLAOverflowOperands0 == __SwiftTLACheckedCall0(count).operands\n"))
+        #expect(program.functionsReadingStateByName == [ResolvedFunctionID(ordinal: 0)])
+        let source = try program.renderModule().renderedModuleSource
+        #expect(source.contains("\nRECURSIVE Successor\n"))
+        #expect(source.contains("\nSuccessor == (count + 1)\n"))
+        #expect(!source.contains("__Totals_state"))
     }
 
     @Test("a call against substituted state names to a function that reads state by name is refused")

@@ -10,8 +10,8 @@ struct EchoCorpusStateGraphTests {
     @Test("Echo exports the connected-relation assumption with its generated machine")
     func connectedRelationExport() throws {
         let scenario = try EchoChecks.mcEcho
-        let exported = try compiledFixture(EchoModel.self, in: "../../Examples/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
-        let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
+        let exported = try compiledFixture(EchoModel.self, in: "../../Examples/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).tlaBundle
+        let assumptions = exported.root.tla
         let recursive = assumptions.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
         #expect(recursive.contains { $0.contains(" reachable(_, _, _, _)") })
         #expect(assumptions.contains("reachable(reached, nodes, edges, remaining) =="))

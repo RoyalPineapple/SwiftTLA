@@ -77,7 +77,6 @@ struct PublishedPortCompilerTests {
         }
         #expect(rendered.tlaBundle.tla.contains("VARIABLES hr\n"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
-        #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
     }
 
     @Test("A linked Paxos export can be reused by its concrete validation")

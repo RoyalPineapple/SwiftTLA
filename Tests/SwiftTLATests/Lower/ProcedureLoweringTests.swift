@@ -11,7 +11,7 @@ struct ProcedureLoweringTests {
         let resolved = model.resolvingAtomicSteps()
         return AlgorithmLowerer.lower(
             resolved,
-            processNames: AuthoredPlusCalAlgorithmPlan(resolved).processNames
+            processNames: resolved.exportedProcessNames(enclosingVariables: [])
         )
     }
 

@@ -116,11 +116,6 @@ the comparison, depending on the command. A timeout limits elapsed time for a
 TLC process or Actions step or job. The hosted native and generated-oracle
 legs use case settings with floors of 10,000,000 states and 1,800 seconds.
 
-The `tlc-validate oracle pluscal-witness` command applies `--maximum-states`
-to the generated graph at comparison time. TLC can exceed that count during
-capture. Its TLC process timeout is set separately by
-`SWIFTTLA_ORACLE_TIMEOUT_SECONDS` and defaults to 1,800 seconds.
-
 Read each result in its configured scope. An exact completed graph, a matched
 expected violation and a sampled result establish different things. A timeout,
 reached state limit or interrupted job leaves full-graph evidence incomplete.
@@ -130,8 +125,7 @@ reached state limit or interrupted job leaves full-graph evidence incomplete.
 1. Merge the candidate commit to `main`.
 2. Record the full 40-character SwiftTLA commit SHA.
 3. Wait for the required `ci.yml` jobs to pass for that SHA.
-4. Dispatch upstream CI for the same SHA. Confirm the upstream suites passed
-   and that the run produced and verified `canonical-corpus-<SwiftTLA SHA>`.
+4. Dispatch upstream CI for the same SHA. Confirm the upstream suites passed.
 5. Run the full validation pipeline in admission mode against that SHA. It runs
    generated-machine parity for all registered native scenarios, upstream
    parity for all registered upstream cases, and temporal and symmetry
@@ -157,7 +151,6 @@ gh workflow run validation-pipeline.yml \
 - The clean external clients build and run on macOS, Ubuntu and iOS, with a
   recorded candidate pin, toolchain and SDK where applicable.
 - The Swift test jobs pass, including the README and generated-machine fixtures.
-- Canonical corpus export publishes the artifact for the exact SwiftTLA SHA.
 - Every declared generated-machine scenario matches its independent generated-TLA TLC check in its configured mode. Exhaustive comparisons match full graphs.
 - Every declared upstream configuration matches generated TLA through independent TLC checks in its configured mode. Exhaustive comparisons match full graphs.
 - Every declared temporal and symmetry case completes and matches TLC.
@@ -218,7 +211,6 @@ and requalify affected evidence before promoting a new candidate.
 Candidate tag and SwiftTLA SHA:
 Previous qualified tag and SHA, or first release:
 Product and upstream CI URLs and attempts:
-Canonical corpus artifact digest:
 Validation admission URL and attempt:
 External client pins, toolchains, platforms, commands and results:
 Retained artifact names, origins and digests:
@@ -231,7 +223,7 @@ and verify the notices for any bundled examples, third-party source or tools
 against their recorded origins. Keep the command, selected input and tool
 identity needed to reproduce a result after the workflow artifact expires.
 
-The corpus export and Swift test diagnostic artifacts have 14-day retention.
+The Swift test diagnostic artifacts have 14-day retention.
 Case and temporal/symmetry artifacts use the repository's Actions retention
 setting. Download them by run ID, for example
 `gh run download "$validation_run_id" --repo RoyalPineapple/SwiftTLA --dir "$evidence_dir"`.

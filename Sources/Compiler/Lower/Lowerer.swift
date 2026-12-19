@@ -68,8 +68,6 @@ struct Lowerer {
     private let constants: [ConstantDecl]
     private let formalParameters: Set<String>
     private let incomingModuleParameters: [FormalModuleReplacement]
-    private let authoredAlgorithm: AlgorithmModel?
-    private let terminationProperty: NamedTemporal?
     private let reservedRenderedNames: Set<String>
     private let rootOperators: [String: OperatorID]
     private let importedOperatorIDs: Set<OperatorID>
@@ -103,8 +101,6 @@ struct Lowerer {
         constants = spec.constants
         formalParameters = Set(spec.formalParameters.map(\.name))
         self.incomingModuleParameters = incomingModuleParameters
-        authoredAlgorithm = spec.sourceAlgorithms.first?.model
-        terminationProperty = spec.temporalProperties.first { $0.name == "Termination" }
         var renderedNames = spec.renderedDeclarationNames()
         renderedNames.formUnion(spec.symmetrySets.map { "Symm\($0.variableName)" })
         renderedNames.formUnion(incomingModuleParameters.map(\.operatorName))
@@ -675,407 +671,18 @@ struct Lowerer {
         try lower(expression, at: path, scope: rootScope)
     }
 
-    mutating func authoredPlusCalPlan(
-        _ plan: AuthoredPlusCalAlgorithmPlan
-    ) throws -> CompiledAuthoredPlusCalAlgorithmPlan {
-        guard let authoredAlgorithm else { throw diagnostic(path: "authoredPlusCal") }
-        guard plan.procedures.count == layout.procedures.count else {
-            throw CompilationDiagnostic(
-                code: .compilationIdentityMismatch,
-                stage: .lowering,
-                path: "authoredPlusCal.procedures",
-                expected: "\(plan.procedures.count) compiled procedure identities",
-                actual: "\(layout.procedures.count) layout procedure identities",
-                nextSafeAction: "Compile the model again from its current source."
-            )
-        }
-        let propertyPlan = try authoredPlusCalProperties(in: authoredAlgorithm)
-        return .init(
-            algorithmName: plan.name, name: plan.renderedName,
-            sequentialFairness: plan.sequentialFairness,
-            shared: try plan.shared.enumerated().map {
-                try authoredPlusCalState(
-                    $0.element,
-                    at: "authoredPlusCal.shared[\($0.offset)]",
-                    scope: rootScope
-                )
-            },
-            procedures: try zip(plan.procedures, layout.procedures).enumerated().map { index, value in
-                let procedure = value.0
-                let path = "authoredPlusCal.procedures[\(index)]"
-                try requireDistinct(procedure.parameters.map(\.root), at: "\(path).parameters")
-                var scope = rootScope
-                for parameter in procedure.parameters {
-                    scope.bind(parameter.root, to: try allocateBinder(
-                        parameter.root,
-                        exactRenderedName: parameter.root,
-                        in: scope,
-                        at: "\(path).parameters"
-                    ))
-                }
-                return .init(
-                    id: value.1.id,
-                    parameters: try procedure.parameters.map {
-                        try bound($0.root, in: scope, at: "\(path).parameters")
-                    },
-                    parameterVariables: try procedure.parameters.map {
-                        try variable(named: $0.root, at: "\(path).parameters")
-                    },
-                    locals: try procedure.locals.enumerated().map {
-                        try authoredPlusCalState($0.element, at: "\(path).locals[\($0.offset)]", scope: scope)
-                    },
-                    steps: try procedure.steps.enumerated().map {
-                        try authoredPlusCalStep(
-                            $0.element,
-                            owner: .procedure(algorithm: plan.name, name: procedure.name),
-                            at: "\(path).steps[\($0.offset)]",
-                            scope: scope
-                        )
-                    }
-                )
-            },
-            processes: try plan.processes.enumerated().map { index, process in
-                let path = "authoredPlusCal.processes[\(index)]"
-                var scope = rootScope
-                scope.bind("self", to: try allocateBinder(
-                    "self",
-                    exactRenderedName: "self",
-                    in: scope,
-                    at: "\(path).binders"
-                ))
-                let domain = try lower(process.domain, at: "\(path).domain", scope: rootScope)
-                let requirements = domain.stateRequirements(operators: operators)
-                guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
-                    throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
-                        path: "\(path).domain", expected: "an immutable process population",
-                        actual: "a domain that reads state or action enabledness",
-                        nextSafeAction: "Declare the population with immutable parameters or values.")
-                }
-                return .init(
-                    name: process.name,
-                    binder: try bound("self", in: scope, at: "\(path).binders"),
-                    swiftType: process.swiftType,
-                    fixedID: try process.fixedID.map { try lower($0, at: "\(path).id", scope: rootScope) },
-                    domain: domain,
-                    fairness: process.fairness,
-                    fairnessExcludedSteps: Set(try process.fairnessExcludedLabels.map {
-                        try controlLocation(.init($0.name), owner: process.owner, at: "\(path).fairness.excluding")
-                    }),
-                    locals: try process.locals.enumerated().map {
-                        try authoredPlusCalState($0.element, at: "\(path).locals[\($0.offset)]", scope: scope)
-                    },
-                    steps: try process.steps.enumerated().map {
-                        try authoredPlusCalStep(
-                            $0.element,
-                            owner: process.owner,
-                            at: "\(path).steps[\($0.offset)]",
-                            scope: scope
-                        )
-                    }
-                )
-            },
-            sequentialSteps: try plan.sequentialSteps.enumerated().map {
-                try authoredPlusCalStep(
-                    $0.element,
-                    owner: .sequential(algorithm: plan.name),
-                    at: "authoredPlusCal.sequentialSteps[\($0.offset)]",
-                    scope: rootScope
-                )
-            },
-            properties: propertyPlan.properties,
-            translatorOwnedPropertyNames: propertyPlan.translatorOwnedNames
-        )
-    }
-
-    private func authoredPlusCalProperties(
-        in algorithm: AlgorithmModel
-    ) throws -> (properties: [CompiledPropertyLayout], translatorOwnedNames: Set<String>) {
-        func isTranslatorTermination(_ temporal: NamedTemporal) -> Bool {
-            guard temporal.name == "Termination", temporal.bindings.isEmpty,
-                  case .eventually(let expression) = temporal.expr
-            else { return false }
-            if algorithm.processes.isEmpty {
-                // Each multi-line case runs in its own closure, so a debug build gives its locals their own frame;
-                // one frame holding every case's locals took 163 KB of the caller's stack.
-                switch expression {
-                case .equal(.programCounter, .controlLocation(let location)),
-                     .equal(.controlLocation(let location), .programCounter):
-                    return location.sourceName == CompilerControlSymbol.done.rawValue
-                default:
-                    return false
-                }
-            }
-            func finishedProcess(in predicate: StateExpr) -> StateExpr? {
-                switch predicate {
-                case .equal(.functionApply(.programCounter, let id), .controlLocation(let location)),
-                     .equal(.controlLocation(let location), .functionApply(.programCounter, let id)):
-                    return location.sourceName == CompilerControlSymbol.done.rawValue ? id : nil
-                default:
-                    return nil
-                }
-            }
-
-            func population(_ domain: StateExpr) -> StateExpr {
-                guard let members = domain.literalSetMembers else { return domain }
-                return .value(.set(Set(members)))
-            }
-
-            var remaining = Set(algorithm.processes.map { population($0.domain) })
-            var predicates = [expression]
-            while let predicate = predicates.popLast() {
-                let domain: StateExpr
-                switch predicate {
-                case .and(let lhs, let rhs):
-                    predicates.append(contentsOf: [lhs, rhs])
-                    continue
-                case .forAll(let set, let binding, let body):
-                    guard finishedProcess(in: body) == .variable(binding) else { return false }
-                    domain = set
-                default:
-                    guard let id = finishedProcess(in: predicate) else { return false }
-                    domain = .setLiteral([id])
-                }
-                guard remaining.remove(population(domain)) != nil else { return false }
-            }
-            return remaining.isEmpty
-        }
-
-        func property(
-            kind: CompiledDeclaration.Kind,
-            named name: String,
-            at path: String
-        ) throws -> CompiledPropertyLayout {
-            let properties = kind == .temporalProperty ? layout.temporalProperties : layout.stateProperties
-            guard let property = properties.first(where: { $0.declaration.name == name }) else {
-                throw diagnostic(path: path, actual: "unresolved property '\(name)'")
-            }
-            return property
-        }
-
-        func collect(
-            _ components: [AlgorithmComponentModel],
-            path: String
-        ) throws -> (properties: [CompiledPropertyLayout], translatorOwnedNames: Set<String>) {
-            var properties: [CompiledPropertyLayout] = []
-            var translatorOwnedNames: Set<String> = []
-            for (index, component) in components.enumerated() {
-                let componentPath = "\(path)[\(index)]"
-                switch component {
-                case .invariant(let invariant):
-                    properties.append(try property(kind: .invariant, named: invariant.name, at: componentPath))
-                case .reachable(let predicate):
-                    properties.append(try property(kind: .reachability, named: predicate.name, at: componentPath))
-                case .temporal(let temporal):
-                    if isTranslatorTermination(temporal) {
-                        translatorOwnedNames.insert(temporal.name)
-                    } else if temporal.name == "Termination" {
-                        throw CompilationDiagnostic(
-                            code: .duplicateRenderedModuleDefinition,
-                            stage: .rendering,
-                            path: componentPath,
-                            expected: "the translator's standard Termination predicate for this process family",
-                            actual: "a distinct property named Termination",
-                            nextSafeAction: "Give the property a distinct name, or declare the standard process termination property."
-                        )
-                    } else {
-                        properties.append(try property(kind: .temporalProperty, named: temporal.name, at: componentPath))
-                    }
-                case .process(let process):
-                    let nested = try collect(process.components, path: "\(componentPath).components")
-                    properties += nested.properties
-                    translatorOwnedNames.formUnion(nested.translatorOwnedNames)
-                case .shared, .procedure, .formalOperator, .stateConstraint, .actionConstraint, .invalidPlacement, .local, .step:
-                    continue
-                }
-            }
-            return (properties, translatorOwnedNames)
-        }
-
-        var plan = try collect(algorithm.components, path: "components")
-        // A struct model declares its temporal properties on the model, outside the process body.
-        if let terminationProperty, isTranslatorTermination(terminationProperty) {
-            plan.translatorOwnedNames.insert(terminationProperty.name)
-        }
-        return plan
-    }
-
-    private mutating func authoredPlusCalState(
-        _ declaration: AlgorithmStateModel,
-        at path: String,
-        scope: BindingScope
-    ) throws -> CompiledAuthoredPlusCalState {
-        let initialization: CompiledAuthoredPlusCalState.Initialization
-        switch declaration.initialization {
-        case .value(let value): initialization = .expression(.value(.init(formal: value)))
-        case .closed(let expression):
-            initialization = .expression(.value(.init(formal: try closedValue(expression, at: "\(path).initialization"))))
-        case .expression(let expression):
-            initialization = .expression(try lower(expression, at: "\(path).initialization", scope: scope))
-        case .memberOf(let expression):
-            initialization = .memberOf(try lower(expression, at: "\(path).initialization", scope: scope))
-        }
-        return .init(
-            variable: try variable(named: declaration.root, at: "\(path).declaration"),
-            initialization: initialization
-        )
-    }
-
-    private mutating func authoredPlusCalStep(
-        _ step: AlgorithmStepModel,
-        owner: ControlOwner,
-        at path: String,
-        scope: BindingScope
-    ) throws -> CompiledAuthoredPlusCalStep {
-        .init(
-            label: try controlLocation(.init(step.label.name), owner: owner, at: "\(path).label"),
-            statements: try authoredPlusCalStatements(
-                step.statements,
-                owner: owner,
-                at: "\(path).statements",
-                scope: scope
-            ),
-            loopCondition: try lowerOptional(step.loopCondition, at: "\(path).condition", scope: scope)
-        )
-    }
-
-    private mutating func authoredPlusCalStatements(
-        _ statements: [AlgorithmStatementModel],
-        owner: ControlOwner,
-        at path: String,
-        scope: BindingScope
-    ) throws -> [CompiledAuthoredPlusCalStatement] {
-        enum Task {
-            case visit(AlgorithmStatementModel, String, BindingScope)
-            case assemble(Int, ([CompiledAuthoredPlusCalStatement]) -> CompiledAuthoredPlusCalStatement)
-        }
-        var tasks: [Task] = []
-        var result: [CompiledAuthoredPlusCalStatement] = []
-        func enqueue(_ block: [AlgorithmStatementModel], _ path: String, _ scope: BindingScope) {
-            for index in block.indices.reversed() {
-                tasks.append(.visit(block[index], "\(path)[\(index)]", scope))
+    /// A process population is fixed for the whole behavior: its domain reads no state and no action enabledness.
+    mutating func requireImmutableProcessPopulations(_ algorithm: AlgorithmModel) throws {
+        for (index, process) in algorithm.processes.enumerated() {
+            let path = "processes[\(index)].domain"
+            let requirements = try lower(process.domain, at: path, scope: rootScope).stateRequirements(operators: operators)
+            guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
+                    path: path, expected: "an immutable process population",
+                    actual: "a domain that reads state or action enabledness",
+                    nextSafeAction: "Declare the population with immutable parameters or values.")
             }
         }
-        enqueue(statements, path, scope)
-        while let task = tasks.popLast() {
-            let statement: AlgorithmStatementModel
-            let statementPath: String
-            let scope: BindingScope
-            switch task {
-            case let .visit(node, path, bindings):
-                (statement, statementPath, scope) = (node, path, bindings)
-            case let .assemble(count, build):
-                let body = Array(result.suffix(count))
-                result.removeLast(count)
-                result.append(build(body))
-                continue
-            }
-            switch statement {
-            case .rejected(let diagnostic):
-                throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
-            case .when(let expression, _, _):
-                result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
-            case .assert(let expression):
-                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.
-                requiredStandardModules.insert(.tlc)
-                result.append(.assert(try lower(expression, at: "\(statementPath).condition", scope: scope)))
-            case .set(let target, let value):
-                result.append(.set(
-                    target: try authoredPlusCalLValue(target, at: "\(statementPath).target", scope: scope),
-                    value: try lower(value, at: "\(statementPath).value", scope: scope)
-                ))
-            case .parallel(let assignments):
-                result.append(.parallel(try assignments.enumerated().map { assignmentIndex, assignment in
-                    let assignmentPath = "\(statementPath)[\(assignmentIndex)]"
-                    return .init(
-                        target: try authoredPlusCalLValue(assignment.target, at: "\(assignmentPath).target", scope: scope),
-                        value: try lower(assignment.value, at: "\(assignmentPath).value", scope: scope)
-                    )
-                }))
-            case .letBinding(let definition, let value, let body):
-                let nested = try bind([definition.name], at: "\(statementPath).binder", scope: scope)
-                let binder = try bound(definition.name, in: nested, at: "\(statementPath).binder")
-                let expression = try lower(value, at: "\(statementPath).value", scope: scope)
-                tasks.append(.assemble(body.count) { .letBinding(variable: binder, value: expression, $0) })
-                enqueue(body, "\(statementPath).body", nested)
-            case .with(let variable, let value, let body):
-                let nested = try bind([variable], at: "\(statementPath).binder", scope: scope)
-                let binder = try bound(variable, in: nested, at: "\(statementPath).binder")
-                let source = try lower(value, at: "\(statementPath).source", scope: scope)
-                tasks.append(.assemble(body.count) { .with(variable: binder, source: source, $0) })
-                enqueue(body, "\(statementPath).body", nested)
-            case .ifElse(let condition, let then, let otherwise):
-                let predicate = try lower(condition, at: "\(statementPath).condition", scope: scope)
-                let split = then.count
-                tasks.append(.assemble(split + otherwise.count) {
-                    .ifElse(predicate, Array($0.prefix(split)), Array($0.dropFirst(split)))
-                })
-                enqueue(otherwise, "\(statementPath).else", scope)
-                enqueue(then, "\(statementPath).then", scope)
-            case .either(let first, let second):
-                let split = first.count
-                tasks.append(.assemble(split + second.count) {
-                    .either(Array($0.prefix(split)), Array($0.dropFirst(split)))
-                })
-                enqueue(second, "\(statementPath).second", scope)
-                enqueue(first, "\(statementPath).first", scope)
-            case .choose:
-                throw invalidAuthoredPlusCalStatement("choose", at: statementPath)
-            case .goto(let label):
-                result.append(.goto(try controlLocation(.init(label.name), owner: owner, at: "\(statementPath).label")))
-            case .call(let target, let arguments):
-                guard let procedure = layout.procedures.first(where: { $0.name == target })?.id else {
-                    throw diagnostic(path: "\(statementPath).procedure")
-                }
-                result.append(.call(
-                    target: procedure,
-                    arguments: try arguments.enumerated().map {
-                        try lower($0.element, at: "\(statementPath).arguments[\($0.offset)]", scope: scope)
-                    }
-                ))
-            case .return: result.append(.return)
-            case .stop:
-                result.append(.goto(try controlLocation(.init(CompilerControlSymbol.done.rawValue),
-                    owner: owner, at: "\(statementPath).label")))
-            case .skip: result.append(.skip)
-            }
-        }
-        return result
-    }
-
-    private mutating func authoredPlusCalLValue(
-        _ target: AlgorithmLValueModel,
-        at path: String,
-        scope: BindingScope
-    ) throws -> CompiledAuthoredPlusCalLValue {
-        switch target {
-        case .root(let name): return .root(try variable(named: name, at: "\(path).root"))
-        case .field(let base, let name):
-            return .field(try authoredPlusCalLValue(base, at: "\(path).base", scope: scope), name)
-        case .function(let base, let key):
-            return .function(
-                base: try authoredPlusCalLValue(base, at: "\(path).base", scope: scope),
-                key: try lower(key, at: "\(path).key", scope: scope)
-            )
-        case .element(let base, let index):
-            return .element(
-                base: try authoredPlusCalLValue(base, at: "\(path).base", scope: scope),
-                index: try lower(index, at: "\(path).index", scope: scope)
-            )
-        }
-    }
-
-    private func invalidAuthoredPlusCalStatement(
-        _ statement: String,
-        at path: String
-    ) -> CompilationDiagnostic {
-        .init(
-            code: .invalidAuthoredPlusCalPlan,
-            stage: .lowering,
-            path: path,
-            expected: "a projected authored PlusCal statement",
-            actual: statement,
-            nextSafeAction: "Compile the model from its current source."
-        )
     }
 
     private func orderedEnabledActions(
@@ -2492,13 +2099,6 @@ struct Lowerer {
         )
     }
 
-    private func variable(named name: String, at path: String) throws -> VariableID {
-        guard let variable = layout.variables.first(where: { $0.declaration.name == name })?.id else {
-            throw diagnostic(path: path, actual: "unresolved variable '\(name)'")
-        }
-        return variable
-    }
-
     private func assignmentTarget(
         _ target: ActionTarget,
         scope: BindingScope,
@@ -2691,7 +2291,7 @@ struct Lowerer {
         nextBinderOrdinal += 1
         knownBinderNames.insert(name)
         var preferredRenderedName = exactRenderedName ?? tlaDeclarationStem(name)
-        while isPlusCalDeclarationName(preferredRenderedName) == false {
+        while isTLADeclarationName(preferredRenderedName) == false {
             preferredRenderedName = "_\(preferredRenderedName)"
         }
         var unavailableNames = reservedRenderedNames.union(tlaPredefinedIdentifierNames)

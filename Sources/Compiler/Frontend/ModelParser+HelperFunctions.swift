@@ -197,7 +197,7 @@ extension ParserSession {
             + (helperLibraryDependencies ?? []).sorted()
         return FormalOperatorDefinition(name: name,
             parameters: parameters,
-            body: result, plusCalPhase: .define, plusCalDependencies: dependencies,
+            body: result, dependencies: dependencies,
             declaredResultType: resultType.flatMap { $0.resolved ? $0 : nil }, evaluatesArgumentsEagerly: true)
     }
 

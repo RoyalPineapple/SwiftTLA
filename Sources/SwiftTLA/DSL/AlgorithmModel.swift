@@ -139,131 +139,23 @@ package struct AlgorithmModel: Sendable {
         return roots.isEmpty ? nil : roots
     }
 
-    package func plusCalProjection(enclosingVariables: [NamedVar]) -> AlgorithmModel {
-        let localRoots: Set<String> = Set(processes.flatMap { process in
-            process.components.compactMap { component in
-                guard case .local(let declaration) = component else { return nil }
-                return declaration.root
+    /// The name of each process in the exported module: the author's name, or `pcalProcessN` clear of every
+    /// name the algorithm and the enclosing model declare.
+    package func exportedProcessNames(enclosingVariables: [NamedVar]) -> [String] {
+        var used = authoredIdentifiers.union(enclosingVariables.filter { $0.origin == .source }.map(\.name))
+        used.insert(name)
+        return processes.indices.map { index in
+            if let name = processes[index].name { return name }
+            let stem = "pcalProcess\(index + 1)"
+            var candidate = stem
+            var suffix = 2
+            while used.contains(candidate) {
+                candidate = "\(stem)_\(suffix)"
+                suffix += 1
             }
-        })
-        func lowerAnonymousLambdas(_ value: StateExpr) -> StateExpr {
-            StateExpr.renamingRecursiveCalls(
-                in: value,
-                using: { $0 },
-                lowerAnonymousLambdaApplications: true
-            )
+            used.insert(candidate)
+            return candidate
         }
-
-        func expression(_ value: StateExpr) -> StateExpr {
-            let family = localRoots.reduce(value) { projectedExpression, root in
-                projectedExpression.replacingProcessLocalFamily(named: root, with: .variable(root))
-            }
-            return lowerAnonymousLambdas(family.replacingCurrentProcess(with: .variable("self")))
-        }
-
-        func initialization(_ value: VariableInitialization) -> VariableInitialization {
-            switch value {
-            case .value, .closed: return value
-            case .expression(let initial): return .expression(expression(initial))
-            case .memberOf(let set): return .memberOf(expression(set))
-            }
-        }
-
-        func state(_ value: AlgorithmStateModel) -> AlgorithmStateModel {
-            .init(
-                root: value.root,
-                initialization: initialization(value.initialization),
-                tlaName: value.tlaName, displayLabel: value.displayLabel,
-                swiftTypeName: value.swiftTypeName,
-                resolvedValueType: value.resolvedValueType
-            )
-        }
-
-        func statements(_ values: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
-            let projected = values.map { statement in
-                statement.replacingCurrentProcess(with: .variable("self"))
-            }.map { statement in
-                localRoots.reduce(statement) { projectedStatement, root in
-                    projectedStatement.replacingProcessLocalFamily(named: root, with: .variable(root))
-                }
-            }.map { statement in
-                statement.mappingExpressions(lowerAnonymousLambdas)
-            }
-            return projected
-        }
-
-        func step(_ value: AlgorithmStepModel) -> AlgorithmStepModel {
-            .init(
-                label: value.label,
-                statements: statements(value.statements),
-                loopCondition: value.loopCondition.map(expression)
-            )
-        }
-
-        func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
-            switch value {
-            case .shared(let declaration): return .shared(state(declaration))
-            case .process(let process):
-                return .process(
-                    .init(
-                        typeName: process.typeName,
-                        name: process.name,
-                        population: process.population.map(expression),
-                        fairness: process.fairness,
-                        components: process.components.map(component),
-                        resolvedElementType: process.resolvedElementType,
-                        fairnessExcludedLabels: process.fairnessExcludedLabels
-                    )
-                )
-            case .procedure(let procedure):
-                return .procedure(
-                    .init(
-                        name: procedure.name,
-                        parameters: procedure.parameters.map {
-                            .init(root: $0.root, initial: expression($0.initial), swiftTypeName: $0.swiftTypeName)
-                        },
-                        components: procedure.components.map(component)
-                    )
-                )
-            case .invariant(let invariant):
-                return .invariant(.init(name: invariant.name, body: expression(invariant.body), reference: invariant.reference))
-            case .reachable(let predicate):
-                return .reachable(.init(name: predicate.name, body: expression(predicate.body), reference: predicate.reference))
-            case .temporal(let declaration):
-                return .temporal(.init(name: declaration.name, expr: declaration.expr.map(expression),
-                    bindings: declaration.bindings, reference: declaration.reference))
-            case .invalidPlacement:
-                return value
-            case .formalOperator(let definition):
-                return .formalOperator(
-                    .init(
-                        name: definition.name,
-                        parameters: definition.parameters,
-                        body: expression(definition.body),
-                        plusCalPhase: definition.plusCalPhase,
-                        plusCalDependencies: definition.plusCalDependencies
-                    )
-                )
-            case .stateConstraint(let constraint): return .stateConstraint(.init(
-                expression(constraint.expression), sourceOffset: constraint.sourceOffset))
-            case .actionConstraint(let constraint): return .actionConstraint(.init(
-                expression(constraint.expression), sourceOffset: constraint.sourceOffset))
-            case .local(let declaration): return .local(state(declaration))
-            case .step(let declaration): return .step(step(declaration))
-            }
-        }
-
-        let enclosingFields: [AlgorithmComponentModel] = enclosingVariables.compactMap { variable in
-            guard variable.origin == .source else { return nil }
-            return .shared(state(.init(root: variable.name, initialization: variable.initialization,
-                tlaName: variable.tlaName, displayLabel: variable.displayLabel,
-                swiftTypeName: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType)))
-        }
-        return .init(
-            name: name,
-            sequentialFairness: sequentialFairness,
-            components: enclosingFields + components.map(component)
-        )
     }
 }
 
@@ -669,4 +561,20 @@ package func scheduleAtomicStatements(
         }
     }
     return schedule(statements)
+}
+
+package indirect enum AlgorithmComponentModel: Sendable {
+    case shared(AlgorithmStateModel)
+    case process(AlgorithmProcessModel)
+    case procedure(AlgorithmProcedureModel)
+    case invariant(NamedStatePredicate)
+    case reachable(NamedStatePredicate)
+    case temporal(NamedTemporal)
+    case formalOperator(FormalOperatorDefinition)
+    /// A TLC state-space bound whose excluded states are omitted from exploration.
+    case stateConstraint(ModelPredicateClause)
+    case actionConstraint(ModelPredicateClause)
+    case invalidPlacement(InvalidAlgorithmComponent)
+    case local(AlgorithmStateModel)
+    case step(AlgorithmStepModel)
 }

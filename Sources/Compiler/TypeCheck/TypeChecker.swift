@@ -496,7 +496,6 @@ package struct TypeChecker: Sendable {
                     at: "variables.\(variable.declaration.name)")
             }
         }
-        let authoredAlgorithm = try inputs.authoredAlgorithm.map { try checkAuthoredAlgorithm($0) }
         var bindingTypes = Dictionary(uniqueKeysWithValues: inputs.layout.parameters.map {
             ($0.binder, bindings[$0.binder]!)
         })
@@ -576,105 +575,8 @@ package struct TypeChecker: Sendable {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try checkOperand($0.expression, expected: .unknown))
         }
-        return CheckedIR(behavior: behavior, formalModuleReplacements: replacements, authoredAlgorithm: authoredAlgorithm,
+        return CheckedIR(behavior: behavior, formalModuleReplacements: replacements,
             refinements: refinements, generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
-    }
-
-    private mutating func checkAuthoredAlgorithm(_ plan: CompiledAuthoredPlusCalAlgorithmPlan) throws -> CompiledAuthoredPlusCalAlgorithmPlan {
-        let storedTypes = variables
-        defer { variables = storedTypes }
-        let shared = try plan.shared.map { try checkAuthoredState($0) }
-        if !plan.processes.isEmpty {
-            let locals = plan.processes.flatMap { $0.locals.map(\.variable) }
-                + plan.procedures.flatMap { $0.locals.map(\.variable) + $0.parameterVariables }
-            for variable in locals {
-                guard case .dictionary(_, let value)? = storedTypes[variable] else {
-                    throw CompiledValueType.diagnostic("authoredPlusCal.locals", "missing process-local storage type")
-                }
-                variables[variable] = value
-            }
-        }
-        for procedure in plan.procedures {
-            for (binder, variable) in zip(procedure.parameters, procedure.parameterVariables) {
-                bindings[binder] = variables[variable]
-                actionBinders.insert(binder)
-            }
-        }
-        let procedures = try plan.procedures.map { procedure in
-            try CompiledAuthoredPlusCalProcedure(id: procedure.id, parameters: procedure.parameters,
-                parameterVariables: procedure.parameterVariables,
-                locals: procedure.locals.map { try checkAuthoredState($0) },
-                steps: procedure.steps.map { try checkAuthoredStep($0, procedures: plan.procedures) })
-        }
-        let processes = try plan.processes.map { process in
-            let member = inputs.bindingTypes[process.binder] ?? .unknown
-            let domain = try checkOperand(process.domain, expected: .set(member))
-            bindings[process.binder] = try element(domain.resultType)
-            actionBinders.insert(process.binder)
-            return try CompiledAuthoredPlusCalProcess(name: process.name, binder: process.binder, swiftType: process.swiftType,
-                fixedID: process.fixedID.map { try checkOperand($0, expected: member) }, domain: domain, fairness: process.fairness,
-                fairnessExcludedSteps: process.fairnessExcludedSteps,
-                locals: process.locals.map { try checkAuthoredState($0) },
-                steps: process.steps.map { try checkAuthoredStep($0, procedures: plan.procedures) })
-        }
-        return try .init(algorithmName: plan.algorithmName, name: plan.name, sequentialFairness: plan.sequentialFairness,
-            shared: shared, procedures: procedures, processes: processes,
-            sequentialSteps: plan.sequentialSteps.map { try checkAuthoredStep($0, procedures: plan.procedures) },
-            properties: plan.properties, translatorOwnedPropertyNames: plan.translatorOwnedPropertyNames)
-    }
-
-    private mutating func checkAuthoredState(_ state: CompiledAuthoredPlusCalState) throws -> CompiledAuthoredPlusCalState {
-        let type = variables[state.variable] ?? .unknown
-        let initialization: CompiledAuthoredPlusCalState.Initialization
-        switch state.initialization {
-        case .expression(let value): initialization = .expression(try checkOperand(value, expected: type))
-        case .memberOf(let domain): initialization = .memberOf(try checkOperand(domain, expected: .set(type)))
-        }
-        return .init(variable: state.variable, initialization: initialization)
-    }
-
-    private mutating func checkAuthoredStep(_ step: CompiledAuthoredPlusCalStep,
-                                          procedures: [CompiledAuthoredPlusCalProcedure]) throws -> CompiledAuthoredPlusCalStep {
-        try .init(label: step.label, statements: checkNodes(step.statements) { try $0.authoredStatementPlan($1, procedures: procedures) },
-            loopCondition: step.loopCondition.map { try checkOperand($0, expected: .bool) })
-    }
-
-    private mutating func checkAuthoredAssignment(_ target: CompiledAuthoredPlusCalLValue,
-                                                value: IRExpr) throws -> CompiledAuthoredPlusCalAssignment {
-        let read = try checkOperand(target.expression)
-        return .init(target: target.resolvingRead(read), value: try checkOperand(value, expected: read.resultType))
-    }
-
-    private mutating func authoredStatementPlan(_ statement: CompiledAuthoredPlusCalStatement,
-                                               procedures: [CompiledAuthoredPlusCalProcedure]) throws -> CheckedNodePlan<CompiledAuthoredPlusCalStatement> {
-        switch statement {
-        case .when(let condition): return .leaf(.when(try checkOperand(condition, expected: .bool)))
-        case .assert(let condition): return .leaf(.assert(try checkOperand(condition, expected: .bool)))
-        case .set(let target, let value):
-            let assignment = try checkAuthoredAssignment(target, value: value)
-            return .leaf(.set(target: assignment.target, value: assignment.value))
-        case .parallel(let assignments):
-            return .leaf(.parallel(try assignments.map { try checkAuthoredAssignment($0.target, value: $0.value) }))
-        case .letBinding(let binder, let value, let body):
-            return try boundNode(binder, source: value, isDomain: false, children: body) { .letBinding(variable: binder, value: $0, $1) }
-        case .with(let binder, let domain, let body):
-            return try boundNode(binder, source: domain, isDomain: true, children: body) { .with(variable: binder, source: $0, $1) }
-        case .ifElse(let condition, let yes, let no):
-            let checked = try checkOperand(condition, expected: .bool)
-            let split = yes.count
-            return .children(yes + no) { _, children in .ifElse(checked, Array(children.prefix(split)), Array(children.dropFirst(split))) }
-        case .either(let left, let right):
-            let split = left.count
-            return .children(left + right) { _, children in .either(Array(children.prefix(split)), Array(children.dropFirst(split))) }
-        case .call(let target, let arguments):
-            guard let procedure = procedures.first(where: { $0.id == target }), procedure.parameters.count == arguments.count else {
-                throw CompiledValueType.diagnostic("authoredPlusCal.call", "unresolved procedure signature")
-            }
-            return .leaf(.call(target: target, arguments: try zip(arguments, procedure.parameters).map {
-                try checkOperand($0.0, expected: bindings[$0.1] ?? .unknown)
-            }))
-        case .goto, .return, .skip: return .leaf(statement)
-        }
     }
 
     private mutating func boundNode<Node>(_ binder: BinderID, source: IRExpr, isDomain: Bool,
