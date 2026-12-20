@@ -68,6 +68,30 @@ struct ChoiceEnumerationModelTests {
         #expect(!script.advance())
     }
 
+    @Test("mixed domains enumerate the same ordered Cartesian product as nested loops")
+    func mixedDomainEnumeration() {
+        for sizes in [[], [0], [1], [2, 0, 3], [2, 3, 1], [1, 2, 2]] {
+            var expected: [[Int]] = [[]]
+            for size in sizes { expected = expected.flatMap { prefix in (0..<size).map { prefix + [$0] } } }
+            var actual: [[Int]] = []
+            if ChoiceEnumeration.hasCombination(sizes: sizes) {
+                var script: [Int] = []
+                while true {
+                    let taken = ChoiceEnumeration.fullScript(script: script, dimensions: sizes.count)
+                    actual.append(taken)
+                    guard ChoiceEnumeration.hasNext(taken: taken, sizes: sizes) else { break }
+                    script = ChoiceEnumeration.nextScript(taken: taken, sizes: sizes)
+                }
+            }
+            #expect(actual == expected)
+        }
+        #expect(ChoiceEnumeration.retainedOrderCount(orders: 4, scriptLength: 2) == 2)
+        #expect(ChoiceEnumeration.rememberedOrderCount(orders: 2, position: 4) == 5)
+        #expect(!ChoiceEnumeration.hasCachedOrder(orders: 2, position: 2))
+        #expect(ChoiceEnumeration.reusesDraw(hasDraw: true, stillMember: true))
+        #expect(!ChoiceEnumeration.reusesDraw(hasDraw: true, stillMember: false))
+    }
+
     @Test("claims reject a repeated combination and premature exhaustion")
     func rejectsCorruptedEnumeration() throws {
         let configuration = ChoiceEnumeration.Configuration(offered: [2, 0, 0], first: [2, 0, 0])
@@ -89,6 +113,25 @@ struct ChoiceEnumerationModelTests {
         let premature = ChoiceEnumeration.Machine._machineForRefinement(skipped, configuration: configuration)
         #expect(try premature.violatedInvariants(checking: [.everyCombinationRuns], atLevel: 1)
             == [.everyCombinationRuns])
+    }
+
+    @Test("a stale cache entry or dropped valid prefix violates cache ownership")
+    func rejectsWrongCachedPrefix() throws {
+        let configuration = ChoiceEnumeration.Configuration(offered: [2, 1, 1, 0, 0], first: [2, 4, 5, 0, 0])
+        var machine = try ChoiceEnumeration.Machine.makeMachine(configuration: configuration)
+        try machine.send(.ask)
+        try machine.send(.ask)
+        try machine.send(.endRun)
+        #expect(machine.state.script == [1] && machine.state.orderNodes == [1])
+        var stale = machine.state
+        stale.orderNodes[0] = 2
+        let staleCache = ChoiceEnumeration.Machine._machineForRefinement(stale, configuration: configuration)
+        #expect(try staleCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
+        var missing = machine.state
+        missing.orderCount = 0
+        missing.orderNodes = []
+        let droppedCache = ChoiceEnumeration.Machine._machineForRefinement(missing, configuration: configuration)
+        #expect(try droppedCache.violatedInvariants(checking: [.cachedOrdersFollowTheScript], atLevel: 1) == [.cachedOrdersFollowTheScript])
     }
 
     @Test("the model keeps its claims and always stops on small choice trees")

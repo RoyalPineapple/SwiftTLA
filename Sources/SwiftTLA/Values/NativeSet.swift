@@ -74,24 +74,26 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
         elements = distinctMembers
         hashes = []
         slots = []
-        if distinctMembers.count > Self.hashedThreshold { rebuildIndex(hashes: distinctMembers.map(Self.memberHash)) }
+        if _CandidateIndexPolicy.usesSlots(candidateCount: distinctMembers.count, linearLimit: Self.hashedThreshold) {
+            rebuildIndex(hashes: distinctMembers.map(Self.memberHash))
+        }
     }
 
     /// Keeps `hashes` (one per member, in order) and indexes them, or drops both at or below the threshold.
     @inlinable package mutating func rebuildIndex(hashes kept: [Int]) {
-        guard elements.count > Self.hashedThreshold else {
+        guard _CandidateIndexPolicy.usesSlots(candidateCount: elements.count, linearLimit: Self.hashedThreshold) else {
             hashes = []
             slots = []
             return
         }
         hashes = kept
-        var capacity = 1
-        while capacity < 2 * hashes.count { capacity *= 2 }
+        let capacity = _CandidateIndexPolicy.capacityFor(candidateCount: hashes.count, from: 1)
         slots = Array(repeating: 0, count: capacity)
-        let mask = capacity - 1
         for index in hashes.indices {
-            var slot = hashes[index] & mask
-            while slots[slot] != 0 { slot = (slot + 1) & mask }
+            var slot = _CandidateIndexPolicy.firstSlot(hash: hashes[index], capacity: capacity)
+            while _CandidateIndexPolicy.occupied(slots[slot]) {
+                slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: capacity)
+            }
             slots[slot] = index + 1
         }
     }
@@ -118,12 +120,13 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     /// In a set that keeps hashes: the position of the member equal to `member`, whose hash is
     /// `hash`, or nil and the free slot where `member` would be indexed.
     @inlinable package func indexed(_ member: Element, hash: Int) -> (position: Int?, freeSlot: Int) {
-        let mask = slots.count - 1
-        var slot = hash & mask
-        while slots[slot] != 0 {
+        var slot = _CandidateIndexPolicy.firstSlot(hash: hash, capacity: slots.count)
+        while _CandidateIndexPolicy.occupied(slots[slot]) {
             let index = slots[slot] - 1
-            if hashes[index] == hash && Identity.equal(elements[index], member) { return (index, slot) }
-            slot = (slot + 1) & mask
+            if _CandidateIndexPolicy.compares(storedHash: hashes[index], hash: hash) && Identity.equal(elements[index], member) {
+                return (index, slot)
+            }
+            slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: slots.count)
         }
         return (nil, slot)
     }
@@ -145,11 +148,13 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     @inlinable package mutating func appendNew(_ member: Element, hash: Int?) {
         elements.append(member)
         guard let hash else {
-            if elements.count > Self.hashedThreshold { rebuildIndex(hashes: elements.map(Self.memberHash)) }
+            if _CandidateIndexPolicy.usesSlots(candidateCount: elements.count, linearLimit: Self.hashedThreshold) {
+                rebuildIndex(hashes: elements.map(Self.memberHash))
+            }
             return
         }
         hashes.append(hash)
-        if 2 * hashes.count > slots.count {
+        if _CandidateIndexPolicy.grows(candidateCount: hashes.count, capacity: slots.count) {
             rebuildIndex(hashes: hashes)
         } else {
             slots[indexed(member, hash: hash).freeSlot] = elements.count

@@ -1,20 +1,27 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Value numbering of a numbered DAG: two nodes get the same class when they have the same code and
-/// their children, in order, have the same classes.
+/// Give equivalent expression nodes a shared class number so the compiler can identify repeated expressions.
 ///
-/// Nodes are numbered from one. The children of node `n` are positions `offsets[n] + 1` through
-/// `offsets[n + 1]` of `targets`, in order; a child may repeat. `code[n]` is the node's operation and
-/// type, numbered from one; zero marks a node that gets no class. A node whose children do not all
-/// have a class gets none either.
+/// ## What the input describes
 ///
-/// The walk is depth first from each root in turn, children in order, and visits each node once.
-/// Meeting a visited node again adds one use to its class, if it has one, without walking below it.
-/// After its children, a node is numbered: its key is its code followed by its children's classes;
-/// a new key starts a class. Each numbered node adds one use to its class and goes to the end of
-/// `order`. A class's cost is zero without children, and otherwise one plus its children's costs,
-/// capped at four after each child.
+/// Expression outlining works on a directed acyclic graph (DAG). Each node represents an expression and its outgoing edges point to its children. A node may be used by several parent expressions, and several roots can share a child. The graph has no cycles.
+///
+/// Two nodes belong to the same class if they have the same operation and result type and their ordered children belong to the same classes. For example, two additions with equivalent left and right terms have the same key. Swapping the terms changes their ordered key.
+///
+/// Nodes have IDs starting at 1. The children of node `n` occupy `offsets[n - 1]..<offsets[n]` in `targets`. A child may repeat. `code[n - 1]` identifies the operation and type. Zero means the expression does not receive a class. A node whose children do not all have classes also receives no class.
+///
+/// ## How expressions are numbered
+///
+/// The search starts from each root in order and walks children depth first, in their original order. Each node is processed once. When the walk meets a node it has already visited, it adds a use to that node's class if there is one, without walking its children again.
+///
+/// After the children have been processed, `number` forms the node's key from its operation code followed by its children's class numbers. The same key receives the same class number. A new key creates a new class. `record` records the resulting class for the node, appends the node to `order`, and increments the count of uses of its class.
+///
+/// A class also has a cost. A leaf has cost zero. Other classes have cost one plus the costs of their children, capped at four after each addition. `price` walks those child costs one at a time. This gives the compiler a bounded expression cost to use during outlining.
+///
+/// ## What the checks establish
+///
+/// The invariants require valid cursors and an open path during traversal. Every numbered node uses the class of its own key, different classes have different keys, and children receive classes first. The recorded costs equal the capped costs of those keys. At completion, every eligible reachable node has a class, the root closure has been visited and every use has been counted. `terminates` checks that the finite DAG traversal eventually ends under the model's fairness assumption.
 ///
 /// It replaces the first loop of the hand-written `ExpressionOutlining` initializer, whose nodes are
 /// the distinct expression trees under the roots. Each line of that code maps to a step:
@@ -315,6 +322,25 @@ package struct ValueNumbering {
             }.count
             return counts[number - 1] == fromRoots + fromChildren
         }
+    }
+
+    /// Repeatedly adds every child of a reached node. At most `count` rounds reach every descendant.
+    func reachableClosure(_ reached: Set<Int>, remaining: Int) -> Set<Int> {
+        let expanded = Set((1..<count + 1).filter { child in
+            reached.contains(child) || (1..<count + 1).contains { parent in
+                reached.contains(parent) && (offsets[parent - 1]..<offsets[parent]).contains { edge in targets[edge] == child }
+            }
+        })
+        return remaining == 0 || expanded == reached ? reached : reachableClosure(expanded, remaining: remaining - 1)
+    }
+
+    func visitsExactlyTheRootClosure() -> Bool {
+        let reached = reachableClosure(Set(roots), remaining: count)
+        return (0..<count).allSatisfy { index in visited[index] == reached.contains(index + 1) }
+    }
+
+    @Invariant var finishedVisitsExactlyTheRootClosure: Bool {
+        pc != .done || visitsExactlyTheRootClosure()
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

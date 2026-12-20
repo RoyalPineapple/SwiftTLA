@@ -12,11 +12,15 @@ early over a set, in an order a set does not fix.
 
 Needs: swiftc, the export tool (EXPORT_TOOL or `swift run swifttla-export`), java and TLC_JAR.
 """
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import os
 import re
+import resource
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROWS = os.path.join(ROOT, "Tests/GateTests/WordTable/rows.txt")
@@ -125,11 +129,22 @@ def main():
     source = os.path.join(work, "words.swift")
     open(source, "w").write(swift_program(rows))
     swiftc = os.environ.get("SWIFTC", "swiftc")
+    # These probes deliberately crash. Keep the trap status and output without writing core dumps.
+    _, hard_core_limit = resource.getrlimit(resource.RLIMIT_CORE)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, hard_core_limit))
+    workers = min(3, os.cpu_count() or 1)
     runs = []
     for mode in ["-Onone", "-O"]:
         binary = os.path.join(work, "words" + mode)
+        started = time.monotonic()
+        print(f"Building Swift word table ({mode})", flush=True)
         subprocess.run([swiftc, mode, source, "-o", binary], check=True)
-        results = [run_swift(binary, index) for index in range(len(rows))]
+        print(f"Built in {time.monotonic() - started:.1f}s; checking {len(rows)} rows with {workers} workers", flush=True)
+        started = time.monotonic()
+        # Each subprocess owns its row, including its cursor after a crash. map preserves the original row order.
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(partial(run_swift, binary), range(len(rows))))
+        print(f"Checked {mode} rows in {time.monotonic() - started:.1f}s", flush=True)
         runs.append(results)
     # A loose row may differ from run to run, so every run's answer is put to TLC. Any other row
     # gives one answer.
@@ -150,6 +165,7 @@ def main():
         file.write("}\n")
     tool = os.environ.get("EXPORT_TOOL")
     command = [tool] if tool else ["swift", "run", "--package-path", ROOT, "swifttla-export"]
+    print("Exporting all word-table definitions", flush=True)
     subprocess.run(command + ["--output", work, model], check=True, stdout=subprocess.DEVNULL)
     exported = open(os.path.join(work, "Words.tla")).read()
 
@@ -192,4 +208,5 @@ def main():
     print(f"{len(rows)} rows, {points} points, {crashes} crashes in Swift: TLC agrees at every point, and the control is caught.")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -233,7 +233,18 @@ extension IRExpr {
                     return
                 }
                 guard activeOperators.insert(id).inserted else {
-                    pendingCalls[id, default: []].append(.init(arguments: arguments, scope: operation.scope))
+                    // Swift helpers evaluate every value argument before entering the body. The active body already
+                    // supplies its own dependencies, so a recursive call only adds its argument dependencies. Sending
+                    // these eager calls through pending parameter demand can repeatedly enqueue a nested recursive
+                    // helper when it appears as another helper's argument, without learning any new demand.
+                    if let declaration = operators[id], declaration.evaluatesArgumentsEagerly,
+                       declaration.parameters.allSatisfy({ if case .value = $0 { true } else { false } }) {
+                        for argument in arguments {
+                            if case .value(let value) = argument { visit(value, scope: argumentScope) }
+                        }
+                    } else {
+                        pendingCalls[id, default: []].append(.init(arguments: arguments, scope: operation.scope))
+                    }
                     return
                 }
                 demandedValues[id] = []

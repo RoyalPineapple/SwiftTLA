@@ -1,29 +1,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The strongly connected components of a finished graph of numbered states, by Tarjan's algorithm.
+/// Find the groups of states in a graph that can all reach each other, using Tarjan's algorithm.
 ///
-/// States are numbered from one. The edges that leave state `s` are positions `offsets[s] + 1` through
-/// `offsets[s + 1]` of `targets`, read in that order. An edge may repeat and may lead to its own source.
+/// ## Why this matters for liveness
 ///
-/// Output: `component[s]` for every state, the number of the component it belongs to, and `components`,
-/// how many there are. Components are numbered in the order they are finished, which is a reverse
-/// topological order: an edge that leaves a component leads to a component with a smaller number.
+/// An infinite behavior in a finite graph must revisit states. The liveness checker looks inside strongly connected components to find places where a behavior can keep walking and return to earlier states. A strongly connected component is a maximal group of states in which every state can reach every other. The fairness and cycle searches can then work with each component separately.
 ///
-/// Depth-first search starts from each state not yet discovered, in number order (`nextRoot`).
-/// `discover` gives a state the next index, makes its lowlink that index, pushes it on the stack and
-/// makes it `current`, the state whose edges are read; `parent` keeps the state it was discovered from,
-/// so the search path is the chain of parents from `current`. `scan` reads the next edge of `current`:
-/// a new target is discovered; a target that is still open (discovered and in no finished component,
-/// which is exactly a state on the stack) can lower `current`'s lowlink to its index. When every edge of
-/// `current` is read, `current` is the root of a component if its lowlink is its own index; `pop` then
-/// moves the stack down to it, gives each popped state the next component number and counts the
-/// component when it pops `current`. `return` lowers the
-/// parent's lowlink to `current`'s and goes back to the parent, or to `nextRoot` from a root.
+/// For example, consider states A and B with edges in both directions, and a one-way edge from B to C. A and B are one component and C is another. A and B can reach C. C has no way back to them. Tarjan's algorithm finishes the component containing C first.
 ///
-/// The stack is an array of `count` entries; `top` says how many are in use, so pushing and popping
-/// write one element, which the generated run writes in the array's own buffer. Recursion is the chain
-/// of parents, and each state keeps the position of the last edge it has read (`cursor`).
+/// ## Input and result
+///
+/// The caller numbers states from 1, in state order. The outgoing edges of state `s` occupy `offsets[s - 1]..<offsets[s]` in the Swift array `targets`, in edge order. An edge can repeat or point back to its own state.
+///
+/// The machine writes `component[s - 1]` for every state and `components` for the total number of components. A component ID starts at 1 and is assigned in finishing order. Zero means it has not been assigned. The finishing order is a reverse topological order: an edge to a different component leads to a component with a smaller number.
+///
+/// ## How Tarjan's search works
+///
+/// This is a depth-first search using two kinds of bookkeeping. The current search path follows `parent` links. A second stack contains all discovered states that have no finished component yet. A state can leave the search path and still wait on this second stack until its component is known.
+///
+/// - `nextRoot` selects the next undiscovered state in number order. `discover` assigns it a new discovery `index`, copies that number into `lowlink`, pushes the state on the stack and makes it `current`. A discovery index of zero means unvisited.
+/// - `scan` examines the next edge of `current`. If its target is new, the search descends to it. If the target is still open, its discovery index can lower the current lowlink.
+/// - The lowlink summarizes the earliest indexed open state reached by the explored part of the search. If every edge of `current` has been read and its lowlink equals its own discovery index, the state is the root of a finished component.
+/// - `pop` removes states from the open stack through that root, assigning all of them the next component number.
+/// - `return` passes the child's lowlink to its parent, lowering the parent's value if needed, and resumes the parent's suspended search. With no parent the search returns to `nextRoot`.
+///
+/// The model replaces recursive calls with the parent chain and records each state's edge position in `cursor`. Its stack has `count` entries and `top` identifies how many are in use. A push or pop can update the existing array buffer in the generated machine.
+///
+/// The invariants check discovery numbering and edge order, exact stack membership, search paths, and how scanned edges bound lowlinks. They check that finished components are strongly connected and numbered densely in finishing order. A finished run assigns every state. `terminates` checks that this finite search ends under the model's fairness assumption.
 ///
 /// The steps of `LivenessChecker.stronglyConnectedComponents` before this machine replaced it, and
 /// where each one is here (the caller numbers the allowed states in state order and lists for each one
@@ -300,6 +304,46 @@ package struct StronglyConnectedComponents {
                             || component[number] > 0
                             || lowlink[number] <= index[targets[edge] - 1]))
                 }
+        }
+    }
+
+    func isAncestor(_ ancestor: Int, of node: Int) -> Bool {
+        node != 0 && (node == ancestor || isAncestor(ancestor, of: parent[node - 1]))
+    }
+
+    func isFinishedComponentRoot(_ node: Int) -> Bool {
+        component[node - 1] > 0 && component[node - 1] <= components
+            && (0..<count).allSatisfy { other in
+                component[other] != component[node - 1] || index[other] >= index[node - 1]
+            }
+    }
+
+    /// Separate finished components follow the forest's depth-first completion order, including disconnected
+    /// components that reverse topological order alone does not distinguish. The component discovered first
+    /// finishes first unless its root is an ancestor of the other component's root.
+    @Invariant var componentsFinishInDepthFirstOrder: Bool {
+        (1..<count + 1).allSatisfy { earlier in
+            !isFinishedComponentRoot(earlier) || (1..<count + 1).allSatisfy { later in
+                !isFinishedComponentRoot(later) || index[earlier - 1] >= index[later - 1]
+                    || (component[earlier - 1] > component[later - 1]) == isAncestor(earlier, of: later)
+            }
+        }
+    }
+
+    /// Each discovered tree root is taken in input order. Children of one parent are discovered in the order in
+    /// which their first corresponding edge occurs in that parent's adjacency row.
+    @Invariant var discoveryFollowsRootAndEdgeOrder: Bool {
+        (0..<count).allSatisfy { left in
+            index[left] == 0 || (0..<count).allSatisfy { right in
+                let earlier = index[right] > 0 && index[left] < index[right]
+                let sameParent = parent[left] == parent[right]
+                return !earlier || !sameParent || (parent[left] == 0 ? left < right
+                    : (offsets[parent[left] - 1]..<offsets[parent[left]]).contains { edge in
+                        targets[edge] == left + 1 && (offsets[parent[left] - 1]..<edge).allSatisfy { prior in
+                            targets[prior] != right + 1
+                        }
+                    })
+            }
         }
     }
 

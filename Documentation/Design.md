@@ -55,9 +55,43 @@ inside step may run, whether a message fits its wire, when the model is idle.
 answers. Other algorithms inside the compiler are SwiftTLA models too, and the compiler runs
 the Swift generated from them. Each model is in `Sources/EngineModels`;
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Engine`,
-where the runtime and the compiler call it. A pass numbers its inputs, runs the
-machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the
-numbers back. Today the lowerer orders variable initializations with
+where the runtime and the compiler call it.
+
+### Reading an engine model
+
+The authored models live together in [Sources/EngineModels](../Sources/EngineModels).
+Each introduction describes the problem, the inputs, the algorithm, and the
+claims that the model checks. You can read them with ordinary Swift knowledge.
+Start with `ChoiceEnumeration` for the order of finite choices, then read
+`DependencyOrder` for an algorithm that takes several steps.
+
+A model describes a decision with Swift values. The code that uses it can
+supply observations about a larger object, such as a graph, a queue, or a
+snapshot. The model decides what those observations permit. The driver keeps
+the actual objects and carries out the answer.
+
+A state describes what an algorithm knows at one point in its execution.
+An `@Action` changes that state. `#when` specifies when the action is allowed.
+An `@Assumption` specifies valid inputs. An `@Invariant` states a condition that
+must hold in every reachable state. A `@Temporal` claim describes behavior over
+a sequence of states. For example, `.eventually(finished)` requires that the
+algorithm eventually finishes under its declared fairness conditions.
+
+These are the main engine models and their jobs.
+
+| Job | Models |
+| --- | --- |
+| Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `ReplayControl` |
+| Enumerate finite values and choose results | `ChoiceEnumeration`, `FiniteDomainOperations`, `OrderedSelection`, `NumericFold`, `CandidateIndex` |
+| Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `FairComponentVerdict`, `FairCycleSearch`, `ComponentPruning`, `LassoCandidateControl`, `WitnessSelection`, `BipartiteMatching` |
+| Check temporal and refinement claims | `TemporalPolicy`, `TemporalEvidence`, `RefinementSearch`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
+| Run applications and wired models | `SystemScheduling`, `LiveExecution`, `OutcomeDispatch` |
+| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `ValueNumbering`, `VisibleSymbols` |
+
+### Engine models in the compiler
+
+A pass numbers its inputs, runs the machine to completion with `Model.run(_:)`
+(`TerminatingAlgorithm`), and maps the numbers back. The lowerer orders variable initializations with
 `DependencyOrder` (first ready in declaration order).
 It orders actions by their ENABLED reads with `DependencyOrder` and closes
 those reads with `ShortestTraceSearch` run with no goal from each action's
@@ -84,10 +118,21 @@ covers every node, for these call graphs and for the liveness checker.
 The compiler therefore compiles the models of its own algorithms. The
 committed machines are right for a tree when they are a fixed point: a
 `swifttla-generate` built with them generates them again, byte for byte. CI
-proves that with `scripts/generate-engine-machines.sh --check`. A wrong model
-that reproduces itself is caught by its invariants (model tests and TLC tests)
-and by the plain-Swift witness of each algorithm, which the tests compare with
-the committed machine.
+proves that with `scripts/generate-engine-machines.sh --check`.
+
+Each form of evidence answers a different question.
+
+- The fixed-point check requires byte-for-byte reproduction of the generated Swift.
+- The model checker checks safety and temporal claims over the reachable states
+  of the selected configuration.
+- Independent Swift tests check the results against known answers. Negative
+  tests also change engine state to check that the claims detect errors.
+- Pinned TLC runs the emitted TLA+ separately. Graph comparisons check that the
+  two executions have the same starting states, states, and labeled transitions.
+
+Together these checks exercise the language, compiler, generated runtime, and
+checker on the algorithms that the product itself uses. The results describe
+the configurations and assumptions of the checks that ran.
 
 After a change to the emitter or the lowerer, run the script without
 arguments. It regenerates, rebuilds with the new machines and regenerates

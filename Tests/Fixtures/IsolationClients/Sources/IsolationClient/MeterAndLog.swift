@@ -77,7 +77,7 @@ public func recordMeterReadings() throws -> (delivered: (previous: Int, last: In
     var machine = try MeterAndLog.Machine.makeMachine()
     func latest(_ outputs: [MeterAndLog.Machine.Output]) throws -> (previous: Int, last: Int) {
         for output in outputs.reversed() {
-            if case .recorded(let values) = output { return (values.0, values.1) }
+            if case .recorded(let previous, let last) = output { return (previous, last) }
         }
         throw MeterAndLogError.noReading
     }

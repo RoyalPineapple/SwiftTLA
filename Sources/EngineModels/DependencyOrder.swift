@@ -1,20 +1,23 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// An order of numbered declarations in which each one comes after everything it depends on, or the
-/// cycle that makes such an order impossible.
+/// Order declarations so that every dependency is declared before the declaration that needs it. Report the cycle when an order is impossible.
 ///
-/// Declarations are numbered from one in declaration order. The dependencies of declaration `d` are
-/// positions `offsets[d] + 1` through `offsets[d + 1]` of `targets`, in increasing order. A declaration
-/// may depend on itself.
+/// ## Why the compiler needs this
 ///
-/// The order is the one a first-ready scan gives: the next declaration is always the first one, in
-/// declaration order, that is not placed yet and whose dependencies are all placed. When no
-/// declaration is ready, the cycle starts at the first declaration that is not placed, follows each
-/// time the first dependency that is not placed, and ends at the first declaration the walk meets twice.
+/// The author can write variable initializations in any order. If an initializer for balance reads a starting amount, the starting amount must be computed first. This is a dependency graph. Each declaration is a vertex with edges to the declarations it depends on. A valid order is sometimes called a topological order.
 ///
-/// The statements of a step run in order, and each reads what the ones before it wrote: `place` sets
-/// the rank before it appends to `order`.
+/// Declarations have IDs starting at 1 in source order. The dependencies of declaration `d` appear in the Swift array `targets[offsets[d - 1]..<offsets[d]]`, in number order. A declaration may depend on itself. This is a graph input and the model does not read Swift syntax.
+///
+/// ## How the machine orders declarations
+///
+/// The model scans the declarations in number order. It takes the first unplaced declaration whose dependencies have all been placed. This preserves declaration order when several declarations are ready at the same time. It records the position in `rank` and appends the declaration to `order`. A rank of zero means unplaced. The actions `scan`, `check`, `place` and `advance` separate the search from this update. Statements within an action run in order, so `place` sets the rank before appending to `order`.
+///
+/// If no declaration is ready, at least one dependency cycle exists. The cycle search begins at the first unplaced declaration and follows its first unplaced dependency, repeating until the path reaches a previously visited declaration. The result is the part of the path from that repeated declaration back to itself. For instance, if A depends on B and B depends on A, the cycle can be [A, B, A].
+///
+/// ## What the checks establish
+///
+/// The invariants check the numbered positions, that `order` contains each placed declaration once, that every dependency comes first, and that each selected declaration was the first ready declaration. The cycle checks require a walk through the first unplaced dependencies and a reported cycle equal to the suffix closed by the first repetition. A finished run has either a complete order or such a cycle. `terminates` checks that the finite scan or cycle search eventually ends under the model's fairness assumption.
 ///
 /// It replaces the hand-written ordering of variable initializations in `Lowerer`. Each line of
 /// that code maps to a step:
@@ -191,6 +194,7 @@ package struct DependencyOrder {
         }
         && (0..<count).allSatisfy { number in
             rank[number] >= 0 && rank[number] <= order.count
+                && (rank[number] == 0 || order[rank[number] - 1] == number + 1)
         }
     }
 
@@ -261,6 +265,18 @@ package struct DependencyOrder {
                         targets[edge] == cycle[position]
                     }
                 })
+    }
+
+    @Invariant var cycleIsFirstRepeatedPathSuffix: Bool {
+        pc != .done || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
+            && path.count > 0 && cycle.count == path.count - onPath[candidate - 1] + 2
+            && cycle[cycle.count - 1] == candidate
+            && (0..<cycle.count - 1).allSatisfy { position in
+                cycle[position] == path[onPath[candidate - 1] + position - 1]
+            }
+            && edge >= offsets[path[path.count - 1] - 1] && edge < offsets[path[path.count - 1]]
+            && targets[edge] == candidate
+            && (offsets[path[path.count - 1] - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 })
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

@@ -19,8 +19,8 @@ func pinnedTLCDistinctStates(
     let (outcome, stdout) = try pinnedTLCRun(bundle: bundle, id: id)
     try #require(outcome == .completed, "\(stdout)")
 
-    // TLC reports "<generated> states generated, <distinct> distinct states found".
-    let marker = try #require(stdout.range(of: " distinct states found"), "\(stdout)")
+    // TLC prints progress counts during exploration and a final summary after completion.
+    let marker = try #require(stdout.range(of: " distinct states found", options: .backwards), "\(stdout)")
     let digits = stdout[..<marker.lowerBound].reversed().prefix { $0.isNumber }.reversed()
     return (try #require(Int(String(digits)), "\(stdout)"), stdout)
 }

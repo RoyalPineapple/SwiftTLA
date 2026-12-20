@@ -154,6 +154,26 @@ struct DictionaryKeyInsertionAndRemovalTests {
         #expect(module.contains("CountsKeys == (Cardinality(DOMAIN entries) = count)"))
     }
 
+    @Test("direct dictionary subscript writes export domain growth while arrays and records keep EXCEPT")
+    func exportsDictionarySubscriptUpdates() throws {
+        let rendered = try compiledFixture(DictionarySubscriptUpdates.self, in: fixtures).render().tlaBundle.tla
+        let insertion = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("insert ==") })
+        #expect(insertion.contains("DOMAIN (box).entries"))
+        #expect(insertion.contains("DOMAIN table"))
+        #expect(insertion.contains("[box EXCEPT"))
+        #expect(insertion.contains("[row EXCEPT"))
+        #expect(!insertion.contains("[table EXCEPT"))
+        var machine = try DictionarySubscriptUpdates.Machine.makeMachine()
+        try machine.send(.insert)
+        #expect(machine.state.box.entries[[1]] == 20)
+        #expect(machine.state.table[1] == 20)
+        try machine.send(.overwrite)
+        #expect(machine.state.box.entries[[0]] == 40)
+        #expect(machine.state.table[0] == 40)
+        #expect(machine.state.row == [40, 30])
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+    }
+
     @Test("a removal and an insertion in one expression export with different bound names")
     func chainedChangesBindDistinctNames() throws {
         let bundle = try compiledFixture(DictionaryKeySteps.self, in: fixtures).render()

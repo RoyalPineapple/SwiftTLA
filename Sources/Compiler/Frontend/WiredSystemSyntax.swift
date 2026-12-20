@@ -131,7 +131,7 @@ package enum WiredSystemSyntax {
     /// only through its door and its @Outputs method, never by calling it or reading it. Its claims may read it: the check sees everything.
     /// `removed` holds the parts that are no own code (members, claims, the init that builds the members).
     private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
-                                                 removed: Set<SyntaxIdentifier>) throws {
+                                                    removed: Set<SyntaxIdentifier>) throws {
         guard !peers.isEmpty else { return }
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
             let finder = LinkedReferenceFinder(peers: peers)

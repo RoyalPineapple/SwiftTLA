@@ -1,31 +1,29 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The symbols each module makes visible, folded in dependency order, or the first symbol that two
-/// declarations or relationships make visible twice.
+/// Collect the visible names of each module, or report the first duplicate.
 ///
-/// Modules are numbered from one in dependency order: every relationship leads to a module with a
-/// smaller number. A name is a chain of atoms: the parts of the name between the `!` that join a
-/// namespace to the name it qualifies. Atoms are numbered from one to `atomCount`. Chains are numbered
-/// from one; chain `c` is positions `chainOffsets[c] + 1` through `chainOffsets[c + 1]` of `chainAtoms`.
+/// ## What makes a name visible
 ///
-/// The local symbols of module `m` are positions `localOffsets[m] + 1` through `localOffsets[m + 1]` of
-/// `locals`, each a chain of at least one atom. The relationships of module `m` are positions
-/// `edgeOffsets[m] + 1` through `edgeOffsets[m + 1]` of `edgeTargets` (the module) and `edgeChains`
-/// (the namespace it qualifies every symbol with: an empty chain for an import).
+/// A module exposes its own declarations and can make another module's declarations visible through relationships such as imports and instances. An import makes the names available without an added prefix. A named relationship qualifies each symbol with its namespace. For example, a symbol `value` from instance `A` becomes `A!value`. Nested names join each part with `!`.
 ///
-/// A symbol is a number. An atom is its own number; the symbol `a!s`, for an atom `a` and a symbol `s`,
-/// is `atomCount + k` for the entry `k` of the intern table that holds the pair `(a, s)`. `intern` adds a
-/// pair the first time it is needed, so two symbols are equal exactly when their names are equal.
-/// `qualify` applies the atoms of a chain to `value` from the last to the first.
+/// The caller supplies modules in dependency order, with module IDs starting at 1. Every relationship refers to a module with a smaller ID. So a related module's complete set of visible names is available before the current module needs it.
 ///
-/// For each module in order, `nextLocal` adds each local symbol and `nextEdge` and `nextMember` add each
-/// visible symbol of each related module, qualified by the relationship's chain. `insert` stops the run
-/// at the first symbol the module already shows: `clash` is that symbol, and `module`, `fromEdge` and
-/// `edge` (or `local`) say where it came from. A module's visible symbols are positions
-/// `start[m] + 1` through `start[m + 1]` of `members`, in the order they were added.
+/// ## Integer representation
 ///
-/// The statements of a step run in order, and each reads what the ones before it wrote.
+/// The input encodes each name as a chain of atoms, the parts between namespace separators. Atoms have IDs from 1 through `atomCount`. Chain ID `c` gives the range `chainOffsets[c - 1]..<chainOffsets[c]` in the array `chainAtoms`.
+///
+/// The local chains of module `m` occupy `localOffsets[m - 1]..<localOffsets[m]` in `locals`. Each local chain has at least one atom. The relationships occupy `edgeOffsets[m - 1]..<edgeOffsets[m]` in `edgeTargets` and `edgeChains`. These give the related module ID and the namespace chain, which is empty for an import.
+///
+/// A visible symbol is itself represented by a number. An atom uses its own ID. A qualified symbol `a!s` uses ID `atomCount + k`, where the one-based intern table entry `k` records the pair (atom `a`, symbol `s`). Interning means that the first occurrence of a pair creates an ID and every subsequent occurrence of that same pair uses it. Thus equal names have equal symbol IDs. `qualify` applies a chain from its last atom to its first.
+///
+/// ## How names are collected
+///
+/// For each module in dependency order, `nextLocal` examines the local symbols and `nextEdge` and `nextMember` examine all visible symbols of each related module. The model qualifies a related symbol with the relationship's namespace and then `insert` attempts to add it. Statements within an action run sequentially, so each statement sees the earlier updates from that action.
+///
+/// The first time a visible symbol is encountered twice in the current module, the machine stops. `clash` identifies that symbol. `module`, `fromEdge`, and `edge` or `local` identify the source of the duplicate. On success, the symbols of module `m` appear in `members[start[m - 1]..<start[m]]`, in insertion order.
+///
+/// The invariants check valid cursor positions, unique interned pairs, and unique visible symbols within each module. They require a recorded clash to be the first duplicate in the traversal. The finished run has collected the symbols or identified this clash. `terminates` checks that the finite traversal eventually ends under the model's fairness assumption.
 ///
 /// It replaces `ModuleLinker.validateImportedSymbols`. Each line of that code maps to a step:
 ///

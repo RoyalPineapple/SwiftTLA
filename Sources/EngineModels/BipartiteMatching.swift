@@ -1,31 +1,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A matching of every left vertex of a bipartite graph to its own right vertex, by augmenting paths
-/// (Kuhn's algorithm), or the left vertex for which none exists.
+/// Find a distinct right-hand partner for every left-hand item, or explain why that is impossible.
 ///
-/// Left vertices are numbered from one through `leftCount`, right vertices from one through
-/// `rightCount`. The candidates of left vertex `l` are positions `offsets[l] + 1` through
-/// `offsets[l + 1]` of `targets`, read in that order. A candidate may repeat.
+/// ## What this solves
 ///
-/// Output: `failed`, and `partner` and `owner`. When `failed` is false every left vertex has a partner,
-/// and `partner[l]` is the right vertex matched to `l`; `owner[r]` is the left vertex matched to `r`, zero
-/// for a right vertex left free. When `failed` is true, `root` is the first left vertex with no augmenting
-/// path, and no matching gives every left vertex a partner (`failureIsAHallViolation`).
+/// When comparing an unordered collection of raw TLC trace values with typed Swift values, one raw value may match several typed values. Assigning the first available match can leave another item with no match even though a full assignment exists. For example, suppose item 1 can match A or B and item 2 can match only A. If item 1 already owns A, move it to B and give A to item 2.
 ///
-/// One round for each left vertex in number order (`nextLeft`): the round's `root` searches depth first
-/// for an alternating path to a free right vertex. `scan` reads the next candidate of `current`. A right
-/// vertex the round has already seen (`seen[r] == root`) is skipped. A free one is seen and ends the
-/// search: `augment` then walks back along the path, gives each right vertex on it to the left vertex that
-/// reached it and stops at the root. For an owned one, `descend` sees it and continues the search from its
-/// owner, which remembers the left vertex it was reached from (`from`) and the right vertex it was reached
-/// through (`via`). A left vertex with every candidate read goes back to the one it was reached from; the root
-/// with every candidate read has no augmenting path, and the run fails.
+/// This is a bipartite graph, a graph with a left and a right group and edges only between groups. Kuhn's algorithm finds an assignment by searching for an augmenting path. Such a path alternates between candidate matches and existing matches. Reassigning the existing matches along it frees a partner for the next left item.
 ///
-/// A left vertex is entered only through its partner, which is seen when it is entered, so each round
-/// enters a left vertex at most once and the search needs no visited set for left vertices. Stamping
-/// `seen` with the root clears it for the next round without a write. Recursion is the chain of `from`,
-/// and each left vertex keeps the position of the last candidate it has read (`cursor`).
+/// ## Input and result
+///
+/// The left vertices have IDs from 1 through `leftCount` and the right vertices from 1 through `rightCount`. The candidates of left vertex `l` occupy `offsets[l - 1]..<offsets[l]` in the Swift array `targets`. The search reads them in this order and allows repeated candidates.
+///
+/// `partner[l - 1]` is the right vertex paired with left vertex `l`. `owner[r - 1]` is the left vertex paired with right vertex `r`. Zero means unassigned in either array. When the machine finishes with `failed == false`, every left vertex has a partner. When it finishes with `failed == true`, `root` identifies the first left vertex for which no path could be found.
+///
+/// ## How to read the actions
+///
+/// - `nextLeft` starts a search for the next left vertex, in number order. The selected ID also identifies this round of the search.
+/// - `scan` reads the next candidate from `current`, skipping any right vertex that this round has already seen.
+/// - A free candidate ends the search. `augment` walks back along the path and reassigns the right vertices, all the way to `root`.
+/// - For an occupied candidate, `descend` continues the search from its current owner. `from` remembers the preceding left vertex and `via` remembers the right vertex between them.
+/// - When all candidates of a left vertex are exhausted, the search resumes at its predecessor. Exhausting the candidates at `root` sets `failed`.
+///
+/// The search implements recursion with arrays. `cursor` records how far each left vertex has read its candidates. Each left vertex is entered through its own partner, which is marked seen at that moment. Thus each left vertex is entered at most once per round and no separate left-vertex visited set is needed. A right vertex is seen in this round when `seen[r - 1] == root`. The next round has a new root ID, so no array needs to be cleared.
+///
+/// ## What the checks establish
+///
+/// At each step the recorded matching uses available candidate edges and assigns distinct right vertices. Every left vertex before the current root is already matched. The search and reassignment must follow the alternating path. If the run fails, `failureIsAHallViolation` checks that the visited left vertices have fewer distinct neighboring right vertices than their number. This gives a concrete reason why no complete matching exists. On success every left vertex is matched. `terminates` checks that the finite search eventually finishes under the model's fairness assumption.
 ///
 /// The steps of `TLCTraceParser.matchesUnordered` before this machine replaced it, and where each one is
 /// here (the caller numbers the raw values as left vertices and the typed values as right vertices, and

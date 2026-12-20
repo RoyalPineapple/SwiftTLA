@@ -214,7 +214,9 @@ extension SystemSpecification {
                 wireMatches: wires.map { $0.sender == made.box && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
-                queues[destination - 1].append(request)
+                let index = destination - 1
+                let position = SystemScheduling.appendIndex(queued: queues[index].count)
+                queues[index].insert(request, at: position - 1)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
                 outputs.append(TransitionEffectObservation(
@@ -293,7 +295,8 @@ extension SystemSpecification {
         return try settled(step, from: states, configuration, handlers, budget: &budget)
     }
 
-    private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
+    private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState],
+                                _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
                                 budget: inout Int) throws -> [SystemBoxStep] {
         var requests = step.requests
         guard let index = requests.firstIndex(where: { request in handlers.contains { $0.sender == request.box } }),
