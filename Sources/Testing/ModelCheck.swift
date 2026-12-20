@@ -19,11 +19,16 @@ import Testing
 /// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
 /// ```
 ///
-/// The arguments come in this order, each optional: `claims:`, `maximumStates:`.
+/// The arguments come in this order, each optional: `claims:`, `failing:`, `view:`, `fairness:`, `maximumStates:`.
 ///
 /// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
 ///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
 ///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
+/// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
+///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
+///   issue only when a claim it was not told about fails, or a claim in `failing:` does not.
+/// - `view:` names a `@StateView` property: two states with the same view are one state to the search.
+/// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
 /// - `maximumStates:` is the state limit, one million when left out. The report names it.
 ///
 /// The checker runs the model's own compiled methods, so an overflow, a missing dictionary key or a failed
@@ -37,15 +42,16 @@ import Testing
 /// A model with members (`@Owned` or `@Linked`) is checked the same way: the checker explores its system of members.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
-    _ model: Model.Type, claims: (Model) -> Any..., maximumStates: Int = 1_000_000
+    _ model: Model.Type, claims: (Model) -> Any..., failing: (Model) -> Any..., view: ((Model) -> Any)? = nil,
+    fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
 /// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
-    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any...,
-    maximumStates: Int = 1_000_000
+    _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
+    view: ((Model) -> Any)? = nil, fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
 /// Checks a model with members (`@Owned` or `@Linked`) with one configuration: its `let` fields without a value, from which its
@@ -71,7 +77,7 @@ public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 /// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
 @_documentation(visibility: internal)
 public func _checkModel(
-    named model: String, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
+    named model: String, failing: Set<String>, maximumStates: Int, fileID: String, filePath: String, line: Int, column: Int,
     checking: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
 ) async throws -> CheckReport {
     disableErrorBacktraces()
@@ -102,7 +108,9 @@ public func _checkModel(
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
-    if report.outcome != .held { Issue.record(Comment(rawValue: report.description), sourceLocation: location) }
+    if let surprise = report.surprise(failing: failing) {
+        Issue.record(Comment(rawValue: surprise + report.description), sourceLocation: location)
+    }
     return report
 }
 

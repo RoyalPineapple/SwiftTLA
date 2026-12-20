@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -11,7 +12,7 @@ struct DiningPhilosophersCorpusConfigurationTests {
     @Test("Spec and INIT/NEXT configurations share the complete Dining graph")
     @MainActor
     func preservesBothConfigurations() throws {
-        let scenarios = [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety]
+        let scenarios = [DiningPhilosophersChecks.fiveSeats.request, DiningPhilosophersChecks.safety.request]
         #expect(scenarios.map(\.name) == ["NP5", "apNP5"])
         #expect(scenarios.map(\.displayName) == ["NP5", "AP NP5"])
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 67) }

@@ -186,12 +186,3 @@ package struct BarriersModel {
         (configuration: .init(processCount: processCount), state: .init(locations: SwiftTLA.formalProjection(translatedLocations)))
     }
 }
-
-package enum BarriersChecks {
-    package typealias Run = BarriersModel.Machine.ValidationScenario
-
-    package static let twoProcesses = Run.run("TwoProcesses", configuration: .init(processCount: 2),
-                                              checking: Set(BarriersModel.Machine.Property.allCases))
-    package static let published = Run.run("published", configuration: .init(processCount: 6),
-                                          checking: Set(BarriersModel.Machine.Property.allCases))
-}

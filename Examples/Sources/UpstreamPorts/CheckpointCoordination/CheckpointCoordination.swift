@@ -258,28 +258,3 @@ package struct CheckpointCoordinationModel {
             } } }
     }
 }
-
-package enum CheckpointCoordinationChecks {
-    package typealias Run = CheckpointCoordinationModel.Machine.ValidationScenario
-
-    package static var upstream: Run {
-        get throws {
-            .run("Upstream",
-                     configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: false),
-                     checking: [.TypeInvariant, .SafetyInvariant],
-                     symmetry: .NodeSymmetry)
-        }
-    }
-
-    package static var incorrectLease: Run {
-        get throws {
-            .run("IncorrectLease",
-                     configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: true),
-                     checking: [.TypeInvariant],
-                     expectingViolations: [.SafetyInvariant],
-                     symmetry: .NodeSymmetry)
-        }
-    }
-
-    package static var scenarios: [Run] { get throws { try [upstream, incorrectLease] } }
-}

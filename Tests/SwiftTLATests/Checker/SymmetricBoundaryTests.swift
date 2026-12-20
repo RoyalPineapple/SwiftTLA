@@ -5,10 +5,10 @@ struct SymmetricBoundaryTests {
     @Test("Actor exchange preserves checked and rejected arrivals and leaves VIEW refinement inconclusive")
     func preservesConstraintsAndRefinementAcrossActors() throws {
         typealias Model = SymmetricBoundary
-        typealias Run = Model.Machine.ValidationScenario
+        typealias Run = CheckRequest<Model.Machine>
         let checking: Set<Run.Property> = [.Nonnegative, .Reached, .ProgressMapping]
-        let full = try Run.run("complete", checking: checking, deadlock: nil).checkReport(maximumStates: 4)
-        let reduced = try Run.run("stageOnly", checking: checking, deadlock: nil, view: .stageOnly)
+        let full = try Run("complete", checking: checking, deadlock: nil).checkReport(maximumStates: 4)
+        let reduced = try Run("stageOnly", checking: checking, deadlock: nil, view: "stageOnly")
             .checkReport(maximumStates: 4)
         #expect(full.coverage.stopReason == .exhausted && reduced.coverage.stopReason == .exhausted)
         #expect(full.coverage.propertyResults[.ProgressMapping]?.observed == .satisfied)

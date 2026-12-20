@@ -45,7 +45,7 @@ extension ExecutableFieldIdentityTests {
         #expect(actual[registered] == [accepted])
 
         for selected in [true, false] {
-            let scenario = Counter.Machine.ValidationScenario.run(
+            let scenario = CheckRequest<Counter.Machine>(
                 selected ? "WithAvailable" : "WithoutAvailable", checking: selected ? [.Available] : [], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 4)
             #expect(graph.states.map(\.state.value).sorted() == [0, 2, 3])

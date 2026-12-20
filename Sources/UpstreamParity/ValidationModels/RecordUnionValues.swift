@@ -37,8 +37,8 @@ package struct RecordUnionSentinelModel {
 }
 
 extension RecordUnionSentinelModel {
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("recordsAndModelValueSentinel", label: "Records and model-value sentinel", checking: [])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("recordsAndModelValueSentinel", label: "Records and model-value sentinel", checking: [])]
     }
 }
 
@@ -74,8 +74,8 @@ package struct RecordUnionOrderingModel {
         try #when(pc == .done)
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("allRecordAlternatives", label: "All record alternatives", checking: [])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("allRecordAlternatives", label: "All record alternatives", checking: [])]
     }
 }
 
@@ -105,8 +105,8 @@ package struct RecordUnionFieldDomainModel {
         try #when(pc == .done)
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("allFieldDomains", label: "All field domains", checking: [])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("allFieldDomains", label: "All field domains", checking: [])]
     }
 }
 
@@ -178,7 +178,7 @@ package struct SignedBlockAlternativesModel {
         try #when(pc == .done)
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("allAlternatives", label: "All signed-block alternatives", checking: [])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("allAlternatives", label: "All signed-block alternatives", checking: [])]
     }
 }

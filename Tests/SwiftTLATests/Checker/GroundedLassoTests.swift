@@ -6,7 +6,7 @@ struct GroundedLassoTests {
     @Test("Native and exported witnesses retain the fair non-stuttering closing invocation")
     func replaysPrefixAndRejectsCrossedClosingArgument() throws {
         typealias Machine = GroundedLasso.Machine
-        let scenario = Machine.ValidationScenario.run("groundedCycle", checking: [.Escapes], deadlock: nil)
+        let scenario = CheckRequest<Machine>("groundedCycle", checking: [.Escapes], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected an exhaustive liveness result")

@@ -24,10 +24,10 @@ struct ConfiguredAlgorithmBindingMachine {
 
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("one", label: "One", configuration: .init(limit: 1), checking: [.Bounded]),
-            .run("two", label: "Two", configuration: .init(limit: 2), checking: [.Bounded])
+            .init("one", label: "One", configuration: .init(limit: 1), checking: [.Bounded]),
+            .init("two", label: "Two", configuration: .init(limit: 2), checking: [.Bounded])
         ]
     }
 }
@@ -51,14 +51,14 @@ struct ConfiguredSequenceDomainMachine {
     @Action mutating func stay() throws { try #when(true) }
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= 2 && sorted.count <= 2 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("empty", label: "Empty", configuration: .init(members: [], lengths: [0, 1, 2]), checking: [.Bounded]),
-            .run("one", label: "One", configuration: .init(members: [1], lengths: [0, 1, 2]), checking: [.Bounded]),
-            .run("two", label: "Two", configuration: .init(members: [1, 2], lengths: [0, 1, 2]), checking: [.Bounded]),
-            .run("zeroLength", label: "Zero length", configuration: .init(members: [1, 2], lengths: [0]),
+            .init("empty", label: "Empty", configuration: .init(members: [], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .init("one", label: "One", configuration: .init(members: [1], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .init("two", label: "Two", configuration: .init(members: [1, 2], lengths: [0, 1, 2]), checking: [.Bounded]),
+            .init("zeroLength", label: "Zero length", configuration: .init(members: [1, 2], lengths: [0]),
                  checking: [.Bounded]),
-            .run("positiveLengths", label: "Positive lengths", configuration: .init(members: [1, 2], lengths: [1, 2]),
+            .init("positiveLengths", label: "Positive lengths", configuration: .init(members: [1, 2], lengths: [1, 2]),
                  checking: [.Bounded])
         ]
     }

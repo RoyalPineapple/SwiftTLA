@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -47,7 +48,7 @@ struct EvidenceFreeNativeCheckTests {
 
     @Test("a decisive scenario is refused rather than checked by another search")
     func refusesDecisiveScenario() throws {
-        let scenario = try DieHardestChecks.mcDieHardest
+        let scenario = try DieHardestChecks.mcDieHardest.request
         #expect(scenario.checkingMode == .decisiveCounterexample)
         #expect(throws: NativeValidationRunnerError.self) {
             try NativeValidationRunner.check(scenario: scenario, maximumStates: 100_000)

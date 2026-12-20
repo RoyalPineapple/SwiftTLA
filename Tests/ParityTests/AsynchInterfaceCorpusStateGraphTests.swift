@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -29,7 +30,7 @@ struct AsynchInterfaceCorpusStateGraphTests {
 
     @Test("AsynchInterface preserves complete configured graphs, invariants, deadlocks, and formal tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = AsynchInterfaceChecks.scenarios
+        let scenarios = AsynchInterfaceChecks.scenarios.map(\.request)
         #expect(scenarios.map(\.name) == ["Upstream", "APAsynchInterface", "MixedData"])
         for scenario in scenarios {
             let count = scenario.configuration.dataValues.count

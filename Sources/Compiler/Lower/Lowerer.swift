@@ -615,7 +615,8 @@ struct Lowerer {
             let expectedViolations = Set(properties.compactMap { property in
                 property.reference.map(violations.contains) == true ? property.id : nil
             })
-            let expectations = _nativeValidationExpectations(checking: checks, expectingViolations: expectedViolations)
+            var expectations = Dictionary(uniqueKeysWithValues: checks.map { ($0, ValidationExpectation.satisfied) })
+            for property in expectedViolations { expectations[property] = .violated }
             let deadlock = checkDeadlock ? scenario.deadlockExpectations.first ?? .satisfied : nil
             scenarios.append(.init(publicActionNames: interactions.map(\.name), name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: bindings, expectations: expectations, deadlockExpectation: deadlock,

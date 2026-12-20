@@ -133,13 +133,9 @@ private func checkSparseDictionarySurface() throws {
   }
 
   let current = try preferred.checkReport(properties: [], checkDeadlock: false, maximumStates: 16)
-  let scenario = Machine.ValidationScenario.run("allDictionaryStarts", checking: [], deadlock: nil)
-  let configured = try scenario.checkReport(maximumStates: 16)
-  guard current.coverage.stopReason == .exhausted, configured.coverage.stopReason == .exhausted,
+  guard current.coverage.stopReason == .exhausted,
         current.context.startingSelection == .currentSnapshot, current.startingSnapshots == [preferred.snapshot],
-        configured.context.startingSelection == .configuredCandidates,
-        Set(configured.startingSnapshots) == Set(starts.map(\.snapshot)),
-        !configured.startingSnapshots.contains(preferred.snapshot),
+        !starts.map(\.snapshot).contains(preferred.snapshot),
         try Machine.makeMachine().state == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }

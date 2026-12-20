@@ -17,7 +17,7 @@ struct OutputsHandlerTests {
         var machine = try ReadingDoorbell.Machine.makeMachine()
         _ = try machine.send(.press)
         #expect(try machine._liveState.heardWhenPressed == 1)
-        let report = try ReadingDoorbell.Machine.ValidationScenario.run("reading",
+        let report = try CheckRequest<ReadingDoorbell.Machine>("reading",
             checking: Set(ReadingDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the action must see its own ring:\n\(report)")
@@ -39,7 +39,7 @@ struct OutputsHandlerTests {
 
     @Test("The check of an owned member's outputs: three states")
     func ownedCheck() throws {
-        let report = try HandledDoorbell.Machine.ValidationScenario.run("owned",
+        let report = try CheckRequest<HandledDoorbell.Machine>("owned",
             checking: Set(HandledDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -51,7 +51,7 @@ struct OutputsHandlerTests {
 
     @Test("The check of a linked member's outputs: the method's step is a step of its own, eight states")
     func linkedCheck() throws {
-        let report = try HandledLinkedDoorbell.Machine.ValidationScenario.run("linked",
+        let report = try CheckRequest<HandledLinkedDoorbell.Machine>("linked",
             checking: Set(HandledLinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")

@@ -7,8 +7,6 @@ import Testing
 struct FullInvariantRun<Machine: StateMachine> {
     enum Mismatch: String, Equatable, Sendable {
         case selection = "The selected invariant set differs."
-        case expectedViolation = "The invocation expected a violation."
-        case projected = "The invocation used a VIEW."
         case comparison = "The invocation did not compare complete snapshots for equality."
         case region = "The invocation differs from the declared search region."
         case incomplete = "The invocation did not exhaust the graph."
@@ -25,10 +23,6 @@ struct FullInvariantRun<Machine: StateMachine> {
               report.checking.properties == invariants, Set(scope.propertyResults.keys) == invariants,
               scope.deadlockResult == nil, scope.publicActions.isEmpty
         else { return .selection }
-        guard scope.propertyResults.values.allSatisfy({ $0.expected == .satisfied }) else {
-            return .expectedViolation
-        }
-        guard scope.searchIdentity == .fullSnapshot else { return .projected }
         guard scope.stateComparison == .exact else { return .comparison }
         guard scope.context.startingSelection == .currentSnapshot,
               scope.context.configurationDescription == start.configurationForReport,
@@ -87,21 +81,6 @@ struct FullInvariantRunTests {
         let capped = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: 1, stateComparison: .exact)
         #expect(cappedScope.mismatch(in: capped) == .incomplete)
         #expect(scope.mismatch(in: capped) == .region)
-    }
-
-    @Test("An exhausted VIEW run or expected violation cannot satisfy a full-snapshot invariant assertion")
-    func rejectsProjectedAndExpectedViolationRuns() throws {
-        typealias Machine = ViewedHistoryReport.Machine
-        let scope = try FullInvariantRun(start: Machine.makeMachine(), invariants: [.historyBelowTwo], maximumStates: 3)
-        let projected = try Machine.ValidationScenario.run("phaseOnly", checking: [.historyBelowTwo],
-            deadlock: nil, view: .phaseKey).checkReport(maximumStates: 3)
-        #expect(projected.coverage.stopReason == .exhausted)
-        #expect(scope.mismatch(in: projected) == .projected)
-
-        let expected = try Machine.ValidationScenario.run("expectedDefect", checking: [],
-            expectingViolations: [.historyBelowTwo], deadlock: nil).checkReport(maximumStates: 3)
-        #expect(expected.coverage.selectionSummary == .metWithinScope)
-        #expect(scope.mismatch(in: expected) == .expectedViolation)
     }
 
     @Test("An otherwise matching full-snapshot fingerprint search cannot satisfy an exact invariant assertion")

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -41,7 +42,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("DieHarder configurations retain complete labeled graphs and upstream check selections")
     func preservesConfiguredGraphs() throws {
-        let scenarios = try [DieHarderChecks.mcDieHarder, DieHarderChecks.apDieHarder]
+        let scenarios = try [DieHarderChecks.mcDieHarder.request, DieHarderChecks.apDieHarder.request]
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 100)
             try run.validateExpectations()
@@ -79,7 +80,7 @@ struct DieHarderCorpusStateGraphTests {
 
     @Test("pouring preserves the captured amount and uses generated typed arguments")
     func preservesOrderedPouring() throws {
-        let scenario = try #require(DieHarderChecks.scenarios.first)
+        let scenario = try #require(DieHarderChecks.scenarios.map(\.request).first)
         var machine = try DieHarderModel.Machine.makeMachine(configuration: scenario.configuration)
         try machine.send(.fillJug(j: "j2"))
         try machine.send(.jugToJug(j: "j2", k: "j1"))

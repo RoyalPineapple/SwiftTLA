@@ -512,9 +512,12 @@ Rules
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.
 - Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
+- `failing: \.c` names a claim you expect to fail, such as a defect a test keeps on purpose. The claim is checked, and the test passes when it is violated (or, for `@Reachable`, not reached) and everything else holds. The report still shows the failure.
+- `view: \.v` searches by a `@StateView`: two states with the same view count as one. The result covers only the states the view keeps, so it is not a proof about the rest.
+- `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
 - `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
-- An expected failure is still a failure in the report. The test just notes that you saw it coming.
+- An expected failure is still a failure in the report. Name it in `failing:`, or wrap the check in `withKnownIssue`; either way the test notes that you saw it coming.
 - For a model composed of submodels, one `#check` on the outer model checks the submodels too.
 - Belt and suspenders: `#check` runs your real Swift. TLC checks the exported TLA+. The two should agree state for state, and the comparison tool shows you that they do.
 

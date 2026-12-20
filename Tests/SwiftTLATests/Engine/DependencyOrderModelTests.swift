@@ -15,7 +15,7 @@ private func generatedOrder(_ dependencies: [[Int]]) throws -> (order: [Int], cy
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ dependencies: [[Int]]) throws -> String? {
-    let report = try DependencyOrder.Machine.ValidationScenario.run(
+    let report = try CheckRequest<DependencyOrder.Machine>(
         "order", configuration: .init(dependencies: dependencies),
         checking: Set(DependencyOrder.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
@@ -99,7 +99,7 @@ struct DependencyOrderModelTests {
     func rejectsMalformedDependencies() throws {
         for configuration in [DependencyOrder.Configuration(count: 2, offsets: [0, 2, 2], targets: [2, 1]),
                               DependencyOrder.Configuration(count: 1, offsets: [0, 1], targets: [2])] {
-            let scenario = DependencyOrder.Machine.ValidationScenario.run(
+            let scenario = CheckRequest<DependencyOrder.Machine>(
                 "malformed", configuration: configuration, checking: Set(DependencyOrder.Machine.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }

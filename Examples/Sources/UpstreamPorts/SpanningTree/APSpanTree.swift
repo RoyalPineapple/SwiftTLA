@@ -46,23 +46,3 @@ package struct APSpanTreeModel {
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node] >= 0 }
     }
 }
-
-package enum APSpanTreeChecks {
-    package typealias Run = APSpanTreeModel.Machine.ValidationScenario
-
-    package static let upstream = Run.run("Upstream",
-        configuration: .init(nodes: ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"], root: "n1_OF_NODE",
-                             maxCardinality: 3, edges: [["n1_OF_NODE", "n2_OF_NODE"], ["n2_OF_NODE", "n3_OF_NODE"]]),
-        checking: [.TypeOK], deadlock: nil)
-
-    package static let twoNodes = Run.run("TwoNodes",
-        configuration: .init(nodes: ["n1_OF_NODE", "n2_OF_NODE"], root: "n1_OF_NODE",
-                             maxCardinality: 2, edges: [["n1_OF_NODE", "n2_OF_NODE"]]),
-        checking: [.TypeOK], deadlock: nil)
-
-    package static let newRoot = Run.run("NewRoot",
-        configuration: .init(nodes: ["east", "west"], root: "west", maxCardinality: 2, edges: [["east", "west"]]),
-        checking: [.TypeOK], deadlock: nil)
-
-    package static let scenarios = [upstream, twoNodes, newRoot]
-}

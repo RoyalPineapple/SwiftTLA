@@ -30,7 +30,7 @@ struct TemporalSafetyBoundaryTests {
                 #expect(replay.snapshot == state)
             }
         }
-        let scenario = Machine.ValidationScenario.run("temporalSafetyBoundary", checking: properties, deadlock: nil)
+        let scenario = CheckRequest<Machine>("temporalSafetyBoundary", checking: properties, deadlock: nil)
         let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let rendered = try source.render(validation: scenario)
         let comparison = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 5)

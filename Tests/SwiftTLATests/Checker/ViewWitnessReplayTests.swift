@@ -5,11 +5,11 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct ViewWitnessReplayTests {
-    private typealias Run = ViewLassoCounter.Machine.ValidationScenario
+    private typealias Run = CheckRequest<ViewLassoCounter.Machine>
 
     @Test("a quotient cycle cannot claim that a terminal concrete arrival repeats the start")
     func redirectedEdgeDoesNotProduceAFairLasso() throws {
-        let run = Run.run("phaseOnly", checking: [.reachesEnd], deadlock: nil, view: .phaseOnly)
+        let run = Run("phaseOnly", checking: [.reachesEnd], deadlock: nil, view: "phaseOnly")
         let report = try run.checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected the two-representative search to exhaust")
@@ -58,13 +58,13 @@ struct ViewWitnessReplayTests {
     func configuredConcreteCycles() throws {
         let fixture = "ViewWitnessReplayFixtures.swift"
         let terminal = try compiledFixture(ViewLassoCounter.self, in: fixture)
-        let terminalRun = Run.run("terminal", checking: [.reachesEnd], deadlock: nil)
+        let terminalRun = Run("terminal", checking: [.reachesEnd], deadlock: nil)
         let terminalResult = try pinnedTLCRun(bundle: terminal.render(validation: terminalRun).tlaBundle, id: "view-lasso-terminal")
         try #require(terminalResult.outcome == .completed, "\(terminalResult.output)")
         print("Semantic probe · view-lasso-terminal · TLC=\(terminalResult.outcome)")
 
         let cycling = try compiledFixture(RepeatableViewedCycle.self, in: fixture)
-        let cyclingRun = RepeatableViewedCycle.Machine.ValidationScenario.run("cycle", checking: [.reachesEnd], deadlock: nil)
+        let cyclingRun = CheckRequest<RepeatableViewedCycle.Machine>("cycle", checking: [.reachesEnd], deadlock: nil)
         let cycleResult = try pinnedTLCRun(bundle: cycling.render(validation: cyclingRun).tlaBundle, id: "view-lasso-cycle")
         try #require(cycleResult.outcome == .livenessViolation, "\(cycleResult.output)")
         print("Semantic probe · view-lasso-cycle · TLC=\(cycleResult.outcome)")
@@ -72,9 +72,9 @@ struct ViewWitnessReplayTests {
 
     @Test("complete and injective VIEW searches still establish progress")
     func concreteProgressIsPreserved() throws {
-        let views: [Run.View?] = [nil, .includingHistory]
+        let views: [String?] = [nil, "includingHistory"]
         for view in views {
-            let run = Run.run("reachEnd", checking: [.reachesEnd], deadlock: nil, view: view)
+            let run = Run("reachEnd", checking: [.reachesEnd], deadlock: nil, view: view)
             let graph = try run.explore(maximumStates: 4)
             #expect(graph.initialStates.count == 1)
             #expect(graph.transitions.count == 3)
@@ -84,13 +84,13 @@ struct ViewWitnessReplayTests {
 
     @Test("a missing projected goal and a reached goal retain different scopes and observations")
     func projectedGoalRemainsScoped() throws {
-        let views: [Run.View?] = [nil, .includingHistory, .phaseOnly]
+        let views: [String?] = [nil, "includingHistory", "phaseOnly"]
         for view in views {
-            let run = Run.run("goalScope", checking: [.atMiddle, .reachesEnd],
+            let run = Run("goalScope", checking: [.atMiddle, .reachesEnd],
                 expectingViolations: [.atEnd], deadlock: nil, view: view)
             let report = try run.checkReport(maximumStates: 3)
             let coverage = report.coverage
-            let omitted = view == .phaseOnly
+            let omitted = view == "phaseOnly"
             #expect(coverage.stopReason == .exhausted)
             #expect(coverage.searchIdentity == (view == nil ? .fullSnapshot : .view))
             #expect(coverage.context.startingSelection == .configuredCandidates)
@@ -130,8 +130,8 @@ struct ViewWitnessReplayTests {
             }
         }
 
-        let scoped = Run.run("expectedWithinView", checking: [], expectingViolations: [.atEnd],
-            deadlock: nil, view: .phaseOnly)
+        let scoped = Run("expectedWithinView", checking: [], expectingViolations: [.atEnd],
+            deadlock: nil, view: "phaseOnly")
         let report = try scoped.checkReport(maximumStates: 3)
         #expect(report.coverage.selectionSummary == .metWithinScope)
         #expect(report.coverage.goals[.atEnd] == .notReachedWithinView)
@@ -142,7 +142,7 @@ struct ViewWitnessReplayTests {
         for expectsViolation in [false, true] {
             let checking: Set<Run.Property> = expectsViolation ? [] : [.beforeEnd]
             let expecting: Set<Run.Property> = expectsViolation ? [.beforeEnd] : []
-            let run = Run.run("violationAfterLimit", checking: checking, expectingViolations: expecting, deadlock: nil)
+            let run = Run("violationAfterLimit", checking: checking, expectingViolations: expecting, deadlock: nil)
             let expected: ValidationExpectation = expectsViolation ? .violated : .satisfied
             let limited = try run.checkReport(maximumStates: 1)
             #expect(limited.coverage.stopReason == .stateLimit)
@@ -177,7 +177,7 @@ struct ViewWitnessReplayTests {
             #expect(witness.trace.map(\.state.state.history) == [0, 1, 2])
         }
 
-        let projected = Run.run("projectedSafety", checking: [.beforeEnd], deadlock: nil, view: .phaseOnly)
+        let projected = Run("projectedSafety", checking: [.beforeEnd], deadlock: nil, view: "phaseOnly")
         let reduced = try projected.checkReport(maximumStates: 3).coverage
         #expect(reduced.stopReason == .exhausted)
         #expect(reduced.context.traversal?.viewOmittedSnapshots == true)
@@ -193,13 +193,13 @@ struct ViewWitnessReplayTests {
     @Test("parity reports concrete reachability and leave an omitted goal inconclusive")
     func parityRetainsTheGoalScope() throws {
         let model = try compiledFixture(ViewLassoCounter.self, in: "ViewWitnessReplayFixtures.swift")
-        let views: [Run.View?] = [nil, .includingHistory, .phaseOnly]
+        let views: [String?] = [nil, "includingHistory", "phaseOnly"]
         for view in views {
-            let run = Run.run("goalParity", checking: [.atEnd, .atMiddle], deadlock: nil, view: view)
+            let run = Run("goalParity", checking: [.atEnd, .atMiddle], deadlock: nil, view: view)
             let rendered = try model.render(validation: run)
             let checked = try NativeValidationRunner.check(scenario: run, rendered: rendered, maximumStates: 3)
             let evidence = try NativeScenarioRun(run, rendered: rendered, maximumStates: 3)
-            if view == .phaseOnly {
+            if view == "phaseOnly" {
                 #expect(checked.report.properties["atEnd"] == .unavailable)
                 #expect(evidence.native.checks.properties["atEnd"] == .unavailable)
 
@@ -224,8 +224,8 @@ struct ViewWitnessReplayTests {
 
     @Test("an exact stuttering counterexample remains available with a merged VIEW")
     func concreteCounterexampleIsPreserved() throws {
-        let run = Run.run("mayStutter", checking: [.reachesEnd], deadlock: nil,
-            behavior: .initialAndNext, view: .phaseOnly)
+        let run = Run("mayStutter", checking: [.reachesEnd], deadlock: nil,
+            behavior: .initialAndNext, view: "phaseOnly")
         let start = try ViewLassoCounter.Machine.makeMachine()
         let initial = start.snapshot
         let graph = try run.explore(maximumStates: 4)
@@ -244,8 +244,8 @@ struct ViewWitnessReplayTests {
     @Test("a fair concrete cycle remains replayable alongside a VIEW redirect", arguments: [false, true])
     func fairCycleReplaysAcrossClosingEdge(usesView: Bool) throws {
         typealias Machine = RepeatableViewedCycle.Machine
-        let run = Machine.ValidationScenario.run("repeat", checking: [.reachesEnd], deadlock: nil,
-            view: usesView ? .phaseOnly : nil)
+        let run = CheckRequest<Machine>("repeat", checking: [.reachesEnd], deadlock: nil,
+            view: usesView ? "phaseOnly" : nil)
         let report = try run.checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected an exhausted graph with a temporal result")
@@ -311,8 +311,8 @@ struct ViewWitnessReplayTests {
     @Test("reversing two merged starts keeps concrete findings and discloses a missed goal")
     func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
         typealias Machine = ViewLassoCounter.Machine
-        let run = Run.run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
-            behavior: .initialAndNext, view: .phaseOnly)
+        let run = Run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
+            behavior: .initialAndNext, view: "phaseOnly")
         let start = try Machine.makeMachine()
         var terminal = start
         try terminal.send(.advance)

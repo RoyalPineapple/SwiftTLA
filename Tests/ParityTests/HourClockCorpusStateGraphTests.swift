@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -52,7 +53,7 @@ struct HourClockCorpusStateGraphTests {
 
     @Test("Every hour has one tick to the next hour, twelve returns to one, and the clock never finishes")
     func ticksFromEveryHour() throws {
-        let graph = try HourClockChecks.upstream.explore(maximumStates: 12)
+        let graph = try HourClockChecks.upstream.request.explore(maximumStates: 12)
         let next = [1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12, 12: 1]
         #expect(Set(graph.initialStates.map { $0.state.hr }) == Set(next.keys))
         #expect(graph.transitions.count == 12)

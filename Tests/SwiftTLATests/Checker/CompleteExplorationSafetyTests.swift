@@ -48,7 +48,7 @@ struct CompleteExplorationSafetyModel {
     @Invariant var belowEleven: Bool { value < 11 }
     @Invariant var belowThirteen: Bool { value < 13 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("completeSafety", label: "Complete safety", checking: Set(Machine.Property.allCases))]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("completeSafety", label: "Complete safety", checking: Set(Machine.Property.allCases))]
     }
 }

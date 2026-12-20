@@ -7,7 +7,7 @@ struct ReplayControlModelTests {
     @Test("Every possible observation sequence maintains its claims and reaches a verdict", arguments: [0, 1, 2, 3])
     func allReplayObservationsTerminate(count: Int) throws {
         let config = Replay.Configuration(traceCount: count)
-        let report = try Replay.Machine.ValidationScenario.run("replay", configuration: config,
+        let report = try CheckRequest<Replay.Machine>("replay", configuration: config,
             checking: Set(Replay.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 20_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("Replay verification failed: \(report)"); return }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)

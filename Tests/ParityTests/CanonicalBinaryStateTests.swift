@@ -1,4 +1,5 @@
 import UpstreamPorts
+import PortRegistry
 import Foundation
 import SwiftTLA
 import Testing
@@ -149,7 +150,7 @@ struct CanonicalBinaryStateTests {
 
     @Test("generated field traversal supplies the same complete state and record VIEW to both consumers")
     func generatedProjectionConsumers() throws {
-        let scenario = try NanoBlockchainChecks.small
+        let scenario = try NanoBlockchainChecks.small.request
         let machine = try #require(try scenario.initialOutcomes().states.first)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let identity = try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: 0)

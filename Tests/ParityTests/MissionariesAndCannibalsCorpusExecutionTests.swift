@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -26,7 +27,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("a crossing moves one or two people and leaves both banks safe")
     func crossingRelation() throws {
-        for scenario in MissionariesAndCannibalsChecks.scenarios {
+        for scenario in MissionariesAndCannibalsChecks.scenarios.map(\.request) {
             let initial = try #require(scenario.initialMachines().first)
             let people = scenario.configuration.missionaries.union(scenario.configuration.cannibals)
             #expect(initial.state.boat == .east)
@@ -56,7 +57,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
 
     @Test("the model selects the published deliberate solution violation")
     func solutionSelection() throws {
-        let scenarios = MissionariesAndCannibalsChecks.scenarios
+        let scenarios = MissionariesAndCannibalsChecks.scenarios.map(\.request)
         #expect(scenarios.map(\.name) == ["MissionariesAndCannibals", "APMissionariesAndCannibals", "Pair", "APPair"])
         for scenario in scenarios {
             let rendered = try renderCorpusValidation(scenario)

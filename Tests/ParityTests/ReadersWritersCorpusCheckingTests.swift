@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import SwiftTLA
 import Testing
@@ -8,7 +9,7 @@ import Testing
 struct ReadersWritersCorpusCheckingTests {
     @Test("a generated queue element retains its Swift request type and named record fields")
     func typedRequest() throws {
-        let scenario = ReadersWritersChecks.publishedSafety
+        let scenario = ReadersWritersChecks.publishedSafety.request
         var machine = try #require(try scenario.initialMachines().first)
         let action = ReadersWritersModel.Action.enqueueReadRequest(actor: 1)
         #expect(try machine.formalCall(for: action) == FormalActionCall(name: "TryRead", arguments: [.int(1)]))
@@ -20,7 +21,7 @@ struct ReadersWritersCorpusCheckingTests {
 
     @Test("the same request queue satisfies the published safety and fair scenarios")
     func publishedScenarios() throws {
-        let scenarios = [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.publishedFair]
+        let scenarios = [ReadersWritersChecks.publishedSafety.request, ReadersWritersChecks.publishedFair.request]
         #expect(scenarios.map(\.name) == ["APReadersWriters", "MC"])
         for scenario in scenarios {
             let run = try NativeScenarioRun(scenario, maximumStates: 25_000)

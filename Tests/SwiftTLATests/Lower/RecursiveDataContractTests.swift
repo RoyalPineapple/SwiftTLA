@@ -83,7 +83,7 @@ struct RecursiveDataContractTests {
     /// The hand count in `SearchTreeProbe`'s documentation: 15 trees.
     @Test("the checked graph has the hand-counted 15 trees and keeps both invariants")
     func checkedGraphHasTheHandCountedTrees() throws {
-        let graph = try SearchTreeProbe.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<SearchTreeProbe.Machine>(
             "trees", checking: Set(SearchTreeProbe.Machine.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 15)

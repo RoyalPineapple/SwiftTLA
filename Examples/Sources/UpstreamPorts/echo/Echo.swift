@@ -173,16 +173,8 @@ package struct EchoModel {
     }
 }
 
-package enum EchoChecks {
-    package typealias Run = EchoModel.Machine.ValidationScenario
-
-    package static var mcEcho: Run {
-        get throws {
-            .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
-                .init(from: .a, to: .b), .init(from: .b, to: .a),
-                .init(from: .a, to: .c), .init(from: .c, to: .a),
-                .init(from: .b, to: .c), .init(from: .c, to: .b)
-            ]), checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
-        }
+extension EchoModel.Edge {
+    package static func directed(from: EchoModel.NodeID, to: EchoModel.NodeID) -> Self {
+        .init(from: from, to: to)
     }
 }

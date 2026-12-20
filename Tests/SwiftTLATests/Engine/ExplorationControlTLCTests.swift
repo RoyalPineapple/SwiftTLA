@@ -8,7 +8,7 @@ struct ExplorationControlTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: [1, 2, 3])
     func tlcFindsTheStatesOurCheckerFinds(budget: Int) throws {
         typealias Machine = SwiftTLAEngineModels.ExplorationControl.Machine
-        let scenario = Machine.ValidationScenario.run("Budget\(budget)", configuration: .init(budget: budget),
+        let scenario = CheckRequest<Machine>("Budget\(budget)", configuration: .init(budget: budget),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "ExplorationControl", id: "exploration-control-\(budget)")
         #expect(report.initialStates == 1)

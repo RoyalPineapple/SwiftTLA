@@ -18,8 +18,8 @@ struct LabeledParametersModel {
         count += 1
     }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
     }
 }
 
@@ -38,8 +38,8 @@ struct UpstreamDeclarationNames {
 
     @TLAName("Unpublished") @Invariant var unpublished: Bool { nextSequence == 0 }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
     }
 }
 
@@ -65,10 +65,10 @@ struct ParameterAndModelValueNames {
     @TLAName("Fixed") @Invariant var fixedIsLeader: Bool { fixed == Node.leader }
     @TLAName("Selected") @Invariant var selectedIsConfigured: Bool { selected == leader }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
-            .run("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
+            .init("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
+            .init("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
         ]
     }
 }

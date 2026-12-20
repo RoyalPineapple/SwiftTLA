@@ -25,7 +25,7 @@ package struct CheckedAdditionPrefixInitialModel {
         last = first
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("validation", label: "Initial overflow", checking: [])]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("validation", label: "Initial overflow", checking: [])]
     }
 }

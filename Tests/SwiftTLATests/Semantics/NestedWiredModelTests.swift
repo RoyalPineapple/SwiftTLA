@@ -148,8 +148,9 @@ struct NestedWiredModelTests {
                 static func main() throws {
                     var home = try Home.Interleaving.makeMachine()
                     _ = try home.send(.tapPair)
-                    let report = try Home.Machine.ValidationScenario.run("home",
-                        checking: Set(Home.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+                    guard let start = try Home.Machine.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Home.Machine.Property.allCases),
+                        checkDeadlock: false, maximumStates: 1_000)
                     guard case .exhausted(let graph) = report.outcome else { fatalError("\\(report)") }
                     print("states: \\(graph.transitions.count)")
                 }

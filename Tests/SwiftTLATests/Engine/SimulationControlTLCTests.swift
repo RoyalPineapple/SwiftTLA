@@ -8,7 +8,7 @@ struct SimulationControlTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: [1, 2])
     func tlcFindsTheStatesOurCheckerFinds(depth: Int) throws {
         typealias Machine = SwiftTLAEngineModels.SimulationControl.Machine
-        let scenario = Machine.ValidationScenario.run("Depth\(depth)", configuration: .init(traceCount: 1, maximumDepth: depth),
+        let scenario = CheckRequest<Machine>("Depth\(depth)", configuration: .init(traceCount: 1, maximumDepth: depth),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "SimulationControl", id: "simulation-control-\(depth)")
         #expect(report.initialStates == 1)

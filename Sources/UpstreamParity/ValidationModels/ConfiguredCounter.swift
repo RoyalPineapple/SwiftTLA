@@ -35,13 +35,4 @@ package struct ConfiguredCounter {
     @TLAName("OrderedCopy") @Invariant var orderedCopy: Bool { copied == value }
     @TLAName("Bounded") @Invariant var bounded: Bool { value <= limit }
     @TLAName("AtLimit") @Reachable var atLimit: Bool { value == limit }
-
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
-        let properties = Set(Machine.Property.allCases)
-        return [
-            .run("completesAtTwo", label: "Completes at two", configuration: try .init(limit: 2, stopAtLimit: true), checking: properties),
-            .run("deadlocksAtFour", label: "Deadlocks at four", configuration: try .init(limit: 4, stopAtLimit: false),
-                 checking: properties, deadlock: .violated)
-        ]
-    }
 }

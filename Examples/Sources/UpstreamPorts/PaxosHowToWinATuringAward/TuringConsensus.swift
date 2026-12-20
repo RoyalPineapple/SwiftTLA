@@ -24,23 +24,3 @@ package struct TuringConsensusModel {
         chosen.isSubset(of: choices) && chosen.count <= 1
     }
 }
-
-package enum TuringConsensusChecks {
-    package typealias Run = TuringConsensusModel.Machine.ValidationScenario
-
-    package static var published: Run {
-        .run("published",
-             configuration: .init(choices: [.a, .b, .c]),
-             checking: [.Inv],
-             deadlock: nil)
-    }
-
-    package static var twoChoices: Run {
-        .run("TwoChoices",
-             configuration: .init(choices: [.a, .c]),
-             checking: [.Inv],
-             deadlock: nil)
-    }
-
-    package static var scenarios: [Run] { [published, twoChoices] }
-}

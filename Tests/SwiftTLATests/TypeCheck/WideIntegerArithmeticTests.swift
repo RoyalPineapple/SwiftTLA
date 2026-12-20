@@ -18,7 +18,7 @@ struct WideIntegerArithmeticTests {
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCGraph() throws {
         typealias Machine = WideIntegerArithmeticModel.Machine
-        let scenario = Machine.ValidationScenario.run("WideArithmetic", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<Machine>("WideArithmetic", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try compiledFixture(WideIntegerArithmeticModel.self, in: "WideIntegerArithmeticFixtures.swift")
             .render(validation: scenario)
         let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "wide-subtract-and-multiply")

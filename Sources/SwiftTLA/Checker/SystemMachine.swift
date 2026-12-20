@@ -38,7 +38,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public typealias Snapshot = SystemSnapshot
     public typealias Action = Spec.Action
     public typealias Property = Spec.Property
-    public typealias ValidationScenario = SystemValidationScenario<Spec>
 
     /// A system keeps no checking registers of its own. Each box's step runs with its own.
     public struct CheckingRegisters: Sendable {

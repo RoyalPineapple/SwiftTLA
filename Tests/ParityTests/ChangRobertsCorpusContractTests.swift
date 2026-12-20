@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import UpstreamPorts
 import Testing
@@ -8,7 +9,7 @@ import Testing
 struct ChangRobertsCorpusContractTests {
     @Test("The selected ring configuration controls initial states and liveness checks")
     func configuredRings() throws {
-        let scenarios = ChangRobertsChecks.scenarios
+        let scenarios = ChangRobertsChecks.scenarios.map(\.request)
         #expect(scenarios.map(\.name) == ["MCChangRoberts", "APChangRoberts", "TwoNodes"])
 
         for scenario in scenarios {

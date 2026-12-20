@@ -18,10 +18,10 @@ struct ConfiguredFunctionDomainModel {
 
     @Invariant var total: Bool { Dictionary.all(from: 0..<size, to: Set([0, 1])).contains(values) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
-            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [.total])
+            .init("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
+            .init("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [.total])
         ]
     }
 }
@@ -42,10 +42,10 @@ struct ConfiguredFunctionMappingModel {
 
     @Action mutating func keep() throws { try #when(true) }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("empty", label: "Empty", configuration: .init(size: 0), checking: []),
-            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [])
+            .init("empty", label: "Empty", configuration: .init(size: 0), checking: []),
+            .init("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [])
         ]
     }
 }
