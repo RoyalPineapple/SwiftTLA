@@ -124,6 +124,8 @@ public actor MachineActor<Machine: ActorMachine> {
         members = runners.map { LinkedMemberActor(shared, taking: $0) }
         shared.join([self] + members)
         try run(nil)
+        // A `@Linked` member's own steps, such as the turns of its process, are its actor's to take from the start.
+        shared.wake(members)
     }
 
     /// The author's model struct now, as a handler gets it: a value. Another caller may send between two reads.
@@ -304,6 +306,13 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
         run = taken.run
         for drainer in taken.woken { Task { await drainer.drain() } }
         return (try taken.outcome.requests.map(Machine._liveOutput), taken.outcome.machine)
+    }
+
+    /// Asks `drainers` to drain, as `step` asks after it publishes a step.
+    func wake(_ drainers: [any SharedMachineDrainer]) {
+        guard !drainers.isEmpty else { return }
+        state.withLock { $0.draining += drainers.count }
+        for drainer in drainers { Task { await drainer.drain() } }
     }
 
     /// A drain asked for by `step` has ended.
