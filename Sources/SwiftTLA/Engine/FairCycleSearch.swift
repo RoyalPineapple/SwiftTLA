@@ -715,7 +715,7 @@ package struct FairCycleSearch {
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "4292280f0cde8b8605589f35bedeab268e03bdb60358e4373cce95f95480e0b3"
+            "87ac77122da24dae189caba08136552c0849161ce0ad6c851728e9ed3544a0be"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
@@ -841,7 +841,7 @@ package struct FairCycleSearch {
             }
             public typealias Property = FairCycleSearch.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "4292280f0cde8b8605589f35bedeab268e03bdb60358e4373cce95f95480e0b3"
+                "87ac77122da24dae189caba08136552c0849161ce0ad6c851728e9ed3544a0be"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
