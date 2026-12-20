@@ -65,3 +65,4 @@ ThermostatUnguarded violates shareIsOne_defined
 Tickets ok 13
 WindowCheck ok 2
 Workers ok 9
+Alternatives ok 16

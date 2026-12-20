@@ -17,7 +17,9 @@ package struct ConstantStateClaims {
     @Reachable var initialWitness: Bool { true }
     @Reachable var absentWitness: Bool { false }
     @Reachable var configuredWitness: Bool { enabled }
+}
 
+extension ConstantStateClaims {
     package static func scenarios() -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [

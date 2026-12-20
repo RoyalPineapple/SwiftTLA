@@ -153,7 +153,7 @@ struct ModelReader {
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
                     let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
-                    let label = Name(name, tla: try ModelReader.rename(variable.attributes, expressions))
+                    let label = try ModelReader.propertyName(name, variable.attributes, expressions)
                     if isStatic {
                         guard variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value else {
                             throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
@@ -433,7 +433,8 @@ struct ModelReader {
                     guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
-                    claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)"),
+                    claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)",
+                        displayLabel: claim.name.displayLabel),
                         role: claim.role, condition: held.carried(claim.condition, next: claim.role == .actionConstraint, &scope),
                         span: claim.span))
                 }
@@ -733,7 +734,7 @@ struct ModelReader {
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                     case .getter(let body)? = binding.accessorBlock?.accessors
                 else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
-                let label = Name(name, tla: try ModelReader.rename(variable.attributes, expressions))
+                let label = try ModelReader.propertyName(name, variable.attributes, expressions)
                 scope.parameters = []
                 if mark == Vocabulary.fairness { groups.append(variable); continue }
                 if mark == Vocabulary.temporal {
@@ -1066,12 +1067,41 @@ struct ModelReader {
         return nil
     }
 
-    /// The name given by `@TLAName("X")`, if the declaration has one.
     static func rename(_ attributes: AttributeListSyntax, _ expressions: ExprReader) throws(Refusal) -> String? {
-        guard let mark = attributes.attribute(Vocabulary.rename) else { return nil }
-        guard let text = mark.argumentList?.first?.expression.as(StringLiteralExprSyntax.self), text.segments.count == 1,
-            let segment = text.segments.first?.as(StringSegmentSyntax.self)
-        else { throw expressions.refuse(mark, "Write `@TLAName(\"Name\")`.") }
-        return segment.content.text
+        try spellings(attributes, expressions, acceptsLabel: false).formal
+    }
+
+    private static func propertyName(
+        _ swift: String, _ attributes: AttributeListSyntax, _ expressions: ExprReader
+    ) throws(Refusal) -> Name {
+        let names = try spellings(attributes, expressions, acceptsLabel: true)
+        return Name(swift, tla: names.formal, displayLabel: names.label)
+    }
+
+    /// A report label may appear alongside a formal name in either order. Only
+    /// the formal name participates in TLA+ declarations and check selection.
+    private static func spellings(
+        _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
+    ) throws(Refusal) -> (formal: String?, label: String?) {
+        var formal: String?
+        var label: String?
+        for attribute in attributes {
+            guard let mark = attribute.as(AttributeSyntax.self), mark.attributeName.trimmedDescription == Vocabulary.rename else { continue }
+            let argument = mark.argumentList?.first
+            let text = argument?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            if argument?.label?.text == "label" {
+                guard acceptsLabel else { throw expressions.refuse(mark, "A display label belongs on a property.") }
+                guard label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
+                    throw expressions.refuse(mark, "A property label requires one nonempty string literal without interpolation.")
+                }
+                label = text
+            } else {
+                guard formal == nil, argument?.label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
+                    throw expressions.refuse(mark, "Give one formal name with one @TLAName(\"Name\").")
+                }
+                formal = text
+            }
+        }
+        return (formal, label)
     }
 }

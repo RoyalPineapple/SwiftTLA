@@ -37,8 +37,12 @@ public struct Name: Hashable, Sendable {
     public let swift: String
     public let tla: String?
 
-    public init(_ swift: String, tla: String? = nil) {
+    /// An optional report label. Several declarations can share one.
+    public let displayLabel: String?
+
+    public init(_ swift: String, tla: String? = nil, displayLabel: String? = nil) {
         self.swift = swift
         self.tla = tla
+        self.displayLabel = displayLabel
     }
 }

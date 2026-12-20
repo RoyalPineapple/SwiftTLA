@@ -170,13 +170,18 @@ struct ProcessReader {
                 body: moved(range.body), after: moved(range.after))
         }
         var locals = ranges.map { Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible) }
+        var bindings: [SyntaxIdentifier: Int] = [:]
         for old in order {
             var site = flow.sites[old]
-            if let kept = site.kept, var wrapped = site.result.given {
+            if let kept = site.kept, let index = bindings[kept.node.id] {
+                // All returns from a procedure write the caller's single binding.
+                site.local = index
+            } else if let kept = site.kept, var wrapped = site.result.given {
                 if kept.conditional, case .optional(let inner) = wrapped { wrapped = inner }
                 guard !locals.contains(where: { $0.name == kept.name }) else {
                     throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
                 }
+                bindings[kept.node.id] = locals.count
                 site.local = locals.count
                 locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
                     visible: visibility(of: kept)))
@@ -557,6 +562,7 @@ private struct Flow {
     var awaited: Set<String> = []
     /// Where `return` goes: the end of the process, or after the procedure being read.
     var returnTo: ProcessReader.Next? = .finished
+    var returning: (kept: ProcessReader.Kept?, exit: ProcessReader.Exit, type: ModelType)?
     /// The procedure being read: what each of its parameters was passed.
     var aliases: [String: ExprSyntax] = [:]
 
@@ -591,8 +597,11 @@ private struct Flow {
             return breakTo
         }
         if let returned = item.item.as(ReturnStmtSyntax.self) {
+            if let returning, let value = returned.expression {
+                return try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
+            }
             guard let returnTo, returned.expression == nil else {
-                throw expressions.refuse(returned, "Only the last statement of a procedure can return a value from an awaited step.")
+                throw expressions.refuse(returned, "Return a value only in a procedure that gives a value.")
             }
             return returnTo
         }
@@ -721,24 +730,39 @@ private struct Flow {
             if let outer = value.as(DeclReferenceExprSyntax.self).flatMap({ aliases[$0.baseName.text] }) { value = outer }
             passed[(parameter.secondName ?? parameter.firstName).text] = value
         }
-        let saved = (returnTo, aliases)
-        defer { (returnTo, aliases) = saved }
+        let saved = (returnTo, aliases, returning)
+        defer { (returnTo, aliases, returning) = saved }
+        returning = nil
         aliases = passed
-        var items = Array(body.statements)
         if let type = procedure.signature.returnClause?.type {
-            guard let last = items.popLast(), let value = last.item.as(ReturnStmtSyntax.self)?.expression
-                ?? (items.isEmpty ? last.item.as(ExprSyntax.self) : nil), awaitedCall(value) != nil
-            else { throw expressions.refuse(body, "End a procedure that gives a value with `return try await step()`.") }
             returnTo = nil
-            let expected = try TypeReader(expressions: expressions).read(type)
-            let end = try wait(value, kept: kept, exit: exit, expecting: expected)
-            return try sequence(items, then: end, breakTo: nil)
+            returning = (kept, exit, try TypeReader(expressions: expressions).read(type))
+            return try returningBody(body)
         }
         guard kept == nil, case .plain(let next) = exit else {
             throw expressions.refuse(call, "The procedure `\(name)` returns nothing. Await it on its own line.")
         }
         returnTo = next
-        return try sequence(items, then: next, breakTo: nil)
+        return try sequence(Array(body.statements), then: next, breakTo: nil)
+    }
+
+    /// Every path must end in an await. No path may fall through to the caller with a stale value.
+    private mutating func returningBody(_ body: CodeBlockSyntax) throws(Refusal) -> ProcessReader.Next {
+        var items = Array(body.statements)
+        let last = items.popLast()
+        let expression = last?.item.as(ExpressionStmtSyntax.self)?.expression ?? last?.item.as(ExprSyntax.self)
+        let end: ProcessReader.Next
+        if let branch = expression?.as(IfExprSyntax.self), case .codeBlock(let other)? = branch.elseBody {
+            let yes = try returningBody(branch.body)
+            let no = try returningBody(other)
+            end = try condition(branch.conditions, yes: yes, no: no)
+        } else if let returning, let value = last?.item.as(ReturnStmtSyntax.self)?.expression ?? (items.isEmpty ? expression : nil),
+                  awaitedCall(value) != nil {
+            end = try wait(value, kept: returning.kept, exit: returning.exit, expecting: returning.type)
+        } else {
+            throw expressions.refuse(body, "End a procedure that gives a value with `return try await step()`.")
+        }
+        return try sequence(items, then: end, breakTo: nil)
     }
 
     /// The call under `try await`, if the expression is one.

@@ -18,6 +18,19 @@ import Testing
         return try #require(result.models.first)
     }
 
+    @Test func aReachabilityProbeRunsSeparatelyFromSafety() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                private(set) var a = 0
+                @Reachable var r: Bool { a == 1 }
+            }
+            """)
+        let exported = try model.exported()
+        let probe = try #require(exported.reachability["r"])
+        #expect(probe != exported.configuration)
+        #expect(!exported.configuration.contains("INVARIANT r"))
+    }
+
     static let counter = """
         @TLAModel struct Counter {
             static let limit = 5
@@ -188,8 +201,6 @@ import Testing
         ("private(set) var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
             "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
             ".sometimes(a == 0)"),
-        ("private(set) var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
-            "@Reachable var r: Bool { a == 1 }"),
         ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
         ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "private(set) var a: Int"),
         ("private(set) var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),

@@ -33,7 +33,9 @@ package struct RecurringPopulation {
             then: .alwaysStep(on: value) { before, after in before + after == 1 && member == 0 },
             else: .eventually(value == member))
     }
+}
 
+extension RecurringPopulation {
     package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
