@@ -252,6 +252,7 @@ struct ModelReader {
                     }
                     // A domain may read state and the parameters before it.
                     var members = try expressions.read(values, &scope, expecting: .set(type))
+                    if case .range = members.type { members = try expressions.apply(.rangeMembers, [members], only, members.span) }
                     if case .array = members.type {
                         do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
                             throw expressions.refuse(only, error.description)
@@ -613,6 +614,7 @@ struct ModelReader {
                             throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
                         }
                         var choices = try expressions.read(only.expression, &scope, expecting: .set(type))
+                        if case .range = choices.type { choices = try expressions.apply(.rangeMembers, [choices], only, choices.span) }
                         if case .array = choices.type {
                             do { choices = try Expr.apply(.arrayElements, [choices], at: choices.span) } catch {
                                 throw expressions.refuse(only, error.description)

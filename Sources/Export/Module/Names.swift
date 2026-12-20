@@ -73,7 +73,7 @@ struct Names {
         // the export can take these names as given.
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
-            case .bool, .int, .string, .recursiveEnum: break
+            case .bool, .int, .string, .range, .recursiveEnum: break
             case .enumeration(let declared):
                 for item in declared.cases where declared.tagged {
                     guard TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }

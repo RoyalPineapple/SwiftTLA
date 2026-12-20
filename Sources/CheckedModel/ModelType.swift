@@ -4,6 +4,9 @@ public indirect enum ModelType: Hashable, Sendable {
     case bool
     case int
     case string
+    /// Even empty ranges keep both bounds. Their sets of elements would all be equal.
+    public enum Bounds: Hashable, Sendable { case closed, halfOpen }
+    case range(Bounds)
     case set(ModelType)
     case array(ModelType)
     /// `T?`, one level only: `Expr` and `Model` refuse an optional of an optional.
@@ -65,7 +68,7 @@ public indirect enum ModelType: Hashable, Sendable {
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string, .recursiveEnum: false
+        case .bool, .int, .string, .range, .recursiveEnum: false
         case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
@@ -87,6 +90,7 @@ public indirect enum ModelType: Hashable, Sendable {
     /// The element type of a collection, or `nil` for a type that has no elements.
     public var element: ModelType? {
         switch self {
+        case .range: .int
         case .set(let element), .array(let element): element
         case .bool, .int, .string, .recursiveEnum, .optional, .enumeration, .record, .dictionary, .totalMap: nil
         }
@@ -99,6 +103,8 @@ extension ModelType: CustomStringConvertible {
         case .bool: "bool"
         case .int: "int"
         case .string: "string"
+        case .range(.closed): "ClosedRange<Int>"
+        case .range(.halfOpen): "Range<Int>"
         case .set(let element): "set(\(element))"
         case .array(let element): "array(\(element))"
         case .optional(let wrapped): "optional(\(wrapped))"

@@ -139,7 +139,7 @@ public struct Expr: Hashable, Sendable {
     public static func mapped(_ variable: LocalID, over collection: Expr, body: Expr, at span: SourceSpan) throws(Malformed) -> Expr {
         switch collection.type {
         case .set: return Expr(.mapped(variable, over: collection, body: body), .set(body.type), span)
-        case .array: return Expr(.mapped(variable, over: collection, body: body), .array(body.type), span)
+        case .array, .range: return Expr(.mapped(variable, over: collection, body: body), .array(body.type), span)
         default: throw Malformed(description: "\(collection.type) has no elements")
         }
     }
@@ -200,6 +200,9 @@ public struct Expr: Hashable, Sendable {
     ) throws(Malformed) -> Expr {
         guard let element = collection.type.element else { throw Malformed(description: "\(collection.type) has no elements") }
         guard body.type == .bool else { throw Malformed(description: "the body is bool, not \(body.type)") }
+        if case .range = collection.type, quantifier == .filter {
+            return try quantified(quantifier, variable, over: apply(.rangeArray, [collection], at: span), body: body, at: span)
+        }
         let type: ModelType =
             switch quantifier {
             case .allSatisfy, .containsWhere: .bool

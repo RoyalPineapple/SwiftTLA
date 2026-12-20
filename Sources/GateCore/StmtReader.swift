@@ -386,9 +386,11 @@ struct TypeReader {
         if let array = node.as(ArrayTypeSyntax.self) { return .array(try read(array.element)) }
         if let dictionary = node.as(DictionaryTypeSyntax.self) { return .dictionary(try read(dictionary.key), try read(dictionary.value)) }
         if let named = node.as(IdentifierTypeSyntax.self) {
-            // In Swift two empty ranges with different bounds are different values, and a set cannot say that.
             if ["ClosedRange", "Range"].contains(named.name.text) {
-                throw expressions.refuse(node, "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.")
+                guard let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
+                    case .type(let bound)? = arguments.first?.argument, try read(bound) == .int
+                else { throw expressions.refuse(node, "Use `Range<Int>` or `ClosedRange<Int>` for integer bounds.") }
+                return .range(named.name.text == "Range" ? .halfOpen : .closed)
             }
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int

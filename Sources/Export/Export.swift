@@ -252,7 +252,12 @@ extension Model {
         declarations += translate.typeDeclarations
         declarations.append(.define(names.typeInvariant, as: .conjunction(typed)))
 
-        declarations.insert(contentsOf: Prelude.closure(of: translate.prelude).map { $0.declaration(fresh: names.fresh) }, at: preludeAt)
+        var prelude: [TLADeclaration] = []
+        for definition in Prelude.closure(of: translate.prelude) {
+            if definition == .flatten { prelude.append(.recursive(definition.name, arity: 1)) }
+            prelude.append(definition.declaration(fresh: names.fresh))
+        }
+        declarations.insert(contentsOf: prelude, at: preludeAt)
         if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)

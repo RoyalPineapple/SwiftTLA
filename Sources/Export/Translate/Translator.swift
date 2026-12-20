@@ -124,6 +124,9 @@ final class Translator {
                 defined: Defined.all(translated.map(\.defined) + [distinct]))
         case .mapped(let variable, let collection, let body):
             let bound = names.locals[variable.index]
+            if case .range = collection.type {
+                return try range(collection, scope, as: .mapped(bound, self.expression(body, scope)))
+            }
             let source = try self.expression(collection, scope), each = try self.expression(body, scope)
             if case .set = collection.type {
                 return Translated(
@@ -163,7 +166,9 @@ final class Translator {
             return Translated(
                 tla: .except(whole.tla, field: try property(declared.fields[index].name), new.tla),
                 defined: Defined.all([whole.defined, new.defined]))
-        case .apply(.arrayElements, let operands):
+        case .apply(.rangeArray, let operands):
+            return try range(operands[0], scope, as: .array)
+        case .apply(.arrayElements, let operands), .apply(.rangeMembers, let operands):
             return try members(operands[0], scope)
         case .apply(.dictValues, let operands):
             let function = try self.expression(operands[0], scope)
@@ -213,8 +218,7 @@ final class Translator {
                 return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
             }
             // `1...3`: both bounds are written numbers in order, so there is nothing to ask.
-            let isRange = op == .closedRange || op == .halfOpenRange
-            if isRange, let low = operands[0].writtenNumber, let high = operands[1].writtenNumber, low <= high {
+            if expression.hasOrderedBounds {
                 return Translated(tla: rule.tla(values), defined: operandsDefined)
             }
             return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
@@ -277,10 +281,66 @@ final class Translator {
         return checked
     }
 
+    private enum RangeUse {
+        case members
+        case array
+        case mapped(TLAName, Translated)
+    }
+
+    /// Keep a range's bounds when it is stored. Use an interval to test membership and
+    /// an ascending sequence when Swift observes order. A literal needs no intermediate record.
+    private func range(_ value: Expr, _ scope: Scope, as use: RangeUse) throws(ExportDefect) -> Translated {
+        guard case .range(let bounds) = value.type else { throw ExportDefect("Expected an integer range") }
+        modules.insert(.integers)
+        let lower: TLA, upper: TLA, defined: TLA?
+        if case .apply(let op, let limits) = value.kind, op == .closedRange || op == .halfOpenRange {
+            let low = try expression(limits[0], scope), high = try expression(limits[1], scope)
+            lower = low.tla
+            upper = high.tla
+            let orderedBounds = value.hasOrderedBounds ? nil : op.rule.definedWhen?([lower, upper])
+            defined = Defined.all([low.defined, high.defined, orderedBounds])
+        } else {
+            let stored = try expression(value, scope)
+            lower = Op.lowerBound.rule.tla([stored.tla])
+            upper = Op.upperBound.rule.tla([stored.tla])
+            defined = stored.defined
+        }
+        let last = bounds == .closed ? upper : TLA.infix(.minus, upper, .int(1))
+        let members = TLA.infix(.range, lower, last)
+        if case .members = use { return Translated(tla: members, defined: defined) }
+
+        let width = TLA.infix(.minus, upper, lower)
+        let count = bounds == .closed ? TLA.infix(.plus, width, .int(1)) : width
+        let positions = TLA.infix(.range, .int(1), count)
+        let index = fresh("index")
+        let element = TLA.infix(.plus, lower, .infix(.minus, .name(index), .int(1)))
+        if case .mapped(let bound, let each) = use {
+            return Translated(tla: .function(index, in: positions, .letIn(bound, element, each.tla)),
+                defined: Defined.all([defined, Defined.forEach(bound, in: members, each.defined)]))
+        }
+        return Translated(tla: .function(index, in: positions, element), defined: defined)
+    }
+
     /// The members of a collection as a TLA+ set. A set is itself; a sequence is a function, so
     /// its elements are collected.
     func members(_ collection: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
+        if case .range = collection.type { return try range(collection, scope, as: .members) }
         guard case .array = collection.type else { return try expression(collection, scope) }
+        if case .mapped(let variable, let source, let body) = collection.kind, case .range = source.type {
+            let domain = try members(source, scope)
+            let inner = try expression(body, scope)
+            let bound = names.locals[variable.index]
+            return Translated(tla: .map(inner.tla, bound, in: domain.tla),
+                defined: Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)]))
+        }
+        if case .quantified(.filter, let variable, let source, let body) = collection.kind,
+            case .apply(.rangeArray, let operands) = source.kind {
+            let domain = try members(operands[0], scope)
+            let inner = try expression(body, scope)
+            let bound = names.locals[variable.index]
+            return Translated(tla: .filter(bound, in: domain.tla, inner.tla),
+                defined: Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)]))
+        }
         if case .allCases = collection.kind { return Translated(tla: values(of: collection.type.element!), defined: nil) }
         if case .arrayLiteral(let elements) = collection.kind {
             var parts: [Translated] = []
@@ -333,6 +393,10 @@ final class Translator {
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
         guard type.needsStructuralCheck else { return .infix(.isIn, value, values(of: type)) }
         switch type {
+        case .range:
+            let lower = Op.lowerBound.rule.tla([value]), upper = Op.upperBound.rule.tla([value])
+            let record = TLA.infix(.isIn, value, values(of: type))
+            return .infix(.and, record, .infix(.lessOrEqual, lower, upper))
         case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
             guard declared.recursive else { return tagged(value, declared) }
@@ -368,6 +432,7 @@ final class Translator {
     func values(of type: ModelType) -> TLA {
         switch type {
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
+        case .range: return .recordSet([(TLAName("lowerBound")!, values(of: .int)), (TLAName("upperBound")!, values(of: .int))])
         case .bool: return .name(TLAName("BOOLEAN")!)
         case .int:
             modules.insert(.integers)
@@ -397,7 +462,7 @@ extension ModelType {
         switch self {
         case .bool, .int, .string, .recursiveEnum: false
         case .enumeration(let declared): declared.tagged
-        case .dictionary, .totalMap: true
+        case .dictionary, .totalMap, .range: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
         case .record(let declared): declared.fields.contains { $0.type.needsStructuralCheck }
         }
@@ -405,6 +470,12 @@ extension ModelType {
 }
 
 extension Expr {
+    fileprivate var hasOrderedBounds: Bool {
+        guard case .apply(let op, let limits) = kind, op == .closedRange || op == .halfOpenRange,
+            let lower = limits[0].writtenNumber, let upper = limits[1].writtenNumber else { return false }
+        return lower <= upper
+    }
+
     /// The value of `3` or `-3` as written.
     fileprivate var writtenNumber: Int? {
         switch kind {

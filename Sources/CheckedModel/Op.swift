@@ -14,9 +14,10 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case intLess, intLessOrEqual, intGreater, intGreaterOrEqual
     case equal, notEqual
     case and, or, not
-    case closedRange
-    /// `a..<b`: like `a...b`, the set of its members.
-    case halfOpenRange
+    case closedRange, halfOpenRange, lowerBound, upperBound
+    /// Materialize a range as a set or as an ascending array.
+    case rangeMembers, rangeArray
+    case setFlatten, arrayFlatten
     case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty, setIsSubset
     /// `s.symmetricDifference(t)`; `s.min()!` and `s.max()!` on a set of `Int`, which trap on an
     /// empty set.
@@ -70,8 +71,20 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             operands == [.bool, .bool] ? .bool : nil
         case .not:
             operands == [.bool] ? .bool : nil
+        case .closedRange:
+            operands == [.int, .int] ? .range(.closed) : nil
         case .halfOpenRange:
-            operands == [.int, .int] ? .set(.int) : nil
+            operands == [.int, .int] ? .range(.halfOpen) : nil
+        case .lowerBound, .upperBound:
+            if operands.count == 1, case .range = operands[0] { .int } else { nil }
+        case .rangeMembers:
+            if operands.count == 1, case .range = operands[0] { .set(.int) } else { nil }
+        case .rangeArray:
+            if operands.count == 1, case .range = operands[0] { .array(.int) } else { nil }
+        case .arrayFlatten:
+            if operands.count == 1, case .array(.array(let element)) = operands[0] { .array(element) } else { nil }
+        case .setFlatten:
+            if operands.count == 1, case .set(.set(let element)) = operands[0] { .set(element) } else { nil }
         case .setIsSubset:
             if operands.count == 2, case .set = operands[0], operands[0] == operands[1] { .bool } else { nil }
         case .arrayConcat:
@@ -96,9 +109,6 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .dictionary(let key, _) = operands[0], key == operands[1] { operands[0] } else { nil }
         case .arrayDroppingFirst, .arrayRemovingFirst, .arrayDroppingLast, .arrayRemovingLast, .arrayReversed:
             if operands.count == 1, case .array = operands[0] { operands[0] } else { nil }
-        case .closedRange:
-            // `1...3` is the set of its members. Nothing in the subset reads a range's order.
-            operands == [.int, .int] ? .set(.int) : nil
         case .setContains:
             if operands.count == 2, case .set(let element) = operands[0], element == operands[1] { .bool } else { nil }
         case .setUnion, .setIntersection, .setSubtracting, .setSymmetricDifference:

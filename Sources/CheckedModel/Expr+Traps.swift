@@ -16,7 +16,7 @@ extension Op {
              .setSymmetricDifference, .arrayCount, .arrayAppending, .arrayDroppingLast, .arrayReversed, .arraySorted,
              .setSorted, .arrayConcat, .arrayDroppingFirst, .arrayElements, .dictLookup, .dictValueOrDefault,
              .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .fixedDomain, .optionalSome,
-             .optionalIsNil:
+             .optionalIsNil, .lowerBound, .upperBound, .rangeMembers, .rangeArray, .setFlatten, .arrayFlatten:
             false
         }
     }

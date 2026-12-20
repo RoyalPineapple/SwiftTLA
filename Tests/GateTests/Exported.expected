@@ -35,6 +35,7 @@ ParcelUnguarded violates eachIsSmall_defined
 PickPair ok 4
 Printer ok 55
 PrinterUnguarded violates print_defined
+RangeOrder ok 3
 ReachedChoice ok 6
 Relay ok 10
 Rounds ok 9

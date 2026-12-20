@@ -61,13 +61,15 @@ extension Op {
         case .and: Rule(tla: { .infix(.and, $0[0], $0[1]) })
         case .or: Rule(tla: { .infix(.or, $0[0], $0[1]) })
         case .not: Rule(tla: { .prefix(.not, $0[0]) })
-        // Swift traps when a range's lower bound is above its upper bound; TLA+ gives the empty set.
-        case .closedRange:
-            Rule(tla: { .infix(.range, $0[0], $0[1]) }, module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
-        case .halfOpenRange:
-            Rule(
-                tla: { .infix(.range, $0[0], .infix(.minus, $0[1], .int(1))) }, module: .integers,
-                definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
+        case .closedRange, .halfOpenRange:
+            Rule(tla: { .record([(TLAName("lowerBound")!, $0[0]), (TLAName("upperBound")!, $0[1])]) },
+                module: .integers, definedWhen: { .infix(.lessOrEqual, $0[0], $0[1]) })
+        case .lowerBound: Rule(tla: { .field($0[0], TLAName("lowerBound")!) })
+        case .upperBound: Rule(tla: { .field($0[0], TLAName("upperBound")!) })
+        // The translator reads a range's type to choose its last element.
+        case .rangeMembers, .rangeArray: Rule(tla: { $0[0] })
+        case .setFlatten: Rule(tla: { .prefix(.bigUnion, $0[0]) })
+        case .arrayFlatten: Rule(tla: { .call(Prelude.flatten.name, [$0[0]]) }, module: .sequences, prelude: .flatten)
         case .setIsSubset: Rule(tla: { .infix(.subsetOrEqual, $0[0], $0[1]) })
         case .arrayConcat: Rule(tla: { .infix(.concatenation, $0[0], $0[1]) }, module: .sequences)
         // `SubSeq` from 2 is the empty sequence when there is nothing after the first element.
