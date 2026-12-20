@@ -1,147 +1,97 @@
-/// The builder namespace for one enum declared with @Effects.
-public protocol TransitionEffects: Sendable {
-    associatedtype Declaration = Self
-    init()
-    static func describe(_ row: TransitionEffectObservation) throws -> String
-}
-
 public enum TransitionEffectError: Error, Sendable {
     case invalidRequest
 }
 
-/// A validated trace value. Labels are part of the method signature.
+/// A stored field at the boundary between members of different types.
+@_documentation(visibility: internal)
+public struct OutputField: Hashable, Sendable {
+    let label: String
+    let value: any TLAValueType
+
+    public init<Value: TLAValueType>(_ label: String, _ value: Value) {
+        self.label = label
+        self.value = value
+    }
+
+    public static func == (left: Self, right: Self) -> Bool {
+        func equal<Value: TLAValueType>(_ value: Value) -> Bool {
+            guard let other = right.value as? Value else { return false }
+            return Value._formallyEqual(value, other)
+        }
+        return left.label == right.label && type(of: left.value) == type(of: right.value) && equal(left.value)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(label)
+        func hash<Value: TLAValueType>(_ field: Value) { Value._formalHash(field, into: &hasher) }
+        hash(value)
+    }
+
+    var formalValue: TLAValue {
+        get throws {
+            guard value.sourceIssue == nil else { throw TransitionEffectError.invalidRequest }
+            return value.tlaValue
+        }
+    }
+}
+
+/// A committed output. Swift dispatches the original enum and compares its case and fields.
 public struct TransitionEffectObservation: Hashable, Sendable {
-    public enum Argument: Hashable, Sendable {
-        case integer(Int), string(String), boolean(Bool)
+    private let output: any Sendable
+    let baseName: String
+    public let arguments: [OutputField]
 
-        public init(tag: Int, integer: Int, string: String, boolean: Bool) throws {
-            switch tag {
-            case 0 where string.isEmpty && !boolean: self = .integer(integer)
-            case 1 where integer == 0 && !boolean: self = .string(string)
-            case 2 where integer == 0 && string.isEmpty: self = .boolean(boolean)
-            default: throw TransitionEffectError.invalidRequest
-            }
-        }
-    }
-    public let signature: String
-    public let arguments: [Argument]
-
-    public init(signature: String, arguments: [Argument]) {
-        self.signature = signature
-        self.arguments = arguments
+    @_documentation(visibility: internal)
+    public init<Output: Sendable>(_ output: Output, named name: String, fields: [OutputField]) {
+        self.output = output
+        baseName = name
+        arguments = fields
     }
 
-    public init(formalValue: TLAValue) throws {
-        guard case .tuple(let fields) = formalValue, fields.count == 2,
-              case .string(let signature) = fields[0], case .tuple(let arguments) = fields[1]
-        else { throw TransitionEffectError.invalidRequest }
-        self.signature = signature
-        self.arguments = try arguments.map {
-            guard case .tuple(let lanes) = $0, lanes.count == 4,
-                  case .int(let tag) = lanes[0], case .int(let integer) = lanes[1],
-                  case .string(let string) = lanes[2], case .bool(let boolean) = lanes[3]
-            else { throw TransitionEffectError.invalidRequest }
-            return try Argument(tag: tag, integer: integer, string: string, boolean: boolean)
+    func renamed(_ name: String) -> Self { Self(output, named: name, fields: arguments) }
+
+    @_documentation(visibility: internal)
+    public func value<Output>(as _: Output.Type) throws -> Output {
+        guard let typed = output as? Output else { throw TransitionEffectError.invalidRequest }
+        return typed
+    }
+
+    public static func == (left: Self, right: Self) -> Bool {
+        left.baseName == right.baseName && left.arguments == right.arguments
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(baseName)
+        hasher.combine(arguments)
+    }
+
+    var signature: String { baseName + "(" + arguments.map { $0.label + ":" }.joined() + ")" }
+
+    @_documentation(visibility: internal)
+    public var formalValue: TLAValue {
+        get throws {
+            let fields = try arguments.map { TLARecord.Field($0.label, try $0.formalValue) }
+            return .record(TLARecord([.init(baseName, fields.isEmpty ? .tuple([]) : .record(TLARecord(fields)))]))
         }
     }
 }
 
-public enum TransitionEffectOperand: Sendable {
-    case integer(StateExpr), string(StateExpr), boolean(StateExpr)
-
-    private static let argumentShape = FormalValueShape.tuple([.integer, .integer, .string, .boolean])
-    package static let requestsShape = FormalValueShape.sequence(.tuple([.string, .sequence(argumentShape)]))
-    // This spelling cannot be a Swift binding. The renderer allocates its formal name.
+package struct TransitionEffectCall {
     package static let root = "$swiftTLA.effects"
-    package static var empty: StateExpr { .assertView(.tupleLiteral([]), requestsShape) }
+    package static let empty = StateExpr.tupleLiteral([])
+    package let value: StateExpr
 
-    private var encoded: StateExpr {
-        let zero = StateExpr.int(0), empty = StateExpr.value(.string("")), off = StateExpr.bool(false)
-        switch self {
-        case .integer(let value): return .tupleLiteral([.int(0), value, empty, off])
-        case .string(let value): return .tupleLiteral([.int(1), zero, value, off])
-        case .boolean(let value): return .tupleLiteral([.int(2), zero, empty, value])
-        }
-    }
-
-    fileprivate static func request(signature: String, arguments: [Self]) -> StateExpr {
-        let values = StateExpr.assertView(.tupleLiteral(arguments.map(\.encoded)), .sequence(argumentShape))
-        return .tupleLiteral([.value(.string(signature)), values])
-    }
-}
-
-/// A call can be issued inside a step or inspected in a claim about the arriving transition.
-public struct TransitionEffectCall: Sendable {
-    private let value: StateExpr
-
-    public init(_ signature: String, arguments: [TransitionEffectOperand]) {
-        value = TransitionEffectOperand.request(signature: signature, arguments: arguments)
+    package init(_ name: String, fields: [StateRecordExpression.Field]) {
+        let payload = fields.isEmpty ? StateExpr.tupleLiteral([]) : .recordLiteral(.init(orderedFields: fields))
+        value = .recordLiteral(.init([name: payload]))
     }
 
     package var append: AlgorithmStatementModel {
-        let root = TransitionEffectOperand.root
-        return .set(target: .root(root), value: .tupleAppend(.variable(root), value))
+        .set(target: .root(Self.root), value: .tupleAppend(.variable(Self.root), value))
     }
 
-    public var wasOnlyRequest: Expr<Bool> {
-        Expr(.equal(.variable(TransitionEffectOperand.root),
-            .assertView(.tupleLiteral([value]), TransitionEffectOperand.requestsShape)))
-    }
-}
-
-/// The lane that holds one argument of a request.
-package enum TransitionEffectArgumentKind: Int, Sendable, Hashable {
-    case integer = 0, string, boolean
-
-    /// The Swift spelling of the payload type, for a diagnostic.
-    package var swiftType: String {
-        switch self {
-        case .integer: "Int"
-        case .string: "String"
-        case .boolean: "Bool"
-        }
-    }
-}
-
-/// One request as a step issues it: the statement that `TransitionEffectCall.append` builds, taken apart.
-package struct IssuedTransitionEffect: Sendable, Equatable {
-    package let signature: String
-    package let argumentKinds: [TransitionEffectArgumentKind]
-    /// The encoded arguments, unchanged.
-    fileprivate let arguments: StateExpr
-
-    /// Reads a statement that appends one request to `$swiftTLA.effects`. Any other statement gives nil.
-    package init?(_ statement: AlgorithmStatementModel) {
-        let root = TransitionEffectOperand.root
-        guard case .set(target: .root(root), value: .tupleAppend(.variable(root), .tupleLiteral(let parts))) = statement,
-              parts.count == 2, case .value(.string(let signature)) = parts[0],
-              case .assertView(.tupleLiteral(let encoded), _) = parts[1] else { return nil }
-        var kinds: [TransitionEffectArgumentKind] = []
-        for argument in encoded {
-            guard case .tupleLiteral(let lanes) = argument, lanes.count == 4, case .value(.int(let tag)) = lanes[0],
-                  let kind = TransitionEffectArgumentKind(rawValue: tag) else { return nil }
-            kinds.append(kind)
-        }
-        self.signature = signature
-        argumentKinds = kinds
-        arguments = parts[1]
-    }
-
-    /// The same request with another signature, appended to the sequence variable `root`.
-    package func append(to root: String, signature: String? = nil) -> AlgorithmStatementModel {
-        .set(target: .root(root), value: .tupleAppend(.variable(root),
-            .tupleLiteral([.value(.string(signature ?? self.signature)), arguments])))
-    }
-
-    /// The signature of a request value, for example the first member of a queue of requests.
-    package static func signature(of request: StateExpr) -> StateExpr {
-        .tupleAccess(request, 1)
-    }
-
-    /// One argument of a request value. `position` counts from zero.
-    package static func argument(_ position: Int, kind: TransitionEffectArgumentKind, of request: StateExpr) -> StateExpr {
-        // An argument is <<tag, integer, string, boolean>>. Formal positions count from one.
-        .tupleAccess(.tupleDynamicAccess(.tupleAccess(request, 2), .int(position + 1)), kind.rawValue + 2)
+    package var wasOnlyRequest: StateExpr {
+        .equal(.variable(Self.root), .tupleLiteral([value]))
     }
 }
 
@@ -158,7 +108,7 @@ package enum ProcessStepRequests {
     private static func collect(
         _ statements: [AlgorithmStatementModel], pending: [StateExpr], count: inout Int
     ) -> [AlgorithmStatementModel] {
-        let root = TransitionEffectOperand.root
+        let root = TransitionEffectCall.root
         var kept: [AlgorithmStatementModel] = []
         for index in statements.indices {
             let rest = Array(statements[(index + 1)...])
@@ -194,7 +144,7 @@ package enum ProcessStepRequests {
 
     /// Whether the end of the step's list of requests lies inside `statements`: they make a request or leave the step.
     private static func continues(_ statements: [AlgorithmStatementModel]) -> Bool {
-        let root = TransitionEffectOperand.root
+        let root = TransitionEffectCall.root
         return statements.contains { statement in
             switch statement {
             case .set(target: .root(root), value: .tupleAppend(.variable(root), _)), .goto, .stop, .return, .call: true
@@ -206,7 +156,6 @@ package enum ProcessStepRequests {
     }
 
     private static func assignment(_ requests: [StateExpr]) -> AlgorithmStatementModel {
-        .set(target: .root(TransitionEffectOperand.root), value: requests.isEmpty ? TransitionEffectOperand.empty
-            : .assertView(.tupleLiteral(requests), TransitionEffectOperand.requestsShape))
+        .set(target: .root(TransitionEffectCall.root), value: .tupleLiteral(requests))
     }
 }

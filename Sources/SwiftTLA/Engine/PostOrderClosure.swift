@@ -468,7 +468,7 @@ package struct PostOrderClosure {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -934,7 +934,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`nextRoot`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -960,7 +959,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -988,7 +986,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`enter`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1014,7 +1011,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1042,7 +1038,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`leave`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1069,7 +1064,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`copy`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1095,7 +1089,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1559,6 +1552,61 @@ package struct PostOrderClosure {
             case location5 = 5
             case location6 = 6
         }
+        public typealias SystemModel = PostOrderClosure
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var nextRoot: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextRoot)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var enter: SwiftTLA.SystemAction<Action> {
+                .init(Action.enter)
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var leave: SwiftTLA.SystemAction<Action> {
+                .init(Action.leave)
+            }
+            public var copy: SwiftTLA.SystemAction<Action> {
+                .init(Action.copy)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> PostOrderClosure {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: PostOrderClosure) throws -> Self {
+            Self(execution: Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: PostOrderClosure, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PostOrderClosure {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1660,7 +1708,7 @@ extension PostOrderClosure.State: SwiftTLA._AuthoredModelState {
 extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension PostOrderClosure: SwiftTLA.ModelDefinition {
+extension PostOrderClosure: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension PostOrderClosure {

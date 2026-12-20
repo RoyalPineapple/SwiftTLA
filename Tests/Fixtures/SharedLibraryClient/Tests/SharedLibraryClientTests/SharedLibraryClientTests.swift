@@ -39,7 +39,7 @@ struct SharedLibraryClientTests {
             Issue.record("Expected the source compiler to reject the missing SharedPhase linkage")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "nativeMachine.types.SharedPhase")
-            #expect(diagnostic.actual == "unregistered Swift type SharedPhase")
+            #expect(diagnostic.actual.hasPrefix("unregistered Swift type SharedPhase."))
         }
     }
 

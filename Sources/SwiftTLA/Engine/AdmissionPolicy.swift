@@ -507,7 +507,7 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
@@ -874,7 +874,6 @@ package struct AdmissionPolicy {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(viewFirst: _next.viewFirst, checkInitial: _next.checkInitial, beforeIdentity: _next.beforeIdentity, afterIdentity: _next.afterIdentity, claims: _next.claims, finding: _next.finding, sampled: _next.sampled, fingerprint: _next.fingerprint, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1216,6 +1215,43 @@ package struct AdmissionPolicy {
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
         }
+        public typealias SystemModel = AdmissionPolicy
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var decide: SwiftTLA.SystemAction<Action> {
+                .init(Action.decide)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> AdmissionPolicy {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: AdmissionPolicy) throws -> Self {
+            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: AdmissionPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> AdmissionPolicy {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: BeforeIdentity) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1440,7 +1476,7 @@ extension AdmissionPolicy.State: SwiftTLA._AuthoredModelState {
 extension AdmissionPolicy.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension AdmissionPolicy: SwiftTLA.ModelDefinition {
+extension AdmissionPolicy: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension AdmissionPolicy {

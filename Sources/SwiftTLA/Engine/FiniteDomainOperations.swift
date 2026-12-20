@@ -335,12 +335,6 @@ package struct FiniteDomainOperations {
             case `finishSample` = "finishSample"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `draw`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`draw`, declaring: Action.`draw`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -354,7 +348,7 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -627,7 +621,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -653,7 +646,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`enumerate`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -681,7 +673,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`finishEnumeration`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -707,7 +698,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`draw`(choice: _choice_13))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -735,7 +725,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`finishSample`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -761,7 +750,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1149,6 +1137,76 @@ package struct FiniteDomainOperations {
             case location4 = 4
             case location5 = 5
         }
+        public typealias SystemModel = FiniteDomainOperations
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var begin: SwiftTLA.SystemAction<Action> {
+                .init(Action.begin)
+            }
+            public var enumerate: SwiftTLA.SystemAction<Action> {
+                .init(Action.enumerate)
+            }
+            public var finishEnumeration: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishEnumeration)
+            }
+            public var draw: _SystemCall_draw<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .draw = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var finishSample: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishSample)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var draw: Self {
+                Self()
+            }
+        }
+        /// `draw` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_draw<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(choice _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
+                _lift.wrap(Action.draw(choice: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_draw<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> FiniteDomainOperations {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: FiniteDomainOperations) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: FiniteDomainOperations, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FiniteDomainOperations {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1241,7 +1299,7 @@ extension FiniteDomainOperations.State: SwiftTLA._AuthoredModelState {
 extension FiniteDomainOperations.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension FiniteDomainOperations: SwiftTLA.ModelDefinition {
+extension FiniteDomainOperations: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FiniteDomainOperations {

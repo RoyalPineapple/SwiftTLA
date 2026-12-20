@@ -62,6 +62,8 @@ package enum MacroExpansionHost {
     package struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
     package struct AuthoredStateMacro: AuthoredStateExpansion {}
     package struct FormalNameMacro: FormalNameExpansion {}
+    package struct LinkedMacro: LinkedExpansion {}
+    package struct OwnedMacro: OwnedExpansion {}
     package struct EffectsMacro: EffectsExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
@@ -97,7 +99,9 @@ package enum MacroExpansionHost {
         "Constraint": MacroSpec(type: FormalNameMacro.self),
         "ActionConstraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
-        "Wiring": MacroSpec(type: FormalNameMacro.self),
+        "Owned": MacroSpec(type: OwnedMacro.self),
+        "Linked": MacroSpec(type: LinkedMacro.self),
+        "Outputs": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "Fair": MacroSpec(type: FormalNameMacro.self),
         "Unfair": MacroSpec(type: FormalNameMacro.self),
@@ -161,7 +165,15 @@ extension MacroExpansionHost {
         return model
     }
 
-    /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, and optional extensions.
+    /// An enum marked `@Effects` and nothing else: the outputs of the file's model, which a model holding it wires.
+    private static func isEffectsEnum(_ item: CodeBlockItemSyntax.Item) -> Bool {
+        guard let enumeration = item.as(EnumDeclSyntax.self), enumeration.attributes.count == 1,
+              case .attribute(let attribute)? = enumeration.attributes.first, attribute.arguments == nil else { return false }
+        return attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text == "Effects"
+    }
+
+    /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, then extensions and the
+    /// model's `@Effects` enum.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
@@ -169,7 +181,9 @@ extension MacroExpansionHost {
         guard let original = declarations.first?.item.asProtocol(DeclGroupSyntax.self),
               original.is(StructDeclSyntax.self) || original.is(EnumDeclSyntax.self),
               let attribute = Self.modelAttribute(of: original),
-              declarations.dropFirst().allSatisfy({ $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true }) else {
+              declarations.dropFirst().allSatisfy({
+                  $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true || isEffectsEnum($0.item)
+              }) else {
             throw EngineExpansionError.unsupportedLayout
         }
         let modelUses = MacroUses(names: ["TLAModel"])

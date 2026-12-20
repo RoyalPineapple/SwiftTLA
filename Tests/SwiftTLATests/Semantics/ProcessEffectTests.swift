@@ -100,15 +100,16 @@ struct ProcessEffectTests {
         }
     }
 
-    @Test("A member's process step requests an output, and the wiring routes it like an action's")
+    @Test("A member's process step makes an output, and the model's @Outputs method takes it in that step")
     func memberProcessRequestIsRouted() throws {
-        #expect(Shift.Interleaving._systemInsideStepCount == 3)
+        #expect(Shift.Interleaving._systemInsideStepCount == 2)
         var shift = try Shift.Interleaving.makeMachine()
-        // The input, then the inside steps until the shift is quiet: `start`, `finish`, then the delivery to the tally.
+        // The input, then the inside steps until the shift is quiet: `start`, then `finish`, whose output the tally
+        // records inside it.
         #expect(try shift.send(.assign).isEmpty)
         let model = try shift._systemModel()
         #expect(model.worker.position == .finished)
         #expect(model.tally.count == 1)
-        #expect(shift.snapshot.queues.map(\.count) == [0])
+        #expect(shift.snapshot.queues.isEmpty)
     }
 }

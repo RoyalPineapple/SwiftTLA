@@ -7,8 +7,8 @@ and the authoring rules in the [root AGENTS.md](../AGENTS.md#one-way).
   for inputs and one `@Process` that awaits `@Step` methods for ordered turns.
   Plain functions are helpers. Let the compiler track process positions.
 - Declare outputs as an `@Effects` enum.
-- Two models that talk to each other are members of one model with a
-  `@Wiring` list ([Checking machines together](../Documentation/CheckingMachinesTogether.md)).
+- Two models that talk to each other are members of one model with an
+  `@Outputs` method for each ([Checking machines together](../Documentation/CheckingMachinesTogether.md)).
 - Use a generated machine or generated `Actor` for executable state.
 - Keep SwiftUI and Apple framework code as thin event and rendering adapters.
 - Keep formal state solely in the generated machine; `@State`, delegates, view

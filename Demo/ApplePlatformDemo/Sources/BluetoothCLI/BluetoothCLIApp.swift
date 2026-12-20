@@ -17,8 +17,8 @@ struct BluetoothCLI {
                 let requests = try device.send(action)
                 print("\(action) → \(device.state.phase.rawValue)" + requested(requests.map { "\($0)" }))
             }
-            // The two machines together. One send also delivers the messages between them, until the model is idle.
-            // Only the outputs that no wire carries leave it. Connect is enabled again once the device is disconnected.
+            // The two machines together. What one says to the other happens inside the same send; only the calls on
+            // CoreBluetooth leave the model. Connect is enabled again once the device is disconnected.
             var link = try BluetoothLink.Machine.makeMachine()
             let steps: [(String, BluetoothLink.Machine.Action)] = [
                 ("central poweredOn", .poweredOn), ("device connect", .connect),
@@ -55,7 +55,7 @@ struct BluetoothCLI {
         requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
     }
 
-    /// The outputs that leave `BluetoothLink`: the members' effects that it passes through.
+    /// The outputs that leave `BluetoothLink`: the calls on CoreBluetooth that its members ask for.
     private static func name(_ output: BluetoothLink.Machine.Output) -> String {
         switch output {
         case .startScanning: "startScanning"

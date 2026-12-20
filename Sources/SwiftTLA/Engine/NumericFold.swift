@@ -284,7 +284,7 @@ package struct NumericFold {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = NumericFold.State
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
@@ -581,7 +581,6 @@ package struct NumericFold {
                     try SwiftTLA._authoredStep($0.`cancel`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -608,7 +607,6 @@ package struct NumericFold {
                     try SwiftTLA._authoredStep($0.`accumulate`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -634,7 +632,6 @@ package struct NumericFold {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1024,6 +1021,49 @@ package struct NumericFold {
             case location1 = 1
             case location2 = 2
         }
+        public typealias SystemModel = NumericFold
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var cancel: SwiftTLA.SystemAction<Action> {
+                .init(Action.cancel)
+            }
+            public var accumulate: SwiftTLA.SystemAction<Action> {
+                .init(Action.accumulate)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> NumericFold {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: NumericFold) throws -> Self {
+            Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, position: _model.position, overflow: _model.overflow, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1085,7 +1125,7 @@ extension NumericFold.State: SwiftTLA._AuthoredModelState {
 extension NumericFold.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension NumericFold: SwiftTLA.ModelDefinition {
+extension NumericFold: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension NumericFold {

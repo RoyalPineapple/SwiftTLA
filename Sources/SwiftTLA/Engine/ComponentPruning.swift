@@ -323,12 +323,6 @@ package struct ComponentPruning {
             case `classify` = "classify"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `partitioned`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`partitioned`, declaring: Action.`partitioned`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -342,7 +336,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -708,7 +702,6 @@ package struct ComponentPruning {
                     try SwiftTLA._authoredStep($0.`partitioned`(count: _count_1))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -734,7 +727,6 @@ package struct ComponentPruning {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`advance`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -762,7 +754,6 @@ package struct ComponentPruning {
                     try SwiftTLA._authoredStep($0.`classify`(size: _size_18, verdict: _verdict_19, remaining: _remaining_20))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -788,7 +779,6 @@ package struct ComponentPruning {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1157,6 +1147,90 @@ package struct ComponentPruning {
             case location2 = 2
             case location3 = 3
         }
+        public typealias SystemModel = ComponentPruning
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var partitioned: _SystemCall_partitioned<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .partitioned = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var advance: SwiftTLA.SystemAction<Action> {
+                .init(Action.advance)
+            }
+            public var classify: _SystemCall_classify<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .classify = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var partitioned: Self {
+                Self()
+            }
+            public static var classify: Self {
+                Self()
+            }
+        }
+        /// `partitioned` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_partitioned<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(count _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
+                _lift.wrap(Action.partitioned(count: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_partitioned<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `classify` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_classify<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(size _a0: SwiftTLA.TLAValue.IntegerLiteralType, verdict _a1: Verdict, remaining _a2: SwiftTLA.TLAValue.IntegerLiteralType) -> Result {
+                _lift.wrap(Action.classify(size: _a0, verdict: _a1, remaining: _a2))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_classify<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> ComponentPruning {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: ComponentPruning) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, requested: _model.requested, budget: _model.budget, pending: _model.pending, position: _model.position, partitionCounts: _model.partitionCounts, lastVerdict: _model.lastVerdict, lastRemaining: _model.lastRemaining, reductionPending: _model.reductionPending, classified: _model.classified, accepted: _model.accepted, fairCount: _model.fairCount, rejectedCount: _model.rejectedCount)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: ComponentPruning, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ComponentPruning {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1287,7 +1361,7 @@ extension ComponentPruning.State: SwiftTLA._AuthoredModelState {
 extension ComponentPruning.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ComponentPruning: SwiftTLA.ModelDefinition {
+extension ComponentPruning: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension ComponentPruning {

@@ -196,15 +196,27 @@ extension CheckRequest.Interactions where Machine: _PublicActionChecking {
 }
 
 extension CheckRequest {
-    /// A search of a system of wired models.
+    /// A search of a model with members, from the starts of `configuration`.
     package init<Spec: SystemSpecification>(
-        _ name: String, label: String? = nil, checking: Set<Property>,
+        _ name: String, label: String? = nil, configuration: Spec.Configuration, checking: Set<Property>,
         expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
     where Machine == SystemMachine<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior,
-                  starts: { _ in .init(states: try Machine.initialMachines(), failures: []) })
+                  starts: { _ in .init(states: try Machine.initialMachines(configuration: configuration), failures: []) })
+        configurationValue = configuration
+    }
+
+    /// A search of a model with members and no configuration.
+    package init<Spec: SystemSpecification>(
+        _ name: String, label: String? = nil, checking: Set<Property>,
+        expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
+        checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
+    where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+        self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
+                  expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
+                  behavior: behavior)
     }
 }
 

@@ -1,0 +1,240 @@
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+struct CheckedOutputTLCTests {
+    struct Event: Decodable {
+        struct State: Decodable {
+            struct Binding: Decodable { let name: String, tla: String }
+            let bindings: [Binding]
+            var value: String {
+                bindings.sorted { $0.name < $1.name }.map {
+                    $0.name + "=" + $0.tla.filter { !$0.isWhitespace }
+                }.joined(separator: ",")
+            }
+        }
+        struct Action: Decodable { let name: String }
+        let type: String
+        let state: State?, source: State?, target: State?, action: Action?
+    }
+
+    /// Keep TLC's values and action names. Two bad transfers can still give the right count.
+    func graph(_ model: Model, count: Int) throws -> Set<String> {
+        let module = try model.exported()
+        let root = try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"])
+        let name = model.name.tla ?? model.name.swift
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data(module.tla.utf8).write(to: directory.appendingPathComponent(name + ".tla"))
+        try Data(module.configuration.utf8).write(to: directory.appendingPathComponent(name + ".cfg"))
+        let events = directory.appendingPathComponent("events.jsonl")
+        let log = directory.appendingPathComponent("tlc.log")
+        try Data().write(to: log)
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        let process = Process()
+        #if arch(arm64)
+        let arch = "arm64"
+        #else
+        let arch = "x86_64"
+        #endif
+        #if os(macOS)
+        let java = root + "/java-" + arch + "/Contents/Home/bin/java"
+        #else
+        let java = root + "/java-linux-" + arch + "/bin/java"
+        #endif
+        process.executableURL = URL(fileURLWithPath: java)
+        process.currentDirectoryURL = directory
+        process.standardOutput = handle
+        process.standardError = handle
+        process.arguments = ["-Xmx512m", "-Dswifttla.tlc.graph.path=\(events.path)",
+            "-Dswifttla.tlc.graph.run-id=\(UUID().uuidString)", "-Dswifttla.tlc.graph.case-id=\(name)",
+            "-cp", root + "/bridge.jar:" + root + "/downloads/stock-tlc/tla2tools.jar", "tlc2.TLC",
+            "-dump", "class,org.swifttla.conformance.LosslessStateWriter", "-workers", "1",
+            "-config", name + ".cfg", name + ".tla"]
+        try process.run()
+        process.waitUntilExit()
+        let stdout = try String(contentsOf: log, encoding: .utf8)
+        try #require(process.terminationStatus == 0, "\(stdout)\n\(module.tla)")
+        try #require(stdout.contains(" \(count) distinct states found"), "\(stdout)")
+        var result: Set<String> = []
+        for line in try Data(contentsOf: events).split(separator: 10) {
+            let event = try JSONDecoder().decode(Event.self, from: Data(line))
+            switch event.type {
+            case "initial": result.insert(try #require(event.state).value)
+            case "transition":
+                let from = try #require(event.source).value
+                let to = try #require(event.target).value
+                let action = try #require(event.action).name
+                result.insert("\(from) -\(action)-> \(to)")
+            default: break
+            }
+        }
+        return result
+    }
+
+    func sender(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("SwiftTLATests/Semantics/CheckedPayloadFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let input = original.isEmpty ? source : source.replacingOccurrences(of: original, with: mutant)
+        let result = Gate.check(source: input, file: file.path)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        return try #require(result.models.first { $0.name.swift == name })
+    }
+
+    @Test func literalContext() throws {
+        let start = "requestedEffects=<<>>,sent=FALSE"
+        let end = "requestedEffects=<<[empty|->[items|-><<>>,names|-><<>>,status|->None]]>>,sent=TRUE"
+        let model = try sender("EmptySender")
+        #expect(try graph(model, count: 2) == Set([start, "\(start) -begin-> \(end)", "\(end) -begin-> \(end)"]))
+    }
+
+    @Test func exactArrivals() throws {
+        let start = "requestedEffects=<<>>,sent=FALSE"
+        let array: Set<String> = [start,
+            "\(start) -send-> requestedEffects=<<[send|->[items|-><<1,2>>]]>>,sent=TRUE",
+            "\(start) -send-> requestedEffects=<<[send|->[items|-><<2,1>>]]>>,sent=TRUE"]
+        let batch: Set<String> = [start,
+            "\(start) -send-> requestedEffects=<<[dispatched|->[batch|->[items|-><<1,2>>]]]>>,sent=TRUE",
+            "\(start) -send-> requestedEffects=<<[dispatched|->[batch|->[items|-><<2,1>>]]]>>,sent=TRUE"]
+        #expect(try graph(sender("ParcelSender"), count: 3) == array)
+        #expect(try graph(sender("BatchSender"), count: 3) == batch)
+        let mutations = [("Array(items.dropLast())", ["<<1>>", "<<2>>"]),
+                         ("items + [items[1]]", ["<<1,2,2>>", "<<2,1,1>>"])]
+        for (value, pairs) in mutations {
+            let changed = try sender("ParcelSender", replacing: "effects.send(items: items)", with: "effects.send(items: \(value))")
+            let observed = try graph(changed, count: 3)
+            #expect(observed != array)
+            #expect(observed == Set([start] + pairs.map {
+                "\(start) -send-> requestedEffects=<<[send|->[items|->\($0)]]>>,sent=TRUE"
+            }))
+        }
+    }
+}
+
+extension CheckedOutputTLCTests {
+    /// The member reader supplies these checked bindings and handler body.
+    func routedBatch(linked: Bool) throws -> Model {
+        let span = SourceSpan(file: "Batches.swift", utf8: 0..<1)
+        let batch = ModelType.Record(name: "Batch", fields: [.init(name: "items", type: .array(.int))])
+        let family = ModelType.Enumeration(name: "Shipment", cases: [
+            .init(name: "sent", text: "sent", fields: [.init(name: "batch", type: .record(batch))]),
+            .init(name: "stop", text: "stop")
+        ])
+        let done = FieldID(0), received = FieldID(1), pending = FieldID(2)
+        let output = Expr.local(LocalID(0), .enumeration(family), at: span)
+        let payload = try Expr.caseField(output, 0, 0, at: span)
+        let handler = OutputRoute.Handler(parameter: LocalID(0), body: [
+            .branch(try .isCase(output, 0, at: span), then: [
+                .assign(received, try .recordField(payload, 0, at: span), span)
+            ], else: [], span)
+        ])
+        var fields: [Model.Field] = [
+            .init(name: Name("done"), type: .bool, start: .value(.bool(false, at: span)), span: span),
+            .init(name: Name("received"), type: .array(.int), start: .value(try .arrayLiteral([], of: .int, at: span)), span: span)
+        ]
+        let route: OutputRoute
+        var actions: [Model.Action] = []
+        if linked {
+            let queue = try OutputRoute.Queue(field: pending, capacity: 1, family: family)
+            let empty = try Expr.arrayLiteral([], of: .enumeration(family), at: span)
+            fields.append(.init(name: Name("pending"), type: empty.type, start: .value(empty), span: span))
+            route = .linked(queue)
+            actions.append(.init(name: Name("deliver"), parameters: [], fairness: .none,
+                body: try queue.deliver(to: handler, at: span), span: span))
+        } else {
+            route = .owned(handler)
+        }
+        let one = Expr.int(1, at: span), two = Expr.int(2, at: span)
+        let items = try Expr.conditional(.parameter(ParameterID(0), .bool, at: span),
+            .arrayLiteral([two, one], of: .int, at: span), .arrayLiteral([one, two], of: .int, at: span), at: span)
+        let message = try Expr.enumCase(family, 0, values: [.record(batch, [items], at: span)], at: span)
+        let body: [Stmt] = [
+            .when(try .apply(.not, [.field(done, .bool, at: span)], at: span), span),
+            .assign(done, .bool(true, at: span), span)
+        ] + (try route.emit(message, at: span))
+        actions.append(.init(name: Name("send"), parameters: [
+            .init(name: Name("reverse"), type: .bool, domain: .wholeType, span: span)
+        ], fairness: .none, body: body, span: span))
+        return try Model(name: Name(linked ? "LinkedBatch" : "OwnedBatch"), span: span, constants: [], fields: fields,
+            locals: [.init(name: Name("output"), type: output.type, span: span)], actions: actions, claims: [])
+    }
+
+    @Test func ownedAndQueuedTransfers() throws {
+        let owned = "done=FALSE,received=<<>>"
+        let linked = "done=FALSE,pending=<<>>,received=<<>>"
+        var direct = Set([owned]), queued = Set([linked])
+        for pair in ["<<1,2>>", "<<2,1>>"] {
+            direct.insert("\(owned) -send-> done=TRUE,received=\(pair)")
+            let waiting = "done=TRUE,pending=<<[sent|->[batch|->[items|->\(pair)]]]>>,received=<<>>"
+            queued.insert("\(linked) -send-> \(waiting)")
+            queued.insert("\(waiting) -deliver-> done=TRUE,pending=<<>>,received=\(pair)")
+        }
+        #expect(try graph(routedBatch(linked: false), count: 3) == direct)
+        #expect(try graph(routedBatch(linked: true), count: 5) == queued)
+    }
+}
+
+extension CheckedOutputTLCTests {
+    @Test func recursiveValuesAndNullaryCases() throws {
+        let source = """
+        enum Packet: Hashable, Sendable { case data(items: [Int]), stop }
+        @Effects enum Out: Sendable {
+            case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
+            case stop
+        }
+        @TLAModel(effects: Out.self)
+        struct Messages {
+            var sent = false
+            @Action mutating func send() throws {
+                try #when(!sent)
+                effects.share(members: [2, 1], words: [1: "one"], packet: .data(items: [1, 1]), note: nil)
+                effects.stop()
+                sent = true
+            }
+        }
+        """
+        let result = Gate.check(source: source, file: "Messages.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let start = "requestedEffects=<<>>,sent=FALSE"
+        let fields = #"members|->{1,2},words|-><<"one">>,packet|->[data|->[items|-><<1,1>>]],note|->None"#
+        let end = "requestedEffects=<<[share|->[\(fields)]],[stop|-><<>>]>>,sent=TRUE"
+        #expect(try graph(model, count: 2) == Set([start, "\(start) -send-> \(end)"]))
+    }
+}
+
+extension CheckedOutputTLCTests {
+    @Test func overloadedCasesAndArrivalClaims() throws {
+        let source = """
+        @Effects enum Out: Sendable { case send(items: [Int]), send(note: String) }
+        @TLAModel(effects: Out.self)
+        struct Replies {
+            var stage = 0
+            @Action mutating func begin() throws {
+                try #when(stage == 0)
+                effects.send(items: [3, 5])
+                stage = 1
+            }
+            @Action mutating func finish() throws {
+                try #when(stage == 1)
+                effects.send(note: "ok")
+                stage = 2
+            }
+            @Invariant var exact: Bool { stage != 1 || effects.send(items: [3, 5]).wasOnlyRequest }
+        }
+        """
+        let result = Gate.check(source: source, file: "Replies.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let start = "requestedEffects=<<>>,stage=0"
+        let first = "requestedEffects=<<[send|->[items|-><<3,5>>]]>>,stage=1"
+        let last = #"requestedEffects=<<[send|->[note|->"ok"]]>>,stage=2"#
+        #expect(try graph(model, count: 3) == Set([start, "\(start) -begin-> \(first)", "\(first) -finish-> \(last)"]))
+    }
+}

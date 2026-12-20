@@ -17,10 +17,25 @@ struct ThreeInitialChoices {
 
 @TLAModel
 struct InitialProductSystem {
-    private(set) var left = TwoInitialChoices()
-    private(set) var right = ThreeInitialChoices()
-    @Wiring var wires: Wires<Self> {
-        Ignored(\.left, .announced)
-        Ignored(\.right, .announced)
+    @Owned private(set) var left = TwoInitialChoices()
+    @Owned private(set) var right = ThreeInitialChoices()
+
+    @Action mutating func announce() {
+        left.announce()
+        right.announce()
+    }
+
+    @Outputs(of: \Self.left)
+    private mutating func leftSaid(_ output: InitialChoiceOut) {
+        switch output {
+        case .announced: break
+        }
+    }
+
+    @Outputs(of: \Self.right)
+    private mutating func rightSaid(_ output: InitialChoiceOut) {
+        switch output {
+        case .announced: break
+        }
     }
 }

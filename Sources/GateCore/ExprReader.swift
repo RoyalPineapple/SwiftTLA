@@ -5,6 +5,9 @@ import SwiftTLACheckedModel
 /// not a case is refused at its own source range.
 struct ExprReader {
     let file: String
+    var modelName: String?
+    var readsArrival = false
+    var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The enums that can be named: the model's own and the file's.
     var enums: [String: EnumReader.Declared] = [:]
     /// The structs of stored properties that can be named.
@@ -14,13 +17,13 @@ struct ExprReader {
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
-            file: file,
+            file: declarationFiles[node.root.id] ?? file,
             utf8: node.positionAfterSkippingLeadingTrivia.utf8Offset..<node.endPositionBeforeTrailingTrivia.utf8Offset)
     }
 
     func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { Refusal(message: message, span: span(node)) }
 
-    /// `expecting` is the type the place wants, when it has one. Only `nil` needs it.
+    /// The surrounding type gives context to nil, empty collections and enum cases.
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {
         let at = span(node)
         let value = try bare(node, &scope, expecting: expecting)
@@ -175,15 +178,58 @@ struct ExprReader {
     }
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
-        guard let index = declared.cases.firstIndex(where: { $0.name == name }) else {
+        guard let index = declared.cases.firstIndex(where: { $0.name == name && $0.fields.isEmpty }) else {
             throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
         }
         let at = span(node)
         return try malformed(node) { () throws(Expr.Malformed) in try .enumCase(declared, index, at: at) }
     }
 
+    struct Output {
+        let field: FieldID
+        let list: Expr
+        let value: Expr
+    }
+
+    func output(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Output? {
+        let at = span(call)
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects",
+            scope.reference("effects", at: at) == nil,
+            let (field, type) = scope.field("$effects"), case .array(.enumeration(let family)) = type else { return nil }
+        return Output(field: field, list: .field(field, type, at: at),
+            value: try construct(family, member.declName.baseName.text, call, &scope))
+    }
+
+    private func construct(_ family: ModelType.Enumeration, _ name: String, _ call: FunctionCallExprSyntax,
+                           _ scope: inout Scope) throws(Refusal) -> Expr {
+        let labels = call.arguments.enumerated().map { $0.element.label?.text ?? "value\($0.offset)" }
+        guard let index = family.cases.firstIndex(where: { $0.name == name && $0.fields.map(\.name) == labels }),
+            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+            throw refuse(call, "Check the case and arguments of \(family.name).\(name).")
+        }
+        var values: [Expr] = []
+        for (field, argument) in zip(family.cases[index].fields, call.arguments) {
+            let value = try read(argument.expression, &scope, expecting: field.type)
+            guard value.type == field.type else {
+                throw refuse(argument.expression, "\(field.name) needs \(field.type), got \(value.type).")
+            }
+            values.append(value)
+        }
+        return try malformed(call) { () throws(Expr.Malformed) in try .enumCase(family, index, values: values, at: span(call)) }
+    }
+
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
+        if name == "wasOnlyRequest", let call = access.base?.as(FunctionCallExprSyntax.self),
+            let output = try output(call, &scope) {
+            guard readsArrival else { throw refuse(access, "Read `wasOnlyRequest` in a state claim.") }
+            let at = span(access)
+            let one = try malformed(call) { () throws(Expr.Malformed) in
+                try .arrayLiteral([output.value], of: output.value.type, at: at)
+            }
+            return try apply(.equal, [output.list, one], access, at)
+        }
         guard let base = access.base else {
             // `.name`: the place says which enum.
             var wanted = expecting
@@ -283,6 +329,17 @@ struct ExprReader {
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            let name = member.declName.baseName.text
+            if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text] {
+                return try construct(family.type, name, call, &scope)
+            }
+            var wanted = expecting
+            if case .optional(let wrapped) = wanted { wanted = wrapped }
+            if member.base == nil, case .enumeration(let family) = wanted {
+                return try construct(family, name, call, &scope)
+            }
+        }
         // `Set(1...3)`: a range is already the set of its members. `Set([a, b])` is a set
         // literal, and `Set(array)` is the array's elements.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,
@@ -604,7 +661,9 @@ extension Expr {
     /// A literal or an enum case: two of them are equal exactly when they are written the same.
     var isLiteralValue: Bool {
         switch kind {
-        case .bool, .int, .string, .enumCase: true
+        case .bool, .int, .string: true
+        case .enumCase:
+            if case .enumeration(let declared) = type { !declared.tagged } else { false }
         default: false
         }
     }

@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// A sender pushes up to three messages to a receiver over one wire. The three models differ only in the wire's
-// capacity. The claim fails only when three messages wait before any delivery.
+// A linked sender pushes up to three messages to a receiver. The three models differ only in how many of the sender's
+// outputs may wait for the model's `@Outputs` method. The claim fails only when three wait before any is taken.
 
 @Effects enum PushOut: Hashable, Sendable { case message }
 
@@ -29,39 +29,57 @@ struct CapacityReceiver {
 
 @TLAModel
 struct WireCapacityOne {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Linked var sender = CapacitySender()
+    @Owned private(set) var receiver = CapacityReceiver()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sender, .message, to: \.receiver, .receive)
-        Passthrough(\.sender, .push)
+    @Action mutating func push() throws {
+        try $sender.send(.push)
     }
 
-    @Invariant var noThreeWaiting: Bool { sender.pushes < 3 || receiver.deliveries > 0 }
+    @Outputs(of: \Self.$sender)
+    private mutating func senderSaid(_ output: PushOut) throws {
+        switch output {
+        case .message: try receiver.receive()
+        }
+    }
+
+    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
 }
 
 @TLAModel
 struct WireCapacityTwo {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Linked var sender = CapacitySender()
+    @Owned private(set) var receiver = CapacityReceiver()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sender, .message, to: \.receiver, .receive, capacity: 2)
-        Passthrough(\.sender, .push)
+    @Action mutating func push() throws {
+        try $sender.send(.push)
     }
 
-    @Invariant var noThreeWaiting: Bool { sender.pushes < 3 || receiver.deliveries > 0 }
+    @Outputs(of: \Self.$sender, capacity: 2)
+    private mutating func senderSaid(_ output: PushOut) throws {
+        switch output {
+        case .message: try receiver.receive()
+        }
+    }
+
+    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
 }
 
 @TLAModel
 struct WireCapacityThree {
-    private(set) var sender = CapacitySender()
-    private(set) var receiver = CapacityReceiver()
+    @Linked var sender = CapacitySender()
+    @Owned private(set) var receiver = CapacityReceiver()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sender, .message, to: \.receiver, .receive, capacity: 3)
-        Passthrough(\.sender, .push)
+    @Action mutating func push() throws {
+        try $sender.send(.push)
     }
 
-    @Invariant var noThreeWaiting: Bool { sender.pushes < 3 || receiver.deliveries > 0 }
+    @Outputs(of: \Self.$sender, capacity: 3)
+    private mutating func senderSaid(_ output: PushOut) throws {
+        switch output {
+        case .message: try receiver.receive()
+        }
+    }
+
+    @Invariant var noThreeWaiting: Bool { look($sender.pushes) < 3 || receiver.deliveries > 0 }
 }

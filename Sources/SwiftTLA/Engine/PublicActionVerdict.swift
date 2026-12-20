@@ -219,7 +219,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -485,7 +485,6 @@ package struct PublicActionVerdict {
                     try SwiftTLA._authoredStep($0.`inspect`(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(expectedKind: _next.expectedKind, observedKind: _next.observedKind, payloadMatches: _next.payloadMatches, snapshotUnchanged: _next.snapshotUnchanged, evaluated: _next.evaluated, verdict: _next.verdict))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -511,7 +510,6 @@ package struct PublicActionVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(expectedKind: _next.expectedKind, observedKind: _next.observedKind, payloadMatches: _next.payloadMatches, snapshotUnchanged: _next.snapshotUnchanged, evaluated: _next.evaluated, verdict: _next.verdict))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -850,6 +848,10 @@ package struct PublicActionVerdict {
         }
         public typealias SystemModel = PublicActionVerdict
         public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
         /// The model's actions, as a model holding it names them.
         @dynamicMemberLookup
         public struct SystemActions: Sendable {
@@ -883,17 +885,6 @@ package struct PublicActionVerdict {
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_inspect<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            public typealias inspect = (expected: Kind, observed: Kind, matches: SwiftTLA.TLAValue.BooleanLiteralType, unchanged: SwiftTLA.TLAValue.BooleanLiteralType)
-            public static func _decode_inspect(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> inspect {
-                try (expected: SwiftTLA._systemDeliveryValue(_arguments, 0), observed: SwiftTLA._systemDeliveryValue(_arguments, 1), matches: SwiftTLA._systemDeliveryValue(_arguments, 2), unchanged: SwiftTLA._systemDeliveryValue(_arguments, 3))
             }
         }
         @_documentation(visibility: internal)

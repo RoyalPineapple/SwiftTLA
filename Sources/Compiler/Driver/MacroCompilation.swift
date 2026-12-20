@@ -206,18 +206,18 @@ package struct GeneratedSurface: Sendable {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
-    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
-    /// with no Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
+    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
+    /// neither (the own part of a model whose only own steps are `@Outputs` methods),
+    /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
-              !isParameterlessRefinementTarget else { return false }
+        guard namespace, !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in
             state.contains(variable.id) || hasProcess
-                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectOperand.root)
+                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectCall.root)
         }
     }
     let api: GeneratedMachineAPI
@@ -281,7 +281,7 @@ package final class MacroCompilation: Sendable {
         }
         for variable in program.layout.variables {
             let declaration = variable.declaration
-            if declaration.origin == .source || declaration.name == TransitionEffectOperand.root
+            if declaration.origin == .source || declaration.name == TransitionEffectCall.root
                 || (declaration.origin == .programCounter && authored.process != nil)
                 || isProcedureVariable(variable, program: program, calls: authored.process?.procedures) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
@@ -579,16 +579,6 @@ package final class MacroCompilation: Sendable {
             return (action.swiftIdentifier.filter { $0 != "`" }, positions)
         }
     }
-
-    package var authoredDeliveryPayloadActions: [String] {
-        api.actions.compactMap { action in
-            let bindings = program[action.compiledAction].bindings.filter { action[$0.binder].isPublic }
-            guard !bindings.isEmpty, bindings.allSatisfy({ SystemFormalNames.isDeliveryPayloadType($0.generatedSwiftType) }) else {
-                return nil
-            }
-            return action.swiftIdentifier.filter { $0 != "`" }
-        }
-    }
 }
 
 /// The Swift backend's entry point: emits a model's generated Swift members through `SwiftEmitter`.
@@ -642,7 +632,10 @@ package enum SwiftBackend {
                 ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
         }
         if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
-        if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
+        if compilation.isSystemMember {
+            conformance += compilation.program.layout.parameters.isEmpty
+                ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
+        }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

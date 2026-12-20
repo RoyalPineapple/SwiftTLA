@@ -413,7 +413,7 @@ struct ExplorationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = ExplorationControl.State
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
@@ -766,7 +766,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`admitInitial`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -792,7 +791,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`initialOverBudget`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -820,7 +818,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialViolation`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -846,7 +843,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`initialReachability`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -874,7 +870,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`initialEvaluationFailure`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -900,7 +895,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishAdmission`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -928,7 +922,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`noInitialStates`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -954,7 +947,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`startLayer`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -982,7 +974,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`takeSource`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1008,7 +999,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`discoverSuccessor`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1036,7 +1026,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`successorOverBudget`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1062,7 +1051,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`successorViolation`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1090,7 +1078,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`successorReachability`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1116,7 +1103,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`successorEvaluationFailure`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1144,7 +1130,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`recordEvaluationFailure`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1170,7 +1155,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishSource`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1198,7 +1182,6 @@ struct ExplorationControl {
                     try SwiftTLA._authoredStep($0.`exhaust`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1224,7 +1207,6 @@ struct ExplorationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`exhaustAfterFailure`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, discovered: _next.discovered, head: _next.head, layerStart: _next.layerStart, layerEnd: _next.layerEnd, level: _next.level, visiting: _next.visiting, failureRecorded: _next.failureRecorded))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1762,6 +1744,94 @@ struct ExplorationControl {
             case location16 = 16
             case location17 = 17
         }
+        public typealias SystemModel = ExplorationControl
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var admitInitial: SwiftTLA.SystemAction<Action> {
+                .init(Action.admitInitial)
+            }
+            public var initialOverBudget: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialOverBudget)
+            }
+            public var initialViolation: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialViolation)
+            }
+            public var initialReachability: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialReachability)
+            }
+            public var initialEvaluationFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.initialEvaluationFailure)
+            }
+            public var finishAdmission: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishAdmission)
+            }
+            public var noInitialStates: SwiftTLA.SystemAction<Action> {
+                .init(Action.noInitialStates)
+            }
+            public var startLayer: SwiftTLA.SystemAction<Action> {
+                .init(Action.startLayer)
+            }
+            public var takeSource: SwiftTLA.SystemAction<Action> {
+                .init(Action.takeSource)
+            }
+            public var discoverSuccessor: SwiftTLA.SystemAction<Action> {
+                .init(Action.discoverSuccessor)
+            }
+            public var successorOverBudget: SwiftTLA.SystemAction<Action> {
+                .init(Action.successorOverBudget)
+            }
+            public var successorViolation: SwiftTLA.SystemAction<Action> {
+                .init(Action.successorViolation)
+            }
+            public var successorReachability: SwiftTLA.SystemAction<Action> {
+                .init(Action.successorReachability)
+            }
+            public var successorEvaluationFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.successorEvaluationFailure)
+            }
+            public var recordEvaluationFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.recordEvaluationFailure)
+            }
+            public var finishSource: SwiftTLA.SystemAction<Action> {
+                .init(Action.finishSource)
+            }
+            public var exhaust: SwiftTLA.SystemAction<Action> {
+                .init(Action.exhaust)
+            }
+            public var exhaustAfterFailure: SwiftTLA.SystemAction<Action> {
+                .init(Action.exhaustAfterFailure)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> ExplorationControl {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: ExplorationControl) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: ExplorationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExplorationControl {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1881,7 +1951,7 @@ extension ExplorationControl.State: SwiftTLA._AuthoredModelState {
 extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ExplorationControl: SwiftTLA.ModelDefinition {
+extension ExplorationControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension ExplorationControl {

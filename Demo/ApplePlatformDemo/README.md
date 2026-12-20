@@ -118,16 +118,16 @@ The first command prints nearby peripherals. The second walks through the same g
 
 ### The central and a device, checked together
 
-`BluetoothLink` holds both struct models as members and declares two wires in its `@Wiring` list. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
+`BluetoothLink` holds both struct models as `@Owned` members and takes each one's outputs in an `@Outputs` method. A device does not open its own connection: it issues `requestLink`, which reaches the central as `linkRequested` inside the same step. The central opens the connection, or answers `connectionsLost`, which reaches the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
 
 ```swift
-Wire(\.device, .requestLink, to: \.central, .linkRequested, capacity: 2)
-Wire(\.central, .connectionsLost, to: \.device, .disconnect, capacity: 2)
+case .requestLink: central.linkRequested()
+case .connectionsLost: if device.phase != .disconnected { try device.disconnect() }
 ```
 
-[The check](Tests/ApplePlatformDemoTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps and of the deliveries. It holds one rule over both: when the model is idle, a device that is not disconnected needs a powered radio. Delete `effects.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the request is delivered, the radio resets, and the device keeps its connection.
+[The check](Tests/ApplePlatformDemoTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps. It holds one rule over both: a device that is not disconnected needs a powered radio. Delete `effects.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the central takes its request, the radio resets, and the device keeps its connection.
 
-The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the message that crossed, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
+The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the notice that reached the device, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
 
 ## Capture a clip
 

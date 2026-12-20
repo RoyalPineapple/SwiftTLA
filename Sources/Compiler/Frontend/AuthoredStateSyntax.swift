@@ -157,7 +157,7 @@ package struct AuthoredStateField {
                 // `var phone = Phone()` holds another model: a member, which only the wiring can hold.
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type. "
                     + "If '\(identifier.sourceIdentifierName)' holds another model, it is a member: "
-                    + "name it in the model's @Wiring.", source: binding)
+                    + "mark it @Owned or @Linked.", source: binding)
             } else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding)
             }

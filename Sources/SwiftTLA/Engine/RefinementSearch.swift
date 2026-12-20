@@ -585,18 +585,6 @@ package struct RefinementSearch {
             case `answerFairBehavior` = "answerFairBehavior"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `answerTransition`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerTransition`, declaring: Action.`answerTransition`)
-            }
-            public static var `answerFairness`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerFairness`, declaring: Action.`answerFairness`)
-            }
-            public static var `answerFairBehavior`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerFairBehavior`, declaring: Action.`answerFairBehavior`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -610,7 +598,7 @@ package struct RefinementSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = RefinementSearch.State
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
@@ -1041,7 +1029,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`scanInitial`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1067,7 +1054,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scanEdge`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1095,7 +1081,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`answerTransition`(allowed: _allowed_22))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1121,7 +1106,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerFairness`(holds: _holds_30))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1149,7 +1133,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`answerFairBehavior`(exists: _exists_39))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1175,7 +1158,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1647,6 +1629,116 @@ package struct RefinementSearch {
             case location4 = 4
             case location5 = 5
         }
+        public typealias SystemModel = RefinementSearch
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var scanInitial: SwiftTLA.SystemAction<Action> {
+                .init(Action.scanInitial)
+            }
+            public var scanEdge: SwiftTLA.SystemAction<Action> {
+                .init(Action.scanEdge)
+            }
+            public var answerTransition: _SystemCall_answerTransition<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerTransition = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var answerFairness: _SystemCall_answerFairness<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerFairness = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var answerFairBehavior: _SystemCall_answerFairBehavior<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerFairBehavior = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var answerTransition: Self {
+                Self()
+            }
+            public static var answerFairness: Self {
+                Self()
+            }
+            public static var answerFairBehavior: Self {
+                Self()
+            }
+        }
+        /// `answerTransition` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerTransition<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(allowed _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerTransition(allowed: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerTransition<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `answerFairness` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerFairness<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerFairness(holds: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerFairness<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `answerFairBehavior` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerFairBehavior<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(exists _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerFairBehavior(exists: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerFairBehavior<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> RefinementSearch {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: RefinementSearch) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: RefinementSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> RefinementSearch {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -1835,7 +1927,7 @@ extension RefinementSearch.State: SwiftTLA._AuthoredModelState {
 extension RefinementSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension RefinementSearch: SwiftTLA.ModelDefinition {
+extension RefinementSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension RefinementSearch {

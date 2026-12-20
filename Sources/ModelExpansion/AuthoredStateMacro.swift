@@ -127,10 +127,18 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
-        case "Wiring":
+        case "Owned":
+            let name = node.attributeName.trimmedDescription
             guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
-                  variable.bindings.first?.accessorBlock != nil, isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Wiring on a computed property of a @TLAModel struct.", source: node)
+                  variable.bindings.first?.accessorBlock == nil, isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @\(name) on a stored property of a @TLAModel struct that holds "
+                    + "another model.", source: node)
+            }
+            return []
+        case "Outputs":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Outputs(of: \\Self.member) on a method of a @TLAModel struct.",
+                    source: node)
             }
             return []
         case "ActionConstraint":

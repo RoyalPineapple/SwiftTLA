@@ -340,7 +340,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -636,7 +636,6 @@ package struct TemporalEvidence {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(missing: _next.missing, request: _next.request, decision: _next.decision, validIdentity: _next.validIdentity, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -662,7 +661,6 @@ package struct TemporalEvidence {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(missing: _next.missing, request: _next.request, decision: _next.decision, validIdentity: _next.validIdentity, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -994,6 +992,46 @@ package struct TemporalEvidence {
             case location0 = 0
             case location1 = 1
         }
+        public typealias SystemModel = TemporalEvidence
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var decide: SwiftTLA.SystemAction<Action> {
+                .init(Action.decide)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> TemporalEvidence {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: TemporalEvidence) throws -> Self {
+            Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: TemporalEvidence, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalEvidence {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: MissingGoal) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1134,7 +1172,7 @@ extension TemporalEvidence.State: SwiftTLA._AuthoredModelState {
 extension TemporalEvidence.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension TemporalEvidence: SwiftTLA.ModelDefinition {
+extension TemporalEvidence: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension TemporalEvidence {

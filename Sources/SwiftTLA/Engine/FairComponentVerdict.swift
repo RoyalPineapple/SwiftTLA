@@ -381,7 +381,7 @@ package struct FairComponentVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -673,7 +673,6 @@ package struct FairComponentVerdict {
                     try SwiftTLA._authoredStep($0.`checkStrong`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -699,7 +698,6 @@ package struct FairComponentVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reduce`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -727,7 +725,6 @@ package struct FairComponentVerdict {
                     try SwiftTLA._authoredStep($0.`checkAll`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -753,7 +750,6 @@ package struct FairComponentVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1158,6 +1154,52 @@ package struct FairComponentVerdict {
             case location2 = 2
             case location3 = 3
         }
+        public typealias SystemModel = FairComponentVerdict
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var checkStrong: SwiftTLA.SystemAction<Action> {
+                .init(Action.checkStrong)
+            }
+            public var reduce: SwiftTLA.SystemAction<Action> {
+                .init(Action.reduce)
+            }
+            public var checkAll: SwiftTLA.SystemAction<Action> {
+                .init(Action.checkAll)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> FairComponentVerdict {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: FairComponentVerdict) throws -> Self {
+            Self(execution: Snapshot(state: State(condition: _model.condition, failing: _model.failing, remaining: _model.remaining, verdict: _model.verdict, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: FairComponentVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairComponentVerdict {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1283,7 +1325,7 @@ extension FairComponentVerdict.State: SwiftTLA._AuthoredModelState {
 extension FairComponentVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension FairComponentVerdict: SwiftTLA.ModelDefinition {
+extension FairComponentVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FairComponentVerdict {

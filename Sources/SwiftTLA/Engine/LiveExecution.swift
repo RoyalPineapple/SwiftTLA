@@ -356,12 +356,6 @@ package struct LiveExecution {
             case `finish` = "finish"
             case `fail` = "fail"
         }
-
-        public enum Delivery {
-            public static var `begin`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`begin`, declaring: Action.`begin`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -375,7 +369,7 @@ package struct LiveExecution {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = LiveExecution.State
         public typealias Action = LiveExecution.Action
         public typealias Configuration = LiveExecution.Configuration
@@ -645,7 +639,6 @@ package struct LiveExecution {
                     try SwiftTLA._authoredStep($0.`begin`(inDomain: _inDomain_2))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -671,7 +664,6 @@ package struct LiveExecution {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`commit`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -699,7 +691,6 @@ package struct LiveExecution {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -725,7 +716,6 @@ package struct LiveExecution {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`fail`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1100,6 +1090,70 @@ package struct LiveExecution {
             case location2 = 2
             case location3 = 3
         }
+        public typealias SystemModel = LiveExecution
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var begin: _SystemCall_begin<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .begin = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var commit: SwiftTLA.SystemAction<Action> {
+                .init(Action.commit)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var fail: SwiftTLA.SystemAction<Action> {
+                .init(Action.fail)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var begin: Self {
+                Self()
+            }
+        }
+        /// `begin` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_begin<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(inDomain _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.begin(inDomain: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_begin<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> LiveExecution {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: LiveExecution) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: LiveExecution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LiveExecution {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1170,7 +1224,7 @@ extension LiveExecution.State: SwiftTLA._AuthoredModelState {
 extension LiveExecution.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension LiveExecution: SwiftTLA.ModelDefinition {
+extension LiveExecution: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension LiveExecution {

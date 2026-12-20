@@ -14,7 +14,8 @@ struct AccessoryResetPairTests {
         }
         #expect(report?.outcome == .violated("accessoryNeedsPower"))
         #expect(report?.claims["accessoryNeedsPower"] == .violated)
-        // The hub powered on, the accessory connected, its request arrived, and the hub reset without a notice.
+        // The hub powered on, the accessory connected (its request reached the hub inside the step), and the hub reset
+        // without a notice.
         let last = report?.trace?.steps.last?.state
         #expect(last?["hub.powered"] == "false")
         #expect(last?["accessory.connected"] == "true")

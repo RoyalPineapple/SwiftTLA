@@ -28,6 +28,10 @@ public protocol LiveMachine: StateMachine {
     /// The number of the model's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _liveInsideStepCount: Int { get }
+    /// The numbers of the inside steps that are in flight: those of `@Linked` members and of the wires touching one. A
+    /// `MachineActor` takes them after the run of an input, on their own; a `send` on a value takes them in its run.
+    @_documentation(visibility: internal)
+    static var _liveInFlightInsideSteps: Set<Int> { get }
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
     func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
@@ -63,9 +67,12 @@ struct MachineRun<Machine: LiveMachine> {
     private(set) var order: [Int]
     /// The inside steps the run has taken.
     private(set) var taken = 0
+    /// The inside steps this run leaves alone: those in flight, when a `MachineActor` takes them on their own.
+    let held: Set<Int>
 
-    init() {
+    init(holding held: Set<Int> = []) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
+        self.held = held
     }
 
     /// The input `action` as one step from `machine`.
@@ -75,7 +82,10 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The inside step the model picks from `machine`, with its number, or nil when none can run.
     mutating func next(after machine: Machine) throws -> (number: Int, outcome: Outcome)? {
-        let inside = try (0..<Machine._liveInsideStepCount).flatMap { try machine._liveMemberOutcomes($0 + 1) }
+        let inside = try (0..<Machine._liveInsideStepCount).flatMap { number -> [[Outcome]] in
+            let outcomes = try machine._liveMemberOutcomes(number + 1)
+            return held.contains(number + 1) ? outcomes.map { _ in [] } : outcomes
+        }
         // The members of a population are those of the machine's configuration, so their number is known here.
         if order.count != inside.count { order = SystemScheduling.firstOrder(count: inside.count) }
         let enabled = inside.indices.filter { !inside[$0].isEmpty }.map { $0 + 1 }
@@ -95,9 +105,9 @@ struct MachineRun<Machine: LiveMachine> {
     /// order, and the machine after that step. `committed` counts the steps taken, so a caller can tell an error
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
-    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int,
+    static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>()
+        var run = MachineRun<Machine>(holding: held)
         var step: Outcome?
         if let input {
             step = try run.input(input, to: machine)
@@ -120,6 +130,10 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
+    /// A model without `@Linked` members: no inside step is in flight.
+    @_documentation(visibility: internal)
+    public static var _liveInFlightInsideSteps: Set<Int> { [] }
+
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)
     public func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]] {

@@ -94,54 +94,101 @@ struct ForgetfulDesk {
     @Reachable var canOpen: Bool { isOpen }
 }
 
-/// The desk and the borrower checked together. When no message waits, a borrower who is not idle needs an open desk.
-@TLAModel
-struct LendingCounter {
-    private(set) var desk = RecallingDesk()
-    private(set) var borrower = LendingBorrower()
+@Effects enum LendingOut: Hashable, Sendable { case lend, notice, dropOff }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.borrower, .request, to: \.desk, .requested)
-        Wire(\.desk, .recall, to: \.borrower, .giveBack)
-        Passthrough(\.desk, .open)
-        Passthrough(\.desk, .close)
-        Passthrough(\.borrower, .ask)
-        Passthrough(\.borrower, .received)
-        Passthrough(\.desk, .lend)
-        Passthrough(\.desk, .notice)
-        Passthrough(\.borrower, .dropOff)
+/// The desk and the borrower checked together. The desk is linked: what the counter sends it waits at its door, and
+/// what it says waits for the counter. When no message waits, a borrower who is not idle needs an open desk.
+@TLAModel(effects: LendingOut.self)
+struct LendingCounter {
+    @Linked var desk = RecallingDesk()
+    @Owned private(set) var borrower = LendingBorrower()
+
+    @Action mutating func open() throws {
+        try $desk.send(.open)
+    }
+
+    @Action mutating func close() throws {
+        try $desk.send(.close)
+    }
+
+    @Action mutating func ask() throws {
+        try borrower.ask()
+    }
+
+    @Action mutating func received() throws {
+        try borrower.received()
+    }
+
+    @Outputs(of: \Self.borrower)
+    private mutating func borrowerSaid(_ output: BorrowerOut) throws {
+        switch output {
+        case .request: try $desk.send(.requested)
+        case .dropOff: effects.dropOff()
+        }
+    }
+
+    /// A closing desk says two things at once: its queue holds two.
+    @Outputs(of: \Self.$desk, capacity: 2)
+    private mutating func deskSaid(_ output: DeskOut) {
+        switch output {
+        case .lend: effects.lend()
+        case .recall: borrower.giveBack()
+        case .notice: effects.notice()
+        }
     }
 
     @Invariant var heldBookNeedsOpenDesk: Bool {
-        !pendingDeliveries.isEmpty || borrower.phase == .idle || desk.isOpen
+        !pendingDeliveries.isEmpty || borrower.phase == .idle || look($desk.isOpen)
     }
 
     /// Holds because every wire is weakly fair: the recall that a closing desk sends does arrive.
     @Temporal var recallArrives: TemporalProperty {
-        .leadsTo(borrower.phase != .idle && !desk.isOpen, borrower.phase == .idle || desk.isOpen)
+        .leadsTo(borrower.phase != .idle && !look($desk.isOpen), borrower.phase == .idle || look($desk.isOpen))
     }
 }
 
 /// The same counter with the desk that forgets to recall.
-@TLAModel
+@TLAModel(effects: LendingOut.self)
 struct ForgetfulLendingCounter {
-    private(set) var desk = ForgetfulDesk()
-    private(set) var borrower = LendingBorrower()
+    @Linked var desk = ForgetfulDesk()
+    @Owned private(set) var borrower = LendingBorrower()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.borrower, .request, to: \.desk, .requested)
-        Wire(\.desk, .recall, to: \.borrower, .giveBack)
-        Passthrough(\.desk, .open)
-        Passthrough(\.desk, .close)
-        Passthrough(\.borrower, .ask)
-        Passthrough(\.borrower, .received)
-        Passthrough(\.desk, .lend)
-        Passthrough(\.desk, .notice)
-        Passthrough(\.borrower, .dropOff)
+    @Action mutating func open() throws {
+        try $desk.send(.open)
+    }
+
+    @Action mutating func close() throws {
+        try $desk.send(.close)
+    }
+
+    @Action mutating func ask() throws {
+        try borrower.ask()
+    }
+
+    @Action mutating func received() throws {
+        try borrower.received()
+    }
+
+    @Outputs(of: \Self.borrower)
+    private mutating func borrowerSaid(_ output: BorrowerOut) throws {
+        switch output {
+        case .request: try $desk.send(.requested)
+        case .dropOff: effects.dropOff()
+        }
+    }
+
+    /// A closing desk says two things at once: its queue holds two.
+    @Outputs(of: \Self.$desk, capacity: 2)
+    private mutating func deskSaid(_ output: DeskOut) {
+        switch output {
+        case .lend: effects.lend()
+        case .recall: borrower.giveBack()
+        case .notice: effects.notice()
+        }
     }
 
     @Invariant var heldBookNeedsOpenDesk: Bool {
-        !pendingDeliveries.isEmpty || borrower.phase == .idle || desk.isOpen
+        !pendingDeliveries.isEmpty || borrower.phase == .idle || look($desk.isOpen)
     }
 }
 
@@ -172,18 +219,36 @@ struct RallyReturner {
     }
 }
 
-/// Each player returns every ball, on wires that hold two balls each. With two balls waiting each way, each delivery
-/// would add a third ball to the other wire, so neither is a step.
+/// Each player is linked and returns every ball; the balls each player hits wait for the rally, two at most. With the
+/// queues full each way, each delivery would add a ball where there is no room, so none is a step.
 @TLAModel
 struct StuckRally {
-    private(set) var server = RallyServer()
-    private(set) var returner = RallyReturner()
+    @Linked var server = RallyServer()
+    @Linked var returner = RallyReturner()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.server, .ball, to: \.returner, .hit, capacity: 2, as: "toReturner")
-        Wire(\.returner, .ball, to: \.server, .hit, capacity: 2, as: "toServer")
-        Passthrough(\.server, .serve)
-        Passthrough(\.server, .hit, as: "serverHit")
-        Passthrough(\.returner, .hit, as: "returnerHit")
+    @Action mutating func serve() throws {
+        try $server.send(.serve)
+    }
+
+    @Action mutating func serverHit() throws {
+        try $server.send(.hit)
+    }
+
+    @Action mutating func returnerHit() throws {
+        try $returner.send(.hit)
+    }
+
+    @Outputs(of: \Self.$server, capacity: 2)
+    private mutating func serverSaid(_ output: RallyOut) throws {
+        switch output {
+        case .ball: try $returner.send(.hit)
+        }
+    }
+
+    @Outputs(of: \Self.$returner, capacity: 2)
+    private mutating func returnerSaid(_ output: RallyOut) throws {
+        switch output {
+        case .ball: try $server.send(.hit)
+        }
     }
 }

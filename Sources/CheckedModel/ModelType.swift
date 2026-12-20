@@ -8,7 +8,7 @@ public indirect enum ModelType: Hashable, Sendable {
     case array(ModelType)
     /// `T?`, one level only: `Expr` and `Model` refuse an optional of an optional.
     case optional(ModelType)
-    /// A Swift `enum` whose cases carry no values.
+    /// An enum with its case declarations in source order.
     case enumeration(Enumeration)
 
     /// `[Key: Value]`: a value for each of some keys.
@@ -30,16 +30,27 @@ public indirect enum ModelType: Hashable, Sendable {
     public struct Enumeration: Hashable, Sendable {
         public struct Case: Hashable, Sendable {
             public let name: String, text: String
-            public init(name: String, text: String) { self.name = name; self.text = text }
+            public let fields: [Record.Field]
+            public init(name: String, text: String, fields: [Record.Field] = []) {
+                self.name = name
+                self.text = text
+                self.fields = fields
+            }
         }
         public let name: String, cases: [Case]
-        public init(name: String, cases: [Case]) { self.name = name; self.cases = cases }
+        public let tagged: Bool
+        public init(name: String, cases: [Case], effects: Bool = false) {
+            self.name = name
+            self.cases = cases
+            tagged = effects || cases.contains { !$0.fields.isEmpty }
+        }
     }
 
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string, .enumeration: false
+        case .bool, .int, .string: false
+        case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
         case .dictionary(let key, let value): key.hasNestedOptional || value.hasNestedOptional

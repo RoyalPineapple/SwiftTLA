@@ -9,20 +9,22 @@ extension SystemMachine {
 
     // MARK: Starting
 
-    /// Every combination of the boxes' initial states, with every queue empty.
-    public static func initialMachines() throws -> [Self] {
-        let starts = try Spec.members.map { try $0.initial() }
+    /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
+    public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
+        let starts = try Spec.members.map { try $0.initial(configuration) }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
+        let carried = SystemConfiguration(value: configuration)
         var result: [Self] = []
         ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
-            result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues))
+            result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues, configuration: carried))
         }
         return result
     }
 
-    public static func makeMachine() throws -> Self {
-        try _singleNativeOutcome(initialMachines(), missing: .noInitialState, ambiguous: .ambiguousInitialState)
+    public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
+        try _singleNativeOutcome(initialMachines(configuration: configuration),
+                                 missing: .noInitialState, ambiguous: .ambiguousInitialState)
     }
 
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
@@ -87,6 +89,16 @@ extension SystemMachine {
             result += try member.candidates(snapshot.members[index])
         }
         return result
+    }
+
+    /// The model's input `action` as a message through a `@Linked` door names it: its public name and its values.
+    public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
+        for passthrough in Spec.passthroughs {
+            if let arguments = try passthrough.input?.sentArguments(action) {
+                return FormalActionCall(name: passthrough.name, arguments: arguments)
+            }
+        }
+        throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
     }
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
@@ -166,8 +178,10 @@ extension SystemMachine {
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
     private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
-        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues).isIdle
-        return try Spec.load(SystemModels(members: snapshot.members, queues: snapshot.queues, isIdle: idle))
+        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
+            configuration: snapshot.configuration).isIdle
+        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
+            queues: snapshot.queues, isIdle: idle))
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -256,7 +270,7 @@ extension SystemMachine {
         return true
     }
 
-    public func hasSameConfiguration(as other: Self) -> Bool { true }
+    public func hasSameConfiguration(as other: Self) -> Bool { configuration == other.configuration }
 
     // MARK: Reports
 
@@ -272,7 +286,7 @@ extension SystemMachine {
             guard let token = TLAStateProjection.Token(validating: name) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: name)
             }
-            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(snapshot.queues[position].map(\.formalValue))))
+            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(try snapshot.queues[position].map { try $0.formalValue })))
         }
         return try TLAStateProjection(validating: entries)
     }
@@ -306,6 +320,16 @@ extension SystemMachine {
     }
 }
 
+extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
+    /// Every combination of the boxes' initial states, with every queue empty.
+    public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }
+
+    public static func makeMachine() throws -> Self { try makeMachine(configuration: EmptyModelConfiguration()) }
+}
+
+/// A system without a Configuration starts as a member with nothing from the model holding it.
+extension SystemMachine: UnconfiguredSystemMemberMachine where Spec.Configuration == EmptyModelConfiguration {}
+
 /// A system as a member of a system. Its inputs are its passed-through actions, its effects its passed-through
 /// effects, and its inside steps its deliveries and its members' inside steps (`_systemInsideStepCount`).
 extension SystemMachine: SystemMemberMachine {
@@ -336,11 +360,36 @@ extension SystemMachine: SystemMemberMachine {
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
     /// this model's state by calling one of this model's own actions.
     public func _systemStored(_ model: Spec.Model) throws -> Self {
-        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members)), queues: snapshot.queues)
+        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration)),
+            queues: snapshot.queues, configuration: snapshot.configuration)
     }
 
-    /// The marks inside a wired model stay 0: a request made inside it is no request of a box of the model holding it.
-    public static func _systemRequesting(_ model: Spec.Model, as _: Int) -> Spec.Model { model }
+    /// Each box of the model is marked below `requester`, so that the model holding it can hand back a request made
+    /// inside it (`_systemAbsorbing`).
+    public static func _systemRequesting(_ model: Spec.Model, as requester: Int) -> Spec.Model {
+        Spec.requesting(model, base: requester)
+    }
+
+    /// The requests made inside the model by an own action of the model holding it: each box's own request goes onto
+    /// the model's queues as its own step would send it, and what the model passes out leaves it, as its outputs. A
+    /// request made inside a member with members is that member's to take first.
+    public func _systemAbsorbing(_ made: [(mark: Int, request: TransitionEffectObservation)]) throws
+        -> [(member: Self, outputs: [TransitionEffectObservation])] {
+        var results: [(member: Self, outputs: [TransitionEffectObservation])] = []
+        for absorbed in try Spec.absorb(made, into: snapshot.members) {
+            let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
+                requests: absorbed.requests)
+            for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
+                var members = snapshot.members
+                for box in settled.members { members[box.box] = box.member }
+                let routed = Spec.route(settled.requests, onto: snapshot.queues)
+                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: Self.capacities) else { continue }
+                results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
+                    routed.outputs))
+            }
+        }
+        return results
+    }
 
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")

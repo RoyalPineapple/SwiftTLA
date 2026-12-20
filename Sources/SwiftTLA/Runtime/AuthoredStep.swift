@@ -32,35 +32,86 @@ public func _authoredStep(_ step: Void) throws {}
 /// member makes inside the own action is the member's.
 struct _AuthoredRequest: Sendable {
     let requester: Int
-    let row: TransitionEffectObservation
+    let output: TransitionEffectObservation
 }
 
 /// The requests the author's method made through `effects` during one run, in order.
-@_documentation(visibility: internal)
-public final class _AuthoredEffectLog: Sendable {
+private final class _AuthoredEffectLog: Sendable {
     @TaskLocal static var current: _AuthoredEffectLog?
-    private let rows = Locked<[_AuthoredRequest]>([])
+    private let pending = Locked<[_AuthoredRequest]>([])
 
     init() {}
 
     func takeRequests() -> [_AuthoredRequest] {
-        rows.withLock { rows in
-            defer { rows.removeAll(keepingCapacity: true) }
-            return rows
+        pending.withLock { requests in
+            defer { requests.removeAll(keepingCapacity: true) }
+            return requests
         }
     }
 
-    func append(_ request: _AuthoredRequest) { rows.withLock { $0.append(request) } }
+    func append(_ request: _AuthoredRequest) { pending.withLock { $0.append(request) } }
+
+    var count: Int { pending.withLock { $0.count } }
+
+    /// Removes and returns the requests of `requester` made since the log held `start` requests.
+    func take(since start: Int, requester: Int) -> [TransitionEffectObservation] {
+        pending.withLock { requests in
+            guard start < requests.count else { return [] }
+            // A message the member sends through a door of its own stays with the member's own wires.
+            func isOutput(_ request: _AuthoredRequest) -> Bool {
+                request.requester == requester && !LinkedDoorSend.isDoorMessage(request.output)
+            }
+            let tail = requests[start...]
+            let taken = tail.filter(isOutput).map(\.output)
+            requests.replaceSubrange(start..., with: tail.filter { !isOutput($0) })
+            return taken
+        }
+    }
+
+    /// The first error of an `@Outputs` method of an owned member during the run: the step fails with it.
+    private let failure = Locked<(any Error)?>(nil)
+
+    func fail(_ error: any Error) { failure.withLock { if $0 == nil { $0 = error } } }
+
+    func takeFailure() -> (any Error)? {
+        failure.withLock { error in
+            defer { error = nil }
+            return error
+        }
+    }
+}
+
+/// Where the log stands before a call into an `@Owned` member: the member's outputs are the requests after it.
+@_documentation(visibility: internal)
+public func _ownedOutputsStart() -> Int {
+    _AuthoredEffectLog.current?.count ?? 0
+}
+
+/// The outputs the `@Owned` member marked `requester` made since `start`, taken out of the step's requests: the model's
+/// `@Outputs` method takes them right after the call into the member returns.
+@_documentation(visibility: internal)
+public func _takeOwnedOutputs(since start: Int, requester: Int) -> [TransitionEffectObservation] {
+    _AuthoredEffectLog.current?.take(since: start, requester: requester) ?? []
+}
+
+/// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
+/// method runs inside the member property's accessor, which cannot throw.
+@_documentation(visibility: internal)
+public func _failOwnedOutputs(_ error: any Error) {
+    guard let log = _AuthoredEffectLog.current else { preconditionFailure("Send the action to the machine: \(error)") }
+    log.fail(error)
 }
 
 /// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.
 @_documentation(visibility: internal)
-public func _recordAuthoredEffect(_ signature: String, _ arguments: [TransitionEffectObservation.Argument],
-                                  requester: Int = 0) {
-    guard let log = _AuthoredEffectLog.current else {
-        preconditionFailure("An action asks for an effect only while its machine runs it. Send the action to the machine.")
+public func _recordAuthoredEffect(_ request: TransitionEffectObservation, requester: Int,
+                                  arriving: [TransitionEffectObservation]?) -> Bool {
+    if let log = _AuthoredEffectLog.current {
+        log.append(_AuthoredRequest(requester: requester, output: request))
+        return false
     }
-    log.append(_AuthoredRequest(requester: requester, row: .init(signature: signature, arguments: arguments)))
+    guard let arriving else { preconditionFailure("Send the action to the machine.") }
+    return arriving.count == 1 && arriving[0] == request
 }
 
 /// `_forEachAuthoredSuccessor` for a model with effects: `visit` also gets the requests of the run that left the state.
@@ -68,7 +119,7 @@ public func _recordAuthoredEffect(_ signature: String, _ arguments: [TransitionE
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
-    try _forEachAuthoredSuccessor(of: model, body, requests: { try visit($0, $1.map(\.row)) })
+    try _forEachAuthoredSuccessor(of: model, body, requests: { try visit($0, $1.map(\.output)) })
 }
 
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it.
@@ -76,13 +127,13 @@ func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
-    try _AuthoredEffectLog.$current.withValue(log) {
-        try forEachSuccessor(of: model, { model in
-            // A refused run can leave requests behind. Each run starts with none.
-            _ = log.takeRequests()
-            try body(&model)
-        }, { try visit($0, log.takeRequests()) })
-    }
+    try forEachSuccessor(of: model, { model in
+        // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
+        _ = log.takeRequests()
+        _ = log.takeFailure()
+        try _AuthoredEffectLog.$current.withValue(log) { try body(&model) }
+        if let failure = log.takeFailure() { throw failure }
+    }, { try visit($0, log.takeRequests()) })
 }
 
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
@@ -213,27 +264,8 @@ func printAuthoredValue(_ value: TLAValue) {
     Swift.print(text)
 }
 
-extension TransitionEffectObservation.Argument {
-    /// The four lanes that the machine's state keeps for one argument.
-    @_documentation(visibility: internal)
-    public var _lanes: (tag: Int, integer: Int, string: String, boolean: Bool) {
-        switch self {
-        case .integer(let value): (0, value, "", false)
-        case .string(let value): (1, 0, value, false)
-        case .boolean(let value): (2, 0, "", value)
-        }
-    }
-}
-
 /// The result of one call of an author's turn method. Like `_authoredStep`, it gives the `try` a throwing call.
 @_documentation(visibility: internal)
 @inlinable
 @inline(__always)
 public func _authoredResult<Result>(_ result: Result) throws -> Result { result }
-
-/// The text of an effect request as the machine's state stores text: a Swift string in some machines, a formal string in others.
-@_documentation(visibility: internal)
-public func _authoredEffectText(_ text: String) -> String { text }
-
-@_documentation(visibility: internal)
-public func _authoredEffectText(_ text: String) -> _NativeString { _NativeString(sourceString: text) }

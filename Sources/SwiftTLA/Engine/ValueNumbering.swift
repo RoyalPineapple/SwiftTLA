@@ -487,7 +487,7 @@ package struct ValueNumbering {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -914,7 +914,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`admit`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -940,7 +939,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -968,7 +966,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`descend`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -994,7 +991,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`numberNode`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1022,7 +1018,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`price`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1049,7 +1044,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`record`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1075,7 +1069,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1553,6 +1546,61 @@ package struct ValueNumbering {
             case location5 = 5
             case location6 = 6
         }
+        public typealias SystemModel = ValueNumbering
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var admit: SwiftTLA.SystemAction<Action> {
+                .init(Action.admit)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var descend: SwiftTLA.SystemAction<Action> {
+                .init(Action.descend)
+            }
+            public var numberNode: SwiftTLA.SystemAction<Action> {
+                .init(Action.numberNode)
+            }
+            public var price: SwiftTLA.SystemAction<Action> {
+                .init(Action.price)
+            }
+            public var record: SwiftTLA.SystemAction<Action> {
+                .init(Action.record)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> ValueNumbering {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: ValueNumbering) throws -> Self {
+            Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1677,7 +1725,7 @@ extension ValueNumbering.State: SwiftTLA._AuthoredModelState {
 extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension ValueNumbering: SwiftTLA.ModelDefinition {
+extension ValueNumbering: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension ValueNumbering {

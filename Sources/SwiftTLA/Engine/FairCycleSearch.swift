@@ -710,7 +710,7 @@ package struct FairCycleSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
@@ -1218,7 +1218,6 @@ package struct FairCycleSearch {
                     try SwiftTLA._authoredStep($0.`start`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1244,7 +1243,6 @@ package struct FairCycleSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`take`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1272,7 +1270,6 @@ package struct FairCycleSearch {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1298,7 +1295,6 @@ package struct FairCycleSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`complete`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1326,7 +1322,6 @@ package struct FairCycleSearch {
                     try SwiftTLA._authoredStep($0.`discover`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1352,7 +1347,6 @@ package struct FairCycleSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`revisit`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1380,7 +1374,6 @@ package struct FairCycleSearch {
                     try SwiftTLA._authoredStep($0.`startCycle`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1406,7 +1399,6 @@ package struct FairCycleSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`walk`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1434,7 +1426,6 @@ package struct FairCycleSearch {
                     try SwiftTLA._authoredStep($0.`extendCycle`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1460,7 +1451,6 @@ package struct FairCycleSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(node: _next.node, visited: _next.visited, status: _next.status, level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, numbered: _next.numbered, head: _next.head, current: _next.current, edge: _next.edge, nextStatus: _next.nextStatus, nextVisited: _next.nextVisited, bestParent: _next.bestParent, bestEdge: _next.bestEdge, found: _next.found, walker: _next.walker, cycle: _next.cycle, cycleEdges: _next.cycleEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -2018,6 +2008,70 @@ package struct FairCycleSearch {
             case location8 = 8
             case location9 = 9
         }
+        public typealias SystemModel = FairCycleSearch
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var start: SwiftTLA.SystemAction<Action> {
+                .init(Action.start)
+            }
+            public var take: SwiftTLA.SystemAction<Action> {
+                .init(Action.take)
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var complete: SwiftTLA.SystemAction<Action> {
+                .init(Action.complete)
+            }
+            public var discover: SwiftTLA.SystemAction<Action> {
+                .init(Action.discover)
+            }
+            public var revisit: SwiftTLA.SystemAction<Action> {
+                .init(Action.revisit)
+            }
+            public var startCycle: SwiftTLA.SystemAction<Action> {
+                .init(Action.startCycle)
+            }
+            public var walk: SwiftTLA.SystemAction<Action> {
+                .init(Action.walk)
+            }
+            public var extendCycle: SwiftTLA.SystemAction<Action> {
+                .init(Action.extendCycle)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> FairCycleSearch {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: FairCycleSearch) throws -> Self {
+            Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, nextStatus: _model.nextStatus, nextVisited: _model.nextVisited, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: FairCycleSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairCycleSearch {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2163,7 +2217,7 @@ extension FairCycleSearch.State: SwiftTLA._AuthoredModelState {
 extension FairCycleSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension FairCycleSearch: SwiftTLA.ModelDefinition {
+extension FairCycleSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FairCycleSearch {

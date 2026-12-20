@@ -355,7 +355,7 @@ package struct CandidateIndex {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = CandidateIndex.State
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
@@ -653,7 +653,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -679,7 +678,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -707,7 +705,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`probe`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -733,7 +730,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`append`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -761,7 +757,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`rebuild`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -788,7 +783,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`place`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -814,7 +808,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1214,6 +1207,61 @@ package struct CandidateIndex {
             case location5 = 5
             case location6 = 6
         }
+        public typealias SystemModel = CandidateIndex
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var begin: SwiftTLA.SystemAction<Action> {
+                .init(Action.begin)
+            }
+            public var scan: SwiftTLA.SystemAction<Action> {
+                .init(Action.scan)
+            }
+            public var probe: SwiftTLA.SystemAction<Action> {
+                .init(Action.probe)
+            }
+            public var append: SwiftTLA.SystemAction<Action> {
+                .init(Action.append)
+            }
+            public var rebuild: SwiftTLA.SystemAction<Action> {
+                .init(Action.rebuild)
+            }
+            public var place: SwiftTLA.SystemAction<Action> {
+                .init(Action.place)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> CandidateIndex {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: CandidateIndex) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: CandidateIndex, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CandidateIndex {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1300,7 +1348,7 @@ extension CandidateIndex.State: SwiftTLA._AuthoredModelState {
 extension CandidateIndex.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension CandidateIndex: SwiftTLA.ModelDefinition {
+extension CandidateIndex: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension CandidateIndex {

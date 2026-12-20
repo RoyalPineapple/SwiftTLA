@@ -249,7 +249,7 @@ package struct WitnessSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = WitnessSelection.State
         public typealias Action = WitnessSelection.Action
         public typealias Configuration = WitnessSelection.Configuration
@@ -489,7 +489,6 @@ package struct WitnessSelection {
                     try SwiftTLA._authoredStep($0.`consider`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -516,7 +515,6 @@ package struct WitnessSelection {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -542,7 +540,6 @@ package struct WitnessSelection {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -881,6 +878,49 @@ package struct WitnessSelection {
             case location1 = 1
             case location2 = 2
         }
+        public typealias SystemModel = WitnessSelection
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var consider: SwiftTLA.SystemAction<Action> {
+                .init(Action.consider)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> WitnessSelection {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: WitnessSelection) throws -> Self {
+            Self(execution: Snapshot(state: State(considered: _model.considered, selected: _model.selected, finished: _model.finished)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: WitnessSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> WitnessSelection {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -909,7 +949,7 @@ extension WitnessSelection.State: SwiftTLA._AuthoredModelState {
 extension WitnessSelection.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension WitnessSelection: SwiftTLA.ModelDefinition {
+extension WitnessSelection: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension WitnessSelection {

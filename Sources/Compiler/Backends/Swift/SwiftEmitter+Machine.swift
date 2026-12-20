@@ -31,7 +31,9 @@ extension SwiftEmitter {
         declarations += try validationDeclarations()
         let hiddenVariables = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let fields = try hiddenVariables.map {
-            "let \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))"
+            let type = $0.declaration.name == TransitionEffectCall.root
+                ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.id]!)
+            return "let \(variable($0.id)): \(type)"
         }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
         let arrivalEvaluation = if checksArrivalEvaluation {
@@ -188,15 +190,17 @@ extension SwiftEmitter {
     /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
+        // A member with a Configuration keeps it in each machine it makes.
+        let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
         let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
-        let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectOperand.root }
+        let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectCall.root }
         // Every other field outside State, such as where the process stands, stays as it is.
         let noRequests = hidden.map { ", \(variable($0.id)): " + ($0.id == slot?.id ? "[]" : "_execution.\(variable($0.id))") }
             .joined()
         if slot != nil {
             guard model.effectsType != nil else { throw unsupported("requests of a system member without effects") }
-            step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))), "
-                + "try Self._effectObservations(in: _execution))"
+            step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))\(configured)), "
+                + "Self._effectObservations(in: _execution))"
         } else {
             step = "(self, [])"
         }
@@ -225,9 +229,18 @@ extension SwiftEmitter {
                 }
             }
             """
+        // A model holding this one as `@Linked` sends it an action through `$member.send(_:)`, which names the action
+        // the way a wire's delivery does.
+        let formalCall = model.supportsPublicActions ? """
+            @_documentation(visibility: internal)
+            public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+                try _formalCall(for: action)
+            }
+            """ : ""
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
+        \(formalCall)
         \(try systemActionsSource())
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
@@ -236,11 +249,11 @@ extension SwiftEmitter {
         \(inside)
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
-            try Self._authoredModel(_execution)
+            try Self._authoredModel(_execution\(configured))
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
-            Self(execution: Snapshot(state: State(\(fields))\(noRequests)))
+            Self(execution: Snapshot(state: State(\(fields))\(noRequests))\(configured))
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
@@ -251,10 +264,9 @@ extension SwiftEmitter {
 
     /// The model's actions, as a model holding it names them (`SystemMemberMachine.SystemActions`): a `SystemAction`
     /// for each action without arguments, and for each action with arguments a call type with the action's own labels
-    /// and types, which a wired model holding the model lifts into its own `Action`, and a static name that a
-    /// `Passthrough` line finds.
+    /// and types, which a model holding the model lifts into its own `Action`.
     private func systemActionsSource() throws -> String {
-        var entries: [String] = [], names: [String] = [], calls: [String] = [], values: [String] = []
+        var entries: [String] = [], names: [String] = [], calls: [String] = []
         // A turn of the process is no input: only the system takes it, as an inside step of the member.
         let turns = Set(processTurnActions.map(\.compiledAction))
         for api in model.api.actions where !turns.contains(api.compiledAction) {
@@ -265,27 +277,12 @@ extension SwiftEmitter {
                 continue
             }
             let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
-            var parameters: [String] = [], arguments: [String] = [], types: [String] = [], reads: [String] = []
+            var parameters: [String] = [], arguments: [String] = []
             for (position, binding) in bindings.enumerated() {
                 let type = try swiftType(program.bindingTypes[binding.binder]!)
                 parameters.append("\(binding.swiftIdentifier) _a\(position): \(type)")
                 arguments.append("\(binding.argumentPrefix)_a\(position)")
-                // A tuple of more than one value keeps the action's labels.
-                let label = bindings.count == 1 || binding.swiftIdentifier == "_" ? "" : binding.swiftIdentifier + ": "
-                types.append(label + type)
-                reads.append(label + "SwiftTLA._systemDeliveryValue(_arguments, \(position))")
             }
-            // The values of a message waiting for the action, as a wired model's `Delivery` holds them: the value itself
-            // for one argument, a tuple for more.
-            let tuple: ([String]) -> String = { $0.count == 1 ? $0[0] : "(" + $0.joined(separator: ", ") + ")" }
-            values.append("""
-            public typealias \(name) = \(tuple(types))
-            public static func _decode_\(name.replacingOccurrences(of: "`", with: ""))(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> \(name) {
-                try \(tuple(reads))
-            }
-            """)
             entries.append("""
             public var \(name): \(call)<Action> {
                 .init(_lift: SwiftTLA.SystemLift(matching: { if case .\(name) = $0 { true } else { false } }))
@@ -316,12 +313,6 @@ extension SwiftEmitter {
             \(names.joined(separator: "\n"))
         }
         \(calls.joined(separator: "\n"))
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            \(values.joined(separator: "\n"))
-        }
         """
     }
 
@@ -399,30 +390,16 @@ extension SwiftEmitter {
             }
         }
         if let effects = model.effectsType {
-            guard let slot = program.layout.variables.first(where: { $0.declaration.origin == .compiler &&
-                $0.declaration.name == TransitionEffectOperand.root }),
-                  case .array(let row) = program.variableTypes[slot.id] else {
+            guard let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) else {
                 throw unsupported("missing transition effect observation")
             }
-            guard case .tuple(let fields) = row, fields.count == 2, fields[0] == .string,
-                  case .array(let operand) = fields[1], case .tuple(let lanes) = operand,
-                  lanes == [.int, .int, .string, .bool] else {
-                throw unsupported("invalid transition effect observation layout")
-            }
-            let signature = fieldRead("item", type: row, index: 0)
-            let arguments = fieldRead("item", type: row, index: 1)
-            let values = lanes.indices.map { fieldRead("argument", type: operand, index: $0) }
             declarations += try nativeDeclarations("""
             public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-                try Self._effectObservations(in: snapshot).map(\(effects).describe)
+                try snapshot.\(variable(slot.id)).map(\(effects).describe)
             }
 
-            private static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
-                try snapshot.\(variable(slot.id)).map { item in
-                    SwiftTLA.TransitionEffectObservation(signature: \(signature), arguments: try \(arguments).map { argument in
-                        try .init(tag: \(values[0]), integer: \(values[1]), string: \(values[2]), boolean: \(values[3]))
-                    })
-                }
+            private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
+                snapshot.\(variable(slot.id))
             }
             """)
         }
@@ -439,7 +416,7 @@ extension SwiftEmitter {
         let effects = model.effectsType
         let output = effects.map { $0 + ".Declaration" } ?? "Never"
         let decode = effects.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest"
-        let requests = effects == nil ? "[]" : "try Self._effectObservations(in: next._execution)"
+        let requests = effects == nil ? "[]" : "Self._effectObservations(in: next._execution)"
         // One inside step for each turn of the process, in the order of its turns, as a system numbers a member's.
         let turns = processTurnActions
         let insideCases = turns.enumerated().map { index, action in
@@ -917,7 +894,9 @@ extension SwiftEmitter {
     ) throws -> String {
         let captures = prefix.map { variable($0.variable) }
         let entries = try prefix.map { entry in
-            let value = try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
+            let value = program.layout.variables[entry.variable.ordinal].declaration.name == TransitionEffectCall.root
+                ? "SwiftTLA.TLAValue.tuple(try \(variable(entry.variable)).map { try $0.formalValue })"
+                : try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
             let projected = fragments.insert(value)
             return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(projected))"
         }
@@ -954,7 +933,11 @@ extension SwiftEmitter {
             switch initialization.initialization {
             case .value(let expression):
                 code += "evaluatingInitializerOrdinal = \(initialization.variable.ordinal)\n"
-                code += "let \(name): \(try swiftType(type)) = \(try self.expression(expression, state: ""))\n"
+                if program.layout.variables[initialization.variable.ordinal].declaration.name == TransitionEffectCall.root {
+                    code += "let \(name): [SwiftTLA.TransitionEffectObservation] = []\n"
+                } else {
+                    code += "let \(name): \(try swiftType(type)) = \(try self.expression(expression, state: ""))\n"
+                }
                 code += "evaluatingInitializerOrdinal = nil\n"
                 if let field = stateMemberNames[initialization.variable] {
                     let id = initialization.variable
@@ -1036,7 +1019,8 @@ extension SwiftEmitter {
                     candidates = candidateSource
                 }
                 let bound = try program.behavior.initializations.prefix(index + 1).map {
-                    (name: variable($0.variable), type: try swiftType(program.variableTypes[$0.variable]!))
+                    (name: variable($0.variable), type: program.layout.variables[$0.variable.ordinal].declaration.name == TransitionEffectCall.root
+                        ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.variable]!))
                 }
                 scopes.append(.branch(
                     prefix: code, variable: name, candidates: candidates,
@@ -1124,11 +1108,13 @@ extension SwiftEmitter {
         let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
         let unselectedArguments = "_selectedInitial: nil as State?\(hasRandomSubset ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
         let body = try initialBody(source.code, scopes: source.scopes, fragments: fragments)
+        // A model with no state of its own (only members) never sets these: `let` keeps the client's build quiet.
+        let tracking = program.behavior.initializations.isEmpty ? "let" : "var"
         let prefix = Parser.parse(source: """
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
-        var evaluatingInitializerOrdinal: \(nativeIntType)?
-        var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
+        \(tracking) evaluatingInitializerOrdinal: \(nativeIntType)?\(tracking == "let" ? " = nil" : "")
+        \(tracking) evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
         """).statements
         let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
         let returning = Parser.parse(source: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)")
@@ -1386,9 +1372,15 @@ extension SwiftEmitter {
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(key))" : "Self._authoredPosition(\(slot))"))
         }
         let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
+        let body: String
+        if let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+            body = "var model = \(load)\nmodel._swiftTLAArriving = state.\(variable(slot.id))\nreturn model"
+        } else {
+            body = "return \(load)"
+        }
         return """
         private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
-            return \(load)
+            \(body)
         }
         """
     }
@@ -1712,25 +1704,8 @@ extension SwiftEmitter {
         // What the successor snapshot holds for each variable outside State.
         var kept: [VariableID: String] = [:]
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
-        let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectOperand.root }
-        var rows = ""
-        if let effects {
-            guard case .array(let row) = program.variableTypes[effects.id], case .tuple(let rowFields) = row, rowFields.count == 2,
-                  case .array(let operand) = rowFields[1] else { throw unsupported("invalid transition effect observation layout") }
-            let lanes = ["lanes.tag", "lanes.integer", "SwiftTLA._authoredEffectText(lanes.string)", "lanes.boolean"]
-            let argument = lanes.indices.map { fieldArgument(lanes[$0], type: operand, index: $0) }.joined(separator: ", ")
-            let signature = fieldArgument("SwiftTLA._authoredEffectText(item.signature)", type: row, index: 0)
-            rows = """
-            let _rows = _effects.map { item in
-                let _arguments = item.arguments.map { argument in
-                    let lanes = argument._lanes
-                    return \(try swiftType(operand))(\(argument))
-                }
-                return \(try swiftType(row))(\(signature), \(fieldArgument("_arguments", type: row, index: 1)))
-            }
-            """
-            kept[effects.id] = "_rows"
-        }
+        let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
+        if let effects { kept[effects.id] = "_effects" }
         // A turn runs only where its process stands at it. Its result selects the continuation that ProcessFlow resolved
         // from the author's process body, which the formal step uses too.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
@@ -1818,7 +1793,6 @@ extension SwiftEmitter {
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
-            \(rows)
             \(destination)
             let candidate = \(successor)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

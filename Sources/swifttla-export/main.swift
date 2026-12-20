@@ -65,37 +65,39 @@ var refused = 0
 var stale: [String] = []
 var written = 0
 var seen: [String: String] = [:]
-for source in sources {
+let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
-    let result = Gate.check(source: text, file: source.path, values: values)
-    for diagnostic in result.diagnostics {
-        print(diagnostic)
+    return (source.path, text)
+}
+let result = Gate.check(sources: target, values: values)
+for diagnostic in result.diagnostics {
+    print(diagnostic)
+    refused += 1
+}
+for model in result.models {
+    let source = URL(fileURLWithPath: model.span.file)
+    let name = model.name.tla ?? model.name.swift
+    if let earlier = seen[name] { fail("two models are named \(name): \(earlier) and \(source.path)") }
+    seen[name] = source.path
+    let exported: ExportedModule
+    do { exported = try model.exported() } catch {
+        // The gate accepted what the export cannot write: a defect in this tool.
+        print("\(source.path): error: \(name) cannot be written yet: \(error.description)")
         refused += 1
+        continue
     }
-    for model in result.models {
-        let name = model.name.tla ?? model.name.swift
-        if let earlier = seen[name] { fail("two models are named \(name): \(earlier) and \(source.path)") }
-        seen[name] = source.path
-        let exported: ExportedModule
-        do { exported = try model.exported() } catch {
-            // The gate accepted what the export cannot write: a defect in this tool.
-            print("\(source.path): error: \(name) cannot be written yet: \(error.description)")
-            refused += 1
-            continue
-        }
-        for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration)] {
-            let target = output.appendingPathComponent(file)
-            let current = try? String(contentsOf: target, encoding: .utf8)
-            if current == content { continue }
-            if checkOnly {
-                stale.append(target.path)
-            } else {
-                do {
-                    try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-                    try content.write(to: target, atomically: true, encoding: .utf8)
-                    written += 1
-                } catch { fail("cannot write \(target.path): \(error)") }
-            }
+    for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration)] {
+        let target = output.appendingPathComponent(file)
+        let current = try? String(contentsOf: target, encoding: .utf8)
+        if current == content { continue }
+        if checkOnly {
+            stale.append(target.path)
+        } else {
+            do {
+                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                try content.write(to: target, atomically: true, encoding: .utf8)
+                written += 1
+            } catch { fail("cannot write \(target.path): \(error)") }
         }
     }
 }

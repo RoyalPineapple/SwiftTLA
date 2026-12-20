@@ -1,9 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// A model with a `@Process` is a member like any other. Its actions are inputs, which a wire delivers to; the turns of
-// its process are inside steps, which only the system takes. `FlatOffice` is the same office written by hand as one
-// model: the queue is a counter and the delivery an action of its own.
+// A model with a `@Process` is a member like any other. Its actions are inputs, which the model holding it calls; the
+// turns of its process are inside steps, which only the model holding it takes. `FlatOffice` is the same office
+// written by hand as one model.
 
 @Effects enum DispatchOut: Hashable, Sendable { case job }
 
@@ -44,16 +44,22 @@ struct Worker {
     }
 }
 
-/// The dispatcher's jobs wait on one wire to the worker, which holds both jobs. The worker's turns are inside steps 2
-/// and 3.
+/// The dispatcher's job is assigned to the worker inside the step of the post. The worker's turns are inside steps 1
+/// and 2.
 @TLAModel
 struct Office {
-    private(set) var dispatcher = Dispatcher()
-    private(set) var worker = Worker()
+    @Owned private(set) var dispatcher = Dispatcher()
+    @Owned private(set) var worker = Worker()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.dispatcher, .job, to: \.worker, .assign, capacity: 2)
-        Passthrough(\.dispatcher, .post)
+    @Action mutating func post() throws {
+        try dispatcher.post()
+    }
+
+    @Outputs(of: \Self.dispatcher)
+    private mutating func dispatcherSaid(_ output: DispatchOut) {
+        switch output {
+        case .job: worker.assign()
+        }
     }
 
     /// A claim reads where the member's process stands, like any of its state.
@@ -61,24 +67,16 @@ struct Office {
     @Reachable var workerFinished: Bool { worker.position == .finished }
 }
 
-/// The office by hand: the wire's queue is `waiting`, its delivery is `deliver`, and the worker's process is the
-/// model's own. The dispatcher posts at most two jobs, so the queue never holds more than the wire's capacity, 2.
+/// The office by hand: a post hands the worker its job at once, and the worker's process is the model's own.
 @TLAModel
 struct FlatOffice {
     private(set) var sent = 0
-    private(set) var waiting = 0
     private(set) var jobs = 0
     private(set) var done = 0
 
     @Action mutating func post() throws {
         try #when(sent < 2)
         sent += 1
-        waiting += 1
-    }
-
-    @Action mutating func deliver() throws {
-        try #when(waiting > 0)
-        waiting -= 1
         jobs += 1
     }
 
@@ -97,25 +95,31 @@ struct FlatOffice {
     }
 }
 
-/// A wired model that holds the worker and passes its input through. The worker's turns are the desk's inside steps.
+/// A model that holds the worker and forwards its input. The worker's turns are the desk's inside steps.
 @TLAModel
 struct WorkDesk {
-    private(set) var worker = Worker()
+    @Owned private(set) var worker = Worker()
 
-    @Wiring var wires: Wires<Self> {
-        Passthrough(\.worker, .assign)
+    @Action mutating func assign() {
+        worker.assign()
     }
 }
 
 /// The office with the worker one wall further in: the same states and steps as `Office`.
 @TLAModel
 struct NestedOffice {
-    private(set) var dispatcher = Dispatcher()
-    private(set) var desk = WorkDesk()
+    @Owned private(set) var dispatcher = Dispatcher()
+    @Owned private(set) var desk = WorkDesk()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.dispatcher, .job, to: \.desk, .assign, capacity: 2)
-        Passthrough(\.dispatcher, .post)
+    @Action mutating func post() throws {
+        try dispatcher.post()
+    }
+
+    @Outputs(of: \Self.dispatcher)
+    private mutating func dispatcherSaid(_ output: DispatchOut) {
+        switch output {
+        case .job: desk.assign()
+        }
     }
 
     @Invariant var finishedOnlyWhenDone: Bool { desk.worker.position != .finished || desk.worker.done == 1 }

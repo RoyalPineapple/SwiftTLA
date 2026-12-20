@@ -35,18 +35,38 @@ struct Log {
     }
 }
 
-/// The meter's two readings wait on one wire and arrive at the log in the order they were sent. The log's `record`
-/// is also an input of its own.
-@TLAModel
-struct MeterAndLog {
-    private(set) var meter = Meter()
-    private(set) var log = Log()
+@Effects
+enum MeterAndLogEffect: Hashable, Sendable {
+    case recorded(previous: Int, last: Int)
+}
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record, capacity: 2)
-        Passthrough(\.meter, .tick)
-        Passthrough(\.log, .record)
-        Passthrough(\.log, .recorded)
+/// The meter's two readings reach the log inside the tick, in the order they were sent. The log's `record` is also
+/// an input of the model, and each record leaves the model as its own output.
+@TLAModel(effects: MeterAndLogEffect.self)
+struct MeterAndLog {
+    @Owned private(set) var meter = Meter()
+    @Owned private(set) var log = Log()
+
+    @Action mutating func tick() throws {
+        try meter.tick()
+    }
+
+    @Action mutating func record(@In(1...12) value: Int) {
+        log.record(value: value)
+    }
+
+    @Outputs(of: \Self.meter)
+    private mutating func meterSaid(_ output: MeterEffect) {
+        switch output {
+        case .reading(let value): log.record(value: value)
+        }
+    }
+
+    @Outputs(of: \Self.log)
+    private mutating func logSaid(_ output: LogEffect) {
+        switch output {
+        case .recorded(let previous, let last): effects.recorded(previous: previous, last: last)
+        }
     }
 }
 
@@ -57,7 +77,7 @@ public func recordMeterReadings() throws -> (delivered: (previous: Int, last: In
     var machine = try MeterAndLog.Machine.makeMachine()
     func latest(_ outputs: [MeterAndLog.Machine.Output]) throws -> (previous: Int, last: Int) {
         for output in outputs.reversed() {
-            if case .recorded(let values) = output { return (values.0, values.1) }
+            if case .recorded(let previous, let last) = output { return (previous, last) }
         }
         throw MeterAndLogError.noReading
     }

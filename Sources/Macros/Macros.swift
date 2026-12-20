@@ -126,13 +126,33 @@ public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks the wiring of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
-/// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested); Passthrough(\.phone, .tapPair) }`.
-/// A `Wire` takes one effect of a member to one `@Action` of a member, through a queue of its own. A `Passthrough`
-/// makes a member's action or effect the system's own, without a queue. `Ignored` drops effects. Every effect of
-/// every member is named exactly once; only passed-through actions are actions of the system.
+/// Marks a stored property of a model as a member the model owns: enveloped by it. The model's own code may call its
+/// actions and read its state, and its steps run inside the same run as the input that caused them. The model's
+/// `@Outputs(of:)` method takes the outputs of a call into the member right after the call returns, before the
+/// caller's next line. `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
+@attached(accessor, names: named(init), named(get), named(set), named(_modify))
+@attached(peer, names: prefixed(_))
+public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "OwnedMacro")
+
+/// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
+/// `@Linked var chime = Chime()`. The property's getter is locked, so the model's own code cannot call the member or
+/// read it. `$chime.send(.hear)` sends it an action: it waits on the member's wire, and the member takes it later.
+/// The model takes the member's outputs in an `@Outputs(of: \Self.chime)` method, also later. A claim reads the member
+/// with `look($chime.heard)`. The check takes every input at every state, so it covers every order of these steps;
+/// delivery is weakly fair, kept by the actor's round-robin scheduler.
+@attached(accessor, names: named(init), named(get))
+@attached(peer, names: prefixed(_), prefixed(_swiftTLASender_), prefixed(`$`))
+public macro Linked() = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
+
+/// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:
+/// Bell.Output) { switch output { ... } }`. Swift checks that the switch covers every output; a case that only breaks
+/// drops its outputs. The method runs on the whole model: for an `@Owned` member inside the step that makes the output,
+/// for a `@Linked` member later, as a step of its own when the output arrives. A linked member is named by its door,
+/// `\Self.$chime`, and its outputs wait in a queue that holds `capacity` of them. Swift needs the key path's root
+/// spelled out: `\Self.bell`.
 @attached(peer)
-public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Outputs<Root, Member>(of member: KeyPath<Root, Member>, capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin",
+    type: "FormalNameMacro")
 
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
@@ -192,8 +212,7 @@ public macro In<Root, Domain: Sequence>(_ domain: KeyPath<Root, Domain>) =
 @attached(memberAttribute)
 @attached(member, names: arbitrary)
 public macro _TLAActionPayloads(
-    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil,
-    deliveryActions: [String] = []
+    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil
 ) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 

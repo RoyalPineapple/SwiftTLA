@@ -392,7 +392,7 @@ package struct InitializationCertificate {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
@@ -725,7 +725,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`admit`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -751,7 +750,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`cover`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -779,7 +777,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`certify`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -805,7 +802,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`compare`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -833,7 +829,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -859,7 +854,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1287,6 +1281,58 @@ package struct InitializationCertificate {
             case location4 = 4
             case location5 = 5
         }
+        public typealias SystemModel = InitializationCertificate
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var admit: SwiftTLA.SystemAction<Action> {
+                .init(Action.admit)
+            }
+            public var cover: SwiftTLA.SystemAction<Action> {
+                .init(Action.cover)
+            }
+            public var certify: SwiftTLA.SystemAction<Action> {
+                .init(Action.certify)
+            }
+            public var compare: SwiftTLA.SystemAction<Action> {
+                .init(Action.compare)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> InitializationCertificate {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: InitializationCertificate) throws -> Self {
+            Self(execution: Snapshot(state: State(position: _model.position, admitted: _model.admitted, cursor: _model.cursor, candidate: _model.candidate, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1388,7 +1434,7 @@ extension InitializationCertificate.State: SwiftTLA._AuthoredModelState {
 extension InitializationCertificate.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension InitializationCertificate: SwiftTLA.ModelDefinition {
+extension InitializationCertificate: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension InitializationCertificate {

@@ -2261,15 +2261,9 @@ package enum AlgorithmValidator {
     ) {
         if name.hasPrefix("__pcal_") {
             diagnostics.append(AlgorithmDiagnostic(.reservedName, at: anchor))
-        } else if name != TransitionEffectOperand.root, isTLADeclarationName(name) == false {
+        } else if name != TransitionEffectCall.root, isTLADeclarationName(name) == false {
             // A process step assigns its requests to the compiler's list, which the renderer gives a formal name.
             diagnostics.append(AlgorithmDiagnostic(.invalidName, at: anchor))
         }
-    }
-}
-
-extension DoBuilder {
-    package static func buildExpression(_ call: TransitionEffectCall) -> [StepStatement] {
-        [StepStatement(model: call.append)]
     }
 }

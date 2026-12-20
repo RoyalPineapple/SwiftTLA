@@ -20,6 +20,16 @@
 public struct SystemSnapshot: Hashable, Sendable {
     let members: [SystemMemberState]
     let queues: [[TransitionEffectObservation]]
+    /// The model's own Configuration, which its claims read. It never changes, so it is no part of the state.
+    let configuration: SystemConfiguration
+}
+
+/// A system's own Configuration as its snapshot keeps it: equal to any other, because one machine never changes it.
+struct SystemConfiguration: Hashable, Sendable {
+    let value: any Sendable
+
+    static func == (_: Self, _: Self) -> Bool { true }
+    func hash(into _: inout Hasher) {}
 }
 
 /// The machine of a system: its boxes and its queues. Checked, it takes every order of the boxes' own steps and of
@@ -39,8 +49,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     public let snapshot: SystemSnapshot
 
-    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]]) {
-        snapshot = SystemSnapshot(members: members, queues: queues)
+    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
+        snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
+    }
+
+    /// The model's own Configuration.
+    public var configuration: Spec.Configuration {
+        // `initialMachines(configuration:)` stores a `Spec.Configuration`, and every step keeps it.
+        snapshot.configuration.value as! Spec.Configuration // swiftlint:disable:this force_cast
     }
 
     /// One step of the system: its action, the system after it, and the passed-through requests of the step.
@@ -55,8 +71,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Every step from this state: each outside input (each passed-through action), then each inside step.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         var steps: [Step] = []
-        for input in try Spec.inputs(at: snapshot.members) {
-            steps += sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
+        for input in try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) {
+            steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
         for number in 1..<Self._systemInsideStepCount + 1 {
             steps += try insideStep(number, checking: &context)
@@ -69,6 +85,26 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         Spec.members.reduce(Spec.wires.count) { $0 + $1.insideStepCount }
     }
 
+    /// The inside steps in flight: the delivery on each wire that touches a `@Linked`, every inside step of a peer, and
+    /// the inside steps in flight inside each child. A running system takes them after the run of an input, on their own.
+    public static var _systemInFlightInsideSteps: Set<Int> {
+        let members = Spec.members
+        var numbers: Set<Int> = []
+        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isLinked || members[wire.receiver].isLinked {
+            numbers.insert(index + 1)
+        }
+        var offset = Spec.wires.count
+        for member in members {
+            if member.isLinked {
+                numbers.formUnion((0..<member.insideStepCount).map { offset + $0 + 1 })
+            } else {
+                numbers.formUnion(member.inFlightInsideSteps.map { offset + $0 })
+            }
+            offset += member.insideStepCount
+        }
+        return numbers
+    }
+
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
     func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         guard number > Spec.wires.count else { return try delivery(on: number - 1, checking: &context) }
@@ -76,7 +112,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             guard rest > member.insideStepCount else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
-                    sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
+                    try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
                 }
             }
             rest -= member.insideStepCount
@@ -90,13 +126,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
-        let taken = try wire.receiverSteps(snapshot.members, front: message)
+        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
         // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
         case .deliver:
             var rest = snapshot.queues
             rest[index].remove(at: front - 1)
-            return taken.flatMap { sending($0, onto: rest, as: wire.delivery, checking: &context) }
+            return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
         case .discard, .wait:
             return []
         }
@@ -106,17 +142,23 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// out of the system when it is passed through, or dropped when it is ignored. No step when the model does not
     /// admit the queues it would leave.
     func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
-                 checking context: inout CheckingContext<CheckingRegisters>) -> [Step] {
-        let routed = Spec.route(step.requests, onto: queues)
-        guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: Self.capacities) else {
-            context._recordQueueCapacityRejection()
-            return []
+                 checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        var steps: [Step] = []
+        // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
+        // routed.
+        for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
+            let routed = Spec.route(settled.requests, onto: queues)
+            guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
+                                          capacities: Self.capacities) else {
+                context._recordQueueCapacityRejection()
+                continue
+            }
+            var members = snapshot.members
+            for box in settled.members { members[box.box] = box.member }
+            steps.append(Step(action: action, machine: SystemMachine(members: members, queues: routed.queues,
+                configuration: snapshot.configuration), outputs: routed.outputs))
         }
-        var members = snapshot.members
-        for box in step.members { members[box.box] = box.member }
-        return [Step(action: action, machine: SystemMachine(members: members, queues: routed.queues),
-                     outputs: routed.outputs)]
+        return steps
     }
 
     // MARK: Running
@@ -150,6 +192,8 @@ extension SystemMachine: LiveMachine {
     public typealias Output = Spec.Output
 
     public static var _liveInsideStepCount: Int { _systemInsideStepCount }
+
+    public static var _liveInFlightInsideSteps: Set<Int> { _systemInFlightInsideSteps }
 
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {

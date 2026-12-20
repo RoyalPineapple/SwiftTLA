@@ -527,7 +527,7 @@ package struct CheckVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -931,7 +931,6 @@ package struct CheckVerdict {
                     try SwiftTLA._authoredStep($0.`record`(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -958,7 +957,6 @@ package struct CheckVerdict {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -984,7 +982,6 @@ package struct CheckVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1365,6 +1362,67 @@ package struct CheckVerdict {
             case location1 = 1
             case location2 = 2
         }
+        public typealias SystemModel = CheckVerdict
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var record: _SystemCall_record<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .record = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var record: Self {
+                Self()
+            }
+        }
+        /// `record` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_record<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(observed _a0: Observation, explicit _a1: Observation, goal _a2: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.record(observed: _a0, explicit: _a1, goal: _a2))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_record<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> CheckVerdict {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: CheckVerdict) throws -> Self {
+            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: CheckVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CheckVerdict {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: Claim) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1598,7 +1656,7 @@ extension CheckVerdict.State: SwiftTLA._AuthoredModelState {
 extension CheckVerdict.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension CheckVerdict: SwiftTLA.ModelDefinition {
+extension CheckVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension CheckVerdict {

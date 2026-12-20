@@ -2,10 +2,11 @@
 @testable import SwiftTLACompiler
 import Testing
 
-/// A model with wires reads, in its own claims, the messages waiting on its own wires (`pendingDeliveries`), each a case
-/// of its generated `Delivery` named after the wire's effect or its `as:` name. Every model is idle (`isIdle`) when no
-/// message waits on a wire at any depth inside it and none of its inside steps can run: its claims read it from the
-/// struct, and code outside reads it from the machine. A wire's queue holds one message unless it says `capacity:`.
+/// A model with linked members reads, in its own claims, the messages waiting on its own wires (`pendingDeliveries`):
+/// each a case of its generated `Delivery`, an output of a linked member (`chimeOutput`) or a message sent through its
+/// door (`sentTo_chime`). Every model is idle (`isIdle`) when no message waits on a wire at any depth inside it and
+/// none of its inside steps can run: its claims read it from the struct, and code outside reads it from the machine.
+/// A linked member's outputs wait in a queue that holds one unless its `@Outputs` method says `capacity:`.
 struct PendingDeliveriesAndIdleTests {
     @Test("A claim reads the messages waiting on the model's own wires, wire by wire, oldest first, with their values")
     func claimsReadPendingDeliveries() throws {
@@ -23,18 +24,22 @@ struct PendingDeliveriesAndIdleTests {
         }
     }
 
-    @Test("A wire holds one message unless it says capacity:, in a check and in a running model alike")
+    @Test("A linked member's queue holds one message unless it says capacity:, in a check and in a running model alike")
     func capacityBoundsEachWire() throws {
         var room = try QuietRoom.Interleaving.makeMachine()
         try room.step(.mute)
+        try room.step(.deliver_self__send_left)
         try room.step(.muteRight)
+        try room.step(.deliver_self__send_right)
         try room.step(.turn)
+        try room.step(.deliver_self__send_knob)
         try room.step(.turn)
-        #expect(room.snapshot.queues.map(\.count) == [1, 1, 2])
+        try room.step(.deliver_self__send_knob)
+        #expect(room.snapshot.queues.map(\.count) == [1, 1, 2, 0, 0, 0])
 
         var bell = try StuckBell.Interleaving.makeMachine()
         try bell.step(.press)
-        // The ring waits, and the wire holds one: a second press would overfill it, so it is no step.
+        // The ring waits at the lamp's door, which holds one: a second press would overfill it, so it is no step.
         #expect(try !bell.isEnabled(.press))
         let full = bell
         #expect(throws: (any Error).self) {
@@ -77,11 +82,11 @@ struct PendingDeliveriesAndIdleTests {
         var box = try TickBox.Interleaving.makeMachine()
         #expect(try box.isIdle)
         try box.step(.advance)
-        // The tick waits on the inner wire: the box has no wire of its own, but it is not idle.
+        // The tick waits at the inner door: the box has no wire of its own, but it is not idle.
         #expect(box.snapshot.queues.isEmpty)
         #expect(try !box.isIdle)
         #expect(try !box._systemModel().counting.isIdle)
-        try box.step(._inside_counting(.deliver_ticker_tick))
+        try box.step(._inside_counting(.deliver_self__send_counter))
         #expect(try box.isIdle)
         #expect(try box._systemModel().counting.isIdle)
     }
@@ -110,11 +115,9 @@ struct PendingDeliveriesAndIdleTests {
 
             @TLAModel
             struct Linked {
-                \(WiredSystemSourceFixture.stored)
+                \(WiredSystemSourceFixture.linkedStored)
 
-                @Wiring var wires: Wires<Self> {
-                    \(WiredSystemSourceFixture.wires)
-                }
+                \(WiredSystemSourceFixture.linkedBody())
 
                 @Invariant var atMostOneWaiting: Bool { pendingDeliveries.count <= 1 }
             }
@@ -153,44 +156,19 @@ struct PendingDeliveriesAndIdleTests {
         }
     }
 
-    @Test("A wire's capacity is a whole number of 1 or more")
+    @Test("A linked member's queue holds a whole number of 1 or more")
     func capacityIsAPositiveLiteral() {
         for capacity in ["0", "-1", "two"] {
-            expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-                Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested, capacity: \(capacity))
-                Wire(\\.device, .accepted, to: \\.phone, .paired)
-                Passthrough(\\.phone, .tapPair)
-                """), "Write the capacity as a whole number of 1 or more")
+            expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored,
+                body: WiredSystemSourceFixture.linkedBody(capacity: capacity)), "Write the capacity as a whole number of 1 or more")
         }
     }
 
     @Test("A capacity read from the Configuration is reported as not supported yet")
     func capacityFromConfiguration() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested, capacity: \\Self.limit)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            Passthrough(\\.phone, .tapPair)
-            """), "A capacity read from the model's Configuration is not supported yet")
-    }
-
-    @Test("Two wires whose messages share a name are told apart with as:, a Swift identifier used once")
-    func deliveryNames() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired, as: "pairRequest")
-            Passthrough(\\.phone, .tapPair)
-            """), "carry a message named 'pairRequest'")
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested, as: "pair request")
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            Passthrough(\\.phone, .tapPair)
-            """), "is not a valid Swift identifier")
-        // Renamed, the two wires compile as far as a system does.
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired, capacity: 2, as: "linked")
-            Passthrough(\\.phone, .tapPair)
-            """), "is not supported yet")
+        expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored,
+            body: WiredSystemSourceFixture.linkedBody(capacity: "\\Self.limit")),
+            "A capacity read from the model's Configuration is not supported yet")
     }
 
     @Test("An own action does not read pendingDeliveries or isIdle: they are for the claims")

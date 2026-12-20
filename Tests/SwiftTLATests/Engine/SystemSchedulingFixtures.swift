@@ -38,46 +38,89 @@ struct Echo {
     }
 }
 
-@TLAModel
+@Effects enum SplitAndEchoOut: Hashable, Sendable { case bothBack }
+
+/// The splitter is owned: its outputs are taken in the step that makes them, and sent through the doors of the two
+/// linked echoes. Each echo's answer is in flight and comes back later, so every message is a delivery of its own.
+@TLAModel(effects: SplitAndEchoOut.self)
 struct SplitAndEcho {
-    private(set) var splitter = Splitter()
-    private(set) var left = Echo()
-    private(set) var right = Echo()
+    @Owned private(set) var splitter = Splitter()
+    @Linked var left = Echo()
+    @Linked var right = Echo()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.splitter, .left, to: \.left, .hear)
-        Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
-        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
-        Passthrough(\.splitter, .split)
-        Passthrough(\.splitter, .bothBack)
+    @Action mutating func split() throws {
+        try splitter.split()
+    }
+
+    @Outputs(of: \Self.splitter)
+    private mutating func splitterSaid(_ output: SplitterOut) throws {
+        switch output {
+        case .left: try $left.send(.hear)
+        case .right: try $right.send(.hear)
+        case .bothBack: effects.bothBack()
+        }
+    }
+
+    @Outputs(of: \Self.$left)
+    private mutating func leftSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
+    }
+
+    @Outputs(of: \Self.$right)
+    private mutating func rightSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
     }
 }
 
-// An inside step that sends on an outer wire: a press waits on the inner wire of `ButtonEcho`; its delivery makes the
-// echo answer, and the answer leaves `ButtonEcho` in that step, onto the outer wire of `EchoLamp`.
+// An inside step that sends on an outer queue: a tap reaches the linked `ButtonEcho` through its door; that delivery
+// presses the button, the echo answers inside the step, and the answer leaves `ButtonEcho` as its own output, onto the
+// queue of `EchoLamp`'s method for its linked member.
 
-/// A button wired to an echo; the echo's answer leaves the model.
-@TLAModel
+@Effects enum ButtonEchoOut: Hashable, Sendable { case back }
+
+/// A button whose press reaches an echo, in the same step; the echo's answer leaves the model.
+@TLAModel(effects: ButtonEchoOut.self)
 struct ButtonEcho {
-    private(set) var button = Button()
-    private(set) var echo = Echo()
+    @Owned private(set) var button = Button()
+    @Owned private(set) var echo = Echo()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.button, .pressed, to: \.echo, .hear)
-        Passthrough(\.button, .tap)
-        Passthrough(\.echo, .back)
+    @Action mutating func tap() throws {
+        try button.tap()
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: ButtonOut) {
+        switch output {
+        case .pressed: echo.hear()
+        }
+    }
+
+    @Outputs(of: \Self.echo)
+    private mutating func echoSaid(_ output: EchoOut) {
+        switch output {
+        case .back: effects.back()
+        }
     }
 }
 
-/// The echo's answer, two walls in, lights the bulb: the inner delivery is inside step 2 and sends on wire 1.
+/// The echo's answer, two walls in, lights the bulb.
 @TLAModel
 struct EchoLamp {
-    private(set) var pair = ButtonEcho()
-    private(set) var bulb = Bulb()
+    @Linked var pair = ButtonEcho()
+    @Owned private(set) var bulb = Bulb()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.pair, .back, to: \.bulb, .switchOn)
-        Passthrough(\.pair, .tap)
+    @Action mutating func tap() throws {
+        try $pair.send(.tap)
+    }
+
+    @Outputs(of: \Self.$pair)
+    private mutating func pairSaid(_ output: ButtonEchoOut) {
+        switch output {
+        case .back: bulb.switchOn()
+        }
     }
 }

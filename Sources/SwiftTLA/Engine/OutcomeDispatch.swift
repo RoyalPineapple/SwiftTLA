@@ -260,12 +260,6 @@ package struct OutcomeDispatch {
             case `finish` = "finish"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `visit`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`visit`, declaring: Action.`visit`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -279,7 +273,7 @@ package struct OutcomeDispatch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = OutcomeDispatch.State
         public typealias Action = OutcomeDispatch.Action
         public typealias Configuration = OutcomeDispatch.Configuration
@@ -583,7 +577,6 @@ package struct OutcomeDispatch {
                     try SwiftTLA._authoredStep($0.`visit`(succeeds: _succeeds_2))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -610,7 +603,6 @@ package struct OutcomeDispatch {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -636,7 +628,6 @@ package struct OutcomeDispatch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -994,6 +985,67 @@ package struct OutcomeDispatch {
             case location1 = 1
             case location2 = 2
         }
+        public typealias SystemModel = OutcomeDispatch
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var visit: _SystemCall_visit<Action> {
+            .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .visit = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var visit: Self {
+                Self()
+            }
+        }
+        /// `visit` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_visit<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(succeeds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.visit(succeeds: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_visit<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> OutcomeDispatch {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: OutcomeDispatch) throws -> Self {
+            Self(execution: Snapshot(state: State(visited: _model.visited, observations: _model.observations, successes: _model.successes, failures: _model.failures, firstFailure: _model.firstFailure, outcome: _model.outcome, phase: _model.phase)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: OutcomeDispatch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OutcomeDispatch {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -1101,7 +1153,7 @@ extension OutcomeDispatch.State: SwiftTLA._AuthoredModelState {
 extension OutcomeDispatch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension OutcomeDispatch: SwiftTLA.ModelDefinition {
+extension OutcomeDispatch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension OutcomeDispatch {

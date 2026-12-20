@@ -525,7 +525,7 @@ package struct VisibleSymbols {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -956,7 +956,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextModule`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -982,7 +981,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1010,7 +1008,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextLocal`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1036,7 +1033,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`nextEdge`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1064,7 +1060,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextMember`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1090,7 +1085,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`qualify`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1118,7 +1112,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`intern`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1145,7 +1138,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`insert`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1171,7 +1163,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1651,6 +1642,67 @@ package struct VisibleSymbols {
             case location7 = 7
             case location8 = 8
         }
+        public typealias SystemModel = VisibleSymbols
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var nextModule: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextModule)
+            }
+            public var finish: SwiftTLA.SystemAction<Action> {
+                .init(Action.finish)
+            }
+            public var nextLocal: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextLocal)
+            }
+            public var nextEdge: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextEdge)
+            }
+            public var nextMember: SwiftTLA.SystemAction<Action> {
+                .init(Action.nextMember)
+            }
+            public var qualify: SwiftTLA.SystemAction<Action> {
+                .init(Action.qualify)
+            }
+            public var intern: SwiftTLA.SystemAction<Action> {
+                .init(Action.intern)
+            }
+            public var insert: SwiftTLA.SystemAction<Action> {
+                .init(Action.insert)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> VisibleSymbols {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: VisibleSymbols) throws -> Self {
+            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, position: _model.position, low: _model.low, probe: _model.probe, clash: _model.clash, pc: _model.pc)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: VisibleSymbols, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> VisibleSymbols {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1787,7 +1839,7 @@ extension VisibleSymbols.State: SwiftTLA._AuthoredModelState {
 extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension VisibleSymbols: SwiftTLA.ModelDefinition {
+extension VisibleSymbols: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension VisibleSymbols {

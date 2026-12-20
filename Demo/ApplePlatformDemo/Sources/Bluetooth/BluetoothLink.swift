@@ -6,22 +6,28 @@ public enum CentralEffect: Sendable {
     case startScanning, stopScanning
     /// Opens the connection that a device asked for. `connect` is a call on the central manager.
     case openConnection
-    /// Tells the device that its connection is gone, or was refused. Wired to the device.
+    /// Tells the device that its connection is gone, or was refused. `BluetoothLink` hands it to the device.
     case connectionsLost
 }
 
 @Effects
 public enum DeviceEffect: Sendable {
-    /// Asks the central to open a connection. Wired to the central.
+    /// Asks the central to open a connection. `BluetoothLink` hands it to the central.
     case requestLink
     case closeConnection, discoverServices
 }
 
+/// What leaves `BluetoothLink`: the calls on CoreBluetooth that the central and the device ask for.
+@Effects
+public enum BluetoothLinkEffect: Sendable {
+    case startScanning, stopScanning, openConnection, closeConnection, discoverServices
+}
+
 /// The central (the radio) and one device, checked together: one model that holds both as members.
 ///
-/// The rule of the two: when the model is idle, a device that is not disconnected needs a powered radio.
+/// The rule of the two: a device that is not disconnected needs a powered radio.
 /// The two models are also checked alone. Only together do they show a radio that goes away without telling the device.
-@TLAModel
+@TLAModel(effects: BluetoothLinkEffect.self)
 public struct BluetoothLink {
     @TLAModel(effects: CentralEffect.self)
     public struct Central {
@@ -143,45 +149,102 @@ public struct BluetoothLink {
         @Reachable var canBrowseServices: Bool { phase == .ready }
     }
 
-    public private(set) var central = Central()
-    public private(set) var device = Device()
+    @Owned public private(set) var central = Central()
+    @Owned public private(set) var device = Device()
 
-    // Every action of both members is an input, as CoreBluetooth or the user may cause it. Each wire holds two messages.
-    @Wiring var wires: Wires<Self> {
-        Wire(\.device, .requestLink, to: \.central, .linkRequested, capacity: 2)
-        // A device that is already disconnected drops the notice.
-        Wire(\.central, .connectionsLost, to: \.device, .disconnect, capacity: 2)
-        Passthrough(\.central, .unknown)
-        Passthrough(\.central, .poweredOn)
-        Passthrough(\.central, .poweredOff)
-        Passthrough(\.central, .resetting)
-        Passthrough(\.central, .unsupported)
-        Passthrough(\.central, .unauthorized)
-        Passthrough(\.central, .startScan)
-        Passthrough(\.central, .stopScan)
-        Passthrough(\.central, .linkRequested)
-        Passthrough(\.central, .startScanning)
-        Passthrough(\.central, .stopScanning)
-        Passthrough(\.central, .openConnection)
-        Passthrough(\.device, .connect)
-        Passthrough(\.device, .connected)
-        Passthrough(\.device, .beginDiscovery)
-        Passthrough(\.device, .finishDiscovery)
-        Passthrough(\.device, .discoveryFailed)
-        Passthrough(\.device, .cancelConnection)
-        Passthrough(\.device, .disconnect)
-        Passthrough(\.device, .closeConnection)
-        Passthrough(\.device, .discoverServices)
+    // Every action of both members is an input, as CoreBluetooth or the user may cause it.
+    @Action mutating func unknown() throws {
+        try central.unknown()
+    }
+
+    @Action mutating func poweredOn() throws {
+        try central.poweredOn()
+    }
+
+    @Action mutating func poweredOff() throws {
+        try central.poweredOff()
+    }
+
+    @Action mutating func resetting() throws {
+        try central.resetting()
+    }
+
+    @Action mutating func unsupported() throws {
+        try central.unsupported()
+    }
+
+    @Action mutating func unauthorized() throws {
+        try central.unauthorized()
+    }
+
+    @Action mutating func startScan() throws {
+        try central.startScan()
+    }
+
+    @Action mutating func stopScan() throws {
+        try central.stopScan()
+    }
+
+    @Action mutating func linkRequested() {
+        central.linkRequested()
+    }
+
+    @Action mutating func connect() throws {
+        try device.connect()
+    }
+
+    @Action mutating func connected() throws {
+        try device.connected()
+    }
+
+    @Action mutating func beginDiscovery() throws {
+        try device.beginDiscovery()
+    }
+
+    @Action mutating func finishDiscovery() throws {
+        try device.finishDiscovery()
+    }
+
+    @Action mutating func discoveryFailed() throws {
+        try device.discoveryFailed()
+    }
+
+    @Action mutating func cancelConnection() throws {
+        try device.cancelConnection()
+    }
+
+    @Action mutating func disconnect() throws {
+        try device.disconnect()
+    }
+
+    /// A device's request reaches the central inside the device's step: the central opens the connection or refuses.
+    @Outputs(of: \Self.central)
+    private mutating func centralSaid(_ output: CentralEffect) throws {
+        switch output {
+        case .startScanning: effects.startScanning()
+        case .stopScanning: effects.stopScanning()
+        case .openConnection: effects.openConnection()
+        // A device that is already disconnected has nothing to drop.
+        case .connectionsLost: if device.phase != .disconnected { try device.disconnect() }
+        }
+    }
+
+    @Outputs(of: \Self.device)
+    private mutating func deviceSaid(_ output: DeviceEffect) {
+        switch output {
+        case .requestLink: central.linkRequested()
+        case .closeConnection: effects.closeConnection()
+        case .discoverServices: effects.discoverServices()
+        }
     }
 
     @Invariant var liveDeviceNeedsRadio: Bool {
-        !isIdle || device.phase == .disconnected || central.phase == .poweredOn || central.phase == .scanning
+        device.phase == .disconnected || central.phase == .poweredOn || central.phase == .scanning
     }
 
-    // The wires' fair delivery ensures that a refusal reaches the device.
-    @Temporal var refusalArrives: TemporalProperty {
-        .leadsTo(device.phase == .connecting && central.phase != .poweredOn && central.phase != .scanning,
-                 device.phase == .disconnected || central.phase == .poweredOn || central.phase == .scanning)
+    /// A refusal reaches the device inside the step that refuses: no device is left connecting to a radio that is off.
+    @Invariant var refusalArrives: Bool {
+        device.phase != .connecting || central.phase == .poweredOn || central.phase == .scanning
     }
 
     @Reachable var canBrowseWhileScanning: Bool { device.phase == .ready && central.phase == .scanning }

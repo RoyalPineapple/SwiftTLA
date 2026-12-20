@@ -356,18 +356,6 @@ package struct LassoCandidateControl {
             case `advancePrefix` = "advancePrefix"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `answerCycle`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerCycle`, declaring: Action.`answerCycle`)
-            }
-            public static var `answerPrefix`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerPrefix`, declaring: Action.`answerPrefix`)
-            }
-            public static var `answerContinuation`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerContinuation`, declaring: Action.`answerContinuation`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -381,7 +369,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -772,7 +760,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`advanceRoot`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -798,7 +785,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerCycle`(found: _found_8))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -826,7 +812,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`answerPrefix`(found: _found_21))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -852,7 +837,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerContinuation`(found: _found_39))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -880,7 +864,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`advancePrefix`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -906,7 +889,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1301,6 +1283,116 @@ package struct LassoCandidateControl {
             case location4 = 4
             case location5 = 5
         }
+        public typealias SystemModel = LassoCandidateControl
+        public typealias SystemEffects = SwiftTLA.NoWiredEffects
+        @_documentation(visibility: internal)
+        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try _formalCall(for: action)
+        }
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {
+            }
+            public var advanceRoot: SwiftTLA.SystemAction<Action> {
+                .init(Action.advanceRoot)
+            }
+            public var answerCycle: _SystemCall_answerCycle<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerCycle = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var answerPrefix: _SystemCall_answerPrefix<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerPrefix = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var answerContinuation: _SystemCall_answerContinuation<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .answerContinuation = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var advancePrefix: SwiftTLA.SystemAction<Action> {
+                .init(Action.advancePrefix)
+            }
+            public var Terminating: SwiftTLA.SystemAction<Action> {
+                .init(Action.Terminating)
+            }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
+                SwiftTLA.SystemNoAction()
+            }
+            public static var answerCycle: Self {
+                Self()
+            }
+            public static var answerPrefix: Self {
+                Self()
+            }
+            public static var answerContinuation: Self {
+                Self()
+            }
+        }
+        /// `answerCycle` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerCycle<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerCycle(found: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerCycle<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `answerPrefix` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerPrefix<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerPrefix(found: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerPrefix<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `answerContinuation` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_answerContinuation<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.answerContinuation(found: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerContinuation<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            (self, [])
+        }
+
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> LassoCandidateControl {
+            try Self._authoredModel(_execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: LassoCandidateControl) throws -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, component: _model.component, root: _model.root, initial: _model.initial, required: _model.required, cyclesAnswered: _model.cyclesAnswered, prefixesAnswered: _model.prefixesAnswered, producedCandidate: _model.producedCandidate, candidateCount: _model.candidateCount, cycleFound: _model.cycleFound, prefixFound: _model.prefixFound, continuationFound: _model.continuationFound, continuationAnswered: _model.continuationAnswered, successfulAnswers: _model.successfulAnswers)), configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: LassoCandidateControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoCandidateControl {
+            return _model
+        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1387,7 +1479,7 @@ extension LassoCandidateControl.State: SwiftTLA._AuthoredModelState {
 extension LassoCandidateControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension LassoCandidateControl: SwiftTLA.ModelDefinition {
+extension LassoCandidateControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension LassoCandidateControl {

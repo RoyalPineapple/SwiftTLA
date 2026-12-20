@@ -157,7 +157,6 @@ import Testing
             "shuffled"),
         ("var d: [Int: Int] = [:]\n    var n: Int { d.values.count(where: { $0 > 0 }) }",
             "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`.", "count"),
-        ("enum E { case a(Int) }\n    var e = 0", "A case that carries values is not in the subset yet.", "a(Int)"),
         ("enum E { case a }\n    var e: E = .b", "`E` has no case `b`.", ".b"),
         ("enum E { case a }\n    var e = E.a\n    @Action mutating func f(x: E) { e = x }",
             "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
@@ -456,9 +455,9 @@ import Testing
     }
 
     @Test func aFileEnumTheModelCannotUseIsRefusedOnlyWhenNamed() {
-        let unused = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a = 0\n}\n", file: "M.swift")
+        let unused = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    var a = 0\n}\n", file: "M.swift")
         #expect(unused.diagnostics.isEmpty)
-        let used = Gate.check(source: "enum Odd { case a(Int) }\n@TLAModel struct M {\n    var a: Odd = .a\n}\n", file: "M.swift")
+        let used = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    var a: Odd = .a\n}\n", file: "M.swift")
         #expect(used.diagnostics.map(\.message) == ["The type `Odd` is not in the subset."])
     }
 

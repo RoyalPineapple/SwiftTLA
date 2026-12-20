@@ -2,9 +2,9 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // A model with state and actions of its own next to its members. `AlarmHome` counts its own warnings, is told of a low
-// battery by its sensor through a wire to its own action, and rings its siren through a wire from its own effect.
-// `FlatAlarmHome` writes the same own part as a third member, `AlarmPanel`, wired the same way: the two reach the
-// same states by the same steps.
+// battery by its sensor in its `@Outputs` method, and rings its siren itself. `FlatAlarmHome` writes the same own part
+// as a third member, `AlarmPanel`, whose alarm reaches the siren through one more `@Outputs` method. An owned member's
+// output is taken inside the step that makes it, so the two reach the same states by the same steps.
 
 @Effects enum HomeSensorOut: Hashable, Sendable { case lowBattery }
 @Effects enum HomeSirenOut: Hashable, Sendable { case rang }
@@ -50,59 +50,106 @@ struct AlarmPanel {
     }
 }
 
-/// Own state, own actions and an own effect next to two members.
-@TLAModel(effects: AlarmOut.self)
+/// Own state and own actions next to two members. The warning rings the siren itself; the sensor's low battery reaches
+/// the model's `@Outputs` method inside the step that drains the sensor, and warns in the same way.
+@TLAModel
 struct AlarmHome {
     private(set) var level = 0
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Owned private(set) var sensor = HomeSensor()
+    @Owned private(set) var siren = HomeSiren()
+
+    @Action mutating func drain() throws {
+        try sensor.drain()
+    }
 
     @Action mutating func batteryWarning() throws {
         try #when(level == 0)
         level = 1
-        effects.alarm()
+        siren.ring()
     }
 
     @Action mutating func reset() throws {
         try #when(level == 1)
         level = 2
+    }
+
+    /// A low battery warns as `batteryWarning` does, once: after the warning it changes nothing.
+    @Outputs(of: \Self.sensor)
+    private mutating func sensorSaid(_ output: HomeSensorOut) {
+        switch output {
+        case .lowBattery:
+            if level == 0 {
+                level = 1
+                siren.ring()
+            }
+        }
+    }
+
+    @Outputs(of: \Self.siren)
+    private mutating func sirenSaid(_ output: HomeSirenOut) {
+        switch output {
+        case .rang: break
+        }
     }
 
     /// Reads the own state and a member's.
     @Invariant var ringsOnlyAfterWarning: Bool { !siren.ringing || level >= 1 }
     @Invariant var neverReset: Bool { level < 2 }
     @Reachable var quietAgain: Bool { level == 2 && siren.ringing }
-
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sensor, .lowBattery, to: .batteryWarning)
-        Wire(.alarm, to: \.siren, .ring)
-        Passthrough(\.sensor, .drain)
-        Ignored(\.siren, .rang)
-    }
 }
 
-/// `AlarmHome` with its own part written as the member `panel`.
+/// `AlarmHome` with its own part written as the member `panel`, whose alarm rings the siren through the model's
+/// `@Outputs` method, inside the same step: the two reach the same states by the same steps.
 @TLAModel
 struct FlatAlarmHome {
-    private(set) var panel = AlarmPanel()
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Owned private(set) var panel = AlarmPanel()
+    @Owned private(set) var sensor = HomeSensor()
+    @Owned private(set) var siren = HomeSiren()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sensor, .lowBattery, to: \.panel, .batteryWarning)
-        Wire(\.panel, .alarm, to: \.siren, .ring)
-        Passthrough(\.panel, .batteryWarning)
-        Passthrough(\.panel, .reset)
-        Passthrough(\.sensor, .drain)
-        Ignored(\.siren, .rang)
+    @Action mutating func batteryWarning() throws {
+        try panel.batteryWarning()
+    }
+
+    @Action mutating func reset() throws {
+        try panel.reset()
+    }
+
+    @Action mutating func drain() throws {
+        try sensor.drain()
+    }
+
+    @Outputs(of: \Self.sensor)
+    private mutating func sensorSaid(_ output: HomeSensorOut) throws {
+        switch output {
+        case .lowBattery:
+            if panel.level == 0 { try panel.batteryWarning() }
+        }
+    }
+
+    @Outputs(of: \Self.panel)
+    private mutating func panelSaid(_ output: AlarmOut) {
+        switch output {
+        case .alarm: siren.ring()
+        }
+    }
+
+    @Outputs(of: \Self.siren)
+    private mutating func sirenSaid(_ output: HomeSirenOut) {
+        switch output {
+        case .rang: break
+        }
     }
 }
 
-/// A model with an own effect that no wire of its own carries: `alarm` leaves it, under its own name.
+/// A model with an own effect: `alarm` leaves it, under its own name.
 @TLAModel(effects: AlarmOut.self)
 struct AlarmKeeper {
     private(set) var level = 0
-    private(set) var sensor = HomeSensor()
+    @Owned private(set) var sensor = HomeSensor()
+
+    @Action mutating func drain() throws {
+        try sensor.drain()
+    }
 
     @Action mutating func batteryWarning() throws {
         try #when(level == 0)
@@ -115,46 +162,89 @@ struct AlarmKeeper {
         level = 2
     }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sensor, .lowBattery, to: .batteryWarning)
-        Passthrough(\.sensor, .drain)
+    @Outputs(of: \Self.sensor)
+    private mutating func sensorSaid(_ output: HomeSensorOut) {
+        switch output {
+        case .lowBattery:
+            if level == 0 {
+                level = 1
+                effects.alarm()
+            }
+        }
     }
 }
 
-/// Holds `AlarmKeeper`: wires its own effect and passes its own action through. Its `batteryWarning` is not passed
-/// through, so it is no input here.
+/// Holds `AlarmKeeper`: rings the siren on its alarm and forwards two of its actions. Its `batteryWarning` is not
+/// forwarded, so it is no input here.
 @TLAModel
 struct AlarmEstate {
-    private(set) var keeper = AlarmKeeper()
-    private(set) var siren = HomeSiren()
+    @Owned private(set) var keeper = AlarmKeeper()
+    @Owned private(set) var siren = HomeSiren()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.keeper, .alarm, to: \.siren, .ring)
-        Passthrough(\.keeper, .reset)
-        Passthrough(\.keeper, .drain)
-        Ignored(\.siren, .rang)
+    @Action mutating func reset() throws {
+        try keeper.reset()
+    }
+
+    @Action mutating func drain() throws {
+        try keeper.drain()
+    }
+
+    @Outputs(of: \Self.keeper)
+    private mutating func keeperSaid(_ output: AlarmOut) {
+        switch output {
+        case .alarm: siren.ring()
+        }
+    }
+
+    @Outputs(of: \Self.siren)
+    private mutating func sirenSaid(_ output: HomeSirenOut) {
+        switch output {
+        case .rang: break
+        }
     }
 }
 
 /// `AlarmEstate` with every model one wall in.
 @TLAModel
 struct FlatAlarmEstate {
-    private(set) var panel = AlarmPanel()
-    private(set) var sensor = HomeSensor()
-    private(set) var siren = HomeSiren()
+    @Owned private(set) var panel = AlarmPanel()
+    @Owned private(set) var sensor = HomeSensor()
+    @Owned private(set) var siren = HomeSiren()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sensor, .lowBattery, to: \.panel, .batteryWarning)
-        Wire(\.panel, .alarm, to: \.siren, .ring)
-        Passthrough(\.panel, .reset)
-        Passthrough(\.sensor, .drain)
-        Ignored(\.siren, .rang)
+    @Action mutating func reset() throws {
+        try panel.reset()
+    }
+
+    @Action mutating func drain() throws {
+        try sensor.drain()
+    }
+
+    @Outputs(of: \Self.sensor)
+    private mutating func sensorSaid(_ output: HomeSensorOut) throws {
+        switch output {
+        case .lowBattery:
+            if panel.level == 0 { try panel.batteryWarning() }
+        }
+    }
+
+    @Outputs(of: \Self.panel)
+    private mutating func panelSaid(_ output: AlarmOut) {
+        switch output {
+        case .alarm: siren.ring()
+        }
+    }
+
+    @Outputs(of: \Self.siren)
+    private mutating func sirenSaid(_ output: HomeSirenOut) {
+        switch output {
+        case .rang: break
+        }
     }
 }
 
 // Own actions that read and call members. `Stereo` mutes its right speaker and turns its knob from its own actions, and
 // reads its left speaker; `FlatStereo` writes the same model by hand as one model. `Porch` beeps a speaker whose beep
-// waits on a wire, and mutes it, whose `muted` leaves the porch.
+// its `@Outputs` method logs, and mutes it, whose `muted` leaves the porch as the porch's own.
 
 @Effects enum SpeakerOut: Hashable, Sendable { case muted, beeped }
 
@@ -195,8 +285,8 @@ struct BeepLog {
 @TLAModel
 struct Stereo {
     private(set) var quiet = false
-    private(set) var left = Speaker()
-    private(set) var right = Speaker()
+    @Owned private(set) var left = Speaker()
+    @Owned private(set) var right = Speaker()
 
     /// Mutes the right speaker, which refuses when it is muted already. Quiet when the left one was muted first.
     @Action mutating func muteRight() throws {
@@ -212,12 +302,25 @@ struct Stereo {
     /// A helper that reads a member.
     private var leftIsMuted: Bool { left.isMuted }
 
+    /// Mutes the left speaker.
+    @Action mutating func mute() throws {
+        try left.mute()
+    }
+
     @Invariant var quietOnlyWhenBothMuted: Bool { !quiet || (left.isMuted && right.isMuted) }
 
-    @Wiring var wires: Wires<Self> {
-        Passthrough(\.left, .mute)
-        Ignored(\.left, .muted, .beeped)
-        Ignored(\.right, .muted, .beeped)
+    @Outputs(of: \Self.left)
+    private mutating func leftSaid(_ output: SpeakerOut) {
+        switch output {
+        case .muted, .beeped: break
+        }
+    }
+
+    @Outputs(of: \Self.right)
+    private mutating func rightSaid(_ output: SpeakerOut) {
+        switch output {
+        case .muted, .beeped: break
+        }
     }
 }
 
@@ -247,27 +350,33 @@ struct FlatStereo {
     }
 }
 
-/// Own actions whose member makes a request inside them: a wired one waits, a passed-through one leaves.
-@TLAModel
+@Effects enum PorchOut: Hashable, Sendable { case muted }
+
+/// Own actions whose member makes an output inside them: the model's `@Outputs` method takes it in the same step,
+/// notes a beep in the log and passes the speaker's `muted` out as the porch's own.
+@TLAModel(effects: PorchOut.self)
 struct Porch {
     private(set) var rings = 0
-    private(set) var speaker = Speaker()
-    private(set) var log = BeepLog()
+    @Owned private(set) var speaker = Speaker()
+    @Owned private(set) var log = BeepLog()
 
-    /// Beeps the speaker: its `beeped` waits on the wire to the log.
+    /// Beeps the speaker: the `@Outputs` method notes its `beeped` in the log, in this step.
     @Action mutating func ring() throws {
         try #when(rings < 3)
         rings += 1
         speaker.beep()
     }
 
-    /// Mutes the speaker, which refuses when it is muted already: its `muted` leaves the porch in the same step.
+    /// Mutes the speaker, which refuses when it is muted already.
     @Action mutating func hush() throws {
         try speaker.mute()
     }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.speaker, .beeped, to: \.log, .note)
-        Passthrough(\.speaker, .muted)
+    @Outputs(of: \Self.speaker)
+    private mutating func speakerSaid(_ output: SpeakerOut) {
+        switch output {
+        case .beeped: log.note()
+        case .muted: effects.muted()
+        }
     }
 }

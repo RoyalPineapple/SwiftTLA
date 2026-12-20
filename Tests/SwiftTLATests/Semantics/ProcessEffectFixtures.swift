@@ -72,14 +72,21 @@ struct ShiftTally {
     }
 }
 
-/// The worker's request from inside its process waits on the wire to the tally, like an action's request.
+/// The worker's output from inside its process reaches the model's `@Outputs` method in the step that makes it, like
+/// an action's output.
 @TLAModel
 struct Shift {
-    private(set) var worker = ShiftWorker()
-    private(set) var tally = ShiftTally()
+    @Owned private(set) var worker = ShiftWorker()
+    @Owned private(set) var tally = ShiftTally()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.worker, .finished, to: \.tally, .record)
-        Passthrough(\.worker, .assign)
+    @Action mutating func assign() {
+        worker.assign()
+    }
+
+    @Outputs(of: \Self.worker)
+    private mutating func workerSaid(_ output: ShiftOut) {
+        switch output {
+        case .finished: tally.record()
+        }
     }
 }

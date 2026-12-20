@@ -160,19 +160,73 @@ struct DoorbellLamp {
     }
 }
 
-/// A model with members: the button's ring is wired to the lamp. After the press and the delivery nothing is left to
-/// do. No member has a process, so the last state is no stop.
+/// A model with members: the button's ring lights the lamp inside the press. After the press nothing is left to do.
+/// No member has a process, so the last state is no stop.
 @TLAModel
 struct Doorbell {
-    private(set) var button = DoorbellButton()
-    private(set) var lamp = DoorbellLamp()
+    @Owned private(set) var button = DoorbellButton()
+    @Owned private(set) var lamp = DoorbellLamp()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.button, .ring, to: \.lamp, .light)
-        Passthrough(\.button, .press)
+    @Action mutating func press() throws {
+        try button.press()
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try lamp.light()
+        }
     }
 
     @Invariant var litOnlyAfterPress: Bool { !lamp.lit || button.presses == 1 }
+}
+
+/// A bell pressed up to its limit; each ring lights the lamp up to the same count.
+@TLAModel(effects: DoorbellOut.self)
+struct LimitedButton {
+    let limit: Int
+    fileprivate(set) var presses = 0
+
+    @Action mutating func press() throws {
+        try #when(presses < limit)
+        presses += 1
+        effects.ring()
+    }
+}
+
+@TLAModel
+struct CountingLamp {
+    fileprivate(set) var lit = 0
+
+    @Action mutating func light() throws {
+        lit += 1
+    }
+}
+
+/// A model with members and a configuration of its own: its init builds the button from it.
+@TLAModel
+struct LimitedDoorbell {
+    let presses: Int
+    @Owned private(set) var button: LimitedButton
+    @Owned private(set) var lamp = CountingLamp()
+
+    init(presses: Int) {
+        self.presses = presses
+        button = LimitedButton(limit: presses)
+    }
+
+    @Action mutating func press() throws {
+        try button.press()
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try lamp.light()
+        }
+    }
+
+    @Invariant var litNoMoreThanPressed: Bool { lamp.lit <= button.presses }
 }
 
 @Effects enum VisitOut: Hashable, Sendable { case arrived }
@@ -219,23 +273,35 @@ struct StuckVisit {
 
 @TLAModel
 struct FinishingVisitSystem {
-    private(set) var visit = FinishingVisit()
-    private(set) var doorbell = Doorbell()
+    @Owned private(set) var visit = FinishingVisit()
+    @Owned private(set) var doorbell = Doorbell()
 
-    @Wiring var wires: Wires<Self> {
-        Ignored(\.visit, .arrived)
-        Passthrough(\.doorbell, .press)
+    @Action mutating func press() throws {
+        try doorbell.press()
+    }
+
+    @Outputs(of: \Self.visit)
+    private mutating func visitSaid(_ output: VisitOut) {
+        switch output {
+        case .arrived: break
+        }
     }
 }
 
 @TLAModel
 struct StuckVisitSystem {
-    private(set) var visit = StuckVisit()
-    private(set) var doorbell = Doorbell()
+    @Owned private(set) var visit = StuckVisit()
+    @Owned private(set) var doorbell = Doorbell()
 
-    @Wiring var wires: Wires<Self> {
-        Ignored(\.visit, .arrived)
-        Passthrough(\.doorbell, .press)
+    @Action mutating func press() throws {
+        try doorbell.press()
+    }
+
+    @Outputs(of: \Self.visit)
+    private mutating func visitSaid(_ output: VisitOut) {
+        switch output {
+        case .arrived: break
+        }
     }
 }
 
