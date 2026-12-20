@@ -49,19 +49,33 @@ struct StmtReader {
         return lateWhen(body, &assigned)
     }
 
-    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool) -> Refusal? {
-        for statement in body {
+    /// An output handler may call a guarded step under exactly the guard the step checks.
+    /// Compare resolved fields and values, so a similarly named field of another member cannot match.
+    private static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
+        guard left.type == right.type else { return false }
+        switch (left.kind, right.kind) {
+        case (.apply(let a, let x), .apply(let b, let y)):
+            return a == b && x.count == y.count && zip(x, y).allSatisfy(sameTest)
+        case (.recordField(let x, let a), .recordField(let y, let b)):
+            return a == b && sameTest(x, y)
+        default: return left.kind == right.kind
+        }
+    }
+
+    private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool, knownTrue: Expr? = nil) -> Refusal? {
+        for (index, statement) in body.enumerated() {
             switch statement {
             case .pick(_, _, let at):
                 if assigned { return Refusal(message: "Choose with `#oneOf` before changing state. An empty choice stops the step.", span: at) }
-            case .when(_, let at):
+            case .when(let test, let at):
+                if index == 0, let knownTrue, sameTest(knownTrue, test) { continue }
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign: assigned = true
             case .local, .assertion: break
-            case .branch(_, let then, let otherwise, _):
+            case .branch(let test, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
-                if let found = lateWhen(then, &inThen) ?? lateWhen(otherwise, &inElse) { return found }
+                if let found = lateWhen(then, &inThen, knownTrue: test) ?? lateWhen(otherwise, &inElse) { return found }
                 assigned = inThen || inElse
             }
         }
@@ -435,6 +449,25 @@ struct EnumReader {
 
     let expressions: ExprReader
 
+    /// Metadata for a finite Swift enum can only repeat the cases the gate sees.
+    private func domainMember(_ member: DeclSyntax, of declaration: EnumDeclSyntax) -> Bool {
+        guard let variable = member.as(VariableDeclSyntax.self),
+              variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+              variable.bindings.count == 1, let binding = variable.bindings.first else { return false }
+        switch binding.pattern.trimmedDescription {
+        case "finiteValues":
+            return variable.bindingSpecifier.tokenKind == .keyword(.let)
+                && binding.initializer?.value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases"
+        case "defaultValue":
+            guard case .getter(let body) = binding.accessorBlock?.accessors, body.count == 1,
+                  let value = body.first?.item.as(MemberAccessExprSyntax.self), value.base == nil else { return false }
+            return declaration.memberBlock.members.contains { item in
+                item.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.name.text == value.declName.baseName.text } == true
+            }
+        default: return false
+        }
+    }
+
     /// Payload fields use the same type reader as stored properties.
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
@@ -445,6 +478,8 @@ struct EnumReader {
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
+            if inherited.contains("FiniteTLAValueDomain"), inherited.contains("CaseIterable"),
+               domainMember(member.decl, of: declaration) { continue }
             guard let list = member.decl.as(EnumCaseDeclSyntax.self) else {
                 throw expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
             }

@@ -47,39 +47,57 @@ public enum Gate {
         // A model is read after the models it holds, so it can carry their reading in. Models
         // are reported in the order written.
         var waiting: [(file: String, declaration: StructDeclSyntax)] = []
+        // The unqualified names in a nested model are visible only inside its owner.
+        var owners: [SyntaxIdentifier: SyntaxIdentifier] = [:]
+        var scopes: [SyntaxIdentifier?: [String: SyntaxIdentifier]] = [:]
+        func collect(_ declaration: StructDeclSyntax, file: String) {
+            waiting.append((file, declaration))
+            scopes[owners[declaration.id], default: [:]][declaration.name.text] = declaration.id
+            for item in declaration.memberBlock.members {
+                guard let child = item.decl.as(StructDeclSyntax.self), modelAttribute(in: child) != nil else { continue }
+                owners[child.id] = declaration.id
+                collect(child, file: file)
+            }
+        }
         for (file, tree) in trees {
             for item in tree.statements {
                 guard let declaration = item.item.as(StructDeclSyntax.self), modelAttribute(in: declaration) != nil else { continue }
-                waiting.append((file, declaration))
+                collect(declaration, file: file)
             }
         }
         let order = waiting.map(\.declaration.id)
         var read: [SyntaxIdentifier: Model] = [:]
-        var members: [String: Member] = [:]
-        var targets: [String: Model] = [:]
-        var done: Set<String> = []
+        var members: [SyntaxIdentifier: Member] = [:]
+        var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
+        for (_, declaration) in waiting {
+            for name in heldTypes(declaration) {
+                var scope: SyntaxIdentifier? = declaration.id
+                while let id = scope, scopes[id]?[name] == nil { scope = owners[id] }
+                dependencies[declaration.id, default: [:]][name] = scopes[scope]?[name]
+            }
+        }
         while !waiting.isEmpty {
-            let names = Set(waiting.map(\.declaration.name.text))
-            // Held types still waiting to be read; a loop of members is read anyway, and refused.
-            var ready = waiting.filter { done.isSuperset(of: heldTypes($0.declaration).intersection(names)) }
+            let pending = Set(waiting.map(\.declaration.id))
+            // A cycle has no ready model. Read the remaining declarations to diagnose each unresolved reference.
+            var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
             for (file, declaration) in ready {
                 var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
-                reader.members = members
-                reader.targets = targets
-                let issues = authoringDiagnostics(in: declaration)
+                for (name, id) in dependencies[declaration.id, default: [:]] {
+                    reader.members[name] = members[id]
+                    reader.targets[name] = read[id]
+                }
+                let issues = authoringDiagnostics(in: declaration, nestedInModel: owners[declaration.id] != nil)
                 for issue in issues {
                     let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
                     diagnostics.append(Diagnostic(refusal, locations[file]!))
                 }
                 if issues.isEmpty, let result = reader.read(declaration) {
                     read[declaration.id] = result.model
-                    members[declaration.name.text] = result.member
-                    targets[declaration.name.text] = result.model
+                    members[declaration.id] = result.member
                 }
-                done.insert(declaration.name.text)
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
             }
             let finished = Set(ready.map(\.declaration.id))

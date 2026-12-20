@@ -71,7 +71,9 @@ struct ClosedWorld {
                 refuse(mark, Gate.modelHostMessage)
                 continue
             }
-            if model.parent?.parent?.parent?.id != tree.id {
+            let parent = model.parent?.parent?.parent
+            if let outer = parent?.parent?.as(StructDeclSyntax.self), Gate.modelAttribute(in: outer) != nil { continue }
+            if parent?.id != tree.id {
                 refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
             }
         }

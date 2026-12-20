@@ -38,6 +38,7 @@ struct ModelReader {
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .filter { Gate.modelAttribute(in: $0) == nil }
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init)
         var problems: [SyntaxIdentifier: Refusal] = [:]
