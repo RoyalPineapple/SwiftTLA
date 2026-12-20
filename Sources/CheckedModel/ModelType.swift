@@ -46,6 +46,8 @@ public indirect enum ModelType: Hashable, Sendable {
         }
         public let name: String, cases: [Case]
         public let tagged: Bool
+        /// A Swift `OneOf` has cases but its formal value is the untagged payload.
+        public let isUnion: Bool
 
         public var recursive: Bool {
             cases.contains { $0.fields.contains { $0.type == .recursiveEnum(name) } }
@@ -62,6 +64,17 @@ public indirect enum ModelType: Hashable, Sendable {
             self.name = name
             self.cases = cases
             tagged = effects || cases.contains { !$0.fields.isEmpty }
+            isUnion = false
+        }
+
+        package init(unionOf first: ModelType, and second: ModelType) {
+            name = "OneOf<\(first), \(second)>"
+            cases = [
+                .init(name: "first", text: "first", fields: [.init(name: "value0", type: first)]),
+                .init(name: "second", text: "second", fields: [.init(name: "value0", type: second)])
+            ]
+            tagged = true
+            isUnion = true
         }
     }
 

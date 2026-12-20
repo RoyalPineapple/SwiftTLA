@@ -18,8 +18,8 @@ while IFS= read -r line; do
 done < "$MODELS/settings.txt"
 swift run swifttla-export --check "${SETTINGS[@]}" --output "$EXPORTED" "$MODELS"
 # The following hosted word-table step uses the exact exporter just built and checked here.
+exporter="$(swift build --show-bin-path)/swifttla-export"
 if [ -n "${GITHUB_ENV:-}" ]; then
-    exporter="$(swift build --show-bin-path)/swifttla-export"
     test -x "$exporter"
     printf 'EXPORT_TOOL=%s\n' "$exporter" >> "$GITHUB_ENV"
 fi
@@ -31,12 +31,25 @@ JAVA="${JAVA:-java}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 # A refinement can INSTANCE any exported module, including one checked later.
-cp "$EXPORTED"/*.tla "$WORK/"
+# Check actual comparison inputs too, so the authored code exercised by the Swift
+# scenarios and the files passed to TLC cannot drift into separate fixtures.
+validation="$ROOT/Sources/UpstreamParity/ValidationModels"
+"$exporter" --output "$WORK" --set limit=1 --set stride=1 \
+    "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
+    "$validation/RecordUnionValues.swift"
+for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
+    if [ -e "$WORK/${file##*/}" ]; then
+        echo "duplicate comparison input ${file##*/}" >&2
+        exit 1
+    fi
+    cp "$file" "$WORK/"
+done
+count=$(find "$WORK" -name '*.cfg' | wc -l | tr -d ' ')
 failed=0
 checked=0
 while read -r name verdict detail; do
     case "$name" in ''|'#'*) continue ;; esac
-    cp "$EXPORTED/$name.cfg" "$WORK/"
+    test -f "$WORK/$name.cfg"
     module="${name%%.reach.*}"
     log="$WORK/$name.log"
     (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$module.tla" > "$log" 2>&1) || true
@@ -70,10 +83,9 @@ while read -r name verdict detail; do
         failed=1
     fi
     checked=$((checked + 1))
-done < "$EXPECTED"
-count=$(find "$EXPORTED" -name '*.cfg' | wc -l | tr -d ' ')
+done < <(cat "$EXPECTED" "$ROOT/Tests/GateTests/Validation.expected")
 if [ "$checked" != "$count" ]; then
-    echo "$count configurations are exported but $checked have an expectation in Exported.expected" >&2
+    echo "$count configurations are exported but $checked have an expected result" >&2
     failed=1
 fi
 exit "$failed"

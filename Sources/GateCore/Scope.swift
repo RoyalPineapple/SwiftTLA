@@ -60,8 +60,22 @@ struct Scope {
         return try body(&self)
     }
 
+    /// The process itself sees its family parameter. A procedure sees only the
+    /// arguments the caller passed. A step introduces its own parameters as locals.
+    private var passed: [String: Expr]?
+
+    mutating func called<T, E: Error>(
+        with arguments: [String: Expr]?, _ body: (inout Scope) throws(E) -> T
+    ) throws(E) -> T {
+        let saved = passed
+        passed = arguments
+        defer { passed = saved }
+        return try block(body)
+    }
+
     func reference(_ name: String, at span: SourceSpan) -> Expr? {
         if let local = visible.last(where: { $0.name == name }) { return .local(local.id, locals[local.id.index].type, at: span) }
+        if let passed { return passed[name] ?? member(name, at: span) }
         if let index = parameters.firstIndex(where: { $0.name == name }) {
             return .parameter(ParameterID(index), parameters[index].type, at: span)
         }

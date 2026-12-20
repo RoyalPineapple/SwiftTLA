@@ -396,6 +396,9 @@ struct TypeReader {
     }
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "OneOf" {
+            return try oneOf(qualified.genericArgumentClause, at: node)
+        }
         if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "TotalMap" {
             return try totalMap(qualified.genericArgumentClause, at: node)
         }
@@ -429,6 +432,7 @@ struct TypeReader {
             case ("String", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
             case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
+            case ("OneOf", _): return try oneOf(named.genericArgumentClause, at: node)
             case ("Array", .type(let element)?): return .array(try read(element))
             default: break
             }
@@ -445,6 +449,7 @@ struct EnumReader {
     struct Declared {
         let type: ModelType.Enumeration
         let isCaseIterable: Bool
+        let hasRawStrings: Bool
     }
 
     let expressions: ExprReader
@@ -535,7 +540,7 @@ struct EnumReader {
         if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"))
+        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"), hasRawStrings: inherited.contains("String"))
     }
 }
 
@@ -546,7 +551,7 @@ struct RecordReader {
     /// Stored properties with written types and no starting values, so the only way to make one
     /// is with every property named. Anything else in the struct is refused.
     func read(_ declaration: StructDeclSyntax) throws(Refusal) -> ModelType.Record {
-        let known = ["Hashable", "Sendable", "Equatable"]
+        let known = ["Hashable", "Sendable", "Equatable", "FormalCollectionElement"]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "A struct of values is `Hashable` here and nothing more.")
         }

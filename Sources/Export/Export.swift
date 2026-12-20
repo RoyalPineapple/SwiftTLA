@@ -28,6 +28,7 @@ extension Model {
         var declarations: [TLADeclaration] = []
 
         if !settings.isEmpty { declarations.append(.constants(names.settings)) }
+        if !names.modelValues.isEmpty { declarations.append(.constants(names.modelValues)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
         // A process waiting with no possible turn is stuck. An action can wait for a caller.
@@ -60,6 +61,15 @@ extension Model {
             case .value(let value):
                 starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value, &assumed)))
             case .anyOf(let choices):
+                // TLC cannot sort a set of records with incompatible field types.
+                if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
+                    var alternatives: [TLA] = []
+                    for item in items {
+                        alternatives.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(item, &assumed)))
+                    }
+                    starts.append(alternatives.dropFirst().reduce(alternatives[0]) { .infix(.or, $0, $1) })
+                    continue
+                }
                 let members = try translate.members(choices, .init())
                 if let defined = members.defined { assumed.append(defined) }
                 starts.append(.infix(.isIn, .name(names.fields[index]), members.tla))
@@ -238,6 +248,7 @@ extension Model {
                 substitutions.append((name, translated.tla))
                 defined.append(translated.defined)
             }
+            for token in targetNames.modelValues { substitutions.append((token, .name(token))) }
             // The target's own `None` is this module's.
             let imported = try target.exported()
             imports[names.refinementTargets[index]] = imported
@@ -282,6 +293,7 @@ extension Model {
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
         if translate.usesNone { checks.constants.append(.init(name: Prelude.none, value: Prelude.none.text)) }
+        for token in names.modelValues { checks.constants.append(.init(name: token, value: token.text)) }
         // A setting with a value is fixed for this run of TLC. One without is left to whoever
         // runs TLC, and the configuration says so.
         for (index, setting) in settings.enumerated() {

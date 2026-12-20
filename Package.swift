@@ -70,7 +70,7 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ], path: "Sources/GateCore", swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
-            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "WordTable"], swiftSettings: settings),
+            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport"], swiftSettings: settings),
         .plugin(name: "ExportTLA", capability: .command(

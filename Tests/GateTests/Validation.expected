@@ -1,0 +1,12 @@
+# The abstract counter and its refinement each have one possible increment.
+ParameterizedAbstractCounter ok 2
+ParameterizedRefinementCounter ok 2
+# With stride 1 the process reaches 2, then waits forever on its disabled advance.
+RefinementScenarioCounter deadlocks
+UnitCounter ok 3
+# One sentinel, four balances for NoBlock, and a distinct account with balance 3.
+RecordUnionSentinel ok 6
+# Each initial alternative has two positions, finish and done.
+RecordUnionOrdering ok 12
+RecordUnionFieldDomain ok 8
+SignedBlockAlternatives ok 12

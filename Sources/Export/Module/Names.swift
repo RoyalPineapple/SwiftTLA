@@ -5,6 +5,8 @@ import SwiftTLACheckedModel
 struct Names {
     let module: TLAName
     let constants: [TLAName]
+    let sentinels: Set<ModelType.Enumeration>
+    let modelValues: [TLAName]
     let fields: [TLAName]
     let settings: [TLAName]
     let locals: [TLAName]
@@ -92,6 +94,9 @@ struct Names {
             }
         }
         for field in model.fields { try properties(field.type) }
+        sentinels = model.unionSentinels
+        let tokens = Set(sentinels.flatMap { $0.cases.map(\.text) }).sorted()
+        modelValues = try names(tokens.map { Name($0) })
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         var wantedFields = try names(model.fields.map(\.name))
@@ -111,7 +116,7 @@ struct Names {
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes, refinements, refinementsDefined, groups
+            temporalsDefined, takes, refinements, refinementsDefined, groups, modelValues
         ]
         for list in declaredLists {
             authored += list

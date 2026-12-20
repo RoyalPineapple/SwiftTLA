@@ -40,7 +40,8 @@ struct ModelReader {
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { Gate.modelAttribute(in: $0) == nil }
         let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
-        var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init)
+        let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
+        var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init) + aliases.map(DeclSyntax.init)
         var problems: [SyntaxIdentifier: Refusal] = [:]
         while !waiting.isEmpty {
             let count = waiting.count
@@ -50,6 +51,11 @@ struct ModelReader {
                         expressions.enums[item.name.text] = try EnumReader(expressions: expressions).read(item)
                     } else if let item = node.as(StructDeclSyntax.self) {
                         expressions.records[item.name.text] = try RecordReader(expressions: expressions).read(item)
+                    } else if let alias = node.as(TypeAliasDeclSyntax.self) {
+                        guard alias.genericParameterClause == nil else {
+                            throw expressions.refuse(alias.name, "A generic `typealias` is not in the subset.")
+                        }
+                        expressions.aliases[alias.name.text] = try TypeReader(expressions: expressions).read(alias.initializer.value)
                     }
                     return false
                 } catch {
@@ -59,17 +65,9 @@ struct ModelReader {
             }
             if waiting.count == count { break }
         }
-        let own = Set(nested.map(\.id) + ownStructs.map(\.id))
+        let own = Set(nested.map(\.id) + ownStructs.map(\.id) + aliases.map(\.id))
         for node in waiting where own.contains(node.id) {
             if let problem = problems[node.id] { refusals.append(problem) }
-        }
-        // Other names for those types, in the order written: one may use another above it.
-        for member in declaration.memberBlock.members {
-            guard let alias = member.decl.as(TypeAliasDeclSyntax.self) else { continue }
-            do throws(Refusal) {
-                guard alias.genericParameterClause == nil else { throw expressions.refuse(alias.name, "A generic `typealias` is not in the subset.") }
-                expressions.aliases[alias.name.text] = try TypeReader(expressions: expressions).read(alias.initializer.value)
-            } catch { refusals.append(error) }
         }
         let types = TypeReader(expressions: expressions)
         var statements = StmtReader(expressions: expressions)
@@ -198,7 +196,7 @@ struct ModelReader {
                             guard macro.arguments.count == 1, let only = macro.arguments.first else {
                                 throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
                             }
-                            let choices = try expressions.read(only.expression, &scope, expecting: declared.map { .set($0) })
+                            let choices = try expressions.initialChoices(only.expression, &scope, element: declared)
                             guard let element = choices.type.element else { throw expressions.refuse(only, "`#anyOf` takes a collection.") }
                             start = .anyOf(choices)
                             type = declared ?? element
@@ -615,7 +613,7 @@ struct ModelReader {
                         guard macro.arguments.count == 1, let only = macro.arguments.first else {
                             throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
                         }
-                        var choices = try expressions.read(only.expression, &scope, expecting: .set(type))
+                        var choices = try expressions.initialChoices(only.expression, &scope, element: type)
                         if case .range = choices.type { choices = try expressions.apply(.rangeMembers, [choices], only, choices.span) }
                         if case .array = choices.type {
                             do { choices = try Expr.apply(.arrayElements, [choices], at: choices.span) } catch {

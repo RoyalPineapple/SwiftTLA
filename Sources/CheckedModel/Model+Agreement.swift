@@ -20,7 +20,20 @@ extension Model {
                 try check(value, parameters: [])
                 try require(value.type == field.type, "\(field.name.swift) is \(field.type) but starts as \(value.type)")
             case .anyOf(let choices):
-                try check(choices, parameters: [])
+                if field.type.hasMixedRecordDomain {
+                    guard case .enumeration(let family) = field.type, family.isUnion,
+                        case .setLiteral(let members) = choices.kind else {
+                        throw Expr.Malformed(description: "OneOf records with matching keys need literal initial alternatives")
+                    }
+                    for member in members {
+                        guard case .enumCase(_, let payload) = member.kind else {
+                            throw Expr.Malformed(description: "Write each initial OneOf alternative as a case")
+                        }
+                        for part in payload { try check(part, parameters: []) }
+                    }
+                } else {
+                    try check(choices, parameters: [])
+                }
                 try require(
                     choices.type.element == field.type, "\(field.name.swift) is \(field.type) but starts as any of \(choices.type)")
             }
@@ -163,6 +176,7 @@ extension Model {
 
     private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
+        try require(!expression.type.hasMixedRecordDomain, "OneOf records with matching keys are supported only in literal initial alternatives")
         switch expression.kind {
         case .bool, .int, .string, .none, .allCases:
             break

@@ -61,23 +61,21 @@ struct ProcessReader {
         let name: String, conditional: Bool, node: Syntax
     }
 
-    /// One `try await step(...)` in the process.
+    struct Argument {
+        let name: String
+        let type: ModelType
+        let parameter: FunctionParameterSyntax
+        let actual: LabeledExprSyntax
+    }
+
+    /// The arguments of each enclosing procedure call, outermost first,
+    /// followed by those of this step. Each list has a separate Swift scope.
     struct Site {
-        let step: FunctionDeclSyntax, call: FunctionCallExprSyntax, result: Result, kept: Kept?
-        /// Inside a procedure: what each of its parameters was passed, as the process wrote it.
-        let aliases: [String: ExprSyntax]
+        let step: FunctionDeclSyntax, result: Result, kept: Kept?
+        let calls: [[Argument]]
         var exit: Exit
         /// Which of the process's kept values this site sets.
         var local: Int?
-
-        /// The arguments the step is passed, with a procedure's parameters replaced by what the
-        /// procedure was passed.
-        var arguments: [(label: String?, value: ExprSyntax, node: LabeledExprSyntax)] {
-            call.arguments.map { argument in
-                let name = argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text
-                return (argument.label?.text, name.flatMap { aliases[$0] } ?? argument.expression, argument)
-            }
-        }
     }
 
     /// A value the process keeps between steps. It is a field of the state, `nil` until the step
@@ -385,19 +383,10 @@ struct ProcessReader {
                     return try .apply(.equal, [now, .enumCase(shape.positions, index, at: at)], at: at)
                 }
                 var result: [Stmt] = [.when(waiting, at)]
-                // The kept values this call passes on, by the names the process gave them.
-                let references = site.arguments.flatMap { $0.value.tokens(viewMode: .sourceAccurate) }.filter { token in
-                    guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
-                    return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+                result += try bind(site, shape.locals, read, statements.helpers, &inner)
+                result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
+                    try stepBody(Array(code.statements), result: site.result, statements, &stepScope, leave)
                 }
-                for (local, value) in shape.locals.enumerated() {
-                    guard references.contains(where: {
-                        $0.text == value.name && value.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
-                    }) else { continue }
-                    result.append(.local(inner.bind(value.name, value.wrapped, at: value.span), try read(local), at))
-                }
-                result += try bind(site, &inner)
-                result += try stepBody(Array(code.statements), result: site.result, statements, &inner, leave)
                 return result
             }
             if let late = StmtReader.lateWhen(in: body) { throw late }
@@ -408,25 +397,76 @@ struct ProcessReader {
         return actions
     }
 
-    /// The step's parameters, each a local holding what the process passed.
-    private func bind(_ site: Site, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        let parameters = Array(site.step.signature.parameterClause.parameters)
-        let arguments = site.arguments
-        guard parameters.count == arguments.count else {
-            throw expressions.refuse(site.call, "Pass one value for each parameter of `\(site.step.name.text)`.")
-        }
+    /// All the arguments of a call are read in the caller's scope, before
+    /// any parameter of the callee can shadow a name in a later argument.
+    private func bind(
+        _ site: Site, _ locals: [Local], _ read: (Int) throws(Refusal) -> Expr,
+        _ helpers: [HelperFacts], _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
         var bound: [Stmt] = []
-        for (parameter, argument) in zip(parameters, arguments) {
-            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-            guard argument.label == label else { throw expressions.refuse(argument.node, "The label here is `\(label ?? "_")`.") }
-            let type = try TypeReader(expressions: expressions).read(parameter.type)
-            // The argument is read before the parameter is named, so `step(id)` means the family's `id`.
-            let value = try expressions.read(argument.value, &scope, expecting: type)
-            guard value.type == type else { throw expressions.refuse(argument.node, "This is \(value.type), not \(type).") }
-            let name = (parameter.secondName ?? parameter.firstName).text
-            bound.append(.local(scope.bind(name, type, at: expressions.span(parameter)), value, expressions.span(argument.node)))
+        var passed: [String: Expr]?
+        for (index, arguments) in site.calls.enumerated() {
+            let isStep = index == site.calls.count - 1
+            let values = try scope.called(with: passed) { (caller: inout Scope) throws(Refusal) -> [Expr] in
+                let references = arguments.flatMap { $0.actual.expression.tokens(viewMode: .sourceAccurate) }.filter { token in
+                    guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+                    return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+                }
+                for (id, local) in locals.enumerated() {
+                    guard references.contains(where: {
+                        $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
+                    }) else { continue }
+                    bound.append(.local(caller.bind(local.name, local.wrapped, at: local.span), try read(id), local.span))
+                }
+                var values: [Expr] = []
+                for argument in arguments {
+                    let value = try expressions.read(argument.actual.expression, &caller, expecting: argument.type)
+                    guard value.type == argument.type else {
+                        throw expressions.refuse(argument.actual, "This is \(value.type), not \(argument.type).")
+                    }
+                    // A procedure may span several steps. Re-reading a changing
+                    // field or delaying a trap would change what the caller passed.
+                    if !isStep && !stable(value, helpers) {
+                        throw expressions.refuse(argument.actual, "Pass a value kept by the process to a procedure. "
+                            + "Read changing state or check a value that can fail in a step first.")
+                    }
+                    values.append(value)
+                }
+                return values
+            }
+            passed = [:]
+            for (argument, value) in zip(arguments, values) {
+                if isStep {
+                    let id = scope.bind(argument.name, argument.type, at: expressions.span(argument.parameter))
+                    bound.append(.local(id, value, expressions.span(argument.actual)))
+                } else {
+                    passed?[argument.name] = value
+                }
+            }
         }
         return bound
+    }
+
+    private func stable(_ value: Expr, _ helpers: [HelperFacts]) -> Bool {
+        !value.canTrapItself && value.readFields.isEmpty && value.calledHelpers.allSatisfy { index in
+            helpers.indices.contains(index) && helpers[index].reads.isEmpty && !helpers[index].canTrap
+        }
+    }
+
+    func arguments(_ function: FunctionDeclSyntax, _ call: FunctionCallExprSyntax) throws(Refusal) -> [Argument] {
+        let parameters = function.signature.parameterClause.parameters
+        guard parameters.count == call.arguments.count else {
+            throw expressions.refuse(call, "Pass one value for each parameter of `\(function.name.text)`.")
+        }
+        var result: [Argument] = []
+        for (parameter, argument) in zip(parameters, call.arguments) {
+            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+            guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
+            let name = (parameter.secondName ?? parameter.firstName).text
+            let type = try TypeReader(expressions: expressions).read(parameter.type)
+            result.append(Argument(name: name, type: type, parameter: parameter, actual: argument))
+        }
+        return result
     }
 
     /// How a step ends: it moves on, maybe with the `Bool` the process tests, or it waits.
@@ -570,8 +610,8 @@ private struct Flow {
     /// Where `return` goes: the end of the process, or after the procedure being read.
     var returnTo: ProcessReader.Next? = .finished
     var returning: (kept: ProcessReader.Kept?, exit: ProcessReader.Exit, type: ModelType)?
-    /// The procedure being read: what each of its parameters was passed.
-    var aliases: [String: ExprSyntax] = [:]
+    /// Each active procedure introduces a fresh set of parameters.
+    var calls: [[ProcessReader.Argument]] = []
 
     init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
         self.reader = reader
@@ -740,22 +780,13 @@ private struct Flow {
     ) throws(Refusal) -> ProcessReader.Next {
         let name = procedure.name.text
         guard let body = procedure.body else { throw expressions.refuse(procedure.name, "A procedure has a body.") }
-        let parameters = Array(procedure.signature.parameterClause.parameters)
-        guard parameters.count == call.arguments.count else {
-            throw expressions.refuse(call, "Pass one value for each parameter of `\(name)`.")
+        let saved = (returnTo, returning)
+        calls.append(try reader.arguments(procedure, call))
+        defer {
+            (returnTo, returning) = saved
+            calls.removeLast()
         }
-        var passed: [String: ExprSyntax] = [:]
-        for (parameter, argument) in zip(parameters, call.arguments) {
-            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-            guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
-            var value = argument.expression
-            if let outer = value.as(DeclReferenceExprSyntax.self).flatMap({ aliases[$0.baseName.text] }) { value = outer }
-            passed[(parameter.secondName ?? parameter.firstName).text] = value
-        }
-        let saved = (returnTo, aliases, returning)
-        defer { (returnTo, aliases, returning) = saved }
         returning = nil
-        aliases = passed
         if let type = procedure.signature.returnClause?.type {
             returnTo = nil
             returning = (kept, exit, try TypeReader(expressions: expressions).read(type))
@@ -840,7 +871,8 @@ private struct Flow {
         } else if result.given != nil {
             throw expressions.refuse(call, "`\(name)` returns a value: keep it with `let`, or test a Bool with `if`, `while` or `guard`.")
         }
-        sites.append(.init(step: step, call: call, result: result, kept: kept, aliases: aliases, exit: exit))
+        let arguments = try reader.arguments(step, call)
+        sites.append(.init(step: step, result: result, kept: kept, calls: calls + [arguments], exit: exit))
         return .site(sites.count - 1)
     }
 }

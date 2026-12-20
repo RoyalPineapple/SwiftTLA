@@ -144,9 +144,13 @@ final class Translator {
         let defined: TLA?
     }
 
-    func expression(_ expression: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
+    func expression(_ original: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
+        // Nested `OneOf` cases contribute no formal structure. Translate only their payload.
+        var expression = original
+        while case .enumCase(_, let parts) = expression.kind, case .enumeration(let family) = expression.type, family.isUnion {
+            expression = parts[0]
+        }
         if expression.type == .int { modules.insert(.integers) }
-        func plain(_ tla: TLA) -> Translated { Translated(tla: tla, defined: nil) }
         // `d[k] == nil` asks whether the key is missing; no `None` is needed to say so.
         if case .apply(.optionalIsNil, let operands) = expression.kind, case .apply(.dictLookup, let lookup) = operands[0].kind {
             let held = try self.expression(lookup[0], scope), key = try self.expression(lookup[1], scope)
@@ -166,77 +170,21 @@ final class Translator {
             usesNone = true
             return plain(.name(Prelude.none))
         case .enumCase(let index, let arguments):
-            guard case .enumeration(let declared) = expression.type else { throw ExportDefect("an enum case without its enum") }
-            let item = declared.cases[index]
-            guard declared.tagged else { return plain(.string(item.text)) }
-            var fields: [(TLAName, TLA)] = []
-            var defined: [TLA?] = []
-            for (field, argument) in zip(item.fields, arguments) {
-                let part = try self.expression(argument, scope)
-                fields.append((try property(field.name), part.tla))
-                defined.append(part.defined)
-            }
-            let payload = fields.isEmpty ? TLA.tuple([]) : .record(fields)
-            return Translated(tla: .record([(try property(item.text), payload)]), defined: Defined.all(defined))
+            return try enumCase(expression, index, arguments, scope)
         case .isCase(let base, let index), .caseField(let base, let index, _):
-            guard case .enumeration(let family) = base.type else { throw ExportDefect("Expected an enum") }
-            let value = try self.expression(base, scope)
-            let item = family.cases[index]
-            let matches = family.tagged ? Self.hasTag(value.tla, item, in: family) : TLA.infix(.equal, value.tla, .string(item.text))
-            if case .caseField(_, _, let field) = expression.kind {
-                let payload = TLA.field(value.tla, try property(item.text))
-                return Translated(tla: .field(payload, try property(item.fields[field].name)),
-                    defined: Defined.all([value.defined, matches]))
-            }
-            return Translated(tla: matches, defined: value.defined)
+            return try projectCase(expression, base, index, scope)
         case .allCases:
             guard case .array(.enumeration(let declared)) = expression.type else { throw ExportDefect("allCases without its enum") }
-            return plain(.tuple(declared.cases.map { .string($0.text) }))
+            return plain(.tuple(declared.cases.map { caseValue($0, of: declared) }))
         case .setLiteral(let elements), .arrayLiteral(let elements):
             var parts: [Translated] = []
             for element in elements { parts.append(try self.expression(element, scope)) }
             let isSet = if case .setLiteral = expression.kind { true } else { false }
             return Translated(tla: isSet ? .set(parts.map(\.tla)) : .tuple(parts.map(\.tla)), defined: Defined.all(parts.map(\.defined)))
         case .dictionaryLiteral(let parts):
-            var translated: [Translated] = []
-            for part in parts { translated.append(try self.expression(part, scope)) }
-            let pairs = stride(from: 0, to: parts.count, by: 2).map { TLA.infix(.functionPair, translated[$0].tla, translated[$0 + 1].tla) }
-            // The empty tuple is the function with no keys.
-            guard let first = pairs.first else { return plain(.tuple([])) }
-            modules.insert(.tlc)
-            var distinct: TLA?
-            let keys = stride(from: 0, to: parts.count, by: 2).map { parts[$0] }
-            // Swift traps when a literal repeats a key. Keys that are written out and differ cannot.
-            if pairs.count > 1, !keys.allSatisfy(\.isWrittenOut) || Set(keys.map(\.kind)).count != keys.count {
-                modules.insert(.finiteSets)
-                modules.insert(.integers)
-                let written = TLA.set(stride(from: 0, to: parts.count, by: 2).map { translated[$0].tla })
-                distinct = .infix(.equal, .call(TLAName("Cardinality")!, [written]), .int(pairs.count))
-            }
-            return Translated(
-                tla: pairs.dropFirst().reduce(first) { .infix(.functionMerge, $0, $1) },
-                defined: Defined.all(translated.map(\.defined) + [distinct]))
+            return try dictionaryLiteral(parts, scope)
         case .mapped(let variable, let collection, let body):
-            let bound = names.locals[variable.index]
-            if case .range = collection.type {
-                return try range(collection, scope, as: .mapped(bound, self.expression(body, scope)))
-            }
-            let source = try self.expression(collection, scope), each = try self.expression(body, scope)
-            if case .set = collection.type {
-                return Translated(
-                    tla: .map(each.tla, bound, in: source.tla),
-                    defined: Defined.all([source.defined, Defined.forEach(bound, in: source.tla, each.defined)]))
-            }
-            // A sequence keeps its positions: the new one has the mapped element at each.
-            modules.insert(.sequences)
-            let position = TLA.name(names.position)
-            let positions = TLA.prefix(.domain, source.tla)
-            let element = TLA.apply(source.tla, [position])
-            return Translated(
-                tla: .function(names.position, in: positions, .letIn(bound, element, each.tla)),
-                defined: Defined.all([
-                    source.defined, Defined.forEach(names.position, in: positions, Defined.binding(bound, element, each.defined))
-                ]))
+            return try mapped(variable, collection, body, scope)
         case .dictionaryFrom(let variable, let keys, let value):
             let domain = try self.expression(keys, scope), each = try self.expression(value, scope)
             let bound = names.locals[variable.index]
@@ -274,68 +222,12 @@ final class Translator {
         case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])
         case .enabled(let id, let arguments):
-            var values: [TLA] = []
-            var defined: [TLA?] = []
-            var allowed: [TLA] = []
-            for (argument, parameter) in zip(arguments, model.actions[id.index].parameters) {
-                let part = try self.expression(argument, scope)
-                defined.append(part.defined)
-                // The argument sees previous assignments. The action and its domain
-                // see the state from which this step started.
-                if case .members(let members) = parameter.domain {
-                    let domain = try self.members(members, .init(parameters: values))
-                    defined.append(domain.defined)
-                    allowed.append(.infix(.isIn, part.tla, domain.tla))
-                }
-                values.append(part.tla)
-            }
-            var query = TLA.prefix(.enabled, .call(names.actions[id.index], values))
-            if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
-            return Translated(tla: query, defined: Defined.all(defined))
+            return try enabled(id, arguments, scope)
         case .call(let id, let arguments):
-            var parts: [Translated] = []
-            for argument in arguments { parts.append(try self.expression(argument, scope)) }
-            if let helper = recursive[id.index] { return try recursiveCall(id.index, helper, parts, scope) }
-            let values = parts.map(\.tla)
-            // A helper's definition reads the state before the step. After an assignment to a
-            // field it reads, Swift sees the new value, so its body is written here instead.
-            if !reads[id.index].isDisjoint(with: scope.assigned.keys) {
-                let inner = Scope(parameters: values, assigned: scope.assigned, locals: scope.locals)
-                let body = try self.expression(model.helpers[id.index].value, inner)
-                return Translated(tla: body.tla, defined: Defined.all(parts.map(\.defined) + [body.defined]))
-            }
-            guard let traps = helperTraps[id.index] else { throw ExportDefect("a helper is used before it is written") }
-            func named(_ name: TLAName) -> TLA { values.isEmpty ? .name(name) : .call(name, values) }
-            return Translated(
-                tla: named(names.helpers[id.index]),
-                defined: Defined.all(parts.map(\.defined) + [traps ? named(names.helpersDefined[id.index]) : nil]))
+            return try helperCall(id, arguments, scope)
         case .local(let id): return plain(scope.locals[id.index] ?? .name(names.locals[id.index]))
         case .apply(let op, let operands):
-            let rule = op.rule
-            if let module = rule.module { modules.insert(module) }
-            if let needed = rule.prelude { prelude.insert(needed) }
-            if rule.usesNone { usesNone = true }
-            var parts: [Translated] = []
-            for operand in operands { parts.append(try self.expression(operand, scope)) }
-            let values = parts.map(\.tla)
-            let operandsDefined: TLA? =
-                switch op {
-                // Swift evaluates the right side only when the left side did not decide.
-                case .and: Defined.all([parts[0].defined, Defined.when(values[0], parts[1].defined)])
-                case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
-                default: Defined.all(parts.map(\.defined))
-                }
-            // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
-            // so a right side that can trap would be evaluated where Swift skips it. `IF` is
-            // evaluated one arm at a time everywhere.
-            if op == .or, parts[1].defined != nil {
-                return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
-            }
-            // `1...3`: both bounds are written numbers in order, so there is nothing to ask.
-            if expression.hasOrderedBounds {
-                return Translated(tla: rule.tla(values), defined: operandsDefined)
-            }
-            return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
+            return try operation(expression, op, operands, scope)
         case .conditional(let condition, let yes, let no):
             let test = try self.expression(condition, scope)
             let taken = try self.expression(yes, scope), other = try self.expression(no, scope)
@@ -349,34 +241,193 @@ final class Translator {
                 tla: .letIn(name, held.tla, rest.tla),
                 defined: Defined.all([held.defined, Defined.binding(name, held.tla, rest.defined)]))
         case .quantified(let quantifier, let variable, let collection, let body):
-            let domain = try members(collection, scope)
-            let inner = try self.expression(body, scope)
-            let bound = names.locals[variable.index]
-            let defined = Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)])
-            // An array keeps its order and counts an element as often as it is there, which the
-            // set of its elements does not. `SelectSeq` keeps both.
-            if case .array = collection.type, [.filter, .countWhere].contains(quantifier) {
-                modules.insert(.sequences)
-                let kept = TLA.call(TLAName("SelectSeq")!, [try self.expression(collection, scope).tla, .lambda([bound], inner.tla)])
-                return Translated(tla: quantifier == .filter ? kept : .call(TLAName("Len")!, [kept]), defined: defined)
+            return try quantified(quantifier, variable, collection, body, scope)
+        }
+    }
+
+    private func plain(_ tla: TLA) -> Translated { Translated(tla: tla, defined: nil) }
+
+    private func enumCase(_ expression: Expr, _ index: Int, _ arguments: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        guard case .enumeration(let declared) = expression.type else { throw ExportDefect("an enum case without its enum") }
+        let item = declared.cases[index]
+        guard declared.tagged else { return plain(caseValue(item, of: declared)) }
+        var fields: [(TLAName, TLA)] = []
+        var defined: [TLA?] = []
+        for (field, argument) in zip(item.fields, arguments) {
+            let part = try self.expression(argument, scope)
+            fields.append((try property(field.name), part.tla))
+            defined.append(part.defined)
+        }
+        let payload = fields.isEmpty ? TLA.tuple([]) : .record(fields)
+        return Translated(tla: .record([(try property(item.text), payload)]), defined: Defined.all(defined))
+    }
+
+    private func projectCase(_ expression: Expr, _ base: Expr, _ index: Int, _ scope: Scope) throws(ExportDefect) -> Translated {
+        guard case .enumeration(let family) = base.type else { throw ExportDefect("Expected an enum") }
+        let value = try self.expression(base, scope)
+        let item = family.cases[index]
+        if family.isUnion {
+            let matches = unionTest(value.tla, family, selecting: index)
+            if case .caseField = expression.kind {
+                return Translated(tla: value.tla, defined: Defined.all([value.defined, matches]))
             }
-            switch quantifier {
-            case .allSatisfy: return Translated(tla: .quantified(.forAll, bound, in: domain.tla, inner.tla), defined: defined)
-            case .containsWhere: return Translated(tla: .quantified(.exists, bound, in: domain.tla, inner.tla), defined: defined)
-            case .filter: return Translated(tla: .filter(bound, in: domain.tla, inner.tla), defined: defined)
-            case .countWhere:
-                modules.insert(.finiteSets)
-                return Translated(tla: .call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
-            case .choose:
-                // Swift's pick among several matches follows the set's order, which differs from
-                // run to run. Exactly one match makes the order irrelevant.
-                modules.insert(.finiteSets)
-                modules.insert(.integers)
-                let matches = TLA.call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)])
-                return Translated(
-                    tla: .choose(bound, in: domain.tla, inner.tla),
-                    defined: Defined.all([defined, .infix(.equal, matches, .int(1))]))
+            return Translated(tla: matches, defined: value.defined)
+        }
+        let matches = family.tagged ? Self.hasTag(value.tla, item, in: family) : TLA.infix(.equal, value.tla, caseValue(item, of: family))
+        if case .caseField(_, _, let field) = expression.kind {
+            let payload = TLA.field(value.tla, try property(item.text))
+            return Translated(tla: .field(payload, try property(item.fields[field].name)),
+                defined: Defined.all([value.defined, matches]))
+        }
+        return Translated(tla: matches, defined: value.defined)
+    }
+
+    private func dictionaryLiteral(_ parts: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        var translated: [Translated] = []
+        for part in parts { translated.append(try self.expression(part, scope)) }
+        let pairs = stride(from: 0, to: parts.count, by: 2).map { TLA.infix(.functionPair, translated[$0].tla, translated[$0 + 1].tla) }
+        // The empty tuple is the function with no keys.
+        guard let first = pairs.first else { return plain(.tuple([])) }
+        modules.insert(.tlc)
+        var distinct: TLA?
+        let keys = stride(from: 0, to: parts.count, by: 2).map { parts[$0] }
+        // Swift traps when a literal repeats a key. Keys that are written out and differ cannot.
+        if pairs.count > 1, !keys.allSatisfy(\.isWrittenOut) || Set(keys.map(\.kind)).count != keys.count {
+            modules.insert(.finiteSets)
+            modules.insert(.integers)
+            let written = TLA.set(stride(from: 0, to: parts.count, by: 2).map { translated[$0].tla })
+            distinct = .infix(.equal, .call(TLAName("Cardinality")!, [written]), .int(pairs.count))
+        }
+        return Translated(
+            tla: pairs.dropFirst().reduce(first) { .infix(.functionMerge, $0, $1) },
+            defined: Defined.all(translated.map(\.defined) + [distinct]))
+    }
+
+    private func mapped(_ variable: LocalID, _ collection: Expr, _ body: Expr, _ scope: Scope) throws(ExportDefect) -> Translated {
+        let bound = names.locals[variable.index]
+        if case .range = collection.type {
+            return try range(collection, scope, as: .mapped(bound, self.expression(body, scope)))
+        }
+        let source = try self.expression(collection, scope), each = try self.expression(body, scope)
+        if case .set = collection.type {
+            return Translated(
+                tla: .map(each.tla, bound, in: source.tla),
+                defined: Defined.all([source.defined, Defined.forEach(bound, in: source.tla, each.defined)]))
+        }
+        // A sequence keeps its positions: the new one has the mapped element at each.
+        modules.insert(.sequences)
+        let position = TLA.name(names.position)
+        let positions = TLA.prefix(.domain, source.tla)
+        let element = TLA.apply(source.tla, [position])
+        return Translated(
+            tla: .function(names.position, in: positions, .letIn(bound, element, each.tla)),
+            defined: Defined.all([
+                source.defined, Defined.forEach(names.position, in: positions, Defined.binding(bound, element, each.defined))
+            ]))
+    }
+
+    private func enabled(_ id: ActionID, _ arguments: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        var values: [TLA] = []
+        var defined: [TLA?] = []
+        var allowed: [TLA] = []
+        for (argument, parameter) in zip(arguments, model.actions[id.index].parameters) {
+            let part = try self.expression(argument, scope)
+            defined.append(part.defined)
+            // The argument sees previous assignments. The action and its domain
+            // see the state from which this step started.
+            if case .members(let members) = parameter.domain {
+                let domain = try self.members(members, .init(parameters: values))
+                defined.append(domain.defined)
+                allowed.append(.infix(.isIn, part.tla, domain.tla))
             }
+            values.append(part.tla)
+        }
+        var query = TLA.prefix(.enabled, .call(names.actions[id.index], values))
+        if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
+        return Translated(tla: query, defined: Defined.all(defined))
+    }
+
+    private func helperCall(_ id: HelperID, _ arguments: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        var parts: [Translated] = []
+        for argument in arguments { parts.append(try self.expression(argument, scope)) }
+        if let helper = recursive[id.index] { return try recursiveCall(id.index, helper, parts, scope) }
+        let values = parts.map(\.tla)
+        // A helper's definition reads the state before the step. After an assignment to a
+        // field it reads, Swift sees the new value, so its body is written here instead.
+        if !reads[id.index].isDisjoint(with: scope.assigned.keys) {
+            let inner = Scope(parameters: values, assigned: scope.assigned, locals: scope.locals)
+            let body = try self.expression(model.helpers[id.index].value, inner)
+            return Translated(tla: body.tla, defined: Defined.all(parts.map(\.defined) + [body.defined]))
+        }
+        guard let traps = helperTraps[id.index] else { throw ExportDefect("a helper is used before it is written") }
+        func named(_ name: TLAName) -> TLA { values.isEmpty ? .name(name) : .call(name, values) }
+        return Translated(
+            tla: named(names.helpers[id.index]),
+            defined: Defined.all(parts.map(\.defined) + [traps ? named(names.helpersDefined[id.index]) : nil]))
+    }
+
+    private func operation(_ expression: Expr, _ op: Op, _ operands: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {
+        // A forced union view already has a definedness test on its payload.
+        if op == .optionalUnwrap, let payload = operands[0].unionProjection {
+            return try self.expression(payload, scope)
+        }
+        let rule = op.rule
+        if let module = rule.module { modules.insert(module) }
+        if let needed = rule.prelude { prelude.insert(needed) }
+        if rule.usesNone { usesNone = true }
+        var parts: [Translated] = []
+        for operand in operands { parts.append(try self.expression(operand, scope)) }
+        let values = parts.map(\.tla)
+        let operandsDefined: TLA? =
+            switch op {
+            // Swift evaluates the right side only when the left side did not decide.
+            case .and: Defined.all([parts[0].defined, Defined.when(values[0], parts[1].defined)])
+            case .or: Defined.all([parts[0].defined, Defined.unless(values[0], parts[1].defined)])
+            default: Defined.all(parts.map(\.defined))
+            }
+        // As a guard of an action, TLC takes `a \/ b` as two ways to step and evaluates both,
+        // so a right side that can trap would be evaluated where Swift skips it. `IF` is
+        // evaluated one arm at a time everywhere.
+        if op == .or, parts[1].defined != nil {
+            return Translated(tla: .ifThenElse(values[0], .bool(true), values[1]), defined: operandsDefined)
+        }
+        // `1...3`: both bounds are written numbers in order, so there is nothing to ask.
+        if expression.hasOrderedBounds {
+            return Translated(tla: rule.tla(values), defined: operandsDefined)
+        }
+        return Translated(tla: rule.tla(values), defined: Defined.all([operandsDefined, rule.definedWhen?(values)]))
+    }
+
+    private func quantified(
+        _ quantifier: Expr.Quantifier, _ variable: LocalID, _ collection: Expr, _ body: Expr, _ scope: Scope
+    ) throws(ExportDefect) -> Translated {
+        let domain = try members(collection, scope)
+        let inner = try self.expression(body, scope)
+        let bound = names.locals[variable.index]
+        let defined = Defined.all([domain.defined, Defined.forEach(bound, in: domain.tla, inner.defined)])
+        // An array keeps its order and counts an element as often as it is there, which the
+        // set of its elements does not. `SelectSeq` keeps both.
+        if case .array = collection.type, [.filter, .countWhere].contains(quantifier) {
+            modules.insert(.sequences)
+            let kept = TLA.call(TLAName("SelectSeq")!, [try self.expression(collection, scope).tla, .lambda([bound], inner.tla)])
+            return Translated(tla: quantifier == .filter ? kept : .call(TLAName("Len")!, [kept]), defined: defined)
+        }
+        switch quantifier {
+        case .allSatisfy: return Translated(tla: .quantified(.forAll, bound, in: domain.tla, inner.tla), defined: defined)
+        case .containsWhere: return Translated(tla: .quantified(.exists, bound, in: domain.tla, inner.tla), defined: defined)
+        case .filter: return Translated(tla: .filter(bound, in: domain.tla, inner.tla), defined: defined)
+        case .countWhere:
+            modules.insert(.finiteSets)
+            return Translated(tla: .call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)]), defined: defined)
+        case .choose:
+            // Swift's pick among several matches follows the set's order, which differs from
+            // run to run. Exactly one match makes the order irrelevant.
+            modules.insert(.finiteSets)
+            modules.insert(.integers)
+            let matches = TLA.call(TLAName("Cardinality")!, [.filter(bound, in: domain.tla, inner.tla)])
+            return Translated(
+                tla: .choose(bound, in: domain.tla, inner.tla),
+                defined: Defined.all([defined, .infix(.equal, matches, .int(1))]))
         }
     }
 
@@ -513,6 +564,7 @@ final class Translator {
             return .infix(.and, record, .infix(.lessOrEqual, lower, upper))
         case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
+            if declared.isUnion { return unionTest(value, declared) }
             guard declared.recursive else { return tagged(value, declared) }
             if let predicate = predicates[declared] { return .call(predicate, [value]) }
             let predicate = fresh("IsRecursiveValue")
@@ -552,7 +604,7 @@ final class Translator {
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
-        case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
+        case .enumeration(let declared): return .set(declared.cases.map { caseValue($0, of: declared) })
         case .dictionary(let key, let value), .totalMap(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.
             return .functionSet(values(of: key), values(of: value))

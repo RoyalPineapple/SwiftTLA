@@ -79,7 +79,7 @@ extension ModelExpansion {
         func arguments(settings: Bool) -> String {
             fields.enumerated().compactMap { index, field -> String? in
                 guard field.setting == settings else { return nil }
-                return "\(field.name.text): _field\(index)(\(settings ? "()" : "_snapshot"))"
+                return "\(field.name.sourceIdentifierName): _field\(index)(\(settings ? "()" : "_snapshot"))"
             }.joined(separator: ", ")
         }
         let configuration = arguments(settings: true)

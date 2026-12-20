@@ -8,7 +8,7 @@ import SwiftTLACheckedModel
 struct ClosedWorld {
     /// Standard types whose members the subset gives a meaning to.
     static let standardTypes: Set<String> = [
-        "Int", "Bool", "String", "Set", "Array", "Dictionary", "TotalMap", "Optional", "Range", "ClosedRange", "Sequence", "Collection",
+        "Int", "Bool", "String", "Set", "Array", "Dictionary", "TotalMap", "OneOf", "Optional", "Range", "ClosedRange", "Sequence", "Collection",
         "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection", "SetAlgebra",
         "Equatable", "Hashable", "Comparable", "CaseIterable", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "Numeric",
         "AdditiveArithmetic", "ExpressibleByIntegerLiteral", "ExpressibleByArrayLiteral", "ExpressibleByDictionaryLiteral",
@@ -185,7 +185,7 @@ struct ClosedWorld {
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
-                    guard Self.synthesized.contains(name.text) else { continue }
+                    guard ["hashValue", "allCases"].contains(name.text) else { continue }
                     refuse(name, "`\(owner)` keeps the `\(name.text)` Swift writes for it; a hand-written one is not in the subset.")
                 }
             } else {
