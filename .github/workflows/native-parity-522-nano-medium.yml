@@ -1,0 +1,39 @@
+name: Temporary cross-platform Nano medium parity for 522
+on:
+  push:
+    branches: [codex/522-parity-nano-medium]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          ref: ${{ matrix.side == 'baseline' && '1f8efcd0e53a443520a4174d1831f74b15ef28d2' || 'e5fc4ae1e3352dcc16b415580ca3b598f840788c' }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: validator-${{ matrix.side }}
+          run-id: 50565845225
+          github-token: ${{ github.token }}
+          path: validator
+      - name: Check Nano medium
+        run: |
+          set -euxo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$(cat validator/revision.txt)"
+          chmod +x validator/tlc-validate
+          cd source/Examples
+          ../../validator/tlc-validate native check --case nano-medium --maximum-states 1000000 | tee ../../result.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nano-medium-${{ matrix.side }}
+          path: result.txt
+          retention-days: 7
