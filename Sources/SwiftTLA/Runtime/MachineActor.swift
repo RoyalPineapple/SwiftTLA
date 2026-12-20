@@ -26,6 +26,14 @@ public protocol ActorMachine: LiveMachine where Action: Sendable {
     func isEnabled(_ action: Action) throws -> Bool
     /// The inputs with a successor now.
     func enabledActions() throws -> [Action]
+    @_documentation(visibility: internal)
+    func _acceptsArguments(_ action: Action) throws -> Bool
+}
+
+extension ActorMachine {
+    public func _acceptsArguments(_ action: Action) throws -> Bool {
+        try actionCandidates().contains(action)
+    }
 }
 
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
@@ -87,18 +95,11 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private let shared: SharedMachine<Machine>
     private let handler: Handler?
-    /// The actors of the model's `@Linked` members, which take their own steps.
-    private let members: [LinkedMemberActor<Machine>]
-    /// The inside steps the members' actors take: this actor's runs leave them alone.
-    private let held: Set<Int>
-
     /// Replay takes the recorded startup turns itself, members' steps included: no member actor or external inbox can
     /// race it.
     private init(replaying machine: Machine) {
         shared = SharedMachine(machine)
         handler = nil
-        members = []
-        held = []
     }
 
     package static func replay<Spec>(_ plan: SystemReplay<Spec>) async throws -> Machine where Machine == SystemMachine<Spec> {
@@ -117,15 +118,12 @@ public actor MachineActor<Machine: ActorMachine> {
     /// the outputs already delivered stand, the initializer throws `stopped`, and a waiting reply gets `stopped` too.
     public init(machine: Machine, handler: Handler?) async throws {
         let shared = SharedMachine(machine)
-        let runners = Machine._liveLinkedRunners
         self.shared = shared
         self.handler = handler
-        held = Set(runners.joined())
-        members = runners.map { LinkedMemberActor(shared, taking: $0) }
-        shared.join([self] + members)
+        shared.join(self)
         try run(nil)
         // A `@Linked` member's own steps, such as the turns of its process, are its actor's to take from the start.
-        shared.wake(members)
+        shared.wakeMembers()
     }
 
     /// The author's model struct now, as a handler gets it: a value. Another caller may send between two reads.
@@ -152,7 +150,7 @@ public actor MachineActor<Machine: ActorMachine> {
     /// actor (`stopped`).
     public func send(_ action: Machine.Action) throws {
         let stopReason = shared.stopReason
-        let inDomain = stopReason == nil ? try shared.machine.actionCandidates().contains(action) : false
+        let inDomain = stopReason == nil ? try shared.machine._acceptsArguments(action) : false
         switch LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: inDomain) {
         case .admit: try run(action)
         case .stopped:
@@ -171,7 +169,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
-        var run = MachineRun<Machine>(holding: held)
+        var run = MachineRun<Machine>()
         var committed = 0
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
@@ -199,7 +197,7 @@ extension MachineActor: SharedMachineDrainer {
     /// when quiet, as the check does. A spare call finds nothing to take.
     func drain() async {
         defer { shared.drained() }
-        var run = MachineRun<Machine>(holding: held)
+        var run = MachineRun<Machine>()
         do {
             while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
                 try deliver(outputs, after: after)
@@ -215,18 +213,16 @@ extension MachineActor: SharedMachineDrainer {
 /// plain call, `Task { await member.drain() }`, by whoever published a step: the messages live only in the machine's
 /// queues, so a spare `drain()` finds nothing to take.
 actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
-    private let shared: SharedMachine<Machine>
-    /// Every inside step but the member's own: its runs leave them alone.
-    private let held: Set<Int>
+    private weak var shared: SharedMachine<Machine>?
 
-    init(_ shared: SharedMachine<Machine>, taking steps: Set<Int>) {
+    init(_ shared: SharedMachine<Machine>) {
         self.shared = shared
-        held = Set(1..<(Machine._liveInsideStepCount + 1)).subtracting(steps)
     }
 
     func drain() async {
+        guard let shared else { return }
         defer { shared.drained() }
-        var run = MachineRun<Machine>(holding: held)
+        var run = MachineRun<Machine>()
         do {
             while let (outputs, _) = try shared.step(&run, input: nil, by: self) {
                 // A member's step sends its outputs to the member's outbox; only the model's own steps make outputs
@@ -253,14 +249,28 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     private struct State: Sendable {
         var machine: Machine
         var stopReason: MachineActorError.StopReason?
-        /// The actors that take the machine's steps: the model's first, then its members'. Weak: they hold the machine.
-        var drainers: [WeakDrainer] = []
+        weak var parent: (any SharedMachineDrainer)?
+        var members: [[Int]: LinkedMemberActor<Machine>] = [:]
+
+        /// Reuse an actor by its path of member indices and copy ids, never by its current step numbers.
+        mutating func updateActors(_ shared: SharedMachine<Machine>) {
+            guard let layout = (machine as? any ScheduledSystem)?.layout else { return }
+            members = Dictionary(uniqueKeysWithValues: layout.runners.map {
+                ($0.key, members[$0.key] ?? LinkedMemberActor(shared))
+            })
+        }
+
+        func held(by taker: ObjectIdentifier) -> Set<Int>? {
+            guard let layout = (machine as? any ScheduledSystem)?.layout else { return [] }
+            if let parent, ObjectIdentifier(parent) == taker { return Set(layout.runners.flatMap(\.steps)) }
+            guard let runner = layout.runners.first(where: { members[$0.key].map(ObjectIdentifier.init) == taker }) else {
+                return nil // A queued wake for a removed copy.
+            }
+            return Set(1..<(layout.count + 1)).subtracting(runner.steps)
+        }
+
         /// The drains asked for that have not ended. None: nothing can run until the next input.
         var draining = 0
-    }
-
-    private struct WeakDrainer: Sendable {
-        weak let actor: (any SharedMachineDrainer)?
     }
 
     private let state: Locked<State>
@@ -270,9 +280,11 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     /// The actors that take the machine's steps. Each is asked to drain after any other publishes a step.
-    func join(_ drainers: [any SharedMachineDrainer]) {
-        let weak = drainers.map(WeakDrainer.init)
-        state.withLock { $0.drainers = weak }
+    func join(_ parent: any SharedMachineDrainer) {
+        state.withLock {
+            $0.parent = parent
+            $0.updateActors(self)
+        }
     }
 
     var machine: Machine { state.withLock { $0.machine } }
@@ -288,8 +300,9 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
         let picker = run, taker = ObjectIdentifier(taker)
         let taken = try state.withLock { state -> (run: MachineRun<Machine>, outcome: MachineRun<Machine>.Outcome,
                                                    woken: [any SharedMachineDrainer])? in
-            guard state.stopReason == nil else { return nil }
+            guard state.stopReason == nil, let held = state.held(by: taker) else { return nil }
             var run = picker
+            run.held = held
             let outcome: MachineRun<Machine>.Outcome
             if let input {
                 outcome = try run.input(input, to: state.machine)
@@ -298,7 +311,10 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
                 outcome = next.outcome
             }
             state.machine = outcome.machine
-            let woken = state.drainers.compactMap(\.actor).filter { ObjectIdentifier($0) != taker }
+            state.updateActors(self)
+            var woken: [any SharedMachineDrainer] = Array(state.members.values)
+            if let parent = state.parent { woken.append(parent) }
+            woken.removeAll { ObjectIdentifier($0) == taker }
             state.draining += woken.count
             return (run, outcome, woken)
         }
@@ -309,7 +325,8 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     /// Asks `drainers` to drain, as `step` asks after it publishes a step.
-    func wake(_ drainers: [any SharedMachineDrainer]) {
+    func wakeMembers() {
+        let drainers = state.withLock { Array($0.members.values) }
         guard !drainers.isEmpty else { return }
         state.withLock { $0.draining += drainers.count }
         for drainer in drainers { Task { await drainer.drain() } }
@@ -401,6 +418,18 @@ extension MachineActor where Machine: GeneratedModelMachine {
 /// (`settle()` waits for all of them).
 extension SystemMachine: ActorMachine {
     public typealias Actor = MachineActor<Self>
+
+    public func _acceptsArguments(_ action: Action) throws -> Bool {
+        try withSentIDs(action) { try actionCandidates().contains(action) }
+    }
+
+    func withSentIDs<Result>(_ action: Action, _ body: () throws -> Result) throws -> Result {
+        guard !Self._systemCopyRoles.isEmpty, snapshot.configuration.pools.sizes.isEmpty,
+              let call = try? Self._systemFormalCall(for: action) else { return try body() }
+        var pools = MemberIDPools()
+        pools.sent = call.arguments
+        return try MemberIDPools.$current.withValue(pools, operation: body)
+    }
 
     public func enabledActions() throws -> [Action] {
         var seen: Set<Action> = []

@@ -239,18 +239,27 @@ extension SystemSpecification {
     /// passed-through requests, under their public names, as the step's outputs. A request no line carries is an
     /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
     /// passed-through effects of a wired member (`_EveryEffect`).
-    static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]])
+    static func route(_ requests: [SystemBoxRequest], onto queues: [[TransitionEffectObservation]], wires: [SystemWire<Self>])
         -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
         var queues = queues, outputs: [TransitionEffectObservation] = []
-        let wires = Self.wires, passthroughs = Self.passthroughs
+        let passthroughs = Self.passthroughs
         for made in requests {
-            let request = made.request, effect = request.baseName
+            var request = made.request
+            let effect = request.baseName
+            if let number = request.copyNumber, request.arguments.isEmpty, LinkedDoorSend.isDoorMessage(request),
+               let inbox = wires.first(where: { $0.carried == effect && $0.copyNumber == number }) {
+                for index in wires.indices where wires[index].linkedMember == inbox.linkedMember && wires[index].copyNumber == number {
+                    queues[index].removeAll()
+                }
+                continue
+            }
             let destination = SystemScheduling.requestRoute(
-                wireMatches: wires.map { $0.sender == made.box && $0.carries(effect) },
+                wireMatches: wires.map { $0.sender == made.box && $0.copyNumber == request.copyNumber && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
                 let index = destination - 1
                 let position = SystemScheduling.appendIndex(queued: queues[index].count)
+                request.copyNumber = nil
                 queues[index].insert(request, at: position - 1)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
@@ -527,6 +536,17 @@ public struct SystemMemberState: Hashable, Sendable {
     }
 
     /// The machines the member holds: its one machine, or each copy's.
+    func replacing(_ index: Int, with machine: some SystemMemberMachine, requests: [TransitionEffectObservation]) -> SystemMemberStep {
+        var updated = copies
+        let number = copies[index].number
+        updated[index] = SystemMemberCopy(number: number, machine: machine)
+        return SystemMemberStep(member: SystemMemberState(copies: updated), requests: requests.map {
+            var output = $0
+            output.copyNumber = number
+            return output
+        })
+    }
+
     var machines: [any SystemMemberMachine] { base.map { [$0] } ?? copies.map(\.machine) }
 }
 
@@ -552,7 +572,7 @@ public struct SystemModels: Sendable {
     let configuration: SystemConfiguration
     /// What a claim reads beside the boxes: the messages waiting on each of the model's own wires, oldest first, and
     /// whether the model is idle. Nil for the struct a step runs the author's method on, which reads neither.
-    let observed: (queues: [[TransitionEffectObservation]], isIdle: Bool)?
+    let observed: (queues: [[TransitionEffectObservation]], wires: [(Int, TLAValue?)], isIdle: Bool)?
 
     /// The boxes, for a step that runs the author's method on the struct, or stores the boxes back from it.
     init(members: [SystemMemberState], configuration: SystemConfiguration) {
@@ -563,10 +583,10 @@ public struct SystemModels: Sendable {
 
     /// The boxes and what a claim reads beside them.
     init(members: [SystemMemberState], configuration: SystemConfiguration, queues: [[TransitionEffectObservation]],
-         isIdle: Bool) {
+         wires: [(Int, TLAValue?)], isIdle: Bool) {
         self.members = members
         self.configuration = configuration
-        observed = (queues: queues, isIdle: isIdle)
+        observed = (queues: queues, wires: wires, isIdle: isIdle)
     }
 
     /// The model's own Configuration, as the generated `load` builds the author's struct with it.
@@ -580,10 +600,13 @@ public struct SystemModels: Sendable {
 
     /// The messages waiting on the model's own wires, for a claim: wire by wire in the order written, oldest first on
     /// each, each as `delivery` gives it from the wire's index and the message. Nil for a step.
-    public func _pendingDeliveries<Delivery>(_ delivery: (Int, TransitionEffectObservation) throws -> Delivery) rethrows
+    public func _pendingDeliveries<Delivery>(_ delivery: (Int, TLAValue?) throws -> Delivery) rethrows
         -> [Delivery]? {
-        guard let queues = observed?.queues else { return nil }
-        return try queues.indices.flatMap { wire in try queues[wire].map { try delivery(wire, $0) } }
+        guard let observed else { return nil }
+        return try observed.queues.indices.flatMap { index in
+            let (wire, id) = observed.wires[index]
+            return try observed.queues[index].map { _ in try delivery(wire, id) }
+        }
     }
 
     /// The author's struct of the box at `index`, whose machine is `Machine`.
@@ -614,6 +637,12 @@ extension SystemModels {
 
     /// The dictionary member at `index` at the state that `models` holds: each copy stored back into its machine, and a
     /// copy that was not there before into a machine of the model's first start.
+    public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
+        _ index: Int, as type: Machine.Type, _ doors: LinkedCopies<Machine.SystemModel>
+    ) throws -> SystemMemberState {
+        try storedCopies(index, as: type, doors.models)
+    }
+
     public func storedCopies<Machine: UnconfiguredSystemMemberMachine>(
         _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel]
     ) throws -> SystemMemberState {
@@ -782,7 +811,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// empty. Own code adds and removes copies and calls them; each copy's claims hold for every copy. A copy takes no
     /// step of its own: copies of a model with a `@Process`, and `@Linked` copies, are not built yet.
     public init<Machine: UnconfiguredSystemMemberMachine>(
-        copiesOf _: Machine.Type, role: String,
+        copiesOf _: Machine.Type, role: String, linked: Bool = false,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
         self.role = role
@@ -790,7 +819,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         hasProcess = Machine.hasProcess
         isCopies = true
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
-        isLinked = false
+        isLinked = linked
         insideStepCount = 0
         linkedRunners = []
         answerSteps = []
@@ -1065,7 +1094,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         candidates = { state in
-            guard Machine._systemInsideStepCount > 0 else { return [] }
+            guard Machine._systemInsideStepCount > 0 || !Machine._systemCopyRoles.isEmpty else { return [] }
             return try state.machine(as: Machine.self).actionCandidates().map(action)
         }
         formalCall = { state, selected in
@@ -1081,6 +1110,28 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
+    var declaration = 0
+    var copyNumber: Int?
+    var copyValue: TLAValue?
+    var bind: (@Sendable (Int) -> Self)?
+
+    /// Bind the declaration to the id, including the typed delivery action and handler.
+    public static func copies<Model>(_ model: Model.Type, _ make: @escaping @Sendable (MemberID<Model>) -> Self) -> Self {
+        var template = make(.defaultValue)
+        template.bind = { number in
+            let id = MemberID<Model>(number: number)
+            var wire = make(id)
+            wire.copyNumber = number
+            wire.copyValue = id.tlaValue
+            return wire
+        }
+        return template
+    }
+
+    func path(in members: [SystemMember<Spec>]) -> String {
+        members[linkedMember].role + (copyValue.map { "[\($0)]" } ?? "")
+    }
+
     let sender: Int
     /// The effect the wire carries, or `nil` for the wire to an `@Outputs` method, which carries every output.
     let carried: String?
@@ -1093,8 +1144,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
     /// Each wire connects a linked member with its parent. The parent may have no stored box.
     let linkedMember: Int
-    func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? members[linkedMember].role : "self" }
-    func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : members[linkedMember].role }
+    func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? path(in: members) : "self" }
+    func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : path(in: members) }
 
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
@@ -1113,7 +1164,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
-        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, delivery: Spec.Action
+        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, copy: MemberID<Receiver.SystemModel>? = nil, delivery: Spec.Action
     ) {
         self.sender = sender
         carried = LinkedDoorSend.effectName(role)
@@ -1123,6 +1174,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.delivery = delivery
         deliver = { states, configuration, message in
             let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
+            if let copy {
+                let state = states[receiver]
+                guard let index = state.copies.firstIndex(where: { $0.number == copy.number }),
+                      let machine = state.copies[index].machine as? Receiver else { throw SystemMachineError.memberMismatch }
+                guard try machine.actionCandidates().contains(action) else { return [] }
+                return try machine._systemSteps(for: action).map { step in
+                    SystemBoxStep(box: receiver, state.replacing(index, with: step.member, requests: step.requests))
+                }
+            }
             let machine = try states[receiver].machine(as: Receiver.self)
             guard try machine.actionCandidates().contains(action) else { return [] }
             return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)

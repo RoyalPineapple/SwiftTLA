@@ -13,6 +13,19 @@ extension LinkedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         guard let (name, _) = try linkedProperty(declaration) else { return [] }
+        if let model = copyModel(declaration) {
+            return [
+                """
+                @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
+                    _\(raw: name) = SwiftTLA.LinkedCopies<\(raw: model)>(initialValue, role: \(literal: name))
+                }
+                """,
+                """
+                @available(*, unavailable, message: "Use the linked door $\(raw: name)[id]")
+                get { fatalError() }
+                """
+            ]
+        }
         let message = "'\(name)' is @Linked: the model does not own it. "
             + "Send it an action with $\(name).send(_:); a claim reads it with look($\(name).field)"
         return [
@@ -27,6 +40,17 @@ extension LinkedExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let (name, type) = try linkedProperty(declaration) else { return [] }
+        if let model = copyModel(declaration) {
+            return [
+                "private var _\(raw: name): SwiftTLA.LinkedCopies<\(raw: model)>",
+                """
+                private(set) var $\(raw: name): SwiftTLA.LinkedCopies<\(raw: model)> {
+                    get { _\(raw: name) }
+                    set { _\(raw: name) = newValue }
+                }
+                """
+            ]
+        }
         return [
             "private var _\(raw: name): \(raw: type)",
             """
@@ -43,6 +67,11 @@ extension LinkedExpansion {
     }
 
     /// The property's name and the member's type: its annotation, or the type its initial value builds, `Chime(...)`.
+    private static func copyModel(_ declaration: some DeclSyntaxProtocol) -> String? {
+        declaration.as(VariableDeclSyntax.self)?.bindings.first?.typeAnnotation?.type
+            .as(DictionaryTypeSyntax.self)?.value.trimmedDescription
+    }
+
     private static func linkedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String)? {
         guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
               let binding = variable.bindings.first, binding.accessorBlock == nil,

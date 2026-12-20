@@ -56,6 +56,9 @@ public struct MemberIDPools: Sendable {
     /// The bound of each dictionary member, by its name, as `#check` gave it.
     var bounds: [String: Int] = [:]
 
+    /// During admission only, enumerate the actual ids supplied by the app alongside ordinary finite arguments.
+    var sent: [TLAValue] = []
+
     @TaskLocal static var current = MemberIDPools()
 
     init() {}
@@ -65,5 +68,7 @@ public struct MemberIDPools: Sendable {
 /// `@In`; the app may send any id, so every id is a member.
 @_documentation(visibility: internal)
 public func _memberIDPool<Model>(_: MemberID<Model>.Type) -> [MemberID<Model>] {
-    MemberID.pool(MemberIDPools.current.sizes[ObjectIdentifier(Model.self)] ?? 0)
+    let pools = MemberIDPools.current
+    if let count = pools.sizes[ObjectIdentifier(Model.self)] { return MemberID.pool(count) }
+    return pools.sent.compactMap(MemberID<Model>.init(formalValue:))
 }
