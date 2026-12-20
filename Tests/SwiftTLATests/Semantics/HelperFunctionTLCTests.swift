@@ -25,7 +25,7 @@ struct HelperFunctionTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func localArraySubscripts() throws {
         typealias Machine = HelperArrayLocals.Machine
-        let scenario = Machine.ValidationScenario.run("helperArrayLocals", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<Machine>("helperArrayLocals", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try compiledFixture(HelperArrayLocals.self, in: "HelperFunctionFixtures.swift").render(validation: scenario)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "helper-local-array-subscripts",

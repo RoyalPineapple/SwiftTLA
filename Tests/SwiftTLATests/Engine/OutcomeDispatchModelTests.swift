@@ -4,7 +4,7 @@ import Testing
 struct OutcomeDispatchModelTests {
     @Test("every alternative is visited and the verdict matches its independent count", arguments: 0...4)
     func checksAlternatives(count: Int) throws {
-        let scenario = OutcomeDispatch.Machine.ValidationScenario.run("alternatives", configuration: .init(alternatives: count),
+        let scenario = CheckRequest<OutcomeDispatch.Machine>("alternatives", configuration: .init(alternatives: count),
             checking: Set(OutcomeDispatch.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)

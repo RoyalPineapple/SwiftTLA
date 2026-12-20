@@ -106,7 +106,7 @@ struct TemporalEnginePolicyTests {
                 complete: true, initialsValid: false, topologyValid: false, actionsValid: false,
                 previous: .vacuous, child: .unavailable, hasBehavior: false, hasWitness: true,
                 rootsExist: true, fairnessEmpty: false)
-            let report = try Policy.Machine.ValidationScenario.run("policy", configuration: config,
+            let report = try CheckRequest<Policy.Machine>("policy", configuration: config,
                 checking: Set(Policy.Machine.Property.allCases)).checkReport(maximumStates: 10)
             guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); continue }
             #expect(reached.temporalResults[.terminates]?.status == .satisfied)
@@ -120,7 +120,7 @@ struct TemporalEnginePolicyTests {
         let config = Evidence.Configuration(traversal: false, viewOmitted: true, fingerprintOmitted: true,
             hasBoundary: false, boundaryLength: 0, hasRetainedSafety: false, retainedLength: 0,
             satisfiedOrVacuous: true, requiresIdentity: true, identityAvailable: false)
-        let report = try Evidence.Machine.ValidationScenario.run("evidence", configuration: config,
+        let report = try CheckRequest<Evidence.Machine>("evidence", configuration: config,
             checking: Set(Evidence.Machine.Property.allCases)).checkReport(maximumStates: 10)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
@@ -136,13 +136,13 @@ struct TemporalEnginePolicyTests {
     func checksPoliciesWithTLC() throws {
         typealias FormalPolicy = SwiftTLAEngineModels.TemporalPolicy
         typealias FormalEvidence = SwiftTLAEngineModels.TemporalEvidence
-        let policy = FormalPolicy.Machine.ValidationScenario.run("temporalPolicy", configuration: .init(
+        let policy = CheckRequest<FormalPolicy.Machine>("temporalPolicy", configuration: .init(
             kind: .leadsTo, safetyPrefixes: false, fairnessAvailable: true, complete: true,
             initialsValid: true, topologyValid: true, actionsValid: true, previous: .vacuous, child: .unavailable,
             hasBehavior: true, hasWitness: false, rootsExist: true, fairnessEmpty: false),
             checking: Set(FormalPolicy.Machine.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(policy, declaration: "TemporalPolicy", id: "temporal-policy")
-        let evidence = FormalEvidence.Machine.ValidationScenario.run("temporalEvidence", configuration: .init(traversal: false,
+        let evidence = CheckRequest<FormalEvidence.Machine>("temporalEvidence", configuration: .init(traversal: false,
             viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),
             checking: Set(FormalEvidence.Machine.Property.allCases), deadlock: nil)

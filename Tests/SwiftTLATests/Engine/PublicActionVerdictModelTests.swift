@@ -28,7 +28,7 @@ struct PublicActionVerdictModelTests {
                 }
             }
         }
-        let report = try PublicActionVerdict.Machine.ValidationScenario.run("interactions",
+        let report = try CheckRequest<PublicActionVerdict.Machine>("interactions",
             checking: Set(PublicActionVerdict.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         #expect(report.selectionSummary == .metWithinScope)
     }

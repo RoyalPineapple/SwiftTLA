@@ -6,7 +6,7 @@ struct NumericFoldModelTests {
     func checksCancellation() throws {
         let values = [[0], [-4, -4, 4], [4, 4, -4], [-4, -4, 1], [4, 4, -1], [], [-2, 1, 1]]
         for operands in values {
-            let scenario = NumericFold.Machine.ValidationScenario.run("sum", configuration: .init(
+            let scenario = CheckRequest<NumericFold.Machine>("sum", configuration: .init(
                 operands: operands, minimum: -5, maximum: 5),
                 checking: Set(NumericFold.Machine.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
@@ -26,7 +26,7 @@ struct NumericFoldModelTests {
         let expected: [Int?] = [Int.max, Int.min, Int.max - 1, 0, nil, nil]
         for (values, result) in zip(operands, expected) {
             let configuration = NumericFold.Configuration(operands: values, minimum: Int.min, maximum: Int.max)
-            let scenario = NumericFold.Machine.ValidationScenario.run("full-width sum", configuration: configuration,
+            let scenario = CheckRequest<NumericFold.Machine>("full-width sum", configuration: configuration,
                 checking: Set(NumericFold.Machine.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
