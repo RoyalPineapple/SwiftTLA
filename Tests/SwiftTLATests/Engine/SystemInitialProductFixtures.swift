@@ -20,9 +20,9 @@ struct InitialProductSystem {
     @Owned private(set) var left = TwoInitialChoices()
     @Owned private(set) var right = ThreeInitialChoices()
 
-    @Action mutating func announce() throws {
-        try left.announce()
-        try right.announce()
+    @Action mutating func announce() {
+        left.announce()
+        right.announce()
     }
 
     @Outputs(of: \Self.left)

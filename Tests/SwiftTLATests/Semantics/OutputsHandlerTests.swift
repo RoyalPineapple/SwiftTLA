@@ -12,6 +12,19 @@ struct OutputsHandlerTests {
         #expect(try machine._liveState.heard == 2)
     }
 
+    @Test("An owned member's @Outputs method runs right after the call returns, before the caller's next line")
+    func ownedRunsAfterTheCall() throws {
+        var machine = try ReadingDoorbell.Machine.makeMachine()
+        _ = try machine.send(.press)
+        #expect(try machine._liveState.heardWhenPressed == 1)
+        let report = try ReadingDoorbell.Machine.ValidationScenario.run("reading",
+            checking: Set(ReadingDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted = report.outcome else {
+            Issue.record("the action must see its own ring:\n\(report)")
+            return
+        }
+    }
+
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
         var machine = try HandledLinkedDoorbell.Machine.makeMachine()

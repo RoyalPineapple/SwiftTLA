@@ -54,6 +54,9 @@ public enum LinkedDoorError: Error, Equatable, Sendable {
 enum LinkedDoorSend {
     static func effectName(_ role: String) -> String { "_send_" + role }
 
+    /// Whether `request` is a message sent through a door, not an output of the model that sent it.
+    static func isDoorMessage(_ request: TransitionEffectObservation) -> Bool { request.baseName.hasPrefix("_send_") }
+
     /// The action a message sent through a door carries.
     static func action<Action>(_ message: TransitionEffectObservation, as _: Action.Type) throws -> Action {
         try message.value(as: Action.self)

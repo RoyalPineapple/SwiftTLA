@@ -22,6 +22,29 @@ struct HandledDoorbell {
     @Reachable var heardTwice: Bool { heard == 2 }
 }
 
+/// A doorbell whose action reads what its `@Outputs` method changed, on the line after the call into its owned bell:
+/// the method runs right after the call returns, before the caller's next line.
+@TLAModel
+struct ReadingDoorbell {
+    @Owned private(set) var bell = LinkedBell()
+    private(set) var heard = 0
+    private(set) var heardWhenPressed = 0
+
+    @Action mutating func press() throws {
+        try bell.press()
+        heardWhenPressed = heard
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: LinkedBellOut) {
+        switch output {
+        case .ring: heard += 1
+        }
+    }
+
+    @Invariant var sawItsOwnRing: Bool { heardWhenPressed == heard }
+}
+
 /// The doorbell sends the ring to its linked chime through the door and takes the chime's output later: the sketch's
 /// spelling, with no wiring list.
 @TLAModel

@@ -50,6 +50,56 @@ private final class _AuthoredEffectLog: Sendable {
     }
 
     func append(_ request: _AuthoredRequest) { pending.withLock { $0.append(request) } }
+
+    var count: Int { pending.withLock { $0.count } }
+
+    /// Removes and returns the requests of `requester` made since the log held `start` requests.
+    func take(since start: Int, requester: Int) -> [TransitionEffectObservation] {
+        pending.withLock { requests in
+            guard start < requests.count else { return [] }
+            // A message the member sends through a door of its own stays with the member's own wires.
+            func isOutput(_ request: _AuthoredRequest) -> Bool {
+                request.requester == requester && !LinkedDoorSend.isDoorMessage(request.output)
+            }
+            let tail = requests[start...]
+            let taken = tail.filter(isOutput).map(\.output)
+            requests.replaceSubrange(start..., with: tail.filter { !isOutput($0) })
+            return taken
+        }
+    }
+
+    /// The first error of an `@Outputs` method of an owned member during the run: the step fails with it.
+    private let failure = Locked<(any Error)?>(nil)
+
+    func fail(_ error: any Error) { failure.withLock { if $0 == nil { $0 = error } } }
+
+    func takeFailure() -> (any Error)? {
+        failure.withLock { error in
+            defer { error = nil }
+            return error
+        }
+    }
+}
+
+/// Where the log stands before a call into an `@Owned` member: the member's outputs are the requests after it.
+@_documentation(visibility: internal)
+public func _ownedOutputsStart() -> Int {
+    _AuthoredEffectLog.current?.count ?? 0
+}
+
+/// The outputs the `@Owned` member marked `requester` made since `start`, taken out of the step's requests: the model's
+/// `@Outputs` method takes them right after the call into the member returns.
+@_documentation(visibility: internal)
+public func _takeOwnedOutputs(since start: Int, requester: Int) -> [TransitionEffectObservation] {
+    _AuthoredEffectLog.current?.take(since: start, requester: requester) ?? []
+}
+
+/// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
+/// method runs inside the member property's accessor, which cannot throw.
+@_documentation(visibility: internal)
+public func _failOwnedOutputs(_ error: any Error) {
+    guard let log = _AuthoredEffectLog.current else { preconditionFailure("Send the action to the machine: \(error)") }
+    log.fail(error)
 }
 
 /// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.
@@ -80,7 +130,9 @@ func _forEachAuthoredSuccessor<Model>(
     try forEachSuccessor(of: model, { model in
         // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
         _ = log.takeRequests()
+        _ = log.takeFailure()
         try _AuthoredEffectLog.$current.withValue(log) { try body(&model) }
+        if let failure = log.takeFailure() { throw failure }
     }, { try visit($0, log.takeRequests()) })
 }
 

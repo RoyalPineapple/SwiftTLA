@@ -555,10 +555,8 @@ extension ModelExpansion {
                 let parameters = ["_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"]
                     + system.members.enumerated().map { "\($1.handle) _swiftTLAMember\($0): \($1.typeName)" }
                 let assignments = system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
-                    // A `@Linked` member's property has no setter: its storage is `_name`.
-                    + system.members.enumerated().map {
-                        "self.\(name(($1.isLinked ? "_" : "") + $1.handle)) = _swiftTLAMember\($0)"
-                    }
+                    // A member's property stores the member in `_name`, which an initializer in an extension sets.
+                    + system.members.enumerated().map { "self.\(name("_" + $1.handle)) = _swiftTLAMember\($0)" }
                 extensions.append(try loadingExtension(of: type, members: [
                     "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
                 ]))
