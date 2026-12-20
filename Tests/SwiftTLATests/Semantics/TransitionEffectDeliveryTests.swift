@@ -111,8 +111,8 @@ struct TransitionEffectDeliveryTests {
                     }
                     try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
                     if case .exhausted = report.outcome {
-                        let names = Set(report.goals.keys.compactMap { names[$0] })
-                        precondition(names == rendered.reachabilityNames)
+                        let goalNames = Set(report.goals.keys.compactMap { names[$0] })
+                        precondition(goalNames == rendered.reachabilityNames)
                         for (goal, result) in report.goals {
                             guard case .reached(let path, _) = result, path.count > 1 else { fatalError(report.description) }
                             let goalName = names[goal]!
