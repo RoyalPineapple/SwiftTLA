@@ -51,12 +51,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public let snapshot: SystemSnapshot
-    let wires: [SystemWire<Spec>]
-    let layout: SystemStepLayout
+    var wires: [SystemWire<Spec>] { Self.wires(for: snapshot.members) }
+    var layout: SystemStepLayout { Self.layout(snapshot.members, wires) }
 
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
-        wires = Self.wires(for: members)
-        layout = Self.layout(members, wires)
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
     }
 
@@ -100,6 +98,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Every inside step, and whether one that keeps the model from taking an input can run.
     private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
         var inside: [Step] = [], busy = false
+        let layout = self.layout
         for number in 1..<layout.count + 1 {
             let taken = try insideStep(number, checking: &context)
             if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
@@ -161,6 +160,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// Keep a FIFO by its typed delivery action, even when inserting an id changes every later index.
     func aligned(_ queues: [[TransitionEffectObservation]], to next: [SystemWire<Spec>]) -> [[TransitionEffectObservation]] {
+        let wires = self.wires
         if wires.elementsEqual(next, by: { $0.delivery == $1.delivery }) { return queues }
         let previous = Dictionary(uniqueKeysWithValues: zip(wires.map(\.delivery), queues))
         return next.map { previous[$0.delivery] ?? [] }
@@ -168,8 +168,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
     func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        guard number > wires.count else { return try delivery(on: number - 1, checking: &context) }
-        var rest = number - wires.count
+        guard number > snapshot.queues.count else { return try delivery(on: number - 1, checking: &context) }
+        var rest = number - snapshot.queues.count
+        let layout = self.layout
         for (box, member) in Spec.members.enumerated() {
             guard rest > layout.memberCounts[box] else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
@@ -250,7 +251,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
     /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
     func refusesAFront() throws -> Bool {
-        try wires.indices.contains { index in
+        let wires = self.wires
+        return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
             let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
