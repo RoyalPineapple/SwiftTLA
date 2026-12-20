@@ -1186,13 +1186,15 @@ extension ParserSession {
         // Plain Swift `dict[key]!.field = v` and `dict[k]![k2]! = v` write through the unwrapped entry.
         if decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
            unwrap.expression.is(SubscriptCallExprSyntax.self) {
-            return algorithmTarget(unwrap.expression, scope: scope)
+            let target = algorithmTarget(unwrap.expression, scope: scope)
+            if case .dictionaryEntry(let base, let key) = target { return .function(base: base, key: key) }
+            return target
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
            case .dictionary = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
            let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),
            case .functionApply(_, let key) = decodeTypedFacadeValue(expression, scope: scope) {
-            return .function(base: base, key: key)
+            return decodesHelperBody ? .dictionaryEntry(base: base, key: key) : .function(base: base, key: key)
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
            case .array = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),

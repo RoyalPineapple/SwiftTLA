@@ -25,6 +25,8 @@ def cases():
         for engine in engines:
             yield (f"{suite}/{method}", f"Semantic probe · {engine} · TLC=completed")
     yield ("NumericFoldTLCTests/checksCancellation", "Semantic probe · numeric-fold · TLC=completed")
+    yield ("DictionaryKeyInsertionAndRemovalTLCTests/dictionarySubscriptUpdates",
+           "Semantic probe · dictionary-subscript-updates · TLC=completed")
     yield ("OrderedSelectionTLCTests/checksFirstMatch", "Semantic probe · ordered-selection · TLC=completed")
     for method, engine in (("checksDependencyOrder", "dependency-order"),
                            ("checksInitializationCertificate", "initialization-certificate"),
