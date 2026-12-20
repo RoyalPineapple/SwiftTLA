@@ -83,7 +83,10 @@ struct ModelReader {
         var slots: [Slot] = []
         var actions: [Model.Action] = []
         var claims: [Model.Claim] = []
-        var owned: [(name: String, field: FieldID, member: Member, node: VariableDeclSyntax)] = []
+        struct Declared {
+            let name: String, field: FieldID, member: Member, node: VariableDeclSyntax, queues: Held.Queues?
+        }
+        var owned: [Declared] = []
 
         // Stored properties first, so a body can name a property declared below it.
         var computed: [VariableDeclSyntax] = []
@@ -99,19 +102,52 @@ struct ModelReader {
                         continue
                     }
                     let at = expressions.span(variable)
-                    if variable.attributes.has(Vocabulary.linked) {
-                        throw expressions.refuse(variable, "A `@Linked` member is not exported to TLA+ yet.")
-                    }
-                    if variable.attributes.has(Vocabulary.owned) {
+                    let linked = variable.attributes.attribute(Vocabulary.linked)
+                    if linked != nil || variable.attributes.has(Vocabulary.owned) {
                         guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
                             made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-                        else { throw expressions.refuse(variable, "An owned member starts here as `Model()`.") }
+                        else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
                         guard let member = members[type] else {
                             throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
                         }
-                        slots.append(Slot(name: Name(name), type: .record(member.record), start: nil, at: at, node: variable))
-                        scope.declare(field: name, .record(member.record))
-                        owned.append((name, FieldID(slots.count - 1), member, variable))
+                        guard !member.inFlight else {
+                            throw expressions.refuse(made, "A member that holds linked members is not exported to TLA+ yet.")
+                        }
+                        guard let linked else {
+                            slots.append(Slot(name: Name(name), type: .record(member.record), start: nil, at: at, node: variable))
+                            scope.declare(field: name, .record(member.record))
+                            owned.append(.init(name: name, field: FieldID(slots.count - 1), member: member, node: variable, queues: nil))
+                            continue
+                        }
+                        // `@Linked(capacity: 2)`: room for that many messages each way. One by default.
+                        var capacity = 1
+                        if let arguments = linked.argumentList {
+                            guard arguments.count == 1, let only = arguments.first, only.label?.text == "capacity",
+                                let literal = only.expression.as(IntegerLiteralExprSyntax.self), let value = Int(literal.literal.text), value > 0
+                            else { throw expressions.refuse(linked, "Write `@Linked(capacity: n)` with a positive number.") }
+                            capacity = value
+                        }
+                        let door = "$" + name
+                        slots.append(Slot(name: Name(door, tla: name), type: .record(member.record), start: nil, at: at, node: variable))
+                        scope.declare(field: door, .record(member.record))
+                        let field = FieldID(slots.count - 1)
+                        func queue(_ part: String, _ element: ModelType) throws(Refusal) -> FieldID {
+                            guard let empty = try? Expr.arrayLiteral([], of: element, at: at) else {
+                                throw expressions.refuse(variable, "A queue of \(element) cannot be made.")
+                            }
+                            slots.append(Slot(name: Name("\(door).\(part)", tla: "\(name)_\(part)"), type: empty.type, start: .value(empty),
+                                at: at, node: variable))
+                            // Declared so that field numbers agree; no Swift name reaches it.
+                            scope.declare(field: "\(door).\(part)", empty.type)
+                            return FieldID(slots.count - 1)
+                        }
+                        let inbox = try queue("inbox", .enumeration(member.inputs))
+                        var outbox: FieldID?
+                        if let outputs = member.outputs, case .array(let element) = member.model.fields[outputs.index].type {
+                            outbox = try queue("outbox", element)
+                        }
+                        owned.append(.init(name: door, field: field, member: member, node: variable,
+                            queues: .init(inbox: inbox, outbox: outbox, capacity: capacity)))
                         continue
                     }
                     var declared: ModelType?
@@ -277,11 +313,13 @@ struct ModelReader {
             pending.append((helpers.count, body, Syntax(node), try rename(marks, expressions)))
             helpers.append(nil)
         }
-        // Each owned member: its helpers and claims carried in, and its starting state.
+        // Each member: its helpers and claims carried in, and its starting state.
         var holding = Holding()
-        for (name, field, member, node) in owned {
+        for declared in owned {
+            let (name, field, member, node, queues) = (declared.name, declared.field, declared.member, declared.node, declared.queues)
             do throws(Refusal) {
-                let held = Held(name: name, field: field, member: member, helperBase: helpers.count)
+                let held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
+                let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
                 guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
                 guard member.model.temporals.isEmpty else {
@@ -319,7 +357,7 @@ struct ModelReader {
                     claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)"),
                         role: claim.role, condition: carried(claim.condition), span: claim.span))
                 }
-                holding.owned[name] = held
+                holding.owned[held.name] = held
             } catch { refusals.append(error) }
         }
 
@@ -349,7 +387,7 @@ struct ModelReader {
                     else { throw expressions.refuse(mark, form) }
                     let name = property.declName.baseName.text
                     guard owned.contains(where: { $0.name == name }) else {
-                        throw expressions.refuse(property, "`\(name)` is not an owned member of this model.")
+                        throw expressions.refuse(property, "`\(name)` is not a member of this model.")
                     }
                     guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
                     holding.handlers[name] = function
@@ -578,13 +616,125 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // Each linked member: a step in which it takes the next message from its inbox, and a
+        // step in which this model's `@Outputs(of:)` method takes the next output it said.
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            guard let queues = held.queues else { continue }
+            do throws(Refusal) {
+                actions.append(try receive(held, queues))
+                if let outbox = queues.outbox { actions.append(try answer(held, outbox)) }
+            } catch { refusals.append(error) }
+        }
+        func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
+            let at = fields[held.field.index].span
+            let name = String(held.name.dropFirst())
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                let (message, taken) = try next(queues.inbox, called: "message", at: at, &inner)
+                var result: [Stmt] = []
+                for (index, action) in held.member.model.actions.enumerated().reversed() {
+                    var arguments: [LocalID] = []
+                    var bound: [Stmt] = []
+                    for (position, parameter) in action.parameters.enumerated() {
+                        let id = inner.bind(parameter.name.swift, parameter.type, at: at)
+                        bound.append(.local(id, try built(at) { () throws(Expr.Malformed) in
+                            try .caseField(message, index, position, at: at)
+                        }, at))
+                        arguments.append(id)
+                    }
+                    let carried = bound + (try statements.carry(action, of: held, arguments: arguments, &inner))
+                    if result.isEmpty {
+                        result = carried
+                    } else {
+                        let test = try built(at) { () throws(Expr.Malformed) in try Expr.isCase(message, index, at: at) }
+                        result = [.branch(test, then: carried, else: result, at)]
+                    }
+                }
+                return taken + result
+            }
+            return .init(name: Name("\(held.name).receive", tla: "\(name)_receive"), parameters: [], fairness: .weak, body: body, span: at)
+        }
+        func answer(_ held: Held, _ outbox: FieldID) throws(Refusal) -> Model.Action {
+            let at = fields[outbox.index].span
+            guard let method = holding.handlers[held.name] else {
+                throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
+            }
+            guard let parameter = method.signature.parameterClause.parameters.first, method.signature.parameterClause.parameters.count == 1,
+                let code = method.body else {
+                throw expressions.refuse(method.signature, "An `@Outputs(of:)` method takes the output as its one parameter.")
+            }
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                let (_, taken) = try next(outbox, called: (parameter.secondName ?? parameter.firstName).text, at: at, &inner)
+                return taken + (try statements.read(code.statements, &inner))
+            }
+            let name = Name(method.name.text, tla: try rename(method.attributes, expressions))
+            return .init(name: name, parameters: [], fairness: .weak, body: body, span: expressions.span(method))
+        }
+        /// The front of a queue, bound to `called`, and the queue without it.
+        func next(_ queue: FieldID, called: String, at: SourceSpan, _ inner: inout Scope) throws(Refusal) -> (Expr, [Stmt]) {
+            let list = Expr.field(queue, fields[queue.index].type, at: at)
+            guard case .array(let element) = list.type else { throw Refusal(message: "A queue is a list.", span: at) }
+            let id = inner.bind(called, element, at: at)
+            let statements = try built(at) { () throws(Expr.Malformed) -> [Stmt] in
+                [.when(try .apply(.intGreater, [try .apply(.arrayCount, [list], at: at), .int(0, at: at)], at: at), at),
+                 .local(id, try .apply(.arraySubscript, [list, .int(0, at: at)], at: at), at),
+                 .assign(queue, try .apply(.arrayRemovingFirst, [list], at: at), at)]
+            }
+            return (.local(id, element, at: at), statements)
+        }
+        func built<T>(_ at: SourceSpan, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
+            do { return try make() } catch { throw Refusal(message: "The reader built a malformed queue step: \(error.description).", span: at) }
+        }
+        // A step that adds to a queue that already holds messages may not leave more than its
+        // room: SystemScheduling's admission rule. A step that fills an empty queue past its room
+        // is a step, and `NoQueueOverfill` reports it.
+        let rooms = holding.owned.values.sorted(by: { $0.field.index < $1.field.index }).flatMap { held in
+            [held.queues?.inbox, held.queues?.outbox].compactMap { $0 }.map { ($0, held.queues!.capacity) }
+        }
+        if !rooms.isEmpty {
+            do throws(Refusal) {
+                let at = expressions.span(declaration.name)
+                actions = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
+                    let changed = Stmt.assigned(in: action.body)
+                    var before: [Stmt] = []
+                    var checks: [Stmt] = []
+                    for (queue, room) in rooms where changed.contains(queue) {
+                        let list = Expr.field(queue, fields[queue.index].type, at: at)
+                        let id = scope.bind("\(fields[queue.index].name.tla ?? "queue")_before", list.type, at: at)
+                        before.append(.local(id, list, at))
+                        checks.append(.when(try built(at) { () throws(Expr.Malformed) -> Expr in
+                            let was = try Expr.apply(.arrayCount, [.local(id, list.type, at: at)], at: at)
+                            let now = try Expr.apply(.arrayCount, [list], at: at)
+                            return try .apply(.or, [try .apply(.equal, [was, .int(0, at: at)], at: at),
+                                try .apply(.or, [try .apply(.intLessOrEqual, [now, was], at: at),
+                                    try .apply(.intLessOrEqual, [now, .int(room, at: at)], at: at)], at: at)], at: at)
+                        }, at))
+                    }
+                    return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
+                        body: before + action.body + checks, span: action.span)
+                }
+                var within: [Expr] = []
+                for (queue, room) in rooms {
+                    within.append(try built(at) { () throws(Expr.Malformed) -> Expr in
+                        try .apply(.intLessOrEqual, [try .apply(.arrayCount, [.field(queue, fields[queue.index].type, at: at)], at: at),
+                            .int(room, at: at)], at: at)
+                    })
+                }
+                var all = within[0]
+                for next in within.dropFirst() {
+                    let sum = all
+                    all = try built(at) { () throws(Expr.Malformed) -> Expr in try .apply(.and, [sum, next], at: at) }
+                }
+                claims.append(.init(name: Name("NoQueueOverfill"), role: .invariant, condition: all, span: at))
+            } catch { refusals.append(error) }
+        }
+
         guard refusals.isEmpty else { return nil }
         do {
             let model = try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
                 constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
                 claims: claims, temporals: temporals, settings: settings)
-            let member = Member(model)
+            let member = Member(model, inFlight: owned.contains { $0.queues != nil })
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member) }
             if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {
