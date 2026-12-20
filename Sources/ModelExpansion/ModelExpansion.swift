@@ -57,7 +57,7 @@ private struct DeclarationFacts {
             variants = types.enumNames.intersection(declared.variants.keys)
         }
         hasState = !model.program.layout.variables.isEmpty
-        hasMachine = hasState || !model.program.behavior.actions.isEmpty
+        hasMachine = model.hasMachine
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateFormalNames = model.authoredStateFormalNames

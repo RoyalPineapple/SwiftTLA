@@ -520,7 +520,11 @@ package final class MacroCompilation: Sendable {
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
     var machineTypeName: String {
-        namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + "." + machineName : typeName
+        namespace && hasMachine ? typeName + "." + machineName : typeName
+    }
+    /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
+    package var hasMachine: Bool {
+        !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
     /// The own part of a model with members runs inside the model's `Machine`.
     var machineName: String {
@@ -598,7 +602,7 @@ package enum SwiftBackend {
 
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
-        if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
+        if !compilation.hasMachine {
             return try emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
