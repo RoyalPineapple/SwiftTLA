@@ -773,51 +773,6 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return try deliver(members, configuration, front)
     }
 
-    /// A wire to an action without arguments. `payload` is the effect's `_Payload` function: it carries no values.
-    /// `Sender` and `Receiver` are the machines of the boxes at the two ends.
-    public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine>(
-        from sender: Int, _: Sender.Type, effect: String, payload _: () -> Void,
-        to receiver: Int, _: Receiver.Type, action: Receiver.Action,
-        capacity: Int, delivery: Spec.Action
-    ) {
-        self.sender = sender
-        carried = effect
-        dropped = []
-        self.receiver = receiver
-        self.capacity = capacity
-        self.delivery = delivery
-        deliver = { states, configuration, message in
-            guard message.arguments.isEmpty else { return [] }
-            return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
-        }
-    }
-
-    /// A wire whose effect carries values to an action with the same arguments in the same order. `payload` is the
-    /// effect's `_Payload` function: Swift checks that it takes the values `action` takes.
-    public init<Sender: SystemMemberMachine, Receiver: SystemMemberMachine, each Value>(
-        from sender: Int, _: Sender.Type, effect: String, payload _: (repeat each Value) -> Void,
-        to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Action, repeat each Value>,
-        capacity: Int, delivery: Spec.Action
-    ) {
-        self.sender = sender
-        carried = effect
-        dropped = []
-        self.receiver = receiver
-        self.capacity = capacity
-        self.delivery = delivery
-        let label = action.formalLabel
-        deliver = { states, configuration, message in
-            let machine = try states[receiver].machine(as: Receiver.self)
-            let call = FormalActionCall(name: label, arguments: message.arguments.map(\.formalValue))
-            var steps: [SystemBoxStep] = []
-            for candidate in try machine.actionCandidates() {
-                guard try machine.formalCall(for: candidate) == call else { continue }
-                steps += try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
-            }
-            return steps
-        }
-    }
-
     /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(

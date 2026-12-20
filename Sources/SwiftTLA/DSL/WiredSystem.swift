@@ -1,44 +1,14 @@
-// The authoring words of a system: a `@TLAModel` struct whose stored properties are other models, and its wiring.
+// The machinery of a model with members: a `@TLAModel` struct whose stored properties marked `@Owned` or `@Linked`
+// are other models, each member's outputs taken by an `@Outputs(of:)` method.
 //
-//     @TLAModel(effects: PhoneOut.self) struct Phone { ... }
-//     @TLAModel(effects: DeviceOut.self) struct Device { ... }
+// The members are ordinary models, declared anywhere. `@TLAModel` reads the model's own source only; Swift checks
+// the rest through the members' generated types. The generated `Interleaving` is a `SystemMachine`, which runs the
+// members' own generated machines. A model with members is itself a member of other models, to any depth: its
+// actions are its own actions, its outputs its own outputs.
 //
-//     @TLAModel
-//     struct Pairing {
-//         private(set) var phone = Phone()
-//         private(set) var device = Device()
-//
-//         @Wiring var wires: Wires<Self> {
-//             Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
-//             Wire(\.device, .accepted, to: \.phone, .paired)
-//             Passthrough(\.phone, .tapPair)
-//             Ignored(\.device, .log)
-//         }
-//
-//         @Invariant var pairedMeansBound: Bool { phone.state != .paired || device.state == .bound }
-//     }
-//
-// A wiring has three words. `Wire` queues an effect of one member for an action of a member: the receiving action owns
-// the wait. `Passthrough` makes a member's action an action of the system, or a member's effect an effect of the
-// system, under the same name or the one `as:` gives; a passthrough never waits. `Ignored` drops effects on purpose.
-// Every effect of every member is named exactly once; a member's action that no `Passthrough` names is not an input.
-//
-// The members are ordinary models, declared anywhere. `@TLAModel` reads the system's own source only. Swift checks
-// each line's types: the key paths name members, an effect is one of the member's effects, an action one of its
-// actions, and every member is a model a system can run (`SystemMemberModel`). The values are never read. The
-// generated `Interleaving` is a `SystemMachine`, which runs the members' own generated machines.
-//
-// A wired model is itself a member of other models, to any depth: its actions are its passed-through actions, its
-// effects its passed-through effects, and the deliveries on its wires are steps it takes with no outside input.
-//
-// The same struct may have state, `@Action` methods and effects of its own next to its members: one more box, `self`.
-// Its own actions are inputs and its own effects that no wire carries are outputs, under their own names. A `Wire`
-// may end at an own action, `Wire(\.sensor, .lowBattery, to: .batteryWarning)`, or start at an own effect,
-// `Wire(.alarm, to: \.siren, .ring)`.
-//
-// A wire's queue holds one message, or `capacity:` messages. A model's claims read the messages waiting on its own
-// wires, `pendingDeliveries`, and whether it is idle, `isIdle`, which `@TLAModel` writes into the struct: the first
-// private, so that only the model's claims read it.
+// A model's claims read the messages in flight to and from its `@Linked` members, `pendingDeliveries`, and whether it
+// is idle, `isIdle`, which `@TLAModel` writes into the struct: the first private, so that only the model's claims
+// read it.
 
 /// An effect family that a wire can name: `@Effects` gives each family a static member for each of its effects.
 public protocol WiredEffects {
@@ -69,49 +39,9 @@ public struct SystemNoPayload: Sendable {
     public init() {}
 }
 
-/// A wire of a system: an effect of one member arrives as an action of a member.
-///
-/// The messages of a wire wait in a queue of their own, first in, first out. Delivering one is a step of the system.
-/// A message waits while the receiver refuses the action: no message is lost.
-/// Every wire is weakly fair: a message that the receiver can take is delivered.
-///
-/// The queue holds one message, or `capacity:` messages (a whole number of 1 or more): a step that would add a message
-/// to a full queue is not a step. The model's `pendingDeliveries` names the messages waiting on a wire by the effect's
-/// name, or by the name `as:` gives (a Swift identifier), which two wires of one model whose effects share a name need.
-public struct Wire<System>: Sendable {
-    /// A wire to an action without arguments: `Wire(\.phone, .pairRequest, to: \.device, .pairRequested)`.
-    public init<Sender: SystemMemberModel, Receiver: SystemMemberModel>(
-        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
-        to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        capacity: Int = 1, as name: String? = nil
-    ) {}
-
-    /// A wire whose effect carries values to an action with the same arguments in the same order:
-    /// `Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record)`.
-    public init<Sender: SystemMemberModel, Receiver: SystemMemberModel, each Value>(
-        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
-        to receiver: KeyPath<System, Receiver>, _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
-        capacity: Int = 1, as name: String? = nil
-    ) {}
-}
-
-/// A generated receiver action and the ordered types of the values it takes. A wire whose effect carries values names
-/// it through the receiver's generated `Action.Delivery` member: `Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record)`.
-public struct DeliveryAction<Action: Hashable & Sendable, each Value>: Sendable {
-    package let formalLabel: String
-
-    /// Implementation entry point for generated delivery members. The generated declaration provides the case's
-    /// label and constructor together. Calling this initializer directly does not establish that correspondence.
-    @_documentation(visibility: internal)
-    public init<Label: RawRepresentable>(_generated label: Label, declaring _: (repeat each Value) -> Action)
-    where Label.RawValue == String {
-        formalLabel = label.rawValue
-    }
-}
-
 /// The formal names of a model with members, as its checker reports them and its TLA+ names them.
 package enum SystemFormalNames {
-    /// The built-in claim that every queue holds at most its wire's capacity.
+    /// The built-in claim that every queue holds at most its capacity.
     package static let overfillCheckName = "NoQueueOverfill"
 
     /// A member's state field under the member's role: `phone` + `state` is `phoneState`.
@@ -124,91 +54,10 @@ package enum SystemFormalNames {
         role + "_" + label
     }
 
-    /// The step that delivers the front message of a wire: `deliver_phone_pairRequest`.
+    /// The step that delivers the front message of a queue: `deliver_chime_outputs`.
     package static func deliveryStepName(from sender: String, effect: String) -> String {
         "deliver_" + sender + "_" + effect
     }
-
-    /// Whether a value of the Swift type can travel on a wire: `Int`, `String` or `Bool`.
-    package static func isDeliveryPayloadType(_ swiftType: String?) -> Bool {
-        switch swiftType {
-        case "Int", "Swift.Int", "String", "Swift.String", "Bool", "Swift.Bool": true
-        default: false
-        }
-    }
-}
-
-/// The wires with an end at the model's own part: an effect of a member to an action of the model's own, and an effect of
-/// the model's own to an action of a member. `Spec` is the model's generated specification, which names its own actions
-/// and effects (`OwnAction`, `OwnEffect`): Swift finds it through the model's `Machine`.
-extension Wire where System: SystemMemberModel {
-    /// A wire to an own action without arguments: `Wire(\.device, .lowBattery, to: .batteryWarning)`.
-    public init<Sender: SystemMemberModel, Spec>(
-        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect, to action: Spec.OwnAction,
-        capacity: Int = 1, as name: String? = nil
-    ) where System.Machine == SystemMachine<Spec> {}
-
-    /// A wire whose effect carries values to an own action with the same arguments in the same order:
-    /// `Wire(\.meter, .reading, to: Home.Action.Delivery.record)`.
-    public init<Sender: SystemMemberModel, Spec, each Value>(
-        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
-        to action: DeliveryAction<Spec.OwnAction, repeat each Value>,
-        capacity: Int = 1, as name: String? = nil
-    ) where System.Machine == SystemMachine<Spec> {}
-
-    /// A wire from an own effect to an action of a member without arguments: `Wire(.alarm, to: \.phone, .ring)`.
-    public init<Receiver: SystemMemberModel, Spec>(
-        _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
-        capacity: Int = 1, as name: String? = nil
-    ) where System.Machine == SystemMachine<Spec> {}
-
-    /// A wire whose own effect carries values to an action of a member with the same arguments in the same order.
-    public init<Receiver: SystemMemberModel, Spec, each Value>(
-        _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>,
-        _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
-        capacity: Int = 1, as name: String? = nil
-    ) where System.Machine == SystemMachine<Spec> {}
-}
-
-/// A passthrough of a system: an action of a member becomes an action of the system, or an effect of a member an
-/// effect of the system, with the same values. The name is the member's, or the one `as:` gives.
-///
-/// A passed-through action is an outside input of the system. A passed-through effect leaves the system in the same
-/// step. Neither waits in a queue.
-public struct Passthrough<System>: Sendable {
-    /// Passes the member's action through: `Passthrough(\.phone, .tapPair)` or `Passthrough(\.phone, .tapPair, as: "pair")`.
-    public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ action: Member.Machine.Action,
-                                           as name: String? = nil) {}
-
-    /// Passes the member's action with arguments through: `Passthrough(\.meter, .record)`. The system's action takes
-    /// the same arguments: `.record(value: 2)`. Swift finds `.record` among the member's `SystemActions`, which name
-    /// only its actions with arguments.
-    public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ action: Member.Machine.SystemActions,
-                                           as name: String? = nil) {}
-
-    /// Passes the member's effect through: `Passthrough(\.device, .accepted)` or with `as: "paired"`.
-    public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ effect: Member.Machine.SystemEffects.Effect,
-                                           as name: String? = nil) {}
-}
-
-/// Effects of a member that the system drops on purpose: `Ignored(\.device, .log, .trace)`.
-public struct Ignored<System>: Sendable {
-    public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>,
-                                           _ effects: Member.Machine.SystemEffects.Effect...) {}
-}
-
-/// The wiring of a system, the value of its `@Wiring` property.
-public struct Wires<System>: Sendable {
-    fileprivate init() {}
-}
-
-/// Collects the `Wire`, `Passthrough` and `Ignored` lines of a `@Wiring` property. `@TLAModel` puts it on the property.
-@resultBuilder
-public enum WiringBuilder<System> {
-    public static func buildExpression(_: Wire<System>) -> Wires<System> { Wires() }
-    public static func buildExpression(_: Passthrough<System>) -> Wires<System> { Wires() }
-    public static func buildExpression(_: Ignored<System>) -> Wires<System> { Wires() }
-    public static func buildBlock(_: Wires<System>...) -> Wires<System> { Wires() }
 }
 
 /// What a model's member names for each of its actions, as `SystemMemberMachine.SystemActions` declares them, for a
@@ -386,8 +235,7 @@ public func _systemPassthroughDescription(_ name: String, _ action: some Sendabl
     return name + text[open...]
 }
 
-/// The value at `index` of a message's values, as the receiving action takes it: one value of a case of a wired model's
-/// `Delivery`. The receiver's generated `_DeliveryValues` writes one call for each value of an action with arguments.
+/// The value at `index` of an output's recorded values, typed as the receiving handler takes it.
 @_documentation(visibility: internal)
 public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservation.Argument], _ index: Int) throws -> Value {
     guard arguments.indices.contains(index) else { throw TransitionEffectError.invalidRequest }

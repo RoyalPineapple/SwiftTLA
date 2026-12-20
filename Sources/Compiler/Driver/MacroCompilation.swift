@@ -577,16 +577,6 @@ package final class MacroCompilation: Sendable {
             return (action.swiftIdentifier.filter { $0 != "`" }, positions)
         }
     }
-
-    package var authoredDeliveryPayloadActions: [String] {
-        api.actions.compactMap { action in
-            let bindings = program[action.compiledAction].bindings.filter { action[$0.binder].isPublic }
-            guard !bindings.isEmpty, bindings.allSatisfy({ SystemFormalNames.isDeliveryPayloadType($0.generatedSwiftType) }) else {
-                return nil
-            }
-            return action.swiftIdentifier.filter { $0 != "`" }
-        }
-    }
 }
 
 /// The Swift backend's entry point: emits a model's generated Swift members through `SwiftEmitter`.

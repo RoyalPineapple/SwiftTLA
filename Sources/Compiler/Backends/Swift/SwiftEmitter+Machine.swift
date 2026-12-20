@@ -262,10 +262,9 @@ extension SwiftEmitter {
 
     /// The model's actions, as a model holding it names them (`SystemMemberMachine.SystemActions`): a `SystemAction`
     /// for each action without arguments, and for each action with arguments a call type with the action's own labels
-    /// and types, which a wired model holding the model lifts into its own `Action`, and a static name that a
-    /// `Passthrough` line finds.
+    /// and types, which a model holding the model lifts into its own `Action`.
     private func systemActionsSource() throws -> String {
-        var entries: [String] = [], names: [String] = [], calls: [String] = [], values: [String] = []
+        var entries: [String] = [], names: [String] = [], calls: [String] = []
         // A turn of the process is no input: only the system takes it, as an inside step of the member.
         let turns = Set(processTurnActions.map(\.compiledAction))
         for api in model.api.actions where !turns.contains(api.compiledAction) {
@@ -276,27 +275,12 @@ extension SwiftEmitter {
                 continue
             }
             let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
-            var parameters: [String] = [], arguments: [String] = [], types: [String] = [], reads: [String] = []
+            var parameters: [String] = [], arguments: [String] = []
             for (position, binding) in bindings.enumerated() {
                 let type = try swiftType(program.bindingTypes[binding.binder]!)
                 parameters.append("\(binding.swiftIdentifier) _a\(position): \(type)")
                 arguments.append("\(binding.argumentPrefix)_a\(position)")
-                // A tuple of more than one value keeps the action's labels.
-                let label = bindings.count == 1 || binding.swiftIdentifier == "_" ? "" : binding.swiftIdentifier + ": "
-                types.append(label + type)
-                reads.append(label + "SwiftTLA._systemDeliveryValue(_arguments, \(position))")
             }
-            // The values of a message waiting for the action, as a wired model's `Delivery` holds them: the value itself
-            // for one argument, a tuple for more.
-            let tuple: ([String]) -> String = { $0.count == 1 ? $0[0] : "(" + $0.joined(separator: ", ") + ")" }
-            values.append("""
-            public typealias \(name) = \(tuple(types))
-            public static func _decode_\(name.replacingOccurrences(of: "`", with: ""))(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> \(name) {
-                try \(tuple(reads))
-            }
-            """)
             entries.append("""
             public var \(name): \(call)<Action> {
                 .init(_lift: SwiftTLA.SystemLift(matching: { if case .\(name) = $0 { true } else { false } }))
@@ -327,12 +311,6 @@ extension SwiftEmitter {
             \(names.joined(separator: "\n"))
         }
         \(calls.joined(separator: "\n"))
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            \(values.joined(separator: "\n"))
-        }
         """
     }
 

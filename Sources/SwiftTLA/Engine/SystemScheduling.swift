@@ -34,7 +34,7 @@
 ///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
 ///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
 ///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
-/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`Wire(..., capacity: 3)`, 1 when the
+/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`@Outputs(of: \Self.$x, capacity: 3)`, 1 when the
 ///   wire does not say). A step that appends to a queue is refused (it is not a step) when that queue held a message
 ///   before the step and holds more than its wire's capacity after it. A step may fill an empty queue past the
 ///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacities:)`) then reports it. The rule is the
@@ -683,27 +683,6 @@ struct SystemScheduling {
             case `enable` = "enable"
             case `disable` = "disable"
             case `pick` = "pick"
-        }
-
-        public enum Delivery {
-            public static var `input`: SwiftTLA.DeliveryAction<Action, Int, Int, Int> {
-                .init(_generated: Action.Label.`input`, declaring: Action.`input`)
-            }
-            public static var `accept`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`accept`, declaring: Action.`accept`)
-            }
-            public static var `refuse`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`refuse`, declaring: Action.`refuse`)
-            }
-            public static var `answer`: SwiftTLA.DeliveryAction<Action, Int, Int> {
-                .init(_generated: Action.Label.`answer`, declaring: Action.`answer`)
-            }
-            public static var `enable`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`enable`, declaring: Action.`enable`)
-            }
-            public static var `disable`: SwiftTLA.DeliveryAction<Action, Int> {
-                .init(_generated: Action.Label.`disable`, declaring: Action.`disable`)
-            }
         }
     }
 
@@ -2199,47 +2178,6 @@ struct SystemScheduling {
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_disable<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            public typealias input = (box: SwiftTLA.TLAValue.IntegerLiteralType, first: SwiftTLA.TLAValue.IntegerLiteralType, second: SwiftTLA.TLAValue.IntegerLiteralType)
-            public static func _decode_input(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> input {
-                try (box: SwiftTLA._systemDeliveryValue(_arguments, 0), first: SwiftTLA._systemDeliveryValue(_arguments, 1), second: SwiftTLA._systemDeliveryValue(_arguments, 2))
-            }
-            public typealias accept = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_accept(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> accept {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias refuse = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_refuse(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> refuse {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias answer = (step: SwiftTLA.TLAValue.IntegerLiteralType, sending: SwiftTLA.TLAValue.IntegerLiteralType)
-            public static func _decode_answer(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> answer {
-                try (step: SwiftTLA._systemDeliveryValue(_arguments, 0), sending: SwiftTLA._systemDeliveryValue(_arguments, 1))
-            }
-            public typealias enable = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_enable(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> enable {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias disable = SwiftTLA.TLAValue.IntegerLiteralType
-            public static func _decode_disable(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> disable {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
             }
         }
         @_documentation(visibility: internal)

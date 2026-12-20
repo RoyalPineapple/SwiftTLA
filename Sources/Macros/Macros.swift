@@ -126,14 +126,6 @@ public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks the wiring of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
-/// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested); Passthrough(\.phone, .tapPair) }`.
-/// A `Wire` takes one effect of a member to one `@Action` of a member, through a queue of its own. A `Passthrough`
-/// makes a member's action or effect the system's own, without a queue. `Ignored` drops effects. Every effect of
-/// every member is named exactly once; only passed-through actions are actions of the system.
-@attached(peer)
-public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
 /// Marks a stored property of a model as a member the model owns: enveloped by it. The model's own code may call its
 /// actions and read its state, and its steps run inside the same run as the input that caused them.
 /// `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
@@ -218,8 +210,7 @@ public macro In<Root, Domain: Sequence>(_ domain: KeyPath<Root, Domain>) =
 @attached(memberAttribute)
 @attached(member, names: arbitrary)
 public macro _TLAActionPayloads(
-    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil,
-    deliveryActions: [String] = []
+    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil
 ) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 

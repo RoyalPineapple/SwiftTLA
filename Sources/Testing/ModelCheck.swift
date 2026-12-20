@@ -34,7 +34,7 @@ import Testing
 /// run, `#check` records the issue and throws `CheckReportUnavailable`. Child processes exist only on macOS and Linux.
 /// On other platforms the test records an issue and checks nothing.
 ///
-/// A model with members (`@Wiring`) is checked the same way: the checker explores its system of members.
+/// A model with members (`@Owned` or `@Linked`) is checked the same way: the checker explores its system of members.
 @discardableResult @freestanding(expression)
 public macro check<Model: CheckableModel>(
     _ model: Model.Type, claims: (Model) -> Any..., maximumStates: Int = 1_000_000
@@ -48,7 +48,7 @@ public macro check<Model: ModelDefinition>(
     maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
-/// Checks a model with members (`@Wiring`) with one configuration: its `let` fields without a value, from which its
+/// Checks a model with members (`@Owned` or `@Linked`) with one configuration: its `let` fields without a value, from which its
 /// init builds its members. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(

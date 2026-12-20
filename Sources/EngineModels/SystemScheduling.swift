@@ -35,7 +35,7 @@ import SwiftTLAMacros
 ///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
 ///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
 ///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
-/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`Wire(..., capacity: 3)`, 1 when the
+/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`@Outputs(of: \Self.$x, capacity: 3)`, 1 when the
 ///   wire does not say). A step that appends to a queue is refused (it is not a step) when that queue held a message
 ///   before the step and holds more than its wire's capacity after it. A step may fill an empty queue past the
 ///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacities:)`) then reports it. The rule is the

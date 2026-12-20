@@ -548,12 +548,6 @@ struct SimulationControl {
             case `continueRun` = "continueRun"
             case `returnResult` = "returnResult"
         }
-
-        public enum Delivery {
-            public static var `inspectAction`: SwiftTLA.DeliveryAction<Action, Bool, Bool, Bool> {
-                .init(_generated: Action.Label.`inspectAction`, declaring: Action.`inspectAction`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -2239,17 +2233,6 @@ struct SimulationControl {
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_inspectAction<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            public typealias inspectAction = (raw: SwiftTLA.TLAValue.BooleanLiteralType, violation: SwiftTLA.TLAValue.BooleanLiteralType, hasEligible: SwiftTLA.TLAValue.BooleanLiteralType)
-            public static func _decode_inspectAction(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> inspectAction {
-                try (raw: SwiftTLA._systemDeliveryValue(_arguments, 0), violation: SwiftTLA._systemDeliveryValue(_arguments, 1), hasEligible: SwiftTLA._systemDeliveryValue(_arguments, 2))
             }
         }
         @_documentation(visibility: internal)

@@ -448,18 +448,6 @@ package struct RefinementSearch {
             case `answerFairBehavior` = "answerFairBehavior"
             case `Terminating` = "Terminating"
         }
-
-        public enum Delivery {
-            public static var `answerTransition`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerTransition`, declaring: Action.`answerTransition`)
-            }
-            public static var `answerFairness`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerFairness`, declaring: Action.`answerFairness`)
-            }
-            public static var `answerFairBehavior`: SwiftTLA.DeliveryAction<Action, Bool> {
-                .init(_generated: Action.Label.`answerFairBehavior`, declaring: Action.`answerFairBehavior`)
-            }
-        }
     }
 
     private enum _EnabledStep: Sendable {
@@ -1631,29 +1619,6 @@ package struct RefinementSearch {
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_answerFairBehavior<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-
-        /// The values of a message waiting for each action with arguments, and how a wired model holding this one reads
-        /// them for its `pendingDeliveries`.
-        public enum _DeliveryValues {
-            public typealias answerTransition = SwiftTLA.TLAValue.BooleanLiteralType
-            public static func _decode_answerTransition(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> answerTransition {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias answerFairness = SwiftTLA.TLAValue.BooleanLiteralType
-            public static func _decode_answerFairness(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> answerFairness {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
-            }
-            public typealias answerFairBehavior = SwiftTLA.TLAValue.BooleanLiteralType
-            public static func _decode_answerFairBehavior(
-                _ _arguments: [SwiftTLA.TransitionEffectObservation.Argument]
-            ) throws -> answerFairBehavior {
-                try SwiftTLA._systemDeliveryValue(_arguments, 0)
             }
         }
         @_documentation(visibility: internal)

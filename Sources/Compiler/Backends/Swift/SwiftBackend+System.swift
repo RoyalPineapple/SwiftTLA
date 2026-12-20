@@ -2,21 +2,20 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// The members `@TLAModel` writes in a system: the specification that `SystemMachine` runs.
+/// The members `@TLAModel` writes in a model with members: the specification that `SystemMachine` runs.
 ///
-/// The system's own syntax gives the roles, the wiring and the claims. Everything a member declares is named through
-/// the member's type (`Phone.Machine.Action`, `Phone.Machine.SystemEffects`, `Phone.Machine.Property`), so Swift resolves
-/// it wherever the member is declared and checks each line against it. Nothing here reads a member's declaration: Swift
-/// tells a passed-through action from a passed-through effect, and names an effect the wiring leaves out.
+/// The model's own syntax gives the roles, the `@Outputs` methods and the claims. Everything a member declares is named
+/// through the member's type (`Phone.Machine.Action`, `Phone.Machine.SystemEffects`, `Phone.Machine.Property`), so Swift
+/// resolves it wherever the member is declared. Nothing here reads a member's declaration.
 ///
-/// The system is a member of other systems: its `Machine` is its `Interleaving`, whose `SystemEffects` are the effects
-/// its `Passthrough` lines pass out, and the outputs of its own part.
+/// A model with members is a member of other models: its `Machine` is its `Interleaving`, whose `SystemEffects` are
+/// the outputs of its own part.
 ///
 /// A model's own state and `@Action` methods are one more box, the first, with the role `self`: its machine is the
 /// `OwnMachine` that the plain pipeline generates from the struct without its members (`ownPart`). Its actions and the
-/// effects it requests that no wire carries are passthroughs of that box under their own names. A step of an own action
-/// runs the author's method on the whole struct, which may read and call the members: the specification's `requesting`,
-/// `perform` and `store` mark, run and store it back.
+/// effects it requests are passthroughs of that box under their own names. A step of an own action runs the author's
+/// method on the whole struct, which may read and call the members: the specification's `requesting`, `perform` and
+/// `store` mark, run and store it back.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
@@ -33,7 +32,7 @@ extension SwiftBackend {
         guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
             throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
                 + "no Configuration and no @Process. A member may have a @Process.",
-                source: system.source)
+                source: Syntax(SwiftSyntax.TokenSyntax.identifier(typeName)))
         }
         return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))
     }
@@ -66,20 +65,7 @@ extension SwiftBackend {
 
         var actionCases: [String] = [], descriptions: [String] = []
         var wires: [String] = []
-        for wire in system.wires {
-            let delivery = SystemFormalNames.deliveryStepName(from: wire.senderHandle, effect: wire.effect)
-            actionCases.append("case \(name(delivery))")
-            descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
-            let sender = machineOf[wire.senderHandle] ?? wire.senderHandle
-            let receiver = machineOf[wire.receiverHandle] ?? wire.receiverHandle
-            wires.append("""
-            SwiftTLA.SystemWire(from: \(index[wire.senderHandle] ?? 0), \(sender).self, effect: \(String(reflecting: wire.effect)),
-                payload: \(sender).SystemEffects._Payload().\(name(wire.effect)),
-                to: \(index[wire.receiverHandle] ?? 0), \(receiver).self, action: \(wire.actionExpression.trimmedDescription),
-                capacity: \(wire.capacity), delivery: .\(name(delivery)))
-            """)
-        }
-        // An `@Outputs` method takes every output of its member through a wire of its own, after the written wires: its
+        // The `@Outputs` method of a `@Linked` member takes every output of its member through a wire of its own: its
         // step runs the method on the whole model with the member's typed `Output`.
         for handler in inFlightHandlers(system) {
             let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
@@ -178,11 +164,9 @@ extension SwiftBackend {
         let handled = Set(system.handlers.map(\.memberHandle))
         // A member with an `@Outputs` method names its outputs there: Swift checks that its switch covers them.
         let everyEffect = boxes.filter { !handled.contains($0.handle) }.map { member in
-            let names = system.wires.filter { $0.senderHandle == member.handle }.map(\.effect)
-                + system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
-                + system.ignored.filter { $0.memberHandle == member.handle }.flatMap(\.effects)
+            let names = system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
             return """
-            /// Every effect of `\(member.handle)` is wired, passed through or ignored.
+            /// Every effect of `\(member.handle)` is taken: by a method that handles its outputs, or as an output of the model's own.
             private enum \(name("_EveryEffectOf_" + member.handle)): \(member.machine).SystemEffects._EveryEffect {
                 \(names.map { "typealias \(name($0)) = SwiftTLA.SystemNamed" }.joined(separator: "\n"))
             }
@@ -190,7 +174,7 @@ extension SwiftBackend {
         }
 
         var ownProperties = system.claims.map(\.name)
-        let overfill = !system.wires.isEmpty || !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
+        let overfill = !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
         if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
@@ -446,76 +430,37 @@ extension SwiftBackend {
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
         let sends = sendTargets(system)
-        guard !system.wires.isEmpty || !inFlightHandlers(system).isEmpty || !sends.isEmpty else { return (declarations, loads) }
-        // One case for each wire, in the order written, named after its effect or its `as:` name. A wire to an action
-        // with arguments carries the values the receiver's `_DeliveryValues` names.
-        var cases: [String] = [], reads: [String] = [], equal: [String] = [], hashes: [String] = []
-        var carriesValues = false
-        for (index, wire) in system.wires.enumerated() {
-            let delivery = name(wire.deliveryName)
-            guard wire.actionOwner != nil else {
-                cases.append("case \(delivery)")
-                reads.append("case \(index): self = .\(delivery)")
-                equal.append("case (.\(delivery), .\(delivery)): true")
-                hashes.append("case .\(delivery): hasher.combine(\(index))")
-                continue
-            }
-            carriesValues = true
-            let values = (machineOf[wire.receiverHandle] ?? wire.receiverHandle) + "._DeliveryValues"
-            cases.append("case \(delivery)(\(values).\(name(wire.action)))")
-            reads.append("case \(index): self = try .\(delivery)(\(values)._decode_\(wire.action)(_message.arguments))")
-            equal.append("case (.\(delivery)(let _left), .\(delivery)(let _right)): _left == _right")
-            hashes.append("case .\(delivery): hasher.combine(\(index))")
-        }
-        // An output waiting for an `@Outputs` method, after the written wires. It names the member, not the output.
+        guard !inFlightHandlers(system).isEmpty || !sends.isEmpty else { return (declarations, loads) }
+        var cases: [String] = [], reads: [String] = []
+        // An output of a `@Linked` member waiting for its `@Outputs` method. It names the member, not the output.
         for (offset, handler) in inFlightHandlers(system).enumerated() {
-            let delivery = name(handler.memberHandle + "Output"), index = system.wires.count + offset
+            let delivery = name(handler.memberHandle + "Output"), index = offset
             cases.append("case \(delivery)")
             reads.append("case \(index): self = .\(delivery)")
-            equal.append("case (.\(delivery), .\(delivery)): true")
-            hashes.append("case .\(delivery): hasher.combine(\(index))")
         }
         // A message sent through a `@Linked` member's door, after the `@Outputs` wires. It names the member.
         for (offset, member) in sends.enumerated() {
             let delivery = name("sentTo_" + member.handle)
-            let index = system.wires.count + inFlightHandlers(system).count + offset
+            let index = inFlightHandlers(system).count + offset
             cases.append("case \(delivery)")
             reads.append("case \(index): self = .\(delivery)")
-            equal.append("case (.\(delivery), .\(delivery)): true")
-            hashes.append("case .\(delivery): hasher.combine(\(index))")
         }
-        // A tuple of values is not `Hashable`: the conformance compares the values and hashes the case.
-        let conformance = !carriesValues ? "" : """
-
-                static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                    switch (lhs, rhs) {
-                    \(equal.joined(separator: "\n"))
-                    \(system.wires.count + inFlightHandlers(system).count + sends.count > 1 ? "default: false" : "")
-                    }
-                }
-
-                func hash(into hasher: inout Swift.Hasher) {
-                    switch self {
-                    \(hashes.joined(separator: "\n"))
-                    }
-                }
-            """
         declarations += """
-            /// A message waiting on one of the model's own wires: one case for each wire, named after its effect or its
-            /// `as:` name, with the effect's values.
+            /// A message in flight: an output of a `@Linked` member waiting for its `@Outputs` method (`chimeOutput`),
+            /// or a message waiting at a `@Linked` member's door (`sentTo_chime`).
             private enum Delivery: Hashable, Sendable {
                 \(cases.joined(separator: "\n"))
 
-                /// The message `_message` waiting on the wire at `_wire`, in the order the wires are written.
+                /// The message `_message` waiting on the wire at `_wire`: the linked members' outputs, then their doors.
                 init(_wire: SwiftTLA.TLAValue.IntegerLiteralType, _ _message: SwiftTLA.TransitionEffectObservation) throws {
                     switch _wire {
                     \(reads.joined(separator: "\n"))
                     default: throw SwiftTLA.SystemMachineError.memberMismatch
                     }
-                }\(conformance)
+                }
             }
 
-            /// The messages waiting on the model's own wires: wire by wire in the order written, the oldest first on each.
+            /// The messages in flight: the linked members' outputs, then their doors, the oldest first on each.
             /// A member's wires are its own: only the member's claims read its `pendingDeliveries`.
             private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }
             private var _swiftTLAPendingDeliveries: [Delivery] = []

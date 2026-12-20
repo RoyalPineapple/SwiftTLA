@@ -312,7 +312,7 @@ package struct StructModelSyntax {
     }
 
     /// A struct model has an action, a process, an assumption, a constraint or a stored property. A struct holding
-    /// member models in a `@Wiring` list is a model with members, read by `WiredSystemSyntax`.
+    /// member models marked `@Owned` or `@Linked` is a model with members, read by `WiredSystemSyntax`.
     static func recognizes(_ model: StructDeclSyntax) -> Bool {
         model.memberBlock.members.contains { member in
             if let function = member.decl.as(FunctionDeclSyntax.self) {

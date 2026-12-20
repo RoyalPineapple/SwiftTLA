@@ -36,7 +36,6 @@ private struct DeclarationFacts {
     let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
-    let deliveryPayloadActions: [String]
     let terminalActionName: String?
     /// The machine builds the author's struct with `init(_swiftTLALoading:)` for each step and claim.
     let loadsAuthoredState: Bool
@@ -57,7 +56,6 @@ private struct DeclarationFacts {
         stateFormalNames = model.authoredStateFormalNames
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
-        deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
         loadsAuthoredState = model.surface.authoredStruct != nil
         isSystemMember = model.isSystemMember
@@ -106,11 +104,6 @@ extension ModelExpansion {
             }
             return []
         }
-        // The wires of a system are a result-builder body. Swift needs the builder before it reads the body.
-        if let wiring = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isWiring(wiring),
-           let host = declaration.as(StructDeclSyntax.self) {
-            return [AttributeSyntax(stringLiteral: "@SwiftTLA.WiringBuilder<\(host.name.text)>")]
-        }
         // The types of a model with members and an own part are the own part's. A model declared inside is a member.
         if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
             if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
@@ -145,9 +138,6 @@ extension ModelExpansion {
                 }
                 if let implicitTerminal {
                     arguments.append("implicitTerminal: \(String(reflecting: implicitTerminal))")
-                }
-                if !facts.deliveryPayloadActions.isEmpty {
-                    arguments.append("deliveryActions: [\(facts.deliveryPayloadActions.map { String(reflecting: $0) }.joined(separator: ", "))]")
                 }
                 return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments.joined(separator: ", ")))")]
             }
@@ -286,14 +276,6 @@ extension ModelExpansion {
                     return "case `" + entry.name + "` = " + String(reflecting: value)
                 }.joined(separator: "\n")
                 members.append("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")
-                let deliveryActions = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: {
-                    $0.label?.text == "deliveryActions"
-                })?.expression.as(ArrayExprSyntax.self)?.elements.compactMap {
-                    $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-                } ?? []
-                if let delivery = payloadDeliveryMembers(in: action, selected: Set(deliveryActions)) {
-                    members.append(delivery)
-                }
             }
             return members
         }
@@ -382,23 +364,6 @@ extension ModelExpansion {
             return DeclSyntax(stringLiteral: prefix + " " + generated.trimmedDescription)
         }
     }
-}
-
-private func payloadDeliveryMembers(in action: EnumDeclSyntax, selected: Set<String>) -> DeclSyntax? {
-    guard !selected.isEmpty else { return nil }
-    let actionType = action.name.trimmedDescription
-    let references = SourceDeclarationTypes.payloadDeliveryCases(in: action).compactMap { item -> String? in
-        let name = item.name.sourceIdentifierName
-        guard selected.contains(name), let parameters = item.parameterClause?.parameters else { return nil }
-        let payload = parameters.map { $0.type.trimmedDescription }.joined(separator: ", ")
-        return """
-            public static var `\(name)`: SwiftTLA.DeliveryAction<\(actionType), \(payload)> {
-                .init(_generated: \(actionType).Label.`\(name)`, declaring: \(actionType).`\(name)`)
-            }
-            """
-    }
-    guard !references.isEmpty else { return nil }
-    return "public enum Delivery { \(raw: references.joined(separator: "\n")) }"
 }
 
 private struct ModelDiagnostic: DiagnosticMessage {
