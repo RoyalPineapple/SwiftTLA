@@ -210,7 +210,7 @@ package struct ValueNumbering {
                 value[targets[position] - 1]
             }
             if classes.keys.contains(key) {
-                number = classes[key]!
+                number = classes[key, default: 0]
                 pc = .record
             } else {
                 number = counts.count + 1
@@ -283,14 +283,14 @@ package struct ValueNumbering {
                 && order.filter { other in other == member }.count == 1
                 && classes[[code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { edge in
                     value[targets[edge] - 1]
-                }]! == value[member - 1]
+                }, default: 0] == value[member - 1]
         }
         && (0..<count).allSatisfy { node in
             value[node] == 0 || order.contains((node + 1))
         }
         && classes.keys.count == counts.count
         && classes.keys.allSatisfy { key in
-            classes[key]! >= 1 && classes[key]! <= counts.count
+            classes[key, default: 0] >= 1 && classes[key, default: 0] <= counts.count
         }
     }
 
@@ -549,7 +549,7 @@ package struct ValueNumbering {
             "ValueNumbering"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "fed111d26e47b361a0d6f2184caddef87498484760d31cdb5444d67e4ab1ddf6"
+            "a3405709289e3239445acee9431bca76c5d4511880c7a483e7345f0be9bd9c49"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {

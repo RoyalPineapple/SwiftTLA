@@ -10,7 +10,7 @@ struct SimulationControlTLCTests {
     @Test("TLC and native checking agree on the exported simulation control graph",
         .enabled(if: pinnedTLCIsInstalled), arguments: [1, 2])
     func tlcFindsTheStatesOurCheckerFinds(depth: Int) throws {
-        let scenario = SimulationControl.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<SimulationControl.Machine>(
             "Depth\(depth)", configuration: .init(traceCount: 1, maximumDepth: depth),
             checking: Set(SimulationControl.Machine.invariantProperties), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100_000)

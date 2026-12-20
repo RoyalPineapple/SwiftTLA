@@ -117,7 +117,7 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         // in `SortedMergeChecks`; this replays the steps it finds.
         let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])
         var machine = try Machine.makeMachine(configuration: configuration)
-        for action: Machine.Action in [.pick, .append, .pick, .finish] { try machine.send(action) }
+        for action: Machine.Action in [.pick, .append, .pick, .finish] { try machine.step(action) }
         XCTAssertEqual(machine.state.merged, [1])
         XCTAssertEqual(machine.state.leftTaken, 1)
         XCTAssertEqual(machine.state.rightTaken, 0)

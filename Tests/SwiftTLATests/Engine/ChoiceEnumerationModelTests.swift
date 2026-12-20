@@ -96,7 +96,7 @@ struct ChoiceEnumerationModelTests {
         var generator = SeededGenerator(state: 0x0D0_4E7E6)
         for _ in 0..<60 {
             let tree = randomTree(nodes: 9, using: &generator)
-            let report = try ChoiceEnumeration.Machine.ValidationScenario.run(
+            let report = try CheckRequest<ChoiceEnumeration.Machine>(
                 "choices", configuration: tree,
                 checking: Set(ChoiceEnumeration.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {

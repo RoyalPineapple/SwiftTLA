@@ -689,7 +689,7 @@ struct SimulationControl {
             "SimulationControl"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "bdcdde6e40d16c1376fe3eeb71705d60637c3d2873cdb8d3c152f5bd40505eb7"
+            "28daeae2d759bc4c5582ac7fe3b98f8f69241ebc55ed41f0a76e9bf21ca9054f"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -702,7 +702,9 @@ struct SimulationControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try SimulationControl.Machine._nativeFormalValue2(state.result)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "eligible")!, value: SwiftTLA.TLAValue.bool(state.eligible)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "tracesDone")!, value: SwiftTLA._nativeFormalInt(state.tracesDone)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth))])
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "inspection")!, value: try SimulationControl.Machine._nativeFormalValue3(state.inspection)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rawSuccessorSeen")!, value: SwiftTLA.TLAValue.bool(state.rawSuccessorSeen))])
         }
         public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
             try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
