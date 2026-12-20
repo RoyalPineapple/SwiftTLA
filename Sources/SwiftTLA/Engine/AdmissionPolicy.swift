@@ -507,7 +507,7 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
@@ -599,6 +599,37 @@ package struct AdmissionPolicy {
                 .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 186, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
                 .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 192, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
                 .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 196, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "AdmissionPolicy"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "c532a75080e1c545a50defc94f97439441870c113aa4eff01989f933736e7538"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, value: SwiftTLA.TLAValue.bool(state.viewFirst)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "checkInitial")!, value: SwiftTLA.TLAValue.bool(state.checkInitial)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "beforeIdentity")!, value: try AdmissionPolicy.Machine._nativeFormalValue0(state.beforeIdentity)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "afterIdentity")!, value: try AdmissionPolicy.Machine._nativeFormalValue1(state.afterIdentity)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, value: try AdmissionPolicy.Machine._nativeFormalValue3(state.claims)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finding")!, value: try AdmissionPolicy.Machine._nativeFormalValue4(state.finding)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sampled")!, value: try AdmissionPolicy.Machine._nativeFormalValue5(state.sampled)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, value: SwiftTLA.TLAValue.bool(state.fingerprint)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

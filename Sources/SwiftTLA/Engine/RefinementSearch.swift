@@ -610,7 +610,7 @@ package struct RefinementSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = RefinementSearch.State
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
@@ -737,6 +737,40 @@ package struct RefinementSearch {
                 .scopeVerdictFollowsChecks: .init(file: "RefinementSearch.swift", line: 290, column: 5, endLine: 294, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
                 .fairnessUnavailableHasPrecedence: .init(file: "RefinementSearch.swift", line: 296, column: 5, endLine: 299, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
                 .fairBehaviorRequiresAllConditions: .init(file: "RefinementSearch.swift", line: 301, column: 5, endLine: 303, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "RefinementSearch"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "5d5619274db44d5741a55397c702f7da0f0b616d44a0b3838349cb1a72dd0a9d"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try RefinementSearch.Machine._nativeFormalValue3(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try RefinementSearch.Machine._nativeFormalValue4(state.verdict)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, value: SwiftTLA._nativeFormalInt(state.initial)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "source")!, value: SwiftTLA._nativeFormalInt(state.source)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "condition")!, value: SwiftTLA._nativeFormalInt(state.condition)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedEdges")!, value: SwiftTLA._nativeFormalInt(state.approvedEdges)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedConditions")!, value: SwiftTLA._nativeFormalInt(state.approvedConditions)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedProbes")!, value: SwiftTLA._nativeFormalInt(state.approvedProbes)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedEdge")!, value: SwiftTLA._nativeFormalInt(state.rejectedEdge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCondition")!, value: SwiftTLA._nativeFormalInt(state.rejectedCondition)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorAnswer")!, value: SwiftTLA._nativeFormalInt(state.behaviorAnswer))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

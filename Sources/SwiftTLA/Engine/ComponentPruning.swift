@@ -342,7 +342,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -392,6 +392,41 @@ package struct ComponentPruning {
                 .classificationMatchesObservation: .init(file: "ComponentPruning.swift", line: 149, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
                 .classificationsConsumeNodes: .init(file: "ComponentPruning.swift", line: 157, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
                 .finishedHasNoPendingComponents: .init(file: "ComponentPruning.swift", line: 162, column: 5, endLine: 162, endColumn: 113, fileID: "SwiftTLA/ComponentPruning.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "ComponentPruning"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "ba7d26ea3d0f2cc578191b1aca763f1695e4f2877040ef6605a847cdb4f8756a"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ComponentPruning.Machine._nativeFormalValue0(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "requested")!, value: SwiftTLA._nativeFormalInt(state.requested)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "budget")!, value: try ComponentPruning.Machine._nativeFormalValue1(state.budget)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, value: try ComponentPruning.Machine._nativeFormalValue1(state.pending)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: try ComponentPruning.Machine._nativeFormalValue1(state.position)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "partitionCounts")!, value: try ComponentPruning.Machine._nativeFormalValue1(state.partitionCounts)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastVerdict")!, value: try ComponentPruning.Machine._nativeFormalValue2(state.lastVerdict)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastRemaining")!, value: SwiftTLA._nativeFormalInt(state.lastRemaining)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "reductionPending")!, value: SwiftTLA.TLAValue.bool(state.reductionPending)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "classified")!, value: SwiftTLA._nativeFormalInt(state.classified)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accepted")!, value: SwiftTLA.TLAValue.bool(state.accepted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairCount")!, value: SwiftTLA._nativeFormalInt(state.fairCount)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCount")!, value: SwiftTLA._nativeFormalInt(state.rejectedCount))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

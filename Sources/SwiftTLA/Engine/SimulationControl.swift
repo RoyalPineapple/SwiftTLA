@@ -715,7 +715,7 @@ struct SimulationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
@@ -862,6 +862,37 @@ struct SimulationControl {
                 .sampledRanksNameOfferedValues: .init(file: "SimulationControl.swift", line: 344, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 .reportContinuationIsInconclusive: .init(file: "SimulationControl.swift", line: 353, column: 5, endLine: 356, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 .temporalCheckRequiresEvidence: .init(file: "SimulationControl.swift", line: 358, column: 5, endLine: 368, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "SimulationControl"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "66e0400b3fbfea803b89e4b27512131f6c5090d13bb7affd50323c5e8407d636"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try SimulationControl.Machine._nativeFormalValue0(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, value: try SimulationControl.Machine._nativeFormalValue1(state.outcome)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try SimulationControl.Machine._nativeFormalValue2(state.result)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "eligible")!, value: SwiftTLA.TLAValue.bool(state.eligible)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "tracesDone")!, value: SwiftTLA._nativeFormalInt(state.tracesDone)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "inspection")!, value: try SimulationControl.Machine._nativeFormalValue3(state.inspection)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rawSuccessorSeen")!, value: SwiftTLA.TLAValue.bool(state.rawSuccessorSeen)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedRawSinceLastStep")!, value: SwiftTLA.TLAValue.bool(state.observedRawSinceLastStep))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

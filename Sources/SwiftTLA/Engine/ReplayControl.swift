@@ -401,7 +401,7 @@ package struct ReplayControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = ReplayControl.State
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
@@ -476,6 +476,42 @@ package struct ReplayControl {
                 .successMatchesWholeTrace: .init(file: "ReplayControl.swift", line: 184, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
                 .branchFailurePrecedesDispatch: .init(file: "ReplayControl.swift", line: 188, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
                 .doneHasVerdict: .init(file: "ReplayControl.swift", line: 192, column: 5, endLine: 192, endColumn: 86, fileID: "SwiftTLA/ReplayControl.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "ReplayControl"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "f35052a41d3e45fdb194ffef027ad15bb55abb8720b05169f5d44c8ef72a9e2f"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ReplayControl.Machine._nativeFormalValue0(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try ReplayControl.Machine._nativeFormalValue1(state.verdict)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "step")!, value: SwiftTLA._nativeFormalInt(state.step)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, value: SwiftTLA._nativeFormalInt(state.dispatched)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, value: SwiftTLA._nativeFormalInt(state.matched)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, value: SwiftTLA._nativeFormalInt(state.shapesAccepted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, value: SwiftTLA._nativeFormalInt(state.branchesAccepted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, value: SwiftTLA._nativeFormalInt(state.configurationsAccepted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, value: SwiftTLA.TLAValue.bool(state.observedAction)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, value: SwiftTLA.TLAValue.bool(state.observedBranchEvidence)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, value: SwiftTLA.TLAValue.bool(state.observedBranchMatch)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, value: SwiftTLA.TLAValue.bool(state.observedDispatch)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

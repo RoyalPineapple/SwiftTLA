@@ -251,7 +251,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = ExactExplorationVerdict.State
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
@@ -312,6 +312,31 @@ package struct ExactExplorationVerdict {
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.limitsDescribeEvidence: .init(file: "ExactExplorationVerdict.swift", line: 92, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "ExactExplorationVerdict"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "7fda29a9779ee5a9aac823a82fb829f34460a4a3da6f56285b57346980fb3476"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, value: try ExactExplorationVerdict.Machine._nativeFormalValue0(state.limit)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, value: SwiftTLA.TLAValue.bool(state.applies)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

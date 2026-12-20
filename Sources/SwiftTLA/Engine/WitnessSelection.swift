@@ -249,7 +249,7 @@ package struct WitnessSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = WitnessSelection.State
         public typealias Action = WitnessSelection.Action
         public typealias Configuration = WitnessSelection.Configuration
@@ -299,6 +299,31 @@ package struct WitnessSelection {
                 .rankingHonorsWitnessOrder: .init(file: "WitnessSelection.swift", line: 95, column: 5, endLine: 106, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
                 .firstMinimumOfConsidered: .init(file: "WitnessSelection.swift", line: 138, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
                 .finishedConsidersEveryKey: .init(file: "WitnessSelection.swift", line: 147, column: 5, endLine: 147, endColumn: 93, fileID: "SwiftTLA/WitnessSelection.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "WitnessSelection"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "061caf7c0f75d4152a4c580c34e459c589263e20353f2250a2919e1553c17c6e"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "considered")!, value: SwiftTLA._nativeFormalInt(state.considered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selected")!, value: SwiftTLA._nativeFormalInt(state.selected)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

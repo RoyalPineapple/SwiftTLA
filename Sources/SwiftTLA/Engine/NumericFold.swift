@@ -284,7 +284,7 @@ package struct NumericFold {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = NumericFold.State
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
@@ -348,6 +348,34 @@ package struct NumericFold {
                 .cancellationConservesExactSum: .init(file: "NumericFold.swift", line: 161, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
                 .accumulationMatchesExactPrefix: .init(file: "NumericFold.swift", line: 164, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
                 .resultMatchesMathematicalSum: .init(file: "NumericFold.swift", line: 168, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "NumericFold"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "09df629a1120bce6e08f8fb988c2ee7f0fb7a8985c329c2121b200c869b61a32"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, value: try NumericFold.Machine._nativeFormalValue0(state.negative)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, value: try NumericFold.Machine._nativeFormalValue0(state.nonnegative)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "total")!, value: SwiftTLA._nativeFormalInt(state.total)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, value: SwiftTLA.TLAValue.bool(state.overflow)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try NumericFold.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

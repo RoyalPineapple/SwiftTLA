@@ -381,7 +381,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -447,6 +447,42 @@ package struct LassoCandidateControl {
                 .everyCandidateHasAPrefix: .init(file: "LassoCandidateControl.swift", line: 197, column: 5, endLine: 200, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
                 .eligibilityHonorsRequirements: .init(file: "LassoCandidateControl.swift", line: 202, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
                 .finishedAnsweredEveryRoot: .init(file: "LassoCandidateControl.swift", line: 219, column: 5, endLine: 219, endColumn: 126, fileID: "SwiftTLA/LassoCandidateControl.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "LassoCandidateControl"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "ab5341c02a2060da46a789cd48950646c52f789a0e01608401f464d0ed6195f7"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try LassoCandidateControl.Machine._nativeFormalValue1(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "component")!, value: SwiftTLA._nativeFormalInt(state.component)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, value: SwiftTLA._nativeFormalInt(state.initial)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "required")!, value: SwiftTLA._nativeFormalInt(state.required)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cyclesAnswered")!, value: SwiftTLA._nativeFormalInt(state.cyclesAnswered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "prefixesAnswered")!, value: SwiftTLA._nativeFormalInt(state.prefixesAnswered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "producedCandidate")!, value: SwiftTLA.TLAValue.bool(state.producedCandidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidateCount")!, value: SwiftTLA._nativeFormalInt(state.candidateCount)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycleFound")!, value: SwiftTLA.TLAValue.bool(state.cycleFound)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "prefixFound")!, value: SwiftTLA.TLAValue.bool(state.prefixFound)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "continuationFound")!, value: SwiftTLA.TLAValue.bool(state.continuationFound)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "continuationAnswered")!, value: SwiftTLA.TLAValue.bool(state.continuationAnswered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "successfulAnswers")!, value: SwiftTLA._nativeFormalInt(state.successfulAnswers))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

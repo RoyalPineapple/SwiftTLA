@@ -355,7 +355,7 @@ package struct CandidateIndex {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = CandidateIndex.State
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
@@ -424,6 +424,34 @@ package struct CandidateIndex {
                 .occupiedSlotsAreUnique: .init(file: "CandidateIndex.swift", line: 212, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
                 .completedTableHasRoomAndAllEntries: .init(file: "CandidateIndex.swift", line: 217, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
                 .keptCandidatesHaveReachableSlots: .init(file: "CandidateIndex.swift", line: 226, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "CandidateIndex"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "935abcc19e8349e83ac8258eeecad390ab48ee990cc9af1a15f35a27a89f94b0"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try CandidateIndex.Machine._nativeFormalValue1(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "consumed")!, value: SwiftTLA._nativeFormalInt(state.consumed)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "kept")!, value: try CandidateIndex.Machine._nativeFormalValue0(state.kept)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slots")!, value: try CandidateIndex.Machine._nativeFormalValue0(state.slots)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rebuilding")!, value: SwiftTLA._nativeFormalInt(state.rebuilding))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

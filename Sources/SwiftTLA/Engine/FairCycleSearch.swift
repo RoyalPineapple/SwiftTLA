@@ -710,7 +710,7 @@ package struct FairCycleSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
@@ -833,6 +833,47 @@ package struct FairCycleSearch {
                 .configurationsDescribeTheirWalks: .init(file: "FairCycleSearch.swift", line: 494, column: 5, endLine: 508, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 .completionsMatchFairnessDefinition: .init(file: "FairCycleSearch.swift", line: 524, column: 5, endLine: 532, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
                 .finishedCycleIsFairByDefinition: .init(file: "FairCycleSearch.swift", line: 534, column: 5, endLine: 536, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "FairCycleSearch"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "87ac77122da24dae189caba08136552c0849161ce0ad6c851728e9ed3544a0be"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.node)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, value: try FairCycleSearch.Machine._nativeFormalValue1(state.visited)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "status")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.status)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "level")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.level)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.parent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.parentEdge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "numbered")!, value: try FairCycleSearch.Machine._nativeFormalValue2(state.numbered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "head")!, value: SwiftTLA._nativeFormalInt(state.head)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nextStatus")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.nextStatus)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nextVisited")!, value: SwiftTLA.TLAValue.bool(state.nextVisited)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "bestParent")!, value: SwiftTLA._nativeFormalInt(state.bestParent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "bestEdge")!, value: SwiftTLA._nativeFormalInt(state.bestEdge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "found")!, value: SwiftTLA.TLAValue.bool(state.found)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycle)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycleEdges)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try FairCycleSearch.Machine._nativeFormalValue3(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

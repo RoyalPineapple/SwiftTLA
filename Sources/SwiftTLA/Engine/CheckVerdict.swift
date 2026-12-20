@@ -527,7 +527,7 @@ package struct CheckVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -603,6 +603,41 @@ package struct CheckVerdict {
                 .omittedSnapshotsWithholdSafetyProof: .init(file: "CheckVerdict.swift", line: 183, column: 5, endLine: 188, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
                 .missingReachabilityWithholdsProof: .init(file: "CheckVerdict.swift", line: 190, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
                 .completedReportHasPriority: .init(file: "CheckVerdict.swift", line: 199, column: 5, endLine: 209, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "CheckVerdict"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "52c86ae0f0bf15d94a0fe660ed057742b9f24d7aad9c6dea389498c34fa0fed4"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "recorded")!, value: SwiftTLA._nativeFormalInt(state.recorded)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selectedRequirements")!, value: SwiftTLA._nativeFormalInt(state.selectedRequirements)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastObservation")!, value: try CheckVerdict.Machine._nativeFormalValue3(state.lastObservation)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExplicit")!, value: try CheckVerdict.Machine._nativeFormalValue3(state.lastExplicit)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastWasGoal")!, value: SwiftTLA.TLAValue.bool(state.lastWasGoal)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExpectation")!, value: try CheckVerdict.Machine._nativeFormalValue3(state.lastExpectation)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastClaim")!, value: try CheckVerdict.Machine._nativeFormalValue0(state.lastClaim)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "firstViolation")!, value: SwiftTLA._nativeFormalInt(state.firstViolation)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "firstUndetermined")!, value: SwiftTLA._nativeFormalInt(state.firstUndetermined)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "mismatches")!, value: SwiftTLA._nativeFormalInt(state.mismatches)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "unknown")!, value: SwiftTLA._nativeFormalInt(state.unknown)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "summary")!, value: try CheckVerdict.Machine._nativeFormalValue4(state.summary)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "report")!, value: try CheckVerdict.Machine._nativeFormalValue5(state.report))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

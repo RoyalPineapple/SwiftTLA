@@ -300,7 +300,7 @@ package struct ChoiceEnumeration {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = ChoiceEnumeration.State
         public typealias Action = ChoiceEnumeration.Action
         public typealias Configuration = ChoiceEnumeration.Configuration
@@ -352,6 +352,36 @@ package struct ChoiceEnumeration {
                 .cachedOrdersFollowTheScript: .init(file: "ChoiceEnumeration.swift", line: 175, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
                 .noCombinationRunsTwice: .init(file: "ChoiceEnumeration.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
                 .everyCombinationRuns: .init(file: "ChoiceEnumeration.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "ChoiceEnumeration"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "da7c05b8cf630bae2dc8cbc5c9990a372e5f0068716388738f891351855d2933"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "script")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.script)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "taken")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.taken)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sizes")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.sizes)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "orderCount")!, value: SwiftTLA._nativeFormalInt(state.orderCount)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "orderNodes")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.orderNodes)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: SwiftTLA._nativeFormalInt(state.node)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ended")!, value: try ChoiceEnumeration.Machine._nativeFormalValue0(state.ended)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ChoiceEnumeration.Machine._nativeFormalValue1(state.phase))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

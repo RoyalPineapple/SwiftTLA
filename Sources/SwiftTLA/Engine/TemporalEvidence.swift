@@ -340,7 +340,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -413,6 +413,33 @@ package struct TemporalEvidence {
                 .shortestConcreteBoundaryIsRetained: .init(file: "TemporalEvidence.swift", line: 115, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift"),
                 .omittedSnapshotsWithholdProof: .init(file: "TemporalEvidence.swift", line: 119, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift"),
                 .requiredIdentityMustBePresent: .init(file: "TemporalEvidence.swift", line: 126, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "TemporalEvidence"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "caf5510d3d0537ebe9ab8e54e61be2427386ba64a5e2174115fbda151f45ca4b"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "missing")!, value: try TemporalEvidence.Machine._nativeFormalValue0(state.missing)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "request__2")!, value: try TemporalEvidence.Machine._nativeFormalValue1(state.request)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision__2")!, value: try TemporalEvidence.Machine._nativeFormalValue2(state.decision)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "validIdentity")!, value: SwiftTLA.TLAValue.bool(state.validIdentity)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

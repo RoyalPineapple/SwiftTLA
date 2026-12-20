@@ -468,7 +468,7 @@ package struct PostOrderClosure {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = PostOrderClosure.State
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
@@ -544,6 +544,42 @@ package struct PostOrderClosure {
                 .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 285, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 307, column: 5, endLine: 314, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
                 .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 316, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "PostOrderClosure"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "55f153b9ed034cee7e6228a8c815eb06cd69567373891d672ca915969ff9c633"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.discovered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.onStack)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cursor)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.foundBy)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.stack)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.preorder)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.order)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.edges)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cycle)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try PostOrderClosure.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

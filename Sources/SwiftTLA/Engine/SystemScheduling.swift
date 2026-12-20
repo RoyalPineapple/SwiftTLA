@@ -741,7 +741,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -855,6 +855,42 @@ struct SystemScheduling {
                 .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 490, column: 5, endLine: 503, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
                 .removedOnlyByAcceptanceOrDiscard: .init(file: "SystemScheduling.swift", line: 506, column: 5, endLine: 509, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
                 .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 514, column: 5, endLine: 518, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "SystemScheduling"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "c94b7ec77b6a5df1c57188cf98ff66b80687c01d498a9b32979f6768a9ce08bd"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "length")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.length)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sent")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.sent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "removed")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.removed)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queueIDs")!, value: try SystemScheduling.Machine._nativeFormalValue2(state.queueIDs)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastRemoved")!, value: SwiftTLA._nativeFormalInt(state.lastRemoved)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accepting")!, value: try SystemScheduling.Machine._nativeFormalValue1(state.accepting)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replies")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.replies)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, value: try SystemScheduling.Machine._nativeFormalValue1(state.ready)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.order)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ran")!, value: SwiftTLA._nativeFormalInt(state.ran)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, value: try SystemScheduling.Machine._nativeFormalValue3(state.outcome)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ranAccepted")!, value: SwiftTLA.TLAValue.bool(state.ranAccepted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ranSent")!, value: SwiftTLA._nativeFormalInt(state.ranSent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overtaken")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.overtaken))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

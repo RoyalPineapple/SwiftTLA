@@ -422,7 +422,7 @@ package struct DependencyOrder {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
@@ -496,6 +496,38 @@ package struct DependencyOrder {
                 .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 233, column: 5, endLine: 252, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 256, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 .cycleIsFirstRepeatedPathSuffix: .init(file: "DependencyOrder.swift", line: 270, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "DependencyOrder"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "02fca9e32a264e89488ac5d5f697df49d6619d864ed467725ebfdc6a2d6e719c"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.rank)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onPath")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.onPath)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.order)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowest")!, value: SwiftTLA._nativeFormalInt(state.lowest)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.path)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: SwiftTLA._nativeFormalInt(state.cursor)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try DependencyOrder.Machine._nativeFormalValue0(state.cycle)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try DependencyOrder.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

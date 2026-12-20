@@ -633,7 +633,7 @@ package struct TemporalPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = TemporalPolicy.State
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
@@ -732,6 +732,36 @@ package struct TemporalPolicy {
                 .concreteWitnessIsDecisive: .init(file: "TemporalPolicy.swift", line: 203, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
                 .nonviolationNeedsFairBehavior: .init(file: "TemporalPolicy.swift", line: 209, column: 5, endLine: 213, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift"),
                 .behaviorRequestHonorsRoots: .init(file: "TemporalPolicy.swift", line: 215, column: 5, endLine: 219, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "TemporalPolicy"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "ca974a8c207d937e2f64cc92672273a910f8e3ea77b1f087e907fd11a1086f85"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "plan")!, value: try TemporalPolicy.Machine._nativeFormalValue2(state.plan)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failure")!, value: try TemporalPolicy.Machine._nativeFormalValue3(state.failure)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selection")!, value: try TemporalPolicy.Machine._nativeFormalValue4(state.selection)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shape")!, value: try TemporalPolicy.Machine._nativeFormalValue5(state.shape)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonviolating__2")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.nonviolating)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try TemporalPolicy.Machine._nativeFormalValue1(state.result)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorRequest")!, value: try TemporalPolicy.Machine._nativeFormalValue6(state.behaviorRequest)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

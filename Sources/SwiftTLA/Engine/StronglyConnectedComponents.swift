@@ -541,7 +541,7 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = StronglyConnectedComponents.State
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
@@ -640,6 +640,41 @@ package struct StronglyConnectedComponents {
                 .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 365, column: 5, endLine: 373, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 378, column: 5, endLine: 394, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 397, column: 5, endLine: 402, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "StronglyConnectedComponents"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "144838173fd700bb6ae8e6eec29450b05733134377f7d9909afd19ebbb2b6db4"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.index)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.lowlink)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "component")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.component)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.parent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.cursor)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(state.stack)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "top")!, value: SwiftTLA._nativeFormalInt(state.top)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: SwiftTLA._nativeFormalInt(state.discovered)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "components")!, value: SwiftTLA._nativeFormalInt(state.components)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try StronglyConnectedComponents.Machine._nativeFormalValue1(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

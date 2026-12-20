@@ -381,7 +381,7 @@ package struct FairComponentVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -453,6 +453,33 @@ package struct FairComponentVerdict {
                 .fairHasEveryConditionWitness: .init(file: "FairComponentVerdict.swift", line: 190, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
                 .unfairHasBlockingWeakCondition: .init(file: "FairComponentVerdict.swift", line: 201, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
                 .reductionShrinksTheComponent: .init(file: "FairComponentVerdict.swift", line: 210, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "FairComponentVerdict"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "aba0f742dac899cbd17910b44b5d6ad33729df3613c1816f7f8c8fb817679d0e"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "condition")!, value: SwiftTLA._nativeFormalInt(state.condition)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failing")!, value: SwiftTLA._nativeFormalInt(state.failing)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "remaining")!, value: try FairComponentVerdict.Machine._nativeFormalValue2(state.remaining)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try FairComponentVerdict.Machine._nativeFormalValue3(state.verdict)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try FairComponentVerdict.Machine._nativeFormalValue4(state.pc))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

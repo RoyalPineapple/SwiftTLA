@@ -354,7 +354,7 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -422,6 +422,32 @@ package struct FiniteDomainOperations {
                 .completedEnumerationHasEveryPoint: .init(file: "FiniteDomainOperations.swift", line: 162, column: 5, endLine: 173, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
                 .sampleContainsDistinctRanks: .init(file: "FiniteDomainOperations.swift", line: 174, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
                 .sampleHasRequestedCardinality: .init(file: "FiniteDomainOperations.swift", line: 178, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "FiniteDomainOperations"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "49b4d0f7c95f7466a51ae5fda2609ffa93be55aff22ac7feee3ebff888958da0"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FiniteDomainOperations.Machine._nativeFormalValue0(state.phase)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank__2")!, value: SwiftTLA._nativeFormalInt(state.rank)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations.Machine._nativeFormalValue2(state.points)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations.Machine._nativeFormalValue3(state.picked))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 

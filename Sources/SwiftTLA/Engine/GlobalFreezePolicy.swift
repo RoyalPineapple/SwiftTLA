@@ -168,7 +168,7 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
@@ -229,6 +229,31 @@ package struct GlobalFreezePolicy {
                 .rejectedMoveRecordsNoHits: .init(file: "GlobalFreezePolicy.swift", line: 89, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
                 .existingHitsNeverChange: .init(file: "GlobalFreezePolicy.swift", line: 93, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
                 .admittedMoveRecordsExactlyNewHits: .init(file: "GlobalFreezePolicy.swift", line: 99, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
+        }
+        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+            "GlobalFreezePolicy"
+        }
+        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+            "c48f9b65d862ab45cb81171784826c426ca7684f63d64c1ba45604f37a33a3ce"
+        }
+        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+
+            return try Self.initialOutcomes(configuration: configuration)
+        }
+        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, value: SwiftTLA.TLAValue.bool(state.admitted)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try GlobalFreezePolicy.Machine._nativeFormalValue0(state.result)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        }
+        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
+            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        }
+        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
+            throws -> [SwiftTLA.PublicActionResult] {
+            Expect._checkAll(interactions) {
+                try Self.makeMachine($0, configuration: configuration)
+            }
         }
         public struct CheckingRegisters: Sendable {
 
