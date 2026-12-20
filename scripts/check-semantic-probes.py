@@ -138,6 +138,10 @@ def cases():
            "Semantic probe · two-formal-keys · TLC=completed")
     yield ("FormalUnicodeKeyTransitionTests/oneUnicodeKeyInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
+    yield ("CheckedOutputTLCTests/ownedMembersStepTogether",
+           "Semantic probe · owned-members-step-together · TLC=three states, exact labeled edges")
+    yield ("CheckedOutputTLCTests/handlerRunsAfterTheCallReturns",
+           "Semantic probe · owned-handler-after-return · TLC=three states, exact labeled edges")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),
                           ("unicode-choice-reversed", "TLC=safetyViolation")):
         yield ("UnicodeChoiceTests/choosesByOriginalByteOrder", f"Semantic probe · {probe} · {result}")
@@ -183,6 +187,14 @@ def cases():
                f"Semantic probe · wire-capacity-{capacity} · {outcome}")
 
 
+# Probes outside the SwiftTLATests product. Swift Testing prints one summary per test product.
+GATE_SUITES = {"CheckedOutputTLCTests"}
+
+
+def products():
+    return 1 + any(probe.split("/")[0] in GATE_SUITES for probe, _ in cases())
+
+
 def check(log):
     expected = Counter(receipt for _, receipt in cases())
     if any(count != 1 for count in expected.values()):
@@ -208,11 +220,11 @@ def check(log):
     # A test name can describe skipped evaluation. Ignore only the quoted
     # name on start/pass events, never a skip result or its reason.
     event_name = re.compile(r'^\S*\s*Test "[^"]+" (?=started\.|passed after )')
-    if (len(completed) != 1 or not passed.fullmatch(completed[0])
+    if (len(completed) != products() or not all(passed.fullmatch(line) for line in completed)
             or any(re.search(r"\bskipped\b", event_name.sub("", line), re.IGNORECASE) for line in lines)):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
-    print(f"\n{completed[0]}")
+    print("\n" + "\n".join(completed))
     return expected == actual
 
 

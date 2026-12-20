@@ -1,0 +1,22 @@
+@testable import SwiftTLA
+import Testing
+
+/// The Swift checker's counts for the models whose TLA+ the gate exports
+/// (Tests/GateTests/OwnedMemberExportTests.swift); TLC finds the same, worked out by hand.
+struct OwnedMemberCountTests {
+    @Test("Both members owned: a press rings the bell and the chime hears it in the same step")
+    func doorbell() throws {
+        let report = try CheckRequest<ExportDoorbell.Machine>("owned doorbell",
+            checking: Set(ExportDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
+        #expect(graph.states.count == 3, "\(report)")
+    }
+
+    @Test("The holder takes an owned member's output after the call returns, so it sees the new count")
+    func watcher() throws {
+        let report = try CheckRequest<TallyWatcher.Machine>("tally watcher",
+            checking: Set(TallyWatcher.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
+        #expect(graph.states.count == 3, "\(report)")
+    }
+}

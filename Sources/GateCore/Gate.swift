@@ -44,17 +44,40 @@ public enum Gate {
             diagnostics += world.refusals.map { Diagnostic($0, converter) }
         }
         guard diagnostics.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
-        var models: [Model] = []
+        // A model is read after the models it holds, so it can carry their reading in. Models
+        // are reported in the order written.
+        var waiting: [(file: String, declaration: StructDeclSyntax)] = []
         for (file, tree) in trees {
             for item in tree.statements {
                 guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
+                waiting.append((file, declaration))
+            }
+        }
+        let order = waiting.map(\.declaration.id)
+        var read: [SyntaxIdentifier: Model] = [:]
+        var members: [String: Member] = [:]
+        var done: Set<String> = []
+        while !waiting.isEmpty {
+            let names = Set(waiting.map(\.declaration.name.text))
+            // Held types still waiting to be read; a loop of members is read anyway, and refused.
+            var ready = waiting.filter { done.isSuperset(of: heldTypes($0.declaration).intersection(names)) }
+            if ready.isEmpty { ready = waiting }
+            for (file, declaration) in ready {
                 var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
-                if let model = reader.read(declaration) { models.append(model) }
+                reader.members = members
+                if let result = reader.read(declaration) {
+                    read[declaration.id] = result.model
+                    members[declaration.name.text] = result.member
+                }
+                done.insert(declaration.name.text)
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
             }
+            let finished = Set(ready.map(\.declaration.id))
+            waiting.removeAll { finished.contains($0.declaration.id) }
         }
+        let models = order.compactMap { read[$0] }
         return Result(models: models, diagnostics: diagnostics)
     }
 }
@@ -81,4 +104,19 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let message: String
     let span: SourceSpan
+}
+
+extension Gate {
+    /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name them.
+    private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
+        var result: Set<String> = []
+        for member in declaration.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked),
+                let made = variable.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self),
+                let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text else { continue }
+            result.insert(type)
+        }
+        return result
+    }
 }

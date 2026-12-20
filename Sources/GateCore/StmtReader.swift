@@ -4,6 +4,8 @@ import SwiftTLACheckedModel
 /// Step bodies to checked statements.
 struct StmtReader {
     let expressions: ExprReader
+    /// The owned members a body can call, and the methods that take their outputs.
+    var holding = Holding()
 
     func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
@@ -54,6 +56,8 @@ struct StmtReader {
         }
         var expression = item.item.as(ExprSyntax.self)
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
+        // Only a `switch` case can hold a `break` in the subset: the case does nothing.
+        if item.item.is(BreakStmtSyntax.self) { return [] }
         if item.item.is(ThrowStmtSyntax.self) {
             throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
         }
@@ -72,6 +76,8 @@ struct StmtReader {
             } catch { throw expressions.refuse(call, error.description) }
         }
         if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
+        if let choice = expression.as(SwitchExprSyntax.self) { return try switchStatement(choice, &scope) }
+        if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) { return carried }
         // `d[k] = nil` takes the key out, whatever the values are.
         if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
             infix.rightOperand.is(NilLiteralExprSyntax.self), let keyed = infix.leftOperand.as(SubscriptCallExprSyntax.self),
@@ -259,6 +265,9 @@ struct StmtReader {
             return Place(id: outer.id, root: outer.root, path: outer.path + [.key(read)], type: value)
         }
         guard let name, let (id, type) = scope.field(name) else { throw refusal }
+        if holding.memberFields.contains(id.index) {
+            throw expressions.refuse(node, "`\(name)` is a member: change it through its own actions.")
+        }
         return Place(id: id, root: .field(id, type, at: expressions.span(node)), path: [], type: type)
     }
 }

@@ -15,6 +15,8 @@ struct ModelReader {
     /// The target’s file-level enum and struct declarations.
     let shared: [EnumDeclSyntax]
     let sharedStructs: [StructDeclSyntax]
+    /// The models already read, by type name, as another model holds them.
+    var members: [String: Member] = [:]
 
     init(file: String, shared: [EnumDeclSyntax] = [], sharedStructs: [StructDeclSyntax] = []) {
         self.file = file
@@ -22,7 +24,13 @@ struct ModelReader {
         self.sharedStructs = sharedStructs
     }
 
-    mutating func read(_ declaration: StructDeclSyntax) -> Model? {
+    /// The model to export, and the same model as another model holds it.
+    struct Read {
+        let model: Model
+        let member: Member
+    }
+
+    mutating func read(_ declaration: StructDeclSyntax) -> Read? {
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -60,7 +68,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
         let types = TypeReader(expressions: expressions)
-        let statements = StmtReader(expressions: expressions)
+        var statements = StmtReader(expressions: expressions)
         var scope = Scope()
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
@@ -75,6 +83,7 @@ struct ModelReader {
         var slots: [Slot] = []
         var actions: [Model.Action] = []
         var claims: [Model.Claim] = []
+        var owned: [(name: String, field: FieldID, member: Member, node: VariableDeclSyntax)] = []
 
         // Stored properties first, so a body can name a property declared below it.
         var computed: [VariableDeclSyntax] = []
@@ -90,6 +99,21 @@ struct ModelReader {
                         continue
                     }
                     let at = expressions.span(variable)
+                    if variable.attributes.has(Vocabulary.linked) {
+                        throw expressions.refuse(variable, "A `@Linked` member is not exported to TLA+ yet.")
+                    }
+                    if variable.attributes.has(Vocabulary.owned) {
+                        guard let made = binding.initializer?.value.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
+                            made.trailingClosure == nil, let type = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                        else { throw expressions.refuse(variable, "An owned member starts here as `Model()`.") }
+                        guard let member = members[type] else {
+                            throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                        }
+                        slots.append(Slot(name: Name(name), type: .record(member.record), start: nil, at: at, node: variable))
+                        scope.declare(field: name, .record(member.record))
+                        owned.append((name, FieldID(slots.count - 1), member, variable))
+                        continue
+                    }
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
                     let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
@@ -253,6 +277,52 @@ struct ModelReader {
             pending.append((helpers.count, body, Syntax(node), try rename(marks, expressions)))
             helpers.append(nil)
         }
+        // Each owned member: its helpers and claims carried in, and its starting state.
+        var holding = Holding()
+        for (name, field, member, node) in owned {
+            do throws(Refusal) {
+                let held = Held(name: name, field: field, member: member, helperBase: helpers.count)
+                let at = expressions.span(node)
+                guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
+                guard member.model.temporals.isEmpty else {
+                    throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
+                }
+                func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = []) -> Expr {
+                    let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
+                    return value.moved(held.move(parameter: { id, span in .parameter(id, parameters[id.index].type, at: span) },
+                        local: { locals[$0]! }))
+                }
+                let outputs = member.outputs.map(\.index)
+                for helper in member.model.helpers {
+                    guard outputs.map({ !helper.value.readFields.contains($0) }) ?? true else {
+                        throw expressions.refuse(node, "`\(helper.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
+                    }
+                    let label = "\(name).\(helper.name.swift)"
+                    scope.declare(helper: .init(name: label, labels: nil, types: helper.parameters.map(\.type), result: helper.value.type))
+                    helpers.append(.init(name: Name(label, tla: "\(name)_\(helper.name.tla ?? helper.name.swift)"), parameters: helper.parameters,
+                        value: carried(helper.value, parameters: helper.parameters), span: helper.span))
+                }
+                var values: [Expr] = []
+                for (index, part) in member.model.fields.enumerated() where member.positions[index] != nil {
+                    guard case .value(let value) = part.start else {
+                        throw expressions.refuse(node, "A member that starts with `#anyOf` is not exported to TLA+ yet.")
+                    }
+                    values.append(carried(value))
+                }
+                do { slots[field.index].start = .value(try Expr.record(member.record, values, at: at)) } catch {
+                    throw expressions.refuse(node, error.description)
+                }
+                for claim in member.model.claims {
+                    guard outputs.map({ !claim.condition.readFields.contains($0) }) ?? true else {
+                        throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
+                    }
+                    claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)"),
+                        role: claim.role, condition: carried(claim.condition), span: claim.span))
+                }
+                holding.owned[name] = held
+            } catch { refusals.append(error) }
+        }
+
         var others: [VariableDeclSyntax] = []
         for variable in computed {
             do throws(Refusal) {
@@ -271,6 +341,20 @@ struct ModelReader {
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         for function in functions {
             do throws(Refusal) {
+                if let mark = function.attributes.attribute(Vocabulary.outputs) {
+                    let form = "Write `@Outputs(of: \\Self.member)`."
+                    guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label?.text == "of",
+                        let path = only.expression.as(KeyPathExprSyntax.self), path.components.count == 1,
+                        let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self)
+                    else { throw expressions.refuse(mark, form) }
+                    let name = property.declName.baseName.text
+                    guard owned.contains(where: { $0.name == name }) else {
+                        throw expressions.refuse(property, "`\(name)` is not an owned member of this model.")
+                    }
+                    guard holding.handlers[name] == nil else { throw expressions.refuse(mark, "`\(name)` has one `@Outputs(of:)` method.") }
+                    holding.handlers[name] = function
+                    continue
+                }
                 if function.attributes.has(Vocabulary.action) {
                     steps.append(function)
                     continue
@@ -472,6 +556,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        statements.holding = holding
         for function in steps {
             do throws(Refusal) {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
@@ -495,10 +580,17 @@ struct ModelReader {
 
         guard refusals.isEmpty else { return nil }
         do {
-            return try Model(
+            let model = try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
                 constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
                 claims: claims, temporals: temporals, settings: settings)
+            let member = Member(model)
+            // A model that holds members keeps no outputs in its state: what it says leaves it.
+            guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member) }
+            if let claim = claims.first(where: { $0.condition.readFields.contains(outputs.index) }) {
+                throw Refusal(message: "A model with members keeps no outputs in its state, so a claim cannot read them.", span: claim.span)
+            }
+            return Read(model: try model.withoutField(outputs), member: member)
         } catch let error as Expr.Malformed {
             // The reader built something the model's own checks reject: a defect here, reported
             // at the struct so it is not lost.
