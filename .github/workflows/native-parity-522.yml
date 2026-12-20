@@ -2,6 +2,9 @@ name: Temporary native corpus parity for 522
 on:
   push:
     branches: [codex/522-parity-run]
+concurrency:
+  group: parity-522-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -15,7 +18,7 @@ jobs:
           - side: baseline
             revision: 1f8efcd0e53a443520a4174d1831f74b15ef28d2
           - side: candidate
-            revision: e5fc4ae1
+            revision: e5fc4ae1e3352dcc16b415580ca3b598f840788c
     env:
       SWIFTTLA_UPSTREAM_EXAMPLES: '1'
     steps:
@@ -55,7 +58,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: source
-          ref: ${{ matrix.side == 'baseline' && '1f8efcd0e53a443520a4174d1831f74b15ef28d2' || 'e5fc4ae1' }}
+          ref: ${{ matrix.side == 'baseline' && '1f8efcd0e53a443520a4174d1831f74b15ef28d2' || 'e5fc4ae1e3352dcc16b415580ca3b598f840788c' }}
           persist-credentials: false
       - uses: actions/download-artifact@v5
         with:
