@@ -39,12 +39,13 @@ package struct FreezeTraversal {
     private let policy: GlobalFreeze
     private let tokens: [TLAStateProjection.Token]
     private let observations: CheckingContextObservations?
-    package private(set) var firstHit: [Int?]
+    private var hitLevels: [Int]
+    package var firstHit: [Int?] { hitLevels.map { $0 == 0 ? nil : $0 } }
 
     package init(_ policy: GlobalFreeze, observations: CheckingContextObservations? = nil) throws {
         self.policy = policy
         self.observations = observations
-        firstHit = Array(repeating: nil, count: policy.fields.count)
+        hitLevels = Array(repeating: 0, count: policy.fields.count)
         tokens = try policy.fields.map {
             guard let token = TLAStateProjection.Token(validating: $0.formalName) else {
                 throw ExplorationError.configurationMismatch
@@ -59,20 +60,20 @@ package struct FreezeTraversal {
         observations?.recordLevelRead()
         let after = try target.formalProjection(of: target.snapshot)
         var before: TLAStateProjection?
-        // Test the entire move before recording any hits. A rejected candidate
-        // must never freeze an unrelated component.
-        for index in tokens.indices {
-            if let level = firstHit[index], level < successorLevel {
-                if before == nil { before = try source.formalProjection(of: source.snapshot) }
-                guard before?.value(for: tokens[index]) == after.value(for: tokens[index]) else { return false }
-            }
+        var changed = Array(repeating: false, count: tokens.count)
+        for index in tokens.indices where GlobalFreezePolicy.frozenBefore(hit: hitLevels[index], level: successorLevel) {
+            if before == nil { before = try source.formalProjection(of: source.snapshot) }
+            changed[index] = before?.value(for: tokens[index]) != after.value(for: tokens[index])
         }
-        for index in tokens.indices where firstHit[index] == nil {
+        guard GlobalFreezePolicy.permits(firstHits: hitLevels, changed: changed, level: successorLevel) else { return false }
+        var containsGoal = Array(repeating: false, count: tokens.count)
+        for index in tokens.indices where GlobalFreezePolicy.needsGoalObservation(hit: hitLevels[index]) {
             guard case .function(let values) = after.value(for: tokens[index]) else {
                 throw ExplorationError.configurationMismatch
             }
-            if values.values.contains(.int(policy.goal)) { firstHit[index] = successorLevel }
+            containsGoal[index] = values.values.contains(.int(policy.goal))
         }
+        hitLevels = GlobalFreezePolicy.recordedHits(firstHits: hitLevels, containsGoal: containsGoal, level: successorLevel)
         return true
     }
 }

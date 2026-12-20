@@ -84,34 +84,53 @@ extension SafetyCounterexample {
         dispatch: CounterexampleReplay<Machine>.Dispatch,
         applying apply: (inout Machine, Machine.Action) throws -> Void
     ) throws -> CounterexampleReplay<Machine> {
-        guard let initial = trace.first, initial.action == nil else {
-            throw CounterexampleReplayError.malformedTrace(step: 0)
-        }
-        guard start.hasSameConfiguration(as: configurationSource) else {
-            throw CounterexampleReplayError.configurationMismatch(step: 0)
-        }
-        guard start.snapshot == initial.state else {
-            throw CounterexampleReplayError.snapshotMismatch(step: 0)
-        }
-
+        var control = try ReplayControl.Machine.makeMachine(configuration: .init(traceCount: trace.count))
         var current = start
-        for step in transitions {
-            try Task.checkCancellation()
-            let index = step.id
-            guard let action = step.action else { throw CounterexampleReplayError.malformedTrace(step: index) }
-            if let arm = branchIDs[index], let evidence = branchEvidence[index],
-               !evidence.yields.contains(where: { $0.retained && $0.arm == arm }) {
-                throw CounterexampleReplayError.branchEvidenceMismatch(step: index)
-            }
-            try applyReplayAction(action, to: &current, step: index, applying: apply)
-            guard current.hasSameConfiguration(as: configurationSource) else {
-                throw CounterexampleReplayError.configurationMismatch(step: index)
-            }
-            guard current.snapshot == step.after else {
-                throw CounterexampleReplayError.snapshotMismatch(step: index)
+        var dispatchFailure: (any Error)?
+        while control.state.phase != .done {
+            let state = control.state
+            let index = state.step
+            switch state.phase {
+            case .shape:
+                if index > 0 { try Task.checkCancellation() }
+                let hasAction = trace.indices.contains(index) && trace[index].action != nil
+                try control.step(.answerShape(hasAction: hasAction))
+            case .branch:
+                let arm = branchIDs[index]
+                let evidence = branchEvidence[index]
+                let matchesArm = if let arm, let evidence {
+                    evidence.yields.contains(where: { $0.retained && $0.arm == arm })
+                } else { false }
+                try control.step(.answerBranch(hasEvidence: arm != nil && evidence != nil, matchesArm: matchesArm))
+            case .dispatch:
+                guard let action = trace[index].action else { throw CounterexampleReplayError.malformedTrace(step: index) }
+                do {
+                    try applyReplayAction(action, to: &current, step: index, applying: apply)
+                } catch {
+                    dispatchFailure = error
+                }
+                try control.step(.answerDispatch(succeeded: dispatchFailure == nil))
+            case .configuration:
+                try control.step(.answerConfiguration(matches: current.hasSameConfiguration(as: configurationSource)))
+            case .snapshot:
+                try control.step(.answerSnapshot(matches: current.snapshot == trace[index].state))
+            case .done:
+                break
             }
         }
-        return CounterexampleReplay(machine: current, dispatch: dispatch, stepCount: trace.count - 1, branchEvidence: branchEvidence)
+        let result = control.state
+        switch result.verdict {
+        case .malformed: throw CounterexampleReplayError.malformedTrace(step: result.step)
+        case .branchMismatch: throw CounterexampleReplayError.branchEvidenceMismatch(step: result.step)
+        case .dispatchFailure:
+            guard let dispatchFailure else { throw ExplorationError.configurationMismatch }
+            throw dispatchFailure
+        case .configurationMismatch: throw CounterexampleReplayError.configurationMismatch(step: result.step)
+        case .snapshotMismatch: throw CounterexampleReplayError.snapshotMismatch(step: result.step)
+        case .pending: throw ExplorationError.configurationMismatch
+        case .succeeded: break
+        }
+        return CounterexampleReplay(machine: current, dispatch: dispatch, stepCount: result.dispatched, branchEvidence: branchEvidence)
     }
 }
 

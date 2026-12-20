@@ -1,26 +1,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Breadth-first search over a finished graph of numbered states, and the shortest trace to one of them.
+/// Find reachable states in breadth-first order, and reconstruct a shortest trace from an initial state to a chosen goal.
 ///
-/// The graph comes from the configuration and never changes. States are numbered from one. The edges
-/// that leave state `s` are positions `offsets[s] + 1` through `offsets[s + 1]` of `targets` (compressed
-/// rows). The model knows numbers only: the caller keeps the state that each number stands for and the
-/// action that each edge position stands for.
+/// ## What the engine needs
 ///
-/// Output: `found`, and when it is true, `trace` and `traceEdges`. `trace` holds the states from an initial
-/// state to the goal. `traceEdges[i]` is the position in `targets` of the edge that leads to `trace[i]`, and
-/// zero for the initial state `trace[1]`. The two arrays are the pairs `(action, state)` that
-/// `ReachabilityGraph.trace(to:)` returns, in the same order.
+/// A state graph describes the model's possible steps. When a check finds a bad state, the reader needs a sequence of actions that gets there from the initial states. A shortest sequence is often easier to investigate. This algorithm also makes that choice reproducible when several paths have equal length.
 ///
-/// `admit` reads the initial states in order and `admitState` gives each new one level one. `take`
-/// removes the next state from the frontier, which is the part of `queue` after position `head`, and makes
-/// it `current`. `scan` reads the next edge of `current` and names its target `candidate`; `discover`
-/// gives a candidate seen for the first time its level, the state it was found from and the edge it was
-/// found by. With a goal, the search stops when the goal is visited. `startTrace` then makes room for one
-/// trace entry for each level of the goal, and `extendTrace` writes them from the goal back, following
-/// the found-from states: a state at level `n` is entry `n`. With goal zero the search visits every
-/// reachable state and writes no trace.
+/// The caller numbers the states starting at 1 and translates an immutable graph into integer arrays. Edges leaving state `s` occupy `offsets[s - 1]..<offsets[s]` in the Swift array `targets`. An edge ID starts at 1 and identifies the original action and position within the graph. The caller retains the actual states and actions. Initial states are supplied in order and may repeat.
+///
+/// `goal == 0` means visit the entire reachable graph. Otherwise the goal is a state ID. The search stops when that state has been visited.
+///
+/// ## The breadth-first search
+///
+/// Breadth-first search keeps a first-in, first-out queue of discovered states. All initial states have level 1. Each new state has a level one greater than the state that discovered it. The next state to expand is the oldest unexpanded state in the queue, so the search expands all shorter paths before longer ones.
+///
+/// - `admit` and `admitState` read initial states in order and append each unique initial state.
+/// - `take` advances `head`, making the next queued state `current`.
+/// - `scan` reads each outgoing edge of `current` in order. `discover` records a target's level, its first parent and the edge from its parent, then appends it to the queue.
+/// - A level of zero means unvisited. The recorded parent and edge of a visited state remain its first-discovered route.
+/// - When the goal is found, `startTrace` allocates one trace entry per level of the goal. `extendTrace` follows the parent links backward and writes the trace at those levels.
+///
+/// Consider roots [A, B] with edges A to C and B to C. Both give a one-step trace to C. The first root is expanded first, so A is the parent recorded for C.
+///
+/// ## Result and checks
+///
+/// `found` identifies a visited nonzero goal. `trace` is the chosen sequence of state IDs starting with an initial state. `traceEdges` gives the edge that reached each corresponding state, with zero at the first state. A goal of zero explores every reachable state and writes no trace.
+///
+/// The invariants check unique queue entries, level order, root and edge tie-breaks, and discovery order. They check that fully expanded states have all successors visited and that earlier levels have been handled when the goal is found. They also check that the trace follows exactly the recorded parent links and ends at an initial state during its backward construction. These facts give a shortest trace with deterministic choice among equal lengths. `terminates` checks that the finite traversal and reconstruction end under the model's fairness assumption.
 ///
 /// The steps of `ReachabilityGraph.trace(to:)` (ReachabilityGraph.swift) and where each one is here:
 ///
@@ -270,6 +277,57 @@ package struct ShortestTraceSearch {
         }
         && (head == 0
             || level[queue[queue.count - 1] - 1] <= level[current - 1] + 1)
+    }
+
+    /// All initial states are admitted before the first expansion, in their first-occurrence order. This also
+    /// covers a successful search: a shorter path cannot be hidden in an initial state the search skipped.
+    @Invariant var initialRootsKeepFirstOccurrence: Bool {
+        let first = (0..<initial.count).map { position in position }.filter { position in
+            (0..<position).allSatisfy { earlier in initial[earlier] != initial[position] }
+        }.map { position in initial[position] }
+        return pc == .admit || pc == .admitState
+            || (admitted == initial.count && queue.filter { node in level[node - 1] == 1 } == first)
+    }
+
+    func queuePrecedes(_ lhs: Int, _ rhs: Int) -> Bool {
+        (0..<queue.count).contains { position in
+            queue[position] == rhs && (0..<position).contains { earlier in queue[earlier] == lhs }
+        }
+    }
+
+    /// Among equal-length paths, the first predecessor in the queue wins; among repeated edges from that
+    /// predecessor, the first edge wins. This describes the parent's order independently of the discovery step.
+    @Invariant var parentsUseTheFirstOrderedEdge: Bool {
+        (1..<stateCount + 1).allSatisfy { node in
+            let source = parent[node - 1]
+            return level[node - 1] <= 1 || ((offsets[source - 1]..<parentEdge[node - 1] - 1).allSatisfy { position in
+                targets[position] != node
+            } && (0..<queue.count).allSatisfy { position in
+                let earlier = queue[position]
+                return level[earlier - 1] != level[source - 1] || !queuePrecedes(earlier, source)
+                    || (offsets[earlier - 1]..<offsets[earlier]).allSatisfy { edge in targets[edge] != node }
+            })
+        }
+    }
+
+    /// Equal-level queue entries are ordered by the queue position of their predecessors, then by edge order.
+    @Invariant var queueKeepsFirstDiscoveryOrder: Bool {
+        (1..<(1 < queue.count ? queue.count : 1)).allSatisfy { position in
+            let lhs = queue[position - 1]
+            let rhs = queue[position]
+            let before = parent[lhs - 1]
+            let after = parent[rhs - 1]
+            return level[lhs - 1] != level[rhs - 1] || level[rhs - 1] == 1
+                || (before == after ? parentEdge[lhs - 1] < parentEdge[rhs - 1] : queuePrecedes(before, after))
+        }
+    }
+
+    /// When a goal is discovered at level greater than one, every earlier level has been fully expanded.
+    @Invariant var foundGoalHasExpandedEarlierLevels: Bool {
+        !found || level[goal - 1] == 1 || (head > 0 && level[current - 1] + 1 == level[goal - 1]
+            && (0..<queue.count).allSatisfy { position in
+                level[queue[position] - 1] >= level[current - 1] || position < head - 1
+            })
     }
 
     // A visited state is an initial state at level one with nothing before it, or it is one

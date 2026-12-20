@@ -19,8 +19,17 @@ public enum _RunToCompletion {
     /// Decides whether the run may take step number `steps` (counted from zero) at `location`.
     @inlinable
     public static func admit(_ steps: Int, limit: Int, at location: String) throws {
-        if steps % cancellationInterval == 0, Task.isCancelled { throw CancellationError() }
-        guard steps < limit else { throw RunToCompletionError.stepLimitExceeded(limit: limit, location: location) }
+        try admission(steps, limit: limit, at: location)
+    }
+
+    @usableFromInline
+    static func admission(_ steps: Int, limit: Int, at location: String) throws {
+        let cancelled = LiveExecution.cancellationDue(steps: steps, interval: cancellationInterval) && Task.isCancelled
+        switch LiveExecution.stepAdmission(steps: steps, limit: limit, cancelled: cancelled) {
+        case .admit: break
+        case .cancelled: throw CancellationError()
+        case .limit: throw RunToCompletionError.stepLimitExceeded(limit: limit, location: location)
+        }
     }
 
     /// Takes one step of the author's method on the author's struct that the run holds, in place.

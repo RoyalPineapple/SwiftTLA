@@ -80,6 +80,40 @@ struct GeneratorDriverAgreementTests {
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
     }
 
+    @Test("finite action domains emit their members once in canonical order and explicit domains retain their source")
+    func canonicalActionDomains() throws {
+        let source = """
+        import SwiftTLA
+        import SwiftTLAMacros
+        @TLAModel
+        struct StableEnumActionDomain {
+            enum Signal: String, CaseIterable, Sendable {
+                case zeta = "z"
+                case alpha = "a"
+                case middle = "m"
+            }
+            private(set) var chosen: Signal = .zeta
+            @Action mutating func inferred(_ signal: Signal) { chosen = signal }
+            @Action mutating func explicitArray(@In(Signal.allCases) _ signal: Signal) { chosen = signal }
+            @Action mutating func explicitSet(@In(Set(Signal.allCases)) _ signal: Signal) { chosen = signal }
+        }
+        """
+        let expected = "SwiftTLA._authoredDomain([Signal.`alpha`, Signal.`middle`, Signal.`zeta`] as [Signal])"
+        var expansions: [String] = []
+        for _ in 0..<3 {
+            let file = Parser.parse(source: source)
+            let context = BasicMacroExpansionContext()
+            let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
+            #expect(context.diagnostics.isEmpty)
+            // Exactly one use to guard a sent action and one to enumerate action candidates.
+            #expect(generated.components(separatedBy: expected).count == 3)
+            #expect(generated.contains("SwiftTLA._authoredDomain(Signal.allCases)"))
+            #expect(generated.contains("SwiftTLA._authoredDomain(Set(Signal.allCases))"))
+            expansions.append(generated)
+        }
+        #expect(Set(expansions).count == 1)
+    }
+
     @Test("The generator retains an authored name that resembles a generated-member marker")
     func preservesAuthoredAlias() throws {
         let source = try String(contentsOf: Self.fixture, encoding: .utf8)

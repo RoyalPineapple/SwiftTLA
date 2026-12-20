@@ -40,6 +40,19 @@ private let fixedGraphs: [[[Int]]] = [
 /// The generated ordering the compiler runs agrees with the hand-written one it replaced, and every
 /// reachable state of the model keeps its invariants on every small graph.
 struct DependencyOrderModelTests {
+    @Test("the first repeated path suffix cannot be replaced with a rotation of the same legal cycle")
+    func rejectsWrongCycleStart() throws {
+        let configuration = DependencyOrder.Configuration(dependencies: [[2], [3], [2]])
+        var machine = try DependencyOrder.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        #expect(machine.state.cycle == [2, 3, 2])
+        var wrong = machine.state
+        wrong.cycle = [3, 2, 3]
+        let corrupted = DependencyOrder.Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(try corrupted.violatedInvariants(checking: [.cycleIsFirstRepeatedPathSuffix], atLevel: 1)
+            == [.cycleIsFirstRepeatedPathSuffix])
+    }
+
     @Test("a run gives the order and the cycle the hand-written ordering gave, on every graph of up to four declarations",
           arguments: 0...4)
     func ordersEverySmallGraph(count: Int) throws {

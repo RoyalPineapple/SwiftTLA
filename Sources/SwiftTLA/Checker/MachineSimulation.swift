@@ -98,6 +98,24 @@ public enum MachineSimulator {
         }
     }
 
+    private static func candidateFailures<Machine: StateMachine>(
+        from source: Machine, to successor: Machine, checking properties: Set<Machine.Property>, level: Int,
+        temporalSafety: TemporalSafety<Machine>
+    ) throws -> [Machine.Property] {
+        var failures: [Machine.Property] = []
+        for claim in AdmissionPolicy.sampledClaims() {
+            switch claim {
+            case .invariant:
+                failures.append(contentsOf: try successor.violatedInvariants(checking: properties, atLevel: level))
+            case .temporal:
+                failures.append(contentsOf: try temporalSafetyFailures(temporalSafety, from: source, to: successor))
+            case .reachability:
+                throw ExplorationError.configurationMismatch
+            }
+        }
+        return failures
+    }
+
     private static func runControlled<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], limits: (maximumDepth: Int, traceCount: Int),
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
@@ -128,10 +146,9 @@ public enum MachineSimulator {
         for machine in initialMachines {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-            let invariants = try machine.violatedInvariants(checking: checking.properties, atLevel: initialContext.level)
-            let temporalInvariants = try temporalSafetyFailures(temporalSafety, from: machine, to: machine)
-            let failures = (invariants + temporalInvariants).map(SafetyViolation.invariant)
-            if !failures.isEmpty {
+            let failures = try candidateFailures(from: machine, to: machine, checking: checking.properties,
+                level: initialContext.level, temporalSafety: temporalSafety).map(SafetyViolation.invariant)
+            if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
                     configurationSource: first))
@@ -157,11 +174,8 @@ public enum MachineSimulator {
             checking: checking, behavior: (behavior, selectedFairness), temporalSafety: temporalSafety,
             control: &control, exclusions: &exclusions, using: &generator)
         try onTrace?(result)
-        for _ in 1..<limits.traceCount {
-            if case .inconclusive = result {} else {
-                try control.step(.returnResult)
-                return result
-            }
+        while SimulationControl.canContinue(result: control.state.result, tracesDone: control.state.tracesDone,
+                                            traceCount: limits.traceCount) {
             try control.step(.continueRun)
             result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: limits.maximumDepth,
                 checking: checking, behavior: (behavior, selectedFairness), temporalSafety: temporalSafety,
@@ -184,19 +198,20 @@ public enum MachineSimulator {
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
-            let invariants = try successor.violatedInvariants(checking: properties, atLevel: successorLevel)
-            let temporalInvariants = try temporalSafetyFailures(temporalSafety, from: machine, to: successor)
-            let failures = invariants + temporalInvariants
-            if !failures.isEmpty {
+            let failures = try candidateFailures(from: machine, to: successor, checking: properties,
+                level: successorLevel, temporalSafety: temporalSafety)
+            switch AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: permitted) {
+            case .violation:
                 failure = (successor.snapshot, failures)
                 return false
-            }
-            if permitted {
+            case .stateConstraint:
                 if try successor.satisfiesStateConstraint() {
                     eligible.append(successor)
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
+            case .actionBoundary:
+                break
             }
             return true
         }
@@ -232,7 +247,7 @@ public enum MachineSimulator {
         var trace: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, machine.snapshot)]
         var traceMachines = [machine]
         var traceContexts = [context]
-        for _ in 0..<maximumDepth {
+        while SimulationControl.hasDepthRemaining(depth: control.state.depth, limit: maximumDepth) {
             try Task.checkCancellation()
             let (nextLevel, overflow) = context.level.addingReportingOverflow(1)
             guard !overflow else { throw ExplorationError.levelOverflow }
@@ -291,17 +306,13 @@ public enum MachineSimulator {
         control: inout SimulationControl.Machine
     ) throws -> NativeSimulationResult<Machine> {
         let selected = try first.temporalProperties(checking: checking.properties)
-        guard !selected.isEmpty else {
-            try control.step(.finishInconclusive)
-            return .inconclusive(trace: trace, reason: reason)
-        }
-        guard behavior == .specification else {
+        guard SimulationControl.analyzeTemporal(hasClaims: !selected.isEmpty, specification: behavior == .specification) else {
             try control.step(.finishInconclusive)
             return .inconclusive(trace: trace, reason: reason)
         }
         let enabledness = try fairness.isEmpty ? nil : fairEnabledness(
             machines: machines, contexts: contexts, fairness: fairness, first: first)
-        if !fairness.isEmpty && enabledness == nil {
+        if !SimulationControl.hasFairnessEvidence(needsFairness: !fairness.isEmpty, available: enabledness != nil) {
             try control.step(.finishInconclusive)
             return .inconclusive(trace: trace, reason: reason)
         }
@@ -334,14 +345,18 @@ public enum MachineSimulator {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0))
                 < (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
         }) {
-            guard let result = results[property], result.status != .unavailable else {
+            let result = results[property]
+            let available = result != nil && result?.status != .unavailable
+            switch SimulationControl.temporalVerdict(available: available, violated: result?.status == .violated) {
+            case .unavailable:
                 throw ExplorationError.unsupportedValidationProperty(
                     Machine.formalPropertyNames[property] ?? String(reflecting: property))
-            }
-            if result.status == .violated {
-                guard let witness = result.witness else { throw ExplorationError.configurationMismatch }
+            case .violated:
+                guard let witness = result?.witness else { throw ExplorationError.configurationMismatch }
                 try control.step(.temporalViolation)
                 return .temporalCounterexample(property: property, witness: witness, trace: trace)
+            case .keepLooking:
+                break
             }
         }
         try control.step(.finishInconclusive)
@@ -375,7 +390,9 @@ public enum MachineSimulator {
                 if enabled.allSatisfy({ $0 }) { break }
             }
             for index in fairness.indices {
-                if let previous = enabledness[index]?[machine.snapshot], previous != enabled[index] {
+                let previous = enabledness[index]?[machine.snapshot]
+                if !SimulationControl.consistentEnabledness(observed: previous != nil, previous: previous ?? false,
+                                                            current: enabled[index]) {
                     return nil
                 }
                 enabledness[index, default: [:]][machine.snapshot] = enabled[index]

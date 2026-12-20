@@ -30,15 +30,17 @@ private struct SeenIdentities<Identity: Hashable> {
     private(set) var count = 0
 
     func lookup(_ identity: Identity, hash: Int) -> Lookup {
-        let mask = entries.count - 1
-        var slot = hash & mask
+        var slot = CandidateIndex.firstSlot(hash: hash, capacity: entries.count)
         while true {
             let entry = entries[slot]
-            if entry.id < 0 { return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count) }
-            if entry.hash == hash && (!compareValues || pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity) {
+            if !CandidateIndex.occupied(entry.id + 1) {
+                return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count)
+            }
+            if CandidateIndex.compares(storedHash: entry.hash, hash: hash)
+                && (!compareValues || pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity) {
                 return Lookup(hash: hash, id: entry.id, slot: slot, tableSize: entries.count)
             }
-            slot = (slot + 1) & mask
+            slot = CandidateIndex.nextSlot(position: slot, capacity: entries.count)
         }
     }
 
@@ -55,10 +57,12 @@ private struct SeenIdentities<Identity: Hashable> {
         }
         count += 1
         let entry = Entry(hash: lookup.hash, id: id)
-        if count > entries.count - entries.count / 4 {
+        let loadLimit = entries.count - entries.count / 4
+        if CandidateIndex.exceedsLoad(candidateCount: count, limit: loadLimit) {
             grow()
             place(entry)
-        } else if lookup.tableSize == entries.count && entries[lookup.slot].id < 0 {
+        } else if CandidateIndex.canReuseProbe(sameTable: lookup.tableSize == entries.count,
+                                               slotOccupied: CandidateIndex.occupied(entries[lookup.slot].id + 1)) {
             entries[lookup.slot] = entry
         } else {
             place(entry)
@@ -69,13 +73,14 @@ private struct SeenIdentities<Identity: Hashable> {
     private mutating func grow() {
         let previous = entries
         entries = Array(repeating: Entry(hash: 0, id: -1), count: previous.count * 2)
-        for entry in previous where entry.id >= 0 { place(entry) }
+        for entry in previous where CandidateIndex.occupied(entry.id + 1) { place(entry) }
     }
 
     private mutating func place(_ entry: Entry) {
-        let mask = entries.count - 1
-        var slot = entry.hash & mask
-        while entries[slot].id >= 0 { slot = (slot + 1) & mask }
+        var slot = CandidateIndex.firstSlot(hash: entry.hash, capacity: entries.count)
+        while CandidateIndex.occupied(entries[slot].id + 1) {
+            slot = CandidateIndex.nextSlot(position: slot, capacity: entries.count)
+        }
         entries[slot] = entry
     }
 }
@@ -84,8 +89,9 @@ extension NativeStateComparison {
     package static func effective<Machine>(
         for machine: Machine.Type, usesView: Bool, requested: NativeStateComparison?
     ) -> NativeStateComparison {
-        guard !usesView, machine is any GeneratedModelMachine.Type, Int.bitWidth == 64 else { return .exact }
-        return requested ?? .fingerprint64
+        AdmissionPolicy.usesFingerprint(view: usesView, generated: machine is any GeneratedModelMachine.Type,
+                                        word64: Int.bitWidth == 64, requestedExact: requested == .exact)
+            ? .fingerprint64 : .exact
     }
 }
 
@@ -121,7 +127,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     }
 
     mutating func admit(_ machine: Machine, initial: Bool) throws {
-        guard state.discovered < maximumStates else {
+        guard ExplorationControl.hasRoom(discovered: state.discovered, budget: maximumStates) else {
             guard initial else { throw SuccessorBudgetExhausted() }
             try send(.initialOverBudget)
             throw ExplorationError.stateLimitExceeded(maximumStates)
@@ -189,7 +195,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         guard try machine.satisfiesStateConstraint() else { return }
         let snapshot = machine.snapshot
         let lookup = frontier.lookup(snapshot, hash: snapshot.hashValue)
-        guard lookup.id == nil else { return }
+        guard AdmissionPolicy.canAdmitIdentity(admitted: true, known: lookup.id != nil) else { return }
         do {
             try frontier.admit(machine, initial: isInitial)
         } catch is SuccessorBudgetExhausted {
@@ -567,7 +573,7 @@ public enum MachineValidator {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let retainsGraph = checking.retainsGraph
-        let stopsOnEvaluationFailure = stopOnViolation || retainsGraph
+        let stopsOnEvaluationFailure = AdmissionPolicy.stopsOnEvaluationFailure(stopOnViolation: stopOnViolation, retainsGraph: retainsGraph)
         let supported = Set(Machine.invariantProperties).union(Machine.reachabilityProperties)
         if !retainsGraph, let unsupported = checking.properties.subtracting(supported)
             .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
@@ -739,10 +745,15 @@ public enum MachineValidator {
             // each time unless checking registers travel with the arrival, so one inspection per state is enough.
             if excluded {
                 let inspected = if arrivalRegisters == nil, let identity { !inspectedExclusions.insert(identity).inserted } else { false }
-                if !inspected { try checkArrivalEvaluation(machine, atLevel: level) }
+                if AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {
+                    try checkArrivalEvaluation(machine, atLevel: level)
+                }
             }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
-            if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
+            if AdmissionPolicy.needsFailingArrivalEvaluation(excluded: excluded, failed: !failures.isEmpty,
+                                                              stopOnViolation: stopOnViolation) {
+                try checkArrivalEvaluation(machine, atLevel: level)
+            }
             invariantTime.finish(started)
             for property in failures {
                 violated.insert(property)
@@ -799,6 +810,42 @@ public enum MachineValidator {
             return found
         }
 
+        func observeClaims(from source: Machine, to successor: Machine, atLevel level: Int,
+                           predecessor: Int?, action: Machine.Action?, identity: Identity? = nil,
+                           excluded: Bool, redirected: Bool = false) throws -> AdmissionPolicy.Finding {
+            var reached = false
+            var failed = false
+            for claim in AdmissionPolicy.exhaustiveClaims(excluded: excluded, collision: redirected) {
+                switch claim {
+                case .reachability:
+                    reached = try checkReachability(successor, atLevel: level, predecessor: predecessor, action: action, identity: identity)
+                case .invariant:
+                    failed = try checkInvariants(successor, atLevel: level, predecessor: predecessor, action: action,
+                                                identity: identity, excluded: excluded)
+                case .temporal:
+                    try checkTemporalSafetyProbe(from: source, to: successor, predecessor: predecessor, action: action)
+                }
+            }
+            return AdmissionPolicy.decisiveFinding(failed: failed, reached: reached,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
+        }
+
+        func inspectInitial(_ machine: Machine, identity: Identity?, admitted: Bool) throws
+            -> MachineValidationSummary<Machine.Property>.Completion? {
+            switch try observeClaims(from: machine, to: machine, atLevel: 1, predecessor: nil, action: nil,
+                                    identity: identity, excluded: !admitted) {
+            case .violation:
+                if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
+                try frontier.send(.initialViolation)
+                return .decisiveViolation
+            case .reachability:
+                try frontier.send(.initialReachability)
+                return .decisiveReachability
+            case .keepGoing:
+                return nil
+            }
+        }
+
         func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
                               lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
                               predecessor: Int?, action: Machine.Action?) throws -> Int {
@@ -822,8 +869,8 @@ public enum MachineValidator {
         for machine in initialMachines {
             guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-            if usesView {
-                let admitted = try constraintHolds(machine, initial: true)
+            let admitted = try constraintHolds(machine, initial: true)
+            if AdmissionPolicy.identityBeforeInitialClaims(view: usesView) {
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
@@ -831,39 +878,18 @@ public enum MachineValidator {
                     identityEvidence?.omittedInitial = true
                     try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
                 }
-                if !admitted || lookup?.id == nil {
-                    let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
-                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil,
-                        identity: value, excluded: !admitted)
-                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
-                    if failed && stopOnViolation {
-                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
-                        try frontier.send(.initialViolation)
-                        return summary(.decisiveViolation)
-                    }
-                    if reached && stopOnReachability {
-                        try frontier.send(.initialReachability)
-                        return summary(.decisiveReachability)
-                    }
+                if AdmissionPolicy.initialClaimsRequired(view: usesView, admitted: admitted, known: lookup?.id != nil),
+                   let decision = try inspectInitial(machine, identity: value, admitted: admitted) {
+                    return summary(decision)
                 }
-                if admitted, let value, let lookup, lookup.id == nil {
+                if AdmissionPolicy.canAdmitIdentity(admitted: admitted, known: lookup?.id != nil), let value, let lookup {
                     _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
                         level: 1, initial: true, predecessor: nil, action: nil)
                 }
                 continue
             }
-            let admitted = try constraintHolds(machine, initial: true)
-            let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil)
-            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, excluded: !admitted)
-            if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
-            if failed && stopOnViolation {
-                if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
-                try frontier.send(.initialViolation)
-                return summary(.decisiveViolation)
-            }
-            if reached && stopOnReachability {
-                try frontier.send(.initialReachability)
-                return summary(.decisiveReachability)
+            if let decision = try inspectInitial(machine, identity: nil, admitted: admitted) {
+                return summary(decision)
             }
             guard admitted else { continue }
             let snapshot = machine.snapshot
@@ -931,35 +957,27 @@ public enum MachineValidator {
                             }
                         } catch { fairnessFailure = error }
                     }
-                    if !permitted {
+                    let boundary: NativeCounterexampleAdmission?
+                    switch AdmissionPolicy.successorBeforeIdentity(permitted: permitted, view: usesView) {
+                    case .actionBoundary:
                         exclusions?.actionCandidates += 1
-                        let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
-                        let failed = try checkInvariants(successor, atLevel: successorLevel,
-                            predecessor: source, action: action, excluded: true)
-                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
-                        if failed && stopOnViolation {
-                            decisiveArrivalExclusion = .excludedByActionConstraint
+                        boundary = .excludedByActionConstraint
+                    case .stateConstraint:
+                        boundary = try constraintHolds(successor) ? nil : .excludedByStateConstraint
+                    case .lookup:
+                        boundary = nil
+                    }
+                    if let boundary {
+                        switch try observeClaims(from: machine, to: successor, atLevel: successorLevel,
+                                                predecessor: source, action: action, excluded: true) {
+                        case .violation:
+                            decisiveArrivalExclusion = boundary
                             decision = .decisiveViolation
                             return false
-                        }
-                        if reached && stopOnReachability { decision = .decisiveReachability; return false }
-                        return true
-                    }
-                    // A view can merge different complete states. Check the constraint
-                    // before looking up an identity, and still check properties at the
-                    // excluded boundary; an excluded successor adds no graph edge.
-                    if usesView {
-                        if try !constraintHolds(successor) {
-                            let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
-                            let failed = try checkInvariants(successor, atLevel: successorLevel,
-                                predecessor: source, action: action, excluded: true)
-                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
-                            if failed && stopOnViolation {
-                                decisiveArrivalExclusion = .excludedByStateConstraint
-                                decision = .decisiveViolation
-                                return false
-                            }
-                            if reached && stopOnReachability { decision = .decisiveReachability; return false }
+                        case .reachability:
+                            decision = .decisiveReachability
+                            return false
+                        case .keepGoing:
                             return true
                         }
                     }
@@ -973,25 +991,29 @@ public enum MachineValidator {
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true
                     }
-                    if let target = lookup.id, usesView || !redirected {
-                        if redirected { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
+                    switch AdmissionPolicy.successorAfterIdentity(view: usesView, known: lookup.id != nil, collision: redirected) {
+                    case .retain:
+                        guard let target = lookup.id else { throw ExplorationError.configurationMismatch }
                         return try retainEdge(to: target)
+                    case .probeAndRetain:
+                        guard let target = lookup.id else { throw ExplorationError.configurationMismatch }
+                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
+                        return try retainEdge(to: target)
+                    case .inspect:
+                        break
                     }
                     let admitted = try usesView || constraintHolds(successor)
-                    let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
-                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action,
-                        identity: value, excluded: !admitted)
-                    if !admitted || redirected {
-                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
-                    }
-                    if failed && stopOnViolation {
+                    switch try observeClaims(from: machine, to: successor, atLevel: successorLevel, predecessor: source,
+                                            action: action, identity: value, excluded: !admitted, redirected: redirected) {
+                    case .violation:
                         if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         decision = .decisiveViolation
                         return false
-                    }
-                    if reached && stopOnReachability {
+                    case .reachability:
                         decision = .decisiveReachability
                         return false
+                    case .keepGoing:
+                        break
                     }
                     guard admitted else { return true }
                     if let target = lookup.id { return try retainEdge(to: target) }

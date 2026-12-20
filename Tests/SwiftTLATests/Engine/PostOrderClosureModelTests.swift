@@ -34,6 +34,19 @@ private func rootLists(count: Int) -> [[Int]] {
 /// and finishes nodes exactly as the recursive search did, stops at the same cycle, and keeps its
 /// invariants on every small graph.
 struct PostOrderClosureModelTests {
+    @Test("the cycle is the exact stack suffix closed by the last edge read")
+    func rejectsWrongClosedCycle() throws {
+        let configuration = PostOrderClosure.Configuration(successors: [[2], [3], [2]], roots: [1])
+        var machine = try PostOrderClosure.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        #expect(machine.state.cycle == [2, 3, 2])
+        var wrong = machine.state
+        wrong.cycle = [3, 2, 3]
+        let corrupted = PostOrderClosure.Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(try corrupted.violatedInvariants(checking: [.cycleIsClosingEdgeAndStackSuffix], atLevel: 1)
+            == [.cycleIsClosingEdgeAndStackSuffix])
+    }
+
     @Test("a run enters, reads and finishes nodes as the recursive search did, on every graph of up to four nodes and every root list",
           arguments: 0...4)
     func walksEverySmallGraph(count: Int) throws {
