@@ -1,0 +1,13 @@
+bell=[rings|->0],chime=[heard|->0],chime_inbox=<<>>,chime_outbox=<<>>
+bell=[rings|->0],chime=[heard|->0],chime_inbox=<<>>,chime_outbox=<<>> -press-> bell=[rings|->1],chime=[heard|->0],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>>
+bell=[rings|->1],chime=[heard|->0],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>> -chime_receive-> bell=[rings|->1],chime=[heard|->1],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->1]]>>
+bell=[rings|->1],chime=[heard|->0],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>> -press-> bell=[rings|->2],chime=[heard|->0],chime_inbox=<<[hear|-><<>>],[hear|-><<>>]>>,chime_outbox=<<>>
+bell=[rings|->1],chime=[heard|->1],chime_inbox=<<>>,chime_outbox=<<>> -press-> bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>>
+bell=[rings|->1],chime=[heard|->1],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->1]]>> -chimeSaid-> bell=[rings|->1],chime=[heard|->1],chime_inbox=<<>>,chime_outbox=<<>>
+bell=[rings|->1],chime=[heard|->1],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->1]]>> -press-> bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<[chimed|->[count|->1]]>>
+bell=[rings|->2],chime=[heard|->0],chime_inbox=<<[hear|-><<>>],[hear|-><<>>]>>,chime_outbox=<<>> -chime_receive-> bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<[chimed|->[count|->1]]>>
+bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>> -chime_receive-> bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->2]]>>
+bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<[chimed|->[count|->1]]>> -chimeSaid-> bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<>>
+bell=[rings|->2],chime=[heard|->1],chime_inbox=<<[hear|-><<>>]>>,chime_outbox=<<[chimed|->[count|->1]]>> -chime_receive-> bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->1]],[chimed|->[count|->2]]>>
+bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->1]],[chimed|->[count|->2]]>> -chimeSaid-> bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->2]]>>
+bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<[chimed|->[count|->2]]>> -chimeSaid-> bell=[rings|->2],chime=[heard|->2],chime_inbox=<<>>,chime_outbox=<<>>

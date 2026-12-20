@@ -77,14 +77,23 @@ struct CheckedOutputTLCTests {
         return result
     }
 
+    /// The graph a composed model is held to, in Tests/Fixtures/ComposedGraphs: TLC's graph of the
+    /// export here, and the Swift checker's in `ComposedGraphComparisonTests`.
+    func composed(_ name: String, _ found: Set<String>) throws -> Set<String> {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/ComposedGraphs/\(name).graph")
+        return Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
+    }
+
     func sender(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("SwiftTLATests/Semantics/CheckedPayloadFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let input = original.isEmpty ? source : source.replacingOccurrences(of: original, with: mutant)
+        // The file also holds models only the Swift checker runs (owned and linked arrays), which the
+        // gate refuses; the one named here must be accepted.
         let result = Gate.check(source: input, file: file.path)
-        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        return try #require(result.models.first { $0.name.swift == name })
+        return try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
     }
 
     @Test func literalContext() throws {

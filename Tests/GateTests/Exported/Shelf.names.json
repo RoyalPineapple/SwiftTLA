@@ -1,0 +1,16 @@
+{
+  "module": "Shelf",
+  "variables": {
+    "lent": "lent",
+    "marked": "marked",
+    "row": "row"
+  },
+  "actions": {
+    "forget": "forget",
+    "giveBack": "giveBack",
+    "lend": "lend",
+    "shelve": "shelve",
+    "trim": "trim",
+    "turn": "turn"
+  }
+}

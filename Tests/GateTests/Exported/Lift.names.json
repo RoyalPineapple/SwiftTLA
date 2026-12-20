@@ -1,0 +1,12 @@
+{
+  "module": "Lift",
+  "variables": {
+    "calls": "calls",
+    "floor": "floor",
+    "served": "served"
+  },
+  "actions": {
+    "call": "call",
+    "move": "move"
+  }
+}

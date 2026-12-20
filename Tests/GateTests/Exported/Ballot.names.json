@@ -1,0 +1,13 @@
+{
+  "module": "Ballot",
+  "variables": {
+    "asked": "asked",
+    "cast": "cast",
+    "tally": "tally"
+  },
+  "actions": {
+    "ask": "ask",
+    "close": "close",
+    "vote": "vote"
+  }
+}

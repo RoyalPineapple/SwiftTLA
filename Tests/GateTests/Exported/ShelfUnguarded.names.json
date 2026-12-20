@@ -1,0 +1,9 @@
+{
+  "module": "ShelfUnguarded",
+  "variables": {
+    "row": "row"
+  },
+  "actions": {
+    "take": "take"
+  }
+}

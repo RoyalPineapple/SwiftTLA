@@ -1,0 +1,9 @@
+{
+  "module": "ThermostatUnguarded",
+  "variables": {
+    "changes": "changes"
+  },
+  "actions": {
+    "bump": "bump"
+  }
+}

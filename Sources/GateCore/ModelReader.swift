@@ -675,7 +675,8 @@ struct ModelReader {
                 let (_, taken) = try next(outbox, called: (parameter.secondName ?? parameter.firstName).text, at: at, &inner)
                 return taken + (try statements.read(code.statements, &inner))
             }
-            let name = Name(method.name.text, tla: try rename(method.attributes, expressions))
+            // The step that takes the member's next output, written in TLA+ under the method's name.
+            let name = Name("\(held.name).outputs", tla: try rename(method.attributes, expressions) ?? method.name.text)
             return .init(name: name, parameters: [], fairness: .weak, body: body, span: expressions.span(method))
         }
         /// The front of a queue, bound to `called`, and the queue without it.

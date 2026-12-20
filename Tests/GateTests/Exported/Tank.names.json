@@ -1,0 +1,11 @@
+{
+  "module": "Tank",
+  "variables": {
+    "drained": "drained",
+    "level": "level"
+  },
+  "actions": {
+    "drain": "drain",
+    "fill": "fill"
+  }
+}
