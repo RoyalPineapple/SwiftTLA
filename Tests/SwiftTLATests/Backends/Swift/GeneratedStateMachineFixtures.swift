@@ -48,7 +48,7 @@ struct GeneratedAlgorithmCounter {
 
     private(set) var count: Int = 0
 
-    @Fair @TLAName("generatedAlgorithmCounter") @Process
+    @TLAName("generatedAlgorithmCounter") @Process
     private static func run(@In(Node.allCases) process: Node) async throws {
         while try await increment(process) {}
     }

@@ -181,7 +181,7 @@ struct AuthoringRestrictionTests {
 
             @Action mutating func submit(@In(1...2) job: Int) { inbox.append(job) }
 
-            @Fair @TLAName("Run") @Process private static func run(@In(1...2) id: Int) async throws {
+            @TLAName("Run") @Process private static func run(@In(1...2) id: Int) async throws {
                 while true {
                     try await take(id)
                     try await settle(id)

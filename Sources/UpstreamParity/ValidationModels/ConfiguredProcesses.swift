@@ -19,7 +19,8 @@ package struct ConfiguredProcessMachine {
         try await visit(member)
     }
 
-    @TLAName("visit") @Step private mutating func visit(_ member: Int) {
+    // This scenario deliberately permits an infinite wait, so AllVisited has a counterexample.
+    @Unfair @TLAName("visit") @Step private mutating func visit(_ member: Int) {
         selected.insert(member)
         visited[member] = true
     }
@@ -48,7 +49,7 @@ package struct WeaklyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Fair @TLAName("Visits") @Process
+    @TLAName("Visits") @Process
     private static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }

@@ -12,7 +12,7 @@ package struct ScopedTemporalClaims {
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Fair @TLAName("Toggle") @Process
+    @TLAName("Toggle") @Process
     private static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }

@@ -46,7 +46,7 @@ package struct ParallelReachableModel {
 
     @Assumption var validPopulation: Bool { nodes.contains(start) && !workers.isEmpty }
 
-    @Fair @TLAName("p") @Process
+    @TLAName("p") @Process
     private static func p(@In(\Self.workers) id: Worker) async throws {
         while try await claimFrontierNode(id) {
             if try await markOrRemoveNode(id) {

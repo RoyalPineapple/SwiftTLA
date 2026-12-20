@@ -185,14 +185,18 @@ package struct StructModelSyntax {
         }
     }
 
+    /// The same action names identify the turns for execution and fairness, including procedure calls.
+    var processTurns: [(turn: ActionMethod, action: String)] {
+        actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
+            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
+    }
+
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
     /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process else { return nil }
         let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
-        let owned: [(ActionMethod, String)] = actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
-            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
-        let turns = owned.map { turn, action -> GeneratedSurface.ProcessTurn in
+        let turns = processTurns.map { turn, action -> GeneratedSurface.ProcessTurn in
             let result: GeneratedSurface.ProcessTurnKind
             switch turn.resultKind {
             case .unit: result = .unit
@@ -343,9 +347,9 @@ package struct StructModelSyntax {
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         let process = try processMethod(in: model)
-        try validateFairnessMarks(in: model, process: process)
         let nextFairness = try modelFairness(model)
         let procedures = try procedureMethods(in: model, process: process)
+        try validateFairnessMarks(in: model, process: process, procedures: procedures)
         let effects = try effectDeclaration(in: model)
         // A step of the process requests outputs like an action. The process function and its procedures only order the
         // steps, so a request there belongs to no step.
@@ -635,7 +639,7 @@ package struct StructModelSyntax {
         if let leftover = writtenName(in: attribute, owner: "action", by: "method") { throw leftover }
         if let extra = attribute.arguments?.as(LabeledExprListSyntax.self)?.first {
             if ["fairness", "on"].contains(extra.label?.text) {
-                throw oldFairnessArgument(in: attribute, kind: "Action", what: "the action")
+                throw oldActionFairness(in: attribute)
             }
             throw SourceParseDiagnostic(message: "An @Action takes nothing; write a parameter's domain on the "
                 + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action`.", source: extra)

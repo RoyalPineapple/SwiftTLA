@@ -159,7 +159,7 @@ extension FormalNameExpansion {
             return []
         case "Unfair":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Unfair on a step of a @Fair process family.", source: node)
+                throw SourceParseDiagnostic(message: "Put @Unfair on a @Step method of a process.", source: node)
             }
             return []
         case "Temporal", "Fairness":

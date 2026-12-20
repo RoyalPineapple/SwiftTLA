@@ -45,12 +45,19 @@ extension ParserSession {
             (name: $0.source.name, steps: $1)
         }, at: process.function.name)
         let instructions = steps.map(AlgorithmComponentModel.step)
+        // Give each instance one obligation over its turns. An unrelated input cannot
+        // satisfy it, even when the process has no ID and shares the model with actions.
+        let eligible = model.processTurns.compactMap { turn, action in
+            StructModelSyntax.attribute(named: "Unfair", in: turn.function.attributes) == nil ? action : nil
+        }
+        if !eligible.isEmpty {
+            components.fairness.append(fairnessGroup(eligible, strong: process.stronglyFair, each: population != nil))
+        }
         if let population, let parameter = process.parameter {
-            let (fairness, excluded) = processFairness(process, model: model)
             declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
                 ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
             let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),
-                fairness: fairness, components: instructions, resolvedElementType: population.element, fairnessExcludedLabels: excluded)
+                fairness: .none, components: instructions, resolvedElementType: population.element)
             components.sourceAlgorithms.append(Algorithm(model: .init(name: process.name,
                 components: declarations + [.process(family)])))
         } else if declarations.isEmpty, steps.count == 1, let step = steps.first,

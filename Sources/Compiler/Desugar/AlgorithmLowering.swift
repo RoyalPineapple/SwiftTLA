@@ -491,6 +491,8 @@ enum AlgorithmLowerer {
     }
 
     private static func controlDomain(_ processes: [AlgorithmProcessModel]) -> StateExpr {
+        // A procedure of one family shares its caller's binding, including the written order of a literal domain.
+        if processes.count == 1 { return processes[0].domain }
         let literals = processes.compactMap { $0.domain.literalSetMembers }
         if literals.count == processes.count {
             return .setLiteral(Array(Set(literals.flatMap { $0 })).sorted().map(StateExpr.value))

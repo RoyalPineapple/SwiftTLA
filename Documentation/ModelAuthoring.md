@@ -412,9 +412,10 @@ there.
 
 ### Fairness and symmetry
 
-Fairness is explicit, and it is written on the thing that is fair. With no
-fairness mark, nothing is fair. Weak fairness concerns continuously enabled
-actions. Strong fairness concerns actions enabled infinitely often.
+A process is weakly fair by default because the runtime keeps running it.
+An action has no fairness promise until you mark it. Weak fairness concerns
+steps that stay enabled. Strong fairness concerns steps that are enabled
+infinitely often.
 
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the
   whole next step weakly fair, like TLA+ `WF_vars(Next)`. `@Fair(.strong)`
@@ -424,10 +425,10 @@ actions. Strong fairness concerns actions enabled infinitely often.
   that change that property. `@Fair(.each)` and `@Fair(.strong, .each)` make
   the action fair for each choice of its arguments. Use `.each` only on an
   action with parameters.
-- One process family: `@Fair @Process` or `@Fair(.strong) @Process`
-  gives each member one obligation over its turns. `@Unfair @Step` on a step
-  leaves out a step where a member may stop forever. A single process that is not
-  a family cannot be fair by itself. Put `@Fair` on the model struct instead.
+- Use `@Process` for weak fairness or `@Fair(.strong) @Process` for strong
+  fairness. Each member of a family gets its own promise. Mark a step
+  `@Unfair @Step` when the process may wait there forever. This also applies
+  to steps awaited by a procedure. A plain `@Fair` on a process is an error.
 - Anything else is a typed `@Fairness` property: a group of actions taken
   together (`.weak(anyOf: [...])`), the whole next step with `on:` or
   `preserving:`, a rule quantified over a method parameter, a projection
@@ -439,7 +440,7 @@ also rejects a `@Fairness` property that only restates the fairness of the
 whole model, one action or one process. Each message names the mark to write
 instead. In
 [Dijkstra's mutex](../Examples/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift),
-`@Fair @Process` supplies per-process progress and
+`@Process` supplies per-process progress and
 `.excluding([.nonCritical])` declares a selectable profile. A profile changes
 temporal assumptions without removing executable transitions.
 

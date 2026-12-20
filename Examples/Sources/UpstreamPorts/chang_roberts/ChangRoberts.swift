@@ -71,10 +71,6 @@ package struct ChangRobertsModel {
         }
     }
 
-    @Fairness func progress(@In(\Self.nodes) process: Int) -> FairnessRule<Action> {
-        .weak(anyOf: [.sendIDIfInitiator(process: process), .processIncomingID(process: process)])
-    }
-
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(messages.keys) == Set(nodes) && Set(initiators.keys) == Set(nodes) && Set(status.keys) == Set(nodes)
             && nodes.allSatisfy { node in
