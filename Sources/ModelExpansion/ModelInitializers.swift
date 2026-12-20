@@ -6,7 +6,9 @@ import SwiftTLACompilerSupport
 extension ModelExpansion {
     /// A refinement builds a value of another model in the module, with each setting and state property
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
-    static func modelInitializers(_ model: StructDeclSyntax, projectsState: Bool = false) throws -> [DeclSyntax] {
+    static func modelInitializers(
+        _ model: StructDeclSyntax, projectsState: Bool = false, positionType: String? = nil, carriesStorage: Bool = false
+    ) throws -> [DeclSyntax] {
         let members = model.memberBlock.members
         let authored = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         let stored = members.compactMap { member -> (MemberBlockItemSyntax, VariableDeclSyntax, PatternBindingSyntax)? in
@@ -18,7 +20,7 @@ extension ModelExpansion {
         }
         // A handwritten init suppresses Swift's memberwise init. A private stored property restricts
         // access to it, and an owned or linked property stores its value in a private backing field.
-        let needsInitializer = !authored.isEmpty || stored.contains { _, variable, _ in
+        let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { _, variable, _ in
             WiredSystemSyntax.isMarkedMember(variable) || variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
@@ -48,7 +50,17 @@ extension ModelExpansion {
             fields.append(InitializerField(name: name, type: input, setting: variable.bindingSpecifier.tokenKind == .keyword(.let),
                 assignment: "self.\(storage) = \(value)"))
         }
-        let projection = projectsState ? [Self.projection(fields)] : []
+        var projection: [DeclSyntax] = []
+        if projectsState {
+            projection.append(Self.projection(fields, carriesStorage: carriesStorage))
+        }
+        if let positionType {
+            projection.append(Self.projection(fields, positionType: positionType))
+        }
+        if let positionType {
+            fields.append(InitializerField(name: .identifier("position"), type: positionType, setting: false,
+                assignment: "self._swiftTLAPosition = position"))
+        }
         // A model that keeps only settings can already have exactly this initializer.
         guard needsInitializer, !authored.contains(where: {
             $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) == fields.map(\.name.sourceIdentifierName)
@@ -71,11 +83,18 @@ extension ModelExpansion {
     /// Only the target knows which inputs stay fixed. Its setting closures receive no state,
     /// so a mapping that reads a snapshot to bind a setting cannot type-check. A state
     /// property can depend on the snapshot or be a constant.
-    private static func projection(_ fields: [InitializerField]) -> DeclSyntax {
-        let inputs = fields.enumerated().map { index, field in
+    private static func projection(
+        _ fields: [InitializerField], positionType: String? = nil, carriesStorage: Bool = false
+    ) -> DeclSyntax {
+        var inputs = fields.enumerated().map { index, field in
             let argument = field.setting ? "(())" : "@escaping (_Source)"
             return "\(field.name.text) _field\(index): \(argument) throws -> \(field.type)"
         }.joined(separator: ", ")
+        if let positionType {
+            if !inputs.isEmpty { inputs += ", " }
+            inputs += "position _position: @escaping (_Source) throws -> \(positionType)"
+        }
+        if !inputs.isEmpty { inputs += "," }
         func arguments(settings: Bool) -> String {
             fields.enumerated().compactMap { index, field -> String? in
                 guard field.setting == settings else { return nil }
@@ -86,15 +105,28 @@ extension ModelExpansion {
         let setup = configuration.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
         let initial = configuration.isEmpty ? "" : "configuration: _configuration"
         let mapped = configuration.isEmpty ? "" : ", configuration: _configuration"
+        let factory: String
+        if positionType != nil {
+            factory = "try Machine._machineForRefinement(state, position: _position(_snapshot))"
+        } else if carriesStorage {
+            factory = "try Machine._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
+        } else {
+            factory = "Machine._machineForRefinement(state\(mapped))"
+        }
+        // The source supplies its hidden fields without exposing them as public API. A target
+        // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
+        let storage = carriesStorage ? "@escaping (_Source) -> Machine.Snapshot._Carried" : "(_Source) -> _Storage"
+        let generic = carriesStorage ? "" : ", _Storage"
+        let attempt = fields.contains { !$0.setting } ? "try " : ""
         return """
-            static func _swiftTLAProject<_Source, _Result>(
-                _: _Source.Type, \(raw: inputs),
+            static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
+                _ _carry: \(raw: storage), \(raw: inputs)
                 _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
             ) throws -> _Result {
                 \(raw: setup)
                 return try check(Machine.initialMachines(\(raw: initial))) { _snapshot in
-                    let state = try State(\(raw: arguments(settings: false)))
-                    return Machine._machineForRefinement(state\(raw: mapped))
+                    let state = \(raw: attempt)State(\(raw: arguments(settings: false)))
+                    return \(raw: factory)
                 }
             }
             """

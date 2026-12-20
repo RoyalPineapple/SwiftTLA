@@ -1834,8 +1834,8 @@ package struct VisibleSymbols {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, position _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, probe _field21: @escaping (_Source) throws -> Int, clash _field22: @escaping (_Source) throws -> Int, pc _field23: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, position _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, probe _field21: @escaping (_Source) throws -> Int, clash _field22: @escaping (_Source) throws -> Int, pc _field23: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(atomCount: _field0(()), chainOffsets: _field1(()), chainAtoms: _field2(()), moduleCount: _field3(()), localOffsets: _field4(()), locals: _field5(()), edgeOffsets: _field6(()), edgeTargets: _field7(()), edgeChains: _field8(()))
@@ -1859,7 +1859,7 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("VisibleSymbols")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols")
     }
 
     func _swiftTLAChecks_nextModule() throws {

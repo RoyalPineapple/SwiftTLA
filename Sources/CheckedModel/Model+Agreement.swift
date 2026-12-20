@@ -46,7 +46,10 @@ extension Model {
         for group in fairnessGroups {
             try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
         }
-        try require(Self.actionOrder(actions, queries: Self.helperQueries(helpers)) != nil, "a cycle in enabledness queries")
+        let queries = Self.helperQueries(helpers)
+        try require(initialOrder(reads: helperReads, queries: queries) != nil,
+            "A starting value can read earlier values, but cannot form a cycle or ask whether an action is enabled")
+        try require(Self.actionOrder(actions, queries: queries) != nil, "a cycle in enabledness queries")
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
@@ -118,11 +121,11 @@ extension Model {
             try require(refinement.fields.count == target.fields.count, "\(refinement.name.swift) gives every field of \(target.name.swift)")
             for (value, setting) in zip(refinement.settings, target.settings) {
                 try check(value, parameters: [])
-                try require(value.type == setting.type, "\(refinement.name.swift) gives \(setting.name.swift) a \(value.type)")
+                try require(value.type.canProject(to: setting.type), "\(refinement.name.swift) gives \(setting.name.swift) a \(value.type)")
             }
             for (value, field) in zip(refinement.fields, target.fields) {
                 try check(value, parameters: [])
-                try require(value.type == field.type, "\(refinement.name.swift) gives \(field.name.swift) a \(value.type)")
+                try require(value.type.canProject(to: field.type), "\(refinement.name.swift) gives \(field.name.swift) a \(value.type)")
             }
         }
         for temporal in temporals {

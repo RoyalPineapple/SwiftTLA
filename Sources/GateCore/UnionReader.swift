@@ -46,7 +46,12 @@ extension ExprReader {
     func initialChoices(_ node: ExprSyntax, _ scope: inout Scope, element: ModelType?) throws(Refusal) -> Expr {
         var reader = self
         reader.readsInitialChoices = true
-        let choices = try reader.read(node, &scope, expecting: element.map(ModelType.set))
+        let choices: Expr
+        if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
+            choices = arrays
+        } else {
+            choices = try reader.read(node, &scope, expecting: element.map(ModelType.set))
+        }
         if choices.type.hasMixedRecordDomain {
             guard case .setLiteral = choices.kind else { throw refuse(node, "Write these initial choices as a literal set.") }
         }

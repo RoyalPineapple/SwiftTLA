@@ -495,6 +495,9 @@ struct ExprReader {
             if members.type.element != nil { return try asSet(members, at: call) }
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
+        if let sum = try mapSum(call, &scope) { return sum }
+        if let maps = try totalMaps(call, &scope, element: expecting?.element) { return maps }
+        if let lists = try arrays(call, &scope, element: expecting?.element) { return lists }
         if let made = try totalMap(call, &scope, expecting: expecting) { return made }
         if let made = try dictionary(call, &scope) { return made }
         if let array = call.calledExpression.as(ArrayExprSyntax.self), array.elements.count == 1,
@@ -578,6 +581,14 @@ struct ExprReader {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }
         let name = access.declName.baseName.text
+        if name == "contains", let arrays = try unboundedArrays(base, &scope) {
+            guard call.arguments.count == 1, let only = call.arguments.first, only.label == nil,
+                call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw refuse(call, "Give one array to test for membership.")
+            }
+            let candidate = try read(only.expression, &scope, expecting: arrays.type.element)
+            return try apply(.setContains, [arrays, candidate], call, at)
+        }
         // `d.values.contains(v)`, `.allSatisfy { }` and `.contains { }` ask which values are there.
         // Anything that counts or orders them is refused: a value can be there more than once.
         if let values = try self.values(base, &scope) {
@@ -594,6 +605,12 @@ struct ExprReader {
             return try apply(.setContains, [values, try read(only.expression, &scope, expecting: values.type.element)], call, at)
         }
         let receiver = try read(base, &scope)
+        if name == "foldRight", case .array = receiver.type { return try foldRight(call, array: receiver, &scope) }
+        if name == "prefix", case .array = receiver.type, call.arguments.count == 1, let length = call.arguments.first,
+            length.label?.text == "length", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
+            let count = try read(length.expression, &scope, expecting: .int)
+            return try apply(.arrayFormalPrefix, [receiver, count], call, at)
+        }
         let labelled = call.arguments.count == 1 && call.arguments.first?.label?.text == "where" && name == "count"
         let closure = call.trailingClosure ?? (call.arguments.count == 1 ? call.arguments.first?.expression.as(ClosureExprSyntax.self) : nil)
         if let closure {
@@ -724,6 +741,9 @@ struct ExprReader {
             }
             let at = span(node)
             return try malformed(node) { () throws(Expr.Malformed) in try .setLiteral(elements, of: element, at: at) }
+        }
+        if let element, let call = node.as(FunctionCallExprSyntax.self), let maps = try totalMaps(call, &scope, element: element) {
+            return maps
         }
         if let result = try mappedSet(node, &scope) { return result }
         return try asSet(read(node, &scope), at: node)

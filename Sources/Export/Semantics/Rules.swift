@@ -90,6 +90,9 @@ extension Op {
             Rule(
                 tla: { Self.subSeq($0[0], .int(1), .ifThenElse(.infix(.lessOrEqual, $0[1], Self.len($0[0])), $0[1], Self.len($0[0]))) },
                 module: .sequences, definedWhen: { .infix(.greaterOrEqual, $0[1], .int(0)) })
+        case .arrayFormalPrefix:
+            Rule(tla: { Self.subSeq($0[0], .int(1), .ifThenElse(.infix(.less, $0[1], .int(0)), .int(0), $0[1])) }, module: .sequences,
+                definedWhen: { .infix(.lessOrEqual, $0[1], Self.len($0[0])) })
         case .arraySuffix:
             Rule(
                 tla: {
@@ -164,7 +167,17 @@ extension Op {
         case .dictKeys: Rule(tla: { .prefix(.domain, $0[0]) })
         case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
         case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })
-        case .dictAll: Rule(tla: { .functionSet($0[0], $0[1]) })
+        case .dictAll, .totalMapAll: Rule(tla: { .functionSet($0[0], $0[1]) })
+        case .mapSum:
+            Rule(tla: { .call(Prelude.mapSum.name, $0 + [.int(0)]) }, module: .integers,
+                definedWhen: { .infix(.subsetOrEqual, $0[1], .prefix(.domain, $0[0])) }, prelude: .mapSum)
+        case .foldSum: Rule(tla: { .call(Prelude.foldSum.name, $0) }, module: .sequences, prelude: .foldSum)
+        case .foldProduct: Rule(tla: { .call(Prelude.foldProduct.name, $0) }, module: .sequences, prelude: .foldProduct)
+        case .sequences: Rule(tla: { .call(TLAName("Seq")!, $0) }, module: .sequences)
+        case .arrays, .sortedArrays:
+            Rule(tla: { .call(self == .arrays ? Prelude.arrays.name : Prelude.sortedArrays.name, $0) }, module: .integers,
+                definedWhen: { .infix(.subsetOrEqual, $0[1], .name(TLAName("Nat")!)) },
+                prelude: self == .arrays ? .arrays : .sortedArrays)
         case .fixedDomain: Rule(tla: { $0[0] })
         case .replacingValue:
             Rule(tla: { .except($0[0], index: $0[1], $0[2]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })

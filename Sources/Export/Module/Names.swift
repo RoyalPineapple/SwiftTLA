@@ -81,8 +81,9 @@ struct Names {
             switch type {
             case .bool, .int, .string, .range, .recursiveEnum: break
             case .enumeration(let declared):
+                if let tag = declared.tagField, TLAName(tag) == nil { throw ExportDefect("Invalid tag field \(tag)") }
                 for item in declared.cases where declared.tagged {
-                    guard TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
+                    guard declared.tagField != nil || TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
                     try properties(.record(.init(name: item.name, fields: item.fields)))
                 }
             case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)

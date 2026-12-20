@@ -41,11 +41,16 @@ public indirect enum ModelType: Hashable, Sendable {
             public let name: String, text: String
             public let fields: [Record.Field]
             /// A model value and a string can have the same spelling and are never equal.
+            public let tuplePayload: Bool
             public let encoding: Encoding
             public var isModelValue: Bool { encoding == .modelValue }
             /// The Swift raw value can differ from both the case name and its formal value.
             public let rawValue: String?
-            public init(name: String, text: String, fields: [Record.Field] = [], isModelValue: Bool = false, rawValue: String? = nil) {
+            public init(
+                name: String, text: String, fields: [Record.Field] = [], isModelValue: Bool = false,
+                rawValue: String? = nil, tuplePayload: Bool = false
+            ) {
+                self.tuplePayload = tuplePayload
                 self.name = name
                 self.text = text
                 encoding = isModelValue ? .modelValue : .string
@@ -56,12 +61,16 @@ public indirect enum ModelType: Hashable, Sendable {
             package init(name: String, integer: Int) {
                 self.name = name
                 text = String(integer)
+                tuplePayload = false
                 encoding = .integer(integer)
                 rawValue = nil
                 fields = []
             }
         }
         public let name: String, cases: [Case]
+        /// An authored payload case uses a flat tagged record. Output and input
+        /// messages keep their own one-key representation.
+        public let tagField: String?
         public let tagged: Bool
         /// A Swift `OneOf` has cases but its formal value is the untagged payload.
         public let isUnion: Bool
@@ -77,10 +86,11 @@ public indirect enum ModelType: Hashable, Sendable {
             }
         }
 
-        public init(name: String, cases: [Case], effects: Bool = false) {
+        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag") {
             self.name = name
             self.cases = cases
             tagged = effects || cases.contains { !$0.fields.isEmpty }
+            self.tagField = tagged && !effects ? tagField : nil
             isUnion = false
         }
 
@@ -91,6 +101,7 @@ public indirect enum ModelType: Hashable, Sendable {
                 .init(name: "second", text: "second", fields: [.init(name: "value0", type: second)])
             ]
             tagged = true
+            tagField = nil
             isUnion = true
         }
     }
@@ -143,6 +154,29 @@ extension ModelType: CustomStringConvertible {
         case .record(let declared): "record(\(declared.name))"
         case .totalMap(let key, let value): "TotalMap(\(key), \(value))"
         case .dictionary(let key, let value): "dictionary(\(key), \(value))"
+        }
+    }
+}
+
+extension ModelType {
+    /// A formal projection preserves the value's TLA+ shape. When the receiving
+    /// type has a smaller domain, Export checks membership in it at every state.
+    package func canProject(to target: ModelType) -> Bool {
+        if self == target { return true }
+        if let source = mapTypes, let destination = target.mapTypes {
+            return source.key.canProject(to: destination.key) && source.value.canProject(to: destination.value)
+        }
+        switch (self, target) {
+        case (.set(let from), .set(let to)), (.array(let from), .array(let to)), (.optional(let from), .optional(let to)):
+            return from.canProject(to: to)
+        case (.int, .enumeration(let family)), (.enumeration(let family), .int):
+            return family.cases.allSatisfy { if case .integer = $0.encoding { true } else { false } }
+        case (.enumeration(let from), .enumeration(let to)):
+            guard !from.tagged && !to.tagged else { return false }
+            return from.cases.allSatisfy { source in
+                to.cases.contains { $0.encoding == source.encoding && $0.text == source.text }
+            }
+        default: return false
         }
     }
 }

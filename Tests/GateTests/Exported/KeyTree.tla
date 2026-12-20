@@ -1,25 +1,25 @@
 ---- MODULE KeyTree ----
-EXTENDS Integers
+EXTENDS Integers, Sequences
 
 VARIABLE tree
 
 RECURSIVE placing(_, _)
 
-placing(branch, value) == IF DOMAIN branch = {"leaf"} THEN [node |-> [value0 |-> [leaf |-> <<>>], value1 |-> value, value2 |-> [leaf |-> <<>>]]] ELSE LET left == branch.node.value0 IN LET key == branch.node.value1 IN LET right == branch.node.value2 IN IF value < key THEN [node |-> [value0 |-> placing(left, value), value1 |-> key, value2 |-> right]] ELSE IF key < value THEN [node |-> [value0 |-> left, value1 |-> key, value2 |-> placing(right, value)]] ELSE branch
+placing(branch, value) == IF branch.tag = "leaf" THEN [tag |-> "node", values |-> <<[tag |-> "leaf"], value, [tag |-> "leaf"]>>] ELSE LET left == branch.values[1] IN LET key == branch.values[2] IN LET right == branch.values[3] IN IF value < key THEN [tag |-> "node", values |-> <<placing(left, value), key, right>>] ELSE IF key < value THEN [tag |-> "node", values |-> <<left, key, placing(right, value)>>] ELSE branch
 
 RECURSIVE placing_defined(_, _)
 
-placing_defined(branch, value) == DOMAIN branch = {"leaf"} \/ (DOMAIN branch = {"node"} /\ (LET left == branch.node.value0 IN DOMAIN branch = {"node"} /\ (LET key == branch.node.value1 IN DOMAIN branch = {"node"} /\ (LET right == branch.node.value2 IN IF value < key THEN placing_defined(left, value) ELSE key < value => placing_defined(right, value)))))
+placing_defined(branch, value) == branch.tag = "leaf" \/ (branch.tag = "node" /\ (LET left == branch.values[1] IN branch.tag = "node" /\ (LET key == branch.values[2] IN branch.tag = "node" /\ (LET right == branch.values[3] IN IF value < key THEN placing_defined(left, value) ELSE key < value => placing_defined(right, value)))))
 
 RECURSIVE size(_)
 
-size(branch) == IF DOMAIN branch = {"leaf"} THEN 0 ELSE LET left2 == branch.node.value0 IN LET right2 == branch.node.value2 IN size(left2) + 1 + size(right2)
+size(branch) == IF branch.tag = "leaf" THEN 0 ELSE LET left2 == branch.values[1] IN LET right2 == branch.values[3] IN size(left2) + 1 + size(right2)
 
 RECURSIVE size_defined(_)
 
-size_defined(branch) == DOMAIN branch = {"leaf"} \/ (DOMAIN branch = {"node"} /\ (LET left2 == branch.node.value0 IN DOMAIN branch = {"node"} /\ (LET right2 == branch.node.value2 IN size_defined(left2) /\ size_defined(right2))))
+size_defined(branch) == branch.tag = "leaf" \/ (branch.tag = "node" /\ (LET left2 == branch.values[1] IN branch.tag = "node" /\ (LET right2 == branch.values[3] IN size_defined(left2) /\ size_defined(right2))))
 
-Init == tree = [leaf |-> <<>>]
+Init == tree = [tag |-> "leaf"]
 
 insert(key) == tree' = placing(tree, key)
 
@@ -35,7 +35,7 @@ atMostThreeKeys == size(tree) <= 3
 
 RECURSIVE IsRecursiveValue(_)
 
-IsRecursiveValue(item2) == IF DOMAIN item2 = {"leaf"} THEN item2.leaf = <<>> ELSE IF DOMAIN item2 = {"node"} THEN IsRecursiveValue(item2.node.value0) /\ item2.node.value1 \in Int /\ IsRecursiveValue(item2.node.value2) ELSE FALSE
+IsRecursiveValue(item2) == IF item2.tag = "leaf" THEN DOMAIN item2 = {"tag"} ELSE IF item2.tag = "node" THEN DOMAIN item2 = {"tag", "values"} /\ Len(item2.values) = 3 /\ IsRecursiveValue(item2.values[1]) /\ item2.values[2] \in Int /\ IsRecursiveValue(item2.values[3]) ELSE FALSE
 
 TypeOK == IsRecursiveValue(tree)
 ====

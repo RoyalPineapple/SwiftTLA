@@ -22,6 +22,18 @@ extension Model.Helper {
 
         let calls = value.selfCalls(index)
         guard !calls.isEmpty, calls.allSatisfy({ $0.count == parameters.count }) else { return nil }
+        // Dropping an element gives a proper substructure only on a nonempty array.
+        // Match `items.isEmpty ? base : ...` and check every recursive call in the other arm.
+        if case .conditional(let test, let empty, _) = value.kind, !empty.calledHelpers.contains(index),
+            case .apply(.equal, let terms) = test.kind, case .int(0) = terms[1].kind,
+            case .apply(.arrayCount, let counted) = terms[0].kind, let position = counted[0].parameterIndex,
+            parameters.indices.contains(position), calls.allSatisfy({ arguments in
+                guard case .apply(let op, let parts) = arguments[position].kind,
+                    op == .arrayDroppingFirst || op == .arrayDroppingLast else { return false }
+                return parts[0].parameterIndex == position
+            }) {
+            return .subtree
+        }
         let changing = parameters.indices.filter { position in calls.contains { $0[position].parameterIndex != position } }
         for position in changing where parameters[position].type == .int {
             for op in [Op.intAdd, .intSubtract] {

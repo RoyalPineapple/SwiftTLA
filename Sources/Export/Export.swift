@@ -65,24 +65,30 @@ extension Model {
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
 
+        guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
+            throw ExportDefect("cyclic or action-dependent starting value")
+        }
         var starts: [TLA] = []
-        for (index, field) in fields.enumerated() {
+        for (index, readsState) in initialOrder {
+            let field = fields[index]
+            func initial(_ part: Translator.Translated) -> TLA {
+                translate.initial(part, field: names.fields[index], readsState: readsState, assumed: &assumed)
+            }
             switch field.start {
             case .value(let value):
-                starts.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(value, &assumed)))
+                starts.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(value, .init()))))
             case .anyOf(let choices):
                 // TLC cannot sort a set of records with incompatible field types.
                 if case .enumeration(let family) = field.type, family.isUnion, case .setLiteral(let items) = choices.kind, !items.isEmpty {
                     var alternatives: [TLA] = []
                     for item in items {
-                        alternatives.append(.infix(.equal, .name(names.fields[index]), try translate.fixed(item, &assumed)))
+                        alternatives.append(.infix(.equal, .name(names.fields[index]), initial(try translate.expression(item, .init()))))
                     }
                     starts.append(alternatives.dropFirst().reduce(alternatives[0]) { .infix(.or, $0, $1) })
                     continue
                 }
                 let members = try translate.members(choices, .init())
-                if let defined = members.defined { assumed.append(defined) }
-                starts.append(.infix(.isIn, .name(names.fields[index]), members.tla))
+                starts.append(.infix(.isIn, .name(names.fields[index]), initial(members)))
             }
         }
         for condition in assumed { declarations.append(.assume(condition)) }
@@ -253,10 +259,13 @@ extension Model {
             let targetNames = try Names(target)
             var substitutions: [(TLAName, TLA)] = []
             var defined: [TLA?] = []
-            for (name, value) in zip(targetNames.settings + targetNames.fields, refinement.settings + refinement.fields) {
+            let destinations = target.settings.map(\.type) + target.fields.map(\.type)
+            let inputs = zip(targetNames.settings + targetNames.fields, refinement.settings + refinement.fields)
+            for ((name, value), destination) in zip(inputs, destinations) {
                 let translated = try translate.expression(value, .init())
                 substitutions.append((name, translated.tla))
                 defined.append(translated.defined)
+                if value.type != destination { defined.append(translate.belongs(translated.tla, to: destination)) }
             }
             for (text, token) in targetNames.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
                 guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
@@ -298,7 +307,7 @@ extension Model {
 
         var prelude: [TLADeclaration] = []
         for definition in Prelude.closure(of: translate.prelude) {
-            if definition == .flatten { prelude.append(.recursive(definition.name, arity: 1)) }
+            if let arity = definition.recursiveArity { prelude.append(.recursive(definition.name, arity: arity)) }
             prelude.append(definition.declaration(fresh: names.fresh))
         }
         declarations.insert(contentsOf: prelude, at: preludeAt)

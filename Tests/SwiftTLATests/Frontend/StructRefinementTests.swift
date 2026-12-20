@@ -83,6 +83,7 @@ struct StructRefinementTests {
     @Test("A refinement constructs its declared model directly", arguments: [
         "UnitCounter { OtherCounter(count: n) }",
         "UnitCounter.State { .init(count: n) }",
+        "UnitCounter.Machine.RefinementState { .init(count: n) }",
         "(configuration: Target.Configuration, state: Target.State) { (configuration: .init(limit: 1), state: .init(count: n)) }",
     ])
     func rejectsWrongTarget(_ projection: String) {

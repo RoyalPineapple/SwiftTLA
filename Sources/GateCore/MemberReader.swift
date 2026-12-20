@@ -375,8 +375,8 @@ extension StmtReader {
     }
 
     /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
-    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
-        -> (Int, [(position: Int, name: String)]) {
+    func caseHead(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, LabeledExprListSyntax?) {
         let form = "Write a case as `.name` or `.name(let value)`."
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
         var access = expression.as(MemberAccessExprSyntax.self)
@@ -397,6 +397,13 @@ extension StmtReader {
         guard matching.count == 1, let index = matching.first else {
             throw expressions.refuse(pattern, "`\(family.name)` has no single case `.\(name)` with these values.")
         }
+        return (index, arguments)
+    }
+
+    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, [(position: Int, name: String)]) {
+        let form = "Write a case as `.name` or `.name(let value)`."
+        let (index, arguments) = try caseHead(pattern, family)
         var names: [(position: Int, name: String)] = []
         for (position, argument) in (arguments ?? []).enumerated() {
             if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }

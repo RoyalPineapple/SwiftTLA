@@ -244,11 +244,13 @@ extension CheckableModel {
     public static var _swiftTLAGateRecorded: Bool { false }
 }
 
-/// The plugin writes a local declaration of this name into the model's target. Without it, the
-/// macro resolves this empty list, even when the test calling `#check` has its own plugin.
+/// The plugin extends this type with a property named for the model's module. An
+/// unrecorded module has no such property, even if it imports a recorded target for testing.
 @_documentation(visibility: internal)
-public enum SwiftTLAGateRecord {
-    public static let models: [String] = []
+@dynamicMemberLookup
+public struct SwiftTLAGateRecord: Sendable {
+    public init() {}
+    public subscript(dynamicMember module: String) -> [String] { [] }
 }
 
 /// The public types chosen by an executable model declaration.

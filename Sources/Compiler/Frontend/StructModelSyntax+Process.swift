@@ -37,7 +37,8 @@ extension StructModelSyntax {
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
-            _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>
+            _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
+            mapsPosition: Bool
         ) -> String {
             var source = "\n"
             // A procedure is an instance method that awaits steps. Swift type-checks it as written, so each step gets an async
@@ -105,9 +106,12 @@ extension StructModelSyntax {
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
             // `finished` is the last case: the process function has returned.
-            let cases = (positions.map { "case " + $0.function.name.trimmedDescription } + ["case finished"]).joined(separator: "\n")
+            let cases = (positions.map { step in
+                "case " + step.function.name.trimmedDescription + (mapsPosition ? " = " + String(reflecting: step.formalName) : "")
+            } + ["case finished"]).joined(separator: "\n")
+            let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
             source += """
-            enum Position: Hashable, Sendable, CaseIterable {
+            enum Position: \(raw)Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 

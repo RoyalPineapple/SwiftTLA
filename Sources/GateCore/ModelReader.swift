@@ -321,17 +321,20 @@ struct ModelReader {
             guard body.count == 1, let value,
                 let call = Gate.refinementInitializer(result: annotation, expression: value)
             else { throw expressions.refuse(variable, form) }
-            // Only authored properties have initializer arguments. Carry generated state
-            // through by identity when the two machines have matching layouts.
+            // An explicit position maps different step labels. Otherwise carry the
+            // position and the rest of the generated state by identity.
             let positions = Set(target.processes.filter { $0.path.isEmpty }.map(\.position.index))
             var parts = target.settings.enumerated().map { index, setting in
                 (name: setting.name.swift, type: setting.type, span: setting.span, slot: index)
             }
+            var position: (name: String, type: ModelType, span: SourceSpan, slot: Int)?
             var values: [Int: Expr] = [:]
             for (index, field) in target.fields.enumerated() {
                 let name = field.name.swift
                 let slot = target.settings.count + index
-                if positions.contains(index) || name == "$effects" || name.contains(".") {
+                if positions.contains(index), call.arguments.last?.label?.text == "position" {
+                    position = (name, field.type, field.span, slot)
+                } else if positions.contains(index) || name == "$effects" || name.contains(".") {
                     guard let source = scope.member(name, at: expressions.span(annotation)), source.type == field.type else {
                         throw expressions.refuse(annotation, "The simpler model needs matching generated state for `\(name)`.")
                     }
@@ -341,6 +344,7 @@ struct ModelReader {
                 }
             }
             parts.sort { $0.span.utf8.lowerBound < $1.span.utf8.lowerBound }
+            if let position { parts.append(position) }
             let expected = parts.map { "\($0.name):" }.joined()
             guard call.arguments.map({ $0.label?.text ?? "_" }) == parts.map(\.name) else {
                 throw expressions.refuse(
@@ -349,7 +353,12 @@ struct ModelReader {
             scope.parameters = []
             for (argument, part) in zip(call.arguments, parts) {
                 let read: Expr
-                if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
+                guard let (input, projecting) = Gate.refinementArgument(argument.expression) else {
+                    throw expressions.refuse(argument, "Give `formalProjection` one field value.")
+                }
+                if position?.slot == part.slot {
+                    read = try expressions.mappedPositions(argument.expression, to: part.type, scope: &scope)
+                } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
                     let door = "$" + part.name
                     guard argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == door,
                         let linked = scope.member(door, at: expressions.span(argument.expression)) else {
@@ -357,9 +366,9 @@ struct ModelReader {
                     }
                     read = linked
                 } else {
-                    read = try expressions.read(argument.expression, &scope, expecting: part.type)
+                    read = try expressions.read(input, &scope, expecting: projecting ? nil : part.type)
                 }
-                guard read.type == part.type else {
+                guard read.type == part.type || (projecting && read.type.canProject(to: part.type)) else {
                     throw expressions.refuse(argument.expression, "`\(part.name)` is \(part.type), not \(read.type).")
                 }
                 if part.slot < target.settings.count && !fixed(read) {
@@ -554,38 +563,6 @@ struct ModelReader {
                 try declare(name, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
             } catch { refusals.append(error) }
         }
-        for (index, body, node, tla) in pending {
-            do throws(Refusal) {
-                let declared = scope.helpers[index]
-                scope.parameters = signatures[index] ?? []
-                scope.library = node.parent.flatMap { owners[$0.id] }
-                defer { scope.library = nil }
-                var reader = expressions
-                if scope.library == nil { reader.selectedActions = steps }
-                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node)
-                let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
-                let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
-                helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
-                    value: read, span: expressions.span(node))
-            } catch { refusals.append(error) }
-        }
-
-        // A bounded direct call is allowed. A cycle through another helper is not.
-        for (index, _, node, _) in pending {
-            var seen: Set<Int> = []
-            var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
-            if helpers[index]?.recursion(at: index) != nil { reached.removeAll { $0 == index } }
-            while let next = reached.popLast() {
-                if next == index {
-                    let name = scope.helpers[index].name
-                    refusals.append(
-                        expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
-                    break
-                }
-                if seen.insert(next).inserted, let other = helpers[next] { reached += other.value.calledHelpers }
-            }
-        }
-
         // `init`: each parameter is a setting of the same name, handed over unchanged; every
         // other line gives a state property its starting value.
         if initializers.count > 1 { refusals.append(expressions.refuse(initializers[1], "A model has one `init` in the subset.")) }
@@ -620,6 +597,7 @@ struct ModelReader {
                     guard let (id, type) = scope.field(target), slots[id.index].start == nil else {
                         throw expressions.refuse(assignment.leftOperand, "`\(target)` is not a state property that still needs its starting value.")
                     }
+                    let start: Model.Start
                     if let macro = assignment.rightOperand.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.anyOf {
                         guard macro.arguments.count == 1, let only = macro.arguments.first else {
                             throw expressions.refuse(macro, "Write `#anyOf(collection)`.")
@@ -634,14 +612,18 @@ struct ModelReader {
                         guard choices.type == .set(type) else {
                             throw expressions.refuse(only, "`\(target)` is \(type), not a member of \(choices.type).")
                         }
-                        slots[id.index].start = .anyOf(choices)
+                        start = .anyOf(choices)
                     } else {
                         let read = try expressions.read(assignment.rightOperand, &scope, expecting: type)
                         guard read.type == type else {
                             throw expressions.refuse(assignment.rightOperand, "`\(target)` is \(type), not \(read.type).")
                         }
-                        slots[id.index].start = .value(read)
+                        start = .value(read)
                     }
+                    if let missing = start.input.readFields.sorted().first(where: { slots[$0].start == nil }) {
+                        throw expressions.refuse(assignment.rightOperand, "Give `\(slots[missing].name.swift)` its starting value before using it.")
+                    }
+                    slots[id.index].start = start
                 }
             } catch { refusals.append(error) }
         }
@@ -676,6 +658,10 @@ struct ModelReader {
                 process = (shape, FieldID(fields.count))
                 fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at))
                 scope.declare(field: "position", processes.fieldType(shape))
+                if family != nil {
+                    let field = Expr.field(FieldID(fields.count - 1), processes.fieldType(shape), at: at)
+                    scope.positionDomain = try expressions.apply(.dictKeys, [field], function.name, at)
+                }
                 // The values the process keeps between steps follow `position`. No Swift name
                 // outside the process reaches them.
                 for (index, local) in shape.locals.enumerated() {
@@ -694,6 +680,45 @@ struct ModelReader {
             refusals.append(expressions.refuse(procedure.name, "A procedure is awaited by the model's `@Process`; this model has none."))
         } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))
+        }
+
+        // A computed property can inspect the process's current position. Its signature
+        // is already available to the process domain, but its body needs the position field.
+        for (index, body, node, tla) in pending {
+            do throws(Refusal) {
+                let declared = scope.helpers[index]
+                scope.parameters = signatures[index] ?? []
+                scope.library = node.parent.flatMap { owners[$0.id] }
+                defer { scope.library = nil }
+                var reader = expressions
+                if scope.library == nil { reader.selectedActions = steps }
+                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node)
+                let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
+                let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
+                helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
+                    value: read, span: expressions.span(node))
+            } catch { refusals.append(error) }
+        }
+
+        // A bounded direct call is allowed. A cycle through another helper is not.
+        for (index, _, node, _) in pending {
+            var seen: Set<Int> = []
+            var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
+            if helpers[index]?.recursion(at: index) != nil { reached.removeAll { $0 == index } }
+            while let next = reached.popLast() {
+                if next == index {
+                    let name = scope.helpers[index].name
+                    refusals.append(
+                        expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                    break
+                }
+                if seen.insert(next).inserted, let other = helpers[next] { reached += other.value.calledHelpers }
+            }
+        }
+
+        if let shape = process?.shape, case .members(let members)? = shape.family?.domain, !fixed(members) {
+            refusals.append(expressions.refuse(shape.process.signature.parameterClause,
+                "A process family's members come from constants and settings, not state."))
         }
 
         var reset: [Stmt] = []

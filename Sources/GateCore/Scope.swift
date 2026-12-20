@@ -5,6 +5,7 @@ struct Scope {
     private(set) var constants: [(name: String, type: ModelType)] = []
     private(set) var fields: [(name: String, type: ModelType)] = []
     private(set) var settings: [(name: String, type: ModelType)] = []
+    var positionDomain: Expr?
     var library: String?
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.
@@ -85,6 +86,7 @@ struct Scope {
     /// `self.name` or `Self.name`: a field or a constant, never a local.
     func member(_ name: String, at span: SourceSpan) -> Expr? {
         guard library == nil else { return nil }
+        if name == "positionDomain", let positionDomain { return positionDomain }
         if let (id, type) = field(name) { return .field(id, type, at: span) }
         if let index = constants.firstIndex(where: { $0.name == name }) { return .constant(ConstantID(index), constants[index].type, at: span) }
         if let index = settings.firstIndex(where: { $0.name == name }) { return .setting(SettingID(index), settings[index].type, at: span) }

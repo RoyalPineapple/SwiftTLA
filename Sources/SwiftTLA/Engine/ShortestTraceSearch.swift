@@ -2102,8 +2102,8 @@ package struct ShortestTraceSearch {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int], pc _field18: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int], pc _field18: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(stateCount: _field0(()), offsets: _field1(()), targets: _field2(()), initial: _field3(()), goal: _field4(()))
@@ -2127,7 +2127,7 @@ package struct ShortestTraceSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("ShortestTraceSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ShortestTraceSearch")
     }
 
     func _swiftTLAChecks_admit() throws {

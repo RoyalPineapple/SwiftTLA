@@ -142,7 +142,12 @@ extension SystemMachine {
         return properties + Spec.members.flatMap(\.reachabilityProperties)
     }
 
-    public static var refinementProperties: [Property] { [] }
+    public static var refinementProperties: [Property] {
+        Spec.claims.compactMap { claim in
+            guard case .refinement = claim.kind else { return nil }
+            return claim.property
+        }
+    }
 
     public static var formalPropertyNames: [Property: String] {
         var names: [Property: String] = [:]
@@ -170,7 +175,13 @@ extension SystemMachine {
     /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
     public static var claimSwiftNames: [Property: String] {
         var names: [Property: String] = [:]
-        for claim in Spec.claims { names[claim.property] = claim.name }
+        for claim in Spec.claims {
+            if case .refinement(let name, _) = claim.kind {
+                names[claim.property] = name
+            } else {
+                names[claim.property] = claim.name
+            }
+        }
         for member in Spec.members { names.merge(member.claimSwiftNames) { first, _ in first } }
         return names
     }
@@ -264,7 +275,15 @@ extension SystemMachine {
     }
 
     public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
-        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] { [:] }
+        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] {
+        var failures: [Property: RefinementFailure<SystemSnapshot, Action>] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            if case .refinement(_, let check) = claim.kind {
+                failures[claim.property] = try check(self, &graph)
+            }
+        }
+        return failures
+    }
 
     public func assumptionsHold() throws -> Bool { true }
 

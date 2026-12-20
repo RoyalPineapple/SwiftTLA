@@ -1010,8 +1010,8 @@ package struct PublicActionVerdict {
         }
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, snapshotUnchanged _field3: @escaping (_Source) throws -> Bool, evaluated _field4: @escaping (_Source) throws -> Bool, verdict _field5: @escaping (_Source) throws -> Verdict,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, snapshotUnchanged _field3: @escaping (_Source) throws -> Bool, evaluated _field4: @escaping (_Source) throws -> Bool, verdict _field5: @escaping (_Source) throws -> Verdict,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
 
@@ -1035,7 +1035,7 @@ package struct PublicActionVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("PublicActionVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PublicActionVerdict")
     }
 
     func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {

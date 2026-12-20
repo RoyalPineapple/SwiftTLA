@@ -17,3 +17,12 @@ ModelCollection4 ok 16
 ModelCollection5 ok 32
 # The plain and escaped string alternate.
 StringLiterals ok 2
+# Two readers. Count neither finished, exactly one finished, and both finished.
+# Atomic writes give 4 + 6 + 3. Two-phase writes give 9 + 10 + 3.
+Simple ok 13
+SimpleRegular ok 22
+# Four positions with no holder and four per choice of the holder.
+Lock ok 12
+# The two program counters determine the flags. Of 72 counter and turn
+# combinations, 42 are reachable after respecting the wait at a3.
+Peterson ok 42

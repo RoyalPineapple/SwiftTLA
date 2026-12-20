@@ -94,10 +94,10 @@ struct MixedProjectionCounter {
     var plain: UnitCounter { UnitCounter(count: number) }
 
     @TLAName("Phased") @Refinement(behavior: .initialAndNext)
-    var phased: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: pending) }
+    var phased: PhasedUnitCounter { PhasedUnitCounter(count: number, ready: pending) }
 
     @TLAName("OmittedRead") @Refinement(behavior: .initialAndNext)
-    var omittedRead: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: false) }
+    var omittedRead: PhasedUnitCounter { PhasedUnitCounter(count: number, ready: false) }
 }
 
 @TLAModel

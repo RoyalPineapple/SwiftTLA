@@ -76,6 +76,10 @@ extension SwiftEmitter {
         let locations = program.layout.controlLocations.map {
             "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
         }
+        // A returned Swift process stands at Position.finished. Its PlusCal location
+        // is the generated Done label, which need not have that Swift spelling.
+        let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+        let finished = done.map { "if $0 == .finished { return _ControlLocation.location\($0.id.ordinal) }" } ?? ""
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
         public struct RefinementState: SwiftTLA.GeneratedModelFields {
@@ -85,13 +89,20 @@ extension SwiftEmitter {
                 [\(identities.joined(separator: ",\n"))]
             }
         }
-        public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            func _location(_ label: Swift.String) throws -> _ControlLocation {
-                switch label {
-                \(locations.joined(separator: "\n"))
-                default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
-                }
+        private static func _location(_ label: \(nativeStringType)) throws -> _ControlLocation {
+            switch label {
+            \(locations.joined(separator: "\n"))
+            default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
             }
+        }
+        static func _machineForRefinement(_ state: State, position: [\(try swiftType(processType)): Position]) throws -> Self {
+            let places = try position.mapValues {
+                \(finished)
+                return try _location($0.rawValue)
+            }
+            return Self(execution: Snapshot(state: state, \(variable(pc.id)): places))
+        }
+        public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
             \(conversions.joined(separator: "\n"))
             return Self(execution: Snapshot(state: State(\(stateArguments.joined(separator: ", "))), \(variable(pc.id)): _field\(pc.id.ordinal)))
         }
@@ -264,9 +275,11 @@ extension SwiftEmitter {
                     return "\(binding.fieldName): { state in \(value) }"
                 }.joined(separator: ", ")
                 let arguments = inputs.isEmpty ? "" : ", " + inputs
+                let carries = program.layout.variables.contains { !$0.exposesPublicState }
+                let storage = carries ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
                 checks.append("""
                 if checking.contains(.\(property)) {
-                    let failure = try \(owner)._swiftTLAProject(Snapshot.self\(arguments)) { initial, mapping in
+                    let failure = try \(owner)._swiftTLAProject(\(storage)\(arguments)) { initial, mapping in
                         try graph._checkRefinement(.\(property), initialMachines: initial,
                             abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
                     }

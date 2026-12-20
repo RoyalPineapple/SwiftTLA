@@ -1730,8 +1730,8 @@ package struct ValueNumbering {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, count _field0: (()) throws -> Int, code _field1: (()) throws -> [Int], offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], roots _field4: (()) throws -> [Int], visited _field5: @escaping (_Source) throws -> [Bool], value _field6: @escaping (_Source) throws -> [Int], frames _field7: @escaping (_Source) throws -> [Int], cursors _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, classes _field10: @escaping (_Source) throws -> [[Int]: Int], counts _field11: @escaping (_Source) throws -> [Int], costs _field12: @escaping (_Source) throws -> [Int], order _field13: @escaping (_Source) throws -> [Int], node _field14: @escaping (_Source) throws -> Int, number _field15: @escaping (_Source) throws -> Int, edge _field16: @escaping (_Source) throws -> Int, pc _field17: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, count _field0: (()) throws -> Int, code _field1: (()) throws -> [Int], offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], roots _field4: (()) throws -> [Int], visited _field5: @escaping (_Source) throws -> [Bool], value _field6: @escaping (_Source) throws -> [Int], frames _field7: @escaping (_Source) throws -> [Int], cursors _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, classes _field10: @escaping (_Source) throws -> [[Int]: Int], counts _field11: @escaping (_Source) throws -> [Int], costs _field12: @escaping (_Source) throws -> [Int], order _field13: @escaping (_Source) throws -> [Int], node _field14: @escaping (_Source) throws -> Int, number _field15: @escaping (_Source) throws -> Int, edge _field16: @escaping (_Source) throws -> Int, pc _field17: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), code: _field1(()), offsets: _field2(()), targets: _field3(()), roots: _field4(()))
@@ -1755,7 +1755,7 @@ package struct ValueNumbering {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("ValueNumbering")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ValueNumbering")
     }
 
     func _swiftTLAChecks_admit() throws {

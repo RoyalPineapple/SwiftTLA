@@ -2207,8 +2207,8 @@ struct SystemScheduling {
         self.overtaken = overtaken
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, boxes _field0: (()) throws -> Int, senders _field1: (()) throws -> [Int], receivers _field2: (()) throws -> [Int], processes _field3: (()) throws -> Int, capacities _field4: (()) throws -> [Int], oldestFirst _field5: (()) throws -> Bool, length _field6: @escaping (_Source) throws -> [Int], sent _field7: @escaping (_Source) throws -> [Int], removed _field8: @escaping (_Source) throws -> [Int], queueIDs _field9: @escaping (_Source) throws -> [[Int]], lastRemoved _field10: @escaping (_Source) throws -> Int, accepting _field11: @escaping (_Source) throws -> Set<Int>, replies _field12: @escaping (_Source) throws -> [Int], ready _field13: @escaping (_Source) throws -> Set<Int>, order _field14: @escaping (_Source) throws -> [Int], ran _field15: @escaping (_Source) throws -> Int, outcome _field16: @escaping (_Source) throws -> Outcome, ranAccepted _field17: @escaping (_Source) throws -> Bool, ranSent _field18: @escaping (_Source) throws -> Int, overtaken _field19: @escaping (_Source) throws -> [Int],
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, boxes _field0: (()) throws -> Int, senders _field1: (()) throws -> [Int], receivers _field2: (()) throws -> [Int], processes _field3: (()) throws -> Int, capacities _field4: (()) throws -> [Int], oldestFirst _field5: (()) throws -> Bool, length _field6: @escaping (_Source) throws -> [Int], sent _field7: @escaping (_Source) throws -> [Int], removed _field8: @escaping (_Source) throws -> [Int], queueIDs _field9: @escaping (_Source) throws -> [[Int]], lastRemoved _field10: @escaping (_Source) throws -> Int, accepting _field11: @escaping (_Source) throws -> Set<Int>, replies _field12: @escaping (_Source) throws -> [Int], ready _field13: @escaping (_Source) throws -> Set<Int>, order _field14: @escaping (_Source) throws -> [Int], ran _field15: @escaping (_Source) throws -> Int, outcome _field16: @escaping (_Source) throws -> Outcome, ranAccepted _field17: @escaping (_Source) throws -> Bool, ranSent _field18: @escaping (_Source) throws -> Int, overtaken _field19: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(boxes: _field0(()), senders: _field1(()), receivers: _field2(()), processes: _field3(()), capacities: _field4(()), oldestFirst: _field5(()))
@@ -2304,7 +2304,7 @@ struct SystemScheduling {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("SystemScheduling")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("SystemScheduling")
     }
 
     func _swiftTLAChecks_input(box: @autoclosure () -> Int, first: @autoclosure () -> Int, second: @autoclosure () -> Int) throws {

@@ -788,8 +788,8 @@ package struct OrderedSelection {
         }
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(matches: _field0(()))
@@ -813,7 +813,7 @@ package struct OrderedSelection {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("OrderedSelection")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("OrderedSelection")
     }
 
     func _swiftTLAChecks_scan() throws {

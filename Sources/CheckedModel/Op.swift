@@ -27,6 +27,9 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// on an empty array; `Array(a.prefix(n))` and `Array(a.suffix(n))`, which trap on a negative
     /// `n` and take the whole array when `n` is past its length; `Array(a.reversed())`.
     case arrayDroppingLast, arrayRemovingLast, arrayPrefix, arraySuffix, arrayReversed
+    /// `a.prefix(length: n)` uses the formal length. A negative length gives an empty
+    /// sequence and a length past the end traps.
+    case arrayFormalPrefix
     /// `a.sorted()` on an array of `Int`, and `s.sorted()` on a set of `Int`: least first.
     case arraySorted, setSorted
     /// What `a.remove(at: i)` leaves, which traps unless `i` is an index of `a`; the array after
@@ -47,7 +50,13 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     case dictValues
     /// `Dictionary.all(from: keys, to: values)`: every dictionary with exactly those keys and
     /// each value among those values.
-    case dictAll
+    case dictAll, totalMapAll
+    /// All sequences over a set, for membership tests.
+    case sequences
+    /// All arrays of the supplied lengths, optionally in nondecreasing order.
+    case arrays, sortedArrays
+    /// A finite sum over map keys, and right folds over integer arrays.
+    case mapSum, foldSum, foldProduct
     /// Make a `TotalMap` from entries. An update replaces a value and traps if the key is absent.
     case fixedDomain, replacingValue
     /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
@@ -97,7 +106,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 1, let map = operands[0].mapTypes { .set(map.value) } else { nil }
         case .setMinimum, .setMaximum:
             operands == [.set(.int)] ? .int : nil
-        case .arrayPrefix, .arraySuffix, .arrayRemovingAt:
+        case .arrayPrefix, .arrayFormalPrefix, .arraySuffix, .arrayRemovingAt:
             if operands.count == 2, case .array = operands[0], operands[1] == .int { operands[0] } else { nil }
         case .arrayInserting:
             if operands.count == 3, case .array(let element) = operands[0], element == operands[1], operands[2] == .int {
@@ -153,9 +162,20 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             operands.count == 1 && operands[0].mapTypes != nil ? .int : nil
         case .dictIsEmpty:
             if operands.count == 1, case .dictionary = operands[0] { .bool } else { nil }
-        case .dictAll:
+        case .dictAll, .totalMapAll:
             if operands.count == 2, case .set(let key) = operands[0], case .set(let value) = operands[1] {
-                .set(.dictionary(key, value))
+                .set(self == .totalMapAll ? .totalMap(key, value) : .dictionary(key, value))
+            } else { nil }
+        case .mapSum:
+            if operands.count == 2, let map = operands[0].mapTypes, map.value == .int, operands[1] == .set(map.key) { .int } else { nil }
+        case .foldSum, .foldProduct:
+            operands == [.array(.int), .int] ? .int : nil
+        case .sequences:
+            if operands.count == 1, case .set(let element) = operands[0] { .set(.array(element)) } else { nil }
+        case .arrays, .sortedArrays:
+            if operands.count == 2, case .set(let element) = operands[0], operands[1] == .set(.int),
+                self == .arrays || element == .int {
+                .set(.array(element))
             } else { nil }
         case .fixedDomain:
             if operands.count == 1, case .dictionary(let key, let value) = operands[0] { .totalMap(key, value) } else { nil }

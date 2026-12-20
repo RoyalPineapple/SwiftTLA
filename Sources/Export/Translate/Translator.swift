@@ -15,22 +15,12 @@ final class Translator {
     /// their callers and records each one here.
     private var helperTraps: [Int: Bool] = [:]
     /// The fields each helper reads, itself or through the helpers it calls.
-    private let reads: [Set<Int>]
+    let reads: [Set<Int>]
 
     init(_ model: Model, _ names: Names) {
         self.model = model
         self.names = names
-        var reads = model.helpers.map(\.value.readFields)
-        // Each pass can only add fields to these finite sets.
-        var changed = true
-        while changed {
-            changed = false
-            for (index, helper) in model.helpers.enumerated() {
-                let wider = helper.value.calledHelpers.reduce(reads[index]) { $0.union(reads[$1]) }
-                if wider != reads[index] { (reads[index], changed) = (wider, true) }
-            }
-        }
-        self.reads = reads
+        self.reads = model.helperReads
     }
 
     /// A recursive call cannot inline its own body after an assignment. Pass the fields
@@ -259,6 +249,10 @@ final class Translator {
             fields.append((try property(field.name), part.tla))
             defined.append(part.defined)
         }
+        if let tag = declared.tagField {
+            let payload = item.tuplePayload ? [(TLAName("values")!, TLA.tuple(fields.map(\.1)))] : fields
+            return Translated(tla: .record([(try property(tag), .string(item.text))] + payload), defined: Defined.all(defined))
+        }
         let payload = fields.isEmpty ? TLA.tuple([]) : .record(fields)
         return Translated(tla: .record([(try property(item.text), payload)]), defined: Defined.all(defined))
     }
@@ -276,6 +270,11 @@ final class Translator {
         }
         let matches = family.tagged ? Self.hasTag(value.tla, item, in: family) : TLA.infix(.equal, value.tla, caseValue(item, of: family))
         if case .caseField(_, _, let field) = expression.kind {
+            if family.tagField != nil {
+                let part = item.tuplePayload ? TLA.apply(.field(value.tla, TLAName("values")!), [.int(field + 1)])
+                    : TLA.field(value.tla, try property(item.fields[field].name))
+                return Translated(tla: part, defined: Defined.all([value.defined, matches]))
+            }
             let payload = TLA.field(value.tla, try property(item.text))
             return Translated(tla: .field(payload, try property(item.fields[field].name)),
                 defined: Defined.all([value.defined, matches]))
@@ -432,8 +431,10 @@ final class Translator {
         }
     }
 
-    /// A stored property's name as a record field. Field names are their own namespace in TLA+.
     private static func hasTag(_ value: TLA, _ item: ModelType.Enumeration.Case, in family: ModelType.Enumeration) -> TLA {
+        if let tag = family.tagField {
+            return .infix(.equal, .field(value, TLAName(tag)!), .string(item.text))
+        }
         let matches = TLA.infix(.equal, .prefix(.domain, value), .set([.string(item.text)]))
         guard family.cases.contains(where: { $0.text == item.text && $0 != item }) else { return matches }
         // Overloads share a base name. Inspect their argument labels only after the outer field exists.
@@ -519,9 +520,21 @@ final class Translator {
             tla: .map(.apply(sequence.tla, [position]), names.position, in: .prefix(.domain, sequence.tla)), defined: sequence.defined)
     }
 
-    /// An expression that is evaluated once, before any state exists: a constant or a starting
-    /// value. It reads no state, so the condition under which Swift does not trap there is an
-    /// `ASSUME`, which the caller collects.
+    /// A starting value can depend on an earlier initial choice. Check its
+    /// precondition in each branch, before evaluating the value. Filtering out
+    /// branches with a false precondition would hide a Swift trap.
+    func initial(_ part: Translated, field: TLAName, readsState: Bool, assumed: inout [TLA]) -> TLA {
+        guard let defined = part.defined else { return part.tla }
+        if !readsState {
+            assumed.append(defined)
+            return part.tla
+        }
+        modules.insert(.tlc)
+        let failure = TLA.call(TLAName("Assert")!, [.bool(false), .string("Invalid starting value for " + field.text)])
+        return .ifThenElse(defined, part.tla, failure)
+    }
+
+    /// A constant evaluated before any state exists. Collect its precondition as an `ASSUME`.
     func fixed(_ expression: Expr, _ assumed: inout [TLA], _ scope: Scope = .init()) throws(ExportDefect) -> TLA {
         let translated = try self.expression(expression, scope)
         if let defined = translated.defined { assumed.append(defined) }
@@ -546,6 +559,24 @@ final class Translator {
         declared.cases.indices.reversed().reduce(TLA.bool(false)) { other, index in
             let item = declared.cases[index]
             let matches = Self.hasTag(value, item, in: declared)
+            if let tag = declared.tagField {
+                let fields = declared.payload(index)
+                let labels = item.tuplePayload ? ["values"] : fields.map(\.name)
+                let keys = TLA.infix(.equal, .prefix(.domain, value), .set(([tag] + labels).map { .string($0) }))
+                var checks = [keys]
+                if item.tuplePayload {
+                    let tuple = TLA.field(value, TLAName("values")!)
+                    modules.insert(.sequences)
+                    checks.append(.infix(.equal, .call(TLAName("Len")!, [tuple]), .int(fields.count)))
+                    for (offset, field) in fields.enumerated() {
+                        checks.append(belongs(.apply(tuple, [.int(offset + 1)]), to: field.type))
+                    }
+                } else {
+                    for field in fields { checks.append(belongs(.field(value, TLAName(field.name)!), to: field.type)) }
+                }
+                let valid = checks.dropFirst().reduce(keys) { TLA.infix(.and, $0, $1) }
+                return .ifThenElse(matches, valid, other)
+            }
             let payload = TLA.field(value, TLAName(item.text)!)
             let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
                 : belongs(payload, to: .record(.init(name: item.name, fields: declared.payload(index))))

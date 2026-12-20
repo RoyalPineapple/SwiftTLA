@@ -3,6 +3,17 @@ import SwiftSyntax
 import SwiftTLACheckedModel
 
 extension EnumReader {
+    func tagField(_ declaration: EnumDeclSyntax) throws(Refusal) -> String {
+        guard let mark = declaration.attributes.attribute("TLATag") else { return "tag" }
+        let marks = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }.filter {
+            $0.attributeName.trimmedDescription.split(separator: ".").last == "TLATag"
+        }
+        guard marks.count == 1, let arguments = mark.argumentList, arguments.count == 1, let first = arguments.first,
+              first.label == nil, let field = first.expression.as(StringLiteralExprSyntax.self)?.modelStringValue,
+              Self.identifier(field) else { throw expressions.refuse(mark, "Give the tag one field name, as in `@TLATag(\"type\")`.") }
+        return field
+    }
+
     private struct Encoding: Hashable {
         let modelValue: Bool
         let literal: String?

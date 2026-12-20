@@ -30,6 +30,7 @@ extension SwiftEmitter {
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
         let hiddenVariables = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+        let storage = try refinementStorage(hiddenVariables, parameters: appendedParameters, arguments: appendedArguments)
         let fields = try hiddenVariables.map {
             let type = $0.declaration.name == TransitionEffectCall.root
                 ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(program.variableTypes[$0.id]!)
@@ -88,7 +89,7 @@ extension SwiftEmitter {
         \(arrivalEvaluation)
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            \(fields)
+            \(fields)\(storage.map { "\n" + $0.snapshot } ?? "")
         }
         private var _execution: Snapshot
         """)
@@ -107,6 +108,7 @@ extension SwiftEmitter {
             \(program.layout.parameters.isEmpty ? "" : "self.configuration = configuration")
         }
         """)
+        if let storage { declarations += try nativeDeclarations(storage.factory) }
         if hiddenVariables.isEmpty {
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)

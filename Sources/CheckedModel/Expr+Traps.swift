@@ -8,7 +8,7 @@ extension Op {
         switch self {
         case .intDivide, .intRemainder, .closedRange, .halfOpenRange, .setMinimum, .setMaximum, .arraySubscript, .arraySetting,
              .arrayRepeating, .arrayRemovingLast, .arrayPrefix, .arraySuffix, .arrayRemovingAt, .arrayInserting, .arrayRemovingFirst,
-             .dictValue, .replacingValue, .optionalUnwrap:
+             .dictValue, .replacingValue, .optionalUnwrap, .arrays, .sortedArrays, .arrayFormalPrefix, .mapSum:
             true
         case .intAdd, .intSubtract, .intMultiply, .intNegate, .intMinimum, .intMaximum, .intAbsolute, .intLess,
              .intLessOrEqual, .intGreater, .intGreaterOrEqual, .equal, .notEqual, .and, .or, .not, .setContains,
@@ -16,7 +16,8 @@ extension Op {
              .setSymmetricDifference, .arrayCount, .arrayAppending, .arrayDroppingLast, .arrayReversed, .arraySorted,
              .setSorted, .arrayConcat, .arrayDroppingFirst, .arrayElements, .dictLookup, .dictValueOrDefault,
              .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .fixedDomain, .optionalSome,
-             .optionalIsNil, .lowerBound, .upperBound, .rangeMembers, .rangeArray, .setFlatten, .arrayFlatten:
+             .optionalIsNil, .lowerBound, .upperBound, .rangeMembers, .rangeArray, .setFlatten, .arrayFlatten, .totalMapAll, .sequences,
+             .foldSum, .foldProduct:
             false
         }
     }

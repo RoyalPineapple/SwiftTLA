@@ -944,8 +944,8 @@ package struct WitnessSelection {
         }
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, keys _field0: (()) throws -> [[Int]], considered _field1: @escaping (_Source) throws -> Int, selected _field2: @escaping (_Source) throws -> Int, finished _field3: @escaping (_Source) throws -> Bool,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, keys _field0: (()) throws -> [[Int]], considered _field1: @escaping (_Source) throws -> Int, selected _field2: @escaping (_Source) throws -> Int, finished _field3: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(keys: _field0(()))
@@ -969,7 +969,7 @@ package struct WitnessSelection {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("WitnessSelection")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("WitnessSelection")
     }
 
     func _swiftTLAChecks_consider() throws {

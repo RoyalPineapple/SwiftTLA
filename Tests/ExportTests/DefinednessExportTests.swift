@@ -97,7 +97,7 @@ import Testing
         let model = try Model(
             name: Name("Picks"), span: at, constants: [],
             fields: [
-                .init(name: Name("items"), type: .array(.int), start: .value(.field(FieldID(0), .array(.int), at: at)), span: at),
+                .init(name: Name("items"), type: .array(.int), start: .value(try .arrayLiteral([.int(7, at: at)], of: .int, at: at)), span: at),
                 .init(name: Name("picked"), type: .int, start: .value(.int(0, at: at)), span: at),
             ],
             locals: [],

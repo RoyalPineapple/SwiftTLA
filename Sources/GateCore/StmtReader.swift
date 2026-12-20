@@ -468,6 +468,7 @@ struct EnumReader {
         }
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
         if inherited.contains("Int") { return try integerEnum(declaration, inherited: inherited) }
+        let tag = try tagField(declaration)
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
             guard let list = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
@@ -507,22 +508,36 @@ struct EnumReader {
                     else { throw expressions.refuse(raw, "A raw value is a plain string in the subset.") }
                     text = decoded
                 }
+                let arguments = element.parameterClause?.parameters
+                let unnamed = arguments?.filter { $0.firstName == nil || $0.firstName?.text == "_" }.count ?? 0
+                guard unnamed == 0 || unnamed == fields.count else {
+                    throw expressions.refuse(element, "Label all the values of a case, or leave them all unlabelled.")
+                }
+                if !declaration.attributes.has(Vocabulary.outputs) {
+                    guard unnamed == 0 ? !fields.contains(where: { $0.name == tag }) : tag != "values" else {
+                        throw expressions.refuse(element, "The tag and the payload must use different field names.")
+                    }
+                }
                 let labels = Set(fields.map(\.name))
                 guard labels.count == fields.count else { throw expressions.refuse(element, "Each associated value needs a distinct label.") }
                 guard !cases.contains(where: { other in
-                    other.text == text && (other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
+                    other.text == text && (!declaration.attributes.has(Vocabulary.outputs)
+                        || other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
                 }) else {
                     throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
                 }
                 let rawValue = inherited.contains("String") ? (element.rawValue == nil ? element.name.text : text) : nil
-                cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue))
+                cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue, tuplePayload: unnamed > 0))
             }
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
         let outputs = declaration.attributes.has(Vocabulary.outputs)
         let finite = inherited.contains("CaseIterable") && !outputs && cases.allSatisfy { $0.fields.isEmpty }
         let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs)
+        if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {
+            throw expressions.refuse(declaration.name, "Put `@TLATag` on an enum whose cases carry payloads.")
+        }
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag)
         if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }

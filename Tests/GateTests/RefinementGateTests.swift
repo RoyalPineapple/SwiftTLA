@@ -115,6 +115,40 @@ import Testing
         #expect(bad.diagnostics.first?.message.contains("worker: $worker") == true)
     }
 
+    @Test func aFamilyCanMapDifferentStepLabels() throws {
+        let source = """
+            @TLAModel(refinementTarget: true) struct Waiting {
+                private(set) var value = 0
+                @Process private static func run(@In(1...2) id: Int) async throws {
+                    while true {
+                        try await enter(id)
+                        try await leave(id)
+                    }
+                }
+                @TLAName("start") @Step private mutating func enter(_ id: Int) { value += 1 }
+                @TLAName("end") @Step private mutating func leave(_ id: Int) { value -= 1 }
+            }
+            @TLAModel struct Detailed {
+                private(set) var value = 0
+                private(set) var labels: TotalMap<Int, String> = TotalMap(keys: 1...2, repeating: "start")
+                @Refinement var simpler: Waiting {
+                    Waiting(value: value, position: SwiftTLA.formalProjection(labels))
+                }
+            }
+            """
+        let accepted = Gate.check(source: source, file: "Position.swift")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let model = try #require(accepted.models.last)
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.fields.last?.type == mapping.target.fields.last?.type)
+        let text = try model.exported().tla
+        #expect(text.contains("INSTANCE Waiting WITH"))
+        #expect(text.contains("position <-"))
+        let invalid = source.replacingOccurrences(of: "formalProjection(labels)", with: "formalProjection(value)")
+        let bad = Gate.check(source: invalid, file: "Position.swift")
+        #expect(bad.diagnostics.first?.message.contains("one step label for each process") == true, "\(bad.diagnostics)")
+    }
+
     @Test func processLocalsAreKeptByNameAndType() throws {
         let source = """
             @TLAModel struct Target {
@@ -202,5 +236,27 @@ extension RefinementGateTests {
         let changing = source.replacingOccurrences(of: "limit + 1", with: "count + 1")
         let invalid = Gate.check(source: changing, file: "Bounds.swift")
         #expect(invalid.diagnostics.contains { $0.message.contains("must stay fixed") })
+    }
+}
+
+extension RefinementGateTests {
+    @Test func auxiliaryStateProjectsToBothLockMachines() throws {
+        let directory = Self.folder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Examples/Sources/UpstreamPorts/locks_auxiliary_vars")
+        let sources = try ["LockHS", "Peterson", "Lock"].map { name in
+            let url = directory.appendingPathComponent(name + ".swift")
+            return (url.path, try String(contentsOf: url, encoding: .utf8))
+        }
+        let result = Gate.check(sources: sources)
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let history = try #require(result.models.first).exported()
+        #expect(history.tla.contains("INSTANCE Lock WITH"))
+        #expect(history.tla.contains("INSTANCE Peterson WITH"))
+        #expect(history.tla.contains("c <- flags"))
+        #expect(history.tla.contains("turn <- h_turn"))
+        #expect(history.tla.contains("h_turn \\in {1, 2}"))
+        #expect(history.tla.contains("DOMAIN translatedPC"))
+        #expect(history.configuration.contains("INVARIANT PSpec_defined"))
+        #expect(history.configuration.contains("PROPERTY Spec\nPROPERTY PSpec"))
     }
 }

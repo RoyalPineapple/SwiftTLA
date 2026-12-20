@@ -12,7 +12,7 @@ import SwiftTLAGateCore
 // `--set name=value` gives the model's `let name` its value for the exported configuration.
 // This way of passing values is provisional.
 //
-// `--record <file>` writes a small Swift file when nothing was refused. The build plugin compiles it
+// `--record <file> --module <name>` writes a small Swift file when nothing was refused. The build plugin compiles it
 // into the target, so the target carries the fact that all of its files went through the gate.
 //
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
@@ -30,6 +30,7 @@ var inputs: [URL] = []
 var libraries: [String: [(file: String, source: String)]] = [:]
 var values: [String: String] = [:]
 var record: URL?
+var module: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -37,6 +38,10 @@ while !arguments.isEmpty {
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
         output = URL(fileURLWithPath: arguments.removeFirst())
+    case "--module":
+        guard let name = arguments.first, !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" })
+        else { fail("--module needs the Swift module name") }
+        module = arguments.removeFirst()
     case "--record":
         guard !arguments.isEmpty else { fail("--record needs a file") }
         record = URL(fileURLWithPath: arguments.removeFirst())
@@ -120,11 +125,13 @@ if checkOnly {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
 }
 if let record {
+    guard let module else { fail("--record needs --module") }
     let names = result.models.map(\.name.swift).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
     let text = """
         // Written by swifttla-export: every Swift file of this target passed the gate.
-        enum SwiftTLAGateRecord {
-            static let models: [Swift.String] = [\(names)]
+        import SwiftTLA
+        extension SwiftTLAGateRecord {
+            var _record_\(module): [Swift.String] { [\(names)] }
         }
 
         """

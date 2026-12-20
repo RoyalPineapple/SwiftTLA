@@ -2236,8 +2236,8 @@ package struct FairCycleSearch {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], ranks _field3: (()) throws -> [Int], conditionCount _field4: (()) throws -> Int, strong _field5: (()) throws -> [Bool], takes _field6: (()) throws -> [Bool], enabled _field7: (()) throws -> [Bool], required _field8: (()) throws -> [Bool], root _field9: (()) throws -> Int, node _field10: @escaping (_Source) throws -> [Int], visited _field11: @escaping (_Source) throws -> [Bool], status _field12: @escaping (_Source) throws -> [Int], level _field13: @escaping (_Source) throws -> [Int], parent _field14: @escaping (_Source) throws -> [Int], parentEdge _field15: @escaping (_Source) throws -> [Int], numbered _field16: @escaping (_Source) throws -> [[Int]: Int], head _field17: @escaping (_Source) throws -> Int, current _field18: @escaping (_Source) throws -> Int, edge _field19: @escaping (_Source) throws -> Int, nextStatus _field20: @escaping (_Source) throws -> [Int], nextVisited _field21: @escaping (_Source) throws -> Bool, bestParent _field22: @escaping (_Source) throws -> Int, bestEdge _field23: @escaping (_Source) throws -> Int, found _field24: @escaping (_Source) throws -> Bool, walker _field25: @escaping (_Source) throws -> Int, cycle _field26: @escaping (_Source) throws -> [Int], cycleEdges _field27: @escaping (_Source) throws -> [Int], pc _field28: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], ranks _field3: (()) throws -> [Int], conditionCount _field4: (()) throws -> Int, strong _field5: (()) throws -> [Bool], takes _field6: (()) throws -> [Bool], enabled _field7: (()) throws -> [Bool], required _field8: (()) throws -> [Bool], root _field9: (()) throws -> Int, node _field10: @escaping (_Source) throws -> [Int], visited _field11: @escaping (_Source) throws -> [Bool], status _field12: @escaping (_Source) throws -> [Int], level _field13: @escaping (_Source) throws -> [Int], parent _field14: @escaping (_Source) throws -> [Int], parentEdge _field15: @escaping (_Source) throws -> [Int], numbered _field16: @escaping (_Source) throws -> [[Int]: Int], head _field17: @escaping (_Source) throws -> Int, current _field18: @escaping (_Source) throws -> Int, edge _field19: @escaping (_Source) throws -> Int, nextStatus _field20: @escaping (_Source) throws -> [Int], nextVisited _field21: @escaping (_Source) throws -> Bool, bestParent _field22: @escaping (_Source) throws -> Int, bestEdge _field23: @escaping (_Source) throws -> Int, found _field24: @escaping (_Source) throws -> Bool, walker _field25: @escaping (_Source) throws -> Int, cycle _field26: @escaping (_Source) throws -> [Int], cycleEdges _field27: @escaping (_Source) throws -> [Int], pc _field28: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(nodeCount: _field0(()), offsets: _field1(()), targets: _field2(()), ranks: _field3(()), conditionCount: _field4(()), strong: _field5(()), takes: _field6(()), enabled: _field7(()), required: _field8(()), root: _field9(()))
@@ -2261,7 +2261,7 @@ package struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("FairCycleSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairCycleSearch")
     }
 
     func _swiftTLAChecks_start() throws {

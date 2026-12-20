@@ -516,7 +516,8 @@ Rules
 - Use `@Refinement(behavior: .initialAndNext)` to check the start and steps alone. This leaves out the simpler model’s fairness promises.
 - A setting can depend on another setting, as in `Counter(limit: limit + 1, value: count)`. It stays fixed for the entire run.
 - Pass an owned member by value, as in `House(bell: bell)`. Pass a linked member by its own door, as in `House(chime: $chime)`. Its state, inbox and outbox carry over unchanged. A mapping cannot swap two doors or clear a queue.
-- The process position and any values kept between steps carry over unchanged. The two models must agree on their names and types.
+- Process positions, values kept between steps and pending outputs carry over unchanged. The two models must agree on their names and types.
+- To map a process family with different step names, mark the simpler model with `@TLAModel(refinementTarget: true)`. Pass `position: SwiftTLA.formalProjection(labels)` last in its initializer. Give each process ID the label of the step it should wait at. Use the label in `@TLAName` if the step has one.
 - The mapping only reads state, like any claim.
 
 Example

@@ -1726,8 +1726,8 @@ package struct TemporalPolicy {
         }
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, kind _field0: (()) throws -> Kind, safetyPrefixes _field1: (()) throws -> Bool, fairnessAvailable _field2: (()) throws -> Bool, complete _field3: (()) throws -> Bool, initialsValid _field4: (()) throws -> Bool, topologyValid _field5: (()) throws -> Bool, actionsValid _field6: (()) throws -> Bool, previous _field7: (()) throws -> Status, child _field8: (()) throws -> Status, hasBehavior _field9: (()) throws -> Bool, hasWitness _field10: (()) throws -> Bool, rootsExist _field11: (()) throws -> Bool, fairnessEmpty _field12: (()) throws -> Bool, plan _field13: @escaping (_Source) throws -> Plan, failure _field14: @escaping (_Source) throws -> GraphFailure, selection _field15: @escaping (_Source) throws -> Selection, shape _field16: @escaping (_Source) throws -> LassoShape, nonviolating _field17: @escaping (_Source) throws -> Status, result _field18: @escaping (_Source) throws -> Status, behaviorRequest _field19: @escaping (_Source) throws -> BehaviorRequest, finished _field20: @escaping (_Source) throws -> Bool,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, kind _field0: (()) throws -> Kind, safetyPrefixes _field1: (()) throws -> Bool, fairnessAvailable _field2: (()) throws -> Bool, complete _field3: (()) throws -> Bool, initialsValid _field4: (()) throws -> Bool, topologyValid _field5: (()) throws -> Bool, actionsValid _field6: (()) throws -> Bool, previous _field7: (()) throws -> Status, child _field8: (()) throws -> Status, hasBehavior _field9: (()) throws -> Bool, hasWitness _field10: (()) throws -> Bool, rootsExist _field11: (()) throws -> Bool, fairnessEmpty _field12: (()) throws -> Bool, plan _field13: @escaping (_Source) throws -> Plan, failure _field14: @escaping (_Source) throws -> GraphFailure, selection _field15: @escaping (_Source) throws -> Selection, shape _field16: @escaping (_Source) throws -> LassoShape, nonviolating _field17: @escaping (_Source) throws -> Status, result _field18: @escaping (_Source) throws -> Status, behaviorRequest _field19: @escaping (_Source) throws -> BehaviorRequest, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(kind: _field0(()), safetyPrefixes: _field1(()), fairnessAvailable: _field2(()), complete: _field3(()), initialsValid: _field4(()), topologyValid: _field5(()), actionsValid: _field6(()), previous: _field7(()), child: _field8(()), hasBehavior: _field9(()), hasWitness: _field10(()), rootsExist: _field11(()), fairnessEmpty: _field12(()))
@@ -1751,7 +1751,7 @@ package struct TemporalPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("TemporalPolicy")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalPolicy")
     }
 
     func _swiftTLAChecks_decide() throws {

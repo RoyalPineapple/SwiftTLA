@@ -95,7 +95,7 @@ package struct PetersonModel {
         }
     }
 
-    @TLAName("LSpec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {
-        .init(lock: holders.isEmpty ? 1 : 0, pc: lockPC)
+    @TLAName("LSpec") @Refinement var lockRefinement: LockModel {
+        LockModel(lock: holders.isEmpty ? 1 : 0, position: SwiftTLA.formalProjection(lockPC))
     }
 }

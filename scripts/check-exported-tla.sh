@@ -34,9 +34,12 @@ trap 'rm -rf "$WORK"' EXIT
 # Check actual comparison inputs too, so the authored code exercised by the Swift
 # scenarios and the files passed to TLC cannot drift into separate fixtures.
 validation="$ROOT/Sources/UpstreamParity/ValidationModels"
-"$exporter" --output "$WORK" --set limit=1 --set stride=1 \
+ports="$ROOT/Examples/Sources/UpstreamPorts"
+"$exporter" --output "$WORK" --set limit=1 --set stride=1 --set processCount=2 \
     "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
-    "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift"
+    "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift" \
+    "$ports/TeachingConcurrency/TeachingConcurrency_Simple.swift" "$ports/TeachingConcurrency/TeachingConcurrency_SimpleRegular.swift" \
+    "$ports/locks_auxiliary_vars/Lock.swift" "$ports/locks_auxiliary_vars/Peterson.swift"
 for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
     if [ -e "$WORK/${file##*/}" ]; then
         echo "duplicate comparison input ${file##*/}" >&2

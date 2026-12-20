@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLAGateCore.Gate
 
 /// Reads the members, the `@Outputs` methods, the claims and the own part of a model with members.
 ///
@@ -53,6 +54,7 @@ package enum WiredSystemSyntax {
 
         package enum ClaimKind {
             case invariant, reachable, temporal
+            case refinement(target: String, behavior: ModelBehavior, roles: [String: String], formalName: String)
         }
 
         package struct Claim {
@@ -280,7 +282,27 @@ package enum WiredSystemSyntax {
         return dropped
     }
 
-    private static func claimKind(_ variable: VariableDeclSyntax) -> System.ClaimKind? {
+    private static func claimKind(_ variable: VariableDeclSyntax) throws -> System.ClaimKind? {
+        if let attribute = StructModelSyntax.attribute(named: "Refinement", in: variable.attributes) {
+            guard !variable.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }),
+                  let binding = variable.bindings.first, let result = binding.typeAnnotation?.type,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                  let body = singleExpression(binding), let call = Gate.refinementInitializer(result: result, expression: body) else {
+                throw SourceParseDiagnostic(message: "Construct the declared refinement type with every setting and state property.",
+                    source: variable)
+            }
+            var roles: [String: String] = [:]
+            for argument in call.arguments {
+                guard let label = argument.label?.sourceIdentifierName else { continue }
+                if let source = argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName {
+                    roles[label] = String(source.drop(while: { $0 == "$" }))
+                } else if let access = argument.expression.as(MemberAccessExprSyntax.self), access.base?.trimmedDescription == "self" {
+                    roles[label] = access.declName.baseName.sourceIdentifierName
+                }
+            }
+            return try .refinement(target: result.trimmedDescription, behavior: StructModelSyntax.refinementBehavior(attribute),
+                roles: roles, formalName: StructModelSyntax.formalName(in: variable.attributes, swiftName: name))
+        }
         if StructModelSyntax.attribute(named: "Invariant", in: variable.attributes) != nil { return .invariant }
         if StructModelSyntax.attribute(named: "Reachable", in: variable.attributes) != nil { return .reachable }
         if StructModelSyntax.attribute(named: "Temporal", in: variable.attributes) != nil { return .temporal }
@@ -316,7 +338,7 @@ package enum WiredSystemSyntax {
         var claims: [System.Claim] = []
         for item in system.memberBlock.members {
             guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
-            if let kind = claimKind(variable) {
+            if let kind = try claimKind(variable) {
                 guard variable.bindings.count == 1, let binding = variable.bindings.first,
                       let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                       let body = singleExpression(binding) else {

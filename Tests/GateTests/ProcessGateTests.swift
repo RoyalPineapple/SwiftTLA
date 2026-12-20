@@ -164,3 +164,27 @@ import Testing
         #expect(String(decoding: bytes, as: UTF8.self) == place)
     }
 }
+
+extension ProcessGateTests {
+    @Test func aHelperCanReadPositionsButCannotUseStateToChangeTheFamily() throws {
+        let source = """
+            @TLAModel struct Team {
+                private(set) var count = 0
+                var team: Set<Int> { [1, 2] }
+                var finished: Bool { positionDomain == team && team.allSatisfy { id in position[id] == .finished } }
+                @Process private static func run(@In(\\Self.team) id: Int) async throws {
+                    try await advance()
+                }
+                @Step private mutating func advance() { count += 1 }
+                @Invariant var complete: Bool { !finished || count == 2 }
+            }
+            """
+        let result = Gate.check(source: source, file: "Team.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("DOMAIN position = team"))
+        let changing = source.replacingOccurrences(of: "[1, 2]", with: "[1, count]")
+        let invalid = Gate.check(source: changing, file: "Team.swift")
+        #expect(invalid.diagnostics.contains { $0.message.contains("constants and settings, not state") })
+    }
+}

@@ -1916,8 +1916,8 @@ package struct RefinementSearch {
         }
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], projections _field3: (()) throws -> [Int], fairnessCount _field4: (()) throws -> Int, scope _field5: (()) throws -> Scope, fairnessUnavailable _field6: (()) throws -> Bool, phase _field7: @escaping (_Source) throws -> Phase, verdict _field8: @escaping (_Source) throws -> Verdict, initial _field9: @escaping (_Source) throws -> Int, source _field10: @escaping (_Source) throws -> Int, edge _field11: @escaping (_Source) throws -> Int, condition _field12: @escaping (_Source) throws -> Int, approvedEdges _field13: @escaping (_Source) throws -> Int, approvedConditions _field14: @escaping (_Source) throws -> Int, approvedProbes _field15: @escaping (_Source) throws -> Int, rejectedEdge _field16: @escaping (_Source) throws -> Int, rejectedCondition _field17: @escaping (_Source) throws -> Int, behaviorAnswer _field18: @escaping (_Source) throws -> Int,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], projections _field3: (()) throws -> [Int], fairnessCount _field4: (()) throws -> Int, scope _field5: (()) throws -> Scope, fairnessUnavailable _field6: (()) throws -> Bool, phase _field7: @escaping (_Source) throws -> Phase, verdict _field8: @escaping (_Source) throws -> Verdict, initial _field9: @escaping (_Source) throws -> Int, source _field10: @escaping (_Source) throws -> Int, edge _field11: @escaping (_Source) throws -> Int, condition _field12: @escaping (_Source) throws -> Int, approvedEdges _field13: @escaping (_Source) throws -> Int, approvedConditions _field14: @escaping (_Source) throws -> Int, approvedProbes _field15: @escaping (_Source) throws -> Int, rejectedEdge _field16: @escaping (_Source) throws -> Int, rejectedCondition _field17: @escaping (_Source) throws -> Int, behaviorAnswer _field18: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(initialAllowed: _field0(()), offsets: _field1(()), targets: _field2(()), projections: _field3(()), fairnessCount: _field4(()), scope: _field5(()), fairnessUnavailable: _field6(()))
@@ -1941,7 +1941,7 @@ package struct RefinementSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("RefinementSearch")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("RefinementSearch")
     }
 
     func _swiftTLAChecks_scanInitial() throws {

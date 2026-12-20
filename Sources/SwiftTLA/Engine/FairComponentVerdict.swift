@@ -1328,8 +1328,8 @@ package struct FairComponentVerdict {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], conditionCount _field3: (()) throws -> Int, strong _field4: (()) throws -> [Bool], takes _field5: (()) throws -> [Bool], enabled _field6: (()) throws -> [Bool], condition _field7: @escaping (_Source) throws -> Int, failing _field8: @escaping (_Source) throws -> Int, remaining _field9: @escaping (_Source) throws -> Set<Int>, verdict _field10: @escaping (_Source) throws -> Verdict, pc _field11: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], conditionCount _field3: (()) throws -> Int, strong _field4: (()) throws -> [Bool], takes _field5: (()) throws -> [Bool], enabled _field6: (()) throws -> [Bool], condition _field7: @escaping (_Source) throws -> Int, failing _field8: @escaping (_Source) throws -> Int, remaining _field9: @escaping (_Source) throws -> Set<Int>, verdict _field10: @escaping (_Source) throws -> Verdict, pc _field11: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(nodeCount: _field0(()), offsets: _field1(()), targets: _field2(()), conditionCount: _field3(()), strong: _field4(()), takes: _field5(()), enabled: _field6(()))
@@ -1353,7 +1353,7 @@ package struct FairComponentVerdict {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("FairComponentVerdict")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("FairComponentVerdict")
     }
 
     func _swiftTLAChecks_checkStrong() throws {

@@ -560,6 +560,13 @@ package struct StructModelSyntax {
         member.decl.as(VariableDeclSyntax.self).map { DeclSyntax(Self.withoutPrivateAccess($0)) } ?? member.decl
     }
 
+    /// The same position type used by the process loader. Explicit refinements can change
+    /// the waiting step of each family member when they translate one algorithm into another.
+    package var refinementPositionType: String? {
+        guard let parameter = process?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
+        return "[\(parameter.type.trimmedDescription): Position]"
+    }
+
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
     package func generatedDeclarations() -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
@@ -613,7 +620,7 @@ package struct StructModelSyntax {
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
-                procedures: procedures.map(\.function), throwing: throwingMethods)
+                procedures: procedures.map(\.function), throwing: throwingMethods, mapsPosition: refinementPositionType != nil)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

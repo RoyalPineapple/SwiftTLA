@@ -82,9 +82,13 @@ extension IRProgram {
                 }
                 return (slot.reference.name, name)
             }
+            let full = refinement.destination == .model
+            let mapsPosition = full ? refinement.state.contains { $0.fieldName == "position" } : target.includesControl
             let fields = target.program.layout.variables.compactMap { slot -> (String, String)? in
                 if slot.declaration.origin == .source { return (slot.declaration.name, slot.formalName) }
-                if target.includesControl, slot.declaration.origin == .programCounter { return (slot.formalName, slot.formalName) }
+                if mapsPosition, slot.declaration.origin == .programCounter {
+                    return (full ? "position" : slot.formalName, slot.formalName)
+                }
                 return nil
             }
             func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, TLAExpressionSource)] {
@@ -99,11 +103,24 @@ extension IRProgram {
             // The target tells us which initializer arguments are settings, even when a state
             // property happens to be mapped to a constant.
             let settingNames = Set(targetParameters.map(\.0))
-            let full = refinement.destination == .model
             let parameters = full ? refinement.state.filter { settingNames.contains($0.fieldName) } : refinement.parameters
             let state = full ? refinement.state.filter { !settingNames.contains($0.fieldName) } : refinement.state
             let mappedParameters = try substitutions(parameters, targetParameters)
-            let mappedState = try substitutions(state, fields)
+            var mappedState = try substitutions(state, fields)
+            if full {
+                for slot in target.program.layout.variables where !slot.exposesPublicState {
+                    if mapsPosition, slot.declaration.origin == .programCounter { continue }
+                    guard let source = layout.variables.first(where: {
+                        $0.declaration.origin == slot.declaration.origin && $0.declaration.name == slot.declaration.name
+                    }), let type = variableTypes[source.id], type == target.program.variableTypes[slot.id] else {
+                        throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering,
+                            path: "refinements." + refinement.name, expected: slot.declaration.name, actual: "no matching generated field",
+                            nextSafeAction: "Keep the same process position, saved values and pending outputs on both sides.")
+                    }
+                    let value = IRExpr(operation: .stateVariable(source.id), resultType: type, children: [])
+                    mappedState.append((slot.formalName, try generatedModelOperand(.init(expression: value, enabledActions: []))))
+                }
+            }
             let values = try parameters.map { binding in
                 if full {
                     try requireImmutableDomain(binding.value.expression, path: "refinements.\(refinement.name).\(binding.fieldName)")

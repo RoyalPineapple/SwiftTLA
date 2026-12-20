@@ -31,6 +31,7 @@ private struct DeclarationFacts {
     let hasState: Bool
     let hasMachine: Bool
     let projectsState: Bool
+    let carriesStorage: Bool
     let configured: Bool
     let stateIdentityFields: [String]
     let stateFormalNames: [(field: String, formal: String)]
@@ -60,7 +61,8 @@ private struct DeclarationFacts {
         }
         hasState = !model.program.layout.variables.isEmpty
         hasMachine = model.hasMachine
-        projectsState = hasMachine && hasState && model.program.layout.variables.allSatisfy(\.exposesPublicState)
+        projectsState = hasMachine && hasState
+        carriesStorage = model.program.layout.variables.contains { !$0.exposesPublicState }
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateFormalNames = model.authoredStateFormalNames
@@ -240,9 +242,11 @@ extension ModelExpansion {
             view = declaration
         }
         let facts = declarationFacts(view, ownPart: ownPart)
-        let initializers = try modelInitializers(model, projectsState: !ownPart && facts?.projectsState == true)
         guard facts?.loadsAuthoredState == true,
-              let syntax = try StructModelSyntax.read(view) else { return initializers }
+              let syntax = try StructModelSyntax.read(view) else { return try modelInitializers(model) }
+        let initializers = try modelInitializers(model, projectsState: !ownPart && facts?.projectsState == true,
+            positionType: !ownPart && facts?.carriesStorage == true ? syntax.refinementPositionType : nil,
+            carriesStorage: facts?.carriesStorage == true)
         return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
@@ -273,12 +277,13 @@ extension ModelExpansion {
             return (file, line)
         }
         let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
-        // Resolve this name in the model's module. The record lists Swift names, so even private
-        // declarations and models renamed with @TLAName can find their own entry.
+        // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
+        let module = line(Syntax(model))?.file.split(separator: "/").first.map(String.init)
+        let key = "_record_" + (module ?? "")
         let record: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord.models.contains(\(literal: model.name.sourceIdentifierName))
+                SwiftTLAGateRecord().\(raw: key).contains(\(literal: model.name.sourceIdentifierName))
             }
             """
         return [DeclSyntax(stringLiteral: source), record]

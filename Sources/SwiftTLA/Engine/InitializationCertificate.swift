@@ -1433,8 +1433,8 @@ package struct InitializationCertificate {
         self.pc = pc
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _: _Source.Type, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], position _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, candidate _field10: @escaping (_Source) throws -> Int, reason _field11: @escaping (_Source) throws -> Int, offendingEntry _field12: @escaping (_Source) throws -> Int, offender _field13: @escaping (_Source) throws -> Int, pc _field14: @escaping (_Source) throws -> Location,
+    static func _swiftTLAProject<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], position _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, candidate _field10: @escaping (_Source) throws -> Int, reason _field11: @escaping (_Source) throws -> Int, offendingEntry _field12: @escaping (_Source) throws -> Int, offender _field13: @escaping (_Source) throws -> Int, pc _field14: @escaping (_Source) throws -> Location,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), declared: _field1(()), entries: _field2(()), offsets: _field3(()), reads: _field4(()), complete: _field5(()), independent: _field6(()))
@@ -1458,7 +1458,7 @@ package struct InitializationCertificate {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord.models.contains("InitializationCertificate")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("InitializationCertificate")
     }
 
     func _swiftTLAChecks_admit() throws {
