@@ -26,25 +26,27 @@ package struct TokenRingModel {
 
     @TLAName("CreateToken") @Action mutating func createToken() throws {
         try #when(counters[0] == counters[nodeCount - 1])
-        counters[0] = (counters[nodeCount - 1] + 1) % counterModulus
+        counters[0] = (counters[0] + 1) % counterModulus
     }
 
-    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) i: Int) throws {
-        try #when(counters[i] != counters[i - 1])
-        counters[i] = counters[i - 1]
+    @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
+        try #when(counters[node] != counters[node - 1])
+        counters[node] = counters[node - 1]
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        Set(counters.keys) == Set(nodes) && nodes.allSatisfy { node in (0..<counterModulus).contains(counters[node]) }
+        Set(counters.keys) == Set(nodes) && counters.values.allSatisfy { (0..<counterModulus).contains($0) }
     }
 
-    /// Upstream `UniqueToken`: the counters read c, ..., c, c - 1, ..., c - 1 for some split, modulo M.
+    // A single boundary separates the current value from its predecessor.
     var uniqueToken: Bool {
-        (0...nodeCount).contains { split in
-            (0..<split).allSatisfy { i in counters[i] == counters[0] }
-                && (split..<nodeCount).allSatisfy { i in counters[i] == (counters[0] - 1 + counterModulus) % counterModulus }
+        let current = counters[0]
+        let previous = current == 0 ? counterModulus - 1 : current - 1
+        return (0...nodeCount).contains { split in
+            (0..<split).allSatisfy { counters[$0] == current }
+                && (split..<nodeCount).allSatisfy { counters[$0] == previous }
         }
     }
 

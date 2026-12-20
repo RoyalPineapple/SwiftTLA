@@ -16,7 +16,7 @@ package struct SafraTerminationDetectionModel {
         package let color: Color
     }
 
-    @TLAName("N") package let n: Int
+    @TLAName("N") package let nodeCount: Int
 
     private(set) package var active: TotalMap<Int, Bool>
     private(set) package var color: TotalMap<Int, Color>
@@ -24,29 +24,30 @@ package struct SafraTerminationDetectionModel {
     private(set) package var pending: TotalMap<Int, Int>
     private(set) package var token: Token
 
-    init(n: Int) {
-        self.n = n
-        active = #anyOf(TotalMap.all(from: 0..<n, to: [true, false]))
-        color = #anyOf(TotalMap.all(from: 0..<n, to: Color.allCases))
-        counter = TotalMap(keys: 0..<n, repeating: 0)
-        pending = TotalMap(keys: 0..<n, repeating: 0)
-        token = #anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
+    init(nodeCount: Int) {
+        self.nodeCount = nodeCount
+        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(TotalMap.all(from: 0..<nodeCount, to: Color.allCases))
+        counter = TotalMap(keys: 0..<nodeCount, repeating: 0)
+        pending = TotalMap(keys: 0..<nodeCount, repeating: 0)
+        token = #anyOf(Set((0..<nodeCount).map { position in Token(pos: position, q: 0, color: Color.black) }))
     }
 
-    var nodes: Range<Int> { 0..<n }
-    var passers: Range<Int> { 1..<n }
+    var nodes: Range<Int> { 0..<nodeCount }
+    var passers: Range<Int> { 1..<nodeCount }
 
-    @Assumption var validPopulation: Bool { n > 0 }
+    @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
         try #when(token.pos == 0 && (token.color == .black || color[0] == .black || counter[0] + token.q > 0))
-        token = Token(pos: n - 1, q: 0, color: .white)
+        token = Token(pos: nodeCount - 1, q: 0, color: .white)
         color[0] = .white
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
         try #when(!active[node] && token.pos == node)
-        token = Token(pos: node - 1, q: token.q + counter[node], color: color[node] == .black ? .black : token.color)
+        let nextColor = color[node] == .black ? Color.black : token.color
+        token = Token(pos: node - 1, q: token.q + counter[node], color: nextColor)
         color[node] = .white
     }
 
@@ -79,7 +80,7 @@ package struct SafraTerminationDetectionModel {
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         Set(active.keys) == Set(nodes) && Set(color.keys) == Set(nodes)
             && Set(counter.keys) == Set(nodes) && Set(pending.keys) == Set(nodes)
-            && nodes.allSatisfy { node in pending[node] >= 0 } && nodes.contains(token.pos)
+            && pending.values.allSatisfy { $0 >= 0 } && nodes.contains(token.pos)
     }
 
     var inFlight: Int { sum(pending, over: Set(nodes)) }
@@ -87,18 +88,20 @@ package struct SafraTerminationDetectionModel {
         token.pos == 0 && token.color == .white && token.q + counter[0] == 0
             && color[0] == .white && !active[0]
     }
-    var passed: Range<Int> { (token.pos + 1)..<n }
+    var passed: Range<Int> { (token.pos + 1)..<nodeCount }
     var remaining: ClosedRange<Int> { 0...token.pos }
 
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool {
-        !detected || (inFlight == 0 && nodes.allSatisfy { node in !active[node] })
+        !detected || (inFlight == 0 && active.values.allSatisfy { !$0 })
     }
+    var probeIsAccurate: Bool {
+        passed.allSatisfy { !active[$0] }
+            && token.q == (token.pos == nodeCount - 1 ? 0 : sum(counter, over: Set(passed)))
+    }
+
     @TLAName("Inv") @Invariant var invariant: Bool {
         inFlight == sum(counter, over: Set(nodes))
-            && ((passed.allSatisfy { node in !active[node] }
-                    && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed))))
-                || sum(counter, over: Set(remaining)) + token.q > 0
-                || remaining.contains { node in color[node] == .black }
-                || token.color == .black)
+            && (probeIsAccurate || sum(counter, over: Set(remaining)) + token.q > 0
+                || remaining.contains { color[$0] == .black } || token.color == .black)
     }
 }
