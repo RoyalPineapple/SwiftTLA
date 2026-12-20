@@ -147,7 +147,7 @@ extension SwiftBackend {
             // for an action, which no output carries.
             let payload = "_OutputPayload_\(line)"
             outputProbes.append("""
-            public enum \(payload): SwiftTLA._SystemOutputPayloadProbe {
+            nonisolated public enum \(payload): SwiftTLA._SystemOutputPayloadProbe {
                 public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().\(publicName))
             }
             """)
@@ -349,7 +349,7 @@ extension SwiftBackend {
 
                 /// The values each passed-through effect carries, as the member's own family gives them.
                 @dynamicMemberLookup
-                public struct _Payload {
+                nonisolated public struct _Payload {
                     public init() {}
                     \(payloads.joined(separator: "\n"))
                     public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
