@@ -169,7 +169,7 @@ struct FairComponentVerdictModelTests {
         var generator = SeededGenerator(state: 0xC0_3D1C8)
         for _ in 0..<60 {
             let problem = ComponentProblem.random(using: &generator)
-            let report = try FairComponentVerdict.Machine.ValidationScenario.run(
+            let report = try CheckRequest<FairComponentVerdict.Machine>(
                 "verdict", configuration: problem.configuration,
                 checking: Set(FairComponentVerdict.Machine.Property.allCases)).checkReport(maximumStates: 10_000)
             guard case .exhausted(let reached) = report.outcome else {
