@@ -24,7 +24,7 @@ struct HelperFacts {
     }
 }
 
-/// Member calls written one after another in a step, `try bell.press(); try chime.hear()`.
+/// Member calls written one after another at the top of an action, `try bell.press(); try chime.hear()`.
 ///
 /// A step that says no must leave the model as it was, so every `try #when` comes before the
 /// step's first assignment. A member's checks come first in its own action, but a second call's
@@ -71,8 +71,9 @@ struct CallOrder {
             let rest = Array(call.statements.dropFirst(first.count))
             if let earlier = written.first?.by ?? trap?.call {
                 if rest.contains(where: \.refuses) {
-                    throw Refusal(message: "`\(call.text)` decides inside an `if` whether to say no, so its checks cannot run "
-                        + "before `\(earlier.text)`. Call `\(call.text)` first.", span: call.span)
+                    throw Refusal(message: "`\(call.text)` can say no after its first lines (inside an `if`, or in the "
+                        + "method that takes its outputs), so its checks cannot run before `\(earlier.text)`. "
+                        + "Call `\(call.text)` first.", span: call.span)
                 }
                 let reads = read(Array(first))
                 if let clash = written.first(where: { reads.contains($0.field) }) {

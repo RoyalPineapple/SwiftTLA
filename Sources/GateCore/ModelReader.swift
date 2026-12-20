@@ -606,7 +606,7 @@ struct ModelReader {
                 if let mark = function.attributes.attribute(Vocabulary.fair) {
                     fairness = mark.argumentList?.first?.expression.trimmedDescription == ".strong" ? .strong : .weak
                 }
-                let read = try statements.read(body.statements, &scope)
+                let read = try statements.read(body.statements, &scope, action: true)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try rename(function.attributes, expressions)), parameters: parameters,

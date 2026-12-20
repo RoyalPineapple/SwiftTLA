@@ -72,9 +72,19 @@ struct IndependentMemberCheckTests {
     @Test func aCheckInsideAnIfIsRefusedAtTheCall() throws {
         let found = try Self.refusals(replacing: "try #when(count < 2)\n        count += 1",
                                       with: "if count > 0 { try #when(count < 2) }\n        count += 1")
-        #expect(found.map(\.message) == ["`counter.add()` decides inside an `if` whether to say no, so its checks "
-            + "cannot run before `lamp.flip()`. Call `counter.add()` first."], "\(found)")
+        #expect(found.map(\.message) == ["`counter.add()` can say no after its first lines (inside an `if`, or in the "
+            + "method that takes its outputs), so its checks cannot run before `lamp.flip()`. Call `counter.add()` first."],
+            "\(found)")
         #expect(found.first?.at == "counter.add()")
+    }
+
+    /// Mutation: the calls sit inside an `if`. Running code moves checks only at the top of an action, so the gate
+    /// does too, and the one-body rule holds.
+    @Test func callsInsideAnIfKeepTheOneBodyRule() throws {
+        let found = try Self.refusals(replacing: "        try lamp.flip()\n        try counter.add()\n",
+                                      with: "        if lamp.flips >= 0 {\n            try lamp.flip()\n            try counter.add()\n        }\n")
+        #expect(found.map(\.message) == ["`try #when` comes before the first assignment: an action that says no must leave "
+            + "the model unchanged."], "\(found)")
     }
 
     /// Mutation: an assignment of the holder between the calls ends the run of calls; the rule for one body holds.
