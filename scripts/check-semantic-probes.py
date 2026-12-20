@@ -29,6 +29,8 @@ def cases():
            "Semantic probe · dictionary-subscript-updates · TLC=completed")
     yield ("HelperFunctionTLCTests/localArraySubscripts",
            "Semantic probe · helper-local-array-subscripts · TLC=completed")
+    yield ("TotalMapReadingTests/tlcAgreesForPresentKeys",
+           "Semantic probe · total-map-present-keys · TLC=completed")
     yield ("OrderedSelectionTLCTests/checksFirstMatch", "Semantic probe · ordered-selection · TLC=completed")
     for method, engine in (("checksDependencyOrder", "dependency-order"),
                            ("checksInitializationCertificate", "initialization-certificate"),

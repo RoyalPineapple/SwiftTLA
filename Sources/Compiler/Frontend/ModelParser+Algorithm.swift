@@ -1193,7 +1193,13 @@ extension ParserSession {
            case .dictionary = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
            let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),
            case .functionApply(_, let key) = decodeTypedFacadeValue(expression, scope: scope) {
-            return decodesHelperBody ? .dictionaryEntry(base: base, key: key) : .function(base: base, key: key)
+            if decodesHelperBody {
+                switch declaredSwiftType(subscriptCall.calledExpression, scope: scope) {
+                case .swiftDictionary?, .formalDictionary?: return .dictionaryEntry(base: base, key: key)
+                default: break
+                }
+            }
+            return .function(base: base, key: key)
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
            case .array = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
