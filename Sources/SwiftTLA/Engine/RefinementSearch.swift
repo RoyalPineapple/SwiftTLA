@@ -852,6 +852,14 @@ package struct RefinementSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.verdict, RefinementSearch.Machine._nativeFormalVisit23)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "RefinementSearch.swift", line: 212, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
+                "answerFairBehavior": .init(file: "RefinementSearch.swift", line: 204, column: 5, endLine: 209, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
+                "answerFairness": .init(file: "RefinementSearch.swift", line: 184, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
+                "answerTransition": .init(file: "RefinementSearch.swift", line: 170, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
+                "scanEdge": .init(file: "RefinementSearch.swift", line: 145, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
+                "scanInitial": .init(file: "RefinementSearch.swift", line: 133, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

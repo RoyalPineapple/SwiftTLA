@@ -974,6 +974,27 @@ struct SimulationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.tracesDone, SimulationControl.Machine._nativeFormalVisit4)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["admitInitial": .init(file: "SimulationControl.swift", line: 104, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "continueRun": .init(file: "SimulationControl.swift", line: 238, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "deadEnd": .init(file: "SimulationControl.swift", line: 194, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "deadlock": .init(file: "SimulationControl.swift", line: 187, column: 5, endLine: 192, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "finishAdmission": .init(file: "SimulationControl.swift", line: 121, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "finishFailure": .init(file: "SimulationControl.swift", line: 226, column: 5, endLine: 230, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "finishInconclusive": .init(file: "SimulationControl.swift", line: 213, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "initialFailure": .init(file: "SimulationControl.swift", line: 115, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "initialViolation": .init(file: "SimulationControl.swift", line: 109, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "inspectAction": .init(file: "SimulationControl.swift", line: 163, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "noInitialStates": .init(file: "SimulationControl.swift", line: 126, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "reachMaximumDepth": .init(file: "SimulationControl.swift", line: 201, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "reportFailure": .init(file: "SimulationControl.swift", line: 232, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "returnResult": .init(file: "SimulationControl.swift", line: 243, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "startTrace": .init(file: "SimulationControl.swift", line: 132, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "step": .init(file: "SimulationControl.swift", line: 172, column: 5, endLine: 178, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "successorViolation": .init(file: "SimulationControl.swift", line: 180, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "temporalViolation": .init(file: "SimulationControl.swift", line: 219, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                "walkFailure": .init(file: "SimulationControl.swift", line: 207, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

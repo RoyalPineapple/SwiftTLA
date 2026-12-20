@@ -58,7 +58,7 @@ public macro check<Model: ModelDefinition>(
 /// init builds its members. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)
 public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
-    _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any...,
+    _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
     maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>

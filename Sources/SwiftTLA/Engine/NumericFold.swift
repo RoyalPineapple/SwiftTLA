@@ -457,6 +457,11 @@ package struct NumericFold {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.total, NumericFold.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "NumericFold.swift", line: 114, column: 5, endLine: 114, endColumn: 74, fileID: "SwiftTLA/NumericFold.swift"),
+                "accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
+                "cancel": .init(file: "NumericFold.swift", line: 81, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

@@ -645,6 +645,14 @@ struct BipartiteMatching {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.walker, BipartiteMatching.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "BipartiteMatching.swift", line: 193, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "augment": .init(file: "BipartiteMatching.swift", line: 174, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "descend": .init(file: "BipartiteMatching.swift", line: 164, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "finish": .init(file: "BipartiteMatching.swift", line: 130, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "nextLeft": .init(file: "BipartiteMatching.swift", line: 118, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                "scan": .init(file: "BipartiteMatching.swift", line: 135, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
