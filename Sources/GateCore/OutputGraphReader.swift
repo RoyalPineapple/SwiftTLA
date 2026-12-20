@@ -10,14 +10,16 @@ public enum OutputGraphReader {
     public struct Reading: Sendable {
         public let model: String
         public let outputs: [String]
-        public let actions: [String: OwnedOutputGraph.Reach]
+        /// Each `@Action`, in the order written.
+        public let actions: [(name: String, reach: OwnedOutputGraph.Reach)]
         public let handlers: [OwnedOutputGraph.Handler]
         /// The type of each owned member, by property.
         public let memberTypes: [String: String]
 
         /// The graph, with each owned member's graph from `members`, by property.
         public func graph(members: [String: @Sendable () -> OwnedOutputGraph]) -> OwnedOutputGraph {
-            OwnedOutputGraph(model: model, outputs: outputs, actions: actions, handlers: handlers, members: members)
+            OwnedOutputGraph(model: model, outputs: outputs, actions: Dictionary(actions, uniquingKeysWith: { first, _ in first }),
+                             handlers: handlers, members: members)
         }
     }
 
@@ -53,10 +55,7 @@ public enum OutputGraphReader {
                          calls: calls.sorted { $0.joined(separator: ".") < $1.joined(separator: ".") }
                              .map { .init(member: $0[0], action: $0[1]) })
         }
-        var actions: [String: OwnedOutputGraph.Reach] = [:]
-        for function in functions where isAction(function) {
-            actions[function.name.text] = reach(of: function.body.map { [Syntax($0)] } ?? [])
-        }
+        let actions = functions.filter(isAction).map { ($0.name.text, reach(of: $0.body.map { [Syntax($0)] } ?? [])) }
         let taken = handlers.filter { owned[$0.member] != nil }.map { handler in
             OwnedOutputGraph.Handler(member: handler.member, method: handler.method.name.text, arms: arms(of: handler.method).map { arm in
                 let place = line(arm.site)

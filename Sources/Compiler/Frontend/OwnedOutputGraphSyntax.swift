@@ -21,7 +21,7 @@ package enum OwnedOutputGraphSyntax {
             let calls = reach.calls.map { ".init(member: \(String(reflecting: $0.member)), action: \(String(reflecting: $0.action)))" }
             return ".init(emits: [\(text(reach.emits))], calls: [\(calls.joined(separator: ", "))])"
         }
-        let actions = reading.actions.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(source($0.value))" }
+        let actions = reading.actions.map { "\(String(reflecting: $0.name)): \(source($0.reach))" }
         let handlers = reading.handlers.map { handler in
             let arms = handler.arms.map { arm in
                 ".init(cases: \(arm.cases.map { "[\(text($0))]" } ?? "nil"), reach: \(source(arm.reach)), "
