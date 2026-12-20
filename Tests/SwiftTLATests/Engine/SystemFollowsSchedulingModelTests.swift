@@ -14,7 +14,7 @@ struct SystemFollowsSchedulingModelTests {
     private typealias Model = SwiftTLAEngineModels.SystemScheduling
 
     /// The model's configuration for the system `Spec`: its boxes, its wires and how many messages each wire's queue
-    /// holds. No wire drops or fails a refused message: it waits.
+    /// holds. A refused message waits, and `NoUnacceptedMessage` fails.
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
         // A handler can send and receive even when the parent has no stored state or actions.
@@ -24,7 +24,6 @@ struct SystemFollowsSchedulingModelTests {
         let receivers = wires.map { ($0.carried == nil ? parent : $0.linkedMember) + 1 }
         return .init(boxes: boxes, senders: wires.map { $0.sender + 1 }, receivers: receivers,
                      processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
-                     discarding: [], failing: [],
                      capacities: SystemMachine<Spec>.capacities, oldestFirst: false)
     }
 
@@ -100,11 +99,15 @@ struct SystemFollowsSchedulingModelTests {
             let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
             let ready = Set(answers.indices.filter { $0 >= wires && answers[$0].taken }.map { $0 + 1 })
             let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count), accepting: accepting,
-                                             replies: answers.map(\.reply), discarding: configuration.discarding,
-                                             ready: ready, processes: configuration.processes,
-                                             capacities: configuration.capacities)
+                                             replies: answers.map(\.reply), ready: ready,
+                                             processes: configuration.processes, capacities: configuration.capacities)
             let state = try system.describeForReport(snapshot)
             #expect(SystemMachine<Spec>.numbers(of: taken) == enabled, "\(state)")
+            // A receiver refuses the message at the front exactly when the model calls it unaccepted.
+            let lengths = snapshot.queues.map(\.count)
+            #expect(try system.refusesAFront() == (1..<wires + 1).contains {
+                Model.isUnaccepted(queued: lengths[$0 - 1], accepted: accepting.contains($0))
+            }, "\(state)")
             // Idle exactly when the model says so: no message waits, no inside step is enabled, every member is idle.
             let membersIdle = try Spec.members.indices.allSatisfy { try Spec.members[$0].idle(snapshot.members[$0]) }
             #expect(try system.isIdle == Model.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,

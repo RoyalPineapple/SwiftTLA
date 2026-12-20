@@ -385,18 +385,6 @@ extension ModelType {
 }
 
 extension Expr {
-    /// A literal or an enum case: its value is in the source.
-    var isWrittenOut: Bool {
-        switch kind {
-        case .bool, .int, .string: true
-        case .enumCase:
-            if case .enumeration(let declared) = type { !declared.tagged } else { false }
-        default: false
-        }
-    }
-}
-
-extension Expr {
     /// The value of `3` or `-3` as written.
     fileprivate var writtenNumber: Int? {
         switch kind {

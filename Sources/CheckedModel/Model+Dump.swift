@@ -38,6 +38,10 @@ extension Model {
             let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
             lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift): \(steps)")
         }
+        for take in takes {
+            lines.append("take \(take.name.swift) from \(fields[take.field.index].name.swift)\(take.path)")
+            lines += text(take.body, [], indent: 1)
+        }
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
         }

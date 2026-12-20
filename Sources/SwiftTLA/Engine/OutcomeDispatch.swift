@@ -1156,6 +1156,18 @@ package struct OutcomeDispatch {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_visit(succeeds: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .visiting && visited < alternatives)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(phase == .visiting && visited == alternatives)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension OutcomeDispatch.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

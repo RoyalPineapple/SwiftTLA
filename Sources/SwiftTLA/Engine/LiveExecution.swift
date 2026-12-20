@@ -1222,6 +1222,23 @@ package struct LiveExecution {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_begin(inDomain: @autoclosure () -> Bool) throws {
+        let inDomain = inDomain()
+        try SwiftTLA._when(phase != .running && Self.actorAdmission(stopped: phase == .stopped, inDomain: inDomain) == ActorAdmission.admit)
+    }
+
+    func _swiftTLAChecks_commit() throws {
+        try SwiftTLA._when(phase == .running && committed < stepLimit)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(phase == .running)
+    }
+
+    func _swiftTLAChecks_fail() throws {
+        try SwiftTLA._when(phase == .running)
+    }
 }
 
 extension LiveExecution.ActorAdmission: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -1737,6 +1737,14 @@ package struct TemporalPolicy {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_decide() throws {
+        try SwiftTLA._when(!finished)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(finished)
+    }
 }
 
 extension TemporalPolicy.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

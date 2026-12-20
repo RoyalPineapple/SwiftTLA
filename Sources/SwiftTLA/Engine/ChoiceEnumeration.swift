@@ -1107,6 +1107,18 @@ package struct ChoiceEnumeration {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_ask() throws {
+        try SwiftTLA._when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+    }
+
+    func _swiftTLAChecks_endRun() throws {
+        try SwiftTLA._when(phase == .running && offered[node - 1] == 0)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension ChoiceEnumeration.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

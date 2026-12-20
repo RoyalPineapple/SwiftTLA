@@ -1724,6 +1724,46 @@ package struct DependencyOrder {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_check() throws {
+        try SwiftTLA._when(pc == .check)
+    }
+
+    func _swiftTLAChecks_place() throws {
+        try SwiftTLA._when(pc == .place)
+    }
+
+    func _swiftTLAChecks_advance() throws {
+        try SwiftTLA._when(pc == .advance)
+    }
+
+    func _swiftTLAChecks_startCycle() throws {
+        try SwiftTLA._when(pc == .startCycle)
+    }
+
+    func _swiftTLAChecks_enterPath() throws {
+        try SwiftTLA._when(pc == .enterPath)
+    }
+
+    func _swiftTLAChecks_follow() throws {
+        try SwiftTLA._when(pc == .follow)
+    }
+
+    func _swiftTLAChecks_copy() throws {
+        try SwiftTLA._when(pc == .copy)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension DependencyOrder.Configuration {

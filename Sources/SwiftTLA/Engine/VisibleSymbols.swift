@@ -1818,6 +1818,42 @@ package struct VisibleSymbols {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_nextModule() throws {
+        try SwiftTLA._when(pc == .nextModule)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_nextLocal() throws {
+        try SwiftTLA._when(pc == .nextLocal)
+    }
+
+    func _swiftTLAChecks_nextEdge() throws {
+        try SwiftTLA._when(pc == .nextEdge)
+    }
+
+    func _swiftTLAChecks_nextMember() throws {
+        try SwiftTLA._when(pc == .nextMember)
+    }
+
+    func _swiftTLAChecks_qualify() throws {
+        try SwiftTLA._when(pc == .qualify)
+    }
+
+    func _swiftTLAChecks_intern() throws {
+        try SwiftTLA._when(pc == .intern)
+    }
+
+    func _swiftTLAChecks_insert() throws {
+        try SwiftTLA._when(pc == .insert)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension VisibleSymbols.Configuration {

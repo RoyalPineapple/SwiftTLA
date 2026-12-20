@@ -49,9 +49,20 @@ struct ProcessReader {
     /// One `try await step(...)` in the process.
     struct Site {
         let step: FunctionDeclSyntax, call: FunctionCallExprSyntax, result: Result, kept: Kept?
+        /// Inside a procedure: what each of its parameters was passed, as the process wrote it.
+        let aliases: [String: ExprSyntax]
         var exit: Exit = .plain(.finished)
         /// Which of the process's kept values this site sets.
         var local: Int?
+
+        /// The arguments the step is passed, with a procedure's parameters replaced by what the
+        /// procedure was passed.
+        var arguments: [(label: String?, value: ExprSyntax, node: LabeledExprSyntax)] {
+            call.arguments.map { argument in
+                let name = argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                return (argument.label?.text, name.flatMap { aliases[$0] } ?? argument.expression, argument)
+            }
+        }
     }
 
     /// A value the process keeps between steps. It is a field of the state, `nil` until the step
@@ -77,7 +88,8 @@ struct ProcessReader {
 
     /// Reads the order of the steps. `family` is the process's parameter, read by the caller.
     func shape(
-        _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax], name: Name
+        _ process: FunctionDeclSyntax, family: Model.Parameter?, steps: [String: FunctionDeclSyntax],
+        procedures: [String: FunctionDeclSyntax], name: Name
     ) throws(Refusal) -> Shape {
         let form = "A process is `@Process static func name() async throws`, with at most one `@In` parameter for a family."
         guard process.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
@@ -97,12 +109,25 @@ struct ProcessReader {
         }
         let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
-        var flow = Flow(reader: self, steps: steps)
+        var flow = Flow(reader: self, steps: steps, procedures: procedures)
         let entry = flow.resolve(try flow.sequence(Array(body.statements), then: .finished, breakTo: nil))
-        // Reading order is the order the steps are written in.
-        let order = flow.sites.indices.sorted {
-            flow.sites[$0].call.positionAfterSkippingLeadingTrivia < flow.sites[$1].call.positionAfterSkippingLeadingTrivia
+        let idle = (Array(steps.values) + Array(procedures.values)).filter { !flow.awaited.contains($0.name.text) }
+        if let first = idle.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
+            throw expressions.refuse(first.name, "The process never awaits `\(first.name.text)`, so it never runs.")
         }
+        // Reading order: the order a run meets the steps, with a procedure's steps where it is
+        // awaited, and the way a test takes when true first.
+        var order: [Int] = []
+        var waiting = [entry]
+        while let next = waiting.popLast() {
+            guard case .site(let index) = flow.resolve(next), !order.contains(index) else { continue }
+            order.append(index)
+            switch flow.sites[index].exit {
+            case .plain(let after): waiting.append(after)
+            case .decision(let yes, let no): waiting += [no, yes]
+            }
+        }
+        order += flow.sites.indices.filter { !order.contains($0) }
         var renumbered: [Int: Int] = [:]
         for (new, old) in order.enumerated() { renumbered[old] = new }
         func moved(_ next: Next) -> Next {
@@ -272,7 +297,7 @@ struct ProcessReader {
                 }
                 var result: [Stmt] = [.when(waiting, at)]
                 // The kept values this call passes on, by the names the process gave them.
-                let named = Set(site.call.arguments.tokens(viewMode: .sourceAccurate).map(\.text))
+                let named = Set(site.arguments.flatMap { $0.value.tokens(viewMode: .sourceAccurate).map(\.text) })
                 for (local, value) in shape.locals.enumerated() where named.contains(value.name) {
                     let whole = kept(local).value
                     let read = try built(at) { () throws(Expr.Malformed) -> Expr in
@@ -296,20 +321,20 @@ struct ProcessReader {
     /// The step's parameters, each a local holding what the process passed.
     private func bind(_ site: Site, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let parameters = Array(site.step.signature.parameterClause.parameters)
-        let arguments = Array(site.call.arguments)
+        let arguments = site.arguments
         guard parameters.count == arguments.count else {
             throw expressions.refuse(site.call, "Pass one value for each parameter of `\(site.step.name.text)`.")
         }
         var bound: [Stmt] = []
         for (parameter, argument) in zip(parameters, arguments) {
             let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-            guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
+            guard argument.label == label else { throw expressions.refuse(argument.node, "The label here is `\(label ?? "_")`.") }
             let type = try TypeReader(expressions: expressions).read(parameter.type)
             // The argument is read before the parameter is named, so `step(id)` means the family's `id`.
-            let value = try expressions.read(argument.expression, &scope, expecting: type)
-            guard value.type == type else { throw expressions.refuse(argument, "This is \(value.type), not \(type).") }
+            let value = try expressions.read(argument.value, &scope, expecting: type)
+            guard value.type == type else { throw expressions.refuse(argument.node, "This is \(value.type), not \(type).") }
             let name = (parameter.secondName ?? parameter.firstName).text
-            bound.append(.local(scope.bind(name, type, at: expressions.span(parameter)), value, expressions.span(argument)))
+            bound.append(.local(scope.bind(name, type, at: expressions.span(parameter)), value, expressions.span(argument.node)))
         }
         return bound
     }
@@ -438,13 +463,21 @@ struct ProcessReader {
 private struct Flow {
     let reader: ProcessReader
     let steps: [String: FunctionDeclSyntax]
+    /// `async` methods that await steps. Each is awaited in one place, so its body is read
+    /// there, as if written in the process.
+    let procedures: [String: FunctionDeclSyntax]
     var sites: [ProcessReader.Site] = []
     var loops: [ProcessReader.Next?] = []
     var awaited: Set<String> = []
+    /// Where `return` goes: the end of the process, or after the procedure being read.
+    var returnTo: ProcessReader.Next = .finished
+    /// The procedure being read: what each of its parameters was passed.
+    var aliases: [String: ExprSyntax] = [:]
 
-    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax]) {
+    init(reader: ProcessReader, steps: [String: FunctionDeclSyntax], procedures: [String: FunctionDeclSyntax]) {
         self.reader = reader
         self.steps = steps
+        self.procedures = procedures
     }
 
     var expressions: ExprReader { reader.expressions }
@@ -472,8 +505,8 @@ private struct Flow {
             return breakTo
         }
         if let returned = item.item.as(ReturnStmtSyntax.self) {
-            guard returned.expression == nil else { throw expressions.refuse(returned, "A process returns nothing.") }
-            return .finished
+            guard returned.expression == nil else { throw expressions.refuse(returned, "A process or procedure returns nothing.") }
+            return returnTo
         }
         if let loop = item.item.as(WhileStmtSyntax.self) {
             let form = "A process loops with `while true`, `while try await step()` or `while let value = try await step()`."
@@ -527,6 +560,7 @@ private struct Flow {
         if let wrapped = item.item.as(ExpressionStmtSyntax.self) { expression = wrapped.expression }
         guard let expression else { throw expressions.refuse(item, "This kind of statement is not in a process yet.") }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, then: next, breakTo: breakTo) }
+        if let entry = try procedure(expression, then: next) { return entry }
         let site = try waitingSite(expression, use: .plain)
         sites[site].exit = .plain(next)
         return .site(site)
@@ -550,16 +584,36 @@ private struct Flow {
         return .site(site)
     }
 
-    /// What the process does with what a step returns.
-    enum Use {
-        case plain
-        /// A Bool that picks the way on.
-        case decide
-        case keep(ProcessReader.Kept)
+    /// `try await procedure(...)`: its body, read where it is awaited. `nil` if this awaits no
+    /// procedure.
+    private mutating func procedure(_ expression: ExprSyntax, then next: ProcessReader.Next) throws(Refusal) -> ProcessReader.Next? {
+        guard let call = awaitedCall(expression), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
+            let procedure = procedures[callee.baseName.text], let body = procedure.body
+        else { return nil }
+        let name = callee.baseName.text
+        guard awaited.insert(name).inserted else {
+            throw expressions.refuse(call, "`\(name)` is awaited in one place in the process.")
+        }
+        let parameters = Array(procedure.signature.parameterClause.parameters)
+        guard parameters.count == call.arguments.count else {
+            throw expressions.refuse(call, "Pass one value for each parameter of `\(name)`.")
+        }
+        var passed: [String: ExprSyntax] = [:]
+        for (parameter, argument) in zip(parameters, call.arguments) {
+            let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+            guard argument.label?.text == label else { throw expressions.refuse(argument, "The label here is `\(label ?? "_")`.") }
+            var value = argument.expression
+            if let outer = value.as(DeclReferenceExprSyntax.self).flatMap({ aliases[$0.baseName.text] }) { value = outer }
+            passed[(parameter.secondName ?? parameter.firstName).text] = value
+        }
+        let saved = (returnTo, aliases)
+        defer { (returnTo, aliases) = saved }
+        (returnTo, aliases) = (next, passed)
+        return try sequence(Array(body.statements), then: next, breakTo: nil)
     }
 
-    /// `try await step(...)`: a new place where the process waits.
-    private mutating func waitingSite(_ expression: ExprSyntax, use: Use) throws(Refusal) -> Int {
+    /// The call under `try await`, if the expression is one.
+    private func awaitedCall(_ expression: ExprSyntax) -> FunctionCallExprSyntax? {
         var inner = expression
         var sawAwait = false
         while true {
@@ -570,10 +624,26 @@ private struct Flow {
                 sawAwait = true
             } else { break }
         }
-        guard sawAwait, let call = inner.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-            let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)
+        guard sawAwait, let call = inner.as(FunctionCallExprSyntax.self), call.trailingClosure == nil else { return nil }
+        return call
+    }
+
+    /// What the process does with what a step returns.
+    enum Use {
+        case plain
+        /// A Bool that picks the way on.
+        case decide
+        case keep(ProcessReader.Kept)
+    }
+
+    /// `try await step(...)`: a new place where the process waits.
+    private mutating func waitingSite(_ expression: ExprSyntax, use: Use) throws(Refusal) -> Int {
+        guard let call = awaitedCall(expression), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)
         else { throw expressions.refuse(expression, "A process awaits its steps: `try await step()`. Other statements are not in a process yet.") }
         let name = callee.baseName.text
+        if procedures[name] != nil {
+            throw expressions.refuse(call, "A procedure is awaited on its own line; it gives no value yet.")
+        }
         guard let step = steps[name] else {
             throw expressions.refuse(callee, "`\(name)` is not a `@Step` of this model; a process awaits only its steps.")
         }
@@ -596,7 +666,7 @@ private struct Flow {
             }
             kept = value
         }
-        sites.append(.init(step: step, call: call, result: result, kept: kept))
+        sites.append(.init(step: step, call: call, result: result, kept: kept, aliases: aliases))
         return sites.count - 1
     }
 }

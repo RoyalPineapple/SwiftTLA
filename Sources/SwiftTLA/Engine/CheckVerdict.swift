@@ -1650,6 +1650,18 @@ package struct CheckVerdict {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(report == .pending && recorded < maximumRequirements)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(report == .pending && recorded == maximumRequirements)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(report != .pending)
+    }
 }
 
 extension CheckVerdict.Observation: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

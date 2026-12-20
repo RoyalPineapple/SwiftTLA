@@ -24,6 +24,18 @@ public struct Model: Hashable, Sendable {
     public let actions: [Action]
     public let claims: [Claim]
     public let temporals: [Temporal]
+    /// The step that takes the message at the front of each queue, without the room check. A message waits for
+    /// good when its step is not possible: the built-in claim `NoUnacceptedMessage` says each nonempty queue's step is.
+    public let takes: [Take]
+
+    /// The step that takes the front message of a queue, as its receiver runs it. The queue is
+    /// `field`, or a property inside it along `path`, for a queue of a member that is a record.
+    public struct Take: Hashable, Sendable {
+        public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
+        public init(name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan) {
+            self.name = name; self.field = field; self.path = path; self.body = body; self.span = span
+        }
+    }
 
     /// A claim about each complete run. A parameter makes it one claim for every value.
     public struct Temporal: Hashable, Sendable {
@@ -143,9 +155,11 @@ public struct Model: Hashable, Sendable {
 
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
-        actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], processes: [Process] = []
+        actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
+        processes: [Process] = []
     ) throws(Expr.Malformed) {
         self.processes = processes
+        self.takes = takes
         self.settings = settings
         self.temporals = temporals
         self.helpers = helpers

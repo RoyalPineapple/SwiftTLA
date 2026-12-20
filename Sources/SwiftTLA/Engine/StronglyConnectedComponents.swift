@@ -1835,6 +1835,34 @@ package struct StronglyConnectedComponents {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_nextRoot() throws {
+        try SwiftTLA._when(pc == .nextRoot)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_discover() throws {
+        try SwiftTLA._when(pc == .discover)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_pop() throws {
+        try SwiftTLA._when(pc == .pop)
+    }
+
+    func _swiftTLAChecks_leave() throws {
+        try SwiftTLA._when(pc == .leave)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension StronglyConnectedComponents.Configuration {

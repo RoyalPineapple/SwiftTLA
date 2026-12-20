@@ -97,3 +97,46 @@ struct TallyWatcher {
 
     @Invariant var seesTheNewCount: Bool { seen == tally.count }
 }
+
+/// An asker whose question is answered by asking it to answer: a request and its answer, which end.
+@TLAModel(outputs: ExportAskerOut.self)
+struct ExportAsker {
+    private(set) var asked = 0
+    private(set) var answered = 0
+
+    @Action mutating func ask() throws {
+        try #when(asked < 2)
+        asked += 1
+        outputs.question()
+    }
+
+    @Action mutating func answer() {
+        answered += 1
+        outputs.answer()
+    }
+}
+
+@Outputs enum ExportAskerOut: Hashable, Sendable { case question, answer }
+
+/// The holder answers each question by calling the asker again, and counts the answers. The same method takes both
+/// outputs, but only `.question` calls back, so the step ends: not a loop. States: asked = answered = heard = 0, 1, 2.
+/// Three.
+@TLAModel
+struct AnsweringHolder {
+    @Owned private(set) var asker = ExportAsker()
+    private(set) var heard = 0
+
+    @Action mutating func ask() throws {
+        try asker.ask()
+    }
+
+    @Outputs(of: \Self.asker)
+    private mutating func askerSaid(_ output: ExportAskerOut) {
+        switch output {
+        case .question: asker.answer()
+        case .answer: heard += 1
+        }
+    }
+
+    @Invariant var everyQuestionAnswered: Bool { asker.asked == asker.answered && heard == asker.answered }
+}

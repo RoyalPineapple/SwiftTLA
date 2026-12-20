@@ -397,6 +397,9 @@ extension SwiftEmitter {
             if !model.namespace {
                 declarations.append("public mutating func send(_ action: Action) throws { try step(action) }")
             }
+        } else if model.namespace, model.effectsType != nil {
+            // The own part of a model with members may have no steps: its `@Outputs(of:)` methods send its outputs.
+            declarations += try outputDeclarations()
         }
         if let effects = model.effectsType {
             guard let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) else {
@@ -417,14 +420,26 @@ extension SwiftEmitter {
         }
     }
 
+    /// What leaves the machine, as the model's `@Outputs` enum, and how a request becomes one.
+    private func outputDeclarations() throws -> [DeclSyntax] {
+        let effects = model.effectsType
+        let output = effects.map { $0 + ".Declaration" } ?? "Never"
+        let decode = effects.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest"
+        return try nativeDeclarations("""
+        public typealias Output = \(output)
+        @_documentation(visibility: internal)
+        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+            \(decode)
+        }
+        """)
+    }
+
     /// What an application runs the machine with (`SwiftTLA.LiveMachine`): `send(_:)` and `connect(_:isolation:)`
     /// come from the library, which takes the input as one step and then the turns of the process, one at a time, as
     /// the engine model `SystemScheduling` picks them. The machine says what its steps are and what leaves it: the
     /// requests of a step, as the model's `@Outputs` enum.
     private func liveMachineDeclarations() throws -> [DeclSyntax] {
         let effects = model.effectsType
-        let output = effects.map { $0 + ".Declaration" } ?? "Never"
-        let decode = effects.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest"
         let requests = effects == nil ? "[]" : "Self._effectObservations(in: next._execution)"
         // One inside step for each turn of the process, in the order of its turns, as a system numbers a member's.
         let turns = processTurnActions
@@ -448,12 +463,7 @@ extension SwiftEmitter {
                 }
             }
             """
-        return try nativeDeclarations("""
-        public typealias Output = \(output)
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            \(decode)
-        }
+        return try outputDeclarations() + nativeDeclarations("""
         @_documentation(visibility: internal)
         public var _liveState: State { state }
         @_documentation(visibility: internal)

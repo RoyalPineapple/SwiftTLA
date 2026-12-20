@@ -6,13 +6,39 @@ struct StmtReader {
     let expressions: ExprReader
     /// The owned members a body can call, and the methods that take their outputs.
     var holding = Holding()
+    /// For each helper of the model, by position: the fields it reads and whether it can stop the
+    /// program, through the helpers it calls too. Set once every helper is read.
+    var helpers: [HelperFacts] = []
 
-    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    /// `action` is set for the top of an action's body, where member calls written one after another may run their
+    /// checks first (`CallOrder`). Running code moves the same checks (`MovedChecksSyntax`), and only there.
+    func read(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, action: Bool = false) throws(Refusal) -> [Stmt] {
         try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
             var result: [Stmt] = []
-            for item in block { result += try statement(item, &inner) }
-            return result
+            var row: [CallOrder.Call] = []
+            for item in block {
+                let read = try statement(item, &inner)
+                if action, let call = Self.call(in: item), let held = held(call, inner) {
+                    row.append(.init(statements: read, text: "\(held.name).\(Self.method(of: call))()", span: expressions.span(call)))
+                } else {
+                    result += try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row)
+                    row = []
+                    result += read
+                }
+            }
+            return result + (try CallOrder(reader: self, fields: inner.fields.map(\.name)).order(row))
         }
+    }
+
+    /// The call an item is, `try` and all: `try bell.press()`.
+    private static func call(in item: CodeBlockItemSyntax) -> FunctionCallExprSyntax? {
+        var expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+        if let attempt = expression?.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        return expression?.as(FunctionCallExprSyntax.self)
+    }
+
+    private static func method(of call: FunctionCallExprSyntax) -> String {
+        call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text ?? call.calledExpression.trimmedDescription
     }
 
     /// An action that says no leaves the model as it was: `try #when` after an assignment would

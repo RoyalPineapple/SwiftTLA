@@ -22,6 +22,8 @@ struct Names {
     /// without a Swift trap. Used only where a trap is possible.
     let actionsDefined: [TLAName]
     let claimsDefined: [TLAName]
+    /// Each queue's take (`chime_inbox_takes`), which `NoUnacceptedMessage` asks is possible.
+    let takes: [TLAName]
 
     // Names the export defines itself. An authored name always survives unchanged; when one
     // of these is taken by the author (a port's own `TypeOK`, say), the export's moves aside.
@@ -32,6 +34,8 @@ struct Names {
     let typeInvariant: TLAName
     /// The step that keeps everything as it is once every process has returned.
     let terminating: TLAName
+    /// `NoUnacceptedMessage`: the receiver of each nonempty queue can take its front message.
+    let unaccepted: TLAName
     /// Every name the module declares at its top level.
     let declared: Set<String>
 
@@ -92,10 +96,11 @@ struct Names {
         temporalsDefined = temporals.map { TLAName($0.text + "_defined")! }
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
+        takes = try names(model.takes.map(\.name))
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined
+            temporalsDefined, takes
         ]
         for list in declaredLists {
             authored += list
@@ -147,6 +152,7 @@ struct Names {
         variables = own("vars")
         typeInvariant = own("TypeOK")
         terminating = own("Terminating")
+        unaccepted = own("NoUnacceptedMessage")
         position = own("i")
         self.taken = taken
     }

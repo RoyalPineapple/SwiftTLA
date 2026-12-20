@@ -111,7 +111,20 @@ the method call `right.hear()`, and `right`'s output makes it call
 before it starts, and names each output in the loop and the line of the case
 that takes it. It reads output by output, so a request and its answer, which
 end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
-answer is then a step of its own.
+answer is then a step of its own. A target built with the `SwiftTLAGate` build
+plugin gets the same refusal from the same rule at build time, as an error at
+that line.
+
+A step that says no changes nothing, so its checks come before its writes. When
+an action calls owned members one after another, `try lamp.flip()` then
+`try counter.add()`, the later call's checks (its action's first
+`try #when` lines) run before the earlier calls' bodies. The gate allows this
+only when it changes nothing: the checks read no property an earlier call
+writes (a member is one property, and so is a linked member's queue), and no
+earlier call can trap after its checks. Otherwise the gate refuses the later
+call, at the call: call it first, or split the step. A debug build runs such an
+action both ways on every state it checks, and names the call if the two
+differ.
 
 For a **linked** member, the member's outputs wait in its outbox, and the method
 runs later, as a step of its own. A linked member has two queues: its inbox
@@ -152,7 +165,10 @@ struct LinkedDoorbell {
 
 - **`$chime.send(.hear)`** puts the message at the chime's door. The door holds
   one message; a step that would overfill it is no step. The chime takes the
-  message later, as a step of its own. A message the chime refuses waits.
+  message later, as a step of its own. A message the chime refuses would wait
+  for good and hold back every message behind it, so the built-in claim
+  `NoUnacceptedMessage` fails there. Write the chime to take every message it
+  can be sent, or the sender to send only what the chime takes.
 - **Own code cannot read or call a linked member.** `chime.heard` in an action
   is a compile error at that line. Claims read it with `look($chime.heard)`.
 - **Every delivery is weakly fair**, at every depth: a door's message and a
@@ -231,8 +247,8 @@ A model with linked members reads two names in its own claims.
 @Invariant var idleExactlyWhenNothingWaits: Bool { isIdle == pendingDeliveries.isEmpty }
 ```
 
-A model whose linked member refuses a waiting message can stop without being
-idle. Both names are for claims. An action that reads either is a compile
+A model whose linked member refuses a waiting message stops without being
+idle, and `NoUnacceptedMessage` fails there. Both names are for claims. An action that reads either is a compile
 error.
 
 ## Nesting
@@ -330,7 +346,8 @@ A trace shows each member's fields under its role, such as `lamp.lit`.
 
 When a claim fails, the trace names the member and the Swift method that ran.
 Each turn lists the messages delivered and queued, then the messages still in
-flight. A receiver that refuses a message leaves it at the front of its queue.
+flight. A receiver that refuses the message at the front of its queue fails
+`NoUnacceptedMessage`, and the trace ends there.
 The trace marks where a repeating behavior starts and includes the step back
 to that state.
 
@@ -393,7 +410,10 @@ in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
 takes the next answer in a later step of the model (`chimeSaid`). Both steps
 are weakly fair. A step that adds to a queue that already holds messages may
 not leave more than its room, and `NoQueueOverfill` reports a step that fills
-an empty queue past it, as `#check` does.
+an empty queue past it, as `#check` does. Each queue's take is also written
+without the room check (`chime_inbox_takes`, `chime_outbox_takes`), and
+`NoUnacceptedMessage` says each one is `ENABLED` whenever its queue holds a
+message: a full queue waits, but a refused message is a finding.
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
 

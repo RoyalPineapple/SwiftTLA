@@ -155,13 +155,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
         let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
-        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
+        // A refused message waits, and `NoUnacceptedMessage` fails in this state.
+        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
         case .deliver:
             var rest = snapshot.queues
             rest[index].remove(at: front - 1)
             return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
-        case .discard, .wait:
+        case .wait:
             return []
         }
     }
@@ -212,6 +212,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
+    /// Whether the receiver of some wire refuses the message at the front of its queue, as the model decides it: the
+    /// built-in claim `NoUnacceptedMessage` fails. A delivery held back by the capacity rule is not a refusal.
+    func refusesAFront() throws -> Bool {
+        try Spec.wires.indices.contains { index in
+            let queue = snapshot.queues[index]
+            let front = SystemScheduling.frontIndex(queued: queue.count)
+            let taken = try Spec.wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
+                                                            front: front == 0 ? nil : queue[front - 1])
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
+        }
+    }
 }
 
 /// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries

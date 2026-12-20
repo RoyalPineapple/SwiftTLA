@@ -815,6 +815,10 @@ package struct GlobalFreezePolicy {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_decide() throws {
+        try SwiftTLA._when(!finished)
+    }
 }
 
 extension GlobalFreezePolicy.State: SwiftTLA._AuthoredModelState {

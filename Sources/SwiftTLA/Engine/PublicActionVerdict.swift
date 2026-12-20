@@ -1021,6 +1021,15 @@ package struct PublicActionVerdict {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_inspect(expected: @autoclosure () -> Kind, observed: @autoclosure () -> Kind, matches: @autoclosure () -> Bool, unchanged: @autoclosure () -> Bool) throws {
+        let expected = expected()
+        try SwiftTLA._when(!evaluated && expected != .invalidStart)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(verdict != .pending)
+    }
 }
 
 extension PublicActionVerdict.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

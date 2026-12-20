@@ -8,6 +8,7 @@ Crossing ok 16
 Depot ok 25
 Divider ok 17
 DividerUnguarded violates divide_defined
+Handshake ok 12
 Lift ok 24
 LiftUnfair violates theCallIsServed
 Mutex ok 8

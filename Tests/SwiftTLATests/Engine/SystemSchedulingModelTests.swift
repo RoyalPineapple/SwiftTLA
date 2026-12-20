@@ -6,7 +6,7 @@ import Testing
 
 /// The decisions of a system of wired models: only an enabled inside step is picked, the system is quiet exactly when
 /// no inside step is enabled, a queue keeps its order and its capacity, a message leaves only when its receiver takes
-/// it or a discarding wire drops it, an inside step sends only what the capacity admits, and an inside step that stays
+/// it, an inside step sends only what the capacity admits, and an inside step that stays
 /// enabled runs. Every action is taken and every outcome is reached, so the claims are not vacuous. With no wire and
 /// only process steps, the model is the fair scheduler alone.
 struct SystemSchedulingModelTests {
@@ -15,20 +15,20 @@ struct SystemSchedulingModelTests {
 
     /// One wire from box 1 to box 2, and one process step.
     private static func wireAndProcess(oldestFirst: Bool) -> Configuration {
-        .init(boxes: 2, senders: [1], receivers: [2], processes: 1, discarding: [], failing: [], capacities: [2],
+        .init(boxes: 2, senders: [1], receivers: [2], processes: 1, capacities: [2],
               oldestFirst: oldestFirst)
     }
 
     /// Two boxes and two wires between them, one each way, each with its own capacity.
-    private static func twoWires(discarding: Set<Int> = [], failing: Set<Int> = [], capacities: [Int] = [2, 2],
-                                 processes: Int = 0, oldestFirst: Bool = false) -> Configuration {
-        .init(boxes: 2, senders: [1, 2], receivers: [2, 1], processes: processes, discarding: discarding,
-              failing: failing, capacities: capacities, oldestFirst: oldestFirst)
+    private static func twoWires(capacities: [Int] = [2, 2], processes: Int = 0,
+                                 oldestFirst: Bool = false) -> Configuration {
+        .init(boxes: 2, senders: [1, 2], receivers: [2, 1], processes: processes, capacities: capacities,
+              oldestFirst: oldestFirst)
     }
 
     /// One box with `count` process steps and no wire: the fair scheduler alone.
     private static func processesOnly(_ count: Int, oldestFirst: Bool) -> Configuration {
-        .init(boxes: 1, senders: [], receivers: [], processes: count, discarding: [], failing: [], capacities: [],
+        .init(boxes: 1, senders: [], receivers: [], processes: count, capacities: [],
               oldestFirst: oldestFirst)
     }
 
@@ -63,21 +63,20 @@ struct SystemSchedulingModelTests {
         })
     }
 
-    /// The discarding and failing wires of each instance; every other wire waits.
-    private static let policies: [(discarding: Set<Int>, failing: Set<Int>)] = [([], []), ([1], []), ([], [1]), ([2], [1])]
-
-    @Test("With wires, every reachable state keeps the claims and every decision is taken", arguments: policies)
-    func wiresKeepTheClaims(discarding: Set<Int>, failing: Set<Int>) throws {
-        let configuration = Self.twoWires(discarding: discarding, failing: failing)
+    @Test("With wires, every reachable state keeps the claims and every decision is taken")
+    func wiresKeepTheClaims() throws {
+        let configuration = Self.twoWires()
         guard let graph = try Self.exhausted(Self.scenario("Wires", configuration)) else { return }
         let states = graph.transitions.keys.map(\.state)
         #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "answer", "pick"])
-        // A queue fills to its capacity, a message is delivered, and a discarding wire drops one.
+        // A queue fills to its capacity and a message is delivered.
         #expect(states.contains { state in (0..<2).contains { state.length[$0] == configuration.capacities[$0] } })
         #expect(states.contains { $0.outcome == .delivered })
-        #expect(states.contains { $0.outcome == .discarded } == !discarding.isEmpty)
-        // The system is quiet with a message waiting: a receiver refuses it and its wire does not drop it.
-        #expect(states.contains { state in Self.next(state, configuration) == 0 && state.length.contains { $0 > 0 } })
+        // The system is quiet with a message waiting that its receiver refuses: `NoUnacceptedMessage` fails there.
+        #expect(states.contains { state in
+            Self.next(state, configuration) == 0
+                && (1...2).contains { SystemScheduling.isUnaccepted(queued: state.length[$0 - 1], accepted: state.accepting.contains($0)) }
+        })
         // A receiver takes the message, but its reply would overfill a queue that holds a message: the delivery waits.
         #expect(states.contains { state in
             (1...2).contains { wire in
@@ -87,14 +86,13 @@ struct SystemSchedulingModelTests {
                     && !Self.enabled(state, configuration).contains(wire)
             }
         })
-        print("SystemScheduling: two wires, discarding \(discarding.sorted()), failing \(failing.sorted()), "
-            + "\(graph.transitions.count) states")
+        print("SystemScheduling: two wires, \(graph.transitions.count) states")
     }
 
     private static func enabled(_ state: SystemScheduling.State, _ configuration: Configuration) -> [Int] {
         SystemScheduling.enabledSteps(length: state.length, accepting: state.accepting, replies: state.replies,
-                                      discarding: configuration.discarding, ready: state.ready,
-                                      processes: configuration.processes, capacities: configuration.capacities)
+                                      ready: state.ready, processes: configuration.processes,
+                                      capacities: configuration.capacities)
     }
 
     private static func next(_ state: SystemScheduling.State, _ configuration: Configuration) -> Int {
@@ -144,8 +142,8 @@ struct SystemSchedulingModelTests {
         }
         // The enabled steps of one wire and one ready process step that sends on it, as the wire's queue fills.
         for queued in 0...2 {
-            let enabled = SystemScheduling.enabledSteps(length: [queued], accepting: [], replies: [0, 1], discarding: [],
-                                                        ready: [2], processes: 1, capacities: [capacity])
+            let enabled = SystemScheduling.enabledSteps(length: [queued], accepting: [], replies: [0, 1], ready: [2],
+                                                        processes: 1, capacities: [capacity])
             #expect(enabled == (queued < capacity ? [2] : []))
         }
     }
@@ -248,22 +246,13 @@ struct SystemSchedulingModelTests {
             == [.overtakingUsesEarlierPositions])
     }
 
-    @Test("A delivery waits on an empty queue, delivers what its receiver takes, and drops a refused message only on a discarding wire")
+    @Test("A delivery waits on an empty queue and delivers what its receiver takes; a refused message is unaccepted")
     func deliveryIsTheRule() {
         for queued in 0...2 {
             for accepted in [false, true] {
-                for discards in [false, true] {
-                    let expected: SystemScheduling.Delivery = switch (queued > 0, accepted, discards) {
-                    case (false, _, _): .wait
-                    case (true, true, _): .deliver
-                    case (true, false, true): .discard
-                    case (true, false, false): .wait
-                    }
-                    #expect(SystemScheduling.delivery(queued: queued, accepted: accepted, discards: discards) == expected)
-                }
-                #expect(SystemScheduling.isUnaccepted(queued: queued, accepted: accepted, fails: true)
-                    == (queued > 0 && !accepted))
-                #expect(!SystemScheduling.isUnaccepted(queued: queued, accepted: accepted, fails: false))
+                let expected: SystemScheduling.Delivery = queued > 0 && accepted ? .deliver : .wait
+                #expect(SystemScheduling.delivery(queued: queued, accepted: accepted) == expected)
+                #expect(SystemScheduling.isUnaccepted(queued: queued, accepted: accepted) == (queued > 0 && !accepted))
             }
         }
     }
@@ -365,7 +354,7 @@ struct SystemSchedulingModelTests {
         #expect(throws: (any Error).self) {
             _ = try replay([.enable(step: 1), .disable(step: 1), .pick], oldestFirst: false)
         }
-        var machine = try Machine.makeMachine(configuration: Self.twoWires(failing: [1]))
+        var machine = try Machine.makeMachine(configuration: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.pick))
     }
@@ -409,11 +398,11 @@ struct SystemSchedulingModelTests {
 
     @Test("The model renders to TLA+ with every claim")
     func modelRendersToTLA() throws {
-        let rendered = try Self.rendered(Self.scenario("Wires", Self.twoWires(discarding: [1])))
+        let rendered = try Self.rendered(Self.scenario("Wires", Self.twoWires()))
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: false)
         for claim in ["enabledStepRuns", "onlyAnEnabledStepIsPicked", "quietExactlyWhenNothingIsEnabled",
                       "idleSystemIsQuiet",
-                      "firstInFirstOut", "removedOnlyByAcceptanceOrDiscard", "queueWithinCapacity",
+                      "firstInFirstOut", "removedOnlyByAcceptance", "queueWithinCapacity",
                       "routingChoosesFirstMatch", "stoppingIsTheRule", "overtakingUsesEarlierPositions",
                       "oldestFirstChoosesEarliest",
                       "insideSendsAreAdmitted"] {
@@ -424,11 +413,9 @@ struct SystemSchedulingModelTests {
     /// Runs only where the pinned tools are installed: set FINITE_GRAPH_TOOL_ROOT.
     @Test("TLC checks every claim of the exported model and finds the states our checker finds",
           .enabled(if: pinnedTLCIsInstalled),
-          arguments: ["wait", "discard", "fail", "processes", "oldestFirst", "processSends"])
+          arguments: ["wires", "processes", "oldestFirst", "processSends"])
     func tlcChecksTheClaims(instance: String) throws {
         let configuration: Configuration = switch instance {
-        case "discard": Self.twoWires(discarding: [1])
-        case "fail": Self.twoWires(failing: [1])
         case "processes": Self.processesOnly(3, oldestFirst: false)
         case "oldestFirst": Self.processesOnly(3, oldestFirst: true)
         case "processSends": Self.wireAndProcess(oldestFirst: false)

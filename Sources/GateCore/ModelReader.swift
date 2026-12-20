@@ -2,6 +2,7 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAOutputGraph
 
 /// One `@TLAModel` struct to a checked model. A member that is refused is reported and left out;
 /// the model is returned only when nothing was refused.
@@ -376,6 +377,7 @@ struct ModelReader {
         var temporalFunctions: [FunctionDeclSyntax] = []
         var processFunction: FunctionDeclSyntax?
         var stepFunctions: [String: FunctionDeclSyntax] = [:]
+        var procedureFunctions: [String: FunctionDeclSyntax] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         for function in functions {
             do throws(Refusal) {
@@ -404,6 +406,21 @@ struct ModelReader {
                 if function.attributes.has(Vocabulary.process) {
                     guard processFunction == nil else { throw expressions.refuse(function.name, "A model has one `@Process`.") }
                     processFunction = function
+                    continue
+                }
+                // A procedure: an `async` method that awaits steps, read where the process awaits it.
+                if function.signature.effectSpecifiers?.asyncSpecifier != nil, !function.attributes.has(Vocabulary.process) {
+                    if let mark = function.attributes.unknown(besides: []).first {
+                        let name = mark.attributeName.trimmedDescription
+                        throw expressions.refuse(mark, "`@\(name)` on a procedure is not accepted by the new reader yet.")
+                    }
+                    guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
+                        !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+                        function.signature.returnClause == nil, function.genericParameterClause == nil
+                    else {
+                        throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` that returns nothing.")
+                    }
+                    procedureFunctions[function.name.text] = function
                     continue
                 }
                 if function.attributes.has(Vocabulary.step) {
@@ -549,7 +566,7 @@ struct ModelReader {
                     throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
                 }
                 let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
-                let shape = try processes.shape(function, family: family, steps: stepFunctions, name: name)
+                let shape = try processes.shape(function, family: family, steps: stepFunctions, procedures: procedureFunctions, name: name)
                 let start = try processes.start(shape, &scope)
                 let at = expressions.span(function.name)
                 process = (shape, FieldID(fields.count))
@@ -567,6 +584,10 @@ struct ModelReader {
                     scope.declare(field: "process.\(local.name)", type)
                 }
             } catch { refusals.append(error) }
+        } else if let procedure = procedureFunctions.values.min(by: {
+            $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia
+        }) {
+            refusals.append(expressions.refuse(procedure.name, "A procedure is awaited by the model's `@Process`; this model has none."))
         } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
             refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))
         }
@@ -654,7 +675,35 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // Owned members whose outputs answer each other without end, refused by the checker's own rule before any
+        // body is carried, at the `@Outputs` case where the loop starts.
+        let locations = SourceLocationConverter(fileName: file, tree: declaration.root)
+        var sites: [Int: Syntax] = [:]
+        let ownedHeld = holding.owned.values.filter { $0.queues == nil }
+        let reading = OutputGraphReader.read(
+            declaration, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) }),
+            handlers: holding.handlers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) },
+            isAction: { $0.attributes.has(Vocabulary.action) }
+        ) { site in
+            let line = locations.location(for: site.positionAfterSkippingLeadingTrivia).line
+            sites[line] = site
+            return (file, line)
+        }
+        var memberGraphs: [String: @Sendable () -> OwnedOutputGraph] = [:]
+        for held in ownedHeld {
+            let graph = held.member.outputGraph
+            memberGraphs[held.name] = { graph }
+        }
+        let outputGraph = reading.graph(members: memberGraphs)
+        do {
+            try outputGraph.refuseLoops()
+        } catch {
+            refusals.append(expressions.refuse(sites[error.line] ?? Syntax(declaration.name), error.message))
+            return nil
+        }
+
         statements.holding = holding
+        statements.helpers = HelperFacts.of(helpers)
         for function in steps {
             do throws(Refusal) {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
@@ -668,7 +717,7 @@ struct ModelReader {
                 if let mark = function.attributes.attribute(Vocabulary.fair) {
                     fairness = mark.argumentList?.first?.expression.trimmedDescription == ".strong" ? .strong : .weak
                 }
-                let read = try statements.read(body.statements, &scope)
+                let read = try statements.read(body.statements, &scope, action: true)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
@@ -678,8 +727,43 @@ struct ModelReader {
 
         // Each linked member: a step in which it takes the next message from its inbox, and a
         // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
-        // that holds linked members of its own brings its steps that move their messages.
+        // that holds linked members of its own brings its steps that move their messages. Each of
+        // these steps is also its queue's take, before the room check: `NoUnacceptedMessage`
+        // asks that it be possible whenever the queue holds a message. A member's takes line up
+        // with its steps after the authored ones.
         let authored = actions.count
+        var takes: [Model.Take] = []
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            do throws(Refusal) {
+                let carried = held.member.model.actions.dropFirst(held.member.authored)
+                for (action, take) in zip(carried, held.member.model.takes) {
+                    let name = held.queues == nil ? held.name : String(held.name.dropFirst())
+                    let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                        try statements.carry(action, of: held, arguments: [], &inner)
+                    }
+                    actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
+                        parameters: [], fairness: action.fairness, body: body, span: action.span))
+                    guard let position = held.member.positions[take.field.index] else {
+                        throw Refusal(message: "A member's queue is not in its state.", span: take.span)
+                    }
+                    takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
+                        field: held.field, path: [position] + take.path, body: body, span: take.span))
+                }
+            } catch { refusals.append(error) }
+            guard let queues = held.queues else { continue }
+            do throws(Refusal) {
+                var steps = [(queues.inbox, try receive(held, queues))]
+                if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
+                for (queue, action) in steps {
+                    actions.append(action)
+                    let field = fields[queue.index].name
+                    takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
+                        field: queue, path: [], body: action.body, span: action.span))
+                }
+            } catch { refusals.append(error) }
+        }
+
+        // The process's steps come last: they are neither inputs nor a member's carried steps.
         var processList: [Model.Process] = []
         if let (shape, position) = process {
             do throws(Refusal) {
@@ -690,23 +774,7 @@ struct ModelReader {
                 actions += read
             } catch { refusals.append(error) }
         }
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            do throws(Refusal) {
-                for action in held.member.model.actions.dropFirst(held.member.authored) {
-                    let name = held.queues == nil ? held.name : String(held.name.dropFirst())
-                    let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
-                        try statements.carry(action, of: held, arguments: [], &inner)
-                    }
-                    actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
-                        parameters: [], fairness: action.fairness, body: body, span: action.span))
-                }
-            } catch { refusals.append(error) }
-            guard let queues = held.queues else { continue }
-            do throws(Refusal) {
-                actions.append(try receive(held, queues))
-                if let outbox = queues.outbox { actions.append(try answer(held, outbox)) }
-            } catch { refusals.append(error) }
-        }
+
         func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
             let at = fields[held.field.index].span
             let name = String(held.name.dropFirst())
@@ -836,10 +904,10 @@ struct ModelReader {
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
-                    processes: processList)
+                    takes: takes, processes: processList)
             }
             let model = try made(admitted)
-            var member = Member(try made(actions), authored: authored)
+            var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
                 return ([position] + room.path, room.room)

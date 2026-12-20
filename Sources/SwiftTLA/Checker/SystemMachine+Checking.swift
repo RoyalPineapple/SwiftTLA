@@ -11,7 +11,7 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
-        try Spec.ownedOutputGraph.refuseLoops()
+        do { try Spec.ownedOutputGraph.refuseLoops() } catch { throw SystemMachineError.ownedOutputsWithoutEnd(error.message) }
         let starts = try Spec.members.map { try $0.initial(configuration) }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
@@ -130,6 +130,7 @@ extension SystemMachine {
         }
         properties += Spec.members.flatMap(\.invariantProperties)
         if let overfill = Spec.queueOverfill { properties.append(overfill) }
+        if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
         return properties
     }
 
@@ -148,6 +149,7 @@ extension SystemMachine {
         for claim in Spec.claims { names[claim.property] = claim.name }
         for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
         if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
+        if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
         return names
     }
 
@@ -203,6 +205,9 @@ extension SystemMachine {
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
            !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: Self.capacities) {
             violated.append(overfill)
+        }
+        if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
+            violated.append(unaccepted)
         }
         return violated
     }

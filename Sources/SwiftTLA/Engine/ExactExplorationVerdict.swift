@@ -1006,6 +1006,14 @@ package struct ExactExplorationVerdict {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_assess(reason: @autoclosure () -> Limit) throws {
+        try SwiftTLA._when(!finished)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(finished)
+    }
 }
 
 extension ExactExplorationVerdict.Limit: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

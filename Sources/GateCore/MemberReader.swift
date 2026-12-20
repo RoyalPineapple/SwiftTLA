@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAOutputGraph
 
 /// A model as another model holds it: read once on its own, then carried into each holder.
 ///
@@ -22,10 +23,13 @@ struct Member {
     let authored: Int
     /// Every queue in its state, at any depth: the path through its record, and the room.
     var queues: [(path: [Int], room: Int)] = []
+    /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
+    let outputGraph: OwnedOutputGraph
 
-    init(_ model: Model, authored: Int) {
+    init(_ model: Model, authored: Int, outputGraph: OwnedOutputGraph) {
         self.model = model
         self.authored = authored
+        self.outputGraph = outputGraph
         inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.prefix(authored).map { action in
             .init(name: action.name.swift, text: action.name.swift,
                 fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
@@ -99,8 +103,12 @@ struct Holding {
     var owned: [String: Held] = [:]
     /// `@Outputs(of: \Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
-    /// The members whose outputs are being taken, outermost first. A member met again is a loop.
+    /// The outputs being taken, outermost first, as `member.output`. `OwnedOutputGraph` has refused every loop
+    /// before any body is read, so one met again is a defect here.
     var active: [String] = []
+    /// The output a method's parameter holds, by local, when the call that made it names it: a `switch` over it
+    /// carries only the case that takes it, as `OwnedOutputGraph` follows only that case.
+    var known: [LocalID: Int] = [:]
 
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
@@ -112,13 +120,8 @@ extension StmtReader {
     /// `try bell.press(...)`: the member's action, carried into the holder's step, then the
     /// holder's `@Outputs(of:)` method once for each output, in the order the member made them.
     func memberCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
-        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
-        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
-        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            name = inner.declName.baseName.text
-        }
-        guard let name, scope.reference(name, at: expressions.span(base))?.kind == .field(holding.owned[name]?.field ?? FieldID(-1)),
-            let held = holding.owned[name] else { return nil }
+        guard let held = held(call, scope), let access = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
+        let name = held.name
         let at = expressions.span(call)
         let method = access.declName.baseName.text
         if held.queues != nil {
@@ -143,6 +146,18 @@ extension StmtReader {
             arguments.append(id)
         }
         return statements + (try carry(action, of: held, arguments: arguments, &scope))
+    }
+
+    /// The member `call` reaches: `bell.press()`, `self.bell.press()`, `$chime.send(...)`.
+    func held(_ call: FunctionCallExprSyntax, _ scope: Scope) -> Held? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
+        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            name = inner.declName.baseName.text
+        }
+        guard let name, let held = holding.owned[name],
+            scope.reference(name, at: expressions.span(base))?.kind == .field(held.field) else { return nil }
+        return held
     }
 
     /// A member's action as the holder's statements, its parameters read from `arguments`.
@@ -219,21 +234,25 @@ extension StmtReader {
         guard let method = holding.handlers[held.name] else {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
         }
-        guard !holding.active.contains(held.name) else {
-            let loop = (holding.active + [held.name]).joined(separator: " -> ")
-            throw expressions.refuse(method.name, "Outputs of owned members answer each other in a loop (\(loop)); a step must end.")
+        var said: Int?
+        if case .enumCase(let index, _) = output.kind { said = index }
+        let visit = "\(held.name).\(said.map(String.init) ?? "?")"
+        guard !holding.active.contains(visit) else {
+            throw expressions.refuse(method.name,
+                "Carrying `\(held.name)`'s outputs did not end, but the loop check passed; this is a defect in SwiftTLA.")
         }
         guard let parameter = method.signature.parameterClause.parameters.first, method.signature.parameterClause.parameters.count == 1,
             let body = method.body else {
             throw expressions.refuse(method.signature, "An `@Outputs(of:)` method takes the output as its one parameter.")
         }
         var inner = self
-        inner.holding.active.append(held.name)
+        inner.holding.active.append(visit)
         let saved = scope.parameters
         scope.parameters = []
         defer { scope.parameters = saved }
         return try scope.block { (block: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) in
             let id = block.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: expressions.span(parameter))
+            inner.holding.known[id] = said
             return ([.local(id, output, at)], try inner.read(body.statements, &block))
         }
     }
@@ -251,6 +270,9 @@ extension StmtReader {
             guard let clause = element.as(SwitchCaseSyntax.self) else { throw expressions.refuse(element, "Write the cases plainly.") }
             clauses.append(clause)
         }
+        // An output whose case is known: only the first case that takes it is carried.
+        var known: Int?
+        if case .local(let id) = subject.kind { known = holding.known[id] }
         var result: [Stmt] = []
         for clause in clauses.reversed() {
             switch clause.label {
@@ -268,6 +290,7 @@ extension StmtReader {
                 guard bindings.count == 1 || bindings.allSatisfy({ $0.names.isEmpty }) else {
                     throw expressions.refuse(label, "Bind values in a case with one pattern.")
                 }
+                if let known, !bindings.contains(where: { $0.index == known }) { continue }
                 var test = tests[0]
                 for other in tests.dropFirst() {
                     test = try malformed(label) { () throws(Expr.Malformed) in try .apply(.or, [test, other], at: at) }
@@ -284,8 +307,9 @@ extension StmtReader {
                     }
                     return bound + (try read(clause.statements, &inner))
                 }
-                // The last case needs no test: Swift has checked the cases are exhaustive.
-                result = result.isEmpty && clause == clauses.last ? then : [.branch(test, then: then, else: result, at)]
+                // The last case needs no test: Swift has checked the cases are exhaustive. A known output's case
+                // needs none either.
+                result = known != nil || (result.isEmpty && clause == clauses.last) ? then : [.branch(test, then: then, else: result, at)]
             }
         }
         return result
@@ -402,6 +426,7 @@ extension Model {
         return try Model(
             name: name, span: span, constants: constants, fields: Array(fields.dropLast()), locals: locals, helpers: helpers,
             actions: actions.map { .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness, body: keep($0.body), span: $0.span) },
-            claims: claims, temporals: temporals, settings: settings, processes: processes)
+            claims: claims, temporals: temporals, settings: settings,
+            takes: takes.map { .init(name: $0.name, field: $0.field, path: $0.path, body: keep($0.body), span: $0.span) }, processes: processes)
     }
 }

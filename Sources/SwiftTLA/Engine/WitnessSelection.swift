@@ -955,6 +955,18 @@ package struct WitnessSelection {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_consider() throws {
+        try SwiftTLA._when(!finished && considered < keys.count)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(!finished && considered == keys.count)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(finished)
+    }
 }
 
 extension WitnessSelection.Ranking: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

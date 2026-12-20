@@ -1599,6 +1599,26 @@ package struct ReplayControl {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_answerShape(hasAction: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .shape)
+    }
+
+    func _swiftTLAChecks_answerBranch(hasEvidence: @autoclosure () -> Bool, matchesArm: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .branch)
+    }
+
+    func _swiftTLAChecks_answerDispatch(succeeded: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .dispatch)
+    }
+
+    func _swiftTLAChecks_answerConfiguration(matches: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .configuration)
+    }
+
+    func _swiftTLAChecks_answerSnapshot(matches: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .snapshot)
+    }
 }
 
 extension ReplayControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

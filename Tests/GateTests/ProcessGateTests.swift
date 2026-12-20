@@ -8,7 +8,7 @@ import Testing
 @Suite struct ProcessGateTests {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
-    @Test(arguments: ["Countdown", "Mutex", "Relay"])
+    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake"])
     func aProcessBecomesTheCommittedModule(file: String) throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/\(file).swift"), encoding: .utf8)
         let result = Gate.check(source: source, file: "\(file).swift")
@@ -76,6 +76,19 @@ import Testing
             "A `@Step` is awaited by the model's `@Process`; this model has none.", "a"),
         ("var position = 0\n@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "`position` is where the process waits; name the property something else.", "run"),
+        ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
+            + "@Step private mutating func b() { x = 2 }",
+            "The process never awaits `b`, so it never runs.", "b"),
+        ("@Process static func run() async throws { try await p(); try await p() }\n"
+            + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
+            "`p` is awaited in one place in the process.", "p()"),
+        ("@Process static func run() async throws { let v = try await p(); try await b(v) }\n"
+            + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
+            + "@Step private mutating func b(_ v: Int) { x = v }",
+            "A procedure is awaited on its own line; it gives no value yet.", "p()"),
+        ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
+            + "static func p() async throws { try await a() }",
+            "A procedure is a `private func name() async throws` that returns nothing.", "p"),
     ] as [(String, String, String)])
     func aProcessOutsideTheSubsetIsRefused(members: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    var x = 0\n\(members)\n}\n"

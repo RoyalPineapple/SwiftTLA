@@ -138,6 +138,25 @@ extension Model {
             case .constraint: constraints.append(names.claims[index])
             }
         }
+        // A message its receiver cannot take would wait for good and hold back every message
+        // behind it. The room check is left out of each take: a full queue waits, it does not refuse.
+        var takers: [TLA] = []
+        for (index, take) in takes.enumerated() {
+            let body = try sequencer.step(take.body, .init())
+            declarations.append(.define(names.takes[index], as: formula(body.transition, names)))
+            var queue = TLA.name(names.fields[take.field.index])
+            var type = fields[take.field.index].type
+            for position in take.path {
+                guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
+                queue = .field(queue, TLAName(declared.fields[position].name)!)
+                type = declared.fields[position].type
+            }
+            takers.append(.infix(.or, .infix(.equal, queue, .tuple([])), .prefix(.enabled, .name(names.takes[index]))))
+        }
+        if !takers.isEmpty {
+            declarations.append(.define(names.unaccepted, as: .conjunction(takers)))
+            invariants.append(names.unaccepted)
+        }
         for (index, temporal) in temporals.enumerated() {
             let parameters = names.temporalParameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })

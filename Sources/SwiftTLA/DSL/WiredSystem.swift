@@ -43,6 +43,9 @@ public struct SystemNoPayload: Sendable {
 package enum SystemFormalNames {
     /// The built-in claim that every queue holds at most its capacity.
     package static let overfillCheckName = "NoQueueOverfill"
+    /// The built-in claim that every receiver takes the message at the front of its queue: a refused message would
+    /// wait for good and hold back every message behind it.
+    package static let unacceptedCheckName = "NoUnacceptedMessage"
 
     /// A member's state field under the member's role: `phone` + `state` is `phoneState`.
     package static func variableName(role: String, field: String) -> String {

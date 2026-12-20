@@ -1324,6 +1324,22 @@ package struct FairComponentVerdict {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_checkStrong() throws {
+        try SwiftTLA._when(pc == .checkStrong)
+    }
+
+    func _swiftTLAChecks_reduce() throws {
+        try SwiftTLA._when(pc == .reduce)
+    }
+
+    func _swiftTLAChecks_checkAll() throws {
+        try SwiftTLA._when(pc == .checkAll)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension FairComponentVerdict.Configuration {

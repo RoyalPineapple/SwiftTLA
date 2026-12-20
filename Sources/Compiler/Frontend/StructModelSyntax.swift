@@ -299,9 +299,10 @@ package struct StructModelSyntax {
     package static let configurationTypeName = "Configuration"
     package static let actionTypeName = "Action"
 
-    /// Whether the model has a machine: state, steps or both. A model with state and no steps is checked on its
-    /// starting states; its `Action` has no cases. A model with neither is a stateless assumption module.
-    var hasMachine: Bool { !actions.isEmpty || !stateFields.isEmpty }
+    /// Whether the model has a machine: state, steps, outputs or more. A model with state and no steps is checked on its
+    /// starting states; its `Action` has no cases. The own part of a model with members whose `@Outputs` methods send
+    /// its outputs may have neither state nor steps. A model with none is a stateless assumption module.
+    var hasMachine: Bool { !actions.isEmpty || !stateFields.isEmpty || effectDeclaration != nil }
 
     package var header: SpecTypeHeader {
         SpecTypeHeader(state: hasMachine ? Self.stateTypeName : nil, actions: hasMachine ? Self.actionTypeName : nil,
@@ -309,10 +310,10 @@ package struct StructModelSyntax {
             effects: effectDeclaration)
     }
 
-    /// A struct model has an action, a process, an assumption, a constraint or a stored property. A struct holding
-    /// member models marked `@Owned` or `@Linked` is a model with members, read by `WiredSystemSyntax`.
+    /// A struct model has an action, a process, an assumption, a constraint, a stored property or outputs. A struct
+    /// holding member models marked `@Owned` or `@Linked` is a model with members, read by `WiredSystemSyntax`.
     static func recognizes(_ model: StructDeclSyntax) -> Bool {
-        model.memberBlock.members.contains { member in
+        (try? effectDeclaration(in: model)) != nil || model.memberBlock.members.contains { member in
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 return actionAttribute(function) != nil || attribute(named: "Process", in: function.attributes) != nil
             }
@@ -424,7 +425,9 @@ package struct StructModelSyntax {
         }
         // A model with state and no steps is valid: it is checked on its starting states.
         if actions.isEmpty {
-            if let effects {
+            // Outputs are sent by steps. With neither steps nor state, the struct is the own part of a model with members,
+            // whose `@Outputs(of:)` methods send them; anything else is refused later for holding no state.
+            if let effects, !state.isEmpty {
                 throw SourceParseDiagnostic(message: "Outputs require independent @Action methods.", source: effects.syntax)
             }
             if state.isEmpty, let property = properties.first(where: { $0.role != .assumption }) {

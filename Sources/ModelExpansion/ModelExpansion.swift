@@ -57,7 +57,7 @@ private struct DeclarationFacts {
             variants = types.enumNames.intersection(declared.variants.keys)
         }
         hasState = !model.program.layout.variables.isEmpty
-        hasMachine = hasState || !model.program.behavior.actions.isEmpty
+        hasMachine = model.hasMachine
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateFormalNames = model.authoredStateFormalNames
@@ -257,14 +257,16 @@ extension ModelExpansion {
         // An author's own plugin macro (`@PortModel`) may stand for @TLAModel: any attribute but the payloads one counts.
         guard SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads", let model = declaration.as(StructDeclSyntax.self)
         else { return [] }
-        let source = OwnedOutputGraphSyntax.declaration(of: model) { site in
+        let line = { (site: Syntax) -> (file: String, line: Int)? in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
                   let file = location.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
                   let line = location.line.as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) })
             else { return nil }
             return (file, line)
         }
+        let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
         return [DeclSyntax(stringLiteral: source)]
+            + MovedChecksSyntax.declarations(of: model, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 
     private static func emitMembers(
