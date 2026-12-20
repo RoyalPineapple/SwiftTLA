@@ -5,6 +5,12 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
+    @Test("A model with an owned member under a plugin's own model macro starts, with its output graph")
+    func pluginMacroModelWithMembers() throws {
+        #expect(LibraryHoldingModel._swiftTLAOutputGraph.members.keys.sorted() == ["counter"])
+        #expect(try LibraryHoldingModel.Machine.initialMachines().count == 1)
+    }
+
     @Test("a linked authored function runs in the native step")
     func linkedFunctionPreservesCheckedArithmetic() throws {
         var machine = try LibraryCounterModel.Machine.makeMachine()

@@ -254,7 +254,8 @@ extension ModelExpansion {
     private static func outputGraph(
         of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
-        guard SourceDeclarationTypes.attributeName(node) == "TLAModel", let model = declaration.as(StructDeclSyntax.self)
+        // An author's own plugin macro (`@PortModel`) may stand for @TLAModel: any attribute but the payloads one counts.
+        guard SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads", let model = declaration.as(StructDeclSyntax.self)
         else { return [] }
         let source = OwnedOutputGraphSyntax.declaration(of: model) { site in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
