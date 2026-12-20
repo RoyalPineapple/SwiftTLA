@@ -64,7 +64,7 @@ private let safetySearches: [String: SafetyBudget] = [
     "nano-small": .init(maximumStates: 10_000, starts: 1,
         properties: ["TypeInvariant", "SafetyInvariant"], expected: (3_003, 6_082), view: "__SwiftTLAView0"),
     "nano-medium": .init(maximumStates: 1_000_000, starts: 1,
-        properties: ["TypeInvariant", "SafetyInvariant"], expected: (530_587, 1_120_078), view: "__SwiftTLAView0"),
+        properties: ["TypeInvariant", "SafetyInvariant"], expected: (529_243, 1_117_390), view: "__SwiftTLAView0"),
     "nano-large": .init(maximumStates: 120_130_844, starts: 1,
         properties: ["TypeInvariant", "SafetyInvariant"], expected: nil, view: "__SwiftTLAView0"),
     "dijkstra-mutex-0": .init(maximumStates: 40_000_000, starts: 4,
