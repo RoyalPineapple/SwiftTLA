@@ -38,7 +38,7 @@ package enum OwnedOutputGraphSyntax {
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
             .map { "\(String(reflecting: $0.name.text)): \(reach(of: $0.body.map { [Syntax($0)] } ?? []).source)" }
         let handlers = (system?.handlers ?? []).filter { owned[$0.memberHandle] != nil }.map { handler in
-            let arms = self.arms(of: handler.declaration).map { arm in
+            let written = arms(of: handler.declaration).map { arm in
                 let place = line(arm.site)
                 let cases = arm.cases.map { "[" + $0.sorted().map { String(reflecting: $0) }.joined(separator: ", ") + "]" }
                     ?? "nil"
@@ -46,7 +46,7 @@ package enum OwnedOutputGraphSyntax {
                     + "file: \(String(reflecting: place?.file ?? "")), line: \(place?.line ?? 0))"
             }
             return ".init(member: \(String(reflecting: handler.memberHandle)), method: \(String(reflecting: handler.method)), "
-                + "arms: [\(arms.joined(separator: ", "))])"
+                + "arms: [\(written.joined(separator: ", "))])"
         }
         var emitted: Set<String> = []
         for function in functions {
