@@ -74,3 +74,50 @@ struct HandledLinkedDoorbell {
     @Invariant var chimesNoMoreThanHeard: Bool { chimes <= look($chime.heard) }
     @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
 }
+
+/// A repeater: each time it hears, it says so.
+@TLAModel(effects: RepeaterOut.self)
+struct Repeater {
+    private(set) var heard = 0
+
+    @Action mutating func hear() {
+        heard = (heard + 1) % 2
+        effects.said()
+    }
+}
+
+@Effects
+enum RepeaterOut: Hashable, Sendable {
+    case said
+}
+
+/// Two owned repeaters, each answering the other's output by making it hear again: every step would run forever, so
+/// the model is refused before it is checked or run.
+@TLAModel
+struct EchoingPair {
+    @Owned private(set) var left = Repeater()
+    @Owned private(set) var right = Repeater()
+
+    @Action mutating func start() {
+        left.hear()
+    }
+
+    @Outputs(of: \Self.left)
+    private mutating func leftSaid(_ output: RepeaterOut) {
+        switch output {
+        case .said: right.hear()
+        }
+    }
+
+    @Outputs(of: \Self.right)
+    private mutating func rightSaid(_ output: RepeaterOut) {
+        switch output {
+        case .said: relay()
+        }
+    }
+
+    /// The loop also runs through the model's own methods.
+    private mutating func relay() {
+        left.hear()
+    }
+}

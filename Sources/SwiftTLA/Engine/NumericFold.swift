@@ -1119,6 +1119,18 @@ package struct NumericFold {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "NumericFold",
+            outputs: [],
+            actions: ["cancel": .init(emits: [], calls: []), "accumulate": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension NumericFold.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

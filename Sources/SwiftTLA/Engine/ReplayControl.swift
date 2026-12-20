@@ -1587,6 +1587,18 @@ package struct ReplayControl {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "ReplayControl",
+            outputs: [],
+            actions: ["answerShape": .init(emits: [], calls: []), "answerBranch": .init(emits: [], calls: []), "answerDispatch": .init(emits: [], calls: []), "answerConfiguration": .init(emits: [], calls: []), "answerSnapshot": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension ReplayControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

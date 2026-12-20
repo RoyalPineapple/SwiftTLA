@@ -25,6 +25,25 @@ struct OutputsHandlerTests {
         }
     }
 
+    @Test("Owned members whose outputs answer each other without end are refused, at the lines of the loop")
+    func ownedLoopRefused() throws {
+        do {
+            _ = try EchoingPair.Machine.initialMachines()
+            Issue.record("the loop must be refused")
+        } catch SystemMachineError.ownedOutputsWithoutEnd(let message) {
+            #expect(message.contains("left says .said, taken at SwiftTLATests/OutputsHandlerFixtures.swift:"))
+            #expect(message.contains("which calls right.hear()"))
+            #expect(message.contains("right says .said"))
+            #expect(message.contains("which calls left.hear()"))
+        }
+    }
+
+    @Test("A request and its answer between owned members end, so they are not refused")
+    func ownedRequestAndAnswerKept() throws {
+        try Pairing._swiftTLAOutputGraph.refuseLoops()
+        #expect(try Pairing._swiftTLAOutputGraph.outputs(of: "tapPair").isEmpty)
+    }
+
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
         var machine = try HandledLinkedDoorbell.Machine.makeMachine()

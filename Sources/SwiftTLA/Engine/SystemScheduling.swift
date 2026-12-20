@@ -2290,6 +2290,18 @@ struct SystemScheduling {
     private func _swiftTLADomain_disable_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
         (self.insideSteps).contains(_swiftTLAValue)
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "SystemScheduling",
+            outputs: [],
+            actions: ["input": .init(emits: [], calls: []), "accept": .init(emits: [], calls: []), "refuse": .init(emits: [], calls: []), "answer": .init(emits: [], calls: []), "enable": .init(emits: [], calls: []), "disable": .init(emits: [], calls: []), "pick": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension SystemScheduling.Delivery: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

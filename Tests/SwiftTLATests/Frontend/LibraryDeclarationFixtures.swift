@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
 
 @PortModel
@@ -12,6 +12,14 @@ struct LibraryCounterModel {
     private(set) var count = 0
 
     @Action mutating func advance() { count = CounterLibrary.advance(count) }
+}
+
+/// A model with an owned member under the plugin's own macro: it gets the same output graph as under @TLAModel.
+@PortModel
+struct LibraryHoldingModel {
+    @Owned private(set) var counter = LibraryCounterModel()
+
+    @Action mutating func advance() { counter.advance() }
 }
 
 @PortModel

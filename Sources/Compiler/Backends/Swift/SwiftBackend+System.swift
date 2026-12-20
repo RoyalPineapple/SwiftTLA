@@ -428,6 +428,7 @@ extension SwiftBackend {
 
             public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]
             public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
+            public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
 
             public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
 

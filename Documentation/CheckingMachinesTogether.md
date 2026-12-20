@@ -93,10 +93,19 @@ every output is handled. A case may:
 - send through a linked member's door, `try $chime.send(.hear)`;
 - drop the output on purpose: a case whose only statement is `break`.
 
-For an **owned** member, the method runs inside the step that made the output,
-oldest output first, also for the outputs the method makes in turn. If the
-method refuses (a `#when` fails, or a called action refuses), the whole step is
-refused. A dropped output waits nowhere and makes no step.
+For an **owned** member, the method runs right after the member's action
+returns, before the caller's next line, in order, also for the outputs the
+method makes in turn. The whole action is one step. If the method refuses (a
+`#when` fails, or a called action refuses), the whole step is refused. A
+dropped output waits nowhere and makes no step.
+
+Owned members must not answer each other without end. If `left`'s output makes
+the method call `right.hear()`, and `right`'s output makes it call
+`left.hear()` again, no step would ever finish. The check refuses such a model
+before it starts, and names each output in the loop and the line of the case
+that takes it. It reads output by output, so a request and its answer, which
+end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
+answer is then a step of its own.
 
 For a **linked** member, the member's outputs wait in its outbox, and the method
 runs later, as a step of its own. A linked member has two queues: its inbox

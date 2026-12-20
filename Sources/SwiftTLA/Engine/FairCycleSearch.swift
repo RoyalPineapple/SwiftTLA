@@ -2203,6 +2203,18 @@ package struct FairCycleSearch {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "FairCycleSearch",
+            outputs: [],
+            actions: ["start": .init(emits: [], calls: []), "take": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "complete": .init(emits: [], calls: []), "discover": .init(emits: [], calls: []), "revisit": .init(emits: [], calls: []), "startCycle": .init(emits: [], calls: []), "walk": .init(emits: [], calls: []), "extendCycle": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension FairCycleSearch.Configuration {

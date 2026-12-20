@@ -2079,6 +2079,18 @@ package struct ShortestTraceSearch {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "ShortestTraceSearch",
+            outputs: [],
+            actions: ["admit": .init(emits: [], calls: []), "take": .init(emits: [], calls: []), "endSearch": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "admitState": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "discover": .init(emits: [], calls: []), "startTrace": .init(emits: [], calls: []), "walk": .init(emits: [], calls: []), "extendTrace": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension ShortestTraceSearch.Configuration {

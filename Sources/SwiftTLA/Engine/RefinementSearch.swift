@@ -1915,6 +1915,18 @@ package struct RefinementSearch {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "RefinementSearch",
+            outputs: [],
+            actions: ["scanInitial": .init(emits: [], calls: []), "scanEdge": .init(emits: [], calls: []), "answerTransition": .init(emits: [], calls: []), "answerFairness": .init(emits: [], calls: []), "answerFairBehavior": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension RefinementSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
