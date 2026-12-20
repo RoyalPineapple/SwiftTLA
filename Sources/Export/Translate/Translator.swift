@@ -7,6 +7,8 @@ final class Translator {
     private(set) var modules: Set<StandardModule> = []
     private(set) var prelude: Set<Prelude> = []
     private(set) var usesNone = false
+    /// The module declares `None` though none of its own values need it.
+    func needsNone() { usesNone = true }
 
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
     /// their callers and records each one here.

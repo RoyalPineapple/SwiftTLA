@@ -1,0 +1,9 @@
+{
+  "module": "Tally",
+  "variables": {
+    "count": "count"
+  },
+  "actions": {
+    "increment": "increment"
+  }
+}

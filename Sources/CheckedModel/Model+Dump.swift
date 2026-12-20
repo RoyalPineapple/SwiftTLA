@@ -45,6 +45,11 @@ extension Model {
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
         }
+        for refinement in refinements {
+            let parts = zip(refinement.target.settings.map(\.name) + refinement.target.fields.map(\.name), refinement.settings + refinement.fields)
+                .map { "\($0.swift): \(text($1, []))" }
+            lines.append("refinement \(refinement.name.swift) = \(refinement.target.name.swift)(\(parts.joined(separator: ", ")))")
+        }
         for temporal in temporals {
             let names = temporal.parameters.map(\.name)
             let shape =

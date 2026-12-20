@@ -56,6 +56,7 @@ public enum Gate {
         let order = waiting.map(\.declaration.id)
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [String: Member] = [:]
+        var targets: [String: Model] = [:]
         var done: Set<String> = []
         while !waiting.isEmpty {
             let names = Set(waiting.map(\.declaration.name.text))
@@ -67,9 +68,11 @@ public enum Gate {
                 reader.declarationFiles = files
                 reader.values = values
                 reader.members = members
+                reader.targets = targets
                 if let result = reader.read(declaration) {
                     read[declaration.id] = result.model
                     members[declaration.name.text] = result.member
+                    targets[declaration.name.text] = result.model
                 }
                 done.insert(declaration.name.text)
                 diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
@@ -107,10 +110,16 @@ struct Refusal: Error {
 }
 
 extension Gate {
-    /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name them.
+    /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
+    /// them, and of the models its refinements return.
     private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
         var result: Set<String> = []
         for member in declaration.memberBlock.members {
+            if let variable = member.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.refinement),
+                let type = variable.bindings.first?.typeAnnotation?.type.as(IdentifierTypeSyntax.self)?.name.text {
+                result.insert(type)
+                continue
+            }
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                 variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked),
                 let made = variable.bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self),

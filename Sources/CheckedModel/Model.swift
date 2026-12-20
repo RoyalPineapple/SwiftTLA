@@ -130,6 +130,21 @@ public struct Model: Hashable, Sendable {
         }
     }
 
+    /// `@Refinement` claims: every run of this model, seen through a mapping, is a run of
+    /// `target`.
+    public let refinements: [Refinement]
+
+    public struct Refinement: Hashable, Sendable {
+        /// The model refined, as it was read on its own.
+        public let name: Name, target: Model
+        /// What this model's state gives for each of `target`'s settings and fields, in order.
+        public let settings: [Expr], fields: [Expr]
+        public let span: SourceSpan
+        public init(name: Name, target: Model, settings: [Expr], fields: [Expr], span: SourceSpan) {
+            self.name = name; self.target = target; self.settings = settings; self.fields = fields; self.span = span
+        }
+    }
+
     /// The model's `@Process`. Its steps are ordinary actions, each possible only where the
     /// process waits for it; `position` is the field that says where that is.
     public let processes: [Process]
@@ -156,9 +171,10 @@ public struct Model: Hashable, Sendable {
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
-        processes: [Process] = []
+        processes: [Process] = [], refinements: [Refinement] = []
     ) throws(Expr.Malformed) {
         self.processes = processes
+        self.refinements = refinements
         self.takes = takes
         self.settings = settings
         self.temporals = temporals

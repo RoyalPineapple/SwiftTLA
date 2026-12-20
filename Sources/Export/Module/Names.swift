@@ -24,6 +24,11 @@ struct Names {
     let claimsDefined: [TLAName]
     /// Each queue's take (`chime_inbox_takes`), which `NoUnacceptedMessage` asks is possible.
     let takes: [TLAName]
+    /// Each `@Refinement`: the property TLC checks, the target's module seen through the
+    /// mapping, and when the mapping can trap, the invariant that it does not.
+    let refinements: [TLAName]
+    let refinementTargets: [TLAName]
+    let refinementsDefined: [TLAName]
 
     // Names the export defines itself. An authored name always survives unchanged; when one
     // of these is taken by the author (a port's own `TypeOK`, say), the export's moves aside.
@@ -97,10 +102,12 @@ struct Names {
         actionsDefined = actions.map { TLAName($0.text + "_defined")! }
         claimsDefined = claims.map { TLAName($0.text + "_defined")! }
         takes = try names(model.takes.map(\.name))
+        refinements = try names(model.refinements.map(\.name))
+        refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes
+            temporalsDefined, takes, refinements, refinementsDefined
         ]
         for list in declaredLists {
             authored += list
@@ -154,6 +161,7 @@ struct Names {
         terminating = own("Terminating")
         unaccepted = own("NoUnacceptedMessage")
         position = own("i")
+        refinementTargets = refinements.map { own($0.text + "_target") }
         self.taken = taken
     }
 }

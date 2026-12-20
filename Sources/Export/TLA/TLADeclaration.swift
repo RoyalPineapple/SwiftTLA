@@ -35,6 +35,23 @@ public struct TLADeclaration: Sendable {
             assumeSpecifier: .keyword(.ASSUME, trailingTrivia: .space), body: condition.syntax)))
     }
 
+    /// `name == INSTANCE Module WITH a <- x, b <- y`.
+    public static func instance(_ name: TLAName, of module: TLAName, with substitutions: [(TLAName, TLA)]) -> TLADeclaration {
+        let last = substitutions.count - 1
+        let list = SubstitutionListSyntax(substitutions.enumerated().map { index, pair in
+            SubstitutionSyntax(
+                target: .identifier(pair.0.text, trailingTrivia: .space), substitute: .substitute("<-", trailingTrivia: .space),
+                replacement: .init(pair.1.syntax), trailingComma: index == last ? nil : .commaToken(trailingTrivia: .space))
+        })
+        return TLADeclaration(syntax: DeclSyntax(ModuleDefinitionDeclSyntax(
+            signature: IdentifierLHSSyntax(name: .identifier(name.text)),
+            defineEquals: .defineEquals("==", leadingTrivia: .space, trailingTrivia: .space),
+            instantiation: InstantiationSyntax(
+                instanceKeyword: .keyword(.INSTANCE, trailingTrivia: .space), moduleName: .identifier(module.text),
+                withClause: substitutions.isEmpty ? nil : WithClauseSyntax(
+                    withKeyword: .keyword(.WITH, leadingTrivia: .space, trailingTrivia: .space), substitutions: list)))))
+    }
+
     /// `name(p, q) == body`.
     public static func define(_ name: TLAName, parameters: [TLAName] = [], as body: TLA) -> TLADeclaration {
         let last = parameters.count - 1

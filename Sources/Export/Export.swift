@@ -7,6 +7,9 @@ public struct ExportedModule: Sendable, Equatable {
     /// The Swift name behind each TLA+ variable and action, as JSON: what a tool comparing
     /// TLC's states with the Swift checker's reads, so that names are decided here only.
     public let names: String
+    /// Whether the module declares the model value `None`, which a module that instantiates it
+    /// must then declare too.
+    let declaresNone: Bool
 }
 
 extension Model {
@@ -189,6 +192,30 @@ extension Model {
             }
             declarations.append(.define(names.temporals[index], as: formula))
         }
+        // A refinement: the target's own module, its settings and variables replaced by what this
+        // model's state gives them, and its specification as a property of this one.
+        for (index, refinement) in refinements.enumerated() {
+            let target = refinement.target
+            let targetNames = try Names(target)
+            var substitutions: [(TLAName, TLA)] = []
+            var defined: [TLA?] = []
+            for (name, value) in zip(targetNames.settings + targetNames.fields, refinement.settings + refinement.fields) {
+                let translated = try translate.expression(value, .init())
+                substitutions.append((name, translated.tla))
+                defined.append(translated.defined)
+            }
+            // The target's own `None` is this module's.
+            if try target.exported().declaresNone {
+                translate.needsNone()
+                substitutions.append((Prelude.none, .name(Prelude.none)))
+            }
+            if let defined = Defined.all(defined) {
+                declarations.append(.define(names.refinementsDefined[index], as: defined))
+                invariants.append(names.refinementsDefined[index])
+            }
+            declarations.append(.instance(names.refinementTargets[index], of: targetNames.module, with: substitutions))
+            declarations.append(.define(names.refinements[index], as: .name(targetNames.specification, in: names.refinementTargets[index])))
+        }
         let typed = fields.enumerated().map { index, field in
             translate.belongs(.name(names.fields[index]), to: field.type)
         }
@@ -216,7 +243,7 @@ extension Model {
             configuration.append("CONSTANT \(names.settings[index].text) = \(written.text)")
         }
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
-        configuration += names.temporals.map { "PROPERTY \($0.text)" }
+        configuration += (names.temporals + names.refinements).map { "PROPERTY \($0.text)" }
         configuration += constraints.map { "CONSTRAINT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine. A process that
         // waits while nothing can happen is stuck.
@@ -239,7 +266,8 @@ extension Model {
             }
 
             """
-        return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n", names: listing)
+        return ExportedModule(
+            tla: module.text, configuration: configuration.joined(separator: "\n") + "\n", names: listing, declaresNone: translate.usesNone)
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest

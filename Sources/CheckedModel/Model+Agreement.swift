@@ -74,6 +74,19 @@ extension Model {
             }
             try check(take.body, parameters: [])
         }
+        for refinement in refinements {
+            let target = refinement.target
+            try require(refinement.settings.count == target.settings.count, "\(refinement.name.swift) gives every setting of \(target.name.swift)")
+            try require(refinement.fields.count == target.fields.count, "\(refinement.name.swift) gives every field of \(target.name.swift)")
+            for (value, setting) in zip(refinement.settings, target.settings) {
+                try check(value, parameters: [])
+                try require(value.type == setting.type, "\(refinement.name.swift) gives \(setting.name.swift) a \(value.type)")
+            }
+            for (value, field) in zip(refinement.fields, target.fields) {
+                try check(value, parameters: [])
+                try require(value.type == field.type, "\(refinement.name.swift) gives \(field.name.swift) a \(value.type)")
+            }
+        }
         for temporal in temporals {
             for (index, parameter) in temporal.parameters.enumerated() {
                 if case .members(let members) = parameter.domain {

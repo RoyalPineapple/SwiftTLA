@@ -431,6 +431,7 @@ Claims are what you expect to be true. They’re implemented as computed propert
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
 | `@StateView` | Two states with the same view count as one state |
 | `@Symmetry` | These values are interchangeable, so the checker can skip states that are mirror images |
+| `@Refinement` | Every run of this model is also a run of a simpler model, seen through a mapping |
 
 Rules
 
@@ -455,6 +456,50 @@ Example
 
 @Temporal var requestIsAnswered: TemporalProperty {
     .leadsTo(phone.state == .waiting, phone.state != .waiting)
+}
+```
+
+### Refinement
+
+A refinement says that a detailed model does what a simpler one says, as seen through a mapping. Write a computed property that returns the simpler model itself, built from this model's state.
+
+Rules
+
+- `@Refinement var name: Abstract { Abstract(...) }`. `Abstract` is another `@TLAModel` in the same module.
+- Build it with its full initializer: each `let` setting and each state property, by name, in the order declared. SwiftTLA gives every model this initializer, so the Swift compiler checks that the mapping names every part with the right type.
+- The check asks that the mapped start is a start of `Abstract`, and that each step either is a step of `Abstract` or leaves the mapped state unchanged. It also asks that the mapped run keeps `Abstract`'s fairness, so a refinement is a liveness claim too.
+- The mapping only reads state, like any claim.
+
+Example
+
+```swift
+@TLAModel
+struct Counter {
+    let limit: Int
+    private(set) var value = 0
+
+    @Action mutating func increment() throws {
+        try #when(value < limit)
+        value += 1
+    }
+}
+
+@TLAModel
+struct TwoDigitCounter {
+    private(set) var tens = 0
+    private(set) var ones = 0
+
+    @Action mutating func tick() throws {
+        try #when(tens * 10 + ones < 99)
+        if ones == 9 {
+            ones = 0
+            tens += 1
+        } else {
+            ones += 1
+        }
+    }
+
+    @Refinement var asCounter: Counter { Counter(limit: 99, value: tens * 10 + ones) }
 }
 ```
 

@@ -6,6 +6,9 @@ Countdown ok 6
 Counter ok 11
 Crossing ok 16
 Depot ok 25
+Digits ok 9
+DigitsSkipping violates asTally
+DigitsUnfair violates asTally
 Divider ok 17
 DividerUnguarded violates divide_defined
 Handshake ok 12
@@ -23,6 +26,7 @@ SeatsAmbiguous violates take_defined
 Shelf ok 624
 ShelfUnguarded violates take_defined
 Stuck deadlocks
+Tally ok 9
 Tank ok 8
 Thermostat ok 23
 ThermostatUnguarded violates shareIsOne_defined

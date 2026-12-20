@@ -8,6 +8,7 @@ enum Vocabulary {
     static let constraint = "Constraint"
     static let assumption = "Assumption"
     static let temporal = "Temporal"
+    static let refinement = "Refinement"
     static let domain = "In"
     static let fair = "Fair"
     static let unfair = "Unfair"

@@ -43,6 +43,9 @@ while read -r name verdict detail; do
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Temporal property .* was violated" "$log"; then
         actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Action property .* is violated" "$log"; then
+        # TLC names the refined module's line, not the property; a module checks one refinement.
+        actual="violates $(sed -n 's/^PROPERTY //p' "$WORK/$name.cfg" | tail -1)"
     elif grep -q "Deadlock reached" "$log"; then
         actual="deadlocks"
     elif grep -q "The invariant of .* is equal to FALSE" "$log"; then

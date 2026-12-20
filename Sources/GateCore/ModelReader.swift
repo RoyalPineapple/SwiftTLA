@@ -18,6 +18,8 @@ struct ModelReader {
     let sharedStructs: [StructDeclSyntax]
     /// The models already read, by type name, as another model holds them.
     var members: [String: Member] = [:]
+    /// The models already read, by type name, as a refinement names them.
+    var targets: [String: Model] = [:]
 
     init(file: String, shared: [EnumDeclSyntax] = [], sharedStructs: [StructDeclSyntax] = []) {
         self.file = file
@@ -297,6 +299,42 @@ struct ModelReader {
             }
         }
         var temporals: [Model.Temporal] = []
+        var refinements: [Model.Refinement] = []
+        /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
+        func refinement(_ variable: VariableDeclSyntax, _ body: CodeBlockItemListSyntax, _ label: Name) throws(Refusal) -> Model.Refinement {
+            let form = "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`."
+            guard let annotation = variable.bindings.first?.typeAnnotation?.type.as(IdentifierTypeSyntax.self),
+                annotation.genericArgumentClause == nil
+            else { throw expressions.refuse(variable, form) }
+            let type = annotation.name.text
+            guard let target = targets[type] else {
+                throw expressions.refuse(
+                    annotation, "`\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.")
+            }
+            guard target.processes.isEmpty, target.takes.isEmpty,
+                target.fields.allSatisfy({ !$0.name.swift.hasPrefix("$") && !$0.name.swift.contains(".") })
+            else { throw expressions.refuse(annotation, "Refining a model with a process, outputs or members is not exported to TLA+ yet.") }
+            var value = body.first?.item.as(ExprSyntax.self)
+            if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
+            guard body.count == 1, let call = value?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+                call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == type
+            else { throw expressions.refuse(variable, form) }
+            let parts = target.settings.map { ($0.name.swift, $0.type) } + target.fields.map { ($0.name.swift, $0.type) }
+            let expected = parts.map { "\($0.0):" }.joined()
+            guard call.arguments.map({ $0.label?.text ?? "_" }) == parts.map(\.0) else {
+                throw expressions.refuse(
+                    call, "Give every setting and state property of `\(type)`, by name, in the order declared: `\(type)(\(expected))`.")
+            }
+            scope.parameters = []
+            var values: [Expr] = []
+            for (argument, (name, wanted)) in zip(call.arguments, parts) {
+                let read = try expressions.read(argument.expression, &scope, expecting: wanted)
+                guard read.type == wanted else { throw expressions.refuse(argument, "`\(name)` is \(wanted), not \(read.type).") }
+                values.append(read)
+            }
+            return .init(name: label, target: target, settings: Array(values.prefix(target.settings.count)),
+                fields: Array(values.dropFirst(target.settings.count)), span: expressions.span(variable))
+        }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var helpers: [Model.Helper?] = []
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
@@ -619,7 +657,7 @@ struct ModelReader {
 
         for variable in others {
             do throws(Refusal) {
-                let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal]
+                let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal, Vocabulary.refinement]
                 let marks = known.filter { variable.attributes.has($0) }
                 guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
                     let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
@@ -633,6 +671,10 @@ struct ModelReader {
                 scope.parameters = []
                 if mark == Vocabulary.temporal {
                     temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
+                    continue
+                }
+                if mark == Vocabulary.refinement {
+                    refinements.append(try refinement(variable, body, label))
                     continue
                 }
                 guard body.count == 1, let only = body.first?.item.as(ExprSyntax.self) else {
@@ -904,7 +946,7 @@ struct ModelReader {
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
-                    takes: takes, processes: processList)
+                    takes: takes, processes: processList, refinements: refinements)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

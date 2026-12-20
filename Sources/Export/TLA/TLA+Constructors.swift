@@ -12,6 +12,12 @@ extension TLA {
         TLA(GeneralIdentifierExprSyntax(name: .identifier(name.text)), .closed)
     }
 
+    /// `instance!name`: a definition of a module seen through an `INSTANCE`.
+    public static func name(_ name: TLAName, in instance: TLAName) -> TLA {
+        TLA(GeneralIdentifierExprSyntax(prefixElements: [IdPrefixElementSyntax(name: .identifier(instance.text))],
+            name: .identifier(name.text)), .closed)
+    }
+
     public static func bool(_ value: Bool) -> TLA {
         TLA(GeneralIdentifierExprSyntax(value), .closed)
     }
