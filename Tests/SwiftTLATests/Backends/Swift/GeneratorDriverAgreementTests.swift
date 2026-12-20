@@ -69,13 +69,14 @@ struct GeneratorDriverAgreementTests {
         #expect(compiler == generator)
 
         // CompiledModel writes the member role's declarations; the expansion inserts them, re-indented, at the end of
-        // the model's member block. Compare them token for token.
+        // the model's member block, before the model's output graph (`_swiftTLAOutputGraph`), which is last. Compare
+        // them token for token.
         let members = try CompiledModel(fixtureSource: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath,
             fileID: "Model/\(Self.fixture.lastPathComponent)")
             .nativeMembers()
         let expanded = try #require(Parser.parse(source: generator).statements.lazy
             .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
-        let inserted = expanded.memberBlock.members.suffix(members.count).map { Self.tokens($0.decl) }
+        let inserted = expanded.memberBlock.members.dropLast().suffix(members.count).map { Self.tokens($0.decl) }
         let written = members.map { Self.tokens($0) }
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
     }

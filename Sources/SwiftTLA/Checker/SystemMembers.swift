@@ -169,6 +169,8 @@ public protocol SystemSpecification: Sendable {
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
+    /// What the model's actions and `@Outputs` methods say and call: the model's `_swiftTLAOutputGraph`.
+    static var ownedOutputGraph: OwnedOutputGraph { get }
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
@@ -289,23 +291,18 @@ extension SystemSpecification {
     static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], configuration: SystemConfiguration) throws -> [SystemBoxStep] {
         let handlers = Self.handlers
         guard !handlers.isEmpty else { return [step] }
-        var budget = SystemHandler<Self>.runsInOneStep
-        return try settled(step, from: states, configuration, handlers, budget: &budget)
+        return try settled(step, from: states, configuration, handlers)
     }
 
     private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState],
-                                _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
-                                budget: inout Int) throws -> [SystemBoxStep] {
+                                _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>]) throws -> [SystemBoxStep] {
         var requests = step.requests
         guard let index = requests.firstIndex(where: { request in handlers.contains { $0.sender == request.box } }),
               let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
-            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, configuration, handlers,
-                budget: &budget)
+            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, configuration, handlers)
         }
-        budget -= 1
-        guard budget >= 0 else { throw SystemMachineError.ownedOutputsWithoutEnd(SystemHandler<Self>.runsInOneStep) }
         var current = states
         for box in step.members { current[box.box] = box.member }
         var result: [SystemBoxStep] = []
@@ -314,7 +311,7 @@ extension SystemSpecification {
             for box in handled.members { changed[box.box] = box.member }
             let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
                 requests: requests + handled.requests)
-            result += try settled(next, from: states, configuration, handlers, budget: &budget)
+            result += try settled(next, from: states, configuration, handlers)
         }
         return result
     }
@@ -323,10 +320,6 @@ extension SystemSpecification {
 /// The `@Outputs` method of an `@Owned` member: it takes each output of the member at `sender` inside the step that
 /// makes it, as a step of the model's own (box 0) on the whole model.
 public struct SystemHandler<Spec: SystemSpecification>: Sendable {
-    /// How many outputs the methods of one model may take inside one step before the check stops: owned members that
-    /// answer each other without end never finish the step.
-    static var runsInOneStep: Int { 10_000 }
-
     let sender: Int
     /// The outputs whose case of the method only breaks: they are dropped.
     let dropped: Set<String>
@@ -374,9 +367,9 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
     case requestInsideWiredMember
-    /// The `@Owned` members' outputs and the `@Outputs` methods that take them answered each other more often than
-    /// this inside one step: the step would never finish.
-    case ownedOutputsWithoutEnd(Int)
+    /// The `@Owned` members' outputs and the `@Outputs` methods that take them answer each other without end: a step
+    /// would never finish. Found from the author's code before the model is checked or run; the text names the loop.
+    case ownedOutputsWithoutEnd(String)
 }
 
 /// One member's machine at one state of a system.

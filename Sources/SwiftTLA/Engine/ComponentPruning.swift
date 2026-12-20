@@ -1347,6 +1347,18 @@ package struct ComponentPruning {
     private func _swiftTLADomain_classify_2(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
         (self.nodeBounds).contains(_swiftTLAValue)
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "ComponentPruning",
+            outputs: [],
+            actions: ["partitioned": .init(emits: [], calls: []), "advance": .init(emits: [], calls: []), "classify": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension ComponentPruning.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

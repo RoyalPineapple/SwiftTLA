@@ -1468,6 +1468,18 @@ package struct LassoCandidateControl {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "LassoCandidateControl",
+            outputs: [],
+            actions: ["advanceRoot": .init(emits: [], calls: []), "answerCycle": .init(emits: [], calls: []), "answerPrefix": .init(emits: [], calls: []), "answerContinuation": .init(emits: [], calls: []), "advancePrefix": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension LassoCandidateControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -1814,6 +1814,18 @@ package struct StronglyConnectedComponents {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "StronglyConnectedComponents",
+            outputs: [],
+            actions: ["nextRoot": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "discover": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "pop": .init(emits: [], calls: []), "leave": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension StronglyConnectedComponents.Configuration {

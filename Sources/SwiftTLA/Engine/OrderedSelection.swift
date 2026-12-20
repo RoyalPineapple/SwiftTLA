@@ -783,6 +783,18 @@ package struct OrderedSelection {
             try out.integer(value)
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "OrderedSelection",
+            outputs: [],
+            actions: ["scan": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension OrderedSelection.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

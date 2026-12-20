@@ -1700,6 +1700,18 @@ package struct DependencyOrder {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "DependencyOrder",
+            outputs: [],
+            actions: ["scan": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "check": .init(emits: [], calls: []), "place": .init(emits: [], calls: []), "advance": .init(emits: [], calls: []), "startCycle": .init(emits: [], calls: []), "enterPath": .init(emits: [], calls: []), "follow": .init(emits: [], calls: []), "copy": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension DependencyOrder.Configuration {

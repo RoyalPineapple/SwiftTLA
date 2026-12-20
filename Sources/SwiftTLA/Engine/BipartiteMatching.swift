@@ -1599,6 +1599,18 @@ struct BipartiteMatching {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "BipartiteMatching",
+            outputs: [],
+            actions: ["nextLeft": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "scan": .init(emits: [], calls: []), "descend": .init(emits: [], calls: []), "augment": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension BipartiteMatching.Configuration {

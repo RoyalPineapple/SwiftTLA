@@ -220,8 +220,8 @@ extension ModelExpansion {
                 AuthoringRestrictions.diagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
             }
         }
-        return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
-            + domainMembers(of: declaration)
+        let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
+        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
     }
 
     /// The methods that return the values of each `@In` domain. They are members of the author's struct, so `Self` and a
@@ -244,8 +244,26 @@ extension ModelExpansion {
         includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
-        return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface, in: host)
-            + domainMembers(of: declaration)
+        let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface,
+            in: host)
+        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
+    }
+
+    /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
+    /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
+    private static func outputGraph(
+        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
+    ) -> [DeclSyntax] {
+        guard SourceDeclarationTypes.attributeName(node) == "TLAModel", let model = declaration.as(StructDeclSyntax.self)
+        else { return [] }
+        let source = OwnedOutputGraphSyntax.declaration(of: model) { site in
+            guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
+                  let file = location.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                  let line = location.line.as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) })
+            else { return nil }
+            return (file, line)
+        }
+        return [DeclSyntax(stringLiteral: source)]
     }
 
     private static func emitMembers(

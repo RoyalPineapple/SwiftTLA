@@ -1306,6 +1306,18 @@ package struct FairComponentVerdict {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "FairComponentVerdict",
+            outputs: [],
+            actions: ["checkStrong": .init(emits: [], calls: []), "reduce": .init(emits: [], calls: []), "checkAll": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension FairComponentVerdict.Configuration {

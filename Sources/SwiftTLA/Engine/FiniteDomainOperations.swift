@@ -1285,6 +1285,18 @@ package struct FiniteDomainOperations {
     private func _swiftTLADomain_draw_0(contains _swiftTLAValue: Int) -> SwiftTLA.TLAValue.BooleanLiteralType {
         (self.availableRanks).contains(_swiftTLAValue)
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "FiniteDomainOperations",
+            outputs: [],
+            actions: ["begin": .init(emits: [], calls: []), "enumerate": .init(emits: [], calls: []), "finishEnumeration": .init(emits: [], calls: []), "draw": .init(emits: [], calls: []), "finishSample": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension FiniteDomainOperations.Sampling: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

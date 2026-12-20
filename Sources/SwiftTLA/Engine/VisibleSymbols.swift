@@ -1795,6 +1795,18 @@ package struct VisibleSymbols {
             }
         }
     }
+
+    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
+    /// outputs answer each other without end.
+    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
+        SwiftTLA.OwnedOutputGraph(
+            model: "VisibleSymbols",
+            outputs: [],
+            actions: ["nextModule": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "nextLocal": .init(emits: [], calls: []), "nextEdge": .init(emits: [], calls: []), "nextMember": .init(emits: [], calls: []), "qualify": .init(emits: [], calls: []), "intern": .init(emits: [], calls: []), "insert": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
+        )
+    }
 }
 
 extension VisibleSymbols.Configuration {
