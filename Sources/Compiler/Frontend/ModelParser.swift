@@ -1077,6 +1077,29 @@ package final class ParserSession {
         return false
     }
 
+    /// Swift `+` preserves the element type of concatenated arrays, including a contextually typed empty literal.
+    private func concatenatedArrayType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        guard decodesHelperBody else { return nil }
+        let operands: [ExprSyntax]
+        if let sequence = expression.as(SequenceExprSyntax.self) {
+            let elements = Array(sequence.elements)
+            guard elements.count >= 3, elements.count % 2 == 1,
+                  stride(from: 1, to: elements.count, by: 2).allSatisfy({ index in
+                      elements[index].as(BinaryOperatorExprSyntax.self)?.operator.text == "+"
+                  }) else { return nil }
+            operands = stride(from: 0, to: elements.count, by: 2).map { elements[$0] }
+        } else if let infix = expression.as(InfixOperatorExprSyntax.self),
+                  infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "+" {
+            operands = [infix.leftOperand, infix.rightOperand]
+        } else {
+            return nil
+        }
+        let nonempty = operands.filter { unparenthesized($0).as(ArrayExprSyntax.self)?.elements.isEmpty != true }
+        guard let first = nonempty.first, let type = typedFacadeValueType(first, scope: scope), case .array = type,
+              nonempty.dropFirst().allSatisfy({ typedFacadeValueType($0, scope: scope) == type }) else { return nil }
+        return type
+    }
+
     func decodeTypedInfix(
         _ elements: [ExprSyntax], scope: TypedFacadeScope, expectedEnumType: String? = nil
     ) -> StateExpr? {
@@ -2600,6 +2623,7 @@ package final class ParserSession {
            infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "..<" {
             return .set(.int)
         }
+        if let concatenated = concatenatedArrayType(expression, scope: scope) { return concatenated }
         let integerOperations = ["+", "-", "*", "/", "%"]
         // Plain Swift `lower..<upper` and `lower...upper`: a range of Ints, read as the set of its members.
         if decodesHelperBody, Self.integerRangeParts(expression) != nil { return .set(.int) }
@@ -3864,16 +3888,8 @@ extension ParserSession {
         _ declaration: DeclSyntax,
         scope: TypedFacadeScope
     ) -> (name: String, value: StateExpr, shape: CompiledValueType?)? {
-        guard let variable = declaration.as(VariableDeclSyntax.self),
-              variable.bindingSpecifier.tokenKind == .keyword(.let),
-              variable.bindings.count == 1,
-              let binding = variable.bindings.first,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              let initializer = binding.initializer?.value,
-              let value = decodeTypedFacadeValue(initializer, scope: scope,
-                requiresFormalResult: requiresFormalIntegerResult(binding.typeAnnotation))
-        else { return nil }
-        return (name, value, typedFacadeValueType(initializer, scope: scope))
+        guard let variable = declaration.as(VariableDeclSyntax.self) else { return nil }
+        return parseFormalLet(variable, scope: scope)
     }
 
     /// Binds the predicate parameter in the current lexical scope.

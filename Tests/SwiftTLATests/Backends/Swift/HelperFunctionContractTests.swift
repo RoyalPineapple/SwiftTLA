@@ -67,6 +67,18 @@ struct HelperFunctionContractTests {
         #expect(!source.contains("RECURSIVE total"))
     }
 
+    @Test("annotated and inferred concatenated helper arrays translate Swift subscripts from zero to one")
+    func exportsLocalArraySubscripts() throws {
+        let source = try compiledFixture(HelperArrayLocals.self, in: Self.fixture).render().tlaBundle.root.tla
+        let definition = try #require(source.split(separator: "\n").first { $0.hasPrefix("score(input, index) ==") })
+        #expect(definition.contains("annotated[(index + 1)]"))
+        #expect(definition.contains("inferred[((index + 1) + 1)]"))
+        var machine = try HelperArrayLocals.Machine.makeMachine()
+        try machine.send(.record)
+        #expect(machine.state.stage == 3)
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+    }
+
     // MARK: - The rules of a helper body
 
     /// Compiles a one-step model that calls `Self.twice(level)` and declares `helper`.

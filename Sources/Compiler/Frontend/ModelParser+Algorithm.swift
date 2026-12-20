@@ -205,16 +205,15 @@ extension ParserSession {
         }
     }
 
-    /// Arrays and fixed-arity tuples share a formal literal. At a local binding there is no
-    /// assignment target to tell the type checker which representation Swift declared.
-    private func localArrayType(_ binding: PatternBindingSyntax) -> CompiledValueType? {
-        guard binding.initializer?.value.is(ArrayExprSyntax.self) == true,
-              let type = binding.typeAnnotation?.type, let resolved = try? sourceTypeResolver.resolve(type),
+    /// Arrays and fixed-arity tuples share a formal representation. Keep the array type declared by Swift even
+    /// when a local is initialized by an expression rather than a literal.
+    func localArrayType(_ binding: PatternBindingSyntax) -> CompiledValueType? {
+        guard let type = binding.typeAnnotation?.type, let resolved = try? sourceTypeResolver.resolve(type),
               case .array = resolved else { return nil }
         return resolved
     }
 
-    private func localArrayValue(_ expression: StateExpr, type: CompiledValueType?, binding: PatternBindingSyntax) -> StateExpr {
+    func localArrayValue(_ expression: StateExpr, type: CompiledValueType?, binding: PatternBindingSyntax) -> StateExpr {
         guard type != nil, let annotation = binding.typeAnnotation,
               let shape = try? sourceTypeResolver.formalShape(for: annotation.type.trimmedDescription),
               shape.isSupported else { return expression }
