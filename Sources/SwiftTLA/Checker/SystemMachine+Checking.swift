@@ -11,11 +11,42 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
+        try initialMachines(configuration: configuration, copies: [:])
+    }
+
+    /// The check's bound on each of the model's dictionary members, by name.
+    public var copyBounds: [String: Int] { snapshot.configuration.pools.bounds }
+
+    /// The starts of a check that bounds each dictionary member, by its name: `["devices": 3]` takes every id
+    /// parameter of the copies in `devices` over a pool of three ids. Every dictionary member at any depth needs one.
+    public static func initialMachines(configuration: Spec.Configuration, copies bounds: [String: Int]) throws -> [Self] {
+        try refuseOwnedOutputLoops()
+        var pools = MemberIDPools()
+        let roles = _systemCopyRoles
+        for (name, count) in bounds {
+            let models = roles.filter { $0.role == name }.map(\.model)
+            guard !models.isEmpty else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
+            guard count >= 0 else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
+            for model in models { pools.sizes[model] = count }
+            pools.bounds[name] = count
+        }
+        if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
+            throw SystemMachineError.copiesUnbounded(unbounded.role)
+        }
+        return try starts(configuration: configuration, pools: pools)
+    }
+
+    private static func refuseOwnedOutputLoops() throws {
         do { try Spec.ownedOutputGraph.refuseLoops() } catch { throw SystemMachineError.ownedOutputsWithoutEnd(error.message) }
+    }
+
+    /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
+    private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
         let starts = try Spec.members.map { try $0.initial(configuration) }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
-        let carried = SystemConfiguration(value: configuration)
+        var carried = SystemConfiguration(value: configuration)
+        carried.pools = pools
         var result: [Self] = []
         ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues, configuration: carried))
@@ -24,8 +55,9 @@ extension SystemMachine {
     }
 
     public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
-        try _singleNativeOutcome(initialMachines(configuration: configuration),
-                                 missing: .noInitialState, ambiguous: .ambiguousInitialState)
+        try refuseOwnedOutputLoops()
+        return try _singleNativeOutcome(starts(configuration: configuration, pools: MemberIDPools()),
+                                        missing: .noInitialState, ambiguous: .ambiguousInitialState)
     }
 
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
@@ -81,7 +113,7 @@ extension SystemMachine {
     public func actionCandidates() throws -> [Action] {
         var result: [Action] = []
         for passthrough in Spec.passthroughs {
-            result += try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? []
+            result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
         }
         for wire in Spec.wires {
             result.append(wire.delivery)
@@ -164,7 +196,7 @@ extension SystemMachine {
     public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
-        get throws { try snapshot.members.contains { try $0.base._hasUnfinishedProcess } }
+        get throws { try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } } }
     }
 
     /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
@@ -331,6 +363,11 @@ extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
     /// Every combination of the boxes' initial states, with every queue empty.
     public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }
 
+    /// The starts of a check that bounds each dictionary member: see `initialMachines(configuration:copies:)`.
+    public static func initialMachines(copies bounds: [String: Int]) throws -> [Self] {
+        try initialMachines(configuration: EmptyModelConfiguration(), copies: bounds)
+    }
+
     public static func makeMachine() throws -> Self { try makeMachine(configuration: EmptyModelConfiguration()) }
 }
 
@@ -350,8 +387,12 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try steps(checking: &context).filter { $0.action == action }.map { (member: $0.machine, requests: $0.outputs) }
+        try _liveInputOutcomes(action).map { (member: $0.machine, requests: $0.requests) }
+    }
+
+    /// The dictionary members at every depth, each by its name and the model of its copies, which `#check` bounds.
+    public static var _systemCopyRoles: [(role: String, model: ObjectIdentifier)] {
+        Spec.members.flatMap(\.copyRoles)
     }
 
     public func _systemInsideSteps(_ number: Int) throws

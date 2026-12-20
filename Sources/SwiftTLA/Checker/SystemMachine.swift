@@ -27,6 +27,9 @@ public struct SystemSnapshot: Hashable, Sendable {
 /// A system's own Configuration as its snapshot keeps it: equal to any other, because one machine never changes it.
 struct SystemConfiguration: Hashable, Sendable {
     let value: any Sendable
+    /// The pool of ids of each dictionary member, by its model: how many ids a check takes an id parameter over.
+    /// Empty when the model runs: the app makes its own ids.
+    var pools = MemberIDPools()
 
     static func == (_: Self, _: Self) -> Bool { true }
     func hash(into _: inout Hasher) {}
@@ -73,18 +76,32 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// another actor takes do not count, and neither do the deliveries of a `@Linked` member's outputs to the model's
     /// `@Outputs` methods: a member's actor may make one at any time, also after the model's last run ended.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        let (inside, busy) = try insideSteps(checking: &context)
+        guard !busy else { return inside }
+        var steps: [Step] = []
+        let inputs = try withIDPools { try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) }
+        for input in inputs {
+            steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
+        }
+        return steps + inside
+    }
+
+    /// Runs `body` with the check's id pools: a `MemberID` parameter ranges over its pool. A model held by another takes
+    /// the pools of the outermost model, which the check bounded.
+    func withIDPools<Result>(_ body: () throws -> Result) rethrows -> Result {
+        let pools = snapshot.configuration.pools.sizes.isEmpty ? MemberIDPools.current : snapshot.configuration.pools
+        return try MemberIDPools.$current.withValue(pools, operation: body)
+    }
+
+    /// Every inside step, and whether one that keeps the model from taking an input can run.
+    private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
         var inside: [Step] = [], busy = false
         for number in 1..<Self._systemInsideStepCount + 1 {
             let taken = try insideStep(number, checking: &context)
             if !taken.isEmpty && !Self.quietExempt.contains(number) { busy = true }
             inside += taken
         }
-        guard !busy else { return inside }
-        var steps: [Step] = []
-        for input in try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) {
-            steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
-        }
-        return steps + inside
+        return (inside, busy)
     }
 
     /// The inside steps that may be enabled when the model's actor takes an input: those the actors of its `@Linked`
@@ -237,7 +254,13 @@ extension SystemMachine: LiveMachine {
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+        // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
+        guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
+            return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+        }
+        guard try !insideSteps(checking: &context).busy else { return [] }
+        return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
+            .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {

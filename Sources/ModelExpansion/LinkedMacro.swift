@@ -73,7 +73,9 @@ public protocol OwnedExpansion: AccessorMacro, PeerMacro {}
 extension OwnedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
-        guard let (name, _) = try ownedProperty(declaration) else { return [] }
+        guard let (name, type) = try ownedProperty(declaration) else { return [] }
+        // A dictionary of copies marks each copy before the access, so a copy the access adds is marked too.
+        let marking = isCopies(type) ? "_swiftTLAMarkCopies_\(name)()\n" : ""
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             "get { _\(raw: name) }",
@@ -81,7 +83,7 @@ extension OwnedExpansion {
             "set { _\(raw: name) = newValue }",
             """
             _modify {
-                let _start = SwiftTLA._ownedOutputsStart()
+                \(raw: marking)let _start = SwiftTLA._ownedOutputsStart()
                 yield &_\(raw: name)
                 _swiftTLATakeOutputs_\(raw: name)(since: _start)
             }
@@ -92,7 +94,19 @@ extension OwnedExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let (name, type) = try ownedProperty(declaration) else { return [] }
-        return ["private var _\(raw: name): \(raw: type)"]
+        guard isCopies(type) else { return ["private var _\(raw: name): \(raw: type)"] }
+        return [
+            "private var _\(raw: name): \(raw: type)",
+            """
+            /// The mark of the copies in `\(raw: name)`: set by a step of the model's own, so each copy's requests find it.
+            private var _swiftTLAMark_\(raw: name): SwiftTLA.TLAValue.IntegerLiteralType = 0
+            """
+        ]
+    }
+
+    /// Whether the member is a dictionary of copies of one model, `[MemberID<Device>: Device]`.
+    private static func isCopies(_ type: String) -> Bool {
+        type.hasPrefix("[MemberID<") || type.hasPrefix("[SwiftTLA.MemberID<")
     }
 
     /// The property's name and the member's type: its annotation, or the type its initial value builds, `Bell(...)`.

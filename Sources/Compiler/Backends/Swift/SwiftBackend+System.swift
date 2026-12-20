@@ -62,6 +62,8 @@ extension SwiftBackend {
         let boxes = (system.own == nil ? [] : [(handle: ownRole, machine: typeName + "." + ownMachineName)])
             + system.members.map { (handle: $0.handle, machine: $0.typeName + ".Machine") }
         let index = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.handle, $0.offset) })
+        // A dictionary of copies is one box: its state is every copy's machine, by id.
+        let copies = Set(system.members.filter(\.isCopies).map(\.handle))
         let machineOf = Dictionary(uniqueKeysWithValues: boxes.map { ($0.handle, $0.machine) })
 
         // A parent with only handlers still sends. Give it a distinct request mark after the last stored box.
@@ -85,7 +87,9 @@ extension SwiftBackend {
         }
         // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
         let linkedHandles = Set(system.members.filter(\.isLinked).map(\.handle))
-        let handlers = system.handlers.filter { !linkedHandles.contains($0.memberHandle) }.map { handler in
+        let handlers = system.handlers.filter {
+            !linkedHandles.contains($0.memberHandle) && !copies.contains($0.memberHandle)
+        }.map { handler in
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             return """
             SwiftTLA.SystemHandler(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
@@ -200,6 +204,12 @@ extension SwiftBackend {
         })
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
+            if copies.contains(member.handle) {
+                return """
+                SwiftTLA.SystemMember(copiesOf: \(member.machine).self, role: \(String(reflecting: member.handle)),
+                    property: Property.\(role))
+                """
+            }
             return """
             SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
                 \(memberConfigurations[member.handle] ?? "")\(linkedHandles.contains(member.handle) ? "linked: true," : "")
@@ -213,6 +223,12 @@ extension SwiftBackend {
         }
         let outputSites = system.handlers.map { handler in
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
+            if copies.contains(handler.memberHandle) {
+                return """
+                SwiftTLA.SystemOutputSite(copiesFrom: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                    method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"))
+                """
+            }
             return """
             SwiftTLA.SystemOutputSite(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
                 method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
@@ -236,7 +252,9 @@ extension SwiftBackend {
         // A system with a configuration is built with the loading init, which sets its fields and its members.
         let configured = !system.configuration.isEmpty
         let memberLoads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            (handle: member.handle, value: "try _models.model(\(position), as: \(member.machine).self)")
+            (handle: member.handle, value: copies.contains(member.handle)
+                ? "try _models.copies(\(position), as: \(member.machine).self)"
+                : "try _models.model(\(position), as: \(member.machine).self)")
         }
         let start = configured
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
@@ -270,6 +288,11 @@ extension SwiftBackend {
         // the box's number plus one, and stores each box back from the struct it leaves.
         let marks = boxes.enumerated().map { position, member in
             let mark = "SwiftTLA.SystemRequestMarks.mark(_base, box: \(position))"
+            if copies.contains(member.handle) {
+                return "_system._swiftTLAMark_\(member.handle) = \(mark)\n"
+                    + "_system.\(name(storage(member.handle))) = SwiftTLA._systemRequestingCopies("
+                    + "_system.\(name(storage(member.handle))), as: \(member.machine).self, base: \(mark))"
+            }
             return member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(mark))"
                 : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
                     + "_system.\(name(storage(member.handle))), as: \(mark))"
@@ -278,7 +301,9 @@ extension SwiftBackend {
             "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent))"
         }
         let stores = boxes.enumerated().map { position, member in
-            "try _models.stored(\(position), as: \(member.machine).self, _model"
+            copies.contains(member.handle)
+                ? "try _models.storedCopies(\(position), as: \(member.machine).self, _model.\(name(storage(member.handle))))"
+                : "try _models.stored(\(position), as: \(member.machine).self, _model"
                 + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
         }
         let performs = zip(system.own?.actions ?? [], system.own?.actionLabels ?? []).map { action, labels in
@@ -332,6 +357,7 @@ extension SwiftBackend {
         // returns: the model's `@Outputs` method takes each output of the call, in order, before the caller's next line.
         // The accessor cannot throw: an error of the method fails the step once the author's method returns.
         let ownedTakes = system.members.filter { !$0.isLinked }.map { member in
+            if member.isCopies { return copiesTakes(member, handler: system.handlers.first { $0.memberHandle == member.handle }) }
             guard let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) else {
                 return """
                 private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {}
@@ -486,6 +512,33 @@ extension SwiftBackend {
     /// members, and `pendingDeliveries`, a list of the generated `Delivery`, for one with wires. Both are read-only.
     /// `pendingDeliveries` and `Delivery` are private: the model's claims read them, and code outside the model cannot.
     /// A struct built for a step, which reads neither, keeps the stored values as they start.
+    /// What the `_modify` accessor of a dictionary of copies calls: before the access, each copy is marked by its place
+    /// among the copies, so a copy added in the same step is marked too; after it, the model's `@Outputs` method takes
+    /// each output of each copy, with the copy's id.
+    static func copiesTakes(_ member: WiredSystemSyntax.System.Member, handler: WiredSystemSyntax.Handler?) -> String {
+        let machine = member.typeName + ".Machine", storage = "_" + member.handle
+        let mark = """
+            private mutating func _swiftTLAMarkCopies_\(member.handle)() {
+                \(storage) = SwiftTLA._systemRequestingCopies(\(storage), as: \(machine).self, base: _swiftTLAMark_\(member.handle))
+            }
+            """
+        guard let handler else {
+            return mark + "\nprivate mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {}"
+        }
+        return mark + """
+
+            private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+                for _taken in SwiftTLA._takeOwnedCopyOutputs(since: _start, from: \(storage), requester: { $0._swiftTLARequester }) {
+                    do {
+                        try SwiftTLA._authoredStep(`\(handler.method)`(try \(machine)._liveOutput(_taken.output), from: _taken.id))
+                    } catch {
+                        SwiftTLA._failOwnedOutputs(error)
+                    }
+                }
+            }
+            """
+    }
+
     static func observedMembers(_ system: WiredSystemSyntax.System, typeName: String, machineOf: [String: String])
         -> (declarations: String, loads: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }

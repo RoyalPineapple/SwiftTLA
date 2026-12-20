@@ -16,6 +16,17 @@ public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
         run = { try handler(&$0, Sender._liveOutput($1)) }
     }
 
+    /// The `@Outputs` method that takes the outputs of the copies in a dictionary member. A trace names the dictionary,
+    /// and the copy's fields show which one spoke.
+    public init<Sender: SystemMemberMachine>(copiesFrom sender: Int, _: Sender.Type, method: String,
+                                             location: AuthoredBranchLocation?) {
+        self.sender = sender
+        self.method = method
+        self.location = location
+        // A copy's output never waits on a wire, so no delivery runs this method on its own.
+        run = { _, _ in throw SystemMachineError.memberMismatch }
+    }
+
     func move(_ output: TransitionEffectObservation) throws -> RecordedTurn.Move {
         let message = try RecordedTurn.Message.output(output, from: Spec.members[sender].role)
         return .init(kind: .handler, path: "self", action: method, location: location, output: message)
@@ -87,10 +98,11 @@ extension SystemMachine: RecordedSystem {
 
     func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move {
         let (box, rest) = SystemRequestMarks.split(request.requester)
-        if rest == 0, let site = Spec._outputSites.first(where: { $0.sender == box }) {
+        if rest == 0 || Spec.members[box].isCopies && SystemRequestMarks.split(rest).rest == 0,
+           let site = Spec._outputSites.first(where: { $0.sender == box }) {
             return try site.move(request.output)
         }
-        guard rest != 0, let nested = snapshot.members[box].base as? any RecordedSystem else {
+        guard rest != 0, let nested = snapshot.members[box].base.flatMap({ $0 as? any RecordedSystem }) else {
             throw SystemMachineError.memberMismatch
         }
         let move = try nested.handler(.init(requester: rest, output: request.output))

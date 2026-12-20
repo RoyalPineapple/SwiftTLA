@@ -184,7 +184,7 @@ extension CheckReport {
                       ? coverage.context.traversalFairness.map(\.reportDescription) : [],
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
-                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses)
+                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
     }
 }
 
