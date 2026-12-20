@@ -353,6 +353,8 @@ package struct AlgorithmLabelModel: Sendable, Hashable {
 package indirect enum AlgorithmLValueModel: Sendable, Equatable {
     case root(String)
     case function(base: AlgorithmLValueModel, key: StateExpr)
+    /// An authored dictionary subscript assignment inserts the key when absent.
+    case dictionaryEntry(base: AlgorithmLValueModel, key: StateExpr)
     /// One element of a sequence, at a one-based index that must be in range.
     case element(base: AlgorithmLValueModel, index: StateExpr)
     case field(AlgorithmLValueModel, String)
@@ -360,14 +362,14 @@ package indirect enum AlgorithmLValueModel: Sendable, Equatable {
     package var root: String {
         switch self {
         case .root(let root): return root
-        case .function(let base, _), .element(let base, _), .field(let base, _): return base.root
+        case .function(let base, _), .dictionaryEntry(let base, _), .element(let base, _), .field(let base, _): return base.root
         }
     }
 
     package var expression: StateExpr {
         switch self {
         case .root(let root): .variable(root)
-        case .function(let base, let key): .functionApply(base.expression, key)
+        case .function(let base, let key), .dictionaryEntry(let base, let key): .functionApply(base.expression, key)
         case .element(let base, let index): .tupleDynamicAccess(base.expression, index)
         case .field(let base, let name): .recordAccess(base.expression, name)
         }
@@ -377,6 +379,8 @@ package indirect enum AlgorithmLValueModel: Sendable, Equatable {
         switch self {
         case .root: value
         case .function(let base, let key): base.assigning(.except(base.expression, key, value))
+        case .dictionaryEntry(let base, let key):
+            base.assigning(.partialFunctionOverriding(base.expression, key: key, value: value))
         case .element(let base, let index): base.assigning(.tupleReplacing(base.expression, index, value))
         case .field(let base, let name): base.assigning(.except(base.expression, .value(.string(name)), value))
         }

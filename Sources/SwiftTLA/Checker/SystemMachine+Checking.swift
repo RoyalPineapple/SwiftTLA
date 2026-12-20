@@ -6,20 +6,18 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states, with every queue empty.
     public static func initialMachines() throws -> [Self] {
-        var states: [[SystemMemberState]] = [[]]
-        for member in Spec.members {
-            let starts = try member.initial()
-            states = states.flatMap { prefix in starts.map { prefix + [$0] } }
-        }
+        let starts = try Spec.members.map { try $0.initial() }
+        let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
-        return states.map { Self(members: $0, queues: queues) }
+        var result: [Self] = []
+        ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
+            result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues))
+        }
+        return result
     }
 
     public static func makeMachine() throws -> Self {
-        let machines = try initialMachines()
-        guard let first = machines.first else { throw GeneratedMachineError.noInitialState }
-        guard machines.count == 1 else { throw GeneratedMachineError.ambiguousInitialState }
-        return first
+        try _singleNativeOutcome(initialMachines(), missing: .noInitialState, ambiguous: .ambiguousInitialState)
     }
 
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An

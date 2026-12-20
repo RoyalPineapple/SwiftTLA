@@ -171,7 +171,9 @@ extension SystemSpecification {
                 wireMatches: wires.map { $0.sender == made.box && $0.effect == effect },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
-                queues[destination - 1].append(request)
+                let index = destination - 1
+                let position = SystemScheduling.appendIndex(queued: queues[index].count)
+                queues[index].insert(request, at: position - 1)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
                 outputs.append(request.renamed(passthrough.name))

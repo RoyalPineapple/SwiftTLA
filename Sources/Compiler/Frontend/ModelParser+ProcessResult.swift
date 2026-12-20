@@ -108,8 +108,8 @@ struct ProcessResultStorage {
 
     static func index(of target: AlgorithmLValueModel) -> StateExpr? {
         switch target {
-        case .function(.root(_), let key): key
-        case .element(let base, _), .field(let base, _), .function(let base, _): index(of: base)
+        case .function(.root(_), let key), .dictionaryEntry(.root(_), let key): key
+        case .element(let base, _), .field(let base, _), .function(let base, _), .dictionaryEntry(let base, _): index(of: base)
         case .root: nil
         }
     }

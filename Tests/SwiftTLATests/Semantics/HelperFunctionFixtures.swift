@@ -51,3 +51,29 @@ struct HelperFunctionWarehouse {
         counted == 0 || counted % 10 == 2
     }
 }
+
+/// Helper and predicate locals keep their Swift array type across concatenation and use zero-based subscripts.
+@TLAModel
+struct HelperArrayLocals {
+    private(set) var stage: Int = 0
+
+    static func score(_ input: [Int], at index: Int) -> Int {
+        let annotated: [Int] = input + [40]
+        let inferred = input + [] + [50] + [60]
+        return annotated[index] + inferred[index + 1]
+    }
+
+    @Action mutating func record() throws {
+        try #when(stage == 0)
+        stage = Self.score([1, 2], at: 0)
+    }
+
+    @Invariant var recordedCorrectly: Bool {
+        let prefix: [Int] = [3] + [4]
+        let extended = prefix + [5]
+        return extended[0] == 3 && (0..<2).allSatisfy { index in
+            let row = prefix + [6]
+            return row[index] == index + 3
+        } && (stage == 0 || stage == 3)
+    }
+}

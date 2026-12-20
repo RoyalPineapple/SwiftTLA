@@ -112,36 +112,64 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Public
     @_documentation(visibility: internal)
     public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
                                         state: (M) -> State) -> PublicActionResult where State: Equatable {
+        func kind(_ error: any Error) -> PublicActionVerdict.Kind {
+            switch error as? GeneratedMachineError {
+            case .noMatchingSuccessor: return .noSuccessor
+            case .ambiguousAction: return .ambiguous
+            default:
+                return (error as? NativeMachineEvaluationError)?.isModelEvaluationFailure == true
+                    ? .evaluationFailure : .unsupported
+            }
+        }
+        func verdict(expected: PublicActionVerdict.Kind, observed: PublicActionVerdict.Kind, matches: Bool,
+                     unchanged: Bool) -> PublicActionResult.Verdict {
+            switch PublicActionVerdict.decide(expected: expected, observed: observed, matches: matches, unchanged: unchanged) {
+            case .passed: .passed
+            case .failed: .failed
+            case .invalidStart: .invalidStart
+            case .pending: preconditionFailure("Public action verdict has not been decided")
+            }
+        }
         var machine: M
         do { machine = try make(start) } catch {
-            return .init(name: reference.name, verdict: .invalidStart, detail: "Could not initialize \(start): \(error)")
+            return .init(name: reference.name,
+                verdict: verdict(expected: .unsupported, observed: .invalidStart, matches: false, unchanged: true),
+                detail: "Could not initialize \(start): \(error)")
         }
         let before = machine.snapshot
+        let expectedKind: PublicActionVerdict.Kind
         let expectedText: String
         switch expected {
-        case .state(let value): expectedText = String(describing: value)
-        case .rejection(let error): expectedText = String(describing: error)
-        case .evaluation(let error): expectedText = error.description
+        case .state(let value):
+            expectedKind = .state
+            expectedText = String(describing: value)
+        case .rejection(let error):
+            expectedKind = kind(error)
+            expectedText = String(describing: error)
+        case .evaluation(let error):
+            expectedKind = kind(error)
+            expectedText = error.description
         }
-        func result(_ passed: Bool, _ observed: String) -> PublicActionResult {
-            .init(name: reference.name, verdict: passed ? .passed : .failed,
+        func result(_ observed: String, kind: PublicActionVerdict.Kind, matches: Bool, unchanged: Bool) -> PublicActionResult {
+            .init(name: reference.name, verdict: verdict(expected: expectedKind, observed: kind, matches: matches, unchanged: unchanged),
                   detail: "One native send .\(action) from \(start); expected \(expectedText), observed \(observed)")
         }
         do {
             try send(&machine, action)
             let after = state(machine)
-            if case .state(let wanted) = expected { return result(after == wanted, String(describing: after)) }
-            return result(false, "success with \(after)")
+            let matches: Bool = if case .state(let wanted) = expected { after == wanted } else { false }
+            let description = expectedKind == .state ? String(describing: after) : "success with \(after)"
+            return result(description, kind: .state, matches: matches, unchanged: false)
         } catch {
             let matches: Bool
             switch expected {
-            case .rejection(let wanted):
-                matches = (wanted == .noMatchingSuccessor || wanted == .ambiguousAction) && error as? GeneratedMachineError == wanted
-            case .evaluation(let wanted): matches = wanted.isModelEvaluationFailure && error as? NativeMachineEvaluationError == wanted
+            case .rejection(let wanted): matches = error as? GeneratedMachineError == wanted
+            case .evaluation(let wanted): matches = error as? NativeMachineEvaluationError == wanted
             case .state: matches = false
             }
             let unchanged = machine.snapshot == before
-            return result(matches && unchanged, "\(error) (\(unchanged ? "snapshot preserved" : "snapshot changed"))")
+            return result("\(error) (\(unchanged ? "snapshot preserved" : "snapshot changed"))", kind: kind(error),
+                matches: matches, unchanged: unchanged)
         }
     }
 }

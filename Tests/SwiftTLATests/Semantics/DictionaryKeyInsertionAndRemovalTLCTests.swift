@@ -26,4 +26,20 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
         print("GrowingDictionary: generated machine \(graph.transitions.count) states, TLC \(distinct)")
     }
+
+    @Test("TLC agrees on dictionary insertion and replacement by subscript, including a dictionary in a record",
+          .enabled(if: pinnedTLCIsInstalled))
+    func dictionarySubscriptUpdates() throws {
+        typealias Machine = DictionarySubscriptUpdates.Machine
+        let scenario = Machine.ValidationScenario.run("dictionarySubscriptUpdates",
+            checking: Set(Machine.Property.allCases), deadlock: nil)
+        let rendered = try compiledFixture(DictionarySubscriptUpdates.self,
+            in: "DictionaryKeyInsertionAndRemovalFixtures.swift").render(validation: scenario)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let (report, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: "dictionary-subscript-updates",
+            rendered: rendered, maximumStates: 10, in: directory)
+        try? FileManager.default.removeItem(at: directory)
+        #expect(report.states == 3)
+        print("Semantic probe · dictionary-subscript-updates · TLC=completed")
+    }
 }

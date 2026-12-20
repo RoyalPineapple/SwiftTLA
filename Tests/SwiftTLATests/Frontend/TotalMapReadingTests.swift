@@ -57,13 +57,53 @@ private func exportedModule(_ source: String) throws -> String {
 
 @Suite("A total map reads and exports as a dictionary with the same keys")
 struct TotalMapReadingTests {
-    @Test("A model written with TotalMap exports the TLA+ of the same model written with a dictionary")
+    @Test("TotalMap exports a fixed-domain write and a dictionary exports an inserting write")
     func exportMatchesDictionary() throws {
         let dictionary = try exportedModule(dictionarySource)
         let totalMap = try exportedModule(totalMapSource)
-        #expect(totalMap == dictionary)
         #expect(totalMap.contains("|->"))
-        #expect(totalMap.contains("EXCEPT"))
+        #expect(totalMap.contains("[counts EXCEPT ![key]"))
+        #expect(totalMap.contains("[flags EXCEPT ![key]"))
+        #expect(dictionary.contains("DOMAIN counts \\cup {key}"))
+        #expect(dictionary.contains("DOMAIN flags \\cup {key}"))
+        #expect(!dictionary.contains("[counts EXCEPT"))
+        for definition in ["Reset ==", "Bounded =="] {
+            let fixed = try #require(totalMap.split(separator: "\n").first { $0.hasPrefix(definition) })
+            let growing = try #require(dictionary.split(separator: "\n").first { $0.hasPrefix(definition) })
+            #expect(fixed == growing)
+        }
+    }
+
+    @Test("TLC finds the same states with TotalMap and a Dictionary when all written keys are present",
+          .enabled(if: pinnedTLCIsInstalled))
+    func tlcAgreesForPresentKeys() throws {
+        let fixed = try CompiledModel(source: totalMapSource, declarationNamed: "Tally").render()
+        let growing = try CompiledModel(source: dictionarySource, declarationNamed: "Tally").render()
+        let (fixedStates, _) = try pinnedTLCDistinctStates(fixed, id: "fixed-domain-map")
+        let (growingStates, _) = try pinnedTLCDistinctStates(growing, id: "growing-domain-map")
+        #expect(fixedStates == growingStates)
+        print("Semantic probe · total-map-present-keys · TLC=completed")
+    }
+
+    @Test("The authored types of record fields distinguish TotalMap replacement and dictionary insertion")
+    func mixedRecordMapWrites() throws {
+        let source = """
+        @TLAModel struct MixedRecordMapWrites {
+            struct Box: Hashable, Sendable {
+                var fixed: TotalMap<Int, Int>
+                var growing: [Int: Int]
+            }
+            private(set) var box: Box = Box(fixed: TotalMap(keys: [1], repeating: 0), growing: [1: 0])
+            @Action mutating func update() {
+                box.fixed[1] = 2
+                box.growing[2] = 3
+            }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "MixedRecordMapWrites").render().tlaBundle.root.tla
+        let update = try #require(module.split(separator: "\n").first { $0.hasPrefix("update ==") })
+        #expect(update.contains(".fixed EXCEPT ![1]"))
+        #expect(update.contains(".growing \\cup {2}"))
     }
 
     @Test("A helper uses its declared total map result to type its closure")

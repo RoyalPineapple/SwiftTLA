@@ -1,20 +1,27 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The order in which a step runs the author's method once for each combination of its `#oneOf` choices.
+/// Visit every combination of choices in the order in which the author offers them.
 ///
-/// A run follows a script: the index each choice takes, in the order the method asks, and index zero once the script
-/// ends. After a run, `nextScript(taken:sizes:)` gives the script of the next run in odometer order: what the run took,
-/// with its last choice that has another value moved on and the choices after it dropped. `hasNext(taken:sizes:)` is
-/// false when no choice has another value: every combination has run. `ChoiceScript` calls these two functions.
+/// ## Two forms of enumeration
 ///
-/// The claims check them against every way a method can ask. A method's choices form a tree, given by the
-/// configuration: node 1 is the start of a run, and a node with `offered[n] > 0` asks a choice among that many values,
-/// whose children are nodes `first[n]` through `first[n] + offered[n] - 1`. A node with no values offered ends the run.
-/// A later choice can offer a different number of values, or none, depending on the earlier ones, as a `#oneOf` over
-/// a value the method computed does. The model runs the method's runs one after another and counts the runs that end
-/// at each node: every run ends somewhere new (`noCombinationRunsTwice`), and when the enumeration stops every end has
-/// been reached (`everyCombinationRuns`).
+/// An authored action may ask for several values through `#oneOf`. The choices can depend on previous ones. For instance, a choice of two roles might lead to a choice of three permitted actions for one role and a single action for the other. The runtime has to visit all four resulting paths, in order.
+///
+/// `ChoiceScript` records each run's selected indices in `taken` and each choice's number of possible values in `sizes`. A script supplies the index to use at each position. Indices start at zero. Once the script ends, each further choice takes index zero.
+///
+/// `nextScript(taken:sizes:)` advances the last choice with another available value, then drops the choices after it. Those later choices will be computed again by the action. `hasNext(taken:sizes:)` is false when the run has no such choice. This is like an odometer with the rightmost digit advancing first, except that the number of values available at a later digit can depend on earlier digits.
+///
+/// The runtime traversal `ChoiceEnumeration.forEachCombination` uses these generated decisions for a fixed list of dimensions. The last dimension varies fastest. With sizes [2, 2], it visits [0, 0], [0, 1], [1, 0], [1, 1]. Zero dimensions have one combination, the empty list. A dimension with zero values makes the product empty. The runtime uses this traversal for power sets, finite function values and system Cartesian combinations. `FiniteDomainOperations` handles separate decisions about size and how to sample or represent those domains.
+///
+/// The helper also decides how far to retain cached choice orders after changing the script, whether a choice position already has an order, and whether a previous sampled draw can be reused. Host code handles the values and the actual drawing.
+///
+/// ## The finite model
+///
+/// The configuration represents a method as a finite tree. Node 1 is the start. At node `n`, `offered[n - 1]` is the number of values offered and `first[n - 1]` is the ID of the first child. The children have consecutive IDs. A zero offered count is an end of a run. Every non-root node has one parent, and every child has a larger ID than its parent.
+///
+/// `ask` follows a script choice at the current node. It records the choice and the choice's size. At a leaf, `endRun` increments its visit count in `ended` and either starts the next run or finishes. The model also remembers which choice nodes supplied the retained cached orders.
+///
+/// `scriptNamesOfferedValues` and `cachedOrdersFollowTheScript` check that indices and cached orders agree with the choices encountered. `noCombinationRunsTwice` checks that no leaf receives two runs. `everyCombinationRuns` checks that every leaf was reached when the enumeration stops. `terminates` checks that the enumeration eventually finishes under the model's fairness assumption. The claims concern every path of the supplied finite tree.
 ///
 /// The steps of `ChoiceScript.advance` (ChoiceScript.swift) and where each one is here:
 ///
@@ -43,6 +50,9 @@ package struct ChoiceEnumeration {
     private(set) package var taken: [Int] = []
     /// The number of values each choice of the run in progress offered.
     private(set) package var sizes: [Int] = []
+    /// Number of cached choice-order slots. A cache entry survives only while the choices before it stay the same.
+    private(set) package var orderCount: Int = 0
+    private(set) package var orderNodes: [Int] = []
     /// The node the run in progress has reached.
     private(set) package var node: Int = 1
     /// For each node, the number of runs that ended there.
@@ -87,10 +97,41 @@ package struct ChoiceEnumeration {
         return (1..<moved + 1).map { position in position == moved ? taken[position - 1] + 1 : taken[position - 1] }
     }
 
+    /// One empty-dimensional product still has one combination, while a dimension with no values has none.
+    static func hasCombination(sizes: [Int]) -> Bool {
+        sizes.allSatisfy { count in offersChoice(count: count) }
+    }
+
+    static func fullScript(script: [Int], dimensions: Int) -> [Int] {
+        (0..<dimensions).map { position in choiceIndex(script: script, position: position) }
+    }
+
+    static func offersChoice(count: Int) -> Bool { count > 0 }
+
+    static func choiceIndex(script: [Int], position: Int) -> Int {
+        position < script.count ? script[position] : 0
+    }
+
+    static func retainedOrderCount(orders: Int, scriptLength: Int) -> Int {
+        orders < scriptLength ? orders : scriptLength
+    }
+
+    static func rememberedOrderCount(orders: Int, position: Int) -> Int {
+        orders > position ? orders : position + 1
+    }
+
+    static func hasCachedOrder(orders: Int, position: Int) -> Bool { position < orders }
+
+    static func reusesDraw(hasDraw: Bool, stillMember: Bool) -> Bool { hasDraw && stillMember }
+
     /// The run in progress asks its next choice and takes the value its script names, or the first.
     @Action mutating func ask() throws {
-        try #when(phase == .running && offered[node - 1] > 0)
-        let index = taken.count < script.count ? script[taken.count] : 0
+        try #when(phase == .running && Self.offersChoice(count: offered[node - 1]))
+        let index = Self.choiceIndex(script: script, position: taken.count)
+        if !Self.hasCachedOrder(orders: orderCount, position: taken.count) {
+            orderNodes.append(node)
+        }
+        orderCount = Self.rememberedOrderCount(orders: orderCount, position: taken.count)
         taken.append(index)
         sizes.append(offered[node - 1])
         node = first[node - 1] + index
@@ -101,7 +142,10 @@ package struct ChoiceEnumeration {
         try #when(phase == .running && offered[node - 1] == 0)
         ended[node - 1] += 1
         if Self.hasNext(taken: taken, sizes: sizes) {
-            script = Self.nextScript(taken: taken, sizes: sizes)
+            let next = Self.nextScript(taken: taken, sizes: sizes)
+            script = next
+            orderCount = Self.retainedOrderCount(orders: orderCount, scriptLength: next.count)
+            orderNodes = (0..<orderCount).map { position in orderNodes[position] }
             taken = []
             sizes = []
             node = 1
@@ -119,6 +163,19 @@ package struct ChoiceEnumeration {
     @Invariant var scriptNamesOfferedValues: Bool {
         taken.count == sizes.count
             && (0..<taken.count).allSatisfy { position in taken[position] >= 0 && taken[position] < sizes[position] }
+    }
+
+    /// Follow the prefix from the root to establish which node owns each cached choice order.
+    func prefixNode(at position: Int, from current: Int, depth: Int) -> Int {
+        let index = depth == position ? 0 : (depth < taken.count ? taken[depth] : script[depth])
+        return depth == position ? current : (offered[current - 1] <= index ? 0
+            : prefixNode(at: position, from: first[current - 1] + index, depth: depth + 1))
+    }
+
+    @Invariant var cachedOrdersFollowTheScript: Bool {
+        orderCount == (script.count > taken.count ? script.count : taken.count)
+            && orderNodes.count == orderCount
+            && (0..<orderCount).allSatisfy { position in orderNodes[position] == prefixNode(at: position, from: 1, depth: 0) }
     }
 
     @Invariant var noCombinationRunsTwice: Bool {

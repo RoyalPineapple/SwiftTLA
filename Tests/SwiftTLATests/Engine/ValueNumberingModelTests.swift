@@ -120,6 +120,18 @@ private func randomDAG(count: Int, using generator: inout SeededGenerator) -> Nu
 /// The generated value numbering `ExpressionOutlining` runs agrees with the hand-written numbering it
 /// replaced, and every reachable state of the model keeps its invariants on small DAGs.
 struct ValueNumberingModelTests {
+    @Test("a finished numbering cannot invent an unreachable visited node")
+    func rejectsAnUnreachableVisit() throws {
+        let configuration = ValueNumbering.Configuration(code: [1, 0], children: [[], []], roots: [1])
+        var machine = try ValueNumbering.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        var wrong = machine.state
+        wrong.visited[1] = true
+        let corrupted = ValueNumbering.Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(try corrupted.violatedInvariants(checking: [.finishedVisitsExactlyTheRootClosure], atLevel: 1)
+            == [.finishedVisitsExactlyTheRootClosure])
+    }
+
     @Test("the numbering is the hand-written one on every DAG of up to four nodes with at most two children each",
           arguments: 0...4)
     func agreesOnEverySmallDAG(count: Int) throws {

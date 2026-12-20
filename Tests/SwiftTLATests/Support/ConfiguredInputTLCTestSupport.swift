@@ -32,7 +32,14 @@ func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenari
     let comparison = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: caseID,
         native: native, oracle: oracle, rendered: rendered, to: directory.appendingPathComponent("comparison"))
     try #require(swiftReport.graphComplete && tlcReport.graphComplete && comparison.graphCompared)
-    try #require(comparison.result == "exact", "\(caseID): \(comparison.difference ?? "no difference recorded")")
+    let differingProperties = Set(swiftReport.properties.keys).union(tlcReport.properties.keys).sorted().compactMap { name -> String? in
+        let swift = swiftReport.properties[name]
+        let tlc = tlcReport.properties[name]
+        guard swift != tlc else { return nil }
+        return "\(name): Swift=\(swift?.rawValue ?? "missing"), TLC=\(tlc?.rawValue ?? "missing")"
+    }
+    let detail = ([comparison.difference ?? "no difference recorded"] + differingProperties).joined(separator: "; ")
+    try #require(comparison.result == "exact", "\(caseID): \(detail)")
     #expect(Set(comparison.properties.keys) == rendered.checkNames)
     #expect(comparison.properties.count == scenario.checking.properties.count)
     #expect(comparison.properties.values.allSatisfy { $0 == .satisfied })

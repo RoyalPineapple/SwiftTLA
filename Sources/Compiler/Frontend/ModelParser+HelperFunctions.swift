@@ -262,8 +262,10 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: statement)
             }
             let binder = authoredState.namesFieldsBare ? scope.binderName(for: local, in: binding) : local
-            lets.append((binder, try decodeHelperExpression(initializer, scope: scope, helper: name)))
-            scope = scope.extending(binding: local, to: .variable(binder), shape: typedFacadeValueType(initializer, scope: scope))
+            let arrayType = localArrayType(binding)
+            let value = try decodeHelperExpression(initializer, scope: scope, helper: name, expectedType: arrayType)
+            lets.append((binder, localArrayValue(value, type: arrayType, binding: binding)))
+            scope = scope.extending(binding: local, to: .variable(binder), shape: arrayType ?? typedFacadeValueType(initializer, scope: scope))
         }
         let resultSyntax: ExprSyntax
         if let returned = last.item.as(ReturnStmtSyntax.self), let expression = returned.expression {

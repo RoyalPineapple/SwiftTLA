@@ -1268,7 +1268,9 @@ extension SwiftEmitter {
         if let literal = binding.literalMembers {
             members = literal
         } else if case .value(.set(let values)) = binding.domain.operation {
-            members = Array(values)
+            // An inferred finite enum domain is a formal set. Render its members in the same canonical
+            // order _authoredDomain uses at runtime, independently of Swift's randomized Set iteration.
+            members = values.sorted()
         } else {
             throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
         }

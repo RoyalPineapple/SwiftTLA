@@ -1,18 +1,49 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The order and verdict of native refinement: every concrete initial snapshot must map to an abstract
-/// initial snapshot; every concrete edge must stutter or be an abstract transition. Then and only then
-/// can missing traversal evidence or a failure of abstract fairness determine the result.
+/// Checks whether the behavior of one machine follows the rules of another, more abstract machine.
 ///
-/// Concrete snapshots and projected snapshots are numbered by the runtime. In initial-state discovery
-/// order, `initialAllowed` records whether each initial concrete state maps to an abstract starting state.
-/// Edges use the concrete graph's source and edge-list order. For a non-stuttering edge, the runtime
-/// answers the request in `probing` by evaluating the mapped source's abstract successors; stuttering
-/// edges are accepted here without forcing that evaluation. Abstract fairness is tested in declaration
-/// order and the existence of a concrete fair behavior is tested only after every condition passed and
-/// there is no other scope limitation. The runtime supplies the transition and fairness evidence, and
-/// reads the first failure or the final verdict from this model.
+/// ## Why this matters
+///
+/// Refinement lets a developer relate a detailed concrete model to a simpler abstraction of that model.
+/// For example, a concrete queue model can expose several internal control states while an abstract queue exposes only its stored values.
+/// The developer supplies a mapping from each concrete snapshot to an abstract snapshot.
+///
+/// Three obligations determine the result. Every concrete initial snapshot must map to an abstract initial snapshot.
+/// Each concrete transition must either leave the abstract snapshot unchanged or correspond to an allowed abstract transition.
+/// Finally, the concrete behaviors must meet the specified abstract fairness conditions.
+/// A transition that leaves the abstract state unchanged is a stuttering transition. It does not need an abstract successor action.
+///
+/// ## Configuration and indexes
+///
+/// `ReachabilityGraph.swift` owns the snapshots, the concrete graph, the mapping and abstract successor evaluation. It numbers the observations for this model.
+/// `initialAllowed` records whether each concrete initial snapshot maps to an abstract initial snapshot, in discovery order.
+/// `projections` holds one abstract identity per concrete state. Equal identities represent equal abstract snapshots.
+/// The concrete graph uses zero-based state and edge positions. The edges of source `s` occupy `offsets[s]..<offsets[s + 1]` in `targets`.
+/// `fairnessCount` is the number of ordered abstract fairness conditions. `scope` and `fairnessUnavailable` describe the known limitations of the supplied evidence.
+///
+/// `initial`, `source`, `edge` and `condition` are zero-based cursors into those observations. If a failure occurs, the cursor describes the first failed obligation.
+/// `approvedEdges`, `approvedProbes` and `approvedConditions` record accepted checks. Rejected edge or condition positions use `-1` when there is no rejection.
+///
+/// ## Search steps
+///
+/// 1. `scanInitial` visits the initial snapshots first. The first disallowed mapping ends the check with `.initialFailure`.
+/// 2. `scanEdge` visits each concrete edge in source-state and edge-list order. If its projected endpoints agree, the model accepts the stutter immediately.
+/// 3. For a changing projection, `.probing` asks the driver whether an abstract successor matches. `answerTransition` accepts or rejects that exact edge.
+/// 4. After every concrete edge passes, the model considers traversal-dependent behavior and the availability of abstract fairness evidence.
+/// 5. `answerFairness` tests each abstract fairness condition in declaration order. The first concrete fair behavior that violates an abstract condition supplies a `.fairnessFailure`.
+/// 6. If all conditions pass and no other limitation applies, `answerFairBehavior` checks whether any concrete fair behavior exists.
+///
+/// A missing snapshot from a VIEW or a fingerprint comparison prevents a positive refinement result after the available concrete checks pass.
+/// A concrete failure remains decisive even when the scope is limited. `scopeLimit` orders traversal dependence, omitted VIEW snapshots, and omitted fingerprint snapshots.
+/// `evidenceSelection` also gives a concrete failure priority over a specific missing-evidence result and a general scope limit in the report.
+///
+/// ## What the model checks
+///
+/// The invariants require all preceding initial snapshots, all concrete edges and all fairness conditions to pass before satisfaction.
+/// They require a probe for every nonstuttering edge and preserve the first rejected position and reason. A stutter needs no abstract successor evaluation.
+/// The scope claims distinguish a concrete counterexample from an unavailable proof, and a missing fair behavior from an inhabited one.
+/// `terminates` requires the finite sequence of requested observations to end under `@Fair`. The driver supplies the abstract transition and fairness evidence and retains the actual counterexample.
 @Fair
 @TLAModel
 package struct RefinementSearch {
@@ -27,6 +58,28 @@ package struct RefinementSearch {
 
     package enum Scope: String, CaseIterable, Sendable {
         case full, traversal, view, fingerprint
+    }
+
+    package enum EvidenceSelection: String, CaseIterable, Sendable {
+        case concreteFailure, specificUnavailable, scopeUnavailable, satisfied
+    }
+
+    package static func evidenceSelection(hasFailure: Bool, hasSpecificReason: Bool, scopeLimited: Bool) -> EvidenceSelection {
+        hasFailure ? .concreteFailure : (hasSpecificReason ? .specificUnavailable : (scopeLimited ? .scopeUnavailable : .satisfied))
+    }
+
+    @Invariant var concreteRefinementEvidenceIsDecisive: Bool {
+        [false, true].allSatisfy { failure in
+            [false, true].allSatisfy { specific in
+                [false, true].allSatisfy { scope in
+                    let decision = Self.evidenceSelection(hasFailure: failure, hasSpecificReason: specific, scopeLimited: scope)
+                    return (decision == .concreteFailure) == failure
+                        && (decision == .specificUnavailable) == (!failure && specific)
+                        && (decision == .scopeUnavailable) == (!failure && !specific && scope)
+                        && (decision == .satisfied) == (!failure && !specific && !scope)
+                }
+            }
+        }
     }
 
     package let initialAllowed: [Bool]
@@ -50,6 +103,14 @@ package struct RefinementSearch {
     /// Number of accepted observations, including stuttering edges, forming the confirmed prefix.
     private(set) package var approvedEdges: Int = 0
     private(set) package var approvedConditions: Int = 0
+
+    /// The number of accepted transition probes, not counting stutters that need no query.
+    private(set) package var approvedProbes: Int = 0
+    /// The most recent negative observation, independent of the verdict the model publishes.
+    private(set) package var rejectedEdge: Int = -1
+    private(set) package var rejectedCondition: Int = -1
+    /// Zero before a query about fair behavior, one when it exists and minus one when it does not.
+    private(set) package var behaviorAnswer: Int = 0
 
     @Assumption var validGraph: Bool {
         let shape = offsets.count == projections.count + 1 && offsets[0] == 0
@@ -108,7 +169,9 @@ package struct RefinementSearch {
 
     @Action mutating func answerTransition(allowed: Bool) throws {
         try #when(phase == .probing)
+        rejectedEdge = allowed ? -1 : edge
         if allowed {
+            approvedProbes += 1
             approvedEdges += 1
             edge += 1
             phase = .edges
@@ -120,6 +183,7 @@ package struct RefinementSearch {
 
     @Action mutating func answerFairness(holds: Bool) throws {
         try #when(phase == .fairness && condition < fairnessCount)
+        rejectedCondition = holds ? -1 : condition
         if holds {
             approvedConditions += 1
             condition += 1
@@ -139,6 +203,7 @@ package struct RefinementSearch {
 
     @Action mutating func answerFairBehavior(exists: Bool) throws {
         try #when(phase == .fairBehavior)
+        behaviorAnswer = exists ? 1 : -1
         verdict = exists ? .satisfied : .noFairBehavior
         phase = .done
     }
@@ -164,6 +229,26 @@ package struct RefinementSearch {
 
     @Invariant var everyPreviousEdgeWasApproved: Bool {
         approvedEdges == edge
+    }
+
+    /// Every confirmed edge that changes the abstract state required a positive answer from the abstract machine.
+    @Invariant var everyNonstutterWasProbed: Bool {
+        approvedProbes == (0..<edge).filter { position in
+            (0..<projections.count).contains { node in
+                position >= offsets[node] && position < offsets[node + 1]
+                    && projections[node] != projections[targets[position]]
+            }
+        }.count
+    }
+
+    /// A negative observation ends the run at that exact edge or fairness condition; a final fairness-behavior
+    /// query must agree with the reported existence verdict. The cursor cannot silently approve a rejected answer.
+    @Invariant var failedObservationsAreDecisive: Bool {
+        (rejectedEdge == -1 ? verdict != .transitionFailure : verdict == .transitionFailure && rejectedEdge == edge)
+            && (rejectedCondition == -1 ? verdict != .fairnessFailure : verdict == .fairnessFailure && rejectedCondition == condition)
+            && ((behaviorAnswer == -1) == (verdict == .noFairBehavior))
+            && (behaviorAnswer != 1 || verdict == .satisfied)
+            && (verdict != .satisfied || fairnessCount == 0 || behaviorAnswer == 1)
     }
 
     @Invariant var onlyNonstutteringEdgesRequireProbe: Bool {

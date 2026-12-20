@@ -64,21 +64,36 @@ extension ParserSession {
         }
     }
 
-    /// The Swift type written on the state or configuration field that `expression` names, if it names one.
-    private func declaredSwiftType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AuthoredSwiftType? {
+    /// The author's Swift type at a stored field or a location selected from it, before formal types merge the
+    /// different kinds of map. Unlike actions on a Dictionary, a TotalMap entry write never grows its domain.
+    func declaredSwiftType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AuthoredSwiftType? {
+        let expression = unparenthesized(expression)
         if let named = authoredField(expression, scope: scope) { return stateFieldType(named: named.0) }
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             if let field = scope.declaredField(for: reference) { return stateFieldType(named: field) }
             guard case .parameter(let input)? = scope.value(for: reference) else { return nil }
             return configurationFieldType(named: reference.baseName.sourceIdentifierName, input: input)
         }
-        guard let member = expression.as(MemberAccessExprSyntax.self),
-              let base = member.base?.as(DeclReferenceExprSyntax.self) else { return nil }
+        if let unwrap = expression.as(ForceUnwrapExprSyntax.self) {
+            return declaredSwiftType(unwrap.expression, scope: scope)
+        }
+        if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
+            switch declaredSwiftType(subscriptCall.calledExpression, scope: scope) {
+            case .swiftDictionary(_, let value)?, .formalDictionary(_, let value)?, .totalMap(_, let value)?: return value
+            case .array(let value)?, .zeroBasedSequence(let value)?: return value
+            default: return nil
+            }
+        }
+        guard let member = expression.as(MemberAccessExprSyntax.self), let base = member.base else { return nil }
         let name = member.declName.baseName.sourceIdentifierName
         // `self.members` in a struct model names the configuration field even where a local shadows `members`.
-        guard authoredState.namesFieldsBare, base.baseName.tokenKind == .keyword(.self),
-              let input = configurationParameters[name]?.reference else { return nil }
-        return configurationFieldType(named: name, input: input)
+        if authoredState.namesFieldsBare, base.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self),
+           let input = configurationParameters[name]?.reference {
+            return configurationFieldType(named: name, input: input)
+        }
+        guard let type = typedFacadeValueType(base, scope: scope), case .nominalRecord(let declared, _) = type else { return nil }
+        if sourceTypeResolver.authoredRecords[type] == nil { _ = try? sourceTypeResolver.resolve(declared) }
+        return sourceTypeResolver.authoredRecords[type]?.fields[name]
     }
 
     private func stateFieldType(named name: String) -> AuthoredSwiftType? {

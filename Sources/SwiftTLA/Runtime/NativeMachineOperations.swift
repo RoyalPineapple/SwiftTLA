@@ -208,8 +208,12 @@ public struct InitialEvaluationOutcomes<State: Sendable>: Sendable {
     public let states: [State]
     public let failures: [InitialEvaluationFailure]
 
-    public var firstFailure: NativeMachineEvaluationError? { failures.first?.failure }
-    public var firstFailureInitializerOrdinal: Int? { failures.first?.site.initializerOrdinal }
+    private var selectedFailure: InitialEvaluationFailure? {
+        let index = OutcomeDispatch.firstFailureIndex(count: failures.count)
+        return index == 0 ? nil : failures[index - 1]
+    }
+    public var firstFailure: NativeMachineEvaluationError? { selectedFailure?.failure }
+    public var firstFailureInitializerOrdinal: Int? { selectedFailure?.site.initializerOrdinal }
 
     public init(states: [State], failures: [InitialEvaluationFailure]) {
         self.states = states
@@ -278,7 +282,13 @@ public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
 public func _firstNativeEvaluationFailure(
     _ failures: [NativeMachineEvaluationError]
 ) -> NativeMachineEvaluationError? {
-    failures.first
+    _selectedNativeEvaluationFailure(failures)
+}
+
+@usableFromInline
+func _selectedNativeEvaluationFailure(_ failures: [NativeMachineEvaluationError]) -> NativeMachineEvaluationError? {
+    let index = OutcomeDispatch.firstFailureIndex(count: failures.count)
+    return index == 0 ? nil : failures[index - 1]
 }
 
 @_documentation(visibility: internal)
@@ -286,9 +296,15 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     case none, one(Snapshot), many
 
     private mutating func record(_ candidate: Snapshot) {
-        switch self {
-        case .none: self = .one(candidate)
-        case .one, .many: self = .many
+        let previous: Int = switch self {
+        case .none: 0
+        case .one: 1
+        case .many: 2
+        }
+        switch OutcomeDispatch.classify(successes: OutcomeDispatch.recordSuccess(previous), failures: 0) {
+        case .one: self = .one(candidate)
+        case .ambiguous: self = .many
+        case .missing, .failed: preconditionFailure("Recording a success must retain at least one outcome.")
         }
     }
 
@@ -321,9 +337,12 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
 public func _singleNativeOutcome<Outcome: Sendable>(
     _ outcomes: [Outcome], missing: GeneratedMachineError, ambiguous: GeneratedMachineError
 ) throws -> Outcome {
-    guard let first = outcomes.first else { throw missing }
-    guard outcomes.count == 1 else { throw ambiguous }
-    return first
+    switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+    case .missing: throw missing
+    case .ambiguous: throw ambiguous
+    case .one: return outcomes[0]
+    case .failed: preconditionFailure("The supplied outcomes have no failure.")
+    }
 }
 
 /// Bind formal integer construction in library scope, away from caller extensions.
@@ -439,30 +458,30 @@ public enum _NativeMachineOperations: Sendable {
                 candidates.reserveCapacity(Self.linearLimit)
                 hashes.append(only.hashValue)
                 candidates.append(only)
-            } else if candidates.isEmpty {
+            } else if _CandidateIndexPolicy.keepsUnhashed(hasUnhashed: false, hashedCount: candidates.count) {
                 unhashed = candidate
                 return true
             }
             let hash = candidate.hashValue
             if slots.isEmpty {
-                for index in hashes.indices where hashes[index] == hash && candidates[index] == candidate {
+                for index in hashes.indices where _CandidateIndexPolicy.compares(storedHash: hashes[index], hash: hash)
+                    && candidates[index] == candidate {
                     return false
                 }
                 hashes.append(hash)
                 candidates.append(candidate)
-                if candidates.count > Self.linearLimit { rebuildSlots() }
+                if _CandidateIndexPolicy.usesSlots(candidateCount: candidates.count, linearLimit: Self.linearLimit) { rebuildSlots() }
                 return true
             }
-            let mask = slots.count - 1
-            var slot = hash & mask
-            while slots[slot] != 0 {
+            var slot = _CandidateIndexPolicy.firstSlot(hash: hash, capacity: slots.count)
+            while _CandidateIndexPolicy.occupied(slots[slot]) {
                 let index = slots[slot] - 1
-                if hashes[index] == hash && candidates[index] == candidate { return false }
-                slot = (slot + 1) & mask
+                if _CandidateIndexPolicy.compares(storedHash: hashes[index], hash: hash) && candidates[index] == candidate { return false }
+                slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: slots.count)
             }
             hashes.append(hash)
             candidates.append(candidate)
-            if candidates.count * 2 > slots.count {
+            if _CandidateIndexPolicy.grows(candidateCount: candidates.count, capacity: slots.count) {
                 rebuildSlots()
             } else {
                 slots[slot] = candidates.count
@@ -473,16 +492,16 @@ public enum _NativeMachineOperations: Sendable {
         /// Places every kept hash in a table at most half full; candidates are not hashed again.
         @inlinable
         package mutating func rebuildSlots() {
-            var capacity = max(slots.count, Self.linearLimit * 4)
-            while candidates.count * 2 > capacity { capacity *= 2 }
+            let capacity = _CandidateIndexPolicy.capacityFor(candidateCount: candidates.count,
+                from: _CandidateIndexPolicy.startingCapacity(existing: slots.count, linearLimit: Self.linearLimit))
             slots = Array(repeating: 0, count: capacity)
-            let mask = capacity - 1
             for index in hashes.indices {
-                var slot = hashes[index] & mask
-                while slots[slot] != 0 { slot = (slot + 1) & mask }
+                var slot = _CandidateIndexPolicy.firstSlot(hash: hashes[index], capacity: capacity)
+                while _CandidateIndexPolicy.occupied(slots[slot]) { slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: capacity) }
                 slots[slot] = index + 1
             }
         }
+
     }
 
     public static let maximumRecursiveDepth = 4_096
@@ -493,7 +512,7 @@ public enum _NativeMachineOperations: Sendable {
         _ members: [Element], orderedBy precedes: (Element, Element) -> Bool
     ) -> [Element] {
         var result: [Element] = []
-        for member in members where !result.contains(where: { !precedes($0, member) && !precedes(member, $0) }) {
+        for member in members where firstMatchingIndex(result, satisfying: { !precedes($0, member) && !precedes(member, $0) }) == nil {
             result.append(member)
         }
         return result
@@ -502,8 +521,14 @@ public enum _NativeMachineOperations: Sendable {
     public static func initialCandidates<Value: Sendable>(
         selecting selected: Value?, enumerate: () throws -> [Value], contains: (Value) throws -> Bool
     ) throws -> [Value] {
-        if let selected { return try contains(selected) ? [selected] : [] }
-        return try enumerate()
+        let matches = try selected.map(contains) ?? false
+        switch OutcomeDispatch.initialSelection(selected: selected != nil, matches: matches) {
+        case .enumerate: return try enumerate()
+        case .one:
+            guard let selected else { preconditionFailure("The selected initial value is missing.") }
+            return [selected]
+        case .empty: return []
+        }
     }
 
     /// Checks the authored value before a caller-provided snapshot enters a tuple VIEW.
@@ -689,19 +714,13 @@ public enum _NativeMachineOperations: Sendable {
 
     public static func sum(_ values: [Int]) throws -> Int {
         let operands = values.sorted()
-        var negative = operands.filter { $0 < 0 }
-        var nonnegative = operands.filter { $0 >= 0 }
-        while let lhs = negative.last, let rhs = nonnegative.last {
-            negative.removeLast()
-            nonnegative.removeLast()
-            // Opposite signs cannot overflow. Cancel them before summing values
-            // of one sign, so an intermediate order cannot cause false overflow.
-            let combined = lhs + rhs
-            if combined < 0 { negative.append(combined) } else { nonnegative.append(combined) }
+        var fold = try NumericFold.Machine.makeMachine(configuration: .init(
+            operands: operands, minimum: Int.min, maximum: Int.max))
+        try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max))
+        guard !fold.state.overflow else {
+            throw NativeMachineEvaluationError.integerOverflow(.summation, operands: operands)
         }
-        return try (negative + nonnegative).reduce(0) { total, value in
-            try checked(total.addingReportingOverflow(value), operation: .summation, operands: operands)
-        }
+        return fold.state.total
     }
 
     public static func integerRange(_ lower: Int, _ upper: Int) throws -> Set<Int> {
@@ -710,12 +729,12 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     public static func integerRangeBounds(_ lower: Int, _ upper: Int) throws -> ClosedRange<Int>? {
-        guard lower <= upper else { return nil }
-        let distance = upper.subtractingReportingOverflow(lower)
-        guard !distance.overflow, !distance.partialValue.addingReportingOverflow(1).overflow else {
+        switch FiniteDomainOperations.rangeDisposition(lower: lower, upper: upper, maximum: Int.max) {
+        case .empty: return nil
+        case .finite: return lower...upper
+        case .overflow:
             throw NativeMachineEvaluationError.collectionCardinalityOverflow(.integerRange, operands: [lower, upper])
         }
-        return lower...upper
     }
 
     public static func sequenceSet<Element: Hashable & Sendable>(_ values: Set<Element>) throws -> Set<[Element]> {
@@ -725,7 +744,9 @@ public enum _NativeMachineOperations: Sendable {
     public static func sequenceSet<Values: Collection & Sendable, Result: SetAlgebra & Sendable>(
         _ values: Values, forming: Result.Type
     ) throws -> Result where Values.Element: Sendable, Result.Element == [Values.Element] {
-        guard values.isEmpty else { throw NativeMachineEvaluationError.nonEnumerableSequenceDomain }
+        guard FiniteDomainOperations.canEnumerateSequences(empty: values.isEmpty) else {
+            throw NativeMachineEvaluationError.nonEnumerableSequenceDomain
+        }
         return Result([[]])
     }
 
@@ -736,15 +757,17 @@ public enum _NativeMachineOperations: Sendable {
     public static func powerSet<Values: Collection & SetAlgebra & Sendable, Result: SetAlgebra & Sendable>(
         _ values: Values, forming: Result.Type
     ) throws -> Result where Result.Element == Values {
-        guard values.count < Int.bitWidth - 1 else {
+        let cardinality = FiniteDomainOperations.cardinality(dimensions: values.count, radix: 2, limit: Int.max)
+        guard cardinality >= 0 else {
             throw NativeMachineEvaluationError.powerSetTooLarge(actualCount: values.count, maximumCount: Int.bitWidth - 2)
         }
         let members = Array(values)
-        return Result((0..<(1 << members.count)).map { mask in
-            Values(members.enumerated().compactMap { index, member in
-                mask & (1 << index) == 0 ? nil : member
-            })
-        })
+        var subsets: [Values] = []
+        subsets.reserveCapacity(cardinality)
+        ChoiceEnumeration.forEachCombination(sizes: Array(repeating: 2, count: members.count), cardinality: cardinality) { script in
+            subsets.append(Values(FiniteDomainOperations.includedIndices(script: script).map { members[$0] }))
+        }
+        return Result(subsets)
     }
 
     public static func functionSet<Key: Hashable & Sendable, Value: Hashable & Sendable>(
@@ -780,16 +803,18 @@ public enum _NativeMachineOperations: Sendable {
     private static func enumerateFunctions<Range: Collection, Result: SetAlgebra>(
         _ domain: Result.Element.KeySet, _ range: Range, forming: Result.Type
     ) throws -> Result where Result.Element: _NativeFiniteFunction, Range.Element == Result.Element.Value {
-        try validateFunctionSetCardinality(domainCount: domain.count, rangeCount: range.count)
-        var functions: [Result.Element] = [.init()]
-        for key in domain {
-            functions = functions.flatMap { partial in
-                range.map { value in
-                    var next = partial
-                    next.updateValue(value, forKey: key)
-                    return next
-                }
-            }
+        let cardinality = FiniteDomainOperations.cardinality(dimensions: domain.count, radix: range.count, limit: Int.max)
+        guard cardinality >= 0 else {
+            throw NativeMachineEvaluationError.collectionCardinalityOverflow(.functionSet, operands: [domain.count, range.count])
+        }
+        let keys = Array(domain), values = Array(range)
+        var functions: [Result.Element] = []
+        functions.reserveCapacity(cardinality)
+        // The last key changes fastest, the order the nested Cartesian product originally had.
+        ChoiceEnumeration.forEachCombination(sizes: Array(repeating: values.count, count: keys.count), cardinality: cardinality) { script in
+            var function = Result.Element()
+            for (key, digit) in zip(keys, script) { function.updateValue(values[digit], forKey: key) }
+            functions.append(function)
         }
         return Result(functions)
     }
@@ -798,14 +823,14 @@ public enum _NativeMachineOperations: Sendable {
         upTo count: Int, from values: Values
     ) throws -> Values {
         try validateRandomSubsetCount(count)
-        return Values(values.shuffled().prefix(count))
+        return Values(values.shuffled().prefix(FiniteDomainOperations.subsetCount(requested: count, available: values.count)))
     }
 
     public static func randomSubsetInitialSupport<Values: Collection & SetAlgebra & Sendable>(
         upTo count: Int, from values: Values
     ) throws -> Values {
         try validateRandomSubsetCount(count)
-        return count == 0 ? Values() : values
+        return FiniteDomainOperations.sampling(requested: count, cardinality: values.count) == .empty ? Values() : values
     }
 
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
@@ -823,24 +848,16 @@ public enum _NativeMachineOperations: Sendable {
         guard count > 0 else { return Result() }
         let (keys, values) = functionInputs(domain, range, forming: forming)
         let maximum = 1_000_000
-        var cardinality = 1
-        for _ in keys {
-            let product = cardinality.multipliedReportingOverflow(by: values.count)
-            if product.overflow {
-                throw ExplorationError.initialStateLimitExceeded(
-                    actualCount: Int.max, maximumCount: maximum)
-            }
-            cardinality = product.partialValue
-        }
-        guard cardinality <= maximum else {
+        let cardinality = FiniteDomainOperations.cardinality(dimensions: keys.count, radix: values.count, limit: Int.max)
+        guard cardinality >= 0 && cardinality <= maximum else {
             throw ExplorationError.initialStateLimitExceeded(
-                actualCount: cardinality, maximumCount: maximum)
+                actualCount: cardinality < 0 ? Int.max : cardinality, maximumCount: maximum)
         }
         return try enumerateFunctions(keys, values, forming: forming)
     }
 
     public static func validateRandomSubsetCount(_ count: Int) throws {
-        guard count >= 0 else { throw NativeMachineEvaluationError.invalidRandomSubsetCount(count) }
+        guard FiniteDomainOperations.validRequest(count) else { throw NativeMachineEvaluationError.invalidRandomSubsetCount(count) }
     }
 
     public static func randomElement<Values: Collection & SetAlgebra & Sendable>(
@@ -866,29 +883,15 @@ public enum _NativeMachineOperations: Sendable {
         try validateRandomSubsetCount(count)
         guard count > 0 else { return Result() }
         let (keys, values) = functionInputs(domain, range, forming: forming)
-        guard !keys.isEmpty else { return Result([Result.Element()]) }
-        guard !values.isEmpty else { return Result() }
-
-        var cardinality = 1
-        var exceedsCount = false
-        for _ in keys {
-            let product = cardinality.multipliedReportingOverflow(by: values.count)
-            if product.overflow {
-                exceedsCount = true
-                break
-            }
-            cardinality = product.partialValue
-            if cardinality > count {
-                exceedsCount = true
-                break
-            }
-        }
-        if !exceedsCount {
-            return try enumerateFunctions(keys, values, forming: forming)
+        let cardinality = FiniteDomainOperations.cardinality(dimensions: keys.count, radix: values.count, limit: count)
+        switch FiniteDomainOperations.sampling(requested: count, cardinality: cardinality) {
+        case .empty: return Result()
+        case .enumerate: return try enumerateFunctions(keys, values, forming: forming)
+        case .draw: break
         }
 
         var chosen = Result()
-        while chosen.count < count {
+        while FiniteDomainOperations.needsSample(requested: count, picked: chosen.count) {
             try Task<Never, Never>.checkCancellation()
             var function = Result.Element()
             for key in keys { function.updateValue(values.randomElement()!, forKey: key) }
@@ -897,25 +900,27 @@ public enum _NativeMachineOperations: Sendable {
         return chosen
     }
 
-    /// Reject unrepresentable cardinalities before enumeration allocates the function space.
-    private static func validateFunctionSetCardinality(domainCount: Int, rangeCount: Int) throws {
-        var cardinality = 1
-        for _ in 0..<domainCount {
-            let product = cardinality.multipliedReportingOverflow(by: rangeCount)
-            guard !product.overflow else {
-                throw NativeMachineEvaluationError.collectionCardinalityOverflow(
-                    .functionSet, operands: [domainCount, rangeCount])
-            }
-            cardinality = product.partialValue
-        }
-    }
-
     /// The generator supplies structural order so CHOOSE remains deterministic.
     public static func choose<Element: Sendable>(
         _ orderedValues: [Element], satisfying predicate: (Element) throws -> Bool
     ) throws -> Element {
-        for value in orderedValues where try predicate(value) { return value }
-        throw NativeMachineEvaluationError.noSatisfyingChoice
+        guard let index = try firstMatchingIndex(orderedValues, satisfying: predicate) else {
+            throw NativeMachineEvaluationError.noSatisfyingChoice
+        }
+        return orderedValues[index]
+    }
+
+    @usableFromInline
+    package static func firstMatchingIndex<Element>(_ values: [Element], satisfying predicate: (Element) throws -> Bool) rethrows -> Int? {
+        var position = 0
+        while true {
+            let matches = position < values.count ? try predicate(values[position]) : false
+            switch OrderedSelection.decision(position: position, count: values.count, matches: matches) {
+            case .advance: position += 1
+            case .selected: return position
+            case .exhausted: return nil
+            }
+        }
     }
 
     /// The zero-based offsets of the sequence `[i \in 1..length |-> ...]`: none when `length < 1`.
