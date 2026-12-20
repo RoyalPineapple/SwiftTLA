@@ -136,3 +136,16 @@ struct CopySource {
 
     @Refinement var simpler: CopyTarget { CopyTarget(value: value) }
 }
+
+@TLAModel
+struct FinishingPeer {
+    private(set) var count = 0
+
+    @Process private static func run(@In(1...2) id: Int) async throws {
+        try await finish(id)
+    }
+
+    @Step private mutating func finish(_ id: Int) { count += 1 }
+
+    @Refinement var simpler: FinishingTarget { FinishingTarget(count: count) }
+}

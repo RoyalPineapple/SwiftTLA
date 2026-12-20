@@ -41,10 +41,7 @@ struct HelperReader {
             return .binding(id, value: held, body: body, at: at)
         }
         if let check = first.item.as(GuardStmtSyntax.self) {
-            guard check.conditions.count == 1, let first = check.conditions.first else {
-                throw expressions.refuse(check.conditions, "A `guard` in a helper has one plain condition in the subset.")
-            }
-            let match = try condition(first, &scope)
+            let match = try conditions(check.conditions, &scope)
             guard let otherwise = try block(check.body.statements, &scope, result) else {
                 throw expressions.refuse(check.body, Self.shape)
             }
@@ -79,10 +76,7 @@ struct HelperReader {
     private func branch(
         _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr? {
-        guard node.conditions.count == 1, let first = node.conditions.first else {
-            throw expressions.refuse(node.conditions, "An `if` in a helper has one plain condition in the subset; join several with `&&`.")
-        }
-        let match = try condition(first, &scope)
+        let match = try conditions(node.conditions, &scope)
         guard let then = try arm(match, Array(node.body.statements)[...], &scope, result) else {
             throw expressions.refuse(node.body, Self.shape)
         }
@@ -115,6 +109,32 @@ struct HelperReader {
             guard let answer = try value(items, &inner, result) else { return nil }
             return bindings.reversed().reduce(answer) { .binding($1.0, value: $1.1, body: $0, at: at) }
         }
+    }
+
+    /// Boolean tests after a case see its payload only when the case matched.
+    /// The right side of each conjunction is evaluated only if needed.
+    private func conditions(_ list: ConditionElementListSyntax, _ scope: inout Scope) throws(Refusal) -> Match {
+        guard let first = list.first else { throw expressions.refuse(list, "Give a condition.") }
+        let match = try condition(first, &scope)
+        guard list.count > 1 else { return match }
+        let at = match.test.span
+        let extra = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let bindings = match.bindings.map { (inner.bind($0.0, $0.1.type, at: at), $0.1) }
+            var tests: Expr?
+            for item in list.dropFirst() {
+                guard case .expression(let condition) = item.condition else {
+                    throw expressions.refuse(item, "After the first condition, give Boolean tests.")
+                }
+                let test = try expressions.read(condition, &inner, expecting: .bool)
+                if let previous = tests {
+                    tests = try expressions.apply(.and, [previous, test], item, expressions.span(item))
+                } else { tests = test }
+            }
+            guard let tests, tests.type == .bool else { throw expressions.refuse(list, "A condition must give a Bool.") }
+            return bindings.reversed().reduce(tests) { .binding($1.0, value: $1.1, body: $0, at: at) }
+        }
+        let test = try expressions.apply(.and, [match.test, extra], list, at)
+        return Match(test: test, bindings: match.bindings)
     }
 
     private func condition(_ first: ConditionElementSyntax, _ scope: inout Scope) throws(Refusal) -> Match {

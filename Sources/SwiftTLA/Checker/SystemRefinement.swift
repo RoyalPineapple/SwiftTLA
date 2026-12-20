@@ -12,7 +12,11 @@ extension SystemClaim {
     ) -> Self {
         Self(property: property, name: name, kind: .refinement(swiftName: swiftName) { source, graph in
             let configuration = try Target._refinementConfiguration(of: mapping(source._systemModel()))
-            let initial = try target.initialMachines(configuration: configuration)
+            var bounds: [String: Int] = [:]
+            for (role, _) in target._systemCopyRoles {
+                bounds[role] = source.copyBounds[roles[role] ?? role]
+            }
+            let initial = try target.initialMachines(configuration: configuration, copies: bounds)
             guard let start = initial.first else { throw ExplorationError.noInitialStates }
             let layout = try SystemRefinementLayout<Spec, Target>(roles: roles)
             return try graph._checkRefinement(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
@@ -41,6 +45,11 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
             guard let index = Source.members.firstIndex(where: { $0.role == role && $0.isLinked == member.isLinked }) else {
                 throw SystemMachineError.memberMismatch
             }
+            let from = Source.members[index]
+            guard from.isCopies == member.isCopies,
+                !member.isCopies || from.copyRoles.first?.model == member.copyRoles.first?.model else {
+                throw SystemMachineError.memberMismatch
+            }
             return index
         }
         wires = try Target.wires.map { wire in
@@ -59,12 +68,28 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
         for (index, member) in members.enumerated() {
             if let member {
                 let carried = source.members[member]
-                try checkConfiguration(carried.base, against: boxes[index].base)
+                // A dictionary contains only unconfigured machines. Match its model type
+                // in the layout, where that information is available even for an empty dictionary.
+                if let machine = carried.base, let target = boxes[index].base {
+                    try checkConfiguration(machine, against: target)
+                } else if carried.base != nil || boxes[index].base != nil {
+                    throw SystemMachineError.memberMismatch
+                }
                 boxes[index] = carried
             }
         }
         let target = SystemModels(members: boxes, configuration: start.snapshot.configuration)
-        return SystemMachine<Target>(members: try Target.store(model, into: target), queues: wires.map { source.queues[$0] },
+        let stored = try Target.store(model, into: target)
+        // Each declared queue can have zero or more live copies. A copy's id survives
+        // changes to the order in which the source and target list their members.
+        let actual = SystemMachine<Source>.wires(for: source.members)
+        let queues = try SystemMachine<Target>.wires(for: stored).map { wire in
+            guard let slot = actual.firstIndex(where: {
+                $0.declaration == wires[wire.declaration] && $0.copyNumber == wire.copyNumber
+            }) else { throw SystemMachineError.memberMismatch }
+            return source.queues[slot]
+        }
+        return SystemMachine<Target>(members: stored, queues: queues,
             configuration: start.snapshot.configuration)
     }
 

@@ -74,3 +74,17 @@ struct ReorderedTicks {
 
     @Refinement var counter: CountedTicks { CountedTicks(ticks: 2, ticker: ticker, tally: tally) }
 }
+
+@TLAModel
+struct PairedLamps {
+    @Linked(capacity: 2) var lamps: [MemberID<Lamp>: Lamp] = [:]
+
+    @Action mutating func pair(_ id: MemberID<Lamp>) throws {
+        try #when($lamps[id] == nil)
+        $lamps.insert(Lamp(), forKey: id)
+        try $lamps[id]?.send(.light)
+    }
+
+    @Refinement(behavior: .initialAndNext)
+    var lighting: LinkedLamps { LinkedLamps(lamps: $lamps) }
+}

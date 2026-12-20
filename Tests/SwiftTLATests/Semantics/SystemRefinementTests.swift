@@ -39,3 +39,18 @@ struct SystemRefinementTests {
         #expect(to.queues.map(\.count) == [1])
     }
 }
+
+extension SystemRefinementTests {
+    @Test func eachPairedLampKeepsItsOwnQueue() throws {
+        typealias Machine = PairedLamps.Machine
+        let request = CheckRequest<Machine>("paired", checking: [.lighting], deadlock: nil,
+            starts: { _ in .init(states: try Machine.initialMachines(copies: ["lamps": 2]), failures: []) })
+        let graph = try request.explore(maximumStates: 10)
+        // Each id is absent, waiting for its own delivery, or lit.
+        #expect(graph.transitions.count == 9)
+        guard case .satisfied = graph.refinementVerdict(for: .lighting) else {
+            Issue.record("Pairing is a light request and delivery must affect the same id")
+            return
+        }
+    }
+}

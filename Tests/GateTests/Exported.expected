@@ -44,6 +44,7 @@ Printer ok 55
 PrinterUnguarded violates print_defined
 RangeOrder ok 3
 ReachedChoice ok 6
+Readings ok 2
 Relay ok 10
 Rounds ok 9
 SafetyCounter ok 10

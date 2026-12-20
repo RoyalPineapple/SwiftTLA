@@ -44,8 +44,14 @@ extension ModelExpansion {
             // The authored getter stays locked. Only the initializer copies the value through
             // the door. The gate carries the matching queues as part of the checked state.
             let linked = WiredSystemSyntax.isLinked(variable)
-            let input = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
-            let value = linked ? "SwiftTLA.look(\(name.text)[dynamicMember: \\.self])" : name.text
+            let input: String, value: String
+            if linked, let element = binding.typeAnnotation?.type.as(DictionaryTypeSyntax.self)?.value {
+                input = "SwiftTLA.LinkedCopies<\(element.trimmedDescription)>"
+                value = "\(name.text)._assigned(to: \(String(reflecting: name.sourceIdentifierName)))"
+            } else {
+                input = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
+                value = linked ? "SwiftTLA.look(\(name.text)[dynamicMember: \\.self])" : name.text
+            }
             let storage = held ? "_" + name.sourceIdentifierName : name.text
             fields.append(InitializerField(name: name, type: input, setting: variable.bindingSpecifier.tokenKind == .keyword(.let),
                 assignment: "self.\(storage) = \(value)"))
@@ -54,17 +60,15 @@ extension ModelExpansion {
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))
         }
+        var signatures = [fields]
         if let positionType {
+            // A family can be the target of an identity mapping or a translation between
+            // different algorithms. Only the latter supplies the waiting positions.
             projection.append(Self.projection(fields, positionType: positionType))
+            signatures.append(fields + [InitializerField(name: .identifier("position"), type: positionType, setting: false,
+                assignment: "self._swiftTLAPosition = position")])
         }
-        if let positionType {
-            fields.append(InitializerField(name: .identifier("position"), type: positionType, setting: false,
-                assignment: "self._swiftTLAPosition = position"))
-        }
-        // A model that keeps only settings can already have exactly this initializer.
-        guard needsInitializer, !authored.contains(where: {
-            $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) == fields.map(\.name.sourceIdentifierName)
-        }) else { return projection }
+        guard needsInitializer else { return projection }
 
         func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
             let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
@@ -75,9 +79,10 @@ extension ModelExpansion {
         // and let Swift evaluate the authored property defaults there.
         let settings = fields.filter(\.setting)
         if authored.isEmpty, fields.count != settings.count {
-            return [initializer(settings), initializer(fields)] + projection
+            signatures.insert(settings, at: 0)
         }
-        return [initializer(fields)] + projection
+        let existing = Set(authored.map { $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) })
+        return signatures.filter { !existing.contains($0.map(\.name.sourceIdentifierName)) }.map(initializer) + projection
     }
 
     /// Only the target knows which inputs stay fixed. Its setting closures receive no state,

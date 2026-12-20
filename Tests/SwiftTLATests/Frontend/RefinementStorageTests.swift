@@ -50,4 +50,13 @@ import Testing
             return
         }
     }
+
+    @Test func aFamilyAlsoAcceptsTheOrdinaryInitializerForAnIdentityMapping() throws {
+        let graph = try ReachabilityGraph(initialMachines: FinishingPeer.Machine.initialMachines(), maximumStates: 5)
+        #expect(graph.transitions.count == 4)
+        guard case .satisfied = graph.refinementVerdict(for: .simpler) else {
+            Issue.record("The mapping must preserve each family member's waiting position.")
+            return
+        }
+    }
 }
