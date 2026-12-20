@@ -337,8 +337,14 @@ let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
 ```
 
 Replay is a testing feature in `SwiftTLATesting`. It runs in the test
-process on a fresh machine. Running the app normally does not record a
-trace, change the actor's delivery order or connect replay to a live actor.
+process on a fresh machine. Live machines and steps store no trace data.
+Normal sends and deliveries use their existing effect log and skip the
+checker’s observer. Replay never connects to a live actor.
+
+To explain an owned call, the checker runs the authored method again from
+the preceding state. It keeps the handler order for the first outcome that
+reaches the recorded state and queues. A refused attempt contributes no
+handlers. This work runs when building or replaying a counterexample.
 
 For a configured model, pass the same `configuration:` to replay. Replay checks
 the starting state, takes the recorded actions and deliveries, and checks each

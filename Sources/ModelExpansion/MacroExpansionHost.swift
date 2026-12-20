@@ -63,6 +63,7 @@ package enum MacroExpansionHost {
     package struct AuthoredStateMacro: AuthoredStateExpansion {}
     package struct FormalNameMacro: FormalNameExpansion {}
     package struct LinkedMacro: LinkedExpansion {}
+    package struct OwnedMacro: OwnedExpansion {}
     package struct EffectsMacro: EffectsExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
@@ -98,7 +99,7 @@ package enum MacroExpansionHost {
         "Constraint": MacroSpec(type: FormalNameMacro.self),
         "ActionConstraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
-        "Owned": MacroSpec(type: FormalNameMacro.self),
+        "Owned": MacroSpec(type: OwnedMacro.self),
         "Linked": MacroSpec(type: LinkedMacro.self),
         "Outputs": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),

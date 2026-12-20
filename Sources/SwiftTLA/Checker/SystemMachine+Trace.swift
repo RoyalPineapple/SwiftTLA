@@ -10,8 +10,6 @@ public func _systemParameter(_ name: String, _ value: any Sendable) throws -> TL
 
 /// A turn of a composed model. Only the chosen path is recorded.
 public struct RecordedTurn: Codable, Equatable, Sendable {
-    @TaskLocal static var collecting = false
-
     public struct Move: Codable, Equatable, Sendable {
         public enum Kind: String, Codable, Sendable { case parent, member, handler, delivery }
         public let kind: Kind
@@ -81,10 +79,6 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
     }
 }
 
-protocol RecordedSystem {
-    var turnMoves: [RecordedTurn.Move]? { get }
-}
-
 extension SystemWire {
     func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
         if carried != nil {
@@ -98,31 +92,24 @@ extension SystemWire {
     }
 }
 
-extension SystemMachine: RecordedSystem {
-    public static var _actionLocations: [String: AuthoredBranchLocation] {
-        Spec.members.first(where: { $0.role == "self" })?.locations() ?? [:]
-    }
-
-    func tracedOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        try RecordedTurn.$collecting.withValue(true) { try _liveInputOutcomes(action) }
-    }
-
+extension SystemMachine {
     public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? {
-        // Search coalesces equal arrivals. Recreate its first matching transition to recover the
-        // actual inline handlers, even when a handler changed no fields. Replay already has that edge.
-        if let action, let before, turnMoves == nil {
-            let start = Self(members: before.members, queues: before.queues, configuration: before.configuration)
-            guard let edge = try start.tracedOutcomes(action).first(where: { $0.machine.snapshot == after }) else {
-                throw SystemMachineError.memberMismatch
-            }
-            return try edge.machine._recordedTurn(action, from: before, to: edge.machine.snapshot)
-        }
         var events = RecordedTurn.Events()
         let members = Spec.members
+        let selected = action.flatMap { Self.memberAction($0) }
+        let delivery = Spec.wires.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
-            events.append(try member.trace(before?.members[index], after.members[index], index, action))
+            let input = selected?.0 == index ? selected?.1 : nil
+            let wire = delivery.map { Spec.wires[$0] }
+            let sent = wire?.carried != nil && wire?.linkedMember == index
+            let message = sent ? delivery.flatMap { before?.queues[$0].first } : nil
+            events.append(try Self.memberEvents(after.members[index].base, role: member.role,
+                before: before?.members[index], action: input, delivered: message))
         }
-        if action != nil { events.moves += turnMoves ?? [] }
+        if let action, let before {
+            let start = Self(members: before.members, queues: before.queues, configuration: before.configuration)
+            events.moves += try start.handlers(action, selected, delivery, after)
+        }
         for (index, wire) in Spec.wires.enumerated() {
             func message(_ request: TransitionEffectObservation) throws -> RecordedTurn.Message {
                 try wire.message(request, in: members)

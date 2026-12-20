@@ -54,9 +54,9 @@ extension SwiftBackend {
     static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String]) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        // A `@Linked` member's property locks its getter: generated code reaches its storage, `_name`.
-        let peers = Set(system.members.filter(\.isLinked).map(\.handle))
-        func storage(_ handle: String) -> String { peers.contains(handle) ? "_" + handle : handle }
+        // Generated code reaches a member through its storage, `_name`: a `@Linked` member's property locks its getter,
+        // and an `@Owned` member's property hands the outputs of a call to the model's `@Outputs` method.
+        func storage(_ handle: String) -> String { "_" + handle }
         // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
         let ownRole = WiredSystemSyntax.ownRole
         let boxes = (system.own == nil ? [] : [(handle: ownRole, machine: typeName + "." + ownMachineName)])
@@ -77,7 +77,6 @@ extension SwiftBackend {
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
-                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
                 capacity: \(handler.capacity), delivery: .\(name(delivery)))
@@ -89,7 +88,6 @@ extension SwiftBackend {
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             return """
             SwiftTLA.SystemHandler(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
-                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
@@ -202,7 +200,7 @@ extension SwiftBackend {
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
             SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
-                \(memberConfigurations[member.handle] ?? "")\(peers.contains(member.handle) ? "linked: true," : "")
+                \(memberConfigurations[member.handle] ?? "")\(linkedHandles.contains(member.handle) ? "linked: true," : "")
                 action: Action.\(inside),
                 memberAction: { action in
                     guard case .\(inside)(let memberAction) = action else { return nil }
@@ -210,6 +208,18 @@ extension SwiftBackend {
                 },
                 property: Property.\(role))
             """
+        }
+        let outputSites = system.handlers.map { handler in
+            let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
+            return """
+            SwiftTLA.SystemOutputSite(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
+                handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) })
+            """
+        }
+        let insideActions = boxes.enumerated().map { position, box in
+            let inside = name(WiredSystemSyntax.insideCaseName(box.handle))
+            return "if case .\(inside)(let value) = action { return (\(position), value) }"
         }
         let claims = system.claims.map { claim in
             let kind = switch claim.kind {
@@ -303,7 +313,29 @@ extension SwiftBackend {
             }
             """
 
-        return observed.declarations + configurationType + """
+        // The `_modify` accessor of an `@Owned` member's property calls this method right after a call into the member
+        // returns: the model's `@Outputs` method takes each output of the call, in order, before the caller's next line.
+        // The accessor cannot throw: an error of the method fails the step once the author's method returns.
+        let ownedTakes = system.members.filter { !$0.isLinked }.map { member in
+            guard let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) else {
+                return """
+                private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {}
+                """
+            }
+            return """
+            private mutating func _swiftTLATakeOutputs_\(member.handle)(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
+                for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _\(member.handle)._swiftTLARequester) {
+                    do {
+                        try SwiftTLA._authoredStep(\(name(handler.method))(try \(member.typeName).Machine._liveOutput(_output)))
+                    } catch {
+                        SwiftTLA._failOwnedOutputs(error)
+                    }
+                }
+            }
+            """
+        }.joined(separator: "\n")
+
+        return observed.declarations + configurationType + ownedTakes + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
         public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
@@ -385,6 +417,13 @@ extension SwiftBackend {
             public static let members: [SwiftTLA.SystemMember<\(specification)>] = [
                 \(members.joined(separator: ",\n"))
             ]
+
+            public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
+
+            public static func _insideAction(_ action: Action) -> (SwiftTLA.TLAValue.IntegerLiteralType, any Swift.Hashable & Swift.Sendable)? {
+                \(insideActions.joined(separator: "\n"))
+                return nil
+            }
 
             public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]
             public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]

@@ -349,3 +349,44 @@ struct BatchRoundTrip {
 
     @Invariant var noReply: Bool { reply == [] }
 }
+
+@TLAModel(effects: DoorbellOut.self)
+struct TwoRings {
+    private(set) var rang = false
+
+    @Action mutating func press() throws {
+        try #when(!rang)
+        rang = true
+        effects.ring()
+        effects.ring()
+    }
+}
+
+@TLAModel
+struct TwoRingCascade {
+    @Owned private(set) var bell = TwoRings()
+    @Owned private(set) var chime = DoubleChime()
+    private(set) var confirmed = 0
+
+    @Action mutating func press() throws {
+        let accepted = try #oneOf(0...1)
+        try bell.press()
+        try #when(accepted == 1)
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try chime.hear()
+        }
+    }
+
+    @Outputs(of: \Self.chime)
+    private mutating func chimeSaid(_ output: ChimeReply) {
+        switch output {
+        case .heard(let count): confirmed = count
+        }
+    }
+
+    @Invariant var atMostTwo: Bool { confirmed <= 2 }
+}

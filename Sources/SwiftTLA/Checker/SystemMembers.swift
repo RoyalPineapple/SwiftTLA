@@ -165,6 +165,9 @@ public protocol SystemSpecification: Sendable {
     /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
     static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
+    /// Source information used only when explaining a counterexample.
+    static var _outputSites: [SystemOutputSite<Self>] { get }
+    static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
@@ -243,43 +246,48 @@ extension SystemSpecification {
         let models = SystemModels(members: states, configuration: configuration)
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
-            let stored = try store(next, into: models)
-            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
-                steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
-                    SystemBoxState(box: $0.offset, member: $0.element)
-                }, requests: absorbed.requests, moves: absorbed.moves))
-            }
+            try appendSteps(next, made, models, to: &steps)
         })
         return steps
+    }
+
+    @inline(__always)
+    static func appendSteps(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, to steps: inout [SystemBoxStep]) throws {
+        let stored = try store(next, into: models)
+        for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
+            steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
+                SystemBoxState(box: $0.offset, member: $0.element)
+            }, requests: absorbed.requests))
+        }
     }
 
     /// The requests `made` by the boxes of one step, each marked as `requesting` marks it: a request of a box, or one
     /// made inside a member with members, which that member takes onto its own queues (`_systemAbsorbing`) and which
     /// becomes the member's request when it leaves it. One result for each way the members take theirs.
     static func absorb(_ made: [(mark: Int, request: TransitionEffectObservation)], into stored: [SystemMemberState])
-        throws -> [(members: [SystemMemberState], requests: [SystemBoxRequest], moves: [RecordedTurn.Move])] {
+        throws -> [(members: [SystemMemberState], requests: [SystemBoxRequest])] {
         var requests: [SystemBoxRequest] = []
         var inside: [Int: [(mark: Int, request: TransitionEffectObservation)]] = [:]
         for request in made {
             let (box, rest) = SystemRequestMarks.split(request.mark)
             // A stateless parent can send from a handler without occupying a stored box.
-            let parentSend = rest == 0 && box == stored.count && wires.contains { $0.sender == box }
-            guard stored.indices.contains(box) || parentSend else { throw SystemMachineError.requestInsideWiredMember }
+            guard stored.indices.contains(box) || (rest == 0 && box == stored.count && wires.contains { $0.sender == box }) else {
+                throw SystemMachineError.requestInsideWiredMember
+            }
             if rest == 0 {
                 requests.append(SystemBoxRequest(box: box, request: request.request))
             } else {
                 inside[box, default: []].append((mark: rest, request: request.request))
             }
         }
-        var results = [(members: stored, requests: requests, moves: [RecordedTurn.Move]())]
+        var results = [(members: stored, requests: requests)]
         for (box, made) in inside.sorted(by: { $0.key < $1.key }) {
             results = try results.flatMap { result in
                 try members[box].absorbing(result.members[box], made).map { absorbed in
                     var members = result.members
                     members[box] = absorbed.member
-                    let moves = absorbed.member.moves(under: Self.members[box].role)
                     return (members: members, requests: result.requests
-                        + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) }, moves: result.moves + moves)
+                        + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) })
                 }
             }
         }
@@ -304,7 +312,7 @@ extension SystemSpecification {
               let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
-            return try settled(SystemBoxStep(members: step.members, requests: requests, moves: step.moves), from: states, configuration, handlers,
+            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, configuration, handlers,
                 budget: &budget)
         }
         budget -= 1
@@ -316,7 +324,7 @@ extension SystemSpecification {
             var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
             for box in handled.members { changed[box.box] = box.member }
             let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
-                requests: requests + handled.requests, moves: step.moves + handled.moves)
+                requests: requests + handled.requests)
             result += try settled(next, from: states, configuration, handlers, budget: &budget)
         }
         return result
@@ -336,26 +344,14 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let run: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep]
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = []
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = Self.steps(from: sender, Sender.self, method: method, location: location, handler: handler)
-    }
-
-    static func steps<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void
-    ) -> @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep] {
-        { states, configuration, message in
+        run = { states, configuration, message in
             let output = try Sender._liveOutput(message)
-            let steps = try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
-            guard RecordedTurn.collecting else { return steps }
-            let source = try RecordedTurn.Message.output(message, from: Spec.members[sender].role)
-            let move = RecordedTurn.Move(kind: .handler, path: "self", action: method, location: location, output: source)
-            return steps.map { $0.prepending(move) }
+            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
         }
     }
 }
@@ -408,11 +404,6 @@ public struct SystemMemberState: Hashable, Sendable {
 
     public func hash(into hasher: inout Hasher) {
         hashMemberSnapshot(base, into: &hasher)
-    }
-
-    func moves(under role: @autoclosure () -> String) -> [RecordedTurn.Move] {
-        guard let moves = (base as? any RecordedSystem)?.turnMoves, !moves.isEmpty else { return [] }
-        return RecordedTurn.Events(moves: moves).under(role()).moves
     }
 
     func machine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
@@ -509,21 +500,13 @@ struct SystemBoxStep: Sendable {
     let members: [SystemBoxState]
     let requests: [SystemBoxRequest]
 
-    let moves: [RecordedTurn.Move]
-
-    func prepending(_ move: RecordedTurn.Move) -> Self {
-        Self(members: members, requests: requests, moves: [move] + moves)
-    }
-
-    init(members: [SystemBoxState], requests: [SystemBoxRequest], moves: [RecordedTurn.Move] = []) {
-        self.moves = moves
+    init(members: [SystemBoxState], requests: [SystemBoxRequest]) {
         self.members = members
         self.requests = requests
     }
 
     /// The step `step` of the box at `box` alone.
     init(box: Int, _ step: SystemMemberStep) {
-        moves = []
         members = [SystemBoxState(box: box, member: step.member)]
         requests = step.requests.map { SystemBoxRequest(box: box, request: $0) }
     }
@@ -548,8 +531,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
     let role: String
-    let locations: @Sendable () -> [String: AuthoredBranchLocation]
-    let trace: @Sendable (SystemMemberState?, SystemMemberState, Int, Spec.Action?) throws -> RecordedTurn.Events
     let checksDeadlock: Bool
     let hasProcess: Bool
     /// The member's claims, as the system names them.
@@ -627,7 +608,6 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
         self.role = role
-        locations = { Machine._actionLocations }
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         insideStepCount = Machine._systemInsideStepCount
@@ -689,29 +669,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return result
         }
-        /// The member's action that the system's action takes: one of the member's inside steps, or the action
-        /// the system's action passes through.
-        @Sendable func memberStep(_ selected: Spec.Action, _ index: Int) -> Machine.Action? {
-            if let inside = memberAction(selected) { return inside }
-            return Spec.passthroughs.lazy.filter { $0.member == index }
-                .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
-        }
-        trace = { before, after, index, selected in
-            let machine = try after.machine(as: Machine.self)
-            let previous = try before?.machine(as: Machine.self)
-            let action = selected.flatMap { memberStep($0, index) }
-            if let nested = try machine._recordedTurn(action, from: previous?.snapshot, to: machine.snapshot) {
-                return nested.events.under(role)
-            }
-            guard let action else { return .init() }
-            let name = String(describing: action)
-            let method = String(name.prefix { $0 != "(" })
-            let move = RecordedTurn.Move(kind: role == "self" ? .parent : .member, path: role,
-                                         action: name, location: Machine._actionLocations[method])
-            return .init(moves: [move])
-        }
         fairness = { state, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
+            /// The member's action that the system's action takes: one of the member's inside steps, or the action
+            /// the system's action passes through.
+            @Sendable func memberStep(_ selected: Spec.Action) -> Machine.Action? {
+                if let inside = memberAction(selected) { return inside }
+                return Spec.passthroughs.lazy.filter { $0.member == index }
+                    .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
+            }
             return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
                 let matches = condition.matches
                 let changes: TemporalPredicate
@@ -724,7 +690,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     changes = { current, next in current.members[index] != next.members[index] }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
-                    matches: { memberStep($0, index).map(matches) ?? false }, changes: changes)
+                    matches: { memberStep($0).map(matches) ?? false }, changes: changes)
             }
         }
         projection = { state in
@@ -796,7 +762,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return try deliver(members, configuration, front)
     }
 
-    /// The wire from the model's own part to the `@Linked` member at `receiver`, which its `$member.send(_:)`
+    /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
         sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, delivery: Spec.Action
@@ -811,24 +777,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let machine = try states[receiver].machine(as: Receiver.self)
             guard try machine.actionCandidates().contains(action) else { return [] }
-            let taken = try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
-            guard RecordedTurn.collecting else { return taken }
-            let method = String(String(describing: action).prefix { $0 != "(" })
-            let move = RecordedTurn.Move(kind: .delivery, path: role, action: method,
-                                         location: Receiver._actionLocations[method])
-            return taken.map { step in
-                // A linked receiver can be a system. Its owned handlers finish inside this delivery.
-                let nested = step.members.flatMap { $0.member.moves(under: role) }
-                return SystemBoxStep(members: step.members, requests: step.requests, moves: [move] + nested)
-            }
+            return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
         }
     }
 
     /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
     /// method on the whole model with the output as the member's typed `Output`, as a step of the model's own (box 0).
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
-        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
@@ -837,7 +793,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
-        deliver = SystemHandler<Spec>.steps(from: sender, Sender.self, method: method, location: location, handler: handler)
+        deliver = { states, configuration, message in
+            let output = try Sender._liveOutput(message)
+            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
+        }
     }
 }
 

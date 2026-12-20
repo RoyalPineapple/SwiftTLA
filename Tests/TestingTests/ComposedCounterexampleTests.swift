@@ -283,3 +283,19 @@ struct ComposedCounterexampleTests {
         #expect(try !actorValue.isIdle)
     }
 }
+
+extension ComposedCounterexampleTests {
+    @Test("Handler calls interleave with each ring and refused attempts leave no trace")
+    func twoRings() async throws {
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(TwoRingCascade.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated atMostTwo") } }
+        let report = try #require(finding)
+        let moves = try #require(report.trace?.steps.last?.turn?.events.moves)
+        #expect(moves.map(\.action) == ["press", "bellSaid", "chimeSaid", "bellSaid", "chimeSaid"])
+        #expect(moves.compactMap { $0.output?.arguments.first } == [.int(2), .int(4)])
+        let replay = try await report.replay(on: TwoRingCascade.Machine.Actor.self)
+        #expect(try replay._liveState.confirmed == 4)
+    }
+}

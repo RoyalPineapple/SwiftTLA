@@ -12,6 +12,19 @@ struct OutputsHandlerTests {
         #expect(try machine._liveState.heard == 2)
     }
 
+    @Test("An owned member's @Outputs method runs right after the call returns, before the caller's next line")
+    func ownedRunsAfterTheCall() throws {
+        var machine = try ReadingDoorbell.Machine.makeMachine()
+        _ = try machine.send(.press)
+        #expect(try machine._liveState.heardWhenPressed == 1)
+        let report = try ReadingDoorbell.Machine.ValidationScenario.run("reading",
+            checking: Set(ReadingDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted = report.outcome else {
+            Issue.record("the action must see its own ring:\n\(report)")
+            return
+        }
+    }
+
     @Test("A linked member's output waits in flight; the @Outputs method takes it later")
     func linkedLater() throws {
         var machine = try HandledLinkedDoorbell.Machine.makeMachine()
@@ -64,5 +77,28 @@ extension OutputsHandlerTests {
         _ = try machine.send(.press)
         #expect(look(try machine._liveState.$chime.heard) == 2)
         #expect(try machine._liveState.chimes == 2)
+    }
+}
+
+extension OutputsHandlerTests {
+    @Test("Live machines and steps have no trace storage and leave the checker log untouched")
+    func liveExecution() async throws {
+        typealias Machine = HandledLinkedDoorbell.Machine
+        #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
+        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<([SystemBoxState], [SystemBoxRequest])>.size)
+
+        let observer = ObservedOutputs()
+        try await ObservedOutputs.$current.withValue(observer) {
+            var machine = try Machine.makeMachine()
+            _ = try machine.send(.press)
+            #expect(try machine._liveState.chimes == 1)
+
+            let actor = try await Machine.Actor()
+            try await actor.send(.press)
+            try await actor.settle()
+            #expect(try await actor.model.chimes == 1)
+        }
+        #expect(observer.log.count == 0)
+        #expect(observer.taken.withLock { $0.isEmpty })
     }
 }

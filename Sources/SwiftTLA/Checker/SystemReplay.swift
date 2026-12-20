@@ -40,7 +40,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     /// Choose only among outcomes of the real turn. A choice can have one recorded arrival even when
     /// the application would have to refuse an ambiguous action.
     private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws {
-        var outcomes = try machine.tracedOutcomes(action)
+        var outcomes = try machine._liveInputOutcomes(action)
         if outcomes.count > 1 {
             let expected = turns[index]
             outcomes = try outcomes.filter {

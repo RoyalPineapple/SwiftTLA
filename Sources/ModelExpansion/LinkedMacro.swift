@@ -62,3 +62,53 @@ extension LinkedExpansion {
         throw SourceParseDiagnostic(message: "Give '\(name)' its model's type: `@Linked var \(name): Chime`.", source: binding)
     }
 }
+
+/// `@Owned private(set) var bell = Bell()`: a member the model owns. The model's own code calls it and reads it, and
+/// the model's `@Outputs(of: \Self.bell)` method takes each output the member makes right after the call into the
+/// member returns, before the caller's next line: the property's `_modify` accessor hands the member to the call, then
+/// passes the call's outputs to `_swiftTLATakeOutputs_bell(since:)`, which `@TLAModel` generates. The member is stored
+/// in `_bell`.
+public protocol OwnedExpansion: AccessorMacro, PeerMacro {}
+
+extension OwnedExpansion {
+    public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
+                                 in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
+        guard let (name, _) = try ownedProperty(declaration) else { return [] }
+        return [
+            "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
+            "get { _\(raw: name) }",
+            // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
+            "set { _\(raw: name) = newValue }",
+            """
+            _modify {
+                let _start = SwiftTLA._ownedOutputsStart()
+                yield &_\(raw: name)
+                _swiftTLATakeOutputs_\(raw: name)(since: _start)
+            }
+            """
+        ]
+    }
+
+    public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
+                                 in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        guard let (name, type) = try ownedProperty(declaration) else { return [] }
+        return ["private var _\(raw: name): \(raw: type)"]
+    }
+
+    /// The property's name and the member's type: its annotation, or the type its initial value builds, `Bell(...)`.
+    private static func ownedProperty(_ declaration: some DeclSyntaxProtocol) throws -> (String, String)? {
+        guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
+              let binding = variable.bindings.first, binding.accessorBlock == nil,
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+              variable.bindingSpecifier.tokenKind == .keyword(.var) else {
+            throw SourceParseDiagnostic(message: "Put @Owned on a stored `var` of a @TLAModel struct that holds another "
+                + "model: `@Owned private(set) var bell = Bell()`.", source: declaration)
+        }
+        if let type = binding.typeAnnotation?.type.trimmedDescription { return (name, type) }
+        if let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) {
+            return (name, call.calledExpression.trimmedDescription)
+        }
+        throw SourceParseDiagnostic(message: "Give '\(name)' its model's type: `@Owned private(set) var \(name): Bell`.",
+            source: binding)
+    }
+}

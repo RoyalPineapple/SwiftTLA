@@ -374,15 +374,14 @@ extension SystemMachine: SystemMemberMachine {
         var results: [(member: Self, outputs: [TransitionEffectObservation])] = []
         for absorbed in try Spec.absorb(made, into: snapshot.members) {
             let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
-                requests: absorbed.requests, moves: absorbed.moves)
+                requests: absorbed.requests)
             for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
                 var members = snapshot.members
                 for box in settled.members { members[box.box] = box.member }
                 let routed = Spec.route(settled.requests, onto: snapshot.queues)
                 guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: Self.capacities) else { continue }
-                var next = Self(members: members, queues: routed.queues, configuration: snapshot.configuration)
-                if RecordedTurn.collecting { next.turnMoves = settled.moves }
-                results.append((next, routed.outputs))
+                results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
+                    routed.outputs))
             }
         }
         return results

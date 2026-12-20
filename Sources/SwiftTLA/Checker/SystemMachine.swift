@@ -49,8 +49,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public let snapshot: SystemSnapshot
-    // Evidence belongs to an edge. It never participates in state equality or hashing.
-    var turnMoves: [RecordedTurn.Move]?
 
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
@@ -158,9 +156,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
             var members = snapshot.members
             for box in settled.members { members[box.box] = box.member }
-            var next = SystemMachine(members: members, queues: routed.queues, configuration: snapshot.configuration)
-            if RecordedTurn.collecting { next.turnMoves = settled.moves }
-            steps.append(Step(action: action, machine: next, outputs: routed.outputs))
+            steps.append(Step(action: action, machine: SystemMachine(members: members, queues: routed.queues,
+                configuration: snapshot.configuration), outputs: routed.outputs))
         }
         return steps
     }

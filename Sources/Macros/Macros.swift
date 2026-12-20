@@ -127,10 +127,12 @@ public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a stored property of a model as a member the model owns: enveloped by it. The model's own code may call its
-/// actions and read its state, and its steps run inside the same run as the input that caused them.
-/// `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
-@attached(peer)
-public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// actions and read its state, and its steps run inside the same run as the input that caused them. The model's
+/// `@Outputs(of:)` method takes the outputs of a call into the member right after the call returns, before the
+/// caller's next line. `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
+@attached(accessor, names: named(init), named(get), named(set), named(_modify))
+@attached(peer, names: prefixed(_))
+public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "OwnedMacro")
 
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
 /// `@Linked var chime = Chime()`. The property's getter is locked, so the model's own code cannot call the member or
