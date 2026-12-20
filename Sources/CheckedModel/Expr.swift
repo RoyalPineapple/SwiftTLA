@@ -210,3 +210,49 @@ public struct Expr: Hashable, Sendable {
         return Expr(.quantified(quantifier, variable, over: collection, body: body), type, span)
     }
 }
+
+// In this file because it rebuilds nodes with the private initializer: a moved node keeps the
+// kind and type it was checked with. `Move` is in Expr+Moved.swift.
+extension Expr {
+    /// This expression as the holder reads it. A setting has no translation: a member made with
+    /// values is refused before its code is moved.
+    package func moved(_ move: Move) -> Expr {
+        func m(_ expr: Expr) -> Expr { expr.moved(move) }
+        let kind: Kind
+        switch self.kind {
+        case .field(let id): return move.field(id, span)
+        case .constant(let id): return move.constant(id, span)
+        case .parameter(let id): return move.parameter(id, span)
+        case .bool, .int, .string, .none, .allCases, .setting: kind = self.kind
+        case .local(let id): kind = .local(move.local(id))
+        case .enumCase(let index, let parts): kind = .enumCase(index, parts.map(m))
+        case .isCase(let base, let index): kind = .isCase(m(base), index)
+        case .caseField(let base, let index, let field): kind = .caseField(m(base), index, field)
+        case .setLiteral(let parts): kind = .setLiteral(parts.map(m))
+        case .arrayLiteral(let parts): kind = .arrayLiteral(parts.map(m))
+        case .mapped(let id, let over, let body): kind = .mapped(move.local(id), over: m(over), body: m(body))
+        case .dictionaryLiteral(let parts): kind = .dictionaryLiteral(parts.map(m))
+        case .dictionaryFrom(let id, let keys, let value): kind = .dictionaryFrom(move.local(id), over: m(keys), value: m(value))
+        case .record(let parts): kind = .record(parts.map(m))
+        case .recordField(let base, let index): kind = .recordField(m(base), index)
+        case .recordWith(let base, let index, let value): kind = .recordWith(m(base), index, m(value))
+        case .call(let id, let arguments): kind = .call(move.helper(id), arguments.map(m))
+        case .apply(let op, let operands): kind = .apply(op, operands.map(m))
+        case .conditional(let test, let yes, let no): kind = .conditional(m(test), m(yes), m(no))
+        case .binding(let id, let value, let body): kind = .binding(move.local(id), value: m(value), body: m(body))
+        case .quantified(let quantifier, let id, let over, let body):
+            kind = .quantified(quantifier, move.local(id), over: m(over), body: m(body))
+        }
+        return Expr(kind, type, span)
+    }
+
+    /// Every local this expression binds itself, at any depth.
+    package var boundLocals: [LocalID] {
+        var result = children.flatMap(\.boundLocals)
+        switch kind {
+        case .mapped(let id, _, _), .dictionaryFrom(let id, _, _), .binding(let id, _, _), .quantified(_, let id, _, _): result.append(id)
+        default: break
+        }
+        return result
+    }
+}

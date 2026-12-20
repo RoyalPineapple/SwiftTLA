@@ -307,6 +307,14 @@ and selected with `claims:`, under its path: `room.litAtMostTwice`
 (`claims: \.room.litAtMostTwice`), or `counting.counter.belowTwo` two walls in.
 A trace shows each member's fields under its role, such as `lamp.lit`.
 
+## Exporting to TLA+
+
+A model whose members are all owned exports as one TLA+ module. Each member is
+one record variable named like the property (`bell`, with fields such as
+`bell.rings`). A call to a member's action is written out where it is made, and
+the `@Outputs(of:)` method runs right after the call returns, in the same step.
+The model keeps no outputs in its state: what it says leaves it.
+
 ## What a model with members cannot do yet
 
 - A model with members and a configuration holds no state of its own.
@@ -314,4 +322,5 @@ A trace shows each member's fields under its role, such as `lamp.lit`.
   field; a door holds one message.
 - Members in a collection.
 - The outer model's own part has no `@Process` of its own next to members.
-- The TLA+ export of a model with members.
+- The TLA+ export of a model with a linked member, a member made with values,
+  a member with temporal claims, or a member that starts with `#anyOf`.

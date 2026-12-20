@@ -138,6 +138,10 @@ def cases():
            "Semantic probe · two-formal-keys · TLC=completed")
     yield ("FormalUnicodeKeyTransitionTests/oneUnicodeKeyInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
+    yield ("CheckedOutputTLCTests/ownedMembersStepTogether",
+           "Semantic probe · owned-members-step-together · TLC=three states, exact labeled edges")
+    yield ("CheckedOutputTLCTests/handlerRunsAfterTheCallReturns",
+           "Semantic probe · owned-handler-after-return · TLC=three states, exact labeled edges")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),
                           ("unicode-choice-reversed", "TLC=safetyViolation")):
         yield ("UnicodeChoiceTests/choosesByOriginalByteOrder", f"Semantic probe · {probe} · {result}")

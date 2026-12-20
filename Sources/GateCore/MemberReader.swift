@@ -1,0 +1,332 @@
+import SwiftSyntax
+import SwiftTLACheckedModel
+
+/// A model as another model holds it: read once on its own, then carried into each holder.
+///
+/// The member's state is one field of the holder, a record with one property per stored property
+/// of the member. Its outputs, which the member's own reading collects in `$effects`, are handed
+/// to the holder's `@Outputs(of:)` method instead.
+struct Member {
+    /// The member as the gate read it, with its `$effects` field when it has outputs.
+    let model: Model
+    /// The `$effects` field, if the member has outputs.
+    let outputs: FieldID?
+    /// The member's state as one value.
+    let record: ModelType.Record
+    /// For each field of `model`, its property in `record`; `nil` for `$effects`.
+    let positions: [Int?]
+
+    init(_ model: Model) {
+        self.model = model
+        outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
+        var fields: [ModelType.Record.Field] = []
+        var positions: [Int?] = []
+        for field in model.fields {
+            if field.name.swift == "$effects" {
+                positions.append(nil)
+            } else {
+                positions.append(fields.count)
+                fields.append(.init(name: field.name.swift, type: field.type))
+            }
+        }
+        self.record = ModelType.Record(name: model.name.swift, fields: fields)
+        self.positions = positions
+    }
+}
+
+/// An `@Owned` member of the model being read: the property and the member behind it.
+struct Held {
+    let name: String
+    let field: FieldID
+    let member: Member
+    /// Where the member's helpers start in the holder's list.
+    let helperBase: Int
+
+    var type: ModelType { .record(member.record) }
+
+    /// The member's state as the holder reads it now.
+    func state(at span: SourceSpan) -> Expr { .field(field, type, at: span) }
+
+    /// How the member's code reads in the holder. `parameter` and `local` depend on where the
+    /// code is carried: an action's parameters become `let`s of the holder, a helper keeps its own.
+    func move(parameter: @escaping (ParameterID, SourceSpan) -> Expr, local: @escaping (LocalID) -> LocalID) -> Move {
+        let model = member.model, positions = member.positions
+        let field = field, type = type, base = helperBase
+        // A constant of the member is read as its value; its value names only other constants.
+        func constant(_ id: ConstantID, _: SourceSpan) -> Expr { model.constants[id.index].value.moved(make()) }
+        func make() -> Move {
+            Move(
+                field: { id, span in
+                    // Built from the member's own record, so it cannot be malformed.
+                    // swiftlint:disable:next force_try
+                    try! Expr.recordField(.field(field, type, at: span), positions[id.index]!, at: span)
+                },
+                constant: constant, parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
+        }
+        return make()
+    }
+}
+
+/// What a body of the holder can reach: its owned members and the methods that take their outputs.
+struct Holding {
+    var owned: [String: Held] = [:]
+    /// `@Outputs(of: \Self.name)` methods, by the member's property name.
+    var handlers: [String: FunctionDeclSyntax] = [:]
+    /// The members whose outputs are being taken, outermost first. A member met again is a loop.
+    var active: [String] = []
+
+    /// The fields that hold members: changed only through the member's own actions.
+    var memberFields: Set<Int> { Set(owned.values.map(\.field.index)) }
+}
+
+extension StmtReader {
+    /// `try bell.press(...)`: the member's action, carried into the holder's step, then the
+    /// holder's `@Outputs(of:)` method once for each output, in the order the member made them.
+    func memberCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
+        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            name = inner.declName.baseName.text
+        }
+        guard let name, scope.reference(name, at: expressions.span(base))?.kind == .field(holding.owned[name]?.field ?? FieldID(-1)),
+            let held = holding.owned[name] else { return nil }
+        let at = expressions.span(call)
+        let method = access.declName.baseName.text
+        guard let action = held.member.model.actions.first(where: { $0.name.swift == method }) else {
+            throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
+        }
+        guard call.arguments.count == action.parameters.count, call.trailingClosure == nil else {
+            throw expressions.refuse(call, "Pass each parameter of `\(method)`.")
+        }
+        var statements: [Stmt] = []
+        var arguments: [LocalID] = []
+        for (parameter, argument) in zip(action.parameters, call.arguments) {
+            let value = try expressions.read(argument.expression, &scope, expecting: parameter.type)
+            guard value.type == parameter.type else {
+                throw expressions.refuse(argument.expression, "`\(parameter.name.swift)` is \(parameter.type), not \(value.type).")
+            }
+            let id = scope.bind(parameter.name.swift, parameter.type, at: value.span)
+            statements.append(.local(id, value, at))
+            arguments.append(id)
+        }
+        let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
+        let types = action.parameters.map(\.type)
+        let move = held.move(parameter: { id, span in .local(arguments[id.index], types[id.index], at: span) }, local: { locals[$0]! })
+        return statements + (try carry(action.body, held, move, pending: [], &scope))
+    }
+
+    /// The member's statements as the holder's. An output is kept until the member's step ends,
+    /// on each of its paths; then the holder's method takes each one, in order.
+    private func carry(_ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        var result: [Stmt] = []
+        var pending = pending
+        for (position, statement) in body.enumerated() {
+            switch statement {
+            case .when(let test, let at): result.append(.when(test.moved(move), at))
+            case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
+            case .assign(let field, let value, let at):
+                if field == held.member.outputs {
+                    if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
+                    guard case .apply(.arrayAppending, let operands) = value.kind, operands.count == 2 else {
+                        throw Refusal(message: "The reader met an output it cannot hand on; this is a defect in SwiftTLA.", span: at)
+                    }
+                    let (bound, handler) = try take(operands[1].moved(move), from: held, at: at, &scope)
+                    result += bound
+                    pending += handler
+                    continue
+                }
+                guard let property = held.member.positions[field.index] else { continue }
+                do {
+                    let state = held.state(at: at)
+                    result.append(.assign(held.field, try .recordWith(state, property, value.moved(move), at: at), at))
+                } catch {
+                    throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
+                }
+            case .branch(let test, let then, let otherwise, let at):
+                // What follows the `if` runs after either arm, and the outputs wait for its end.
+                let rest = Array(body[(position + 1)...])
+                result.append(.branch(test.moved(move), then: try carry(then + rest, held, move, pending: pending, &scope),
+                    else: try carry(otherwise + rest, held, move, pending: pending, &scope), at))
+                return result
+            }
+        }
+        return result + pending
+    }
+
+    /// The holder's `@Outputs(of:)` method for one output: the output named now, as the member
+    /// made it, and the method's body to run when the member's step ends.
+    private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
+        guard let method = holding.handlers[held.name] else {
+            throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
+        }
+        guard !holding.active.contains(held.name) else {
+            let loop = (holding.active + [held.name]).joined(separator: " -> ")
+            throw expressions.refuse(method.name, "Outputs of owned members answer each other in a loop (\(loop)); a step must end.")
+        }
+        guard let parameter = method.signature.parameterClause.parameters.first, method.signature.parameterClause.parameters.count == 1,
+            let body = method.body else {
+            throw expressions.refuse(method.signature, "An `@Outputs(of:)` method takes the output as its one parameter.")
+        }
+        var inner = self
+        inner.holding.active.append(held.name)
+        let saved = scope.parameters
+        scope.parameters = []
+        defer { scope.parameters = saved }
+        return try scope.block { (block: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) in
+            let id = block.bind((parameter.secondName ?? parameter.firstName).text, output.type, at: expressions.span(parameter))
+            return ([.local(id, output, at)], try inner.read(body.statements, &block))
+        }
+    }
+
+    /// `switch value { case .a: ... case .b(let x): ... default: ... }` over an enum, as one
+    /// `if` per case. Swift has checked that the cases cover every value.
+    func switchStatement(_ node: SwitchExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        let at = expressions.span(node)
+        let subject = try expressions.read(node.subject, &scope)
+        guard case .enumeration(let family) = subject.type else {
+            throw expressions.refuse(node.subject, "A `switch` statement goes over an enum in the subset.")
+        }
+        var clauses: [SwitchCaseSyntax] = []
+        for element in node.cases {
+            guard let clause = element.as(SwitchCaseSyntax.self) else { throw expressions.refuse(element, "Write the cases plainly.") }
+            clauses.append(clause)
+        }
+        var result: [Stmt] = []
+        for clause in clauses.reversed() {
+            switch clause.label {
+            case .default:
+                result = try read(clause.statements, &scope)
+            case .case(let label):
+                var tests: [Expr] = []
+                var bindings: [(index: Int, names: [(position: Int, name: String)])] = []
+                for item in label.caseItems {
+                    guard item.whereClause == nil else { throw expressions.refuse(item, "A `where` on a case is not in the subset.") }
+                    let (index, names) = try casePattern(item.pattern, family)
+                    tests.append(try malformed(item) { () throws(Expr.Malformed) in try .isCase(subject, index, at: at) })
+                    bindings.append((index, names))
+                }
+                guard bindings.count == 1 || bindings.allSatisfy({ $0.names.isEmpty }) else {
+                    throw expressions.refuse(label, "Bind values in a case with one pattern.")
+                }
+                var test = tests[0]
+                for other in tests.dropFirst() {
+                    test = try malformed(label) { () throws(Expr.Malformed) in try .apply(.or, [test, other], at: at) }
+                }
+                let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                    var bound: [Stmt] = []
+                    if let only = bindings.first, bindings.count == 1 {
+                        for (position, name) in only.names {
+                            let value = try malformed(label) { () throws(Expr.Malformed) in
+                                try Expr.caseField(subject, only.index, position, at: at)
+                            }
+                            bound.append(.local(inner.bind(name, value.type, at: at), value, at))
+                        }
+                    }
+                    return bound + (try read(clause.statements, &inner))
+                }
+                // The last case needs no test: Swift has checked the cases are exhaustive.
+                result = result.isEmpty && clause == clauses.last ? then : [.branch(test, then: then, else: result, at)]
+            }
+        }
+        return result
+    }
+
+    /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
+    private func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+        -> (Int, [(position: Int, name: String)]) {
+        let form = "Write a case as `.name` or `.name(let value)`."
+        guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
+        var access = expression.as(MemberAccessExprSyntax.self)
+        var arguments: LabeledExprListSyntax?
+        if let call = expression.as(FunctionCallExprSyntax.self) {
+            access = call.calledExpression.as(MemberAccessExprSyntax.self)
+            arguments = call.arguments
+        }
+        guard let access, access.base == nil else { throw expressions.refuse(pattern, form) }
+        let name = access.declName.baseName.text
+        let candidates = family.cases.indices.filter { family.cases[$0].name == name }
+        let labels = arguments.map { list in list.map { $0.label?.text } }
+        let matching = candidates.filter { index in
+            guard let labels else { return true }
+            let fields = family.cases[index].fields
+            return fields.count == labels.count && zip(fields, labels).allSatisfy { $1 == nil || $0.name == $1 }
+        }
+        guard matching.count == 1, let index = matching.first else {
+            throw expressions.refuse(pattern, "`\(family.name)` has no single case `.\(name)` with these values.")
+        }
+        var names: [(position: Int, name: String)] = []
+        for (position, argument) in (arguments ?? []).enumerated() {
+            if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }
+            guard let binding = argument.expression.as(PatternExprSyntax.self)?.pattern.as(ValueBindingPatternSyntax.self),
+                binding.bindingSpecifier.tokenKind == .keyword(.let),
+                let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
+                throw expressions.refuse(argument, form)
+            }
+            names.append((position, identifier.identifier.text))
+        }
+        return (index, names)
+    }
+
+    private func malformed<T>(_ node: some SyntaxProtocol, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
+        do { return try make() } catch { throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).") }
+    }
+}
+
+extension Stmt {
+    /// Every local these statements name or bind, at any depth, in the order met.
+    static func locals(in body: [Stmt]) -> [LocalID] {
+        var result: [LocalID] = []
+        func expression(_ expr: Expr) {
+            if case .local(let id) = expr.kind { result.append(id) }
+            result += expr.boundLocals
+            expr.children.forEach(expression)
+        }
+        for statement in body {
+            switch statement {
+            case .when(let test, _): expression(test)
+            case .assign(_, let value, _): expression(value)
+            case .local(let id, let value, _):
+                result.append(id)
+                expression(value)
+            case .branch(let test, let then, let otherwise, _):
+                expression(test)
+                result += locals(in: then) + locals(in: otherwise)
+            }
+        }
+        return result
+    }
+}
+
+extension Held {
+    /// New locals of the holder for the member's `let`s, so each carried copy has its own.
+    static func fresh(_ used: [LocalID], of model: Model, _ scope: inout Scope) -> [LocalID: LocalID] {
+        var result: [LocalID: LocalID] = [:]
+        scope.block { (inner: inout Scope) in
+            for id in used where result[id] == nil {
+                let local = model.locals[id.index]
+                result[id] = inner.bind(local.name.swift, local.type, at: local.span)
+            }
+        }
+        return result
+    }
+}
+
+extension Model {
+    /// The model without its last field and every assignment to it. Nothing else may read it.
+    func withoutField(_ field: FieldID) throws(Expr.Malformed) -> Model {
+        precondition(field.index == fields.count - 1, "only the last field can be left out")
+        func keep(_ body: [Stmt]) -> [Stmt] {
+            body.compactMap { statement in
+                switch statement {
+                case .assign(let target, _, _) where target == field: nil
+                case .branch(let test, let then, let otherwise, let at): .branch(test, then: keep(then), else: keep(otherwise), at)
+                default: statement
+                }
+            }
+        }
+        return try Model(
+            name: name, span: span, constants: constants, fields: Array(fields.dropLast()), locals: locals, helpers: helpers,
+            actions: actions.map { .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness, body: keep($0.body), span: $0.span) },
+            claims: claims, temporals: temporals, settings: settings)
+    }
+}

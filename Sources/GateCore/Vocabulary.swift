@@ -15,6 +15,9 @@ enum Vocabulary {
     static let when = "when"
     static let anyOf = "anyOf"
     static let choose = "choose"
+    static let owned = "Owned"
+    static let linked = "Linked"
+    static let outputs = "Outputs"
 }
 
 extension AttributeListSyntax {
