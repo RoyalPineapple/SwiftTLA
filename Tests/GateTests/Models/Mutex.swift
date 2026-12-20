@@ -3,7 +3,7 @@
     static let workers: Set<Int> = Set(0...1)
     var holder: Int?
 
-    @Fair @Process static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process static func worker(@In(\Self.workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)
@@ -35,7 +35,7 @@
     static let workers: Set<Int> = Set(0...1)
     var holder: Int?
 
-    @Fair @Process static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process static func worker(@In(\Self.workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)

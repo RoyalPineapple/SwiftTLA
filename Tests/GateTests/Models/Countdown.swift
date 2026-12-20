@@ -3,7 +3,7 @@
     var left = 3
     var rung = false
 
-    @Fair @Process static func run() async throws {
+    @Process static func run() async throws {
         while try await tick() {}
         try await ring()
     }

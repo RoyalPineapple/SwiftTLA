@@ -39,9 +39,8 @@ import Testing
 
     /// Each refusal names the authored place.
     @Test(arguments: [
-        ("@Process static func run() async throws { try await a() }\n@Unfair @Step private mutating func a() { x = 1 }",
-            "`@Unfair` leaves a step out of a fair process's promise; this process makes none. Mark the process `@Fair`, or drop `@Unfair`.",
-            "a"),
+        ("@Fair @Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
+            "A process is fair already; `@Fair(.strong)` asks for strong fairness.", "@Fair"),
         ("@Process static func run() async throws { try await a(); try await a() }\n@Step private mutating func a() { x = 1 }",
             "`a` is awaited in one place in the process.", "a()"),
         ("@Process static func run() async throws { try await b() }\n@Step private mutating func a() { x = 1 }",

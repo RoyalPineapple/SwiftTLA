@@ -68,11 +68,15 @@ struct ProcessReader {
         if let mark = process.attributes.unknown(besides: [Vocabulary.process, Vocabulary.fair, Vocabulary.rename]).first {
             throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a process is not accepted by the new reader yet.")
         }
-        var fairness = Model.Fairness.none
+        // The runtime keeps running a process, so it is weakly fair with no mark.
+        var strong = false
         if let mark = process.attributes.attribute(Vocabulary.fair) {
-            let strong = mark.argumentList?.first?.expression.trimmedDescription == ".strong"
-            fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
+            guard mark.argumentList?.count == 1, mark.argumentList?.first?.expression.trimmedDescription == ".strong" else {
+                throw expressions.refuse(mark, "A process is fair already; `@Fair(.strong)` asks for strong fairness.")
+            }
+            strong = true
         }
+        let fairness: Model.Fairness = family == nil ? (strong ? .strong : .weak) : (strong ? .strongEach : .weakEach)
 
         var flow = Flow(reader: self, steps: steps)
         let entry = flow.resolve(try flow.sequence(Array(body.statements), then: .finished, breakTo: nil))
@@ -203,21 +207,12 @@ struct ProcessReader {
                 return result
             }
             if let late = StmtReader.lateWhen(in: body) { throw late }
-            var fairness = shape.fairness
-            if step.attributes.has(Vocabulary.unfair) {
-                guard fairness != .none else {
-                    throw expressions.refuse(step.name, Self.unfairWithoutPromise)
-                }
-                fairness = .none
-            }
+            let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
             actions.append(.init(name: Name(step.name.text, tla: try ModelReader.rename(step.attributes, expressions)),
                 parameters: family, fairness: fairness, body: reset + body, span: at))
         }
         return actions
     }
-
-    static let unfairWithoutPromise =
-        "`@Unfair` leaves a step out of a fair process's promise; this process makes none. Mark the process `@Fair`, or drop `@Unfair`."
 
     /// The step's parameters, each a local holding what the process passed.
     private func bind(_ site: Site, _ scope: inout Scope) throws(Refusal) -> [Stmt] {

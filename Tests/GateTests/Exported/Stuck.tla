@@ -22,7 +22,7 @@ Next ==
     \/ go
     \/ Terminating
 
-Spec == Init /\ [][Next]_vars
+Spec == Init /\ [][Next]_vars /\ WF_vars(go)
 
 TypeOK ==
     /\ ready \in BOOLEAN

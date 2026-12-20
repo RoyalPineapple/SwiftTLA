@@ -443,7 +443,7 @@ Rules
   - `.eventuallyAlways(p)`: at some point p becomes true and stays true for good. “The system settles.”
   - `.leadsTo(p, q)`: whenever p is true, q is true then or later. “Every request gets an answer.”
 - An `.eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
-- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark, while deliveries to and from linked members and processes are already fair.
+- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
 
 Example
@@ -460,19 +460,19 @@ Example
 
 ## Fairness
 
-Fairness says what can’t be ignored forever. With no mark, nothing is fair, and a run is allowed to just stop.
+Fairness says what can’t be ignored forever. An action with no mark can be ignored forever: the caller decides whether it ever comes. A process is different: the runtime runs it, so it is fair unless you say otherwise.
 
 | Mark | Means | TLA+ |
 | --- | --- | --- |
 | `@Fair` | If it stays enabled, it eventually occurs | `WF` (weak fairness) |
 | `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs | `SF` (strong fairness) |
-| `@Unfair` | This step can wait forever. Use it only on a step of a fair process | Left out of the process’s `WF` |
+| `@Unfair` | This step of a process can wait forever | Left out of the process’s promise |
 
 Rules
 
-- No mark means no promise. Nothing is fair until you say so.
-- Put the mark on the thing that’s fair: the model struct (the whole next step), one `@Action`, or one `@Process` family.
-- In a process family, each member gets its own promise: one `WF` for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step of a fair process: anywhere else there is no promise to leave out, and it is a compile error.
+- An action with no mark makes no promise. Put `@Fair` on the thing that’s fair: the model struct (the whole next step) or one `@Action`.
+- A process is weakly fair with no mark: the runtime keeps running it, so a step that stays possible eventually runs. `@Fair(.strong)` on the process asks for strong fairness. Plain `@Fair` on a process says nothing new, so it is a compile error.
+- In a process family, each member gets its own promise: one for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
 - Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
@@ -486,7 +486,7 @@ struct Bakery {
     let processes: Set<Int>
     // ...
 
-    @Fair @Process
+    @Process
     static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             try await nonCritical(id)
