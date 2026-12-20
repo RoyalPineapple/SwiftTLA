@@ -59,35 +59,40 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
             name: "AVPipeline",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
             name: "TicketBooking",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
             name: "MergeAlgorithm",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
             name: "SortAlgorithms",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-            ]
+            ],
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .executableTarget(
             name: "AccessoryResetDemo",
