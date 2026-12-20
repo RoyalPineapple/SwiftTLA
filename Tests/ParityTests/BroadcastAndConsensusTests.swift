@@ -7,6 +7,26 @@ import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct BroadcastAndConsensusTests {
+    @Test func aOneWayLinkReplicatesButDoesNotCountTowardQuorum() throws {
+        let request = try CheckpointCoordinationChecks.upstream.request
+        let exported = try renderCorpusValidation(request)
+        #expect(Set(exported.checkNames) == ["TypeInvariant", "SafetyInvariant"])
+        let start = try #require(request.initialMachines().first)
+        let partition = try #require(start.successors().first {
+            $0.action == .networkFailure(src: .n2, dst: .n1)
+        })
+        let choices = try partition.machine.successors()
+        let election = try #require(choices.first { $0.action == .electLeader(n: .n1) })
+        let proposals = try election.machine.successors()
+        #expect(!proposals.contains { $0.action == .send(prospect: .n2) })
+        let proposal = try #require(proposals.first { $0.action == .send(prospect: .n3) })
+        #expect(proposal.machine.state.replicatedLog[.n2].first == .n3)
+
+        let isolated = try #require(choices.first { $0.action == .networkFailure(src: .n3, dst: .n1) })
+        let remaining = try isolated.machine.successors()
+        #expect(!remaining.contains { $0.action == .electLeader(n: .n1) })
+    }
+
     @Test func bothDeliveryProtocolsExportTheirChecks() throws {
         let broadcast = try renderCorpusValidation(FolkloreBroadcastChecks.upstream.request)
         let consensus = try renderCorpusValidation(BoscoChecks.fourProcesses.request)
