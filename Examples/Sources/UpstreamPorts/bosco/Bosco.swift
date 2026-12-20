@@ -46,9 +46,6 @@ package struct BoscoModel {
     var correct: Set<Int> { Set(1...(population - faultyCount)) }
     var senders: Set<Int> { Set(1...population) }
     var faulty: Set<Int> { senders.filter { sender in sender > population - faultyCount } }
-    var messages: Set<Vote> {
-        Set(senders.flatMap { sender in [Vote(sender: sender, echo: Echo.zero), Vote(sender: sender, echo: Echo.one)] })
-    }
     var byzantineVotes: Set<Vote> {
         Set(faulty.flatMap { sender in [Vote(sender: sender, echo: Echo.zero), Vote(sender: sender, echo: Echo.one)] })
     }
@@ -56,11 +53,13 @@ package struct BoscoModel {
     var proposeAt: Int { (population - tolerance) / 2 + 1 }
 
     @TLAName("Step") @Action mutating func receiveAndAdvance(@In(\Self.correct) process: Int) throws {
-        let inbox = try #oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
-        try #when(received[process].isSubset(of: inbox))
+        let previous = received[process]
+        let available = sent.union(byzantineVotes).subtracting(previous)
+        let arrivals = try #oneOf(Set.all(subsetsOf: available))
+        let inbox = previous.union(arrivals)
         received[process] = inbox
         let zeros = inbox.filter { vote in vote.echo == Echo.zero }.count
-        let ones = inbox.filter { vote in vote.echo == Echo.one }.count
+        let ones = inbox.count - zeros
         let reachedQuorum = Set(inbox.map { vote in vote.sender }).count >= population - tolerance
         let previousPhase = phase[process]
         let canDecide = reachedQuorum && (previousPhase == .s0 || previousPhase == .s1)
@@ -98,14 +97,15 @@ package struct BoscoModel {
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        sent.isSubset(of: messages)
+        let members = senders
+        return sent.allSatisfy { members.contains($0.sender) }
             && Set(phase.keys) == correct
             && Set(received.keys) == correct
-            && correct.allSatisfy { process in received[process].isSubset(of: messages) }
+            && received.values.allSatisfy { inbox in inbox.allSatisfy { members.contains($0.sender) } }
     }
 
-    var decidedZero: Bool { correct.contains { process in phase[process] == .d0 } }
-    var decidedOne: Bool { correct.contains { process in phase[process] == .d1 } }
+    var decidedZero: Bool { phase.values.contains(.d0) }
+    var decidedOne: Bool { phase.values.contains(.d1) }
 
     @TLAName("Lemma3_0") @Invariant var lemma3Zero: Bool { !decidedZero || !decidedOne }
     @TLAName("Lemma3_1") @Invariant var lemma3One: Bool { !decidedOne || !decidedZero }

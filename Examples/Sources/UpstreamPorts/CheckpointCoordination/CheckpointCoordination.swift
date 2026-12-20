@@ -224,8 +224,9 @@ package struct CheckpointCoordinationModel {
     @TLAName("NodeSymmetry") @Symmetry var nodeSymmetry: Set<Member> { node }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {
-        Set(isNodeUp.keys) == node && Set(networkPath.keys) == links && logValues.contains(leader)
-            && Set(replicatedLog.keys) == node && node.allSatisfy { n in Array.all(of: logValues).contains(replicatedLog[n]) }
+        let allowed = logValues
+        return Set(isNodeUp.keys) == node && Set(networkPath.keys) == links && allowed.contains(leader)
+            && Set(replicatedLog.keys) == node && replicatedLog.values.allSatisfy { log in log.allSatisfy { allowed.contains($0) } }
             && Set(executionCounter.keys) == node && Set(lastVotePayload.keys) == node
             && node.allSatisfy { n in indices.contains(executionCounter[n]) && indices.contains(lastVotePayload[n]) }
             && Set(currentLease.keys) == node && node.allSatisfy { n in
@@ -236,7 +237,7 @@ package struct CheckpointCoordinationModel {
             }
             && Set(canTakeCheckpoint.keys) == node && Set(isTakingCheckpoint.keys) == node
             && indices.contains(timeoutCounter) && indices.contains(latestCheckpoint.counter)
-            && Array.all(of: logValues).contains(latestCheckpoint.log)
+            && latestCheckpoint.log.allSatisfy { allowed.contains($0) }
     }
 
     @TLAName("SafetyInvariant") @Invariant var safetyInvariant: Bool {
@@ -245,8 +246,8 @@ package struct CheckpointCoordinationModel {
                 (!canTakeCheckpoint[n] && !isTakingCheckpoint[n])
                     || Self.isHeld(currentLease[leader], by: n)
             }))
-            && node.filter { n in canTakeCheckpoint[n] }.count <= 1
-            && node.filter { n in isTakingCheckpoint[n] }.count <= 1
+            && node.filter { canTakeCheckpoint[$0] }.count <= 1
+            && node.filter { isTakingCheckpoint[$0] }.count <= 1
             && node.allSatisfy { n in
                 (!isTakingCheckpoint[n] || canTakeCheckpoint[n])
                     && (!canTakeCheckpoint[n]

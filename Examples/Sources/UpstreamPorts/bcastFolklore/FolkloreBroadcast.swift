@@ -79,10 +79,12 @@ package struct FolkloreBroadcastModel {
     @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashes) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        sent.isSubset(of: messages)
-            && Set(phases.keys) == processes
-            && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process].isSubset(of: messages) }
-            && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
+        let members = processes
+        return sent.allSatisfy { members.contains($0.sender) }
+            && Set(phases.keys) == members
+            && Set(inboxes.keys) == members
+            && inboxes.values.allSatisfy { inbox in inbox.allSatisfy { members.contains($0.sender) } }
+            && (0...processCount).contains(crashes) && correct.isSubset(of: members)
     }
 
     @TLAName("UnforgLtl") @Temporal var unforgeability: TemporalProperty {
