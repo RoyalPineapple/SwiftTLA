@@ -4,7 +4,7 @@ public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
     let sender: Int
     let method: String
     let location: AuthoredBranchLocation?
-    let run: @Sendable (inout Spec.Model, TransitionEffectObservation) throws -> Void
+    let run: @Sendable (inout Spec.Model, TransitionEffectObservation, Int?) throws -> Void
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
@@ -13,18 +13,22 @@ public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         self.method = method
         self.location = location
-        run = { try handler(&$0, Sender._liveOutput($1)) }
+        run = { model, message, _ in try handler(&model, Sender._liveOutput(message)) }
     }
 
     /// The `@Outputs` method that takes the outputs of the copies in a dictionary member. A trace names the dictionary,
     /// and the copy's fields show which one spoke.
-    public init<Sender: SystemMemberMachine>(copiesFrom sender: Int, _: Sender.Type, method: String,
-                                             location: AuthoredBranchLocation?) {
+    public init<Sender: SystemMemberMachine & LiveMachine>(
+        copiesFrom sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output, MemberID<Sender.SystemModel>) throws -> Void
+    ) {
         self.sender = sender
         self.method = method
         self.location = location
-        // A copy's output never waits on a wire, so no delivery runs this method on its own.
-        run = { _, _ in throw SystemMachineError.memberMismatch }
+        run = { model, message, number in
+            guard let number else { throw SystemMachineError.memberMismatch }
+            try handler(&model, Sender._liveOutput(message), MemberID(number: number))
+        }
     }
 
     func move(_ output: TransitionEffectObservation) throws -> RecordedTurn.Move {
@@ -111,7 +115,7 @@ extension SystemMachine: RecordedSystem {
 
     func handlers(_ action: Action, _ selected: Selected?, _ delivery: Int?, _ after: Snapshot) throws -> [RecordedTurn.Move] {
         if let delivery {
-            let wire = Spec.wires[delivery]
+            let wire = wires[delivery]
             guard wire.carried == nil else { return [] }
             guard let output = snapshot.queues[delivery].first,
                   let site = Spec._outputSites.first(where: { $0.sender == wire.sender }) else {
@@ -119,7 +123,7 @@ extension SystemMachine: RecordedSystem {
             }
             var queues = snapshot.queues
             queues[delivery].removeFirst()
-            return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output) }
+            return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output, wire.copyNumber) }
         }
         guard let (index, input) = selected else { return [] }
         if let own = input as? Spec.OwnAction {
@@ -130,7 +134,7 @@ extension SystemMachine: RecordedSystem {
         guard let site = Spec._outputSites.first(where: { $0.sender == index }),
               let handler = Spec.handlers.first(where: { $0.sender == index }) else { return [] }
         // An owned process emits its requests outside the parent's accessor.
-        for number in 1..<(Spec.members[index].insideStepCount + 1) {
+        for number in 1..<(layout.memberCounts[index] + 1) {
             for inside in try Spec.members[index].inside(snapshot.members[index], number) where inside.action == action {
                 let step = SystemBoxStep(box: index, inside.step)
                 if try reaches(after, via: step, action, snapshot.queues) {

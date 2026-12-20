@@ -382,6 +382,8 @@ struct AuthoringRestrictionTests {
     @Test("A hidden input is rejected", arguments: [
         "let now = Date()",
         "let id = UUID()",
+        "let id = MemberID<Light>()",
+        "let id = SwiftTLA.MemberID<Light>()",
         "let roll = Int.random(in: 0...3)",
         "let pick = [1, 2].randomElement()",
         "let order = [1, 2].shuffled()",

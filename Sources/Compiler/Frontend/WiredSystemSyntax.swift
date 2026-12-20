@@ -517,11 +517,7 @@ package enum WiredSystemSyntax {
               value.content.is(TokenSyntax.self) else {
             throw SourceParseDiagnostic(message: many, source: variable)
         }
-        if isLinked(variable) {
-            throw SourceParseDiagnostic(message: "Copies of a @Linked member are not built yet. Mark '\(name)' @Owned.",
-                source: variable)
-        }
-        guard variable.modifiers.contains(where: {
+        guard isLinked(variable) || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the copies as `@Owned private(set) var \(name): "
@@ -532,7 +528,7 @@ package enum WiredSystemSyntax {
                 source: variable)
         }
         var member = System.Member(handle: name, typeName: model, site: Syntax(variable), configuration: nil,
-            isLinked: false, capacity: 1)
+            isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
         member.isCopies = true
         return member
     }

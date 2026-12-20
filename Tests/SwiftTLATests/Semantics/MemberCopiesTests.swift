@@ -84,10 +84,10 @@ struct MemberCopiesRefusalTests {
         #expect(message?.contains("[MemberID<Device>: Device] = [:]") == true, "\(message ?? "compiled")")
     }
 
-    @Test("Copies of a linked member are not built yet")
+    @Test("A linked copies handler names the door")
     func linkedCopies() {
         let message = diagnostic(Self.hub("@Linked var lights: [MemberID<Light>: Light] = [:]"))
-        #expect(message?.contains("Copies of a @Linked member are not built yet") == true, "\(message ?? "compiled")")
+        #expect(message?.contains("$lights") == true, "\(message ?? "compiled")")
     }
 
     @Test("Only the model's steps change its copies")
@@ -103,5 +103,17 @@ struct MemberCopiesRefusalTests {
             private mutating func lightSaid(_ output: Out) {}
             """))
         #expect(message?.contains("from id: MemberID<Light>") == true, "\(message ?? "compiled")")
+    }
+}
+
+extension MemberCopiesTests {
+    @Test("An actor accepts ids minted outside a check")
+    func actorIDs() async throws {
+        let actor = try await Hub.Machine.Actor(machine: Hub.Machine.makeMachine(), handler: nil)
+        let id = MemberID<HubLight>()
+        try await actor.send(.pair(id: id))
+        try await actor.send(.toggle(id: id))
+        let model = try await actor.model
+        #expect(model.lights[id]?.on == true)
     }
 }
