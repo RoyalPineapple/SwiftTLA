@@ -43,16 +43,19 @@ while read -r name verdict detail; do
         actual="violates $(sed -n 's/.*Invariant \([A-Za-z0-9_]*\) is violated.*/\1/p' "$log" | head -1)"
     elif grep -q "Temporal property .* was violated" "$log"; then
         actual="violates $(sed -n 's/.*Temporal property \([A-Za-z0-9_]*\) was violated.*/\1/p' "$log" | head -1)"
+    elif grep -q "Deadlock reached" "$log"; then
+        actual="deadlocks"
     elif grep -q "The invariant of .* is equal to FALSE" "$log"; then
         # TLC's wording when the invariant does not read the state at all.
         actual="violates $(sed -n 's/.*The invariant of \([A-Za-z0-9_]*\) is equal to FALSE.*/\1/p' "$log" | head -1)"
     else
         actual="failed"
     fi
-    if [ "$actual" = "$verdict $detail" ]; then
+    expected="$verdict${detail:+ $detail}"
+    if [ "$actual" = "$expected" ]; then
         echo "$name: $actual"
     else
-        echo "$name: expected '$verdict $detail', TLC says '$actual'" >&2
+        echo "$name: expected '$expected', TLC says '$actual'" >&2
         tail -20 "$log" >&2
         failed=1
     fi

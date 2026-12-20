@@ -193,7 +193,7 @@ import Testing
         ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
         ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "var a: Int"),
         ("var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
-        ("var a = 0\n    @Step func bump() -> Int { a }", "`@Step` on a function is not accepted by the new reader yet.", "@Step"),
+        ("var a = 0\n    @Step func bump() -> Int { a }", "A step is `private`: only its process runs it.", "bump"),
         ("var window: ClosedRange<Int> = 1...3", "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.",
             "ClosedRange<Int>"),
         ("var a = 0\n    var same: Bool { (1..<a) == (2..<a) }", "Ranges are not compared in the subset; compare `Set(low...high)`.", "=="),

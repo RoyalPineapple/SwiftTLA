@@ -33,6 +33,11 @@ extension Model {
             lines.append("action \(action.name.swift)(\(parameters.joined(separator: ", ")))\(fairness)")
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
         }
+        for process in processes {
+            let family = process.family.map { "\($0.name.swift): \($0.type)" } ?? ""
+            let steps = process.steps.map { actions[$0].name.swift }.joined(separator: ", ")
+            lines.append("process \(process.name.swift)(\(family)) at \(fields[process.position.index].name.swift): \(steps)")
+        }
         for claim in claims {
             lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
         }

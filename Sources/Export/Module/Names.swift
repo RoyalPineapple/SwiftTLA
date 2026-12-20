@@ -30,6 +30,8 @@ struct Names {
     let specification: TLAName
     let variables: TLAName
     let typeInvariant: TLAName
+    /// The step that keeps everything as it is once every process has returned.
+    let terminating: TLAName
     /// Every name the module declares at its top level.
     let declared: Set<String>
 
@@ -144,6 +146,7 @@ struct Names {
         specification = own("Spec")
         variables = own("vars")
         typeInvariant = own("TypeOK")
+        terminating = own("Terminating")
         position = own("i")
         self.taken = taken
     }

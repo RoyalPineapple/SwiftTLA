@@ -46,6 +46,20 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
+        for process in processes {
+            try require(fields.indices.contains(process.position.index), "\(process.name.swift) keeps its position in no field")
+            let position = ModelType.enumeration(process.positions)
+            let held = fields[process.position.index].type
+            if let family = process.family {
+                try require(held == .dictionary(family.type, position), "\(process.name.swift): a family keeps a position per member")
+            } else {
+                try require(held == position, "\(process.name.swift): the position field is \(held)")
+            }
+            try require(process.positions.cases.count == process.steps.count + 1, "\(process.name.swift): one case per step, and one for the end")
+            try require(process.steps.allSatisfy(actions.indices.contains), "\(process.name.swift) names a step that is not an action")
+            try check(process.finished, parameters: [])
+            try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
+        }
         for temporal in temporals {
             for (index, parameter) in temporal.parameters.enumerated() {
                 if case .members(let members) = parameter.domain {

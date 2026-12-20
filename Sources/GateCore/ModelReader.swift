@@ -150,7 +150,7 @@ struct ModelReader {
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
                     let isStatic = variable.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
-                    let label = Name(name, tla: try rename(variable.attributes, expressions))
+                    let label = Name(name, tla: try ModelReader.rename(variable.attributes, expressions))
                     if isStatic {
                         guard variable.bindingSpecifier.tokenKind == .keyword(.let), let value = binding.initializer?.value else {
                             throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
@@ -307,7 +307,7 @@ struct ModelReader {
                 throw expressions.refuse(node, "`\(name)` is declared twice; a function has one form in the subset.")
             }
             scope.declare(helper: .init(name: name, labels: labels, types: parameters.map(\.type), result: result))
-            pending.append((helpers.count, body, Syntax(node), try rename(marks, expressions)))
+            pending.append((helpers.count, body, Syntax(node), try ModelReader.rename(marks, expressions)))
             helpers.append(nil)
         }
         // Each member: its helpers and claims carried in, and its starting state.
@@ -319,6 +319,7 @@ struct ModelReader {
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
                 guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
+                guard member.model.processes.isEmpty else { throw expressions.refuse(node, "A member with a process is not exported to TLA+ yet.") }
                 guard member.model.temporals.isEmpty else {
                     throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
                 }
@@ -373,6 +374,8 @@ struct ModelReader {
         }
         var steps: [FunctionDeclSyntax] = []
         var temporalFunctions: [FunctionDeclSyntax] = []
+        var processFunction: FunctionDeclSyntax?
+        var stepFunctions: [String: FunctionDeclSyntax] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         for function in functions {
             do throws(Refusal) {
@@ -396,6 +399,27 @@ struct ModelReader {
                 }
                 if function.attributes.has(Vocabulary.temporal) {
                     temporalFunctions.append(function)
+                    continue
+                }
+                if function.attributes.has(Vocabulary.process) {
+                    guard processFunction == nil else { throw expressions.refuse(function.name, "A model has one `@Process`.") }
+                    processFunction = function
+                    continue
+                }
+                if function.attributes.has(Vocabulary.step) {
+                    if let mark = function.attributes.unknown(besides: [Vocabulary.step, Vocabulary.unfair, Vocabulary.rename]).first {
+                        throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` on a step is not accepted by the new reader yet.")
+                    }
+                    guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }) else {
+                        throw expressions.refuse(function.name, "A step is `private`: only its process runs it.")
+                    }
+                    guard function.signature.effectSpecifiers?.asyncSpecifier == nil, function.genericParameterClause == nil else {
+                        throw expressions.refuse(function.signature, "A step is synchronous: the process awaits it, and it runs in one go.")
+                    }
+                    guard stepFunctions[function.name.text] == nil else {
+                        throw expressions.refuse(function.name, "`\(function.name.text)` is declared twice; a step has one form.")
+                    }
+                    stepFunctions[function.name.text] = function
                     continue
                 }
                 if let mark = function.attributes.unknown(besides: [Vocabulary.rename]).first {
@@ -508,6 +532,34 @@ struct ModelReader {
             fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at))
         }
 
+        // The process: where it waits is a field of the state, named `position`.
+        let processes = ProcessReader(expressions: expressions)
+        var process: (shape: ProcessReader.Shape, position: FieldID)?
+        if let function = processFunction {
+            do throws(Refusal) {
+                let parameters = function.signature.parameterClause.parameters
+                guard parameters.count <= 1 else {
+                    throw expressions.refuse(function.signature, "A process has at most one parameter: the member of its family.")
+                }
+                let family = try domains(parameters).first
+                if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
+                    throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
+                }
+                guard scope.field("position") == nil else {
+                    throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
+                }
+                let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                let shape = try processes.shape(function, family: family, steps: stepFunctions, name: name)
+                let start = try processes.start(shape, &scope)
+                let at = expressions.span(function.name)
+                process = (shape, FieldID(fields.count))
+                fields.append(.init(name: Name("position"), type: processes.fieldType(shape), start: start, span: at))
+                scope.declare(field: "position", processes.fieldType(shape))
+            } catch { refusals.append(error) }
+        } else if let step = stepFunctions.values.min(by: { $0.positionAfterSkippingLeadingTrivia < $1.positionAfterSkippingLeadingTrivia }) {
+            refusals.append(expressions.refuse(step.name, "A `@Step` is awaited by the model's `@Process`; this model has none."))
+        }
+
         var reset: [Stmt] = []
         if let argument = declaration.attributes.attribute(Vocabulary.model)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
@@ -545,7 +597,7 @@ struct ModelReader {
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                     case .getter(let body)? = binding.accessorBlock?.accessors
                 else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
-                let label = Name(name, tla: try rename(variable.attributes, expressions))
+                let label = Name(name, tla: try ModelReader.rename(variable.attributes, expressions))
                 scope.parameters = []
                 if mark == Vocabulary.temporal {
                     temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
@@ -585,7 +637,7 @@ struct ModelReader {
                         function.name, "A temporal claim with values is `@Temporal func name(@In(values) x: T) -> TemporalProperty`.")
                 }
                 let parameters = try domains(function.signature.parameterClause.parameters)
-                let label = Name(function.name.text, tla: try rename(function.attributes, expressions))
+                let label = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
                 temporals.append(
                     .init(name: label, parameters: parameters, shape: try shape(body.statements, function.name), span: expressions.span(function)))
             } catch { refusals.append(error) }
@@ -608,7 +660,7 @@ struct ModelReader {
                 let read = try statements.read(body.statements, &scope)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
-                    .init(name: Name(function.name.text, tla: try rename(function.attributes, expressions)), parameters: parameters,
+                    .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
                         fairness: fairness, body: reset + read, span: expressions.span(function)))
             } catch { refusals.append(error) }
         }
@@ -617,6 +669,16 @@ struct ModelReader {
         // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
         // that holds linked members of its own brings its steps that move their messages.
         let authored = actions.count
+        var processList: [Model.Process] = []
+        if let (shape, position) = process {
+            do throws(Refusal) {
+                let read = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
+                let finished = try processes.finished(shape, position: position, &scope)
+                processList.append(.init(name: shape.name, family: shape.family, position: position, positions: shape.positions,
+                    steps: Array(actions.count..<(actions.count + read.count)), finished: finished, span: expressions.span(shape.process)))
+                actions += read
+            } catch { refusals.append(error) }
+        }
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             do throws(Refusal) {
                 for action in held.member.model.actions.dropFirst(held.member.authored) {
@@ -676,7 +738,7 @@ struct ModelReader {
                 return taken + (try statements.read(code.statements, &inner))
             }
             // The step that takes the member's next output, written in TLA+ under the method's name.
-            let name = Name("\(held.name).outputs", tla: try rename(method.attributes, expressions) ?? method.name.text)
+            let name = Name("\(held.name).outputs", tla: try ModelReader.rename(method.attributes, expressions) ?? method.name.text)
             return .init(name: name, parameters: [], fairness: .weak, body: body, span: expressions.span(method))
         }
         /// The front of a queue, bound to `called`, and the queue without it.
@@ -757,12 +819,13 @@ struct ModelReader {
 
         guard refusals.isEmpty else { return nil }
         do {
-            let name = Name(declaration.name.text, tla: try rename(declaration.attributes, expressions))
+            let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
-                    helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings)
+                    helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
+                    processes: processList)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored)
@@ -787,7 +850,7 @@ struct ModelReader {
     }
 
     /// The name given by `@TLAName("X")`, if the declaration has one.
-    private func rename(_ attributes: AttributeListSyntax, _ expressions: ExprReader) throws(Refusal) -> String? {
+    static func rename(_ attributes: AttributeListSyntax, _ expressions: ExprReader) throws(Refusal) -> String? {
         guard let mark = attributes.attribute(Vocabulary.rename) else { return nil }
         guard let text = mark.argumentList?.first?.expression.as(StringLiteralExprSyntax.self), text.segments.count == 1,
             let segment = text.segments.first?.as(StringSegmentSyntax.self)

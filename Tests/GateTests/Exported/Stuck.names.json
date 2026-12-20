@@ -1,0 +1,10 @@
+{
+  "module": "Stuck",
+  "variables": {
+    "position": "position",
+    "ready": "ready"
+  },
+  "actions": {
+    "go": "go"
+  }
+}

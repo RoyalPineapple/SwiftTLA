@@ -97,7 +97,9 @@ public struct Model: Hashable, Sendable {
         case members(Expr)
     }
 
-    public enum Fairness: String, Hashable, Sendable { case none, weak, strong }
+    /// `weakEach` and `strongEach` make one promise for each value of the parameters, as a
+    /// process family does for each of its members: `\A p \in D : WF_vars(A(p))`.
+    public enum Fairness: String, Hashable, Sendable { case none, weak, strong, weakEach, strongEach }
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
@@ -116,10 +118,34 @@ public struct Model: Hashable, Sendable {
         }
     }
 
+    /// The model's `@Process`. Its steps are ordinary actions, each possible only where the
+    /// process waits for it; `position` is the field that says where that is.
+    public let processes: [Process]
+
+    public struct Process: Hashable, Sendable {
+        /// One copy for each value of `family`, or a single process.
+        public let name: Name, family: Parameter?, position: FieldID
+        /// The case of the position that each step waits at, in reading order, and the case
+        /// that means the process has returned.
+        public let positions: ModelType.Enumeration
+        /// The actions that are its steps, in reading order: step `i` waits at case `i`.
+        public let steps: [Int]
+        /// True when every copy has returned. It reads only `position`.
+        public let finished: Expr
+        public let span: SourceSpan
+        public init(
+            name: Name, family: Parameter?, position: FieldID, positions: ModelType.Enumeration, steps: [Int], finished: Expr, span: SourceSpan
+        ) {
+            self.name = name; self.family = family; self.position = position; self.positions = positions; self.steps = steps
+            self.finished = finished; self.span = span
+        }
+    }
+
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
-        actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = []
+        actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], processes: [Process] = []
     ) throws(Expr.Malformed) {
+        self.processes = processes
         self.settings = settings
         self.temporals = temporals
         self.helpers = helpers

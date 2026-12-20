@@ -1,0 +1,12 @@
+{
+  "module": "MutexIdle",
+  "variables": {
+    "holder": "holder",
+    "position": "position"
+  },
+  "actions": {
+    "acquire": "acquire",
+    "release": "release",
+    "rest": "rest"
+  }
+}

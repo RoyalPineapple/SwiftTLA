@@ -43,7 +43,7 @@ struct StmtReader {
     static let whenAfterAssignment =
         "`try #when` comes before the first assignment: an action that says no must leave the model unchanged."
 
-    private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,

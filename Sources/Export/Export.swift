@@ -72,8 +72,10 @@ extension Model {
 
             // Whoever calls the action picks each parameter; the checker tries every choice.
             // The step must run without a trap for every choice too.
-            var step = TLA.call(names.actions[index], parameters.map { .name($0) })
+            let call = TLA.call(names.actions[index], parameters.map { .name($0) })
+            var step = call
             var defined = body.defined
+            var domains: [TLA] = []
             for (position, parameter) in action.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
@@ -81,6 +83,7 @@ extension Model {
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
+                domains.insert(domain.tla, at: 0)
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
             }
@@ -93,7 +96,23 @@ extension Model {
             case .none: break
             case .weak: fairness.append(.fairness(.weak, variables, step))
             case .strong: fairness.append(.fairness(.strong, variables, step))
+            case .weakEach, .strongEach:
+                // One promise for each choice of the parameters.
+                var each = TLA.fairness(action.fairness == .weakEach ? .weak : .strong, variables, call)
+                for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
+                fairness.append(each)
             }
+        }
+        // Once every process has returned, the model may stay as it is: that is an end, not a
+        // stop. While a process still waits and nothing can happen, TLC reports a deadlock.
+        if !processes.isEmpty {
+            var finished: [TLA] = []
+            for process in processes {
+                let ended = try translate.expression(process.finished, .init())
+                finished.append(ended.tla)
+            }
+            declarations.append(.define(names.terminating, as: .conjunction(finished + [.prefix(.unchanged, .name(variables))])))
+            steps.append(.name(names.terminating))
         }
         declarations.append(.define(names.next, as: .disjunction(steps)))
 
@@ -180,8 +199,9 @@ extension Model {
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
         configuration += names.temporals.map { "PROPERTY \($0.text)" }
         configuration += constraints.map { "CONSTRAINT \($0.text)" }
-        // An action that is not possible is a caller waiting, not a stuck machine.
-        configuration.append("CHECK_DEADLOCK FALSE")
+        // An action that is not possible is a caller waiting, not a stuck machine. A process that
+        // waits while nothing can happen is stuck.
+        configuration.append(processes.isEmpty ? "CHECK_DEADLOCK FALSE" : "CHECK_DEADLOCK TRUE")
         func table(_ pairs: [(TLAName, Name)]) -> String {
             pairs.sorted { $0.0.text < $1.0.text }.map { "    \(quoted($0.0.text)): \(quoted($0.1.swift))" }.joined(separator: ",\n")
         }
