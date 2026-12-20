@@ -69,9 +69,12 @@ extension CheckedOutputTLCTests {
         func state(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
             "bell=[rings|->\(rings)],chime=[heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer)"
         }
-        #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8) == Self.doorbell(state, prefix: ""))
+        let doorbell = try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8)
+        #expect(doorbell == Self.doorbell(state, prefix: ""))
+        #expect(try doorbell == composed("LinkedDoorbell", doorbell))
         // Room for two each way: both rings at the door at once, and both answers waiting at once.
-        _ = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
+        let roomy = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
+        #expect(try roomy == composed("RoomyLinkedDoorbell", roomy))
         // Held by a house, the doorbell's steps that move the chime's messages are the house's.
         func held(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
             "door=[bell|->[rings|->\(rings)],chime|->[heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer)]"

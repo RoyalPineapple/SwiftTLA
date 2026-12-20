@@ -1,0 +1,9 @@
+{
+  "module": "BallotUnguarded",
+  "variables": {
+    "seen": "seen"
+  },
+  "actions": {
+    "look": "look"
+  }
+}

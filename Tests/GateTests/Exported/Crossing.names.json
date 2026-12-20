@@ -1,0 +1,12 @@
+{
+  "module": "Crossing",
+  "variables": {
+    "cars": "cars",
+    "people": "people",
+    "seen": "seen"
+  },
+  "actions": {
+    "change": "change",
+    "signal": "signal"
+  }
+}

@@ -2,7 +2,8 @@ import Foundation
 import SwiftTLAExport
 import SwiftTLAGateCore
 
-// Reads Swift files, and for every `@TLAModel` writes `<Name>.tla` and `<Name>.cfg`.
+// Reads Swift files, and for every `@TLAModel` writes `<Name>.tla`, `<Name>.cfg` and `<Name>.names.json`, the Swift
+// name behind each TLA+ variable and action.
 //
 //     swifttla-export --output Exported Sources/MyModels
 //     swifttla-export --check --output Exported Sources/MyModels
@@ -86,7 +87,7 @@ for model in result.models {
         refused += 1
         continue
     }
-    for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration)] {
+    for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)] {
         let target = output.appendingPathComponent(file)
         let current = try? String(contentsOf: target, encoding: .utf8)
         if current == content { continue }

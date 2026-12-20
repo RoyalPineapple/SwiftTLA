@@ -1,0 +1,13 @@
+{
+  "module": "Parcel",
+  "variables": {
+    "paid": "paid",
+    "size": "size",
+    "weight": "weight"
+  },
+  "actions": {
+    "load": "load",
+    "pay": "pay",
+    "resize": "resize"
+  }
+}

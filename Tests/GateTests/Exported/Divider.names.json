@@ -1,0 +1,10 @@
+{
+  "module": "Divider",
+  "variables": {
+    "count": "count",
+    "last": "last"
+  },
+  "actions": {
+    "divide": "divide"
+  }
+}

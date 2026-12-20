@@ -76,7 +76,7 @@ struct TransitionEffectDeliveryTests {
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
             let code = corrupt ? source.replacingOccurrences(of: original, with:
-                original.replacingOccurrences(of: "effects.discardClip", with: "effects.keepClip")) : source
+                original.replacingOccurrences(of: "outputs.discardClip", with: "outputs.keepClip")) : source
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: directory) }

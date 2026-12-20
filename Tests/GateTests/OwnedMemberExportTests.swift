@@ -59,7 +59,9 @@ extension CheckedOutputTLCTests {
     @Test func ownedMembersStepTogether() throws {
         let model = try OwnedMemberExportTests.model("ExportDoorbell")
         let state = { (n: Int) in "bell=[rings|->\(n)],chime=[heard|->\(n)]" }
-        #expect(try graph(model, count: 3) == Set([state(0), "\(state(0)) -press-> \(state(1))", "\(state(1)) -press-> \(state(2))"]))
+        let found = try graph(model, count: 3)
+        #expect(found == Set([state(0), "\(state(0)) -press-> \(state(1))", "\(state(1)) -press-> \(state(2))"]))
+        #expect(try found == composed("ExportDoorbell", found))
         print("Semantic probe · owned-members-step-together · TLC=three states, exact labeled edges")
     }
 
@@ -68,7 +70,9 @@ extension CheckedOutputTLCTests {
     @Test func handlerRunsAfterTheCallReturns() throws {
         let model = try OwnedMemberExportTests.model("TallyWatcher")
         let state = { (n: Int) in "seen=\(n),tally=[count|->\(n)]" }
-        #expect(try graph(model, count: 3) == Set([state(0), "\(state(0)) -tick-> \(state(1))", "\(state(1)) -tick-> \(state(2))"]))
+        let found = try graph(model, count: 3)
+        #expect(found == Set([state(0), "\(state(0)) -tick-> \(state(1))", "\(state(1)) -tick-> \(state(2))"]))
+        #expect(try found == composed("TallyWatcher", found))
         print("Semantic probe · owned-handler-after-return · TLC=three states, exact labeled edges")
     }
 }

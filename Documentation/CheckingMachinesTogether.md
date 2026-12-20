@@ -404,6 +404,13 @@ message: a full queue waits, but a refused message is a finding.
 A member that holds linked members brings the steps that move their messages
 into the model that holds it, named after the member (`door_chime_receive`).
 
+Beside `<Name>.tla` and `<Name>.cfg`, `swifttla-export` writes
+`<Name>.names.json`: the Swift name behind each TLA+ variable and action
+(`chime_inbox` is `$chime.inbox`, `chime_receive` is `$chime.receive`,
+`chimeSaid` is `$chime.outputs`). The tests read it to hold the Swift checker's
+graph and TLC's graph of the export to the same file, state for state and edge
+for edge (`Tests/Fixtures/ComposedGraphs`).
+
 ## What a model with members cannot do yet
 
 - A model with members and a configuration holds no state of its own.

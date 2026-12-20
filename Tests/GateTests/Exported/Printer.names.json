@@ -1,0 +1,13 @@
+{
+  "module": "Printer",
+  "variables": {
+    "done": "done",
+    "queue": "queue",
+    "tray": "tray"
+  },
+  "actions": {
+    "print": "print",
+    "recall": "recall",
+    "submit": "submit"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "module": "LiftUnfair",
+  "variables": {
+    "called": "called",
+    "floor": "floor"
+  },
+  "actions": {
+    "call": "call",
+    "move": "move"
+  }
+}

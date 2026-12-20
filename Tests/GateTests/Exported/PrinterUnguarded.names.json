@@ -1,0 +1,9 @@
+{
+  "module": "PrinterUnguarded",
+  "variables": {
+    "queue": "queue"
+  },
+  "actions": {
+    "print": "print"
+  }
+}
