@@ -104,3 +104,30 @@ struct LinkedDoorbellHouse {
         }
     }
 }
+
+/// `LinkedDoorbell` with room for two messages in the chime's inbox and two in its outbox.
+@TLAModel(effects: LinkedChimeOut.self)
+struct RoomyLinkedDoorbell {
+    @Owned private(set) var bell = LinkedBell()
+    @Linked(capacity: 2) var chime = LinkedChime()
+
+    @Action mutating func press() throws {
+        try bell.press()
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+        switch output {
+        case .ring: try $chime.send(.hear)
+        }
+    }
+
+    @Outputs(of: \Self.$chime)
+    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+        switch output {
+        case .chimed(let count): effects.chimed(count: count)
+        }
+    }
+
+    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
+}

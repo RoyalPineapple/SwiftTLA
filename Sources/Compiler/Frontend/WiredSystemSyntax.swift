@@ -26,6 +26,10 @@ package enum WiredSystemSyntax {
             /// Whether the member is a `@Linked`: it runs on its own, and a wire touching it is in flight. A `@Owned` runs
             /// inside the run of the input that caused its steps.
             package let isLinked: Bool
+            /// For a `@Linked` member, the number of messages each of its two queues holds: its inbox (what the model
+            /// sends through the door) and its outbox (its outputs on their way to the `@Outputs` method). The
+            /// `@Linked(capacity:)` literal, or 1. An `@Owned` member has no queue: 1, unused.
+            package let capacity: Int
         }
 
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
@@ -94,8 +98,6 @@ package enum WiredSystemSyntax {
         /// The method's Swift name.
         package let method: String
         package let declaration: FunctionDeclSyntax
-        /// The number of outputs that wait for the method: the `capacity:` literal, or 1.
-        package let capacity: Int
         /// The outputs whose case of the method's `switch` only breaks: they wait in no queue and make no step, as
         /// the member had not made them.
         package var dropped: [String] { WiredSystemSyntax.droppedOutputs(of: declaration) }
@@ -205,12 +207,11 @@ package enum WiredSystemSyntax {
         return try system.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(isHandler).map { function in
             let form = "@Outputs(of: \\.member) mutating func name(_ output: Member.Output)"
             guard let attribute = StructModelSyntax.attribute(named: "Outputs", in: function.attributes),
-                  case .argumentList(let arguments)? = attribute.arguments, (1...2).contains(arguments.count),
-                  let argument = arguments.first, argument.label?.text == "of",
-                  arguments.count == 1 || arguments.last?.label?.text == "capacity" else {
-                throw SourceParseDiagnostic(message: "Write a handler as \(form).", source: function.attributes)
+                  case .argumentList(let arguments)? = attribute.arguments, arguments.count == 1,
+                  let argument = arguments.first, argument.label?.text == "of" else {
+                throw SourceParseDiagnostic(message: "Write a handler as \(form). A linked member's capacity is on "
+                    + "its mark: @Linked(capacity: 2).", source: function.attributes)
             }
-            let capacity = try arguments.count == 2 ? Self.capacity(arguments.last!) : 1
             // An owned member is named by its property, a linked one by its door: Swift locks a linked property.
             guard let path = keyPathMember(argument.expression, qualifiers: qualifiers),
                   let member = members.first(where: { $0.handle == (path.hasPrefix("$") ? String(path.dropFirst()) : path) })
@@ -226,11 +227,6 @@ package enum WiredSystemSyntax {
                     source: argument)
             }
             let handle = member.handle
-            if arguments.count == 2, !member.isLinked {
-                throw SourceParseDiagnostic(message: "'\(handle)' is @Owned: its outputs wait nowhere, since the method "
-                    + "takes each inside the step that makes it. Remove 'capacity:'; it is for a @Linked member's outputs, "
-                    + "which are in flight.", source: arguments.last!)
-            }
             guard handled.insert(handle).inserted else {
                 throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
                     + "output of a member: switch over it.", source: function.name)
@@ -248,8 +244,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "A handler is not also @\(marked): it runs when its member's output "
                     + "arrives.", source: function.attributes)
             }
-            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function,
-                           capacity: capacity)
+            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function)
         }
     }
 
@@ -493,7 +488,7 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isLinked: isLinked(variable))
+            isLinked: isLinked(variable), capacity: try linkedCapacity(variable))
     }
 
     /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,
@@ -612,7 +607,19 @@ package enum WiredSystemSyntax {
         return property.declName.baseName.sourceIdentifierName
     }
 
-    /// The capacity of a linked member's outputs: a whole-number literal of 1 or more.
+    /// The capacity of a linked member's queues, `@Linked(capacity: 2)`: a whole-number literal of 1 or more. 1 when the
+    /// mark says none.
+    private static func linkedCapacity(_ variable: VariableDeclSyntax) throws -> Int {
+        guard let attribute = StructModelSyntax.attribute(named: "Linked", in: variable.attributes),
+              case .argumentList(let arguments)? = attribute.arguments, !arguments.isEmpty else { return 1 }
+        guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "capacity" else {
+            throw SourceParseDiagnostic(message: "Write a linked member as @Linked or @Linked(capacity: 2).",
+                source: attribute)
+        }
+        return try capacity(argument)
+    }
+
+    /// The capacity of a linked member's queues: a whole-number literal of 1 or more.
     private static func capacity(_ argument: LabeledExprSyntax) throws -> Int {
         if argument.expression.is(KeyPathExprSyntax.self) {
             throw SourceParseDiagnostic(message: "A capacity read from the model's Configuration is not supported yet. "
@@ -621,7 +628,7 @@ package enum WiredSystemSyntax {
         guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
               let value = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")), value >= 1 else {
             throw SourceParseDiagnostic(message: "Write the capacity as a whole number of 1 or more: capacity: 2. "
-                + "A linked member's outputs wait for at least one place.", source: argument)
+                + "A message to or from a linked member waits for at least one place.", source: argument)
         }
         return value
     }

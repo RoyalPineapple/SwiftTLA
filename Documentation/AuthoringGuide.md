@@ -302,7 +302,7 @@ Rules
 - Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Effects` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
-- A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A door holds one message; a linked member's outputs hold one, or `@Outputs(of: \Self.$chime, capacity: 2)`. Deliveries don't need a fairness mark: the runtime keeps them fair.
+- A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
 - Own code never reads or calls a linked member. Claims read it with `look($chime.heard)`.
 - A model that holds other models can still have its own state, actions and effects.
 - Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.

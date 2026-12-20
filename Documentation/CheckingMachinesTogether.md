@@ -98,10 +98,12 @@ oldest output first, also for the outputs the method makes in turn. If the
 method refuses (a `#when` fails, or a called action refuses), the whole step is
 refused. A dropped output waits nowhere and makes no step.
 
-For a **linked** member, the member's outputs wait on a queue, and the method
-runs later, as a step of its own. The queue holds one output, or as many as
-`@Outputs(of: \Self.$chime, capacity: 2)` says. `capacity:` is only for a
-linked member: an owned member's outputs never wait.
+For a **linked** member, the member's outputs wait in its outbox, and the method
+runs later, as a step of its own. A linked member has two queues: its inbox
+(what `$chime.send` sends) and its outbox (its outputs). Each holds one
+message, or as many as `@Linked(capacity: 2) var chime = Chime()` says. A step
+that would overfill either is held back until there is room. An owned member's
+outputs never wait, so it has no capacity.
 
 ## Linked members
 
@@ -311,7 +313,7 @@ A trace shows each member's fields under its role, such as `lamp.lit`.
 
 - A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
-  field; a door holds one message.
+  field.
 - Members in a collection.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a model with members.

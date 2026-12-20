@@ -66,10 +66,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// Whether the model is idle: no message waits on a wire at any depth inside it, and none of its inside steps is
     /// enabled. A model of `@Action` steps is always idle; a model with a `@Process` is idle when no turn can run.
     var isIdle: Bool { get throws }
-    /// The numbers of the inside steps that are in flight: the steps of its `@Linked` members and the deliveries on the
-    /// wires that touch one, at any depth. A run of an input does not take them; they run on their own afterwards.
+    /// The inside steps that each `@Linked` member's actor takes, at any depth, one set for each member: see
+    /// `SystemMachine._systemLinkedRunners`.
     @_documentation(visibility: internal)
-    static var _systemInFlightInsideSteps: Set<Int> { get }
+    static var _systemLinkedRunners: [Set<Int>] { get }
 }
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
@@ -82,8 +82,8 @@ extension SystemMemberMachine {
         throw LinkedDoorError.cannotSend(String(describing: Self.self))
     }
 
-    /// A model without members has no peer, so none of its inside steps is in flight.
-    public static var _systemInFlightInsideSteps: Set<Int> { [] }
+    /// A model without members has no `@Linked` member, so no other actor takes any of its inside steps.
+    public static var _systemLinkedRunners: [Set<Int>] { [] }
 
     /// A model without members has no box inside it to make a request.
     @_documentation(visibility: internal)
@@ -556,8 +556,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// Whether the member is a `@Linked`: it runs on its own, so its inside steps and the deliveries on the wires that
     /// touch it are in flight.
     let isLinked: Bool
-    /// The numbers of the member's own inside steps that are in flight: those of its peers, at any depth.
-    let inFlightInsideSteps: Set<Int>
+    /// The member's own inside steps that the actors of its `@Linked` members take, one set for each, at any depth.
+    let linkedRunners: [Set<Int>]
     /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
     let absorbing: @Sendable (SystemMemberState, [(mark: Int, request: TransitionEffectObservation)]) throws
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
@@ -601,7 +601,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         hasProcess = Machine.hasProcess
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
-        inFlightInsideSteps = Machine._systemInFlightInsideSteps
+        linkedRunners = Machine._systemLinkedRunners
         absorbing = { state, made in
             try state.machine(as: Machine.self)._systemAbsorbing(made).map {
                 (member: SystemMemberState($0.member), outputs: $0.outputs)

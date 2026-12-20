@@ -85,24 +85,28 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         Spec.members.reduce(Spec.wires.count) { $0 + $1.insideStepCount }
     }
 
-    /// The inside steps in flight: the delivery on each wire that touches a `@Linked`, every inside step of a peer, and
-    /// the inside steps in flight inside each child. A running system takes them after the run of an input, on their own.
-    public static var _systemInFlightInsideSteps: Set<Int> {
+    /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
+    /// delivery on each wire into the member (the messages sent through its door) and the member's own inside steps,
+    /// but those its own linked members' actors take. Every other inside step is the model's own actor's, also the
+    /// delivery of a linked member's outputs to the model's `@Outputs` method: it comes back as a later step of the model.
+    public static var _systemLinkedRunners: [Set<Int>] {
         let members = Spec.members
-        var numbers: Set<Int> = []
-        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isLinked || members[wire.receiver].isLinked {
-            numbers.insert(index + 1)
+        var into: [Int: Set<Int>] = [:]
+        for (index, wire) in Spec.wires.enumerated() where members[wire.receiver].isLinked {
+            into[wire.receiver, default: []].insert(index + 1)
         }
+        var runners: [Set<Int>] = []
         var offset = Spec.wires.count
-        for member in members {
+        for (box, member) in members.enumerated() {
+            let nested = member.linkedRunners.map { Set($0.map { offset + $0 }) }
             if member.isLinked {
-                numbers.formUnion((0..<member.insideStepCount).map { offset + $0 + 1 })
-            } else {
-                numbers.formUnion(member.inFlightInsideSteps.map { offset + $0 })
+                let own = Set((offset + 1)..<(offset + member.insideStepCount + 1)).subtracting(nested.joined())
+                runners.append(own.union(into[box] ?? []))
             }
+            runners += nested
             offset += member.insideStepCount
         }
-        return numbers
+        return runners
     }
 
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
@@ -193,7 +197,7 @@ extension SystemMachine: LiveMachine {
 
     public static var _liveInsideStepCount: Int { _systemInsideStepCount }
 
-    public static var _liveInFlightInsideSteps: Set<Int> { _systemInFlightInsideSteps }
+    public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
 
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {

@@ -1,14 +1,14 @@
 import SwiftTLA
 import Testing
 
-/// A linked member's capacity bounds its outputs in flight: a step that would overfill the queue is no step, and the
+/// A linked member's capacity bounds its messages in flight, each way: a step that would overfill the queue is no step, and the
 /// check counts it.
 struct WireCapacityTests {
     private func check<Machine: StateMachine>(
         _ machine: Machine, property: Machine.Property, push: Machine.Action, capacity: Int
     ) throws {
         let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 100)
-        // The door to the sender holds one message; the sender's outputs hold `capacity`.
+        // The door to the sender and the sender's outputs each hold `capacity`.
         try #require(report.coverage.context.wireQueueCapacity == capacity)
         let blocked = try #require(report.coverage.context.traversal?.queueCapacityRejections)
         if capacity < 3 {

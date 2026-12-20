@@ -45,7 +45,7 @@ struct CheckingMachinesTogetherTests {
         // The desk lends, then closes without a recall: the borrower still waits for a book of a closed desk.
         // The book is lent while the desk is open; the desk's close then says only `notice`, never `recall`.
         #expect(actions(together) == [
-            .open, .deliver_self__send_desk, .ask, .deliver_self__send_desk, .close, .deliver_desk_outputs,
+            .open, .ask, .deliver_self__send_desk, .close, .deliver_self__send_desk, .deliver_desk_outputs,
             .deliver_self__send_desk, .deliver_desk_outputs,
         ])
         #expect(together.description.contains("heldBookNeedsOpenDesk"))
@@ -72,12 +72,11 @@ struct CheckingMachinesTogetherTests {
         let report = try StuckRally.Interleaving.makeMachine()
             .checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
 
-        // At the end each door holds one message and the returner's outputs hold two balls: the server's door holds a
-        // second serve, which the server refuses; the returner's door holds a hit that would be a third ball; each
-        // waiting ball needs room at a full door. Nothing can move and nothing can be sent.
+        // The server's door holds a second serve, which the server refuses, and the returner's door and outputs fill
+        // up; each waiting ball needs room at a full door. Nothing can move and nothing can be sent.
         #expect(actions(report) == [
-            .serve, .returnerHit, .deliver_self__send_server, .serve, .deliver_self__send_returner, .returnerHit,
-            .deliver_self__send_returner, .returnerHit,
+            .serve, .serve, .returnerHit, .returnerHit, .deliver_self__send_server, .serve, .deliver_self__send_returner,
+            .returnerHit, .deliver_self__send_returner, .returnerHit,
         ])
         #expect(report.coverage.deadlockResult?.observed == .violated)
         #expect(try #require(report.coverage.context.traversal?.queueCapacityRejections) > 0)

@@ -48,14 +48,14 @@ struct WireCapacityOne {
 
 @TLAModel
 struct WireCapacityTwo {
-    @Linked var sender = CapacitySender()
+    @Linked(capacity: 2) var sender = CapacitySender()
     @Owned private(set) var receiver = CapacityReceiver()
 
     @Action mutating func push() throws {
         try $sender.send(.push)
     }
 
-    @Outputs(of: \Self.$sender, capacity: 2)
+    @Outputs(of: \Self.$sender)
     private mutating func senderSaid(_ output: PushOut) throws {
         switch output {
         case .message: try receiver.receive()
@@ -67,14 +67,14 @@ struct WireCapacityTwo {
 
 @TLAModel
 struct WireCapacityThree {
-    @Linked var sender = CapacitySender()
+    @Linked(capacity: 3) var sender = CapacitySender()
     @Owned private(set) var receiver = CapacityReceiver()
 
     @Action mutating func push() throws {
         try $sender.send(.push)
     }
 
-    @Outputs(of: \Self.$sender, capacity: 3)
+    @Outputs(of: \Self.$sender)
     private mutating func senderSaid(_ output: PushOut) throws {
         switch output {
         case .message: try receiver.receive()

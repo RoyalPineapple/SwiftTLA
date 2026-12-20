@@ -6,7 +6,7 @@ import Testing
 /// each a case of its generated `Delivery`, an output of a linked member (`chimeOutput`) or a message sent through its
 /// door (`sentTo_chime`). Every model is idle (`isIdle`) when no message waits on a wire at any depth inside it and
 /// none of its inside steps can run: its claims read it from the struct, and code outside reads it from the machine.
-/// A linked member's outputs wait in a queue that holds one unless its `@Outputs` method says `capacity:`.
+/// A linked member's inbox and outbox each hold one message unless its mark says `@Linked(capacity:)`.
 struct PendingDeliveriesAndIdleTests {
     @Test("A claim reads the messages waiting on the model's own wires, wire by wire, oldest first, with their values")
     func claimsReadPendingDeliveries() throws {
@@ -115,9 +115,9 @@ struct PendingDeliveriesAndIdleTests {
 
             @TLAModel
             struct Linked {
-                \(WiredSystemSourceFixture.linkedStored)
+                \(WiredSystemSourceFixture.linkedStored())
 
-                \(WiredSystemSourceFixture.linkedBody())
+                \(WiredSystemSourceFixture.linkedBody)
 
                 @Invariant var atMostOneWaiting: Bool { pendingDeliveries.count <= 1 }
             }
@@ -159,15 +159,15 @@ struct PendingDeliveriesAndIdleTests {
     @Test("A linked member's queue holds a whole number of 1 or more")
     func capacityIsAPositiveLiteral() {
         for capacity in ["0", "-1", "two"] {
-            expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored,
-                body: WiredSystemSourceFixture.linkedBody(capacity: capacity)), "Write the capacity as a whole number of 1 or more")
+            expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored(capacity: capacity),
+                body: WiredSystemSourceFixture.linkedBody), "Write the capacity as a whole number of 1 or more")
         }
     }
 
     @Test("A capacity read from the Configuration is reported as not supported yet")
     func capacityFromConfiguration() {
-        expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored,
-            body: WiredSystemSourceFixture.linkedBody(capacity: "\\Self.limit")),
+        expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.linkedStored(capacity: "\\Self.limit"),
+            body: WiredSystemSourceFixture.linkedBody),
             "A capacity read from the model's Configuration is not supported yet")
     }
 

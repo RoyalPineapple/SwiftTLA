@@ -298,7 +298,7 @@ struct WiredSystemTests {
                 case .accepted: break
                 }
             }
-            """].joined(separator: "\n")), "Remove 'capacity:'; it is for a @Linked member's outputs")
+            """].joined(separator: "\n")), "A linked member's capacity is on its mark: @Linked(capacity: 2)")
     }
 
     @Test("Own state and actions next to the members compile as the model's own part")

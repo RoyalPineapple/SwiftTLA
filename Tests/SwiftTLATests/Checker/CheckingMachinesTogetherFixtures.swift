@@ -40,20 +40,22 @@ struct LendingBorrower {
     @Reachable var canHold: Bool { phase == .holding }
 }
 
+/// The desk takes every message: opening an open desk or closing a closed one changes nothing. A message it refused
+/// would wait at the front of its door and hold back every message behind it, a recall included.
 @TLAModel(effects: DeskOut.self)
 struct RecallingDesk {
     fileprivate(set) var isOpen = false
 
-    @Action mutating func open() throws {
-        try #when(!isOpen)
+    @Action mutating func open() {
         isOpen = true
     }
 
-    @Action mutating func close() throws {
-        try #when(isOpen)
-        isOpen = false
-        effects.notice()
-        effects.recall()
+    @Action mutating func close() {
+        if isOpen {
+            isOpen = false
+            effects.notice()
+            effects.recall()
+        }
     }
 
     @Action mutating func requested() {
@@ -100,7 +102,7 @@ struct ForgetfulDesk {
 /// what it says waits for the counter. When no message waits, a borrower who is not idle needs an open desk.
 @TLAModel(effects: LendingOut.self)
 struct LendingCounter {
-    @Linked var desk = RecallingDesk()
+    @Linked(capacity: 2) var desk = RecallingDesk()
     @Owned private(set) var borrower = LendingBorrower()
 
     @Action mutating func open() throws {
@@ -128,7 +130,7 @@ struct LendingCounter {
     }
 
     /// A closing desk says two things at once: its queue holds two.
-    @Outputs(of: \Self.$desk, capacity: 2)
+    @Outputs(of: \Self.$desk)
     private mutating func deskSaid(_ output: DeskOut) {
         switch output {
         case .lend: effects.lend()
@@ -150,7 +152,7 @@ struct LendingCounter {
 /// The same counter with the desk that forgets to recall.
 @TLAModel(effects: LendingOut.self)
 struct ForgetfulLendingCounter {
-    @Linked var desk = ForgetfulDesk()
+    @Linked(capacity: 2) var desk = ForgetfulDesk()
     @Owned private(set) var borrower = LendingBorrower()
 
     @Action mutating func open() throws {
@@ -178,7 +180,7 @@ struct ForgetfulLendingCounter {
     }
 
     /// A closing desk says two things at once: its queue holds two.
-    @Outputs(of: \Self.$desk, capacity: 2)
+    @Outputs(of: \Self.$desk)
     private mutating func deskSaid(_ output: DeskOut) {
         switch output {
         case .lend: effects.lend()
@@ -219,12 +221,12 @@ struct RallyReturner {
     }
 }
 
-/// Each player is linked and returns every ball; the balls each player hits wait for the rally, two at most. With the
+/// Each player is linked and returns every ball; each player's door and the balls it hits hold two at most. With the
 /// queues full each way, each delivery would add a ball where there is no room, so none is a step.
 @TLAModel
 struct StuckRally {
-    @Linked var server = RallyServer()
-    @Linked var returner = RallyReturner()
+    @Linked(capacity: 2) var server = RallyServer()
+    @Linked(capacity: 2) var returner = RallyReturner()
 
     @Action mutating func serve() throws {
         try $server.send(.serve)
@@ -238,14 +240,14 @@ struct StuckRally {
         try $returner.send(.hit)
     }
 
-    @Outputs(of: \Self.$server, capacity: 2)
+    @Outputs(of: \Self.$server)
     private mutating func serverSaid(_ output: RallyOut) throws {
         switch output {
         case .ball: try $returner.send(.hit)
         }
     }
 
-    @Outputs(of: \Self.$returner, capacity: 2)
+    @Outputs(of: \Self.$returner)
     private mutating func returnerSaid(_ output: RallyOut) throws {
         switch output {
         case .ball: try $server.send(.hit)

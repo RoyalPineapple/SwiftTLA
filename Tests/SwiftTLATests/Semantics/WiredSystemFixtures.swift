@@ -259,13 +259,14 @@ enum WiredSystemSourceFixture {
     static let body = [tapPair, phoneSaid, deviceSaid].joined(separator: "\n")
 
     /// The same with the device linked: the request waits at its door, its answer on the wire to `deviceSaid`.
-    static let linkedStored = """
+    static func linkedStored(capacity: String? = nil) -> String {
+        """
         @Owned private(set) var phone = Phone()
-        @Linked var device = Device()
+        @Linked\(capacity.map { "(capacity: " + $0 + ")" } ?? "") var device = Device()
         """
+    }
 
-    static func linkedBody(capacity: String? = nil) -> String {
-        """
+    static let linkedBody = """
         @Action mutating func tapPair() throws { try phone.tapPair() }
         @Outputs(of: \\Self.phone)
         private mutating func phoneSaid(_ output: PhoneOut) throws {
@@ -273,14 +274,13 @@ enum WiredSystemSourceFixture {
             case .pairRequest: try $device.send(.pairRequested)
             }
         }
-        @Outputs(of: \\Self.$device\(capacity.map { ", capacity: " + $0 } ?? ""))
+        @Outputs(of: \\Self.$device)
         private mutating func deviceSaid(_ output: DeviceOut) throws {
             switch output {
             case .accepted: try phone.paired()
             }
         }
         """
-    }
 
     /// `models` are declared inside the model, `outside` beside it.
     static func source(models: [String] = [phone, device], outside: [String] = [], stored: String = stored,
