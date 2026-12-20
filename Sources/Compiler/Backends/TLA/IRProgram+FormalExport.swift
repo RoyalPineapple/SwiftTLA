@@ -96,9 +96,18 @@ extension IRProgram {
                 }
                 return try rows.map { (formal[$0.fieldName]!, try generatedModelOperand($0.value)) }
             }
-            let mappedParameters = try substitutions(refinement.parameters, targetParameters)
-            let mappedState = try substitutions(refinement.state, fields)
-            let values = try refinement.parameters.map { binding in
+            // The target tells us which initializer arguments are settings, even when a state
+            // property happens to be mapped to a constant.
+            let settingNames = Set(targetParameters.map(\.0))
+            let full = refinement.destination == .model
+            let parameters = full ? refinement.state.filter { settingNames.contains($0.fieldName) } : refinement.parameters
+            let state = full ? refinement.state.filter { !settingNames.contains($0.fieldName) } : refinement.state
+            let mappedParameters = try substitutions(parameters, targetParameters)
+            let mappedState = try substitutions(state, fields)
+            let values = try parameters.map { binding in
+                if full {
+                    try requireImmutableDomain(binding.value.expression, path: "refinements.\(refinement.name).\(binding.fieldName)")
+                }
                 guard let key = TLAStateProjection.Token(validating: binding.fieldName) else {
                     throw TLAStateProjectionDiagnostic.invalidKey(path: binding.fieldName)
                 }

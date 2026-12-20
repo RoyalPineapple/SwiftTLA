@@ -113,11 +113,11 @@ if checkOnly {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
 }
 if let record {
-    let names = seen.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+    let names = result.models.map(\.name.swift).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
     let text = """
         // Written by swifttla-export: every Swift file of this target passed the gate.
         enum SwiftTLAGateRecord {
-            static let models: [String] = [\(names)]
+            static let models: [Swift.String] = [\(names)]
         }
 
         """

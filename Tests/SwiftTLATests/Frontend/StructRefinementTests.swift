@@ -25,6 +25,21 @@ struct StructRefinementTests {
         #expect(text.contains("Steps ==") && text.contains("Wrong =="))
     }
 
+    @Test("The Swift property and its native projection agree after a concrete step")
+    func fullInitializer() throws {
+        var source = ConfiguredProjection(bound: 3)
+        try source.tick()
+        let mapped = source.bounded
+        #expect(mapped.limit == 3)
+        #expect(mapped.value == 1)
+        let machine = try ConfiguredProjection.Machine.makeMachine(configuration: .init(bound: 3))
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 5)
+        guard case .satisfied = graph.refinementVerdict(for: .Bound) else {
+            Issue.record("The native projection must preserve the configured limit")
+            return
+        }
+    }
+
     @Test("A configured projection binds the abstract limit separately from the mapped value")
     func configured() throws {
         let run = CheckRequest<ConfiguredProjection.Machine>("Configured",

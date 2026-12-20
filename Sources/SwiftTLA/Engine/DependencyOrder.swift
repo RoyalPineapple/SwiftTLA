@@ -1729,6 +1729,17 @@ package struct DependencyOrder {
         self.pc = pc
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], rank _field3: @escaping (_Source) throws -> [Int], onPath _field4: @escaping (_Source) throws -> [Int], order _field5: @escaping (_Source) throws -> [Int], lowest _field6: @escaping (_Source) throws -> Int, candidate _field7: @escaping (_Source) throws -> Int, edge _field8: @escaping (_Source) throws -> Int, path _field9: @escaping (_Source) throws -> [Int], cursor _field10: @escaping (_Source) throws -> Int, cycle _field11: @escaping (_Source) throws -> [Int], pc _field12: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(rank: _field3(_snapshot), onPath: _field4(_snapshot), order: _field5(_snapshot), lowest: _field6(_snapshot), candidate: _field7(_snapshot), edge: _field8(_snapshot), path: _field9(_snapshot), cursor: _field10(_snapshot), cycle: _field11(_snapshot), pc: _field12(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1739,6 +1750,11 @@ package struct DependencyOrder {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("DependencyOrder")
     }
 
     func _swiftTLAChecks_scan() throws {

@@ -308,8 +308,8 @@ struct ModelReader {
             }
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
-            guard body.count == 1, let call = value?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-                call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == type
+            guard body.count == 1, let value,
+                let call = Gate.refinementInitializer(result: TypeSyntax(annotation), expression: value)
             else { throw expressions.refuse(variable, form) }
             // Only authored properties have initializer arguments. Carry generated state
             // through by identity when the two machines have matching layouts.

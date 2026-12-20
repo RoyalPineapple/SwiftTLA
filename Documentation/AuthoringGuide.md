@@ -587,6 +587,8 @@ One line in a test checks the whole model: every start, every action, every clai
 
 Rules
 
+- Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
+- If the model has no record from the plugin, `#check` gives a warning and sets `report.gateNotice`. The check still runs and the warning alone does not fail the test.
 - `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
 - All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.

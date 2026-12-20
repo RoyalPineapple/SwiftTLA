@@ -8,6 +8,28 @@ import Testing
 @Suite struct RefinementGateTests {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
+    @Test func theUnitStepComparisonKeepsItsNameAndFullBehavior() throws {
+        let path = Self.folder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/UpstreamParity/ValidationModels/RefinementScenarioCounter.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        for stride in ["1", "2"] {
+            let result = Gate.check(source: source, file: path.path, values: ["stride": stride])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let model = try #require(result.models.last)
+            let mapping = try #require(model.refinements.first)
+            #expect(mapping.name.displayLabel == "Unit-step behavior")
+            #expect(mapping.behavior == .specification)
+            let module = try model.exported()
+            #expect(module.configuration.contains("CONSTANT stride = \(stride)"))
+            #expect(module.configuration.contains("PROPERTY UnitSteps"))
+            #expect(module.tla.contains("INSTANCE UnitCounter WITH value <- count"))
+            #expect(module.tla.contains("UnitSteps == UnitSteps_target!Spec"))
+        }
+        let missing = source.replacingOccurrences(of: "RefinementUnitCounter(value: count)", with: "RefinementUnitCounter()")
+        let result = Gate.check(source: missing, file: path.path)
+        #expect(result.diagnostics.contains { $0.message.contains("RefinementUnitCounter(value:)") })
+    }
+
     @Test func aRefinementBecomesTheCommittedModules() throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/Tally.swift"), encoding: .utf8)
         let result = Gate.check(source: source, file: "Tally.swift")
@@ -133,7 +155,7 @@ import Testing
             "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n)"),
         ("@Refinement var r: Target { Target(limit: true, m: n) }", "`limit` is int, not bool.", "true"),
         ("@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }",
-            "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.", "@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }"),
+            "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.", "@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }")
     ] as [(String, String, String)])
     func aRefinementOutsideTheSubsetIsRefused(member: String, message: String, place: String) throws {
         let source = """

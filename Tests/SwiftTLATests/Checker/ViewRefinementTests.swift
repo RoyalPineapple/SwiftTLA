@@ -211,18 +211,10 @@ struct RefinementViewWalk {
     }
 
     @TLAName("History") @Refinement(behavior: .initialAndNext)
-    var abstract: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws {
-            (configuration: .init(N: 1), state: .init(value: history))
-        }
-    }
+    var abstract: FairRefinementTarget { FairRefinementTarget(N: 1, value: history) }
 
     @TLAName("ScaledHistory") @Refinement(behavior: .initialAndNext)
-    var scaled: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws {
-            (configuration: .init(N: 1), state: .init(value: 2 * history))
-        }
-    }
+    var scaled: FairRefinementTarget { FairRefinementTarget(N: 1, value: 2 * history) }
 
     @StateView var phaseOnly: Int { phase }
     @StateView var byHistory: Int { history }

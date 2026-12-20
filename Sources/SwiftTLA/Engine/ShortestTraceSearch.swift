@@ -2102,6 +2102,17 @@ package struct ShortestTraceSearch {
         self.pc = pc
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int], pc _field18: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(stateCount: _field0(()), offsets: _field1(()), targets: _field2(()), initial: _field3(()), goal: _field4(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(level: _field5(_snapshot), parent: _field6(_snapshot), parentEdge: _field7(_snapshot), queue: _field8(_snapshot), admitted: _field9(_snapshot), head: _field10(_snapshot), current: _field11(_snapshot), edge: _field12(_snapshot), candidate: _field13(_snapshot), found: _field14(_snapshot), walker: _field15(_snapshot), trace: _field16(_snapshot), traceEdges: _field17(_snapshot), pc: _field18(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -2112,6 +2123,11 @@ package struct ShortestTraceSearch {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("ShortestTraceSearch")
     }
 
     func _swiftTLAChecks_admit() throws {

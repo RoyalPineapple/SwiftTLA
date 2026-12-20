@@ -30,6 +30,7 @@ private struct DeclarationFacts {
     let enums: Set<String>
     let hasState: Bool
     let hasMachine: Bool
+    let projectsState: Bool
     let configured: Bool
     let stateIdentityFields: [String]
     let stateFormalNames: [(field: String, formal: String)]
@@ -59,6 +60,7 @@ private struct DeclarationFacts {
         }
         hasState = !model.program.layout.variables.isEmpty
         hasMachine = model.hasMachine
+        projectsState = hasMachine && hasState && model.program.layout.variables.allSatisfy(\.exposesPublicState)
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         stateFormalNames = model.authoredStateFormalNames
@@ -229,16 +231,17 @@ extension ModelExpansion {
     /// `Self` and the names of stored properties resolve as they do where the author wrote them.
     private static func authoringMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let initializers = try modelInitializers(model)
         let view: any DeclGroupSyntax
         let ownPart = WiredSystemSyntax.recognizes(declaration)
         if ownPart {
-            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return initializers }
+            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return try modelInitializers(model) }
             view = own.view
         } else {
             view = declaration
         }
-        guard declarationFacts(view, ownPart: ownPart)?.loadsAuthoredState == true,
+        let facts = declarationFacts(view, ownPart: ownPart)
+        let initializers = try modelInitializers(model, projectsState: !ownPart && facts?.projectsState == true)
+        guard facts?.loadsAuthoredState == true,
               let syntax = try StructModelSyntax.read(view) else { return initializers }
         return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
@@ -270,7 +273,15 @@ extension ModelExpansion {
             return (file, line)
         }
         let source = OwnedOutputGraphSyntax.declaration(of: model, line: line)
-        return [DeclSyntax(stringLiteral: source)]
+        // Resolve this name in the model's module. The record lists Swift names, so even private
+        // declarations and models renamed with @TLAName can find their own entry.
+        let record: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
+                SwiftTLAGateRecord.models.contains(\(literal: model.name.sourceIdentifierName))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record]
             + MovedChecksSyntax.declarations(of: model, line: line).map { DeclSyntax(stringLiteral: $0) }
     }
 

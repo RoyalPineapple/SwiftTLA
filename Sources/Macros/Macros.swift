@@ -236,8 +236,8 @@ public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String]
 @attached(peer, names: suffixed(Requests))
 public macro Outputs() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A computed projection into another model's State, named by its property. Include its Configuration as
-/// the first element of a (configuration: ..., state: ...) tuple for a configured model.
+/// A computed property that returns the simpler model, giving every setting and state property
+/// in declaration order. Use `.initialAndNext` to check the start and steps without fairness.
 @attached(peer)
 public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

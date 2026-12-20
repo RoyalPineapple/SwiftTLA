@@ -32,6 +32,7 @@ struct CheckMacroExpansionTests {
         #expect(expanded.contains("SwiftTLATesting._runCheckInChild" + child))
         #expect(expanded.contains("SwiftTLATesting._runTracedCheckInChild" + child))
         #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
+        #expect(expanded.contains("gateRecorded: TicketOffice._swiftTLAGateRecorded"))
         #expect(expanded.contains("#if os(macOS) || os(Linux)"))
         #expect(expanded.contains("return try SwiftTLATesting._recordUnsupportedModelCheck("))
         #expect(expanded.contains(#"fileID: "Checks/Checks.swift", filePath: "/checks/Checks.swift", line: 1, column: 1"#))

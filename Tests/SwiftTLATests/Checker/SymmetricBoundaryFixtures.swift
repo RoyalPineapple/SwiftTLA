@@ -37,9 +37,5 @@ struct SymmetricBoundary {
     @StateView var stageOnly: Int { stage }
 
     @TLAName("ProgressMapping") @Refinement(behavior: .initialAndNext)
-    var progressMapping: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws {
-            (configuration: .init(N: 1), state: .init(value: stage))
-        }
-    }
+    var progressMapping: FairRefinementTarget { FairRefinementTarget(N: 1, value: stage) }
 }

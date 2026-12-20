@@ -59,9 +59,7 @@ struct ConfiguredProjection {
     }
 
     @TLAName("Bound") @Refinement
-    var bounded: (configuration: BoundedUnitCounter.Configuration, state: BoundedUnitCounter.State) {
-        (configuration: .init(limit: bound), state: .init(value: number))
-    }
+    var bounded: BoundedUnitCounter { BoundedUnitCounter(limit: bound, value: number) }
 }
 
 @TLAModel(refinementTarget: true)

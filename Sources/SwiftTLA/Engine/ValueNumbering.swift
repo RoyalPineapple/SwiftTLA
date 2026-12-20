@@ -1730,6 +1730,17 @@ package struct ValueNumbering {
         self.pc = pc
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, count _field0: (()) throws -> Int, code _field1: (()) throws -> [Int], offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], roots _field4: (()) throws -> [Int], visited _field5: @escaping (_Source) throws -> [Bool], value _field6: @escaping (_Source) throws -> [Int], frames _field7: @escaping (_Source) throws -> [Int], cursors _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, classes _field10: @escaping (_Source) throws -> [[Int]: Int], counts _field11: @escaping (_Source) throws -> [Int], costs _field12: @escaping (_Source) throws -> [Int], order _field13: @escaping (_Source) throws -> [Int], node _field14: @escaping (_Source) throws -> Int, number _field15: @escaping (_Source) throws -> Int, edge _field16: @escaping (_Source) throws -> Int, pc _field17: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(count: _field0(()), code: _field1(()), offsets: _field2(()), targets: _field3(()), roots: _field4(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(visited: _field5(_snapshot), value: _field6(_snapshot), frames: _field7(_snapshot), cursors: _field8(_snapshot), admitted: _field9(_snapshot), classes: _field10(_snapshot), counts: _field11(_snapshot), costs: _field12(_snapshot), order: _field13(_snapshot), node: _field14(_snapshot), number: _field15(_snapshot), edge: _field16(_snapshot), pc: _field17(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1740,6 +1751,11 @@ package struct ValueNumbering {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("ValueNumbering")
     }
 
     func _swiftTLAChecks_admit() throws {

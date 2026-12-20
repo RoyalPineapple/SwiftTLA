@@ -157,6 +157,8 @@ public enum GeneratedModelStateMappingBuilder<State: GeneratedModelFields> {
 /// The target constructor is a property of each projection. A model may refine both
 /// a public state and a machine whose complete state also contains execution control.
 package enum RefinementDestination: Sendable {
+    /// The full Swift initializer. The target owns the split between settings and state.
+    case model
     case state
     case refinementState
 }

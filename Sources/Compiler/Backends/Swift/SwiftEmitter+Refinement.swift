@@ -136,23 +136,27 @@ extension SwiftEmitter {
     }
 
     private mutating func generatedRefinementArgument(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
+        "\(binding.fieldName): " + (try generatedRefinementValue(binding, state: state))
+    }
+
+    private mutating func generatedRefinementValue(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
         let expression = binding.value.expression
         let value = try self.expression(expression, state: state)
         guard binding.projected else {
             // The abstract model receives a dictionary keyed by a source type as a Swift dictionary.
             if case .dictionary(let key, _) = expression.resultType, containsSourceNominal(key) {
-                return "\(binding.fieldName): SwiftTLA._refinementFunction(\(value), key: { $0 }, value: { $0 })"
+                return "SwiftTLA._refinementFunction(\(value), key: { $0 }, value: { $0 })"
             }
             // The abstract field is a Swift dictionary or a total map: Swift picks the overload its type needs.
             if case .dictionary = expression.resultType {
-                return "\(binding.fieldName): SwiftTLA._refinementField(\(value))"
+                return "SwiftTLA._refinementField(\(value))"
             }
-            return "\(binding.fieldName): \(value)"
+            return value
         }
         // The author's refinement mapping, written as plain Swift that Swift type-checks against the abstract
         // model's field: a struct is built with its memberwise initializer, an enum by an exhaustive switch.
         let conversion = try refinementConversion(value, from: expression.resultType)
-        return "\(binding.fieldName): /* refinement mapping of \(binding.fieldName) */ "
+        return "/* refinement mapping of \(binding.fieldName) */ "
             + (conversion.throws ? "try " : "") + conversion.code
     }
 
@@ -252,6 +256,24 @@ extension SwiftEmitter {
         }
         for (index, refinement) in program.generatedRefinements.enumerated() {
             let target = refinement.targetModelType
+            let property = propertyCases[refinement.id]!
+            if refinement.destination == .model {
+                let owner = String(target.dropLast(".Machine".count))
+                let inputs = try refinement.state.map { binding in
+                    let value = try generatedRefinementValue(binding, state: "state.")
+                    return "\(binding.fieldName): { state in \(value) }"
+                }.joined(separator: ", ")
+                checks.append("""
+                if checking.contains(.\(property)) {
+                    let failure = try \(owner)._swiftTLAProject(Snapshot.self, \(inputs)) { initial, mapping in
+                        try graph._checkRefinement(.\(property), initialMachines: initial,
+                            abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
+                    }
+                    if let failure { failures[.\(property)] = failure }
+                }
+                """)
+                continue
+            }
             let parameters = try generatedRefinementParameters(refinement)
             let (projections, arguments) = try projectingStateOnce { emitter in
                 try refinement.state.map { binding in
@@ -259,7 +281,6 @@ extension SwiftEmitter {
                 }
             }
             let state = arguments.joined(separator: ", ")
-            let property = propertyCases[refinement.id]!
             let mapping = "_mapRefinement\(index)"
             // A typed State projection uses the same public field types as the target.
             // Parameterless struct targets already expose initialMachines() and a State factory.

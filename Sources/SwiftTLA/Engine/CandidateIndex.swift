@@ -1347,6 +1347,17 @@ package struct CandidateIndex {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, hashes _field0: (()) throws -> [Int], identities _field1: (()) throws -> [Int], linearLimit _field2: (()) throws -> Int, phase _field3: @escaping (_Source) throws -> Phase, consumed _field4: @escaping (_Source) throws -> Int, kept _field5: @escaping (_Source) throws -> [Int], slots _field6: @escaping (_Source) throws -> [Int], position _field7: @escaping (_Source) throws -> Int, rebuilding _field8: @escaping (_Source) throws -> Int,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(hashes: _field0(()), identities: _field1(()), linearLimit: _field2(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(phase: _field3(_snapshot), consumed: _field4(_snapshot), kept: _field5(_snapshot), slots: _field6(_snapshot), position: _field7(_snapshot), rebuilding: _field8(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1357,6 +1368,11 @@ package struct CandidateIndex {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("CandidateIndex")
     }
 
     func _swiftTLAChecks_begin() throws {

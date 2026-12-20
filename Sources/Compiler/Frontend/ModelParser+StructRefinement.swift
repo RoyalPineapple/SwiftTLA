@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
     var refinementProperties: [VariableDeclSyntax] {
@@ -35,7 +36,7 @@ extension ParserSession {
               let result = binding.typeAnnotation?.type,
               let statements = binding.accessorBlock?.getterBody,
               let expression = Self.singleExpression(in: statements) else {
-            throw .init(message: "@Refinement requires one computed instance property returning the target State.", source: property)
+            throw .init(message: "@Refinement requires one computed instance property returning the target model.", source: property)
         }
         let projection = try StateProjection(result: result, expression: expression)
         // A refinement is named by its property. `@TLAName("Name")` gives it another name in TLA+.
@@ -112,7 +113,12 @@ private struct StateProjection {
     let state: LabeledExprListSyntax
 
     init(result: TypeSyntax, expression: ExprSyntax) throws(SourceParseDiagnostic) {
-        if let tuple = result.as(TupleTypeSyntax.self) {
+        if let call = Gate.refinementInitializer(result: result, expression: expression) {
+            model = result.trimmedDescription
+            destination = .model
+            configuration = []
+            state = call.arguments
+        } else if let tuple = result.as(TupleTypeSyntax.self) {
             guard tuple.elements.map({ $0.firstName?.text }) == ["configuration", "state"],
                   let first = tuple.elements.first, let last = tuple.elements.last,
                   let target = Self.owner(of: last.type, role: "State"),
@@ -142,7 +148,8 @@ private struct StateProjection {
                 model = target
                 destination = .refinementState
             } else {
-                throw .init(message: "A refinement maps into another model's State or Machine.RefinementState.", source: result)
+                throw .init(message: "Construct the declared refinement type directly with every setting and state property, "
+                    + "as in `Target(limit: limit, count: value)`.", source: result)
             }
             configuration = []
             state = try Self.arguments(expression, type: result.trimmedDescription)

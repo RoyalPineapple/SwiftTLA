@@ -28,7 +28,7 @@ package struct RefinementScenarioCounter {
     @Invariant var bounded: Bool { count <= 3 }
 
     @TLAName("UnitSteps") @Refinement @TLAName(label: "Unit-step behavior")
-    var unitSteps: RefinementUnitCounter.State { .init(value: count) }
+    var unitSteps: RefinementUnitCounter { RefinementUnitCounter(value: count) }
 }
 
 extension RefinementScenarioCounter {

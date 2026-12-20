@@ -236,6 +236,19 @@ public protocol GeneratedModelConfiguration: Hashable, GeneratedModelFields {
 /// Its machine is the one the checker explores.
 public protocol CheckableModel {
     associatedtype Machine: StateMachine
+    @_documentation(visibility: internal)
+    static var _swiftTLAGateRecorded: Bool { get }
+}
+
+extension CheckableModel {
+    public static var _swiftTLAGateRecorded: Bool { false }
+}
+
+/// The plugin writes a local declaration of this name into the model's target. Without it, the
+/// macro resolves this empty list, even when the test calling `#check` has its own plugin.
+@_documentation(visibility: internal)
+public enum SwiftTLAGateRecord {
+    public static let models: [String] = []
 }
 
 /// The public types chosen by an executable model declaration.

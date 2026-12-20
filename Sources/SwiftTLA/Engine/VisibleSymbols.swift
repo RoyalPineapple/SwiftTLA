@@ -1834,6 +1834,17 @@ package struct VisibleSymbols {
         self.pc = pc
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, position _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, probe _field21: @escaping (_Source) throws -> Int, clash _field22: @escaping (_Source) throws -> Int, pc _field23: @escaping (_Source) throws -> Location,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(atomCount: _field0(()), chainOffsets: _field1(()), chainAtoms: _field2(()), moduleCount: _field3(()), localOffsets: _field4(()), locals: _field5(()), edgeOffsets: _field6(()), edgeTargets: _field7(()), edgeChains: _field8(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(start: _field9(_snapshot), members: _field10(_snapshot), pairAtoms: _field11(_snapshot), pairSymbols: _field12(_snapshot), module: _field13(_snapshot), local: _field14(_snapshot), edge: _field15(_snapshot), member: _field16(_snapshot), fromEdge: _field17(_snapshot), value: _field18(_snapshot), position: _field19(_snapshot), low: _field20(_snapshot), probe: _field21(_snapshot), clash: _field22(_snapshot), pc: _field23(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1844,6 +1855,11 @@ package struct VisibleSymbols {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("VisibleSymbols")
     }
 
     func _swiftTLAChecks_nextModule() throws {

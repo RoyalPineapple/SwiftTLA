@@ -1160,6 +1160,17 @@ package struct TemporalEvidence {
         }
     }
 
+    static func _swiftTLAProject<_Source, _Result>(
+        _: _Source.Type, traversal _field0: (()) throws -> Bool, viewOmitted _field1: (()) throws -> Bool, fingerprintOmitted _field2: (()) throws -> Bool, hasBoundary _field3: (()) throws -> Bool, boundaryLength _field4: (()) throws -> Int, hasRetainedSafety _field5: (()) throws -> Bool, retainedLength _field6: (()) throws -> Int, satisfiedOrVacuous _field7: (()) throws -> Bool, requiresIdentity _field8: (()) throws -> Bool, identityAvailable _field9: (()) throws -> Bool, missing _field10: @escaping (_Source) throws -> MissingGoal, request _field11: @escaping (_Source) throws -> Request, decision _field12: @escaping (_Source) throws -> Decision, validIdentity _field13: @escaping (_Source) throws -> Bool, finished _field14: @escaping (_Source) throws -> Bool,
+        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+    ) throws -> _Result {
+        let _configuration = try Configuration(traversal: _field0(()), viewOmitted: _field1(()), fingerprintOmitted: _field2(()), hasBoundary: _field3(()), boundaryLength: _field4(()), hasRetainedSafety: _field5(()), retainedLength: _field6(()), satisfiedOrVacuous: _field7(()), requiresIdentity: _field8(()), identityAvailable: _field9(()))
+        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try State(missing: _field10(_snapshot), request: _field11(_snapshot), decision: _field12(_snapshot), validIdentity: _field13(_snapshot), finished: _field14(_snapshot))
+            return Machine._machineForRefinement(state, configuration: _configuration)
+        }
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
@@ -1170,6 +1181,11 @@ package struct TemporalEvidence {
             handlers: [],
             members: [:]
         )
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLAGateRecord.models.contains("TemporalEvidence")
     }
 
     func _swiftTLAChecks_decide() throws {
