@@ -27,9 +27,9 @@ package enum WiredSystemSyntax {
             /// The member's Configuration, as the system builds the member: one argument for each of its
             /// configuration fields, by label. Nil for a member built with no arguments, which has no Configuration.
             package let configuration: [ConfigurationArgument]?
-            /// Whether the member is a `@Peer`: it runs on its own, and a wire touching it is in flight. A `@Child` runs
+            /// Whether the member is a `@Linked`: it runs on its own, and a wire touching it is in flight. A `@Owned` runs
             /// inside the run of the input that caused its steps.
-            package let isPeer: Bool
+            package let isLinked: Bool
         }
 
         /// One argument of a member's init: a configuration field of the member, and the system's value for it.
@@ -136,39 +136,39 @@ package enum WiredSystemSyntax {
         package let call: FunctionCallExprSyntax
     }
 
-    /// Whether `variable` is marked as a member, `@Child` or `@Peer`. Both marks on one property are refused.
+    /// Whether `variable` is marked as a member, `@Owned` or `@Linked`. Both marks on one property are refused.
     private static func memberMark(_ variable: VariableDeclSyntax) throws -> Bool {
-        let child = StructModelSyntax.attribute(named: "Child", in: variable.attributes)
-        let peer = StructModelSyntax.attribute(named: "Peer", in: variable.attributes)
+        let child = StructModelSyntax.attribute(named: "Owned", in: variable.attributes)
+        let peer = StructModelSyntax.attribute(named: "Linked", in: variable.attributes)
         if child != nil, let peer {
-            throw SourceParseDiagnostic(message: "A member is a @Child or a @Peer, not both.", source: peer)
+            throw SourceParseDiagnostic(message: "A member is @Owned or @Linked, not both.", source: peer)
         }
         return child != nil || peer != nil
     }
 
-    private static func isPeer(_ variable: VariableDeclSyntax) -> Bool {
-        StructModelSyntax.attribute(named: "Peer", in: variable.attributes) != nil
+    private static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
+        StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
     }
 
     /// A peer goes through the front door: the model does not own it, so its own actions, steps and helpers reach it
     /// only through the wiring, never by calling it or reading it. Its claims may read it: the check sees everything.
     /// `removed` holds the parts that are no own code (members, wiring, claims, the init that builds the members).
-    private static func checkPeersReachedByWires(_ system: StructDeclSyntax, peers: Set<String>,
+    private static func checkLinkedReachedByFrontDoor(_ system: StructDeclSyntax, peers: Set<String>,
                                                  removed: Set<SyntaxIdentifier>) throws {
         guard !peers.isEmpty else { return }
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
-            let finder = PeerReferenceFinder(peers: peers)
+            let finder = LinkedReferenceFinder(peers: peers)
             finder.walk(item.decl)
             if let found = finder.found {
-                throw SourceParseDiagnostic(message: "'\(found.baseName.text)' is a @Peer: the model does not own it, "
+                throw SourceParseDiagnostic(message: "'\(found.baseName.text)' is @Linked: the model does not own it, "
                     + "so its own code cannot call it or read it. Reach it through the front door, with a Wire to one "
-                    + "of its actions; a claim may read it. Mark it @Child to own it.", source: found)
+                    + "of its actions; a claim may read it. Mark it @Owned to own it.", source: found)
             }
         }
     }
 
     /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
-    private final class PeerReferenceFinder: SyntaxVisitor {
+    private final class LinkedReferenceFinder: SyntaxVisitor {
         let peers: Set<String>
         var found: DeclReferenceExprSyntax?
 
@@ -217,7 +217,7 @@ package enum WiredSystemSyntax {
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName]
 
-    private static let shapeMessage = "A model with members declares each member as `@Child private(set) var name = Model()` "
+    private static let shapeMessage = "A model with members declares each member as `@Owned private(set) var name = Model()` "
         + "and names it in its one @Wiring property. Its other stored properties and its @Action methods are its own."
 
     /// The system written in `declaration`, or nil when it has no `@Wiring` property.
@@ -278,7 +278,7 @@ package enum WiredSystemSyntax {
             default: throw SourceParseDiagnostic(message: lineMessage, source: statement)
             }
         }
-        // A member is a stored property marked `@Child` or `@Peer`. Any other stored property is own
+        // A member is a stored property marked `@Owned` or `@Linked`. Any other stored property is own
         // state, and a wiring line cannot name it.
         let marked = try stored.filter { try memberMark($0.variable) }
         let markedNames = Set(marked.map(\.name))
@@ -289,7 +289,7 @@ package enum WiredSystemSyntax {
             + ignored.map { ($0.memberHandle, Syntax($0.call)) }
         if let unmarked = named.first(where: { !markedNames.contains($0.handle) && $0.handle != ownRole }),
            stored.contains(where: { $0.name == unmarked.handle }) {
-            throw SourceParseDiagnostic(message: "Mark '\(unmarked.handle)' @Child: a stored property the wiring names is a "
+            throw SourceParseDiagnostic(message: "Mark '\(unmarked.handle)' @Owned or @Linked: a stored property the wiring names is a "
                 + "member, and every member says how it runs.", source: unmarked.source)
         }
         // The system's own configuration: each stored `let` without a value that is no member. Its init sets them and
@@ -324,7 +324,7 @@ package enum WiredSystemSyntax {
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
         let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models
             + configuration.map(\.site) + (built.initializer.map { [$0] } ?? []))
-        try checkPeersReachedByWires(system, peers: Set(members.filter(\.isPeer).map(\.handle)), removed: removed)
+        try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), removed: removed)
         let own = try ownPart(of: system, members: members, removed: removed, wires: wires)
         if own != nil, let first = configuration.first {
             throw SourceParseDiagnostic(message: "A model with members and actions of its own has no configuration yet. "
@@ -478,7 +478,7 @@ package enum WiredSystemSyntax {
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
-            isPeer: isPeer(variable))
+            isLinked: isLinked(variable))
     }
 
     /// The value of one argument a member is built with: a configuration field of the system (`count`, `self.count`,

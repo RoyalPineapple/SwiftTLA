@@ -73,8 +73,8 @@ struct AccessoryResetPair {
         }
     }
 
-    @Child private(set) var hub = Hub()
-    @Child private(set) var accessory = Accessory()
+    @Owned private(set) var hub = Hub()
+    @Owned private(set) var accessory = Accessory()
 
     // A request waits until the hub is powered. A notice is always taken.
     @Wiring var wires: Wires<Self> {

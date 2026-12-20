@@ -82,7 +82,7 @@ public actor MachineActor<Machine: ActorMachine> {
     private var machine: Machine
     private let handler: Handler?
     private var stopReason: MachineActorError.StopReason?
-    /// Whether the flight task runs: it takes the steps in flight (those of `@Peer` members and of the wires touching
+    /// Whether the flight task runs: it takes the steps in flight (those of `@Linked` members and of the wires touching
     /// one) one at a time, and lets other calls in between.
     private var flying = false
 
@@ -125,7 +125,7 @@ public actor MachineActor<Machine: ActorMachine> {
         startFlight()
     }
 
-    /// Waits until nothing is in flight: every message to or from a `@Peer` has been delivered and every peer has
+    /// Waits until nothing is in flight: every message to or from a `@Linked` has been delivered and every peer has
     /// taken the steps it can take. Throws `stopped` when a step in flight stopped the actor.
     public func settle() async throws {
         while flying { await Task.yield() }
@@ -255,7 +255,7 @@ extension MachineActor where Machine: GeneratedModelMachine {
     public var state: Machine.State { machine.state }
 }
 
-/// A model with members runs as an actor like any model. Its children run inside the run of each input; its `@Peer`
+/// A model with members runs as an actor like any model. Its children run inside the run of each input; its `@Linked`
 /// members, and the wires that touch them, run after it, on their own (`settle()` waits for them).
 extension SystemMachine: ActorMachine {
     public typealias Actor = MachineActor<Self>

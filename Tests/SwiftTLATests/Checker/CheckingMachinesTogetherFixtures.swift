@@ -97,8 +97,8 @@ struct ForgetfulDesk {
 /// The desk and the borrower checked together. When no message waits, a borrower who is not idle needs an open desk.
 @TLAModel
 struct LendingCounter {
-    @Child private(set) var desk = RecallingDesk()
-    @Child private(set) var borrower = LendingBorrower()
+    @Owned private(set) var desk = RecallingDesk()
+    @Owned private(set) var borrower = LendingBorrower()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.borrower, .request, to: \.desk, .requested)
@@ -125,8 +125,8 @@ struct LendingCounter {
 /// The same counter with the desk that forgets to recall.
 @TLAModel
 struct ForgetfulLendingCounter {
-    @Child private(set) var desk = ForgetfulDesk()
-    @Child private(set) var borrower = LendingBorrower()
+    @Owned private(set) var desk = ForgetfulDesk()
+    @Owned private(set) var borrower = LendingBorrower()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.borrower, .request, to: \.desk, .requested)
@@ -176,8 +176,8 @@ struct RallyReturner {
 /// would add a third ball to the other wire, so neither is a step.
 @TLAModel
 struct StuckRally {
-    @Child private(set) var server = RallyServer()
-    @Child private(set) var returner = RallyReturner()
+    @Owned private(set) var server = RallyServer()
+    @Owned private(set) var returner = RallyReturner()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.server, .ball, to: \.returner, .hit, capacity: 2, as: "toReturner")

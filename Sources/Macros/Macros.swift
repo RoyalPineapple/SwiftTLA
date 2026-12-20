@@ -134,18 +134,19 @@ public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a stored property of a model as a member that is part of this model: its steps and the deliveries on the
-/// wires between children run inside the same run as the input that caused them.
-/// `@Child private var phone = Phone()`. Every member carries `@Child` or `@Peer`.
+/// Marks a stored property of a model as a member the model owns: enveloped by it. The model's own code may call its
+/// actions and read its state, and its steps run inside the same run as the input that caused them.
+/// `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
 @attached(peer)
-public macro Child() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a stored property of a model as a member that runs on its own: `@Peer private(set) var server = Server()`.
-/// A message on a wire that touches a peer is in flight. The run of an input ends without delivering it, and a
+/// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
+/// `@Linked private(set) var server = Server()`. The model's own code may not call it or read it; claims may read it.
+/// A message on a wire that touches a linked member is in flight. The run of an input ends without delivering it, and a
 /// `MachineActor` delivers it afterwards, letting other inputs in between. The check takes every input at every
 /// state, so it covers every such order; delivery is weakly fair, kept by the actor's round-robin scheduler.
 @attached(peer)
-public macro Peer() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Linked() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)

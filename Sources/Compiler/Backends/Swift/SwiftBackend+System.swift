@@ -156,12 +156,12 @@ extension SwiftBackend {
                     }.joined(separator: ", ") + ") },")
             }
         })
-        let peers = Set(system.members.filter(\.isPeer).map(\.handle))
+        let peers = Set(system.members.filter(\.isLinked).map(\.handle))
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
             SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
-                \(memberConfigurations[member.handle] ?? "")\(peers.contains(member.handle) ? "peer: true," : "")
+                \(memberConfigurations[member.handle] ?? "")\(peers.contains(member.handle) ? "linked: true," : "")
                 action: Action.\(inside),
                 memberAction: { action in
                     guard case .\(inside)(let memberAction) = action else { return nil }

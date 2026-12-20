@@ -71,13 +71,13 @@ struct EngineSourceLayoutTests {
         #expect(expanded.contains("struct Machine"))
     }
 
-    @Test("An engine model with @Child members and wiring expands to its system machine")
+    @Test("An engine model with @Owned members and wiring expands to its system machine")
     func modelWithMembers() throws {
         let expanded = try Self.expand("""
             @TLAModel
             struct PingPair {
-                @Child private(set) var pinger = Pinger()
-                @Child private(set) var ponger = Ponger()
+                @Owned private(set) var pinger = Pinger()
+                @Owned private(set) var ponger = Ponger()
 
                 @Wiring var wires: Wires<Self> {
                     Wire(\\.pinger, .ping, to: \\.ponger, .hear)
@@ -85,7 +85,7 @@ struct EngineSourceLayoutTests {
                 }
             }
             """)
-        for marker in ["@TLAModel", "@Child", "@Wiring"] {
+        for marker in ["@TLAModel", "@Owned", "@Wiring"] {
             #expect(!expanded.contains(marker))
         }
         #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))

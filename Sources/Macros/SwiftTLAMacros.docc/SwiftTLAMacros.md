@@ -54,7 +54,7 @@ try counter.send(.advance)
 
 A process family declares a finite population with one `@In` parameter and
 passes its member ID as the first argument to each step. A model may also hold
-other models as members, each marked `@Child`, and connect them with `@Wiring`.
+other models as members, each marked `@Owned`, and connect them with `@Wiring`.
 
 Check a model in a Swift Testing test with `#check` from `SwiftTLATesting`.
 

@@ -30,8 +30,8 @@ struct RecorderLink {
         }
     }
 
-    @Child private(set) var sender = Sender()
-    @Child private(set) var receiver = Receiver()
+    @Owned private(set) var sender = Sender()
+    @Owned private(set) var receiver = Receiver()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.sender, .flush, to: \.receiver, .cancel)

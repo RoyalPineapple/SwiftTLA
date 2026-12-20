@@ -306,7 +306,7 @@ struct AuthoringRestrictionTests {
         let source = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Child private(set) var right = Speaker()
+                @Owned private(set) var right = Speaker()
                 @TLAName("A") @Action mutating func a() throws { try right.mute(); try self.right.mute() }
                 @TLAName("B") @Action mutating func b() throws { try a() }
                 @Wiring var wires: Wires<Self> { Ignored(\\.right, .muted, .beeped) }
@@ -323,7 +323,7 @@ struct AuthoringRestrictionTests {
         let source = """
             @TLAModel struct M {
                 private(set) var n = 0
-                @Child private(set) var right = Speaker()
+                @Owned private(set) var right = Speaker()
                 @TLAName("A") @Action mutating func a() { n += 1 }
                 @TLAName("B") @Action mutating func b() throws { shared(); try right.mute() }
                 private mutating func shared() { deeper() }

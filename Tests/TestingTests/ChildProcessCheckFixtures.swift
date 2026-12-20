@@ -164,8 +164,8 @@ struct DoorbellLamp {
 /// do. No member has a process, so the last state is no stop.
 @TLAModel
 struct Doorbell {
-    @Child private(set) var button = DoorbellButton()
-    @Child private(set) var lamp = DoorbellLamp()
+    @Owned private(set) var button = DoorbellButton()
+    @Owned private(set) var lamp = DoorbellLamp()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.button, .ring, to: \.lamp, .light)
@@ -201,8 +201,8 @@ struct CountingLamp {
 @TLAModel
 struct LimitedDoorbell {
     let presses: Int
-    @Child private(set) var button: LimitedButton
-    @Child private(set) var lamp = CountingLamp()
+    @Owned private(set) var button: LimitedButton
+    @Owned private(set) var lamp = CountingLamp()
 
     init(presses: Int) {
         self.presses = presses
@@ -261,8 +261,8 @@ struct StuckVisit {
 
 @TLAModel
 struct FinishingVisitSystem {
-    @Child private(set) var visit = FinishingVisit()
-    @Child private(set) var doorbell = Doorbell()
+    @Owned private(set) var visit = FinishingVisit()
+    @Owned private(set) var doorbell = Doorbell()
 
     @Wiring var wires: Wires<Self> {
         Ignored(\.visit, .arrived)
@@ -272,8 +272,8 @@ struct FinishingVisitSystem {
 
 @TLAModel
 struct StuckVisitSystem {
-    @Child private(set) var visit = StuckVisit()
-    @Child private(set) var doorbell = Doorbell()
+    @Owned private(set) var visit = StuckVisit()
+    @Owned private(set) var doorbell = Doorbell()
 
     @Wiring var wires: Wires<Self> {
         Ignored(\.visit, .arrived)

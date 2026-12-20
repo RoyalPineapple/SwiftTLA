@@ -193,7 +193,7 @@ struct WiredSystemTests {
     func wireWithMismatchedPayload() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, WiredSystemSourceFixture.logger],
-            stored: WiredSystemSourceFixture.stored + "\n@Child private(set) var logger = Logger()",
+            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var logger = Logger()",
             wires: """
             Wire(\\.phone, .pairRequest, to: \\.logger, Logger.Action.Delivery.record)
             Wire(\\.device, .accepted, to: \\.phone, .paired)
@@ -205,7 +205,7 @@ struct WiredSystemTests {
     @Test("Checked by Swift: a member declared elsewhere with a Configuration is not a system member")
     func outsideMemberWithConfiguration() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
-            stored: WiredSystemSourceFixture.stored + "\n@Child private(set) var worker = Worker()",
+            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"))
         // The member cannot be made without its Configuration, and Swift says so first.
         #expect(result.status != 0, "\(result.output)")
@@ -363,18 +363,18 @@ struct WiredSystemTests {
             extra: "@Action mutating func reset() { count = 0 }"), "is not supported yet")
     }
 
-    @Test("A stored property the wiring names is marked @Child")
+    @Test("A stored property the wiring names is marked @Owned")
     func unmarkedMember() {
         expectDiagnostic(WiredSystemSourceFixture.source(stored: """
             private(set) var phone = Phone()
-            @Child private(set) var device = Device()
-            """), "Mark 'phone' @Child")
+            @Owned private(set) var device = Device()
+            """), "Mark 'phone' @Owned")
     }
 
     @Test("Members in a dictionary are not supported yet")
     func dictionaryMembers() {
         expectDiagnostic(WiredSystemSourceFixture.source(
-            stored: WiredSystemSourceFixture.stored + "\n@Child private(set) var phones: [Int: Phone] = [:]",
+            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var phones: [Int: Phone] = [:]",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.phones, .tapPair)"),
             "Members stored in a collection")
     }
@@ -395,7 +395,7 @@ struct WiredSystemTests {
     func memberWithConfiguration() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
-            stored: WiredSystemSourceFixture.stored + "\n@Child private(set) var worker = Worker()",
+            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"),
             "The member 'worker' has a Configuration. Build it with a value for each configuration field")
     }

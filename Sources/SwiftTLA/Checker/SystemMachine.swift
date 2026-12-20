@@ -86,17 +86,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         Spec.members.reduce(Spec.wires.count) { $0 + $1.insideStepCount }
     }
 
-    /// The inside steps in flight: the delivery on each wire that touches a `@Peer`, every inside step of a peer, and
+    /// The inside steps in flight: the delivery on each wire that touches a `@Linked`, every inside step of a peer, and
     /// the inside steps in flight inside each child. A running system takes them after the run of an input, on their own.
     public static var _systemInFlightInsideSteps: Set<Int> {
         let members = Spec.members
         var numbers: Set<Int> = []
-        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isPeer || members[wire.receiver].isPeer {
+        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isLinked || members[wire.receiver].isLinked {
             numbers.insert(index + 1)
         }
         var offset = Spec.wires.count
         for member in members {
-            if member.isPeer {
+            if member.isLinked {
                 numbers.formUnion((0..<member.insideStepCount).map { offset + $0 + 1 })
             } else {
                 numbers.formUnion(member.inFlightInsideSteps.map { offset + $0 })

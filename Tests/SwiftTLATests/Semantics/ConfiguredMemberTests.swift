@@ -80,7 +80,7 @@ struct ConfiguredMemberTests {
     func initDoesNothingElse() {
         expectDiagnostic("""
             let limit: Int
-            @Child private(set) var ticker: TickSource
+            @Owned private(set) var ticker: TickSource
             init(limit: Int) {
                 self.limit = limit
                 ticker = TickSource(limit: limit + 1)
@@ -88,7 +88,7 @@ struct ConfiguredMemberTests {
             """, "neither")
         expectDiagnostic("""
             let limit: Int
-            @Child private(set) var ticker: TickSource
+            @Owned private(set) var ticker: TickSource
             init(limit: Int) {
                 self.limit = limit
                 print(limit)
@@ -101,7 +101,7 @@ struct ConfiguredMemberTests {
     func builtTwice() {
         expectDiagnostic("""
             let limit: Int
-            @Child private(set) var ticker = TickSource(limit: 1)
+            @Owned private(set) var ticker = TickSource(limit: 1)
             init(limit: Int) {
                 self.limit = limit
                 ticker = TickSource(limit: limit)

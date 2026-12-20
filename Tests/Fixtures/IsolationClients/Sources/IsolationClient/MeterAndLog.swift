@@ -39,8 +39,8 @@ struct Log {
 /// is also an input of its own.
 @TLAModel
 struct MeterAndLog {
-    @Child private(set) var meter = Meter()
-    @Child private(set) var log = Log()
+    @Owned private(set) var meter = Meter()
+    @Owned private(set) var log = Log()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record, capacity: 2)

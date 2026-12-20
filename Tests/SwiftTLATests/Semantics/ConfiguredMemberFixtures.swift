@@ -42,8 +42,8 @@ struct TickTally {
 @TLAModel
 struct CountedTicks {
     let ticks: Int
-    @Child private(set) var ticker: TickSource
-    @Child private(set) var tally: TickTally
+    @Owned private(set) var ticker: TickSource
+    @Owned private(set) var tally: TickTally
 
     init(ticks: Int) {
         self.ticks = ticks
@@ -62,8 +62,8 @@ struct CountedTicks {
 /// Members built with literal configurations, in the declarations.
 @TLAModel
 struct LiteralTicks {
-    @Child private(set) var ticker = TickSource(limit: 2)
-    @Child private(set) var tally = TickTally(cap: 2)
+    @Owned private(set) var ticker = TickSource(limit: 2)
+    @Owned private(set) var tally = TickTally(cap: 2)
 
     @Wiring var wires: Wires<Self> {
         Wire(\.ticker, .ticked, to: \.tally, .note)

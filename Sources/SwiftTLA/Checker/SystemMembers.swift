@@ -55,7 +55,7 @@ public protocol SystemMemberMachine: StateMachine {
     /// Whether the model is idle: no message waits on a wire at any depth inside it, and none of its inside steps is
     /// enabled. A model of `@Action` steps is always idle; a model with a `@Process` is idle when no turn can run.
     var isIdle: Bool { get throws }
-    /// The numbers of the inside steps that are in flight: the steps of its `@Peer` members and the deliveries on the
+    /// The numbers of the inside steps that are in flight: the steps of its `@Linked` members and the deliveries on the
     /// wires that touch one, at any depth. A run of an input does not take them; they run on their own afterwards.
     @_documentation(visibility: internal)
     static var _systemInFlightInsideSteps: Set<Int> { get }
@@ -428,9 +428,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
     /// Whether the member is idle at its state.
     let idle: @Sendable (SystemMemberState) throws -> Bool
-    /// Whether the member is a `@Peer`: it runs on its own, so its inside steps and the deliveries on the wires that
+    /// Whether the member is a `@Linked`: it runs on its own, so its inside steps and the deliveries on the wires that
     /// touch it are in flight.
-    let isPeer: Bool
+    let isLinked: Bool
     /// The numbers of the member's own inside steps that are in flight: those of its peers, at any depth.
     let inFlightInsideSteps: Set<Int>
 
@@ -439,12 +439,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// case of the system's `Property`). The box's actions are inputs of the system only through its `Passthrough`
     /// lines.
     public init<Machine: UnconfiguredSystemMemberMachine>(
-        _: Machine.Type, role: String, peer: Bool = false,
+        _: Machine.Type, role: String, linked: Bool = false,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { _ in try Machine.initialMachines() }, peer: peer,
+        self.init(Machine.self, role: role, starts: { _ in try Machine.initialMachines() }, linked: linked,
             action: action, memberAction: memberAction, property: property)
     }
 
@@ -452,18 +452,18 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// holding it, as that model's init builds the member.
     public init<Machine: SystemMemberMachine & ConfiguredGeneratedModel>(
         _: Machine.Type, role: String,
-        configuration: @escaping @Sendable (Spec.Configuration) throws -> Machine.Configuration, peer: Bool = false,
+        configuration: @escaping @Sendable (Spec.Configuration) throws -> Machine.Configuration, linked: Bool = false,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
         self.init(Machine.self, role: role, starts: { try Machine.initialMachines(configuration: configuration($0)) },
-            peer: peer, action: action, memberAction: memberAction, property: property)
+            linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     private init<Machine: SystemMemberMachine>(
         _: Machine.Type, role: String,
-        starts: @escaping @Sendable (Spec.Configuration) throws -> [Machine], peer: Bool,
+        starts: @escaping @Sendable (Spec.Configuration) throws -> [Machine], linked: Bool,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -472,7 +472,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         insideStepCount = Machine._systemInsideStepCount
-        isPeer = peer
+        isLinked = linked
         inFlightInsideSteps = Machine._systemInFlightInsideSteps
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)

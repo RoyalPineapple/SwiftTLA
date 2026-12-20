@@ -315,9 +315,9 @@ Example
 ```swift
 @TLAModel
 struct Pairing {
-    @Child private var phone = Phone()
-    @Child private var device = Device()
-    @Child private var server = Server()
+    @Owned private var phone = Phone()
+    @Owned private var device = Device()
+    @Owned private var server = Server()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.phone, .tapPair)
@@ -340,9 +340,9 @@ Passing through, renaming and ignoring:
 ```swift
 @TLAModel(effects: HeadsetOut.self)
 struct Headset {
-    @Child private var left = Earbud()
-    @Child private var right = Earbud()
-    @Child private var charger = ChargingCase()
+    @Owned private var left = Earbud()
+    @Owned private var right = Earbud()
+    @Owned private var charger = ChargingCase()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.charger, .opened, to: \.left, .wake)

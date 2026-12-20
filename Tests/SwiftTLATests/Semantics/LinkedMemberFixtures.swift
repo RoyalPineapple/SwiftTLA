@@ -2,8 +2,8 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A bell that rings up to twice.
-@TLAModel(effects: PeerBellOut.self)
-struct PeerBell {
+@TLAModel(effects: LinkedBellOut.self)
+struct LinkedBell {
     private(set) var rings = 0
 
     @Action mutating func press() throws {
@@ -14,13 +14,13 @@ struct PeerBell {
 }
 
 @Effects
-enum PeerBellOut {
+enum LinkedBellOut {
     case ring
 }
 
 /// A chime that counts the rings it heard and says so.
-@TLAModel(effects: PeerChimeOut.self)
-struct PeerChime {
+@TLAModel(effects: LinkedChimeOut.self)
+struct LinkedChime {
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
@@ -30,16 +30,16 @@ struct PeerChime {
 }
 
 @Effects
-enum PeerChimeOut {
+enum LinkedChimeOut {
     case chimed(count: Int)
 }
 
 /// The bell is a child: a press is one run. The chime is a peer: the ring is in flight on its wire, and the chime
 /// hears it after the run of the press, on its own.
 @TLAModel
-struct PeerDoorbell {
-    @Child private(set) var bell = PeerBell()
-    @Peer private(set) var chime = PeerChime()
+struct LinkedDoorbell {
+    @Owned private(set) var bell = LinkedBell()
+    @Linked private(set) var chime = LinkedChime()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.bell, .ring, to: \.chime, .hear, capacity: 2)
@@ -52,9 +52,9 @@ struct PeerDoorbell {
 
 /// The same two members as children: the ring is heard inside the run of the press.
 @TLAModel
-struct ChildDoorbell {
-    @Child private(set) var bell = PeerBell()
-    @Child private(set) var chime = PeerChime()
+struct OwnedDoorbell {
+    @Owned private(set) var bell = LinkedBell()
+    @Owned private(set) var chime = LinkedChime()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.bell, .ring, to: \.chime, .hear, capacity: 2)
@@ -65,8 +65,8 @@ struct ChildDoorbell {
 
 /// A model with a peer, held as a child: its peer stays in flight in the model holding it.
 @TLAModel
-struct PeerDoorbellHouse {
-    @Child private(set) var door = PeerDoorbell()
+struct LinkedDoorbellHouse {
+    @Owned private(set) var door = LinkedDoorbell()
 
     @Wiring var wires: Wires<Self> {
         Passthrough(\.door, .press)

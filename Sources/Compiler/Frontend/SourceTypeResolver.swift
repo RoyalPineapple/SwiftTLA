@@ -315,7 +315,8 @@ package final class SourceTypeResolver {
         }
         guard let name = declarations.first else {
             throw CompiledValueType.diagnostic("types.\(identity)",
-                "unregistered Swift type \(source)")
+                "unregistered Swift type \(source). If \(source) is a model, a property that holds it is a member: "
+                    + "mark it @Owned or @Linked")
         }
         if let declaration = metadata.structs[name] {
             let identity = "struct:\(name)"

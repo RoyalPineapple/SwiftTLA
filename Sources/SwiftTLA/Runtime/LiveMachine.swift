@@ -28,7 +28,7 @@ public protocol LiveMachine: StateMachine {
     /// The number of the model's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _liveInsideStepCount: Int { get }
-    /// The numbers of the inside steps that are in flight: those of `@Peer` members and of the wires touching one. A
+    /// The numbers of the inside steps that are in flight: those of `@Linked` members and of the wires touching one. A
     /// `MachineActor` takes them after the run of an input, on their own; a `send` on a value takes them in its run.
     @_documentation(visibility: internal)
     static var _liveInFlightInsideSteps: Set<Int> { get }
@@ -132,7 +132,7 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
-    /// A model without `@Peer` members: no inside step is in flight.
+    /// A model without `@Linked` members: no inside step is in flight.
     @_documentation(visibility: internal)
     public static var _liveInFlightInsideSteps: Set<Int> { [] }
 

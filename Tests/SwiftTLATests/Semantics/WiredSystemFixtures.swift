@@ -9,9 +9,9 @@ import SwiftTLAMacros
 /// effect is wired, so nothing leaves the system.
 @TLAModel
 struct Pairing {
-    @Child private(set) var phone = Phone()
-    @Child private(set) var device = Device()
-    @Child private(set) var server = Server()
+    @Owned private(set) var phone = Phone()
+    @Owned private(set) var device = Device()
+    @Owned private(set) var server = Server()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
@@ -33,8 +33,8 @@ struct Pairing {
 /// so both may wait at once, in the order they were sent.
 @TLAModel
 struct MeteredLog {
-    @Child private(set) var meter = ReadingMeter()
-    @Child private(set) var log = ReadingLog()
+    @Owned private(set) var meter = ReadingMeter()
+    @Owned private(set) var log = ReadingLog()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record, capacity: 2)
@@ -75,8 +75,8 @@ struct TickCounting {
         @Invariant var belowTwo: Bool { count < 2 }
     }
 
-    @Child private(set) var ticker = Ticker()
-    @Child private(set) var counter = Counter()
+    @Owned private(set) var ticker = Ticker()
+    @Owned private(set) var counter = Counter()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.ticker, .tick, to: \.counter, .increment)
@@ -87,9 +87,9 @@ struct TickCounting {
 /// `as:` gives a passed-through action and a passed-through effect a public name of the system's own.
 @TLAModel
 struct RenamedSplit {
-    @Child private(set) var splitter = Splitter()
-    @Child private(set) var left = Echo()
-    @Child private(set) var right = Echo()
+    @Owned private(set) var splitter = Splitter()
+    @Owned private(set) var left = Echo()
+    @Owned private(set) var right = Echo()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
@@ -104,9 +104,9 @@ struct RenamedSplit {
 /// An effect the system drops on purpose: the splitter's `bothBack` leaves no output.
 @TLAModel
 struct QuietSplit {
-    @Child private(set) var splitter = Splitter()
-    @Child private(set) var left = Echo()
-    @Child private(set) var right = Echo()
+    @Owned private(set) var splitter = Splitter()
+    @Owned private(set) var left = Echo()
+    @Owned private(set) var right = Echo()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.splitter, .left, to: \.left, .hear)
@@ -157,8 +157,8 @@ enum WiredSystemSourceFixture {
         """
 
     static let stored = """
-        @Child private(set) var phone = Phone()
-        @Child private(set) var device = Device()
+        @Owned private(set) var phone = Phone()
+        @Owned private(set) var device = Device()
         """
 
     static let wires = """

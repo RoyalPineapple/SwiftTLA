@@ -152,7 +152,7 @@ struct NestedWiredModelTests {
 
             @TLAModel
             struct Handset {
-                @Child private(set) var phone = Phone()
+                @Owned private(set) var phone = Phone()
 
                 @Wiring var wires: Wires<Self> {
                     Passthrough(\\.phone, .tapPair)
@@ -167,8 +167,8 @@ struct NestedWiredModelTests {
 
             @TLAModel
             struct Home {
-                @Child private(set) var handset = Handset()
-                @Child private(set) var device = Device()
+                @Owned private(set) var handset = Handset()
+                @Owned private(set) var device = Device()
 
                 @Wiring var wires: Wires<Self> {
                     Wire(\\.handset, .request, to: \\.device, .pairRequested)
@@ -273,7 +273,7 @@ struct NestedWiredModelTests {
 
         @TLAModel
         struct Handset {
-            @Child private(set) var phone = Phone()
+            @Owned private(set) var phone = Phone()
 
             @Wiring var wires: Wires<Self> {
                 Passthrough(\\.phone, .tapPair)
@@ -291,8 +291,8 @@ struct NestedWiredModelTests {
 
             @TLAModel
             struct Home {
-                @Child private(set) var handset = Handset()
-                @Child private(set) var device = Device()
+                @Owned private(set) var handset = Handset()
+                @Owned private(set) var device = Device()
 
                 @Wiring var wires: Wires<Self> {
                     \(wires)

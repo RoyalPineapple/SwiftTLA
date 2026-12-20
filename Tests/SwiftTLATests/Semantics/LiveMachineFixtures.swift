@@ -44,8 +44,8 @@ struct Chime {
 /// A button wired to a chime on a wire that holds one message. Both the click and the ring leave the model.
 @TLAModel
 struct Doorbell {
-    @Child private(set) var button = DoorButton()
-    @Child private(set) var chime = Chime()
+    @Owned private(set) var button = DoorButton()
+    @Owned private(set) var chime = Chime()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.button, .pressed, to: \.chime, .ring)

@@ -37,11 +37,11 @@ struct Dial {
 /// carry two values and wait on a wire that holds two.
 @TLAModel
 struct QuietRoom {
-    @Child private(set) var left = Speaker()
-    @Child private(set) var right = Speaker()
-    @Child private(set) var log = BeepLog()
-    @Child private(set) var knob = Knob()
-    @Child private(set) var dial = Dial()
+    @Owned private(set) var left = Speaker()
+    @Owned private(set) var right = Speaker()
+    @Owned private(set) var log = BeepLog()
+    @Owned private(set) var knob = Knob()
+    @Owned private(set) var dial = Dial()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.left, .muted, to: \.log, .note, as: "leftMuted")
@@ -69,8 +69,8 @@ struct QuietRoom {
 /// A lamp that is lit refuses a second ring, which waits for ever: the model is quiet, and not idle.
 @TLAModel
 struct StuckBell {
-    @Child private(set) var bell = Bell()
-    @Child private(set) var lamp = Lamp()
+    @Owned private(set) var bell = Bell()
+    @Owned private(set) var lamp = Lamp()
 
     @Wiring var wires: Wires<Self> {
         Wire(\.bell, .ring, to: \.lamp, .light)
