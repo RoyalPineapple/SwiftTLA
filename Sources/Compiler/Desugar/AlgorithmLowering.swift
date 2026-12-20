@@ -985,7 +985,7 @@ enum AlgorithmLowerer {
                         next[root] = .except(.variable(root), .variable(processBinding.rawValue), value)
                     case .root:
                         next[root] = value
-                    case .function, .element, .field:
+                    case .function, .dictionaryEntry, .element, .field:
                         preconditionFailure("Scheduled assignments must target complete roots")
                     }
                 }
