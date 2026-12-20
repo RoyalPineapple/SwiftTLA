@@ -1,0 +1,79 @@
+name: Temporary native corpus parity for 522
+on:
+  push:
+    branches: [codex/522-parity-run]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: baseline
+            revision: 1f8efcd0e53a443520a4174d1831f74b15ef28d2
+          - side: candidate
+            revision: e5fc4ae1
+    env:
+      SWIFTTLA_UPSTREAM_EXAMPLES: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - run: |
+          set -euxo pipefail
+          git rev-parse HEAD
+          swift --version
+          bash scripts/run-with-swift-resource-monitor.sh swift build --disable-automatic-resolution --configuration release --product tlc-validate -Xswiftc -warnings-as-errors -j 3
+          mkdir -p "$RUNNER_TEMP/validator"
+          cp .build/release/tlc-validate "$RUNNER_TEMP/validator/"
+          git rev-parse HEAD > "$RUNNER_TEMP/validator/revision.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: validator-${{ matrix.side }}
+          path: ${{ runner.temp }}/validator
+          if-no-files-found: error
+          retention-days: 7
+  parity:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        side: [baseline, candidate]
+        case: [keyvaluestore-mckvssafetysmall, simplifiedfastpaxos-paxos, coffee-can-3000, checkpoint-coordination, checkpoint-coordination-failure, boulanger, ewd840-anim-0, ewd840-json-0, slush-medium, bosco-bosco, bosco-apbosco, slush-large, keyvaluestore-mckvssafetymedium, keyvaluestore-mckvssafetylarge, elevator-liveness-large, elevator-safety-large, elevator-safety-medium, sailfish-2, dijkstra-mutex-0, dijkstra-mutex-1]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          ref: ${{ matrix.side == 'baseline' && '1f8efcd0e53a443520a4174d1831f74b15ef28d2' || 'e5fc4ae1' }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: validator-${{ matrix.side }}
+          path: validator
+      - name: Check one configuration
+        env:
+          CASE_ID: ${{ matrix.case }}
+        run: |
+          set -euxo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$(cat validator/revision.txt)"
+          chmod +x validator/tlc-validate
+          python3 -u harness/scripts/temporary-parity/native-parity.py source validator/tlc-validate result.jsonl --ids "$CASE_ID" --comparison default --rss-gib 12
+          jq -e 'select(.status == "ok")' result.jsonl
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: result-${{ matrix.side }}-${{ matrix.case }}
+          path: result.jsonl
+          if-no-files-found: warn
+          retention-days: 7
