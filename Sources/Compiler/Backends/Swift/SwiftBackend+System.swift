@@ -70,6 +70,7 @@ extension SwiftBackend {
         var wires: [String] = []
         // The `@Outputs` method of a `@Linked` member takes every output of its member through a wire of its own: its
         // step runs the method on the whole model with the member's typed `Output`.
+        let capacityOf = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0.capacity) })
         for handler in inFlightHandlers(system) {
             let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
             actionCases.append("case \(name(delivery))")
@@ -79,7 +80,7 @@ extension SwiftBackend {
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
-                capacity: \(handler.capacity), delivery: .\(name(delivery)))
+                capacity: \(capacityOf[handler.memberHandle] ?? 1), delivery: .\(name(delivery)))
             """)
         }
         // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
@@ -100,7 +101,7 @@ extension SwiftBackend {
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
             wires.append("""
             SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self, from: \(parent),
-                role: \(String(reflecting: member.handle)), capacity: 1, delivery: .\(name(delivery)))
+                role: \(String(reflecting: member.handle)), capacity: \(member.capacity), delivery: .\(name(delivery)))
             """)
         }
         let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)

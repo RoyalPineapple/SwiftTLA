@@ -156,7 +156,7 @@ struct NestedComposableMacroConformanceTests {
 
         #expect(build.status != 0)
         #expect(build.output.contains("'_execution' is inaccessible due to 'private' protection level"))
-        #expect(build.output.contains("'machine' is inaccessible due to 'private' protection level"))
+        #expect(build.output.contains("'shared' is inaccessible due to 'private' protection level"))
     }
 
     private func requireSendable<Value: Sendable>(_: Value.Type) {}

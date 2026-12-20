@@ -28,10 +28,11 @@ public protocol LiveMachine: StateMachine {
     /// The number of the model's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _liveInsideStepCount: Int { get }
-    /// The numbers of the inside steps that are in flight: those of `@Linked` members and of the wires touching one. A
-    /// `MachineActor` takes them after the run of an input, on their own; a `send` on a value takes them in its run.
+    /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
+    /// messages arriving at its door and its own inside steps. A `MachineActor` leaves them to those actors; a `send` on
+    /// a value takes them in its run.
     @_documentation(visibility: internal)
-    static var _liveInFlightInsideSteps: Set<Int> { get }
+    static var _liveLinkedRunners: [Set<Int>] { get }
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
     func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
@@ -67,7 +68,7 @@ struct MachineRun<Machine: LiveMachine> {
     private(set) var order: [Int]
     /// The inside steps the run has taken.
     private(set) var taken = 0
-    /// The inside steps this run leaves alone: those in flight, when a `MachineActor` takes them on their own.
+    /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
     let held: Set<Int>
 
     init(holding held: Set<Int> = []) {
@@ -130,9 +131,9 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
-    /// A model without `@Linked` members: no inside step is in flight.
+    /// A model without `@Linked` members: its own actor takes every inside step.
     @_documentation(visibility: internal)
-    public static var _liveInFlightInsideSteps: Set<Int> { [] }
+    public static var _liveLinkedRunners: [Set<Int>] { [] }
 
     /// A machine with no process population: each inside step is one member's.
     @_documentation(visibility: internal)

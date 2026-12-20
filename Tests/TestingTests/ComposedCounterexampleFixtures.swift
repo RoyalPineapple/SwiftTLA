@@ -193,14 +193,14 @@ struct EchoPeer {
 
 @TLAModel
 struct EchoLink {
-    @Linked var peer = EchoPeer()
+    @Linked(capacity: 2) var peer = EchoPeer()
     private(set) var echoed = false
 
     @Action mutating func begin() throws {
         try $peer.send(.begin)
     }
 
-    @Outputs(of: \Self.$peer, capacity: 2)
+    @Outputs(of: \Self.$peer)
     private mutating func peerSaid(_ output: RetryRequest) {
         switch output {
         case .ping: echoed = true

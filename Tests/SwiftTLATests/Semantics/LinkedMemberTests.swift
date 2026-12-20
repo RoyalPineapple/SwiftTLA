@@ -6,13 +6,14 @@ import Testing
 /// input does not deliver it; a `MachineActor` delivers it afterwards, and lets other inputs in between. The check
 /// takes every input at every state.
 struct LinkedMemberTests {
-    @Test("The steps in flight are the deliveries on a linked member's wires and its own steps, at any depth")
-    func inFlightSteps() {
-        // The doorbell's wires: the chime's outputs (1) and its door (2). The bell is owned: it has no wire.
-        #expect(LinkedDoorbell.Machine._liveInFlightInsideSteps == [1, 2])
-        #expect(OwnedDoorbell.Machine._systemInsideStepCount == 0)
+    @Test("A linked member's actor takes the messages at its door and its own steps, at any depth; its outputs are the model's")
+    func linkedRunners() {
+        // The doorbell's wires: the chime's outputs (1), taken by the doorbell's own actor, and its door (2), taken by
+        // the chime's. The bell is owned: it has no wire.
+        #expect(LinkedDoorbell.Machine._liveLinkedRunners == [[2]])
+        #expect(OwnedDoorbell.Machine._liveLinkedRunners.isEmpty)
         // The house has no wire of its own: its inside steps are its owned member's, numbered from 1.
-        #expect(LinkedDoorbellHouse.Machine._liveInFlightInsideSteps == [1, 2])
+        #expect(LinkedDoorbellHouse.Machine._liveLinkedRunners == [[2]])
     }
 
     @Test("The run of an input leaves a message to a linked member at its door; an owned one hears it in the step")
@@ -20,7 +21,7 @@ struct LinkedMemberTests {
         var peer = try LinkedDoorbell.Machine.makeMachine()
         var committed = 0
         try MachineRun.run(&peer, input: .press, committed: &committed,
-                           holding: LinkedDoorbell.Machine._liveInFlightInsideSteps) { _, _ in }
+                           holding: Set(LinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
         // One step: the press, with the bell's output taken by the doorbell inside it. The ring waits at the door.
         #expect(committed == 1)
         #expect(peer.snapshot.queues.map(\.count) == [0, 1])
@@ -59,18 +60,59 @@ struct LinkedMemberTests {
         #expect(graph.transitions.count == 8, "\(report)")
     }
 
+    @Test("@Linked(capacity: 2) gives the inbox and the outbox two places each: ten states, as TLC counts them")
+    func capacityTwo() throws {
+        let report = try CheckRequest<RoomyLinkedDoorbell.Machine>("roomy",
+            checking: Set(RoomyLinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish without a finding:\n\(report)")
+            return
+        }
+        // Eight at capacity 1, and two more: both rings at the door at once, and both outputs waiting at once, which
+        // capacity 1 held back. TLC finds 10 distinct states for the same model (project files
+        // composed-export/Doorbell.tla, ChimeCapacity == 2); with ChimeCapacity == 1 it finds the 8 above.
+        #expect(graph.transitions.count == 10, "\(report)")
+        #expect(RoomyLinkedDoorbell.Machine.capacities == [2, 2])
+        #expect(LinkedDoorbell.Machine.capacities == [1, 1])
+    }
+
     @Test("An actor delivers what is in flight after the run, hands the peer's outputs to the handler, and settles")
     func actorDelivers() async throws {
         let heard = Locked<[Int]>([])
         let actor = try await LinkedDoorbell.Machine.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
+        // The chime runs on an actor of its own, so the second press waits until the first ring has left the door:
+        // a press while it still waits there is no step (the door holds one).
         try await actor.send(.press)
+        try await actor.settle()
         try await actor.send(.press)
         try await actor.settle()
         #expect(heard.withLock { $0 } == [1, 2])
         #expect(look(try await actor.model.$chime.heard) == 2)
         #expect(try await actor.model.bell.rings == 2)
+    }
+
+    @Test("Presses sent as fast as they come are each taken or refused as the check allows, never lost")
+    func actorUnderLoad() async throws {
+        let heard = Locked<[Int]>([])
+        let actor = try await RoomyLinkedDoorbell.Machine.Actor { output, _, _ in
+            if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
+        }
+        var taken = 0
+        for _ in 0..<50 {
+            do {
+                try await actor.send(.press)
+                taken += 1
+            } catch GeneratedMachineError.noMatchingSuccessor {
+                // The bell has rung twice, or the door is full: the check has no step for the press here either.
+            }
+            await Task.yield()
+        }
+        try await actor.settle()
+        #expect(taken == 2)
+        #expect(heard.withLock { $0 } == [1, 2])
+        #expect(look(try await actor.model.$chime.heard) == 2)
     }
 
     private static func door(_ own: String) -> String {

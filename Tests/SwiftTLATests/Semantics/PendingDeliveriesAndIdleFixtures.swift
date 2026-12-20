@@ -39,7 +39,7 @@ struct Dial {
 struct QuietRoom {
     @Linked var left = Speaker()
     @Linked var right = Speaker()
-    @Linked var knob = Knob()
+    @Linked(capacity: 2) var knob = Knob()
     @Owned private(set) var log = BeepLog()
     @Owned private(set) var dial = Dial()
 
@@ -71,7 +71,7 @@ struct QuietRoom {
         }
     }
 
-    @Outputs(of: \Self.$knob, capacity: 2)
+    @Outputs(of: \Self.$knob)
     private mutating func knobSaid(_ output: KnobOut) {
         switch output {
         case .turned(let level, let loud): dial.show(level: level, loud: loud)

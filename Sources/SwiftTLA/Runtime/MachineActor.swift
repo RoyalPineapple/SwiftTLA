@@ -61,6 +61,12 @@ public enum MachineActorError: Error, Equatable, Sendable {
 /// Runs one model as an actor: one input at a time, each followed by the inside steps the model picks until none can
 /// run. Outputs go to the handler given when the actor is made, right after the step that made them, with the state
 /// after that step.
+///
+/// Each `@Linked` member runs on an actor of its own (`LinkedMemberActor`), which takes the messages that arrive at its
+/// door and its own inside steps. This actor takes the rest: its inputs, its owned members' steps, and its linked
+/// members' outputs, which come back as later steps of its own. All of them share one machine, `SharedMachine`, and
+/// take each step under its one lock: the step reads the machine as it is, and publishes the machine after it before
+/// the lock opens. So the steps they take, in the order they publish them, are a path the check took.
 public actor MachineActor<Machine: ActorMachine> {
     /// Sends inputs back to the actor that called the handler. It is the only thing a handler gets that can reach
     /// the actor, and it can only send inputs.
@@ -79,17 +85,20 @@ public actor MachineActor<Machine: ActorMachine> {
     /// a run. Slow work goes in a `Task`, and its answer comes back through the inbox as an input.
     public typealias Handler = @Sendable (Machine.Output, Machine.LiveState, Inbox) -> Void
 
-    private var machine: Machine
+    private let shared: SharedMachine<Machine>
     private let handler: Handler?
-    private var stopReason: MachineActorError.StopReason?
-    /// Whether the flight task runs: it takes the steps in flight (those of `@Linked` members and of the wires touching
-    /// one) one at a time, and lets other calls in between.
-    private var flying = false
+    /// The actors of the model's `@Linked` members, which take their own steps.
+    private let members: [LinkedMemberActor<Machine>]
+    /// The inside steps the members' actors take: this actor's runs leave them alone.
+    private let held: Set<Int>
 
-    /// Replay takes the recorded startup turns itself. No flight task or external inbox can race it.
+    /// Replay takes the recorded startup turns itself, members' steps included: no member actor or external inbox can
+    /// race it.
     private init(replaying machine: Machine) {
-        self.machine = machine
+        shared = SharedMachine(machine)
         handler = nil
+        members = []
+        held = []
     }
 
     package static func replay<Spec>(_ plan: SystemReplay<Spec>) async throws -> Machine where Machine == SystemMachine<Spec> {
@@ -97,6 +106,7 @@ public actor MachineActor<Machine: ActorMachine> {
     }
 
     private func runReplay<Spec>(_ plan: SystemReplay<Spec>) throws -> Machine where Machine == SystemMachine<Spec> {
+        var machine = shared.machine
         try plan.run(&machine)
         return machine
     }
@@ -106,35 +116,41 @@ public actor MachineActor<Machine: ActorMachine> {
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,
     /// the outputs already delivered stand, the initializer throws `stopped`, and a waiting reply gets `stopped` too.
     public init(machine: Machine, handler: Handler?) async throws {
-        self.machine = machine
+        let shared = SharedMachine(machine)
+        let runners = Machine._liveLinkedRunners
+        self.shared = shared
         self.handler = handler
+        held = Set(runners.joined())
+        members = runners.map { LinkedMemberActor(shared, taking: $0) }
+        shared.join([self] + members)
         try run(nil)
-        startFlight()
     }
 
     /// The author's model struct now, as a handler gets it: a value. Another caller may send between two reads.
     public var model: Machine.LiveState {
-        get throws { try machine._liveState }
+        get throws { try shared.machine._liveState }
     }
 
     /// Whether `action` would be taken now. Advisory: another caller may send first.
     public func isEnabled(_ action: Machine.Action) throws -> Bool {
-        try machine.isEnabled(action)
+        try shared.machine.isEnabled(action)
     }
 
     /// The inputs that would be taken now. Advisory: another caller may send first.
     public func enabledActions() throws -> [Machine.Action] {
-        try machine.enabledActions()
+        try shared.machine.enabledActions()
     }
 
-    /// Takes `action` as one step, then the inside steps the model picks until none can run, as one unbroken run.
+    /// Takes `action` as one step, then the inside steps the model picks until none can run, as one unbroken run of
+    /// this actor. A `@Linked` member's actor may take its own steps in between: the check takes every order of them.
     ///
     /// Before any step: an input outside the model's domains throws `outOfDomain`, and an input the model does not
     /// take now throws what the machine throws (`GeneratedMachineError.noMatchingSuccessor`, or the model's own
     /// refusal). In both cases nothing changed and no output was made. After a committed step, any error stops the
     /// actor (`stopped`).
     public func send(_ action: Machine.Action) throws {
-        let inDomain = stopReason == nil ? try machine.actionCandidates().contains(action) : false
+        let stopReason = shared.stopReason
+        let inDomain = stopReason == nil ? try shared.machine.actionCandidates().contains(action) : false
         switch LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: inDomain) {
         case .admit: try run(action)
         case .stopped:
@@ -142,75 +158,171 @@ public actor MachineActor<Machine: ActorMachine> {
             throw MachineActorError.stopped(stopReason)
         case .outOfDomain: throw MachineActorError.outOfDomain
         }
-        startFlight()
     }
 
-    /// Waits until nothing is in flight: every message to or from a `@Linked` has been delivered and every peer has
-    /// taken the steps it can take. Throws `stopped` when a step in flight stopped the actor.
+    /// Waits until nothing is in flight: every message to or from a `@Linked` member has been delivered and every
+    /// member has taken the steps it can take. Throws `stopped` when a step stopped the actor.
     public func settle() async throws {
-        while flying { await Task.yield() }
-        if let stopReason { throw MachineActorError.stopped(stopReason) }
+        while shared.isDraining { await Task.yield() }
+        if let stopReason = shared.stopReason { throw MachineActorError.stopped(stopReason) }
     }
 
-    /// The run of an input (or of the startup): it leaves the steps in flight to the flight task.
+    /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
+        var run = MachineRun<Machine>(holding: held)
         var committed = 0
         do {
-            try MachineRun.run(&machine, input: input, committed: &committed,
-                               holding: Machine._liveInFlightInsideSteps) { outputs, after in
+            while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
+                committed += 1
                 try deliver(outputs, after: after)
             }
         } catch {
             guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
-            throw stop(error)
+            throw shared.stop(error)
         }
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
-        guard let handler else { return }
+        guard let handler, !outputs.isEmpty else { return }
         let state = try after._liveState
         let inbox = Inbox(actor: self)
         for output in outputs { handler(output, state, inbox) }
     }
+}
 
-    /// Stops the actor after a committed step: the steps taken stand, and every later call throws `stopped`.
-    private func stop(_ error: any Error) -> MachineActorError {
+extension MachineActor: SharedMachineDrainer {
+    /// Takes this actor's inside steps until none can run: a member's actor asked, after it published a step that
+    /// may have given this actor one, such as a linked member's output that waits for the model's `@Outputs` method.
+    /// Other calls run between two steps. A spare call finds nothing to take.
+    func drain() async {
+        defer { shared.drained() }
+        var run = MachineRun<Machine>(holding: held)
+        do {
+            while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
+                try deliver(outputs, after: after)
+                await Task.yield()
+            }
+        } catch {
+            _ = shared.stop(error)
+        }
+    }
+}
+
+/// The actor of one `@Linked` member: it takes the messages that arrive at the member's door and the member's own
+/// inside steps, one at a time, under the lock of the machine it shares with the model's actor. It is woken with a
+/// plain call, `Task { await member.drain() }`, by whoever published a step: the messages live only in the machine's
+/// queues, so a spare `drain()` finds nothing to take.
+actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
+    private let shared: SharedMachine<Machine>
+    /// Every inside step but the member's own: its runs leave them alone.
+    private let held: Set<Int>
+
+    init(_ shared: SharedMachine<Machine>, taking steps: Set<Int>) {
+        self.shared = shared
+        held = Set(1..<(Machine._liveInsideStepCount + 1)).subtracting(steps)
+    }
+
+    func drain() async {
+        defer { shared.drained() }
+        var run = MachineRun<Machine>(holding: held)
+        do {
+            while let (outputs, _) = try shared.step(&run, input: nil, by: self) {
+                // A member's step sends its outputs to the member's outbox; only the model's own steps make outputs
+                // that leave the model (`Spec.route`).
+                precondition(outputs.isEmpty, "A @Linked member's step made an output that leaves the model.")
+                await Task.yield()
+            }
+        } catch {
+            _ = shared.stop(error)
+        }
+    }
+}
+
+/// An actor that takes its share of a `SharedMachine`'s steps when asked.
+protocol SharedMachineDrainer: Actor {
+    /// Takes the actor's steps until none can run, then tells the machine with `drained()`.
+    func drain() async
+}
+
+/// The machine that a model's actor and the actors of its `@Linked` members share, under one lock. Each step is taken
+/// under it: read the machine, take the step, publish the machine after it. A message between two of them lives only
+/// in the machine's queues.
+final class SharedMachine<Machine: ActorMachine>: Sendable {
+    private struct State: Sendable {
+        var machine: Machine
+        var stopReason: MachineActorError.StopReason?
+        /// The actors that take the machine's steps: the model's first, then its members'. Weak: they hold the machine.
+        var drainers: [WeakDrainer] = []
+        /// The drains asked for that have not ended. None: nothing can run until the next input.
+        var draining = 0
+    }
+
+    private struct WeakDrainer: Sendable {
+        weak let actor: (any SharedMachineDrainer)?
+    }
+
+    private let state: Locked<State>
+
+    init(_ machine: Machine) {
+        state = Locked(State(machine: machine))
+    }
+
+    /// The actors that take the machine's steps. Each is asked to drain after any other publishes a step.
+    func join(_ drainers: [any SharedMachineDrainer]) {
+        let weak = drainers.map(WeakDrainer.init)
+        state.withLock { $0.drainers = weak }
+    }
+
+    var machine: Machine { state.withLock { $0.machine } }
+    var stopReason: MachineActorError.StopReason? { state.withLock { $0.stopReason } }
+    /// Whether a drain that was asked for has not ended: a step may still be in flight.
+    var isDraining: Bool { state.withLock { $0.draining > 0 } }
+
+    /// Takes one step of `run` under the lock: `input` when there is one, else the inside step the model picks of those
+    /// `run` does not hold. Publishes the machine after it, then asks every actor but `taker` to drain, since the step
+    /// may have given it one. Nil when there is no step, or the machine has stopped.
+    func step(_ run: inout MachineRun<Machine>, input: Machine.Action?, by taker: some SharedMachineDrainer)
+        throws -> (outputs: [Machine.Output], after: Machine)? {
+        let picker = run, taker = ObjectIdentifier(taker)
+        let taken = try state.withLock { state -> (run: MachineRun<Machine>, outcome: MachineRun<Machine>.Outcome,
+                                                   woken: [any SharedMachineDrainer])? in
+            guard state.stopReason == nil else { return nil }
+            var run = picker
+            let outcome: MachineRun<Machine>.Outcome
+            if let input {
+                outcome = try run.input(input, to: state.machine)
+            } else {
+                guard let next = try run.next(after: state.machine) else { return nil }
+                outcome = next.outcome
+            }
+            state.machine = outcome.machine
+            let woken = state.drainers.compactMap(\.actor).filter { ObjectIdentifier($0) != taker }
+            state.draining += woken.count
+            return (run, outcome, woken)
+        }
+        guard let taken else { return nil }
+        run = taken.run
+        for drainer in taken.woken { Task { await drainer.drain() } }
+        return (try taken.outcome.requests.map(Machine._liveOutput), taken.outcome.machine)
+    }
+
+    /// A drain asked for by `step` has ended.
+    func drained() {
+        state.withLock { $0.draining -= 1 }
+    }
+
+    /// Stops the machine after a committed step: the steps taken stand, and every later call throws `stopped`.
+    func stop(_ error: any Error) -> MachineActorError {
         let reason: MachineActorError.StopReason
         switch error {
         case MachineRunError.stillRunning(let steps): reason = .stillRunning(steps: steps)
         case GeneratedMachineError.ambiguousAction: reason = .ambiguous
         default: reason = .failed(String(describing: error))
         }
-        stopReason = reason
-        return MachineActorError.stopped(reason)
-    }
-
-    /// Starts the flight task, unless it runs or the model has nothing that can be in flight.
-    private func startFlight() {
-        guard !flying, stopReason == nil, !Machine._liveInFlightInsideSteps.isEmpty else { return }
-        flying = true
-        Task { await self.fly() }
-    }
-
-    /// Takes the inside steps the model picks, in flight or not, one at a time, until none can run. Between two steps
-    /// other calls run: an input may arrive while a message is still on its way to a peer, as the check allows (it
-    /// takes every input at every state). Each step is a checked step; the scheduler takes the enabled steps round
-    /// robin, so every message in flight is delivered.
-    private func fly() async {
-        defer { flying = false }
-        var run = MachineRun<Machine>()
-        while stopReason == nil {
-            do {
-                guard let (_, outcome) = try run.next(after: machine) else { return }
-                let outputs = try outcome.requests.map(Machine._liveOutput)
-                machine = outcome.machine
-                if !outputs.isEmpty { try deliver(outputs, after: machine) }
-            } catch {
-                _ = stop(error)
-                return
-            }
-            await Task.yield()
+        state.withLock { state in
+            if state.stopReason == nil { state.stopReason = reason }
         }
+        return MachineActorError.stopped(reason)
     }
 }
 
@@ -272,11 +384,12 @@ extension MachineActor where Machine: ConfiguredActorMachine {
 
 extension MachineActor where Machine: GeneratedModelMachine {
     /// The model's state now: a value. Another caller may send between two reads.
-    public var state: Machine.State { machine.state }
+    public var state: Machine.State { shared.machine.state }
 }
 
-/// A model with members runs as an actor like any model. Its children run inside the run of each input; its `@Linked`
-/// members, and the wires that touch them, run after it, on their own (`settle()` waits for them).
+/// A model with members runs as an actor like any model. Its owned members run inside the run of each input; each
+/// `@Linked` member runs on an actor of its own, and its outputs come back as later steps of the model's actor
+/// (`settle()` waits for all of them).
 extension SystemMachine: ActorMachine {
     public typealias Actor = MachineActor<Self>
 

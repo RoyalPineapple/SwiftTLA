@@ -30,7 +30,7 @@ struct OutputsHandlerTests {
         var machine = try HandledLinkedDoorbell.Machine.makeMachine()
         var committed = 0
         try MachineRun.run(&machine, input: .press, committed: &committed,
-                           holding: HandledLinkedDoorbell.Machine._liveInFlightInsideSteps) { _, _ in }
+                           holding: Set(HandledLinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
         #expect(try machine._liveState.chimes == 0)
         // The door holds one message, so a second press waits for the chime: a run without the hold takes it.
         try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
@@ -69,7 +69,7 @@ extension OutputsHandlerTests {
         var machine = try HandledLinkedDoorbell.Machine.makeMachine()
         var committed = 0
         try MachineRun.run(&machine, input: .press, committed: &committed,
-                           holding: HandledLinkedDoorbell.Machine._liveInFlightInsideSteps) { _, _ in }
+                           holding: Set(HandledLinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
         #expect(look(try machine._liveState.$chime.heard) == 0)
         try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
         #expect(look(try machine._liveState.$chime.heard) == 1)

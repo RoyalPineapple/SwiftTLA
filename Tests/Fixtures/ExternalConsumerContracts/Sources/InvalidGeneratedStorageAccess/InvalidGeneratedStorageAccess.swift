@@ -19,5 +19,5 @@ let generatedMachine = try GeneratedStorageAccess.Machine.makeMachine()
 _ = generatedMachine._execution
 
 func inspect(_ actor: GeneratedStorageAccess.Machine.Actor) async {
-    _ = await actor.machine
+    _ = await actor.shared
 }
