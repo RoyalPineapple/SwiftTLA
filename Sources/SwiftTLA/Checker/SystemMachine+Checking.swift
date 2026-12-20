@@ -11,7 +11,7 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
-        try Spec.ownedOutputGraph.refuseLoops()
+        do { try Spec.ownedOutputGraph.refuseLoops() } catch { throw SystemMachineError.ownedOutputsWithoutEnd(error.message) }
         let starts = try Spec.members.map { try $0.initial(configuration) }
         let sizes = starts.map(\.count)
         let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)

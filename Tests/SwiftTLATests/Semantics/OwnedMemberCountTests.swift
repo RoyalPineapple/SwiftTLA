@@ -27,4 +27,12 @@ struct OwnedMemberCountTests {
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 8, "\(report)")
     }
+
+    @Test("A request and its answer between a holder and its owned member end inside the step")
+    func answering() throws {
+        let report = try CheckRequest<AnsweringHolder.Machine>("answering holder",
+            checking: Set(AnsweringHolder.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
+        #expect(graph.states.count == 3, "\(report)")
+    }
 }

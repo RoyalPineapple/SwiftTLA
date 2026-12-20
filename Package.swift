@@ -31,8 +31,11 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
     targets: [
+        // The rule that refuses owned members whose outputs answer each other without end. Imports nothing, so the
+        // checker and the gate hold the same one.
+        .target(name: "SwiftTLAOutputGraph", path: "Sources/OutputGraph", swiftSettings: settings),
         .target(name: "SwiftTLA", dependencies: [
-            crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            "SwiftTLAOutputGraph", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
@@ -60,7 +63,7 @@ let package = Package(
         ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
-            "SwiftTLACheckedModel",
+            "SwiftTLACheckedModel", "SwiftTLAOutputGraph",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -101,6 +104,8 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
+            "SwiftTLAGateCore",
+            "SwiftTLAOutputGraph",
             "SwiftTLAStandardLibraries",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

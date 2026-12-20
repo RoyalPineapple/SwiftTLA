@@ -2,6 +2,7 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
+import SwiftTLAOutputGraph
 
 /// One `@TLAModel` struct to a checked model. A member that is refused is reported and left out;
 /// the model is returned only when nothing was refused.
@@ -591,6 +592,33 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // Owned members whose outputs answer each other without end, refused by the checker's own rule before any
+        // body is carried, at the `@Outputs` case where the loop starts.
+        let locations = SourceLocationConverter(fileName: file, tree: declaration.root)
+        var sites: [Int: Syntax] = [:]
+        let ownedHeld = holding.owned.values.filter { $0.queues == nil }
+        let reading = OutputGraphReader.read(
+            declaration, owned: Dictionary(uniqueKeysWithValues: ownedHeld.map { ($0.name, $0.member.model.name.swift) }),
+            handlers: holding.handlers.sorted { $0.key < $1.key }.map { ($0.key, $0.value) },
+            isAction: { $0.attributes.has(Vocabulary.action) }
+        ) { site in
+            let line = locations.location(for: site.positionAfterSkippingLeadingTrivia).line
+            sites[line] = site
+            return (file, line)
+        }
+        var memberGraphs: [String: @Sendable () -> OwnedOutputGraph] = [:]
+        for held in ownedHeld {
+            let graph = held.member.outputGraph
+            memberGraphs[held.name] = { graph }
+        }
+        let outputGraph = reading.graph(members: memberGraphs)
+        do {
+            try outputGraph.refuseLoops()
+        } catch {
+            refusals.append(expressions.refuse(sites[error.line] ?? Syntax(declaration.name), error.message))
+            return nil
+        }
+
         statements.holding = holding
         for function in steps {
             do throws(Refusal) {
@@ -765,7 +793,7 @@ struct ModelReader {
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings)
             }
             let model = try made(admitted)
-            var member = Member(try made(actions), authored: authored)
+            var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
                 return ([position] + room.path, room.room)

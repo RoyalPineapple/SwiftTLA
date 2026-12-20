@@ -111,7 +111,9 @@ the method call `right.hear()`, and `right`'s output makes it call
 before it starts, and names each output in the loop and the line of the case
 that takes it. It reads output by output, so a request and its answer, which
 end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
-answer is then a step of its own.
+answer is then a step of its own. A target built with the `SwiftTLAGate` build
+plugin gets the same refusal from the same rule at build time, as an error at
+that line.
 
 For a **linked** member, the member's outputs wait in its outbox, and the method
 runs later, as a step of its own. A linked member has two queues: its inbox

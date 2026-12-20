@@ -42,10 +42,26 @@ struct OwnedMemberExportTests {
         #expect(messages.contains("`chime` has outputs: take them in an `@Outputs(of: \\Self.chime)` method."), "\(messages)")
     }
 
+    /// The checker's own rule (`OwnedOutputGraph`), so the build plugin refuses the loop at build time, at the
+    /// `@Outputs` case where it starts, in the words the checker would use.
     @Test func handlersThatCallEachOtherForeverAreRefused() throws {
-        let messages = try Self.refusals(replacing: "case .chimed(let count): outputs.chimed(count: count)",
-                                         with: "case .chimed: try bell.press()")
-        #expect(messages.contains { $0.hasPrefix("Outputs of owned members answer each other in a loop") }, "\(messages)")
+        let original = "case .chimed(let count): outputs.chimed(count: count)"
+        let result = try Self.read(replacing: original, with: "case .chimed: try bell.press()")
+        let loop = try #require(result.diagnostics.first { $0.message.hasPrefix("In ExportDoorbell, owned members answer each other without end") },
+                                "\(result.diagnostics)")
+        let source = try String(contentsOf: Self.file, encoding: .utf8)
+        let taken = try #require(source.components(separatedBy: "\n").firstIndex { $0.contains("case .ring: try chime.hear()") })
+        #expect(loop.line == taken + 1, "\(loop)")
+        #expect(loop.message.contains("bell says .ring, taken at \(Self.file.path):\(taken + 1), which calls chime.hear()"), "\(loop)")
+        #expect(loop.message.contains("chime says .chimed"), "\(loop)")
+        #expect(loop.message.contains("which calls bell.press()"), "\(loop)")
+        #expect(loop.description.hasPrefix("\(Self.file.path):\(taken + 1):"), "\(loop)")
+    }
+
+    /// A request and its answer end: the gate carries only the case that takes each output, as the rule follows it.
+    @Test func aRequestAndItsAnswerAreKept() throws {
+        let tla = try Self.model("AnsweringHolder").exported().tla
+        #expect(tla.contains("asker"), "\(tla)")
     }
 
     @Test func aMemberChangesOnlyThroughItsActions() throws {
@@ -74,5 +90,14 @@ extension CheckedOutputTLCTests {
         #expect(found == Set([state(0), "\(state(0)) -tick-> \(state(1))", "\(state(1)) -tick-> \(state(2))"]))
         #expect(try found == composed("TallyWatcher", found))
         print("Semantic probe · owned-handler-after-return · TLC=three states, exact labeled edges")
+    }
+
+    /// Hand-derived: the holder answers the asker's question by calling it again, and counts the answer, all in the
+    /// one step of the ask.
+    @Test func requestAndAnswerEndInOneStep() throws {
+        let model = try OwnedMemberExportTests.model("AnsweringHolder")
+        let state = { (n: Int) in "asker=[asked|->\(n),answered|->\(n)],heard=\(n)" }
+        #expect(try graph(model, count: 3) == Set([state(0), "\(state(0)) -ask-> \(state(1))", "\(state(1)) -ask-> \(state(2))"]))
+        print("Semantic probe · owned-request-and-answer · TLC=three states, exact labeled edges")
     }
 }
