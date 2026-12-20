@@ -132,11 +132,10 @@ package struct EWD998SequenceChannel {
         RingToken(pos: tokenPosition.node, q: Self.tokenCount(token), color: Self.tokenColor(token))
     }
 
-    @TLAName("EWD998Spec") @Refinement var abstract: (
-        configuration: SafraTerminationDetectionModel.Configuration, state: SafraTerminationDetectionModel.State
-    ) {
-        (configuration: .init(n: n),
-         state: .init(active: active, color: SwiftTLA.formalProjection(color), counter: counter,
-                      pending: SwiftTLA.formalProjection(pending), token: SwiftTLA.formalProjection(projectedToken)))
+    @TLAName("EWD998Spec") @Refinement var abstract: SafraTerminationDetectionModel {
+        SafraTerminationDetectionModel(
+            n: n, active: active, color: SwiftTLA.formalProjection(color), counter: counter,
+            pending: SwiftTLA.formalProjection(pending), token: SwiftTLA.formalProjection(projectedToken)
+        )
     }
 }

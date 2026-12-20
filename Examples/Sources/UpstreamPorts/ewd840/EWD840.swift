@@ -76,9 +76,7 @@ package struct EWD840Model {
     @TLAName("JsonInv") @Invariant var jsonInvariant: Bool { inductiveInvariant }
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 
-    @TLAName("TDSpec") @Refinement var terminationReference: (
-        configuration: SyncTerminationDetectionModel.Configuration, state: SyncTerminationDetectionModel.State
-    ) {
-        (configuration: .init(nodeCount: nodeCount), state: .init(active: active, terminationDetected: terminationDetected))
+    @TLAName("TDSpec") @Refinement var terminationReference: SyncTerminationDetectionModel {
+        SyncTerminationDetectionModel(nodeCount: nodeCount, active: active, terminationDetected: terminationDetected)
     }
 }

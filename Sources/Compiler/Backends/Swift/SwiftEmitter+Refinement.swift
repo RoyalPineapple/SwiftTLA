@@ -263,9 +263,10 @@ extension SwiftEmitter {
                     let value = try generatedRefinementValue(binding, state: "state.")
                     return "\(binding.fieldName): { state in \(value) }"
                 }.joined(separator: ", ")
+                let arguments = inputs.isEmpty ? "" : ", " + inputs
                 checks.append("""
                 if checking.contains(.\(property)) {
-                    let failure = try \(owner)._swiftTLAProject(Snapshot.self, \(inputs)) { initial, mapping in
+                    let failure = try \(owner)._swiftTLAProject(Snapshot.self\(arguments)) { initial, mapping in
                         try graph._checkRefinement(.\(property), initialMachines: initial,
                             abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
                     }
@@ -282,33 +283,23 @@ extension SwiftEmitter {
             }
             let state = arguments.joined(separator: ", ")
             let mapping = "_mapRefinement\(index)"
-            // A typed State projection uses the same public field types as the target.
-            // Parameterless struct targets already expose initialMachines() and a State factory.
-            let direct = refinement.destination == .state
-            let configured = !direct || !parameters.isEmpty
-            let signature = configured ? ", configuration abstractConfiguration: \(target).Configuration" : ""
-            let argument = configured ? ", configuration: abstractConfiguration" : ""
-            let abstractState = direct ? "State" : "RefinementState"
-            let attempt = !direct && parameters.isEmpty ? "try " : ""
+            // A target with explicit process control receives the full execution state.
+            let attempt = parameters.isEmpty ? "try " : ""
             declarations += try fragments.declarations("""
-            private func \(mapping)(_ state: Snapshot\(signature)) throws -> \(target) {
-                \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).\(abstractState)(\(state))
-                return \(attempt)\(target)._machineForRefinement(abstractState\(argument))
+            private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
+                \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).RefinementState(\(state))
+                return \(attempt)\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
             }
             """)
-            let input = configured ? "_ configuration: \(target).Configuration" : ""
-            let initial = configured ? "configuration: configuration" : ""
-            let mapped = configured ? ", configuration: configuration" : ""
-            let config = configured ? "\(target).Configuration(\(parameters))" : ""
             checks.append("""
             if checking.contains(.\(property)) {
-                func check(\(input)) throws -> RefinementFailure<Snapshot, Action>? {
+                func check(_ configuration: \(target).Configuration) throws -> RefinementFailure<Snapshot, Action>? {
                     try graph._checkRefinement(.\(property),
-                        initialMachines: \(target).initialMachines(\(initial)),
+                        initialMachines: \(target).initialMachines(configuration: configuration),
                         abstractBehavior: .\(refinement.behavior.rawValue)
-                    ) { try \(mapping)($0\(mapped)) }
+                    ) { try \(mapping)($0, configuration: configuration) }
                 }
-                if let failure = try check(\(config)) {
+                if let failure = try check(\(target).Configuration(\(parameters))) {
                     failures[.\(property)] = failure
                 }
             }

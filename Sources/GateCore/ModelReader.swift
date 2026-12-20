@@ -288,10 +288,9 @@ struct ModelReader {
         /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
         func refinement(_ variable: VariableDeclSyntax, _ body: CodeBlockItemListSyntax, _ label: Name) throws(Refusal) -> Model.Refinement {
             let form = "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`."
-            guard let annotation = variable.bindings.first?.typeAnnotation?.type.as(IdentifierTypeSyntax.self),
-                annotation.genericArgumentClause == nil
+            guard let annotation = variable.bindings.first?.typeAnnotation?.type,
+                let type = Gate.refinementTarget(annotation)
             else { throw expressions.refuse(variable, form) }
-            let type = annotation.name.text
             guard let target = targets[type] else {
                 throw expressions.refuse(
                     annotation, "`\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.")
@@ -307,7 +306,7 @@ struct ModelReader {
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
             guard body.count == 1, let value,
-                let call = Gate.refinementInitializer(result: TypeSyntax(annotation), expression: value)
+                let call = Gate.refinementInitializer(result: annotation, expression: value)
             else { throw expressions.refuse(variable, form) }
             // Only authored properties have initializer arguments. Carry generated state
             // through by identity when the two machines have matching layouts.

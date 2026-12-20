@@ -106,9 +106,11 @@ package struct ParallelReachableModel {
     /// Reachable's `pc`: "Done" once every worker has finished, "a" before.
     var sequentialLocation: String { allFinished ? "Done" : "a" }
 
-    @TLAName("Refines") @Refinement var sequential: (configuration: ReachableModel.Configuration, state: ReachableModel.State) {
-        (configuration: .init(nodes: SwiftTLA.formalProjection(nodes), start: SwiftTLA.formalProjection(start)),
-         state: .init(marked: SwiftTLA.formalProjection(marked), frontier: SwiftTLA.formalProjection(sequentialFrontier),
-                      location: SwiftTLA.formalProjection(sequentialLocation)))
+    @TLAName("Refines") @Refinement var sequential: ReachableModel {
+        ReachableModel(
+            nodes: SwiftTLA.formalProjection(nodes), start: SwiftTLA.formalProjection(start),
+            marked: SwiftTLA.formalProjection(marked), frontier: SwiftTLA.formalProjection(sequentialFrontier),
+            location: SwiftTLA.formalProjection(sequentialLocation)
+        )
     }
 }

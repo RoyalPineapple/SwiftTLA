@@ -159,7 +159,6 @@ public enum GeneratedModelStateMappingBuilder<State: GeneratedModelFields> {
 package enum RefinementDestination: Sendable {
     /// The full Swift initializer. The target owns the split between settings and state.
     case model
-    case state
     case refinementState
 }
 

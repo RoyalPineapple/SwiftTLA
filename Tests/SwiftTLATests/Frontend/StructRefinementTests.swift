@@ -80,18 +80,22 @@ struct StructRefinementTests {
         }
     }
 
-    @Test("The declared State and its constructor must refer to the same target")
-    func rejectsWrongTarget() {
+    @Test("A refinement constructs its declared model directly", arguments: [
+        "UnitCounter { OtherCounter(count: n) }",
+        "UnitCounter.State { .init(count: n) }",
+        "(configuration: Target.Configuration, state: Target.State) { (configuration: .init(limit: 1), state: .init(count: n)) }",
+    ])
+    func rejectsWrongTarget(_ projection: String) {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             @TLAName("Advance") @Action mutating func advance() { n += 1 }
-            @Refinement var unit: UnitCounter.State { OtherCounter.State(count: n) }
+            @Refinement var unit: \(projection)
         }
         """
         do {
             _ = try CompiledModel(source: source, declarationNamed: "Bad")
-            Issue.record("A different target's State was accepted")
+            Issue.record("Accepted a refinement that did not construct its target directly: \(projection)")
         } catch {
             #expect(String(describing: error).contains("Construct the declared refinement type"))
         }

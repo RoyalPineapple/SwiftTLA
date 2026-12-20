@@ -122,10 +122,10 @@ package struct SchedulingAllocatorModel {
     }
 
     @TLAName("SimpleAllocator") @Refinement
-    var simple: (configuration: SimpleAllocatorModel.Configuration, state: SimpleAllocatorModel.State) {
-        get throws {
-            (configuration: .init(clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources)),
-             state: .init(unsat: SwiftTLA.formalProjection(unsat), alloc: SwiftTLA.formalProjection(alloc)))
-        }
+    var simple: SimpleAllocatorModel {
+        SimpleAllocatorModel(
+            clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources),
+            unsat: SwiftTLA.formalProjection(unsat), alloc: SwiftTLA.formalProjection(alloc)
+        )
     }
 }

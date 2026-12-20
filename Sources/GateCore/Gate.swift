@@ -103,9 +103,13 @@ public enum Gate {
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
         for (_, declaration) in waiting {
             for name in heldTypes(declaration) {
+                let path = name.split(separator: ".").map(String.init)
+                guard let first = path.first else { continue }
                 var scope: SyntaxIdentifier? = declaration.id
-                while let id = scope, scopes[id]?[name] == nil { scope = owners[id] }
-                dependencies[declaration.id, default: [:]][name] = scopes[scope]?[name]
+                while let id = scope, scopes[id]?[first] == nil { scope = owners[id] }
+                var target = scopes[scope]?[first]
+                for part in path.dropFirst() { target = target.flatMap { scopes[$0]?[part] } }
+                dependencies[declaration.id, default: [:]][name] = target
             }
         }
         while !waiting.isEmpty {
@@ -171,7 +175,7 @@ extension Gate {
         var result: Set<String> = []
         for member in declaration.memberBlock.members {
             if let variable = member.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.refinement),
-                let type = variable.bindings.first?.typeAnnotation?.type.as(IdentifierTypeSyntax.self)?.name.text {
+                let resultType = variable.bindings.first?.typeAnnotation?.type, let type = refinementTarget(resultType) {
                 result.insert(type)
                 continue
             }

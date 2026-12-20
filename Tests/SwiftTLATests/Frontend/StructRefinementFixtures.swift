@@ -28,13 +28,13 @@ struct DelayedCounter {
         pending = false
     }
 
-    @Refinement var progress: UnitCounter.State { .init(count: count) }
+    @Refinement var progress: UnitCounter { UnitCounter(count: count) }
 
     @TLAName("Steps") @Refinement(behavior: .initialAndNext)
-    var steps: UnitCounter.State { UnitCounter.State(count: count) }
+    var steps: UnitCounter { UnitCounter(count: count) }
 
     @TLAName("Wrong") @Refinement(behavior: .initialAndNext)
-    var wrong: UnitCounter.State { .init(count: count * 2) }
+    var wrong: UnitCounter { UnitCounter(count: count * 2) }
 }
 
 @TLAModel
@@ -91,7 +91,7 @@ struct MixedProjectionCounter {
     }
 
     @TLAName("Plain") @Refinement(behavior: .initialAndNext)
-    var plain: UnitCounter.State { .init(count: number) }
+    var plain: UnitCounter { UnitCounter(count: number) }
 
     @TLAName("Phased") @Refinement(behavior: .initialAndNext)
     var phased: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: pending) }
@@ -124,7 +124,7 @@ struct TaggedRefinementSource {
     @Action mutating func receive() { message = .value(amount: 3) }
 
     @TLAName("Mapped") @Refinement(behavior: .initialAndNext)
-    var mapped: TaggedRefinementTarget.State {
-        .init(message: SwiftTLA.formalProjection(message))
+    var mapped: TaggedRefinementTarget {
+        TaggedRefinementTarget(message: SwiftTLA.formalProjection(message))
     }
 }

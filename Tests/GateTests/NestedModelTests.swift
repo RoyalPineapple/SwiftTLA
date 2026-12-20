@@ -35,3 +35,26 @@ struct NestedModelTests {
         #expect(result.diagnostics.first?.message.contains("cannot be a member") == true)
     }
 }
+
+extension NestedModelTests {
+    @Test func aQualifiedRefinementUsesTheDeclaredOwner() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Concrete {
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+                @Refinement var simpler: Outer.Inner { Outer.Inner(value: value) }
+            }
+            @TLAModel struct Outer {
+                @TLAModel struct Inner {
+                    private(set) var value = 0
+                    @Action mutating func tick() { value += 1 }
+                }
+                private(set) var count = 0
+                @Action mutating func tick() { count += 1 }
+            }
+            """, file: "Nested.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let concrete = try #require(result.models.first).exported()
+        #expect(concrete.tla.contains("INSTANCE Inner WITH"))
+    }
+}

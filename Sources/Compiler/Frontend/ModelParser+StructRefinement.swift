@@ -62,10 +62,9 @@ extension ParserSession {
         let instance = "RefinementTarget_" + identifier.sourceIdentifierName
         let configPath = "generatedModelInstances.\(instance)"
         let statePath = "generatedRefinements.\(name)"
-        let parameters = try projectionFields(projection.configuration, path: configPath + ".bindings")
         let mappings = try projectionFields(projection.state, path: statePath + ".mappings")
         components.generatedModelInstances.append(ParsedGeneratedModelInstance(
-            name: instance, targetModelType: projection.model + ".Machine", fieldBindings: parameters))
+            name: instance, targetModelType: projection.model + ".Machine", fieldBindings: []))
         components.generatedRefinements.append(ParsedGeneratedModelRefinement(name: name,
             reference: .init(name: name, displayLabel: displayLabel),
             instanceName: instance, behavior: behavior, fieldMappings: mappings, destination: projection.destination))
@@ -109,56 +108,23 @@ extension ParserSession {
 private struct StateProjection {
     let model: String
     let destination: RefinementDestination
-    let configuration: LabeledExprListSyntax
     let state: LabeledExprListSyntax
 
     init(result: TypeSyntax, expression: ExprSyntax) throws(SourceParseDiagnostic) {
         if let call = Gate.refinementInitializer(result: result, expression: expression) {
             model = result.trimmedDescription
             destination = .model
-            configuration = []
             state = call.arguments
-        } else if let tuple = result.as(TupleTypeSyntax.self) {
-            guard tuple.elements.map({ $0.firstName?.text }) == ["configuration", "state"],
-                  let first = tuple.elements.first, let last = tuple.elements.last,
-                  let target = Self.owner(of: last.type, role: "State"),
-                  Self.owner(of: first.type, role: "Configuration") == target,
-                  let values = expression.as(TupleExprSyntax.self)?.elements, values.count == 2,
-                  let config = values.first, let projected = values.last,
-                  config.label?.text == nil || config.label?.text == "configuration",
-                  projected.label?.text == nil || projected.label?.text == "state" else {
-                throw .init(message: "Return (configuration: Model.Configuration, state: Model.State) for one target.", source: result)
-            }
-            model = target
-            destination = .state
-            let value: ExprSyntax
-            if let attempt = config.expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
-                value = attempt.expression
-            } else {
-                value = config.expression
-            }
-            configuration = try Self.arguments(value, type: target + ".Configuration")
-            state = try Self.arguments(projected.expression, type: target + ".State")
         } else {
-            if let target = Self.owner(of: result, role: "State") {
-                model = target
-                destination = .state
-            } else if let member = result.as(MemberTypeSyntax.self), member.name.text == "RefinementState",
-                      let target = Self.owner(of: member.baseType, role: "Machine") {
-                model = target
-                destination = .refinementState
-            } else {
+            guard let member = result.as(MemberTypeSyntax.self), member.name.text == "RefinementState",
+                  let machine = member.baseType.as(MemberTypeSyntax.self), machine.name.text == "Machine" else {
                 throw .init(message: "Construct the declared refinement type directly with every setting and state property, "
                     + "as in `Target(limit: limit, count: value)`.", source: result)
             }
-            configuration = []
+            model = machine.baseType.trimmedDescription
+            destination = .refinementState
             state = try Self.arguments(expression, type: result.trimmedDescription)
         }
-    }
-
-    private static func owner(of type: TypeSyntax, role: String) -> String? {
-        guard let member = type.as(MemberTypeSyntax.self), member.name.text == role else { return nil }
-        return member.baseType.trimmedDescription
     }
 
     private static func arguments(_ expression: ExprSyntax, type: String) throws(SourceParseDiagnostic) -> LabeledExprListSyntax {

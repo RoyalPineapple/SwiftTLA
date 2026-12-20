@@ -226,12 +226,12 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)
-    var inner: (configuration: InternalMemoryModel.Configuration, state: InternalMemoryModel.State) {
-        get throws {
-            (configuration: .init(processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
-                                      values: SwiftTLA.formalProjection(values), noValue: SwiftTLA.formalProjection(noValue)),
-             state: .init(memory: SwiftTLA.formalProjection(omem), requestPhase: SwiftTLA.formalProjection(octl),
-                          messageBuffer: SwiftTLA.formalProjection(buffer), memoryInterface: SwiftTLA.formalProjection(memoryInterface)))
-        }
+    var inner: InternalMemoryModel {
+        InternalMemoryModel(
+            processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
+            values: SwiftTLA.formalProjection(values), noValue: SwiftTLA.formalProjection(noValue),
+            memory: SwiftTLA.formalProjection(omem), requestPhase: SwiftTLA.formalProjection(octl),
+            messageBuffer: SwiftTLA.formalProjection(buffer), memoryInterface: SwiftTLA.formalProjection(memoryInterface)
+        )
     }
 }
