@@ -35,7 +35,7 @@ struct LivenessOrchestrationTests {
     func checksPruningClaims() throws {
         typealias Pruning = SwiftTLA.ComponentPruning
         let config = Pruning.Configuration(nodeCount: 3)
-        let report = try Pruning.Machine.ValidationScenario.run("pruning", configuration: config,
+        let report = try CheckRequest<Pruning.Machine>("pruning", configuration: config,
             checking: Set(Pruning.Machine.Property.allCases)).checkReport(maximumStates: 20_000)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
@@ -91,7 +91,7 @@ struct LivenessOrchestrationTests {
     func checksCandidateClaims() throws {
         typealias Control = SwiftTLA.LassoCandidateControl
         for required in [false, true] {
-            let report = try Control.Machine.ValidationScenario.run("candidates", configuration: .init(componentSizes: [1, 1],
+            let report = try CheckRequest<Control.Machine>("candidates", configuration: .init(componentSizes: [1, 1],
                 initialCount: 1, requiresPrefix: required, requiredPrefixCount: 1),
                 checking: Set(Control.Machine.Property.allCases)).checkReport(maximumStates: 10_000)
             guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); continue }
@@ -103,10 +103,10 @@ struct LivenessOrchestrationTests {
     func checksSearchControlsWithTLC() throws {
         typealias Pruning = SwiftTLAEngineModels.ComponentPruning
         typealias Control = SwiftTLAEngineModels.LassoCandidateControl
-        let pruning = Pruning.Machine.ValidationScenario.run("componentPruning", configuration: .init(nodeCount: 2),
+        let pruning = CheckRequest<Pruning.Machine>("componentPruning", configuration: .init(nodeCount: 2),
             checking: Set(Pruning.Machine.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(pruning, declaration: "ComponentPruning", id: "component-pruning")
-        let candidates = Control.Machine.ValidationScenario.run("lassoCandidates", configuration: .init(componentSizes: [1],
+        let candidates = CheckRequest<Control.Machine>("lassoCandidates", configuration: .init(componentSizes: [1],
             initialCount: 1, requiresPrefix: true, requiredPrefixCount: 1),
             checking: Set(Control.Machine.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(candidates, declaration: "LassoCandidateControl", id: "lasso-candidate-control")

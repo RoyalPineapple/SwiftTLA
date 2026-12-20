@@ -41,7 +41,7 @@ struct StructActionConstraintTests {
         try application.send(.step)
         #expect(application.state.count == 3)
 
-        let report = try Model.Machine.ValidationScenario.run("all", checking: [], deadlock: nil)
+        let report = try CheckRequest<Model.Machine>("all", checking: [], deadlock: nil)
             .checkReport(maximumStates: 8)
         #expect(report.coverage.context.actionConstraintNames == ["belowThree", "Steady"])
         #expect(report.description.contains("action constraint belowThree, Steady"))

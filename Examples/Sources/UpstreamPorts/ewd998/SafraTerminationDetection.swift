@@ -102,16 +102,3 @@ package struct SafraTerminationDetectionModel {
                 || token.color == .black)
     }
 }
-
-package enum SafraTerminationDetectionChecks {
-    package typealias Run = SafraTerminationDetectionModel.Machine.ValidationScenario
-
-    package static var small: Run {
-        get throws {
-            .run("Small",
-                     configuration: .init(n: 3),
-                     checking: [.TypeOK, .TerminationDetection, .Inv],
-                     deadlock: nil)
-        }
-    }
-}

@@ -9,7 +9,7 @@ struct StructQuantifiedTemporalTests {
         let model = try compiledFixture(TemporalMembers.self, in: "StructQuantifiedTemporalFixtures.swift")
         let populations: [Set<Int>] = [[], [1], [1, 2]]
         for members in populations {
-            let scenario = TemporalMembers.Machine.ValidationScenario.run("Members",
+            let scenario = CheckRequest<TemporalMembers.Machine>("Members",
                 configuration: .init(members: members), checking: [.EveryMember], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 2)
             let result = try #require(graph.temporalResults[.EveryMember])

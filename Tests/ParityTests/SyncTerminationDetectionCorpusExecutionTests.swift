@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -43,7 +44,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
 
     @Test("the published seven-node scenario checks the complete graph and all selected properties")
     func publishedScenario() throws {
-        let scenario = try #require(SyncTerminationDetectionChecks.scenarios.first)
+        let scenario = try #require(SyncTerminationDetectionChecks.scenarios.map(\.request).first)
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)
@@ -64,7 +65,7 @@ struct SyncTerminationDetectionCorpusExecutionTests {
 
     @Test("the annotation wrapper reuses the seven-node machine with its selected invariants")
     func annotationWrapperConfiguration() throws {
-        let scenarios = SyncTerminationDetectionChecks.scenarios
+        let scenarios = SyncTerminationDetectionChecks.scenarios.map(\.request)
         let scenario = try #require(scenarios.first { $0.name == "APSyncTerminationDetection" })
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

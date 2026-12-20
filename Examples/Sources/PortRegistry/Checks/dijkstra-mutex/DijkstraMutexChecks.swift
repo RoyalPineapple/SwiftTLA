@@ -1,15 +1,17 @@
 import SwiftTLA
+import UpstreamParity
+import UpstreamPorts
 
 package enum DijkstraMutexChecks {
-    package typealias Run = DijkstraMutexModel.Machine.ValidationScenario
+    package typealias Run = PortCheck<DijkstraMutexModel.Machine>
 
     private static func safety(_ name: String, _ configuration: DijkstraMutexModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.MutualExclusion])
+        .init(name, configuration: configuration, checking: [.MutualExclusion])
     }
 
     private static func liveness(_ name: String, _ configuration: DijkstraMutexModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.MutualExclusion, .DeadlockFreedom],
-             fairness: .NonCriticalMayStutter)
+        .init(name, configuration: configuration, checking: [.MutualExclusion, .DeadlockFreedom],
+             fairness: "NonCriticalMayStutter")
     }
 
     package static let fourProcessSafety = safety("Safety4Processors", .init(processes: [.one, .two, .three, .four]))

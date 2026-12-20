@@ -39,7 +39,7 @@ struct VariantPatternContractTests {
         try machine.send(.decide)
         #expect(machine.state.msgs.contains(.commit))
 
-        let graph = try Model.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<Model.Machine>(
             "patterns", checking: Set(Model.Machine.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 10)

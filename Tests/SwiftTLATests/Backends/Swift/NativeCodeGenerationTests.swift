@@ -550,11 +550,12 @@ struct NativeCodeGenerationTests {
                           "CompiledState", "CompiledValue", "Decoder", "_GeneratedMachineStorage"] {
             #expect(!generated.contains(forbidden), "Execution unexpectedly references \(forbidden)")
         }
-        // The validation scenario and the formal call table are the export surface, not execution. A model holding this
-        // one names its actions by the same table, as a wire's delivery does (`_systemFormalCall`).
-        let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_systemFormalCall"]
+        // The checker hooks, view keys and the formal call table are the export surface, not execution. A model holding
+        // this one names its actions by the same table (`_systemFormalCall`).
+        let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_search", "_capture", "_viewProjection",
+                                          "_formalInteractions", "_checkInteractions", "__swifttlaInteractionProjection", "_systemFormalCall"]
         let execution = members.filter {
-            if let scenario = $0.as(StructDeclSyntax.self) { return scenario.name.text != "ValidationScenario" }
+            if let scenario = $0.as(StructDeclSyntax.self) { return !scenario.name.text.hasPrefix("__SwiftTLAViewKey") }
             guard let function = $0.as(FunctionDeclSyntax.self) else { return true }
             return !exportMethods.contains(function.name.text)
         }.map(\.description).joined(separator: "\n")

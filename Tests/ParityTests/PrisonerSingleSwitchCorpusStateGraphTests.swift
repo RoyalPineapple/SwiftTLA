@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import SwiftTLA
 struct PrisonerSingleSwitchCorpusStateGraphTests {
     @Test("solo configurations retain the empty signalling function and every selected check", arguments: [false, true])
     func solo(lightUnknown: Bool) throws {
-        let scenarios = PrisonerSingleSwitchChecks.scenarios
+        let scenarios = PrisonerSingleSwitchChecks.scenarios.map(\.request)
         let scenario = scenarios[lightUnknown ? 3 : 2]
         let initial = try scenario.initialMachines()
         let signalled = try #require(TLAStateProjection.Token(validating: "signalled"))
@@ -22,12 +23,12 @@ struct PrisonerSingleSwitchCorpusStateGraphTests {
 
     @Test("three-prisoner configurations preserve complete graphs and every selected check", arguments: [false, true])
     func threePrisoners(lightUnknown: Bool) throws {
-        let scenario = PrisonerSingleSwitchChecks.scenarios[lightUnknown ? 1 : 0]
+        let scenario = PrisonerSingleSwitchChecks.scenarios.map(\.request)[lightUnknown ? 1 : 0]
         try check(scenario, initialCount: lightUnknown ? 2 : 1,
             states: lightUnknown ? 62 : 16, edges: lightUnknown ? 186 : 48)
     }
 
-    private func check(_ scenario: PrisonerSingleSwitchModel.Machine.ValidationScenario,
+    private func check(_ scenario: CheckRequest<PrisonerSingleSwitchModel.Machine>,
         initialCount: Int, states: Int, edges: Int) throws {
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

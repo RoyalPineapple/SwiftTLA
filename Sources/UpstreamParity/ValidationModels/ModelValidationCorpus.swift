@@ -50,11 +50,11 @@ private let fixtureRefinementSources = [
 private let comparisonFixtures: [PortModel] = [
     .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: {
         typealias Machine = StringLiteralModel.Machine
-        return [Machine.ValidationScenario.run("StringLiterals", checking: Set(Machine.Property.allCases))]
+        return [CheckRequest<Machine>("StringLiterals", checking: Set(Machine.Property.allCases))]
     }),
     .init(id: "action-references", file: "ValidationModels/ActionReferencesModel.swift", scenarios: {
         typealias Machine = ActionReferencesModel.Machine
-        return [Machine.ValidationScenario.run("ActionReferences", checking: Set(Machine.Property.allCases))]
+        return [CheckRequest<Machine>("ActionReferences", checking: Set(Machine.Property.allCases))]
     })
 ]
 private var upstreamModelRegistrations: [PortModel] { comparisonFixtures + PortCatalog.current.models }

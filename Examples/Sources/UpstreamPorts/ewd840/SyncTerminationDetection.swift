@@ -50,19 +50,3 @@ package struct SyncTerminationDetectionModel {
 
     @TLAName("Liveness") @Temporal var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
-
-package enum SyncTerminationDetectionChecks {
-    package typealias Run = SyncTerminationDetectionModel.Machine.ValidationScenario
-
-    package static var syncTerminationDetection: Run {
-        .run("SyncTerminationDetection",
-                 configuration: .init(nodeCount: 7),
-                 checking: [.TypeOK, .TDCorrect, .Quiescence, .Liveness])
-    }
-
-    package static var apSyncTerminationDetection: Run {
-        .run("APSyncTerminationDetection", configuration: .init(nodeCount: 7), checking: [.TypeOK, .TDCorrect], behavior: .initialAndNext)
-    }
-
-    package static var scenarios: [Run] { [syncTerminationDetection, apSyncTerminationDetection] }
-}

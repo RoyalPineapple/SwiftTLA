@@ -6,7 +6,7 @@ import Testing
 struct ConfiguredMemberTests {
     @Test("A model's configuration builds its members, and the check follows it", arguments: [(2, 3), (3, 4)])
     func configurationReachesMembers(ticks: Int, states: Int) throws {
-        let report = try CountedTicks.Machine.ValidationScenario.run("ticks", configuration: .init(ticks: ticks),
+        let report = try CheckRequest<CountedTicks.Machine>("ticks", configuration: .init(ticks: ticks),
             checking: Set(CountedTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -28,7 +28,7 @@ struct ConfiguredMemberTests {
 
     @Test("Members built with literals need no configuration of the model holding them")
     func literalMembers() throws {
-        let report = try LiteralTicks.Machine.ValidationScenario.run("literal",
+        let report = try CheckRequest<LiteralTicks.Machine>("literal",
             checking: Set(LiteralTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")

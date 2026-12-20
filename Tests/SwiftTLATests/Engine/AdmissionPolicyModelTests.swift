@@ -69,7 +69,7 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: view, actionPermitted: view, stateAdmitted: view,
             knownIdentity: view, redirected: view, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        let report = try AdmissionPolicy.Machine.ValidationScenario.run("admission", configuration: config,
+        let report = try CheckRequest<AdmissionPolicy.Machine>("admission", configuration: config,
             checking: Set(AdmissionPolicy.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 20)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("Admission verification failed: \(report)"); return }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)

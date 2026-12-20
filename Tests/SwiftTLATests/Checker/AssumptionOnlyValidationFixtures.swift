@@ -7,11 +7,19 @@ struct AssumptionOnlyFixture: Sendable {
 
     @Assumption var even: Bool { limit % 2 == 0 }
 
-    static func scenarios() throws -> [ValidationScenario] {
+}
+
+extension AssumptionOnlyFixture {
+    static func scenarios() throws -> [AssumptionCheck] {
         [
-            .init(name: "even", displayName: "Even value", configuration: try .init(limit: 2)),
-            .init(name: "odd", displayName: "Odd value", configuration: try .init(limit: 3))
+            check("even", label: "Even value", try .init(limit: 2)),
+            check("odd", label: "Odd value", try .init(limit: 3))
         ]
+    }
+
+    private static func check(_ name: String, label: String, _ configuration: Configuration) -> AssumptionCheck {
+        .init(name, label: label, model: _modelDeclarationName, compilationIdentity: _compilationIdentity,
+              parameters: { try configuration.formalParameters() }, evaluate: { try evaluateAssumptions(configuration: configuration) })
     }
 }
 
@@ -24,10 +32,15 @@ struct PrintedAssumptionFixture: Sendable {
         (limit == 2 && printValue(limit)) || printValue("No solution", returning: limit) == 3
     }
 
-    static func scenarios() throws -> [ValidationScenario] {
-        [
-            .init(name: "solution", configuration: .init(limit: 2)),
-            .init(name: "fallback", configuration: .init(limit: 3))
-        ]
+}
+
+extension PrintedAssumptionFixture {
+    static func scenarios() throws -> [AssumptionCheck] {
+        [check("solution", .init(limit: 2)), check("fallback", .init(limit: 3))]
+    }
+
+    private static func check(_ name: String, _ configuration: Configuration) -> AssumptionCheck {
+        .init(name, model: _modelDeclarationName, compilationIdentity: _compilationIdentity,
+              parameters: { try configuration.formalParameters() }, evaluate: { try evaluateAssumptions(configuration: configuration) })
     }
 }

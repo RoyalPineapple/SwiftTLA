@@ -1,4 +1,5 @@
 import Foundation
+import PortRegistry
 import PortTestScope
 import SwiftTLA
 import Testing
@@ -8,7 +9,7 @@ import UpstreamPorts
 @Suite(PublishedPortsScope())
 struct BakeryPopulationBoundaryTests {
     private typealias Machine = BakeryModel.Machine
-    private static let zero = Machine.ValidationScenario.run("ZeroProcess",
+    private static let zero = CheckRequest<Machine>("ZeroProcess",
         configuration: .init(processCount: 0, maximumNatural: 0), checking: [.MutualExclusion, .TypeOK, .Inv],
         deadlock: nil)
     private static let invariantNames: Set<String> = ["MutualExclusion", "TypeOK", "Inv"]
@@ -46,7 +47,7 @@ struct BakeryPopulationBoundaryTests {
 
     @Test("One Bakery process retains its member, weak fairness and ordered process labels")
     func onePopulationNative() throws {
-        let scenario = BakeryChecks.oneProcess
+        let scenario = BakeryChecks.oneProcess.request
         let starts = try scenario.initialMachines()
         #expect(starts.count == 1)
         let graph = try scenario.explore(maximumStates: 128, stateComparison: .exact)
@@ -96,7 +97,7 @@ struct BakeryPopulationBoundaryTests {
         }
 
         // Walk from Init to e3: ncs, then e1 and e2 complete. With no peer, the stored maximum stays 0.
-        var start = try #require(try BakeryChecks.oneProcess.initialMachines().first)
+        var start = try #require(try BakeryChecks.oneProcess.request.initialMachines().first)
         let scan = BakeryModel.Action.findMaximum(process: 1)
         let choose = BakeryModel.Action.chooseTicket(process: 1)
         let finish = BakeryModel.Action.finishChoosing(process: 1)
@@ -135,7 +136,7 @@ struct BakeryPopulationBoundaryTests {
     @Test("Pinned TLC matches complete configured Bakery graphs for zero and one process",
           .enabled(if: pinnedTLCIsInstalled), arguments: [0, 1])
     func configuredPopulationMatchesTLC(population: Int) throws {
-        let scenario = population == 0 ? Self.zero : BakeryChecks.oneProcess
+        let scenario = population == 0 ? Self.zero : BakeryChecks.oneProcess.request
         let rendered = try renderCorpusValidation(scenario, root: packageRoot())
         let configuration = try #require(rendered.tlaBundle.root.cfg)
         #expect(configuration.contains("N = \(population)"))

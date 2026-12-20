@@ -19,14 +19,14 @@ struct SelectedChecksModel {
     @TLAName("Reached") @Reachable var reached: Bool { value == 1 }
     @TLAName("StaysZero") @Temporal var staysZero: TemporalProperty { .always(value == 0) }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
+    static func scenarios() -> [CheckRequest<Machine>] {
         [
-            .run("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
-            .run("Selected", checking: [.Safe, .Reached], deadlock: nil, expectations: [
+            .init("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
+            .init("Selected", checking: [.Safe, .Reached], deadlock: nil, interactions: .init([
                 .init("advancesFromZero", sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)),
                 .init("rejectsAfterAdvance", sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor)
-            ]),
-            .run("graphOnly", label: "Graph only", checking: [], deadlock: nil)
+            ])),
+            .init("graphOnly", label: "Graph only", checking: [], deadlock: nil)
         ]
     }
 }
@@ -50,7 +50,7 @@ struct UnselectedPredicateModel {
     @TLAName("UndefinedGoal") @Reachable var undefinedGoal: Bool { 1 / divisor == 0 }
     @TLAName("UndefinedTemporal") @Temporal var undefinedTemporal: TemporalProperty { .always(1 / divisor == 0) }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
     }
 }

@@ -11,7 +11,10 @@ struct UnboundedLocalRecursionFixture: Sendable {
 
     @Assumption var sum: Bool { Self.sumTo(4) == 10 }
 
-    static func scenarios() throws -> [ValidationScenario] {
-        [.init(name: "sum")]
+}
+
+extension UnboundedLocalRecursionFixture {
+    static func scenarios() throws -> [AssumptionCheck] {
+        [.init("sum", model: _modelDeclarationName, compilationIdentity: _compilationIdentity, evaluate: { try evaluateAssumptions() })]
     }
 }

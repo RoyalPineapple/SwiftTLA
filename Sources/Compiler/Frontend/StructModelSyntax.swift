@@ -111,6 +111,7 @@ package struct StructModelSyntax {
         facts.actionConstraintNames = properties.filter { $0.role == .actionConstraint }.map(\.name)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         facts.views = claimProperties(.stateView)
+        facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = Dictionary(properties.filter { [.invariant, .reachable, .temporal].contains($0.role) }
             .compactMap { property -> (String, String)? in
                 if let method = property.declaration.as(FunctionDeclSyntax.self) {
@@ -758,14 +759,14 @@ package struct StructModelSyntax {
             let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) ?? []
             var name = identifier.sourceIdentifierName
             switch role {
-            case .invariant, .reachable, .temporal, .stateView, .symmetry, .actionConstraint:
+            case .invariant, .reachable, .temporal, .stateView, .symmetry, .actionConstraint, .fairness:
                 // A claim is named by its property. `@TLAName("Name")` gives it another name in TLA+.
                 if let leftover = writtenName(in: attribute, owner: "claim", by: "property") { throw leftover }
                 guard arguments.isEmpty else {
                     throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }
                 name = try Self.formalName(in: attributes, swiftName: name)
-            case .assumption, .constraint, .fairness:
+            case .assumption, .constraint:
                 guard arguments.isEmpty else {
                     throw SourceParseDiagnostic(message: "@\(kind) takes no arguments.", source: attribute)
                 }

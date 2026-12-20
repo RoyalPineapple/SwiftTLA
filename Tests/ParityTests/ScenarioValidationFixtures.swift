@@ -12,10 +12,10 @@ struct DeadlockScenarios {
 
     @TLAName("wait") @Step private mutating func wait() throws { try #when(value < 0) }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
+    static func scenarios() -> [CheckRequest<Machine>] {
         [
-            .run("unexpectedDeadlock", label: "Unexpected deadlock", checking: []),
-            .run("expectedDeadlock", label: "Expected deadlock", checking: [], deadlock: .violated)
+            .init("unexpectedDeadlock", label: "Unexpected deadlock", checking: []),
+            .init("expectedDeadlock", label: "Expected deadlock", checking: [], deadlock: .violated)
         ]
     }
 }
@@ -23,8 +23,8 @@ struct DeadlockScenarios {
 struct IncompleteCounterScenario: ModelValidationScenario {
     typealias Machine = ConfiguredCounter.Machine
     typealias Property = ConfiguredCounter.Machine.Property
-    let original: ConfiguredCounter.Machine.ValidationScenario
-    static var modelDeclarationName: String { ConfiguredCounter.Machine.ValidationScenario.modelDeclarationName }
+    let original: CheckRequest<ConfiguredCounter.Machine>
+    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter.Machine>.modelDeclarationName }
     var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }
@@ -50,7 +50,7 @@ struct InitialFailureWithSiblingModel {
 
     @TLAName("stay") @Step private mutating func stay() {}
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("validation", label: "Initial outcomes", checking: [])]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("validation", label: "Initial outcomes", checking: [])]
     }
 }

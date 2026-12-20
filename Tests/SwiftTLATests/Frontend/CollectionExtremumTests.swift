@@ -86,7 +86,7 @@ struct CollectionExtremumTests {
     @Test("The checked graph has the hand-counted states and keeps every invariant")
     func checkedGraphMatchesTheHandCount() throws {
         _ = try compiledFixture(CollectionExtremes.self, in: Self.fixture)
-        let graph = try CollectionExtremes.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<CollectionExtremes.Machine>(
             "extremes", checking: Set(CollectionExtremes.Machine.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.states.count == 9)

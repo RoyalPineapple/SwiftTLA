@@ -89,23 +89,3 @@ package struct APParallelReachabilityModel {
             }
     }
 }
-
-package enum APParallelReachabilityChecks {
-    package typealias Run = APParallelReachabilityModel.Machine.ValidationScenario
-
-    private static func check(_ name: String, _ configuration: APParallelReachabilityModel.Configuration) -> Run {
-        .run(name, configuration: configuration, checking: [.Inv], behavior: .initialAndNext)
-    }
-
-    package static var scenarios: [Run] {
-        get throws {
-            let nodes: Set<String> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
-            let neighbors = TotalMap(keys: nodes) { node in nodes.subtracting([node]) }
-            return [
-                check("APParReach", .init(nodes: nodes, workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE", successors: neighbors)),
-                check("DirectedPath", .init(nodes: ["start", "end"], workers: ["worker"], root: "start",
-                                            successors: TotalMap(["start": ["end"], "end": []])))
-            ]
-        }
-    }
-}

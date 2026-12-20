@@ -19,10 +19,10 @@ package struct LabelledPropertyClaims {
     @Temporal @TLAName(label: "Safety / progress") var stable: TemporalProperty { .eventuallyAlways(value == 0) }
     @Temporal @TLAName(label: "Safety / progress") var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
+    package static func scenarios() -> [CheckRequest<Machine>] {
         [
-            .run("All", label: "Shared scenario", checking: Set(Machine.Property.allCases), expectingViolations: [.safe, .eventually]),
-            .run("Selected", label: "Shared scenario", checking: [.reachable, .always])
+            .init("All", label: "Shared scenario", checking: Set(Machine.Property.allCases), expectingViolations: [.safe, .eventually]),
+            .init("Selected", label: "Shared scenario", checking: [.reachable, .always])
         ]
     }
 }

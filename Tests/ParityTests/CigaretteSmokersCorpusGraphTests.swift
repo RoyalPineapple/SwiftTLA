@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -8,7 +9,7 @@ import Testing
 struct CigaretteSmokersCorpusGraphTests {
     @Test("each smoker can start and the dealer can make each configured offer")
     func checksConfiguredOffers() throws {
-        let scenarios = CigaretteSmokersChecks.scenarios
+        let scenarios = CigaretteSmokersChecks.scenarios.map(\.request)
         #expect(Set(scenarios.map(\.name)) == ["CigaretteSmokers", "APCigaretteSmokers", "TwoIngredients"])
         for scenario in scenarios {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -44,7 +44,7 @@ struct LinkedMemberTests {
 
     @Test("The check takes a second press while the first ring is still in flight")
     func checkInterleaves() throws {
-        let report = try LinkedDoorbell.Machine.ValidationScenario.run("peer",
+        let report = try CheckRequest<LinkedDoorbell.Machine>("peer",
             checking: Set(LinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")

@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
@@ -29,7 +30,7 @@ struct ChannelCorpusStateGraphTests {
 
     @Test("Channel configurations retain complete graphs, invariants, deadlock checks, and formal value tags")
     func preservesConfiguredGraphs() throws {
-        let scenarios = ChannelChecks.scenarios
+        let scenarios = ChannelChecks.scenarios.map(\.request)
         #expect(scenarios.map(\.name) == ["Upstream", "APChannel", "MixedData"])
         for scenario in scenarios {
             let count = scenario.configuration.dataValues.count

@@ -6,7 +6,7 @@ import Testing
 struct StructEnablednessTests {
     @Test("Each action is asked about with its arguments, and the method named next is one action")
     func enabledSteps() throws {
-        let scenario = EnablednessCounter.Machine.ValidationScenario.run("Counter", checking: [.Available, .Progress], deadlock: nil)
+        let scenario = CheckRequest<EnablednessCounter.Machine>("Counter", checking: [.Available, .Progress], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 4)
         #expect(graph.states.map(\.state.value) == [0, 2, 3])
         #expect(graph.edgeCount == 2)

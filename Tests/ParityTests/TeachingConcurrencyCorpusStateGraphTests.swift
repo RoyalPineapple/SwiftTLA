@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import SwiftTLA
 struct TeachingConcurrencyCorpusStateGraphTests {
     @Test("The five-process Simple configuration checks its complete graph and three invariants")
     func configuredSimple() throws {
-        let scenario = TeachingSimpleChecks.published
+        let scenario = TeachingSimpleChecks.published.request
         #expect(scenario.name == "simpleValidation")
         #expect(scenario.displayName == "Simple")
         let start = try #require(try scenario.initialMachines().first)
@@ -37,7 +38,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("The eight-process SimpleRegular configuration checks its complete graph and three invariants")
     func configuredSimpleRegular() throws {
-        let scenario = TeachingSimpleRegularChecks.published
+        let scenario = TeachingSimpleRegularChecks.published.request
         #expect(scenario.name == "simpleRegularValidation")
         #expect(scenario.displayName == "SimpleRegular")
         let start = try #require(try scenario.initialMachines().first)

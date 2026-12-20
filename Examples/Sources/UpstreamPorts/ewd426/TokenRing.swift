@@ -50,16 +50,3 @@ package struct TokenRingModel {
 
     @TLAName("Stab") @Temporal var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
 }
-
-package enum TokenRingChecks {
-    package typealias Run = TokenRingModel.Machine.ValidationScenario
-
-    package static let sixNodes: Run = .run("sixNodes",
-                    configuration: .init(nodeCount: 6, counterModulus: 6),
-                    checking: [.TypeOK, .Stab],
-                    deadlock: nil)
-
-    package static let apTokenRing: Run = .run("APTokenRing", configuration: .init(nodeCount: 6, counterModulus: 6), checking: [.TypeOK])
-
-    package static let scenarios: [Run] = [sixNodes, apTokenRing]
-}

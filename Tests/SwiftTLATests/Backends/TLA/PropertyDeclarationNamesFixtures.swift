@@ -24,7 +24,7 @@ struct QualifiedPropertyClaims {
     @Temporal var stable: TemporalProperty { .eventuallyAlways(value == 0) }
     @Temporal var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
 
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("all", label: "All", checking: Set(Machine.Property.allCases))]
+    static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("all", label: "All", checking: Set(Machine.Property.allCases))]
     }
 }

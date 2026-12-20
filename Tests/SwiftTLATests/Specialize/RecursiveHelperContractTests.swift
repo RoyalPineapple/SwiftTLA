@@ -51,7 +51,7 @@ struct RecursiveHelperContractTests {
     /// balances with two entries, three with three, four with four, five with five; 14 states.
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try Ledger.Machine.ValidationScenario.run(
+        let graph = try CheckRequest<Ledger.Machine>(
             "ledger", checking: Set(Ledger.Machine.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 14)

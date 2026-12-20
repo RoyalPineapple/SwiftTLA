@@ -32,7 +32,7 @@ struct WitnessSelectionModelTests {
         // The ordering is prefix length, then cycle length, then states, then actions. The final candidate is tied.
         let keys = [[3, 1, 1, 1], [1, 2, 1, 1], [1, 1, 3, 1], [1, 1, 2, 3], [1, 1, 2, 1], [1, 1, 2, 1]]
         for candidates in [[], keys] {
-            let report = try WitnessSelection.Machine.ValidationScenario.run("witness selection",
+            let report = try CheckRequest<WitnessSelection.Machine>("witness selection",
                 configuration: .init(keys: candidates), checking: Set(WitnessSelection.Machine.Property.allCases))
                 .checkReport(maximumStates: 100)
             guard case .exhausted(let reached) = report.outcome else {

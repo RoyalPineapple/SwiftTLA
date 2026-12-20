@@ -11,9 +11,9 @@ struct AssumptionOnlyValidationTests {
         let evaluations = try scenarios.map { try $0.evaluateAssumptions() }
         #expect(evaluations.map(\.satisfied) == [true, false])
         #expect(evaluations.allSatisfy { $0.evaluatedValues.isEmpty })
-        for scenario in scenarios {
+        for (scenario, limit) in zip(scenarios, [2, 3]) {
             let rendered = try compiledFixture(AssumptionOnlyFixture.self, in: "AssumptionOnlyValidationFixtures.swift").render(validation: scenario)
-            #expect(rendered.tlaBundle.cfg == "CONSTANT limit = \(scenario.configuration.limit)\n")
+            #expect(rendered.tlaBundle.cfg == "CONSTANT limit = \(limit)\n")
             #expect(rendered.tlaBundle.tla.contains("ASSUME"))
             #expect(!rendered.tlaBundle.tla.contains("VARIABLES"))
             #expect(!rendered.tlaBundle.tla.contains("Init =="))

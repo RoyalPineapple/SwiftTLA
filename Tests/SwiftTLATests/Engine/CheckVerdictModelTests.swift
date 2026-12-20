@@ -49,7 +49,7 @@ struct CheckVerdictModelTests {
                 }
             }
         }
-        let report = try CheckVerdict.Machine.ValidationScenario.run("verdicts", configuration: .init(maximumRequirements: 3,
+        let report = try CheckRequest<CheckVerdict.Machine>("verdicts", configuration: .init(maximumRequirements: 3,
             claims: [.undetermined, .violated], deadlock: .present, stateLimit: true),
             checking: Set(CheckVerdict.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
         #expect(report.selectionSummary == .metWithinScope)

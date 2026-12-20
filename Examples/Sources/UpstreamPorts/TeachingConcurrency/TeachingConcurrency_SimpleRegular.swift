@@ -67,11 +67,3 @@ package struct TeachingSimpleRegularModel {
         } && correctOutcome
     }
 }
-
-package enum TeachingSimpleRegularChecks {
-    package typealias Run = TeachingSimpleRegularModel.Machine.ValidationScenario
-
-    package static let published = Run.run("simpleRegularValidation", label: "SimpleRegular", configuration: .init(processCount: 8), checking: [.Inv, .PCorrect, .TypeOK])
-
-    package static let fourProcesses = Run.run("FourProcesses", configuration: .init(processCount: 4), checking: [.Inv, .PCorrect, .TypeOK])
-}

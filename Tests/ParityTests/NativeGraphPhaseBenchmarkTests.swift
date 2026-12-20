@@ -1,4 +1,5 @@
 import Dispatch
+import PortRegistry
 import Foundation
 import Testing
 import UpstreamPorts
@@ -13,7 +14,7 @@ struct NativeGraphPhaseBenchmarkTests {
     @Test("Published EWD840 graph storage and query costs", .enabled(if: profileRequested))
     func ewd840GraphPhases() throws {
         typealias Machine = EWD840Model.Machine
-        let scenario = EWD840Checks.ewd840
+        let scenario = EWD840Checks.ewd840.request
         let starts = try scenario.initialMachines()
         let source = try #require(starts.first)
         let scopes = try scenario.fairnessConditions(on: source)

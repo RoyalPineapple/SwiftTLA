@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 @testable import UpstreamPorts
 import Foundation
 import Testing
@@ -52,7 +53,7 @@ struct GeneratedTLCOracleTests {
     @Test("expecting an invariant failure does not change TLC inputs or cache identity")
     func expectationsDoNotSelectOracleChecks() throws {
         let original = try #require(ConstantStateClaims.scenarios().first)
-        let changed = ConstantStateClaims.Machine.ValidationScenario.run(
+        let changed = CheckRequest<ConstantStateClaims.Machine>(
             original.name, label: original.displayName, configuration: original.configuration,
             checking: original.checking.properties, expectingViolations: [.absentWitness],
             deadlock: original.deadlockExpectation, checkingMode: original.checkingMode, behavior: original.behavior)
@@ -66,8 +67,8 @@ struct GeneratedTLCOracleTests {
 
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
-        let decisive = try DieHardestChecks.mcDieHardest
-        let exhaustive = DieHardestChecks.Run.run(decisive.name, configuration: decisive.configuration,
+        let decisive = try DieHardestChecks.mcDieHardest.request
+        let exhaustive = CheckRequest<DieHardestModel.Machine>(decisive.name, configuration: decisive.configuration,
             checking: [], expectingViolations: [.NotSolved])
         let pin = try testReferencePin()
         let decisiveBundle = try renderCorpusValidation(decisive).tlaBundle
@@ -82,14 +83,14 @@ struct GeneratedTLCOracleTests {
 
     @Test("sampled TLC evidence keys include trace count and maximum depth")
     func simulationLimitsChangeCacheIdentity() throws {
-        let configured = EWD840AnimationChecks.ewd840_anim
+        let configured = EWD840AnimationChecks.ewd840_anim.request
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+        let moreTraces = CheckRequest<EWD840AnimationModel.Machine>(configured.name, configuration: configured.configuration,
             checking: [], expectingViolations: [.AnimInv], deadlock: nil,
             checkingMode: .simulation(traces: 101, maximumDepth: 100))
-        let deeper = EWD840AnimationChecks.Run.run(configured.name, configuration: configured.configuration,
+        let deeper = CheckRequest<EWD840AnimationModel.Machine>(configured.name, configuration: configured.configuration,
             checking: [], expectingViolations: [.AnimInv], deadlock: nil,
             checkingMode: .simulation(traces: 100, maximumDepth: 101))
         #expect(base != (try GeneratedTLCOracle.cacheKey(

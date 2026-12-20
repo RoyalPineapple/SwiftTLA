@@ -58,12 +58,3 @@ package struct SimpleMathModel {
         } }
     }
 }
-
-package enum SimpleMathChecks {
-    package typealias Run = SimpleMathModel.ValidationScenario
-
-    package static let published = Run(name: "Upstream",
-        configuration: .init(a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g))
-    package static let repeatedAtom = Run(name: "RepeatedAtom",
-        configuration: .init(a: .a, b: .a, c: .c, d: .d, e: .e, f: .f, g: .g))
-}

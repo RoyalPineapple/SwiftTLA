@@ -48,6 +48,14 @@ struct ChildProcessCheckTests {
         #expect(report.fairnessAssumed?.first?.contains("advance") == true)
     }
 
+    @Test("a renamed fairness group is selected by its Swift key path")
+    func renamedFairness() async throws {
+        let report = try await #check(RenamedFairnessProfile.self, fairness: \.noProgressAssumption)
+        #expect(report.outcome == .held)
+        #expect(RenamedFairnessProfile.Machine._formalFairnessGroupNames == ["NoProgressAssumption"])
+        #expect(report.fairnessAssumed == [])
+    }
+
     @Test("a claim that claims: leaves out is not evaluated: its division by zero never runs")
     func selectionSkipsOtherClaims() async throws {
         let report = try await #check(DividingCounter.self, claims: \.belowThree)

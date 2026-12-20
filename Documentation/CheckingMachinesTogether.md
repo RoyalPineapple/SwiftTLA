@@ -326,11 +326,12 @@ count appeared. Each turn links to the Swift declarations that ran.
 | 2 | The linked chime receives `hear` once. Its count goes from zero to two. | `heard(count: 2)` to the parent |
 | 3 | The parent runs `chimeSaid(_:)` and confirms two chimes for one press. | Nothing |
 
-`#check` records a Swift Testing issue and returns the report. Use it to
-[run the same turns again](../Tests/TestingTests/ComposedCounterexampleTests.swift).
+`#check` records a Swift Testing issue and returns the report. For a test
+that deliberately reproduces the bug, name the expected violation with
+`failing:` and [run the same turns again](../Tests/TestingTests/ComposedCounterexampleTests.swift).
 
 ```swift
-let report = try await #check(BrokenDoorbell.self)
+let report = try await #check(BrokenDoorbell.self, failing: \.oneChimePerRing)
 let value = try report.replay(on: BrokenDoorbell.Machine.self)
 let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
 #expect(value.snapshot == actorValue.snapshot)

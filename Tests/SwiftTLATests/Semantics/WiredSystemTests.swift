@@ -5,7 +5,7 @@ import Testing
 struct WiredSystemTests {
     @Test("The pairing model, with its members at file scope: each answer is taken inside the step that asks")
     func pairingMatchesHandWrittenSystem() throws {
-        let report = try Pairing.Machine.ValidationScenario.run("pairing", checking: Set(Pairing.Machine.Property.allCases))
+        let report = try CheckRequest<Pairing.Machine>("pairing", checking: Set(Pairing.Machine.Property.allCases))
             .checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
@@ -137,8 +137,9 @@ struct WiredSystemTests {
 
             @main struct Client {
                 static func main() throws {
-                    let report = try Linked.Machine.ValidationScenario.run("linked",
-                        checking: Set(Linked.Machine.Property.allCases)).checkReport(maximumStates: 1_000)
+                    guard let start = try Linked.Machine.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(Linked.Machine.Property.allCases),
+                        checkDeadlock: true, maximumStates: 1_000)
                     print("\\(report)")
                 }
             }

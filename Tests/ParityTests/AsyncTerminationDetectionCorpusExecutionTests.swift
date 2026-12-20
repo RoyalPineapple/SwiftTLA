@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 import SwiftTLA
@@ -8,7 +9,7 @@ import SwiftTLA
 struct AsyncTerminationDetectionCorpusExecutionTests {
     @Test("the published four-node configuration retains all initial states and selected checks")
     func publishedConfiguration() throws {
-        let scenario = EWD998TerminationChecks.asyncTerminationDetection
+        let scenario = EWD998TerminationChecks.asyncTerminationDetection.request
         let run = try NativeScenarioRun(scenario, maximumStates: 50_000)
         try run.validateExpectations()
         #expect(run.coverage.coversCompleteScenario)

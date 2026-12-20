@@ -26,7 +26,7 @@ struct SymbolicRecordConstructionModel {
     }
 
     // The run stops at value 4, so the scenario selects no deadlock check.
-    static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("configured", label: "Configured", configuration: try .init(start: Payload(value: 2)), checking: [], deadlock: nil)]
+    static func scenarios() throws -> [CheckRequest<Machine>] {
+        [.init("configured", label: "Configured", configuration: try .init(start: Payload(value: 2)), checking: [], deadlock: nil)]
     }
 }

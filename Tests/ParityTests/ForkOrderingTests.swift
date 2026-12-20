@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import UpstreamPorts
 import Testing
 @testable import UpstreamParity
@@ -7,7 +8,7 @@ import Testing
 struct ForkOrderingTests {
     @Test("Odd seats start on the left and even seats start on the right")
     func firstFork() throws {
-        var table = try #require(ForkOrderingChecks.standard.initialMachines().first)
+        var table = try #require(ForkOrderingChecks.standard.request.initialMachines().first)
         #expect(Set(try table.successors().map { $0.action }) == [
             .takeLeft(seat: 1), .takeRight(seat: 2), .takeLeft(seat: 3),
             .takeRight(seat: 4), .takeLeft(seat: 5)
@@ -23,8 +24,8 @@ struct ForkOrderingTests {
     @Test("The animation keeps all fork transitions and selects no named claims")
     @MainActor
     func directModel() throws {
-        let standard = try NativeScenarioRun(ForkOrderingChecks.standard, maximumStates: 58)
-        let animation = try NativeScenarioRun(ForkOrderingChecks.animation, maximumStates: 58)
+        let standard = try NativeScenarioRun(ForkOrderingChecks.standard.request, maximumStates: 58)
+        let animation = try NativeScenarioRun(ForkOrderingChecks.animation.request, maximumStates: 58)
         try standard.validateExpectations()
         try animation.validateExpectations()
         let graph = try #require(standard.native.graph).graph

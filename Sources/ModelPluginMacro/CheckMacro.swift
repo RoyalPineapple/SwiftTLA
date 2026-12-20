@@ -25,6 +25,9 @@ public struct CheckMacro: ExpressionMacro {
         let model = base.trimmedDescription
         var configuration = ""
         var claims: [String] = []
+        var failing: [String] = []
+        var view = "nil"
+        var fairness = "nil"
         // The default of the macro declarations: the report names the limit the check ran with.
         var limit = "1_000_000"
         var label: String?
@@ -34,16 +37,24 @@ public struct CheckMacro: ExpressionMacro {
             switch label {
             case "configuration": configuration = "configuration: " + argument.expression.trimmedDescription
             case "claims": claims.append(try claimName(argument.expression, model: model))
+            case "failing": failing.append(try claimName(argument.expression, model: model))
+            case "view": view = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "view")).description
+            case "fairness":
+                fairness = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "fairness")).description
             case "maximumStates": limit = argument.expression.trimmedDescription
             default:
-                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:` and `maximumStates:`.")
+                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `view:`, "
+                    + "`fairness:` and `maximumStates:`.")
             }
         }
+        func literals(_ names: [String]) -> String {
+            "[" + names.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
+        }
         let name = StringLiteralExprSyntax(content: model).description
-        let names = "[" + claims.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
-        let site = "named: \(name), maximumStates: \(limit), " + location(of: node, in: context)
-        let child = "named: \(name), claims: \(names), maximumStates: \(limit), "
+        let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), " + location(of: node, in: context)
+        let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), view: \(view), "
+            + "fairness: \(fairness), maximumStates: \(limit), "
             + "{ try \(model).Machine.initialMachines(\(configuration)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
@@ -85,6 +96,16 @@ public struct CheckMacro: ExpressionMacro {
             return method.declName.baseName.text
         }
         throw CheckMacroError("Name a claim as `\\.property`, or a `@Temporal func` as `\(model).method`.")
+    }
+
+    /// The Swift name of the `@StateView` or `@Fairness` property `expression` names: `\.byParity` is `byParity`.
+    private static func propertyName(_ expression: ExprSyntax, of argument: String) throws -> String {
+        guard let keyPath = expression.as(KeyPathExprSyntax.self), keyPath.components.count == 1,
+              let name = keyPath.components.first?.component.as(KeyPathPropertyComponentSyntax.self)?.declName,
+              name.argumentNames == nil else {
+            throw CheckMacroError("Name the `\(argument):` property of the model by a key path, as in `\\.byParity`.")
+        }
+        return name.baseName.text
     }
 
     /// The `#check` itself, so that an issue points at the line the author wrote and not into this expansion.

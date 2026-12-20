@@ -70,7 +70,7 @@ package struct TLCReferencePin: Equatable, Sendable {
 
     package static let standardModuleNames: Set<String> = [
         "Bags", "FiniteSets", "Integers", "Json", "Naturals", "Randomization", "RealTime",
-        "Reals", "Sequences", "TLC", "TLCExt", "Toolbox", "_DotTrace", "_JsonTrace",
+        "Reals", "Sequences", "TLC", "TLCExt", "Toolbox", "_CBORTrace", "_DotTrace", "_JsonTrace",
         "_Possible", "_TLAPlusCounterExample", "_TLCActionTrace", "_TLCTESpec", "_TLCTrace",
         "_TLCTracePlain"
     ]

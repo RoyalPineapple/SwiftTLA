@@ -104,7 +104,7 @@ struct ExportedTypeOKTests {
     @Test("every scenario selects TypeOK, including one that selects no other check")
     func everyScenarioSelectsTypeOK() throws {
         let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let scenario = KeyedVisit<SwiftTLA.ModelValue>.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
             "none", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(2))), checking: [], deadlock: nil)
         let rendered = try model.render(validation: scenario)
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT TypeOK"), "\(rendered.tlaBundle.cfg)")

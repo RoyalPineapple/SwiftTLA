@@ -86,16 +86,3 @@ package struct SimpleAllocatorModel {
         .alwaysEventually(unsat[client].isEmpty)
     }
 }
-
-package enum SimpleAllocatorChecks {
-    package typealias Run = SimpleAllocatorModel.Machine.ValidationScenario
-
-    package static var published: Run {
-        get throws {
-            .run("published",
-                     label: "SimpleAllocator",
-                     configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
-                     checking: [.TypeInvariant, .ResourceMutex, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])
-        }
-    }
-}

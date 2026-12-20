@@ -28,12 +28,12 @@ package struct ConfiguredProcessMachine {
     @TLAName("Complete") @Reachable var complete: Bool { selected == nodes }
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Empty", configuration: .init(nodes: []), checking: properties),
-            .run("One", configuration: .init(nodes: [1]), checking: properties, expectingViolations: [.AllVisited]),
-            .run("Three", configuration: .init(nodes: [1, 2, 3]), checking: properties, expectingViolations: [.AllVisited])
+            .init("Empty", configuration: .init(nodes: []), checking: properties),
+            .init("One", configuration: .init(nodes: [1]), checking: properties, expectingViolations: [.AllVisited]),
+            .init("Three", configuration: .init(nodes: [1, 2, 3]), checking: properties, expectingViolations: [.AllVisited])
         ]
     }
 }
@@ -57,12 +57,12 @@ package struct WeaklyFairConfiguredProcessMachine {
 
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
-            .run("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),
-            .run("Three", configuration: .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
-            .run("oneWithoutSpecificationFairness", label: "One without specification fairness",
+            .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
+            .init("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),
+            .init("Three", configuration: .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
+            .init("oneWithoutSpecificationFairness", label: "One without specification fairness",
                  configuration: .init(nodes: [1]), checking: [.AllVisited], expectingViolations: [.AllVisited], behavior: .initialAndNext)
         ]
     }
@@ -87,12 +87,12 @@ package struct StronglyFairConfiguredProcessMachine {
 
     @TLAName("AllVisited") @Temporal var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-    package static func scenarios() throws -> [Machine.ValidationScenario] {
+    package static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
-            .run("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),
-            .run("Three", configuration: .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
-            .run("oneWithoutSpecificationFairness", label: "One without specification fairness",
+            .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
+            .init("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),
+            .init("Three", configuration: .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
+            .init("oneWithoutSpecificationFairness", label: "One without specification fairness",
                  configuration: .init(nodes: [1]), checking: [.AllVisited], expectingViolations: [.AllVisited], behavior: .initialAndNext)
         ]
     }

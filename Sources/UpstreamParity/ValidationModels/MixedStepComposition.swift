@@ -34,7 +34,7 @@ package struct MixedStepComposition {
         value = 0
     }
 
-    package static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("Complete", checking: [], deadlock: .violated)]
+    package static func scenarios() -> [CheckRequest<Machine>] {
+        [.init("Complete", checking: [], deadlock: .violated)]
     }
 }

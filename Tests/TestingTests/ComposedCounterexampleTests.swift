@@ -39,11 +39,7 @@ struct ComposedCounterexampleTests {
 
     @Test("An array keeps its order through a linked action and its reply")
     func checkedPayload() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(BatchRoundTrip.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated noReply") } }
-        let report = try #require(finding)
+        let report = try await #check(BatchRoundTrip.self, failing: \.noReply)
         let events = try #require(report.trace).steps.compactMap { $0.turn?.events }
         #expect(events.map { $0.pending.map(\.effect) } == [[], ["echo"], ["echoed"], []])
         let queued = events.flatMap(\.queued)
@@ -61,11 +57,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Two owned handlers run in order inside a single press, with no messages in flight")
     func ownedCascade() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(OwnedCascade.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated oneConfirmation") } }
-        let report = try #require(finding)
+        let report = try await #check(OwnedCascade.self, failing: \.oneConfirmation)
         let steps = try #require(report.trace).steps
         #expect(steps.count == 2)
         let events = try #require(steps.last?.turn?.events)
@@ -93,11 +85,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Replay stops at a linked process step before startup can finish")
     func startup() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(InterruptedVisit.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated noVisitors") } }
-        let report = try #require(finding)
+        let report = try await #check(InterruptedVisit.self, failing: \.noVisitors)
         let steps = try #require(report.trace).steps
         #expect(steps.count == 2)
         let events = try #require(steps.last?.turn?.events)
@@ -113,11 +101,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A parent with only handlers can relay a linked output to another member")
     func relay() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(VisitRelay.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated noLease") } }
-        let report = try #require(finding)
+        let report = try await #check(VisitRelay.self, failing: \.noLease)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.moves.first?.action } == ["arrive", "visitSaid", "grant"])
         #expect(steps.compactMap { $0.turn?.events.delivered.first?.sender } == ["visit", "self"])
@@ -128,11 +112,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A nested delivery retains both member paths")
     func nested() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(Entrance.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated door.oneChimePerRing") } }
-        let report = try #require(finding)
+        let report = try await #check(Entrance.self, failing: \.door.oneChimePerRing)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.moves.first?.path } == ["self", "door.chime", "door"])
         let handlers = steps.flatMap { $0.turn?.events.moves.filter { $0.kind == .handler } ?? [] }
@@ -162,11 +142,7 @@ struct ComposedCounterexampleTests {
 
     @Test("The payload and the configuration survive the child process")
     func configuration() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(ConfiguredLink.self, configuration: .init(value: 2))
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated empty") } }
-        let report = try #require(finding)
+        let report = try await #check(ConfiguredLink.self, configuration: .init(value: 2), failing: \.empty)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.pending.first?.arguments } == [[.int(2)]])
         #expect(steps.last?.turn?.events.delivered.first?.arguments == [.int(2)])
@@ -180,11 +156,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Handling one of two identical messages leaves the other in flight")
     func identicalMessage() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(EchoLink.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated noEcho") } }
-        let report = try #require(finding)
+        let report = try await #check(EchoLink.self, failing: \.noEcho)
         let steps = try #require(report.trace).steps
         let events = try #require(steps.last?.turn?.events)
         #expect(events.delivered.map(\.effect) == ["ping"])
@@ -197,11 +169,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Replay takes the recorded outcome of a choice in the receiver")
     func choice() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(UnreliableDoorbell.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated once") } }
-        let report = try #require(finding)
+        let report = try await #check(UnreliableDoorbell.self, failing: \.once)
         let value = try report.replay(on: UnreliableDoorbell.Machine.self)
         let replay = try await report.replay(on: UnreliableDoorbell.Machine.Actor.self)
         #expect(value.snapshot == replay.snapshot)
@@ -210,11 +178,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Two grants are in flight at once and exchanging the deliveries changes the trace")
     func twoPeers() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(SplitLease.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated exclusive") } }
-        let report = try #require(finding)
+        let report = try await #check(SplitLease.self, failing: \.exclusive)
         let steps = try #require(report.trace).steps
         #expect(steps.map { $0.turn?.events.moves.map { $0.path + "." + $0.action } } ==
                 [[], ["self.issue"], ["left.grant"], ["right.grant"]])
@@ -262,11 +226,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A fair retry loop crosses both peers and returns to a waiting pong")
     func repeatingProtocol() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(EndlessRetry.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated finishes") } }
-        let report = try #require(finding)
+        let report = try await #check(EndlessRetry.self, failing: \.finishes)
         let trace = try #require(report.trace)
         #expect(trace.cycleStart == 4)
         #expect(trace.steps.map { $0.turn?.events.pending.map(\.effect) } ==
@@ -287,11 +247,7 @@ struct ComposedCounterexampleTests {
 extension ComposedCounterexampleTests {
     @Test("Handler calls interleave with each ring and refused attempts leave no trace")
     func twoRings() async throws {
-        var finding: SwiftTLATesting.CheckReport?
-        try await withKnownIssue {
-            finding = try await #check(TwoRingCascade.self)
-        } matching: { $0.comments.contains { $0.rawValue.contains("violated atMostTwo") } }
-        let report = try #require(finding)
+        let report = try await #check(TwoRingCascade.self, failing: \.atMostTwo)
         let moves = try #require(report.trace?.steps.last?.turn?.events.moves)
         #expect(moves.map(\.action) == ["press", "bellSaid", "chimeSaid", "bellSaid", "chimeSaid"])
         #expect(moves.compactMap { $0.output?.arguments.first } == [.int(2), .int(4)])

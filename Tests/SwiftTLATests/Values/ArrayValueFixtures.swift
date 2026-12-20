@@ -24,10 +24,10 @@ struct ArrayValueMachine {
 
     @TLAName("Shape") @Invariant var shape: Bool { row.count <= 4 && choices.count == 3 && choices[0] == .one }
 
-    static func scenarios() throws -> [Machine.ValidationScenario] {
+    static func scenarios() throws -> [CheckRequest<Machine>] {
         [
-            .run("empty", label: "Empty", configuration: .init(input: []), checking: [.Shape]),
-            .run("repeated", label: "Repeated", configuration: .init(input: [2, 1, 2]), checking: [.Shape])
+            .init("empty", label: "Empty", configuration: .init(input: []), checking: [.Shape]),
+            .init("repeated", label: "Repeated", configuration: .init(input: [2, 1, 2]), checking: [.Shape])
         ]
     }
 }

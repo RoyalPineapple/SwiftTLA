@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 import UpstreamPorts
@@ -8,8 +9,8 @@ struct TCPActionConstraintTests {
     @Test("SingleActiveOpen excludes an enabled send and keeps an enabled receive at both configured starts")
     func filtersOpenEdges() throws {
         for (scenario, listener, sender) in [
-            (TCPChecks.upstream, TCPModel.Peer.a, TCPModel.Peer.b),
-            (TCPChecks.clientServer, TCPModel.Peer.client, TCPModel.Peer.server)
+            (TCPChecks.upstream.request, TCPModel.Peer.a, TCPModel.Peer.b),
+            (TCPChecks.clientServer.request, TCPModel.Peer.client, TCPModel.Peer.server)
         ] {
             let starts = try scenario.initialMachines()
             #expect(starts.count == 2)

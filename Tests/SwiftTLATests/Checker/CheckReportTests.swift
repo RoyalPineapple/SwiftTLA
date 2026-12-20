@@ -20,7 +20,7 @@ struct CheckReportTests {
 
     @Test("A state-limit report keeps the actual behavior and supplied starts")
     func incompleteScope() throws {
-        let scenario = ReachabilityCounter.Machine.ValidationScenario.run("bounded",
+        let scenario = CheckRequest<ReachabilityCounter.Machine>("bounded",
             configuration: .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
         let report = try scenario.checkReport(maximumStates: 1)
         guard case .incomplete = report.outcome else {
@@ -51,8 +51,8 @@ struct CheckReportTests {
 
     @Test("A named VIEW retains its authored name before traversal passes initial admission")
     func namedViewDuringInitialAdmission() throws {
-        let scenario = TupleViewAdmissionModel.Machine.ValidationScenario.run("namedView", checking: [],
-            deadlock: nil, view: .evaluated)
+        let scenario = CheckRequest<TupleViewAdmissionModel.Machine>("namedView", checking: [],
+            deadlock: nil, view: "evaluated")
         let report = try scenario.checkReport(maximumStates: 1)
         #expect(report.selectedViewName == "evaluated")
         #expect(report.searchIdentity == .view)
@@ -66,7 +66,7 @@ struct CheckReportTests {
 
     @Test("A reached boundary match counts the evaluated state-constraint rejection")
     func reportsStateConstraintRejections() throws {
-        let scenario = ReachabilityCounter.Machine.ValidationScenario.run("boundary",
+        let scenario = CheckRequest<ReachabilityCounter.Machine>("boundary",
             configuration: .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 2)
         #expect(report.context.hasStateConstraint == true)
@@ -110,9 +110,9 @@ struct CheckReportTests {
         let configuration = ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
         let standard = try Machine.makeMachine(configuration: configuration)
             .checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
-        let required = Machine.ValidationScenario.run("required", configuration: configuration,
+        let required = CheckRequest<Machine>("required", configuration: configuration,
             checking: [.Target], deadlock: nil)
-        let expectedAbsent = Machine.ValidationScenario.run("expectedAbsent", configuration: configuration,
+        let expectedAbsent = CheckRequest<Machine>("expectedAbsent", configuration: configuration,
             checking: [], expectingViolations: [.Target], deadlock: nil)
         let failed = try required.checkReport(maximumStates: 10)
         let met = try expectedAbsent.checkReport(maximumStates: 10)
@@ -148,7 +148,7 @@ struct CheckReportTests {
     @Test("An observed goal survives a state limit or a later safety counterexample", arguments: [1, 2])
     func reachedGoalSurvivesEarlyStop(maximumStates: Int) throws {
         typealias Machine = SearchAgreementLimitBeforeViolation.Machine
-        let scenario = Machine.ValidationScenario.run("firstSuccessorShouldBeUnreachable",
+        let scenario = CheckRequest<Machine>("firstSuccessorShouldBeUnreachable",
             checking: [.Never], expectingViolations: [.FirstSuccessor, .BelowTwo], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: maximumStates)
         switch (maximumStates, report.outcome) {
@@ -240,7 +240,7 @@ struct CheckReportTests {
     @Test("A selected expected deadlock is met by a decisive deadlock")
     func deadlockExpectation() throws {
         typealias Machine = RefinementScenarioCounter.Machine
-        let scenario = Machine.ValidationScenario.run("expectedDeadlock", configuration: .init(stride: 1),
+        let scenario = CheckRequest<Machine>("expectedDeadlock", configuration: .init(stride: 1),
             checking: [], deadlock: .violated)
         let expected = try scenario.checkReport(maximumStates: 10)
         let initial = try #require(try scenario.initialMachines().first)

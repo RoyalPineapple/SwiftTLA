@@ -23,7 +23,7 @@ struct ShortestTraceSearchTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: searches.indices)
     func tlcFindsTheStatesTheGeneratedMachineFinds(index: Int) throws {
         let search = Self.searches[index]
-        let scenario = SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario.run(
+        let scenario = CheckRequest<SwiftTLAEngineModels.ShortestTraceSearch.Machine>(
             "Search\(index)", configuration: search.graph.configuration(goal: search.goal),
             checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)

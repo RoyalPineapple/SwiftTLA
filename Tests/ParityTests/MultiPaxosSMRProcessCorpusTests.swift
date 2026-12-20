@@ -1,4 +1,5 @@
 import PortTestScope
+import PortRegistry
 import SwiftTLA
 import Testing
 @testable import UpstreamPorts
@@ -7,7 +8,7 @@ import Testing
 struct MultiPaxosSMRProcessCorpusTests {
     @Test("Small replays a write then a read and completes the three replica positions")
     func commitsWriteAndRead() throws {
-        let scenario = try MultiPaxosSMRChecks.small
+        let scenario = try MultiPaxosSMRChecks.small.request
         let starts = try scenario.initialMachines()
         try #require(starts.count == 1)
         var machine = try #require(starts.first)

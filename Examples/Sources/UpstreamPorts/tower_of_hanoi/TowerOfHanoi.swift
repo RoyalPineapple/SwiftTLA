@@ -54,23 +54,3 @@ package struct TowerOfHanoiModel {
     // A counterexample gives the sequence of moves that assembles the last tower.
     @TLAName("NotSolved") @Invariant var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
 }
-
-package enum TowerOfHanoiChecks {
-    package typealias Run = TowerOfHanoiModel.Machine.ValidationScenario
-
-    package static var fiveDisks: Run {
-        .run("FiveDisks",
-             configuration: .init(diskCount: 5, pegCount: 3),
-             checking: [],
-             expectingViolations: [.NotSolved])
-    }
-
-    package static var fourPegs: Run {
-        .run("FourPegs",
-             configuration: .init(diskCount: 3, pegCount: 4),
-             checking: [.Inv, .TypeOK],
-             expectingViolations: [.NotSolved])
-    }
-
-    package static var scenarios: [Run] { [fiveDisks, fourPegs] }
-}
