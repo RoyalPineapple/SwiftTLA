@@ -2302,6 +2302,50 @@ struct SystemScheduling {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_input(box: @autoclosure () -> Int, first: @autoclosure () -> Int, second: @autoclosure () -> Int) throws {
+        let box = box()
+        let first = first()
+        let second = second()
+        try SwiftTLA._when(first == 0 || senders[first - 1] == box)
+        try SwiftTLA._when(second == 0 || senders[second - 1] == box)
+        let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
+        try SwiftTLA._when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
+    }
+
+    func _swiftTLAChecks_accept(wire: @autoclosure () -> Int) throws {
+        let wire = wire()
+        try SwiftTLA._when(!accepting.contains(wire))
+    }
+
+    func _swiftTLAChecks_refuse(wire: @autoclosure () -> Int) throws {
+        let wire = wire()
+        try SwiftTLA._when(accepting.contains(wire))
+    }
+
+    func _swiftTLAChecks_answer(step: @autoclosure () -> Int, sending: @autoclosure () -> Int) throws {
+        let step = step()
+        let sending = sending()
+        try SwiftTLA._when(replies[step - 1] != sending)
+        try SwiftTLA._when(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1])
+    }
+
+    func _swiftTLAChecks_enable(step: @autoclosure () -> Int) throws {
+        let step = step()
+        try SwiftTLA._when(step > senders.count)
+        try SwiftTLA._when(!ready.contains(step))
+    }
+
+    func _swiftTLAChecks_disable(step: @autoclosure () -> Int) throws {
+        let step = step()
+        try SwiftTLA._when(step > senders.count)
+        try SwiftTLA._when(ready.contains(step))
+    }
+
+    func _swiftTLAChecks_pick() throws {
+        let chosen = nextStep
+        try SwiftTLA._when(chosen != 0)
+    }
 }
 
 extension SystemScheduling.Delivery: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

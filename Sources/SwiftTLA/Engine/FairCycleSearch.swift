@@ -2215,6 +2215,46 @@ package struct FairCycleSearch {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_start() throws {
+        try SwiftTLA._when(pc == .start)
+    }
+
+    func _swiftTLAChecks_take() throws {
+        try SwiftTLA._when(pc == .take)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_complete() throws {
+        try SwiftTLA._when(pc == .complete)
+    }
+
+    func _swiftTLAChecks_discover() throws {
+        try SwiftTLA._when(pc == .discover)
+    }
+
+    func _swiftTLAChecks_revisit() throws {
+        try SwiftTLA._when(pc == .revisit)
+    }
+
+    func _swiftTLAChecks_startCycle() throws {
+        try SwiftTLA._when(pc == .startCycle)
+    }
+
+    func _swiftTLAChecks_walk() throws {
+        try SwiftTLA._when(pc == .walk)
+    }
+
+    func _swiftTLAChecks_extendCycle() throws {
+        try SwiftTLA._when(pc == .extendCycle)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension FairCycleSearch.Configuration {

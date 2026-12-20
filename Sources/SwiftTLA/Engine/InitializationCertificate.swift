@@ -1426,6 +1426,30 @@ package struct InitializationCertificate {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_admit() throws {
+        try SwiftTLA._when(pc == .admit)
+    }
+
+    func _swiftTLAChecks_cover() throws {
+        try SwiftTLA._when(pc == .cover)
+    }
+
+    func _swiftTLAChecks_certify() throws {
+        try SwiftTLA._when(pc == .certify)
+    }
+
+    func _swiftTLAChecks_compare() throws {
+        try SwiftTLA._when(pc == .compare)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension InitializationCertificate.Configuration {

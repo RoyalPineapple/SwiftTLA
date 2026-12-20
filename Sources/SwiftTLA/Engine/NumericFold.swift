@@ -1131,6 +1131,18 @@ package struct NumericFold {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_cancel() throws {
+        try SwiftTLA._when(pc == .cancel)
+    }
+
+    func _swiftTLAChecks_accumulate() throws {
+        try SwiftTLA._when(pc == .accumulate)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension NumericFold.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

@@ -592,6 +592,7 @@ struct ModelReader {
         }
 
         statements.holding = holding
+        statements.helpers = HelperFacts.of(helpers)
         for function in steps {
             do throws(Refusal) {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {

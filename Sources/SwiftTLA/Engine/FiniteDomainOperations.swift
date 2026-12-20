@@ -1305,6 +1305,32 @@ package struct FiniteDomainOperations {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_begin() throws {
+        try SwiftTLA._when(phase == .start)
+    }
+
+    func _swiftTLAChecks_enumerate() throws {
+        try SwiftTLA._when(phase == .enumerating && rank < cardinality)
+    }
+
+    func _swiftTLAChecks_finishEnumeration() throws {
+        try SwiftTLA._when(phase == .enumerating && rank == cardinality)
+    }
+
+    func _swiftTLAChecks_draw(choice: @autoclosure () -> Int) throws {
+        let choice = choice()
+        try SwiftTLA._when(phase == .sampling && Self.needsSample(requested: requested, picked: picked.count))
+        try SwiftTLA._when(!picked.contains(choice))
+    }
+
+    func _swiftTLAChecks_finishSample() throws {
+        try SwiftTLA._when(phase == .sampling && !Self.needsSample(requested: requested, picked: picked.count))
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension FiniteDomainOperations.Sampling: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

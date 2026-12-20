@@ -1927,6 +1927,30 @@ package struct RefinementSearch {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_scanInitial() throws {
+        try SwiftTLA._when(phase == .initials)
+    }
+
+    func _swiftTLAChecks_scanEdge() throws {
+        try SwiftTLA._when(phase == .edges)
+    }
+
+    func _swiftTLAChecks_answerTransition(allowed: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .probing)
+    }
+
+    func _swiftTLAChecks_answerFairness(holds: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .fairness && condition < fairnessCount)
+    }
+
+    func _swiftTLAChecks_answerFairBehavior(exists: @autoclosure () -> Bool) throws {
+        try SwiftTLA._when(phase == .fairBehavior)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension RefinementSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

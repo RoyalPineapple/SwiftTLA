@@ -112,13 +112,8 @@ extension StmtReader {
     /// `try bell.press(...)`: the member's action, carried into the holder's step, then the
     /// holder's `@Outputs(of:)` method once for each output, in the order the member made them.
     func memberCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
-        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
-        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
-        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            name = inner.declName.baseName.text
-        }
-        guard let name, scope.reference(name, at: expressions.span(base))?.kind == .field(holding.owned[name]?.field ?? FieldID(-1)),
-            let held = holding.owned[name] else { return nil }
+        guard let held = held(call, scope), let access = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
+        let name = held.name
         let at = expressions.span(call)
         let method = access.declName.baseName.text
         if held.queues != nil {
@@ -143,6 +138,18 @@ extension StmtReader {
             arguments.append(id)
         }
         return statements + (try carry(action, of: held, arguments: arguments, &scope))
+    }
+
+    /// The member `call` reaches: `bell.press()`, `self.bell.press()`, `$chime.send(...)`.
+    func held(_ call: FunctionCallExprSyntax, _ scope: Scope) -> Held? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else { return nil }
+        var name = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+        if let inner = base.as(MemberAccessExprSyntax.self), inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            name = inner.declName.baseName.text
+        }
+        guard let name, let held = holding.owned[name],
+            scope.reference(name, at: expressions.span(base))?.kind == .field(held.field) else { return nil }
+        return held
     }
 
     /// A member's action as the holder's statements, its parameters read from `arguments`.

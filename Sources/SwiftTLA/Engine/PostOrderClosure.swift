@@ -1703,6 +1703,34 @@ package struct PostOrderClosure {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_nextRoot() throws {
+        try SwiftTLA._when(pc == .nextRoot)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_enter() throws {
+        try SwiftTLA._when(pc == .enter)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_leave() throws {
+        try SwiftTLA._when(pc == .leave)
+    }
+
+    func _swiftTLAChecks_copy() throws {
+        try SwiftTLA._when(pc == .copy)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension PostOrderClosure.Configuration {

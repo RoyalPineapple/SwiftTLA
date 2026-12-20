@@ -113,6 +113,17 @@ that takes it. It reads output by output, so a request and its answer, which
 end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
 answer is then a step of its own.
 
+A step that says no changes nothing, so its checks come before its writes. When
+an action calls owned members one after another, `try lamp.flip()` then
+`try counter.add()`, the later call's checks (its action's first
+`try #when` lines) run before the earlier calls' bodies. The gate allows this
+only when it changes nothing: the checks read no property an earlier call
+writes (a member is one property, and so is a linked member's queue), and no
+earlier call can trap after its checks. Otherwise the gate refuses the later
+call, at the call: call it first, or split the step. A debug build runs such an
+action both ways on every state it checks, and names the call if the two
+differ.
+
 For a **linked** member, the member's outputs wait in its outbox, and the method
 runs later, as a step of its own. A linked member has two queues: its inbox
 (what `$chime.send` sends) and its outbox (its outputs). Each holds one

@@ -2091,6 +2091,50 @@ package struct ShortestTraceSearch {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_admit() throws {
+        try SwiftTLA._when(pc == .admit)
+    }
+
+    func _swiftTLAChecks_take() throws {
+        try SwiftTLA._when(pc == .take)
+    }
+
+    func _swiftTLAChecks_endSearch() throws {
+        try SwiftTLA._when(pc == .endSearch)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_admitState() throws {
+        try SwiftTLA._when(pc == .admitState)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_discover() throws {
+        try SwiftTLA._when(pc == .discover)
+    }
+
+    func _swiftTLAChecks_startTrace() throws {
+        try SwiftTLA._when(pc == .startTrace)
+    }
+
+    func _swiftTLAChecks_walk() throws {
+        try SwiftTLA._when(pc == .walk)
+    }
+
+    func _swiftTLAChecks_extendTrace() throws {
+        try SwiftTLA._when(pc == .extendTrace)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension ShortestTraceSearch.Configuration {

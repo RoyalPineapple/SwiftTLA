@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLACheckedModel
-import SwiftTLAExport
+@testable import SwiftTLAExport
 import TLAPlusParser
 import Testing
 
@@ -9,6 +9,13 @@ import Testing
 /// where the Swift machine would crash.
 @Suite struct DefinednessExportTests {
     static let at = SourceSpan(file: "Divider.swift", utf8: 0..<0)
+
+    /// The gate lets a member call's checks run before an earlier call only when that call cannot
+    /// trap (`Op.canTrap`); the export writes a definedness condition for each operation that can.
+    /// One list, read twice: they must name the same operations.
+    @Test(arguments: Op.allCases) func trappingOperationsHaveADefinednessCondition(_ op: Op) {
+        #expect(op.canTrap == (op.rule.definedWhen != nil))
+    }
 
     /// `var count = 7`, `var last = 0`, and
     ///

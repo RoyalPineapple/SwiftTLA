@@ -1468,6 +1468,10 @@ package struct AdmissionPolicy {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_decide() throws {
+        try SwiftTLA._when(!finished)
+    }
 }
 
 extension AdmissionPolicy.BeforeIdentity: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
