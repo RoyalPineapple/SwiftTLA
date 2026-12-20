@@ -36,7 +36,7 @@ trap 'rm -rf "$WORK"' EXIT
 validation="$ROOT/Sources/UpstreamParity/ValidationModels"
 "$exporter" --output "$WORK" --set limit=1 --set stride=1 \
     "$validation/ParameterizedRefinementCounter.swift" "$validation/RefinementScenarioCounter.swift" \
-    "$validation/RecordUnionValues.swift"
+    "$validation/RecordUnionValues.swift" "$validation/SymmetryConformanceModels.swift" "$validation/StringLiteralModel.swift"
 for file in "$EXPORTED"/*.tla "$EXPORTED"/*.cfg; do
     if [ -e "$WORK/${file##*/}" ]; then
         echo "duplicate comparison input ${file##*/}" >&2

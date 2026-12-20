@@ -2,7 +2,13 @@ import SwiftTLACheckedModel
 
 extension Translator {
     func caseValue(_ item: ModelType.Enumeration.Case, of family: ModelType.Enumeration) -> TLA {
-        names.sentinels.contains(family) ? .name(TLAName(item.text)!) : .string(item.text)
+        switch item.encoding {
+        case .modelValue: return .name(names.modelValueSymbols[item.text]!)
+        case .string: return .string(item.text)
+        case .integer(let number):
+            needsIntegers()
+            return .int(number)
+        }
     }
 
     /// The sentinel check must come first. A model value has no DOMAIN.

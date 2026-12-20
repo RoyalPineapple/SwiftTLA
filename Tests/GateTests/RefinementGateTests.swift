@@ -177,3 +177,30 @@ import Testing
         #expect(String(decoding: bytes, as: UTF8.self) == place)
     }
 }
+
+extension RefinementGateTests {
+    @Test func aSettingCanUseHelpersThatReadOnlyFixedInputs() throws {
+        let source = """
+            @TLAModel struct Narrow {
+                let limit: Int
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+            }
+            @TLAModel struct Wide {
+                let limit: Int
+                private(set) var count = 0
+                var upper: Int { limit + 1 }
+                var bound: Int { upper }
+                @Action mutating func tick() { count += 1 }
+                @Refinement var narrow: Narrow { Narrow(limit: bound, value: count) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Bounds.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.last).exported()
+        #expect(module.tla.contains("limit <- bound"))
+        let changing = source.replacingOccurrences(of: "limit + 1", with: "count + 1")
+        let invalid = Gate.check(source: changing, file: "Bounds.swift")
+        #expect(invalid.diagnostics.contains { $0.message.contains("must stay fixed") })
+    }
+}

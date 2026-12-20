@@ -10,3 +10,10 @@ RecordUnionSentinel ok 6
 RecordUnionOrdering ok 12
 RecordUnionFieldDomain ok 8
 SignedBlockAlternatives ok 12
+# Each member independently changes from zero to one. Symmetry is opt-in.
+ModelCollection2 ok 4
+ModelCollection3 ok 8
+ModelCollection4 ok 16
+ModelCollection5 ok 32
+# The plain and escaped string alternate.
+StringLiterals ok 2

@@ -20,10 +20,9 @@ enum Prelude: CaseIterable {
     /// A function without one key of its domain; the same function when the key is not there.
     case removingKey
 
-    /// `nil`. It is a model value: the configuration sets it to itself, and TLC treats it as
-    /// equal to nothing but itself.
+    /// The preferred spelling before Names reserves an identifier for nil.
     static let none = TLAName("None")!
-    static let names = allCases.map(\.name) + [none]
+    static let names = allCases.map(\.name)
 
     var name: TLAName {
         switch self {

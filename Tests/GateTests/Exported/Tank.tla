@@ -3,6 +3,8 @@ EXTENDS Integers
 
 CONSTANTS capacity, open
 
+CONSTANTS inlet, outlet
+
 VARIABLES level, drained
 
 step == 2
@@ -18,12 +20,12 @@ Init ==
     /\ drained = 0
 
 fill ==
-    /\ "inlet" \in open /\ room >= step
+    /\ inlet \in open /\ room >= step
     /\ level' = level + step
     /\ UNCHANGED drained
 
 drain ==
-    /\ "outlet" \in open /\ level > 0
+    /\ outlet \in open /\ level > 0
     /\ IF drained < 1 THEN level' = level - 1 /\ drained' = drained + 1 ELSE level' = level - 1 /\ UNCHANGED drained
 
 Next ==

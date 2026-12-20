@@ -1,3 +1,4 @@
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 
@@ -404,6 +405,7 @@ struct TypeReader {
         }
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
+            if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
             if owner.name.text == expressions.modelName {
                 if let record = expressions.records[qualified.name.text] { return .record(record) }
                 if let item = expressions.enums[qualified.name.text] { return .enumeration(item.type) }
@@ -429,7 +431,7 @@ struct TypeReader {
             switch (named.name.text, named.genericArgumentClause?.arguments.first?.argument) {
             case ("Int", nil): return .int
             case ("Bool", nil): return .bool
-            case ("String", nil): return .string
+            case ("String", nil), ("FormalString", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
             case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
             case ("OneOf", _): return try oneOf(named.genericArgumentClause, at: node)
@@ -449,45 +451,26 @@ struct EnumReader {
     struct Declared {
         let type: ModelType.Enumeration
         let isCaseIterable: Bool
-        let hasRawStrings: Bool
+        let isFiniteDomain: Bool
     }
 
     let expressions: ExprReader
 
-    /// Metadata for a finite Swift enum can only repeat the cases the gate sees.
-    private func domainMember(_ member: DeclSyntax, of declaration: EnumDeclSyntax) -> Bool {
-        guard let variable = member.as(VariableDeclSyntax.self),
-              variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-              variable.bindings.count == 1, let binding = variable.bindings.first else { return false }
-        switch binding.pattern.trimmedDescription {
-        case "finiteValues":
-            return variable.bindingSpecifier.tokenKind == .keyword(.let)
-                && binding.initializer?.value.as(DeclReferenceExprSyntax.self)?.baseName.text == "allCases"
-        case "defaultValue":
-            guard case .getter(let body) = binding.accessorBlock?.accessors, body.count == 1,
-                  let value = body.first?.item.as(MemberAccessExprSyntax.self), value.base == nil else { return false }
-            return declaration.memberBlock.members.contains { item in
-                item.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.name.text == value.declName.baseName.text } == true
-            }
-        default: return false
-        }
-    }
-
     /// Payload fields use the same type reader as stored properties.
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
-        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement", "FiniteTLAValueDomain"]
+        let known = [
+            "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement",
+            "FiniteTLAValueDomain", "FormalCollectionElement"
+        ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
         }
         guard declaration.genericParameterClause == nil else { throw expressions.refuse(declaration.name, "A generic enum is not in the subset.") }
+        if inherited.contains("Int") { return try integerEnum(declaration, inherited: inherited) }
         var cases: [ModelType.Enumeration.Case] = []
         for member in declaration.memberBlock.members {
-            if inherited.contains("FiniteTLAValueDomain"), inherited.contains("CaseIterable"),
-               domainMember(member.decl, of: declaration) { continue }
-            guard let list = member.decl.as(EnumCaseDeclSyntax.self) else {
-                throw expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
-            }
+            guard let list = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
             for element in list.elements {
                 var fields: [ModelType.Record.Field] = []
                 for (index, parameter) in (element.parameterClause?.parameters ?? []).enumerated() {
@@ -514,16 +497,15 @@ struct EnumReader {
                 // `@TLAName("Done") case done`: what the case is called outside Swift.
                 if let mark = list.attributes.attribute(Vocabulary.rename) {
                     guard list.elements.count == 1, let literal = mark.argumentList?.first?.expression.as(StringLiteralExprSyntax.self),
-                        literal.segments.count == 1, let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                        let value = literal.modelStringValue
                     else { throw expressions.refuse(mark, "Write `@TLAName(\"Name\") case name`, one case on the line.") }
-                    text = segment.content.text
+                    text = value
                 }
                 if let raw = element.rawValue?.value {
-                    guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self), literal.segments.count == 1,
-                        let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+                    guard inherited.contains("String"), let literal = raw.as(StringLiteralExprSyntax.self),
+                        let decoded = literal.modelStringValue
                     else { throw expressions.refuse(raw, "A raw value is a plain string in the subset.") }
-                    text = segment.content.text
-                    guard text.unicodeScalars.allSatisfy(\.isASCII) else { throw expressions.refuse(raw, ExprReader.asciiOnly) }
+                    text = decoded
                 }
                 let labels = Set(fields.map(\.name))
                 guard labels.count == fields.count else { throw expressions.refuse(element, "Each associated value needs a distinct label.") }
@@ -532,15 +514,19 @@ struct EnumReader {
                 }) else {
                     throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
                 }
-                cases.append(.init(name: element.name.text, text: text, fields: fields))
+                let rawValue = inherited.contains("String") ? (element.rawValue == nil ? element.name.text : text) : nil
+                cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue))
             }
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: cases, effects: declaration.attributes.has(Vocabulary.outputs))
+        let outputs = declaration.attributes.has(Vocabulary.outputs)
+        let finite = inherited.contains("CaseIterable") && !outputs && cases.allSatisfy { $0.fields.isEmpty }
+        let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"))
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs)
         if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"), hasRawStrings: inherited.contains("String"))
+        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"), isFiniteDomain: finite)
     }
 }
 

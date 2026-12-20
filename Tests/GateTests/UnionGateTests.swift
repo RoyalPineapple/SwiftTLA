@@ -67,7 +67,7 @@ struct UnionGateTests {
                 struct Count: Hashable { let value: Int }
                 struct Alias: Hashable { let value: Int }
                 struct Flag: Hashable { let value: Bool }
-                enum Empty { case empty }
+                enum Empty: CaseIterable { case empty }
                 enum Raw: String { case empty }
                 \(declaration)
                 private(set) var ready = true

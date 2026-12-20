@@ -5,8 +5,10 @@ import SwiftTLACheckedModel
 struct Names {
     let module: TLAName
     let constants: [TLAName]
-    let sentinels: Set<ModelType.Enumeration>
+    let modelValueSymbols: [String: TLAName]
     let modelValues: [TLAName]
+    /// Nil must differ from every authored constant, including a model value named `None`.
+    let none: TLAName
     let fields: [TLAName]
     let settings: [TLAName]
     let locals: [TLAName]
@@ -15,6 +17,7 @@ struct Names {
     /// `<helper>_defined`: the condition under which the helper runs without a Swift trap.
     let helpersDefined: [TLAName]
     let actions: [TLAName]
+    let symmetries: [TLAName]
     let groups: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
@@ -94,15 +97,13 @@ struct Names {
             }
         }
         for field in model.fields { try properties(field.type) }
-        sentinels = model.unionSentinels
-        let tokens = Set(sentinels.flatMap { $0.cases.map(\.text) }).sorted()
-        modelValues = try names(tokens.map { Name($0) })
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
         var wantedFields = try names(model.fields.map(\.name))
         settings = try names(model.settings.map(\.name))
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
+        symmetries = try names(model.symmetries.map(\.name))
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try names(model.actions.map(\.name))
         claims = try names(model.claims.map(\.name))
@@ -116,11 +117,30 @@ struct Names {
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes, refinements, refinementsDefined, groups, modelValues
+            temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName("Permutations")!]
         ]
         for list in declaredLists {
             authored += list
         }
+        // The configuration gives a model value its exact formal spelling. Its module
+        // identifier can move aside when that spelling already names a declaration.
+        let tokens = model.modelValueNames.sorted()
+        var symbols: [String: TLAName] = [:]
+        var used = Set(authored + wantedFields)
+        for token in tokens {
+            var symbol = try name(Name(token))
+            while !used.insert(symbol).inserted { symbol = TLAName(symbol.text + "_")! }
+            symbols[token] = symbol
+        }
+        var nilValue = Prelude.none
+        while used.contains(nilValue) || symbols[nilValue.text] != nil {
+            nilValue = TLAName(nilValue.text + "_")!
+        }
+        none = nilValue
+        authored.append(nilValue)
+        modelValueSymbols = symbols
+        modelValues = tokens.compactMap { symbols[$0] }
+        authored += modelValues
         // A renamed action may have the Swift name of a field. Give the field a fresh
         // spelling only when its author left the TLA+ name open. Reserve every field
         // up front so the new name cannot displace another one later in the list.

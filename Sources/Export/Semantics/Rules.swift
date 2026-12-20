@@ -27,7 +27,9 @@ extension Op {
 
     /// The table: one row for every operation the gate can accept. The `switch` has no
     /// `default`, so a new `Op` does not compile until it has a row here.
-    var rule: Rule {
+    var rule: Rule { rule(none: Prelude.none) }
+
+    func rule(none: TLAName) -> Rule {
         switch self {
         // Overflow: TLC stops with an error past 32 bits, so a finished run proves no value left
         // that range, which is inside Swift's Int.
@@ -150,7 +152,7 @@ extension Op {
             Rule(tla: { .apply($0[0], [$0[1]]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
         case .dictLookup:
             Rule(
-                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), .name(Prelude.none)) },
+                tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), .name(none)) },
                 usesNone: true)
         case .dictValueOrDefault:
             Rule(tla: { .ifThenElse(.infix(.isIn, $0[1], .prefix(.domain, $0[0])), .apply($0[0], [$0[1]]), $0[2]) })
@@ -168,9 +170,9 @@ extension Op {
             Rule(tla: { .except($0[0], index: $0[1], $0[2]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
         // An optional that holds a value is written as the value; `nil` is `None`.
         case .optionalSome: Rule(tla: { $0[0] })
-        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)
+        case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(none)) }, usesNone: true)
         case .optionalUnwrap:
-            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], .name(Prelude.none)) }, usesNone: true)
+            Rule(tla: { $0[0] }, definedWhen: { .infix(.notEqual, $0[0], .name(none)) }, usesNone: true)
         case .arrayAppending: Rule(tla: { .call(TLAName("Append")!, [$0[0], $0[1]]) }, module: .sequences)
         }
     }

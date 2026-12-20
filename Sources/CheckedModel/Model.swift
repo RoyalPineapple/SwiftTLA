@@ -156,6 +156,17 @@ public struct Model: Hashable, Sendable {
     /// `target`.
     public let refinements: [Refinement]
 
+    /// Candidate permutations. A run must explicitly select a symmetry.
+    public let symmetries: [Symmetry]
+    public struct Symmetry: Hashable, Sendable {
+        public let name: Name, domains: [Expr], span: SourceSpan
+        package init(name: Name, domains: [Expr], span: SourceSpan) {
+            self.name = name
+            self.domains = domains
+            self.span = span
+        }
+    }
+
     public struct Refinement: Hashable, Sendable {
         /// The model refined, as it was read on its own.
         public let name: Name, target: Model
@@ -199,12 +210,13 @@ public struct Model: Hashable, Sendable {
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
-        processes: [Process] = [], refinements: [Refinement] = [],
+        processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
         nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
         self.processes = processes
+        self.symmetries = symmetries
         self.refinements = refinements
         self.takes = takes
         self.settings = settings

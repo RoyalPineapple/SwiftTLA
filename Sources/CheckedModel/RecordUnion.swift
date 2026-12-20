@@ -26,10 +26,9 @@ extension ModelType {
 }
 
 extension Model {
-    /// Include temporary union values too. A claim can test the result of a constructor
-    /// without storing it anywhere in the model.
-    package var unionSentinels: Set<ModelType.Enumeration> {
-        var result: Set<ModelType.Enumeration> = []
+    /// Collect every formal constant, including cases read only in a claim or a helper.
+    package var modelValueNames: Set<String> {
+        var result: Set<String> = []
         func visit(_ type: ModelType) {
             switch type {
             case .bool, .int, .string, .range, .recursiveEnum: break
@@ -40,17 +39,16 @@ extension Model {
             case .record(let record): record.fields.forEach { visit($0.type) }
             case .enumeration(let family):
                 for item in family.cases {
-                    for field in item.fields {
-                        if family.isUnion, case .enumeration(let sentinel) = field.type, !sentinel.tagged {
-                            result.insert(sentinel)
-                        }
-                        visit(field.type)
-                    }
+                    if item.isModelValue { result.insert(item.text) }
+                    for field in item.fields { visit(field.type) }
                 }
             }
         }
         func expressions(_ value: Expr) {
-            if case .enumeration(let family) = value.type, family.isUnion { visit(value.type) }
+            switch value.kind {
+            case .enumCase, .allCases: visit(value.type)
+            default: break
+            }
             value.children.forEach(expressions)
         }
         for field in fields {
@@ -70,10 +68,11 @@ extension Model {
             if case .members(let members) = parameter.domain { expressions(members) }
         }
         for statement in actions.flatMap(\.body) + takes.flatMap(\.body) { statement.expressions.forEach(expressions) }
+        for symmetry in symmetries { symmetry.domains.forEach(expressions) }
         for claim in claims { expressions(claim.condition) }
         for temporal in temporals { temporal.shape.conditions.forEach(expressions) }
         for refinement in refinements {
-            result.formUnion(refinement.target.unionSentinels)
+            result.formUnion(refinement.target.modelValueNames)
             (refinement.settings + refinement.fields).forEach(expressions)
         }
         return result

@@ -95,6 +95,23 @@ extension Model {
             }
             try check(take.body, parameters: [])
         }
+        for symmetry in symmetries {
+            try require((1...2).contains(symmetry.domains.count), "A symmetry has one or two domains")
+            for domain in symmetry.domains {
+                try check(domain, parameters: [])
+                guard case .set(.enumeration(let family)) = domain.type else {
+                    throw Expr.Malformed(description: "Symmetry needs a set of model values")
+                }
+                switch domain.kind {
+                case .setting: break
+                case .apply(.arrayElements, let values) where values.count == 1:
+                    guard case .allCases = values[0].kind, family.cases.allSatisfy(\.isModelValue) else {
+                        throw Expr.Malformed(description: "Expected all cases of a model value enum")
+                    }
+                default: throw Expr.Malformed(description: "A symmetry cannot depend on the current state")
+                }
+            }
+        }
         for refinement in refinements {
             let target = refinement.target
             try require(refinement.settings.count == target.settings.count, "\(refinement.name.swift) gives every setting of \(target.name.swift)")

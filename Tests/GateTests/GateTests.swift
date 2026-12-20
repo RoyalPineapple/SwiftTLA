@@ -208,8 +208,7 @@ import Testing
             "`bump` is marked @Step, but this model has no @Process to await it. Remove @Step, or add a @Process.", "@Step"),
         ("private(set) var window: ClosedRange<String> = \"a\"...\"z\"", "Use `Range<Int>` or `ClosedRange<Int>` for integer bounds.",
             "ClosedRange<String>"),
-        ("private(set) var name = \"caf\u{E9}\"", "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently.",
-            "\"caf\u{E9}\""),
+        (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
             "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
@@ -318,7 +317,7 @@ import Testing
         // Before any assignment the helper is called by name.
         #expect(module.contains("/\\ within(after(by) - 20, 4)"))
         // After `room = after(by)`, `wanted` must read the new room, so its body is written in place.
-        #expect(module.contains("mode' = (IF after(by) < low THEN \"heat\""))
+        #expect(module.contains("mode' = (IF after(by) < low THEN heat"))
         // A parameter that shares a name with an action moves aside; the action keeps its name.
         #expect(module.contains("after(drift2) == room + drift2"))
     }
@@ -347,7 +346,7 @@ import Testing
         }
         let module = try #require(result.models.first).exported().tla
         // `d[k]!` must find the key; a plain `d[k] = v` reads nothing and so asks for nothing.
-        #expect(module.contains("ask_defined == \\A voter \\in {\"ann\", \"bo\", \"cy\"} : voter \\in DOMAIN asked"))
+        #expect(module.contains("ask_defined == \\A voter \\in {ann, bo, cy} : voter \\in DOMAIN asked"))
         #expect(module.contains("/\\ cast' = voter :> choice @@ cast"))
         // `d[k] == nil` is a test for the key.
         #expect(module.contains("voter \\notin DOMAIN cast"))
@@ -418,7 +417,7 @@ import Testing
         let module = try #require(result.models.first).exported().tla
         // TLC evaluates both sides of `\/` in a guard, so a right side that can trap goes under IF.
         #expect(module.contains("/\\ IF Len(queue) = 0 THEN TRUE ELSE queue[Len(queue) - 1 + 1] < job"))
-        #expect(module.contains("tray = <<\"plain\", \"Glossy\">>"))
+        #expect(module.contains("tray = <<plain, Glossy>>"))
     }
 
     @Test func temporalClaimsAndConstraintsReachTheConfiguration() throws {
@@ -444,7 +443,7 @@ import Testing
         #expect(result.diagnostics.isEmpty)
         let exported = try #require(result.models.first).exported()
         #expect(exported.tla == (try String(contentsOf: folder.appendingPathComponent("Exported/Tank.tla"), encoding: .utf8)))
-        #expect(exported.configuration.contains("CONSTANT capacity = 3\nCONSTANT open = {\"inlet\", \"outlet\"}\n"))
+        #expect(exported.configuration.contains("CONSTANT capacity = 3\nCONSTANT open = {inlet, outlet}\n"))
         // Without a value the module is the same and the configuration says what is missing.
         let bare = try #require(Gate.check(source: source, file: "Tank.swift").models.first).exported()
         #expect(bare.tla == exported.tla)

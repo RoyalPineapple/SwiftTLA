@@ -32,16 +32,33 @@ public indirect enum ModelType: Hashable, Sendable {
         public init(name: String, fields: [Field]) { self.name = name; self.fields = fields }
     }
 
-    /// An enum by its name and its cases, in the order written. `text` is what a case is
-    /// called outside Swift: its raw `String` value when it has one, otherwise its name.
+    /// An enum by its name and its cases, in the order written. `text` is the formal
+    /// spelling. Only its encoding says whether that spelling is a string or a model value.
     public struct Enumeration: Hashable, Sendable {
+        public enum Encoding: Hashable, Sendable { case string, modelValue, integer(Int) }
+
         public struct Case: Hashable, Sendable {
             public let name: String, text: String
             public let fields: [Record.Field]
-            public init(name: String, text: String, fields: [Record.Field] = []) {
+            /// A model value and a string can have the same spelling and are never equal.
+            public let encoding: Encoding
+            public var isModelValue: Bool { encoding == .modelValue }
+            /// The Swift raw value can differ from both the case name and its formal value.
+            public let rawValue: String?
+            public init(name: String, text: String, fields: [Record.Field] = [], isModelValue: Bool = false, rawValue: String? = nil) {
                 self.name = name
                 self.text = text
+                encoding = isModelValue ? .modelValue : .string
+                self.rawValue = rawValue
                 self.fields = fields
+            }
+
+            package init(name: String, integer: Int) {
+                self.name = name
+                text = String(integer)
+                encoding = .integer(integer)
+                rawValue = nil
+                fields = []
             }
         }
         public let name: String, cases: [Case]

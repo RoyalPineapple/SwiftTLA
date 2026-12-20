@@ -60,11 +60,10 @@ struct ExprReader {
         }
         if let literal = node.as(BooleanLiteralExprSyntax.self) { return .bool(literal.literal.tokenKind == .keyword(.true), at: at) }
         if let literal = node.as(StringLiteralExprSyntax.self) {
-            guard literal.segments.count == 1, let text = literal.segments.first?.as(StringSegmentSyntax.self) else {
+            guard let text = literal.modelStringValue else {
                 throw refuse(node, "A string with interpolation is not in the subset.")
             }
-            guard text.content.text.unicodeScalars.allSatisfy(\.isASCII) else { throw refuse(node, Self.asciiOnly) }
-            return .string(text.content.text, at: at)
+            return .string(text, at: at)
         }
         if node.is(NilLiteralExprSyntax.self) {
             guard case .optional(let wrapped) = expecting else {
@@ -270,6 +269,7 @@ struct ExprReader {
             return try enumCase(declared, name, access)
         }
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text] {
+            if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
                 return .allCases(found.type, at: span(access))
@@ -281,6 +281,24 @@ struct ExprReader {
             return value
         }
         var value = try read(base, &scope)
+        if name == "rawValue", case .enumeration(let family) = value.type {
+            let at = span(access)
+            let literals = family.cases.compactMap { item -> Expr? in
+                if case .integer(let number) = item.encoding { return .int(number, at: at) }
+                return item.rawValue.map { .string($0, at: at) }
+            }
+            guard literals.count == family.cases.count, let fallback = literals.last else {
+                throw refuse(access, "Only a raw-value enum has a `rawValue`.")
+            }
+            return try malformed(access) { () throws(Expr.Malformed) in
+                // Test even a singleton so a trap in the receiver stays visible.
+                var raw = fallback
+                for index in literals.indices.reversed() {
+                    raw = try .conditional(.isCase(value, index, at: at), literals[index], raw, at: at)
+                }
+                return raw
+            }
+        }
         if case .enumeration(let family) = value.type, family.isUnion, ["firstValue", "secondValue"].contains(name) {
             let at = span(access)
             let index = name == "firstValue" ? 0 : 1
@@ -325,9 +343,6 @@ struct ExprReader {
         }
         return try apply(op, [value], access, span(access))
     }
-
-    /// Swift calls two spellings of one accented letter equal; TLC compares them unit by unit.
-    static let asciiOnly = "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently."
 
     private func infix(_ node: InfixOperatorExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
         guard let token = node.operator.as(BinaryOperatorExprSyntax.self)?.operator else {
@@ -671,6 +686,8 @@ struct ExprReader {
             guard first.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == name else { throw refuse(call, form) }
             var keys = try read(base, &scope)
             if case .range = keys.type { keys = try asSet(keys, at: base) }
+            // The enum reader verified the whole finite domain is listed once.
+            if case .allCases = keys.kind { keys = try asSet(keys, at: base) }
             // Each key is a member of a set, so no key comes twice.
             guard case .set(let key) = keys.type else { throw refuse(base, form) }
             return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in

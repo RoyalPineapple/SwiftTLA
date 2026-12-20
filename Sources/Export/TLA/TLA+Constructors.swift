@@ -1,3 +1,4 @@
+import SwiftTLAFormalStrings
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
 
@@ -30,7 +31,7 @@ extension TLA {
     }
 
     public static func string(_ value: String) -> TLA {
-        TLA(StringLiteralExprSyntax(content: value), .closed)
+        TLA(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)), .closed)
     }
 
     // MARK: Operators

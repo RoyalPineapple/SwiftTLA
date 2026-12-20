@@ -9,6 +9,7 @@ final class Translator {
     private(set) var usesNone = false
     /// The module declares `None` though none of its own values need it.
     func needsNone() { usesNone = true }
+    func needsIntegers() { modules.insert(.integers) }
 
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
     /// their callers and records each one here.
@@ -168,7 +169,7 @@ final class Translator {
         case .string(let value): return plain(.string(value))
         case .none:
             usesNone = true
-            return plain(.name(Prelude.none))
+            return plain(.name(names.none))
         case .enumCase(let index, let arguments):
             return try enumCase(expression, index, arguments, scope)
         case .isCase(let base, let index), .caseField(let base, let index, _):
@@ -371,7 +372,7 @@ final class Translator {
         if op == .optionalUnwrap, let payload = operands[0].unionProjection {
             return try self.expression(payload, scope)
         }
-        let rule = op.rule
+        let rule = op.rule(none: names.none)
         if let module = rule.module { modules.insert(module) }
         if let needed = rule.prelude { prelude.insert(needed) }
         if rule.usesNone { usesNone = true }
@@ -577,7 +578,7 @@ final class Translator {
         case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
         case .optional(let wrapped):
             usesNone = true
-            return .infix(.or, .infix(.equal, value, .name(Prelude.none)), belongs(value, to: wrapped))
+            return .infix(.or, .infix(.equal, value, .name(names.none)), belongs(value, to: wrapped))
         case .set(let element):
             let each = fresh("member")
             return .quantified(.forAll, each, in: value, belongs(.name(each), to: element))
@@ -613,7 +614,7 @@ final class Translator {
             return .recordSet(declared.fields.map { (TLAName($0.name)!, values(of: $0.type)) })
         case .optional(let wrapped):
             usesNone = true
-            return .infix(.union, values(of: wrapped), .set([.name(Prelude.none)]))
+            return .infix(.union, values(of: wrapped), .set([.name(names.none)]))
         case .set(let element): return .prefix(.powerSet, values(of: element))
         case .array(let element):
             modules.insert(.sequences)

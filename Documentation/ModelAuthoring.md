@@ -447,7 +447,9 @@ temporal assumptions without removing executable transitions.
 Declare interchangeable values with `@Symmetry` where the model admits the
 permutation. A generic model constrained to equality-only `TLAKey` can derive
 symmetry among model-value keys that the configuration does not distinguish.
-Check without symmetry when the claim concerns complete snapshots.
+The export declares the permutations and leaves them off by default. Choose
+a symmetry only for safety checks. Run temporal claims and refinements that
+include fairness on the full graph. Use the full graph for exact state counts too.
 
 ## 5. Configuration
 

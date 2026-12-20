@@ -1,6 +1,8 @@
 ---- MODULE Thermostat ----
 EXTENDS Integers
 
+CONSTANTS cool, heat, off
+
 VARIABLES room, mode, changes
 
 SwiftAbs(n) == IF n < 0 THEN -n ELSE n
@@ -17,7 +19,7 @@ tooCold == room < low
 
 tooWarm == room > high
 
-wanted == IF tooCold THEN "heat" ELSE IF tooWarm THEN "cool" ELSE "off"
+wanted == IF tooCold THEN heat ELSE IF tooWarm THEN cool ELSE off
 
 after(drift2) == room + drift2
 
@@ -29,12 +31,12 @@ share_defined(total) == changes /= 0
 
 Init ==
     /\ room = 20
-    /\ mode = "off"
+    /\ mode = off
     /\ changes = 0
 
 drift(by) ==
     /\ within(after(by) - 20, 4)
-    /\ IF mode /= (IF after(by) < low THEN "heat" ELSE IF after(by) > high THEN "cool" ELSE "off") THEN IF changes < 3 THEN room' = after(by) /\ mode' = (IF after(by) < low THEN "heat" ELSE IF after(by) > high THEN "cool" ELSE "off") /\ changes' = changes + 1 ELSE room' = after(by) /\ mode' = (IF after(by) < low THEN "heat" ELSE IF after(by) > high THEN "cool" ELSE "off") /\ UNCHANGED changes ELSE room' = after(by) /\ UNCHANGED <<mode, changes>>
+    /\ IF mode /= (IF after(by) < low THEN heat ELSE IF after(by) > high THEN cool ELSE off) THEN IF changes < 3 THEN room' = after(by) /\ mode' = (IF after(by) < low THEN heat ELSE IF after(by) > high THEN cool ELSE off) /\ changes' = changes + 1 ELSE room' = after(by) /\ mode' = (IF after(by) < low THEN heat ELSE IF after(by) > high THEN cool ELSE off) /\ UNCHANGED changes ELSE room' = after(by) /\ UNCHANGED <<mode, changes>>
 
 Next == \E by \in -1..1 : drift(by)
 
@@ -48,6 +50,6 @@ changesAreCounted == IF changes = 0 THEN TRUE ELSE share(changes) = 1
 
 TypeOK ==
     /\ room \in Int
-    /\ mode \in {"off", "heat", "cool"}
+    /\ mode \in {off, heat, cool}
     /\ changes \in Int
 ====

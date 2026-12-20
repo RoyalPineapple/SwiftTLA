@@ -16,10 +16,10 @@ extension TypeReader {
                     throw expressions.refuse(node, "Two records in this `OneOf` can have the same formal value.")
                 }
                 records.append(record)
-            case .enumeration(let family) where !family.tagged && expressions.enums[family.name]?.hasRawStrings == false:
+            case .enumeration(let family) where !family.tagged && family.cases.allSatisfy(\.isModelValue):
                 for item in family.cases {
-                    guard item.text != "None", sentinels.insert(item.text).inserted else {
-                        throw expressions.refuse(node, "Each model value in `OneOf` needs a distinct name other than `None`.")
+                    guard sentinels.insert(item.text).inserted else {
+                        throw expressions.refuse(node, "Each model value in `OneOf` needs a distinct name.")
                     }
                 }
             default:

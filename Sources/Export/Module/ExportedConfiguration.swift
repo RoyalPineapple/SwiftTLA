@@ -12,6 +12,8 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     package enum SelectionError: Error, Equatable {
         case unknownClaims(Set<TLAName>)
+        case unknownSymmetry(TLAName)
+        case symmetryWithLiveness
         case multipleWitnesses
         case witnessWithDeadlockCheck
     }
@@ -21,6 +23,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package let specification: TLAName
     package let initial: TLAName
     package let next: TLAName
+    package let symmetries: [TLAName]
     package let checksDeadlock: Bool
     package internal(set) var claims: [TLAName: Claim] = [:]
     package internal(set) var constraints: [TLAName] = []
@@ -37,6 +40,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     var constants: [Constant] = []
 
     init(_ names: Names, checksDeadlock: Bool) {
+        symmetries = names.symmetries
         specification = names.specification
         initial = names.initial
         next = names.next
@@ -57,7 +61,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
 
     /// No selected checks means a graph search. Type, action and constraint checks still run.
     package func selecting(
-        _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification
+        _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification, symmetry: TLAName? = nil
     ) throws(SelectionError) -> String {
         let unknown = names.subtracting(claims.keys)
         guard unknown.isEmpty else { throw .unknownClaims(unknown) }
@@ -69,10 +73,19 @@ package struct ExportedConfiguration: Equatable, Sendable {
             }
         }
         guard witness == nil || !checkDeadlock else { throw .witnessWithDeadlockCheck }
-        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock)
+        if let symmetry {
+            guard symmetries.contains(symmetry) else { throw .unknownSymmetry(symmetry) }
+            for name in names {
+                switch claims[name] {
+                case .temporal, .refinement(_, .specification): throw .symmetryWithLiveness
+                default: break
+                }
+            }
+        }
+        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock, symmetry: symmetry)
     }
 
-    private func render(_ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool) -> String {
+    private func render(_ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool, symmetry: TLAName? = nil) -> String {
         func include(_ name: TLAName) -> Bool {
             let owner = definedness[name] ?? name
             return claims[owner] == nil || selected?.contains(owner) != false
@@ -93,6 +106,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         lines += properties.filter(include).map { "PROPERTY \($0.text)" }
         lines += constraints.map { "CONSTRAINT \($0.text)" }
         lines += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
+        if let symmetry { lines.append("SYMMETRY \(symmetry.text)") }
         if let probe { lines.append("INVARIANT \(probe.text)") }
         lines.append(deadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE")
         return lines.joined(separator: "\n") + "\n"

@@ -286,6 +286,19 @@ struct ModelReader {
         var temporals: [Model.Temporal] = []
         var refinements: [Model.Refinement] = []
         /// `@Refinement var name: Target { Target(setting: value, ..., field: value, ...) }`.
+        var helpers: [Model.Helper?] = []
+        func fixed(_ expression: Expr) -> Bool {
+            var pending = [expression], seen: Set<Int> = []
+            while let next = pending.popLast() {
+                guard next.readFields.isEmpty, next.queriedActions.isEmpty else { return false }
+                for index in next.calledHelpers where seen.insert(index).inserted {
+                    guard helpers.indices.contains(index), let helper = helpers[index] else { return false }
+                    pending.append(helper.value)
+                }
+            }
+            return true
+        }
+
         func refinement(_ variable: VariableDeclSyntax, _ body: CodeBlockItemListSyntax, _ label: Name) throws(Refusal) -> Model.Refinement {
             let form = "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`."
             guard let annotation = variable.bindings.first?.typeAnnotation?.type,
@@ -349,7 +362,7 @@ struct ModelReader {
                 guard read.type == part.type else {
                     throw expressions.refuse(argument.expression, "`\(part.name)` is \(part.type), not \(read.type).")
                 }
-                if part.slot < target.settings.count && (!read.readFields.isEmpty || !read.calledHelpers.isEmpty) {
+                if part.slot < target.settings.count && !fixed(read) {
                     throw expressions.refuse(argument.expression, "A setting of the simpler model must stay fixed throughout the run.")
                 }
                 values[part.slot] = read
@@ -359,7 +372,6 @@ struct ModelReader {
                 fields: Array(ordered.dropFirst(target.settings.count)), behavior: behavior, span: expressions.span(variable))
         }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
-        var helpers: [Model.Helper?] = []
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
         func declare(
             _ name: String, _ labels: [String?]?, _ parameters: [(name: String, type: ModelType)], _ result: ModelType,
@@ -709,11 +721,12 @@ struct ModelReader {
             }
         }
 
+        var symmetries: [Model.Symmetry] = []
         var groups: [VariableDeclSyntax] = []
         for variable in others {
             do throws(Refusal) {
                 let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal,
-                    Vocabulary.refinement, Vocabulary.reachable, Vocabulary.fairness]
+                    Vocabulary.refinement, Vocabulary.reachable, Vocabulary.fairness, Vocabulary.symmetry]
                 let marks = known.filter { variable.attributes.has($0) }
                 guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
                     let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
@@ -726,6 +739,10 @@ struct ModelReader {
                 let label = try ModelReader.propertyName(name, variable.attributes, expressions)
                 scope.parameters = []
                 if mark == Vocabulary.fairness { groups.append(variable); continue }
+                if mark == Vocabulary.symmetry {
+                    symmetries.append(try expressions.symmetry(label, body, variable, &scope))
+                    continue
+                }
                 if mark == Vocabulary.temporal {
                     temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
                     continue
@@ -745,14 +762,7 @@ struct ModelReader {
                 guard let role = roles[mark] else { continue }
                 // An assumption is about the constants and settings: it is asked once, before any state.
                 if role == .assumption {
-                    var reads = condition.readFields
-                    var waiting = Array(condition.calledHelpers), seen: Set<Int> = []
-                    while let next = waiting.popLast() {
-                        guard seen.insert(next).inserted, helpers.indices.contains(next), let helper = helpers[next] else { continue }
-                        reads.formUnion(helper.value.readFields)
-                        waiting += helper.value.calledHelpers
-                    }
-                    guard reads.isEmpty else {
+                    guard fixed(condition) else {
                         throw expressions.refuse(body, "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
                     }
                 }
@@ -1041,7 +1051,8 @@ struct ModelReader {
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
-                    takes: takes, processes: processList, refinements: refinements, nextFairness: nextFairness, fairnessGroups: promises)
+                    takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
+                    nextFairness: nextFairness, fairnessGroups: promises)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

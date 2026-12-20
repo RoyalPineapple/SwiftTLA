@@ -1,0 +1,151 @@
+import SwiftTLAExport
+import SwiftTLAGateCore
+import Testing
+
+struct EnumEncodingTests {
+    @Test func modelValuesAndStringsWithTheSameSpellingRemainDistinct() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Encoded {
+                enum Value: String, CaseIterable {
+                    case symbol = "busy"
+                    case text
+                    static var defaultValue: Self { .symbol }
+                    var tlaValue: TLAValue {
+                        switch self {
+                        case .symbol: .constant(rawValue)
+                        case .text: .string("busy")
+                        }
+                    }
+                    init?(formalValue: TLAValue) {
+                        guard let match = Self.allCases.first(where: { $0.tlaValue == formalValue }) else { return nil }
+                        self = match
+                    }
+                }
+                enum Token: CaseIterable {
+                    @TLAName("busy") case engaged
+                }
+                let allowed: Set<Value>
+                private(set) var chosen: Value = .symbol
+                private(set) var token: Token = .engaged
+                @Action mutating func busy() { chosen = .text }
+                @Invariant var valid: Bool { chosen.rawValue == "text" || chosen == .symbol }
+            }
+            """, file: "Encoded.swift", values: ["allowed": "[.symbol, .text]"])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.configuration.split(separator: "\n").filter { $0.hasSuffix(" = busy") }.count == 1)
+        #expect(module.configuration.contains("CONSTANT busy_ = busy"))
+        #expect(module.configuration.contains("CONSTANT allowed = {busy, \"busy\"}"))
+        #expect(module.tla.contains("chosen = busy_"))
+        #expect(module.tla.contains("token = busy_"))
+        #expect(module.tla.contains("chosen' = \"busy\""))
+        #expect(module.tla.contains("chosen \\in {busy_, \"busy\"}"))
+        #expect(module.tla.contains("IF chosen = \"busy\" THEN \"text\""))
+    }
+
+    @Test func anExplicitFiniteDomainHasOneDictionaryEntryPerCase() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Population {
+                enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+                    case m0, m1
+                    static let finiteValues = allCases
+                    var tlaValue: TLAValue { .constant(rawValue) }
+                    init?(formalValue: TLAValue) {
+                        guard case .constant(let name) = formalValue else { return nil }
+                        self.init(rawValue: name)
+                    }
+                }
+                private(set) var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+                @Action mutating func choose(member: Member) { chosen[member] = 1 }
+            }
+            """, file: "Population.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.configuration.contains("CONSTANT m0 = m0\nCONSTANT m1 = m1"))
+        #expect(module.tla.contains("chosen = [member \\in {m0, m1} |-> 0]"))
+        #expect(module.tla.contains("\\E member \\in {m0, m1} : choose(member)"))
+    }
+
+    @Test func explicitAndImplicitIntegerCasesRetainTheirValues() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Numbered {
+                enum Phase: Int, CaseIterable {
+                    case before = -2, previous, current, after = 4
+                }
+                private(set) var phase: Phase = .previous
+                @Action mutating func move(to: Phase) { phase = to }
+                @Invariant var inRange: Bool { phase.rawValue < 5 }
+            }
+            """, file: "Numbered.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.tla.contains("EXTENDS Integers"))
+        #expect(module.tla.contains("Init == phase = -1"))
+        #expect(module.tla.contains("\\E to \\in {-2, -1, 0, 4} : move(to)"))
+        #expect(module.tla.contains("IF phase = -1 THEN -1"))
+        #expect(module.tla.contains("TypeOK == phase \\in {-2, -1, 0, 4}"))
+    }
+
+    @Test func aFormalConstantNamedNoneIsDistinctFromNil() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Reserved {
+                enum Marker: CaseIterable {
+                    @TLAName("None") case vacant
+                }
+                @TLAName("None") let missing: Marker
+                private(set) var chosen: Marker? = nil
+                @Action mutating func fill() { chosen = .vacant }
+                @Invariant var valid: Bool { chosen == nil || chosen! == missing }
+            }
+            """, file: "Reserved.swift", values: ["missing": ".vacant"])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let module = try #require(result.models.first).exported()
+        #expect(module.configuration.contains("CONSTANT None__ = None__\nCONSTANT None_ = None\nCONSTANT None = None"))
+        #expect(module.tla.contains("Init == chosen = None__"))
+        #expect(module.tla.contains("fill == chosen' = None_"))
+        #expect(module.tla.contains("valid == IF chosen = None__ THEN TRUE ELSE chosen = None"))
+        #expect(module.tla.contains("TypeOK == chosen \\in {None_} \\union {None__}"))
+    }
+
+    @Test(arguments: [
+        "case a = 0, b = 0", "case a = 2147483647, b", "case a = -2147483648", "case a = dynamic()",
+        "case a = 0\nvar tlaValue: TLAValue { .int(rawValue + 1) }"
+    ])
+    func invalidIntegerCasesAreRefused(_ members: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct BadNumber {
+                enum Number: Int, CaseIterable {
+                    \(members)
+                }
+                private(set) var number: Number = .a
+                @Action mutating func clear() { number = .a }
+            }
+            """, file: "BadNumber.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.first?.message.contains("integer") == true)
+    }
+
+    @Test(arguments: [
+        "var tlaValue: TLAValue { .constant(dynamic()) }",
+        "var tlaValue: TLAValue { switch self { case .a: .string(rawValue) } }",
+        "var tlaValue: TLAValue { switch self { case .a: .constant(\"x\")\ncase .b: .constant(\"x\") } }",
+        "var tlaValue: TLAValue { switch self { case .a: .constant(\"x y\")\ncase .b: .string(rawValue) } }",
+        "var tlaValue: TLAValue { .constant(rawValue) }\ninit?(formalValue: TLAValue) { self = .a }",
+        "static var defaultValue: Self { arbitrary() }",
+        "static let finiteValues = [Self.a]"
+    ])
+    func unsupportedEncodingIsRefused(_ members: String) {
+        let result = Gate.check(source: """
+            @TLAModel struct Rejected {
+                enum Value: String, CaseIterable {
+                    case a, b
+                    \(members)
+                }
+                private(set) var value: Value = .a
+                @Action mutating func advance() { value = .b }
+            }
+            """, file: "Rejected.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.first?.message.contains("not in the subset") == false)
+    }
+}

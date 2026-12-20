@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// A model as a TLA+ module and the configuration that tells TLC what to check.
 public struct ExportedModule: Sendable, Equatable {
@@ -38,6 +39,15 @@ extension Model {
         var assumed: [TLA] = []
         for (index, constant) in constants.enumerated() {
             declarations.append(.define(names.constants[index], as: try translate.fixed(constant.value, &assumed)))
+        }
+        for (index, symmetry) in symmetries.enumerated() {
+            var permutations: TLA?
+            for domain in symmetry.domains {
+                let set = try translate.fixed(domain, &assumed)
+                let group = TLA.call(TLAName("Permutations")!, [set])
+                permutations = permutations.map { .infix(.union, $0, group) } ?? group
+            }
+            if let permutations { declarations.append(.define(names.symmetries[index], as: permutations)) }
         }
         if fields.count > 1 {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
@@ -248,13 +258,16 @@ extension Model {
                 substitutions.append((name, translated.tla))
                 defined.append(translated.defined)
             }
-            for token in targetNames.modelValues { substitutions.append((token, .name(token))) }
+            for (text, token) in targetNames.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
+                guard let local = names.modelValueSymbols[text] else { throw ExportDefect("Missing model value \(text)") }
+                substitutions.append((token, .name(local)))
+            }
             // The target's own `None` is this module's.
             let imported = try target.exported()
             imports[names.refinementTargets[index]] = imported
             if imported.declaresNone {
                 translate.needsNone()
-                substitutions.append((Prelude.none, .name(Prelude.none)))
+                substitutions.append((targetNames.none, .name(names.none)))
             }
             if let defined = Defined.all(defined) {
                 declarations.append(.define(names.refinementsDefined[index], as: defined))
@@ -289,11 +302,15 @@ extension Model {
             prelude.append(definition.declaration(fresh: names.fresh))
         }
         declarations.insert(contentsOf: prelude, at: preludeAt)
-        if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
-        let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
+        if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
+        var modules = translate.modules
+        if !symmetries.isEmpty { modules.insert(.tlc) }
+        let extending = modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
-        if translate.usesNone { checks.constants.append(.init(name: Prelude.none, value: Prelude.none.text)) }
-        for token in names.modelValues { checks.constants.append(.init(name: token, value: token.text)) }
+        if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
+        for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
+            checks.constants.append(.init(name: token, value: text))
+        }
         // A setting with a value is fixed for this run of TLC. One without is left to whoever
         // runs TLC, and the configuration says so.
         for (index, setting) in settings.enumerated() {
@@ -305,13 +322,14 @@ extension Model {
                 throw ExportDefect("the value of `\(setting.name.swift)` cannot be written in a configuration file yet")
             }
             var traps: [TLA] = []
-            let written = try translate.fixed(value, &traps)
+            let written = try translate.configuration(value, &traps)
             guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
             checks.constants.append(.init(name: names.settings[index], value: written.text))
         }
         checks.invariants.append(names.typeInvariant)
         checks.properties = names.temporals + names.refinements + actionProperties
-        return ExportedModule(tla: module.text, checks: checks, identifiers: ExportedNames(names, self),
+        let source = FormalStringEncoding.declare(in: module.text, configuration: checks.configuration)
+        return ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
             imports: imports, declaresNone: translate.usesNone)
     }
 
@@ -349,6 +367,22 @@ extension Model {
         if bulleted { return .conjunction(conjuncts) }
         guard let first = conjuncts.first else { return .bool(true) }
         return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+    }
+}
+
+extension Translator {
+    /// A configuration names the formal value itself, even when its module identifier moved aside.
+    func configuration(_ value: Expr, _ traps: inout [TLA]) throws(ExportDefect) -> TLA {
+        if case .setLiteral(let members) = value.kind {
+            var values: [TLA] = []
+            for member in members { values.append(try configuration(member, &traps)) }
+            return .set(values)
+        }
+        if case .enumCase(let index, _) = value.kind, case .enumeration(let family) = value.type,
+            family.cases[index].isModelValue, let name = TLAName(family.cases[index].text) {
+            return .name(name)
+        }
+        return try fixed(value, &traps)
     }
 }
 
