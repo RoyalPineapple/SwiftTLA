@@ -44,6 +44,66 @@ struct CheckedPayloadTests {
         }
     }
 
+    /// Every state reachable from the starts, and every edge, as (from, to, label) indices into the states.
+    private static func graph<Machine: StateMachine>(_ starts: [Machine])
+        throws -> (states: [Machine], edges: [(from: Int, to: Int, action: Machine.Action)]) {
+        var states = starts, edges: [(from: Int, to: Int, action: Machine.Action)] = []
+        var index = Dictionary(uniqueKeysWithValues: starts.enumerated().map { ($0.element.snapshot, $0.offset) })
+        var next = 0
+        while next < states.count {
+            for (action, machine) in try states[next].successors() {
+                let target = index[machine.snapshot] ?? {
+                    states.append(machine)
+                    index[machine.snapshot] = states.count - 1
+                    return states.count - 1
+                }()
+                edges.append((next, target, action))
+            }
+            next += 1
+        }
+        return (states, edges)
+    }
+
+    @Test("An owned receiver takes the array inside the step: 3 states, one edge for each order")
+    func ownedPairQueue() throws {
+        let (states, edges) = try Self.graph(OwnedParcelQueue.Machine.initialMachines())
+        // Hand count: the start; sent [1, 2] and received it; sent [2, 1] and received it. Two edges, both `send`.
+        #expect(states.count == 3)
+        let received = try states.map { try $0._systemModel().receiver.received }
+        #expect(received == [[], [1, 2], [2, 1]] || received == [[], [2, 1], [1, 2]])
+        let labeled = Set(edges.map { "\($0.from)->\(received[$0.to]) \($0.action)" })
+        #expect(labeled == ["0->[1, 2] send(reverse: false)", "0->[2, 1] send(reverse: true)"], "\(labeled)")
+    }
+
+    @Test("A linked receiver takes the array in a later step: 5 states, each order delivered whole")
+    func linkedPairQueue() throws {
+        let (states, edges) = try Self.graph(LinkedParcelQueue.Machine.initialMachines())
+        // Hand count: the start; each order sent and waiting in the inbox (2); each order delivered (2). Edges: the two
+        // sends, then one delivery from each waiting state, which records exactly the waiting array.
+        #expect(states.count == 5)
+        let received = try states.map { try look($0._systemModel().$receiver.received) }
+        let sent = try states.map { try $0._systemModel().sender.sent }
+        #expect(edges.count == 4)
+        var delivered: [[Int]] = []
+        for edge in edges {
+            if edge.from == 0 {
+                #expect(sent[edge.to] && received[edge.to].isEmpty)
+            } else {
+                #expect(sent[edge.from] && received[edge.from].isEmpty)
+                #expect("\(edge.action)".contains("deliver"))
+                delivered.append(received[edge.to])
+            }
+        }
+        // Each waiting state delivers the array its send made, in its order: no element dropped or repeated.
+        #expect(Set(delivered) == [[1, 2], [2, 1]])
+        for edge in edges where edge.from == 0 {
+            let reverse = "\(edge.action)".contains("true")
+            let onward = edges.filter { $0.from == edge.to }
+            #expect(onward.count == 1)
+            #expect(onward.map { received[$0.to] } == [reverse ? [2, 1] : [1, 2]])
+        }
+    }
+
     @Test func typedWire() throws {
         var machine = try ArrayQueue.Interleaving.makeMachine()
         try machine.step(.send)
