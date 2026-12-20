@@ -20,7 +20,7 @@ package struct FolkloreBroadcastModel {
         case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
     }
 
-    enum Move: CaseIterable { case originate, echo, crash, stutter }
+    enum Move: CaseIterable { case accept, crash, receiveOnly }
 
     @TLAName("N") package let processCount: Int
     @TLAName("T") package let threshold: Int
@@ -52,26 +52,24 @@ package struct FolkloreBroadcastModel {
 
     @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
         try #when(correct.contains(process) && phases[process] != .cr)
-        // A delivery keeps what the process has and adds some of the sent messages it lacks.
-        try #when(inboxes[process].isSubset(of: sent))
-        let arrivals = try #oneOf(Set.all(subsetsOf: sent.subtracting(inboxes[process])))
-        inboxes[process].formUnion(arrivals)
-        let move = try #oneOf(Move.allCases)
+        let inbox = inboxes[process]
+        let arrivals = try #oneOf(Set.all(subsetsOf: sent.subtracting(inbox)))
+        let received = inbox.union(arrivals)
+        let phase = phases[process]
+        let canAccept = phase == .v1 || (phase == .v0 && !received.isEmpty)
+        let move = try #oneOf(Move.allCases.filter { move in
+            move == .receiveOnly || (move == .accept && canAccept) || (move == .crash && crashes < faultLimit)
+        })
+        inboxes[process] = received
         switch move {
-        case .originate:
-            try #when(phases[process] == .v1)
-            phases[process] = .ac
-            sent.insert(Message(sender: process, kind: MessageKind.echo))
-        case .echo:
-            try #when((phases[process] == .v0 || phases[process] == .v1) && !inboxes[process].isEmpty)
+        case .accept:
             phases[process] = .ac
             sent.insert(Message(sender: process, kind: MessageKind.echo))
         case .crash:
-            try #when(crashes < faultLimit)
             crashes += 1
             phases[process] = .cr
             correct.remove(process)
-        case .stutter:
+        case .receiveOnly:
             break
         }
     }
