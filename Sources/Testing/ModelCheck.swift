@@ -46,6 +46,16 @@ public macro check<Model: CheckableModel>(
     fairness: ((Model) -> Any)? = nil, maximumStates: Int = 1_000_000
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
+/// Checks a model that holds copies of a member, `@Owned private(set) var devices: [MemberID<Device>: Device]`.
+/// `copies:` bounds each such property: `[\.devices: 3]` lets every `MemberID<Device>` an action takes range over three
+/// ids. Ids only compare equal or not, so the check covers every run that holds at most three devices at once, and the
+/// report says so. The other arguments are those of `#check(_:)`.
+@discardableResult @freestanding(expression)
+public macro check<Model: CheckableModel>(
+    _ model: Model.Type, copies: [PartialKeyPath<Model>: Int], claims: (Model) -> Any..., failing: (Model) -> Any...,
+    maximumStates: Int = 1_000_000
+) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
+
 /// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
 /// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
 @discardableResult @freestanding(expression)

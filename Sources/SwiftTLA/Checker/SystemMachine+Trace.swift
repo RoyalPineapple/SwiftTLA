@@ -97,35 +97,42 @@ extension SystemMachine {
         var events = RecordedTurn.Events()
         let members = Spec.members
         let selected = action.flatMap { Self.memberAction($0) }
-        let delivery = Spec.wires.firstIndex { $0.delivery == action }
+        // The reporter holds the initial machine. Resolve the call where it was enabled, even if it removed its sender.
+        let start = before.map { Self(members: $0.members, queues: $0.queues, configuration: $0.configuration) }
+        let previous = start?.wires ?? []
+        let delivery = previous.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
             let input = selected?.0 == index ? selected?.1 : nil
-            let wire = delivery.map { Spec.wires[$0] }
+            let wire = delivery.map { previous[$0] }
             let sent = wire?.carried != nil && wire?.linkedMember == index
             let message = sent ? delivery.flatMap { before?.queues[$0].first } : nil
-            events.append(try Self.memberEvents(after.members[index].base, role: member.role,
+            // A dictionary of copies shows its changes in its fields; only a member that is one model has moves.
+            guard let machine = after.members[index].base else { continue }
+            events.append(try Self.memberEvents(machine, role: member.role,
                 before: before?.members[index], action: input, delivered: message))
         }
-        if let action, let before {
-            let start = Self(members: before.members, queues: before.queues, configuration: before.configuration)
+        if let action, let start {
             events.moves += try start.handlers(action, selected, delivery, after)
         }
-        for (index, wire) in Spec.wires.enumerated() {
+        if let delivery, let head = before?.queues[delivery].first {
+            events.delivered.append(try previous[delivery].message(head, in: members))
+        }
+        for (index, wire) in Self.wires(for: after.members).enumerated() {
             func message(_ request: TransitionEffectObservation) throws -> RecordedTurn.Message {
                 try wire.message(request, in: members)
             }
-            // A delivery can enqueue the same value again. Count the pop before taking the newly appended suffix.
-            var retained = before?.queues[index][...] ?? []
-            if action == wire.delivery {
-                guard let head = retained.popFirst() else { throw SystemMachineError.memberMismatch }
-                events.delivered.append(try message(head))
-            }
+            let old = previous.firstIndex { $0.delivery == wire.delivery }
+            var retained = old.flatMap { before?.queues[$0][...] } ?? []
+            if action == wire.delivery { _ = retained.popFirst() }
             let waiting = after.queues[index]
-            guard waiting.starts(with: retained) else { throw SystemMachineError.memberMismatch }
+            if !waiting.starts(with: retained) {
+                guard wire.copyNumber != nil else { throw SystemMachineError.memberMismatch }
+                retained = []
+            }
             events.queued += try waiting.dropFirst(retained.count).map(message)
             events.pending += try waiting.map(message)
         }
-        return try RecordedTurn(events: events, call: action.map(formalCall),
+        return try RecordedTurn(events: events, call: action.map { try (start ?? self).formalCall(for: $0) },
                                 state: formalProjection(of: after).entries.map(RecordedTurn.Field.init),
                                 configuration: before == nil ? try? configuration.formalParameters().entries.map(RecordedTurn.Field.init) : nil)
     }

@@ -333,6 +333,80 @@ init may only set those fields from same-named parameters and build members
 from them or from literals. Check it with one configuration:
 `try await #check(LimitedDoorbell.self, configuration: .init(presses: 2))`.
 
+## Many copies of a member
+
+A model may hold any number of copies of one member in a dictionary keyed by
+`MemberID`, such as lights that pair and unpair:
+
+```swift
+@TLAModel
+struct Hub {
+    @Owned private(set) var lights: [MemberID<HubLight>: HubLight] = [:]
+    private(set) var lit = 0
+
+    @Action mutating func pair(_ id: MemberID<HubLight>) throws {
+        try #when(lights[id] == nil)
+        lights[id] = HubLight()
+    }
+
+    @Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+        try #when(lights[id] != nil)
+        lights[id]?.toggle()
+    }
+
+    @Outputs(of: \Self.lights)
+    private mutating func lightSaid(_ output: HubLightOut, from id: MemberID<HubLight>) {
+        switch output {
+        case .switched(let on): lit += on ? 1 : -1
+        }
+    }
+}
+```
+
+The application makes each id with `MemberID<HubLight>()` and sends it in an
+action; a model cannot make one. Ids only compare equal or not. The `@Outputs`
+method takes the id of the copy that spoke as `from id:`.
+
+The check needs a bound for each dictionary:
+`try await #check(Hub.self, copies: [\.lights: 2])`. Every `MemberID` an action
+takes then ranges over two ids, so the check covers every run that holds at
+most two lights at once, however many ids the application makes over time. The
+report says so: `Hub held, bounded: 2 lights at once.` A trace shows each
+copy's fields under its id, such as `lights[HubLight1].on`.
+
+### Linked copies
+
+Use the projected property to add a copy, send it an action or remove it.
+A missing id has no door. Inserting an existing id leaves its copy alone.
+
+```swift
+@Linked var lights: [MemberID<HubLight>: HubLight] = [:]
+
+@Action mutating func pair(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] == nil)
+    $lights.insert(HubLight(), forKey: id)
+}
+
+@Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] != nil)
+    try $lights[id]?.send(.toggle)
+}
+
+@Action mutating func unpair(_ id: MemberID<HubLight>) {
+    $lights.removeValue(forKey: id)
+}
+```
+
+Name the door in both `@Outputs(of: \Self.$lights)` and
+`#check(LinkedHub.self, copies: [\.$lights: 2])`. The handler takes
+`from id: MemberID<HubLight>`, just as it does for owned copies.
+
+Each copy has its own actor, inbox and outbox. The capacity applies to
+each queue separately. Removing a copy discards its pending inputs and
+outputs. A claim can unwrap a door and read `look(door.on)`. In
+`pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
+identify the copy whose queue holds the message.
+
 ## Checking the outer model
 
 Check only the outermost model, with `#check` like any model:
@@ -429,7 +503,9 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Members in a collection.
+- Copies with a `@Process`, copies with
+  temporal claims, and copies that hold members of their own.
+- The TLA+ export of copies.
 - The outer model's own part has no `@Process` of its own next to members.
 - The TLA+ export of a member made with values, a member with temporal claims,
   or a member that starts with `#anyOf`.

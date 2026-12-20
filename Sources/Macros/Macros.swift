@@ -131,7 +131,7 @@ public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 /// `@Outputs(of:)` method takes the outputs of a call into the member right after the call returns, before the
 /// caller's next line. `@Owned private(set) var phone = Phone()`. Every member carries `@Owned` or `@Linked`.
 @attached(accessor, names: named(init), named(get), named(set), named(_modify))
-@attached(peer, names: prefixed(_))
+@attached(peer, names: prefixed(_), prefixed(_swiftTLAMark_))
 public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "OwnedMacro")
 
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:

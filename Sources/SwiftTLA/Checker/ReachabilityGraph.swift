@@ -28,6 +28,9 @@ public protocol StateMachine: Sendable {
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
+    /// The bound a check put on each of the model's dictionary members, by name: `["devices": 3]`. Empty for a model
+    /// without one.
+    var copyBounds: [String: Int] { get }
     /// The largest capacity of a wire of a model with wires, which bounds every queue. Nil without a wire.
     static var wireQueueCapacity: Int? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]

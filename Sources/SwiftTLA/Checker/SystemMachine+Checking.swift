@@ -11,11 +11,42 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states for `configuration`, with every queue empty.
     public static func initialMachines(configuration: Spec.Configuration) throws -> [Self] {
+        try initialMachines(configuration: configuration, copies: [:])
+    }
+
+    /// The check's bound on each of the model's dictionary members, by name.
+    public var copyBounds: [String: Int] { snapshot.configuration.pools.bounds }
+
+    /// The starts of a check that bounds each dictionary member, by its name: `["devices": 3]` takes every id
+    /// parameter of the copies in `devices` over a pool of three ids. Every dictionary member at any depth needs one.
+    public static func initialMachines(configuration: Spec.Configuration, copies bounds: [String: Int]) throws -> [Self] {
+        try refuseOwnedOutputLoops()
+        var pools = MemberIDPools()
+        let roles = _systemCopyRoles
+        for (name, count) in bounds {
+            let models = roles.filter { $0.role == name }.map(\.model)
+            guard !models.isEmpty else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
+            guard count >= 0 else { throw SystemMachineError.copiesBound(name, roles.map(\.role)) }
+            for model in models { pools.sizes[model] = count }
+            pools.bounds[name] = count
+        }
+        if let unbounded = roles.first(where: { bounds[$0.role] == nil }) {
+            throw SystemMachineError.copiesUnbounded(unbounded.role)
+        }
+        return try starts(configuration: configuration, pools: pools)
+    }
+
+    private static func refuseOwnedOutputLoops() throws {
         do { try Spec.ownedOutputGraph.refuseLoops() } catch { throw SystemMachineError.ownedOutputsWithoutEnd(error.message) }
+    }
+
+    /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
+    private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
         let starts = try Spec.members.map { try $0.initial(configuration) }
         let sizes = starts.map(\.count)
-        let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
-        let carried = SystemConfiguration(value: configuration)
+        let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.filter { $0.bind == nil }.count)
+        var carried = SystemConfiguration(value: configuration)
+        carried.pools = pools
         var result: [Self] = []
         ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
             result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues, configuration: carried))
@@ -24,8 +55,9 @@ extension SystemMachine {
     }
 
     public static func makeMachine(configuration: Spec.Configuration) throws -> Self {
-        try _singleNativeOutcome(initialMachines(configuration: configuration),
-                                 missing: .noInitialState, ambiguous: .ambiguousInitialState)
+        try refuseOwnedOutputLoops()
+        return try _singleNativeOutcome(starts(configuration: configuration, pools: MemberIDPools()),
+                                        missing: .noInitialState, ambiguous: .ambiguousInitialState)
     }
 
     /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
@@ -36,7 +68,7 @@ extension SystemMachine {
 
     public func isEnabled(_ action: Action) throws -> Bool {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try steps(checking: &context).contains { $0.action == action }
+        return try withSentIDs(action) { try steps(checking: &context).contains { $0.action == action } }
     }
 
     // MARK: Successors
@@ -81,9 +113,9 @@ extension SystemMachine {
     public func actionCandidates() throws -> [Action] {
         var result: [Action] = []
         for passthrough in Spec.passthroughs {
-            result += try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? []
+            result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
         }
-        for wire in Spec.wires {
+        for wire in wires {
             result.append(wire.delivery)
         }
         for (index, member) in Spec.members.enumerated() {
@@ -104,10 +136,11 @@ extension SystemMachine {
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
         let members = Spec.members
-        for wire in Spec.wires {
-            let sender = wire.senderRole(in: members)
+        for wire in wires {
+            let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
             if action == wire.delivery {
-                return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect))
+                return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect),
+                                        arguments: wire.copyValue.map { [$0] } ?? [])
             }
         }
         for passthrough in Spec.passthroughs {
@@ -169,7 +202,7 @@ extension SystemMachine {
     public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
-        get throws { try snapshot.members.contains { try $0.base._hasUnfinishedProcess } }
+        get throws { try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } } }
     }
 
     /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
@@ -195,7 +228,7 @@ extension SystemMachine {
         let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
             configuration: snapshot.configuration).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
-            queues: snapshot.queues, isIdle: idle))
+            queues: snapshot.queues, wires: wires(for: snapshot.members).map { ($0.declaration, $0.copyValue) }, isIdle: idle))
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
@@ -214,7 +247,7 @@ extension SystemMachine {
             violated += try member.violated(snapshot.members[index], checking, level)
         }
         if let overfill = Spec.queueOverfill, checking.contains(overfill),
-           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: Self.capacities) {
+           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacities: wires.map(\.capacity)) {
             violated.append(overfill)
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
@@ -263,9 +296,15 @@ extension SystemMachine {
     /// Each box keeps its own fairness: the wires of a box that is a system stay weakly fair, as `role.deliver_...`.
     public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
         let members = Spec.members
-        var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = Spec.wires.map { wire in
+        let all = Spec.wires.flatMap { wire -> [SystemWire<Spec>] in
+            guard let bind = wire.bind else { return [wire] }
+            let count = copyBounds[members[wire.linkedMember].role] ?? 0
+            return (0..<count).map { bind($0 + 1) }
+        }
+        var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = all.map { wire in
             let delivery = wire.delivery
             let name = SystemFormalNames.deliveryStepName(from: wire.senderRole(in: members), effect: wire.effect)
+                + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
         for (index, member) in members.enumerated() {
@@ -306,12 +345,19 @@ extension SystemMachine {
         for (index, member) in members.enumerated() {
             entries += try member.projection(snapshot.members[index])
         }
+        let bound = Self.wires(for: snapshot.members)
         for (position, wire) in Spec.wires.enumerated() {
             let name = "_queue_" + wire.senderRole(in: members) + "_" + wire.effect
             guard let token = TLAStateProjection.Token(validating: name) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: name)
             }
-            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(try snapshot.queues[position].map { try $0.formalValue })))
+            var copies: [TLAValue: TLAValue] = [:]
+            var value = TLAValue.tuple([])
+            for (index, queue) in bound.enumerated() where queue.declaration == position {
+                let messages = TLAValue.tuple(try snapshot.queues[index].map { try $0.formalValue })
+                if let id = queue.copyValue { copies[id] = messages } else { value = messages }
+            }
+            entries.append(.init(token: token, value: wire.bind == nil ? value : .function(copies)))
         }
         return try TLAStateProjection(validating: entries)
     }
@@ -325,8 +371,8 @@ extension SystemMachine {
     public func describeFieldsForReport(_ snapshot: SystemSnapshot) throws -> [(name: String, value: String)] {
         let members = Spec.members
         var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
-        for (position, wire) in Spec.wires.enumerated() {
-            let name = members[wire.linkedMember].role + (wire.carried == nil ? ".outputs" : ".inputs")
+        for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
+            let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
             let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).label }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
@@ -338,7 +384,7 @@ extension SystemMachine {
     static func describe(_ snapshot: SystemSnapshot, prefix: String) throws -> [String] {
         let members = Spec.members
         var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
-        for (position, wire) in Spec.wires.enumerated() where !snapshot.queues[position].isEmpty {
+        for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {
             parts.append(prefix + wire.senderRole(in: members) + "." + wire.effect + " waits: "
                 + snapshot.queues[position].map(\.signature).joined(separator: ", "))
         }
@@ -349,6 +395,11 @@ extension SystemMachine {
 extension SystemMachine where Spec.Configuration == EmptyModelConfiguration {
     /// Every combination of the boxes' initial states, with every queue empty.
     public static func initialMachines() throws -> [Self] { try initialMachines(configuration: EmptyModelConfiguration()) }
+
+    /// The starts of a check that bounds each dictionary member: see `initialMachines(configuration:copies:)`.
+    public static func initialMachines(copies bounds: [String: Int]) throws -> [Self] {
+        try initialMachines(configuration: EmptyModelConfiguration(), copies: bounds)
+    }
 
     public static func makeMachine() throws -> Self { try makeMachine(configuration: EmptyModelConfiguration()) }
 }
@@ -369,8 +420,12 @@ extension SystemMachine: SystemMemberMachine {
     }
 
     public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try steps(checking: &context).filter { $0.action == action }.map { (member: $0.machine, requests: $0.outputs) }
+        try _liveInputOutcomes(action).map { (member: $0.machine, requests: $0.requests) }
+    }
+
+    /// The dictionary members at every depth, each by its name and the model of its copies, which `#check` bounds.
+    public static var _systemCopyRoles: [(role: String, model: ObjectIdentifier)] {
+        Spec.members.flatMap(\.copyRoles)
     }
 
     public func _systemInsideSteps(_ number: Int) throws
@@ -386,8 +441,8 @@ extension SystemMachine: SystemMemberMachine {
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
     /// this model's state by calling one of this model's own actions.
     public func _systemStored(_ model: Spec.Model) throws -> Self {
-        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration)),
-            queues: snapshot.queues, configuration: snapshot.configuration)
+        let members = try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration))
+        return Self(members: members, queues: aligned(snapshot.queues, to: Self.wires(for: members)), configuration: snapshot.configuration)
     }
 
     /// Each box of the model is marked below `requester`, so that the model holding it can hand back a request made
@@ -408,8 +463,9 @@ extension SystemMachine: SystemMemberMachine {
             for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
                 var members = snapshot.members
                 for box in settled.members { members[box.box] = box.member }
-                let routed = Spec.route(settled.requests, onto: snapshot.queues)
-                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: Self.capacities) else { continue }
+                let wires = Self.wires(for: members)
+                let routed = Spec.route(settled.requests, onto: aligned(snapshot.queues, to: wires), wires: wires)
+                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: wires.map(\.capacity)) else { continue }
                 results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
                     routed.outputs))
             }

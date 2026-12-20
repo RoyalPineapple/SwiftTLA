@@ -381,6 +381,8 @@ struct AuthoringRestrictionTests {
         "let now = Date()",
         "let now = Date(from: 1)",
         "let id = UUID()",
+        "let id = MemberID<Light>()",
+        "let id = SwiftTLA.MemberID<Light>()",
         "let roll = Int.random(in: 0...3)",
         "let pick = [1, 2].randomElement()",
         "let pick = randomElement(from: Set([1, 2]))",

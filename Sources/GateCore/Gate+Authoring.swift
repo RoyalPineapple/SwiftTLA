@@ -779,6 +779,10 @@ private final class HiddenInputReferences: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.spelling
+        if name == "MemberID", !declared.contains(name) {
+            found.append(node)
+            return .skipChildren
+        }
         guard Gate.hiddenInputs.contains(name) else { return .skipChildren }
         if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
             // `value.name(...)`: a method of another value.

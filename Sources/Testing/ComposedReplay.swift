@@ -39,6 +39,7 @@ extension CheckReport {
             }
             return turn
         }
-        return try .init(configuration: configuration, turns: turns, cycleStart: trace.cycleStart, property: property)
+        return try .init(configuration: configuration, copies: copies, turns: turns, cycleStart: trace.cycleStart,
+                         property: property)
     }
 }
