@@ -644,23 +644,39 @@ struct ModelReader {
 
         // Each linked member: a step in which it takes the next message from its inbox, and a
         // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
-        // that holds linked members of its own brings its steps that move their messages.
+        // that holds linked members of its own brings its steps that move their messages. Each of
+        // these steps is also its queue's take, before the room check: `NoUnacceptedMessage`
+        // asks that it be possible whenever the queue holds a message. A member's takes line up
+        // with its steps after the authored ones.
         let authored = actions.count
+        var takes: [Model.Take] = []
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             do throws(Refusal) {
-                for action in held.member.model.actions.dropFirst(held.member.authored) {
+                let carried = held.member.model.actions.dropFirst(held.member.authored)
+                for (action, take) in zip(carried, held.member.model.takes) {
                     let name = held.queues == nil ? held.name : String(held.name.dropFirst())
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                         try statements.carry(action, of: held, arguments: [], &inner)
                     }
                     actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
                         parameters: [], fairness: action.fairness, body: body, span: action.span))
+                    guard let position = held.member.positions[take.field.index] else {
+                        throw Refusal(message: "A member's queue is not in its state.", span: take.span)
+                    }
+                    takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
+                        field: held.field, path: [position] + take.path, body: body, span: take.span))
                 }
             } catch { refusals.append(error) }
             guard let queues = held.queues else { continue }
             do throws(Refusal) {
-                actions.append(try receive(held, queues))
-                if let outbox = queues.outbox { actions.append(try answer(held, outbox)) }
+                var steps = [(queues.inbox, try receive(held, queues))]
+                if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
+                for (queue, action) in steps {
+                    actions.append(action)
+                    let field = fields[queue.index].name
+                    takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
+                        field: queue, path: [], body: action.body, span: action.span))
+                }
             } catch { refusals.append(error) }
         }
         func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
@@ -791,7 +807,8 @@ struct ModelReader {
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
-                    helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings)
+                    helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
+                    takes: takes)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

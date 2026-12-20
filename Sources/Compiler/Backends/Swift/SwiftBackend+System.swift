@@ -178,8 +178,9 @@ extension SwiftBackend {
         }
 
         var ownProperties = system.claims.map(\.name)
-        let overfill = !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
-        if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
+        // A model with a queue has the built-in queue claims.
+        let queued = !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
+        if queued { ownProperties += [SystemFormalNames.overfillCheckName, SystemFormalNames.unacceptedCheckName] }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
@@ -449,7 +450,8 @@ extension SwiftBackend {
 
             public static let claims: [SwiftTLA.SystemClaim<\(specification)>] = [\(list(claims))]
 
-            public static var queueOverfill: Property? { \(overfill ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
+            public static var queueOverfill: Property? { \(queued ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
+            public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
 
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in

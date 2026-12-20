@@ -186,6 +186,8 @@ public protocol SystemSpecification: Sendable {
     static var claims: [SystemClaim<Self>] { get }
     /// The built-in check that no queue holds more than its capacity, when the system has a wire.
     static var queueOverfill: Property? { get }
+    /// The built-in check that every receiver takes the message at the front of its queue, when the system has a wire.
+    static var unacceptedMessage: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
     /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
