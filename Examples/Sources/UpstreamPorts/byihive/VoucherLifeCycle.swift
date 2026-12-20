@@ -51,11 +51,11 @@ package struct VoucherLifeCycleModel {
 
     @TLAName("VConsistent") @Invariant var consistent: Bool {
         vouchers.allSatisfy { voucher in
-            switch lifecyclePhase[voucher] {
-            case .initial: voucherStatus[voucher] == .phantom
-            case .working: voucherStatus[voucher] == .valid
-            case .done: voucherStatus[voucher] == .redeemed || voucherStatus[voucher] == .cancelled
-            }
+            let status = voucherStatus[voucher]
+            let phase = lifecyclePhase[voucher]
+            return (phase == .initial && status == .phantom)
+                || (phase == .working && status == .valid)
+                || (phase == .done && (status == .redeemed || status == .cancelled))
         }
     }
 }
