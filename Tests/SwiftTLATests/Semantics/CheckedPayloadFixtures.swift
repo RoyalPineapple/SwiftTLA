@@ -78,3 +78,51 @@ struct EmptySender {
         sent = true
     }
 }
+
+/// Records the pair it is given: one of the two orders of 1 and 2.
+@TLAModel
+struct PairReceiver {
+    private(set) var received: [Int] = []
+
+    @Action mutating func record(@In(Set<[Int]>([[1, 2], [2, 1]])) items: [Int]) {
+        received = items
+    }
+}
+
+/// The parcel's items reach an owned receiver inside the step that sends them.
+@TLAModel
+struct OwnedParcelQueue {
+    @Owned private(set) var sender = ParcelSender()
+    @Owned private(set) var receiver = PairReceiver()
+
+    @Action mutating func send(reverse: Bool) throws {
+        try sender.send(reverse: reverse)
+    }
+
+    @Outputs(of: \Self.sender)
+    private mutating func senderSaid(_ output: Parcel) {
+        switch output {
+        case .send(let items): receiver.record(items: items)
+        case .finish: break
+        }
+    }
+}
+
+/// The parcel's items wait in the linked receiver's inbox (capacity 1) until it takes them, in a step of its own.
+@TLAModel
+struct LinkedParcelQueue {
+    @Owned private(set) var sender = ParcelSender()
+    @Linked var receiver = PairReceiver()
+
+    @Action mutating func send(reverse: Bool) throws {
+        try sender.send(reverse: reverse)
+    }
+
+    @Outputs(of: \Self.sender)
+    private mutating func senderSaid(_ output: Parcel) throws {
+        switch output {
+        case .send(let items): try $receiver.send(.record(items: items))
+        case .finish: break
+        }
+    }
+}
