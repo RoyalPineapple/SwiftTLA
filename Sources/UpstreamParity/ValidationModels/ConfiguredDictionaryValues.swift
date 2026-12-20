@@ -40,7 +40,9 @@ package enum ConfiguredDictionaryValues: Sendable {
             Empty
             let typedEmpty = SwiftTLA.Validation(label: "Typed empty") {
                 Bind(config.jugs, to: Set<String>([]))
-                Bind(config.capacity, to: [String: Int]())
+                // This validation proves the typed empty dictionary, so it spells the type.
+                // swiftlint:disable:next syntactic_sugar
+                Bind(config.capacity, to: Dictionary<String, Int>())
             }.expectDeadlock(.violated)
             typedEmpty
             let oneJug = SwiftTLA.Validation(label: "One jug") {
