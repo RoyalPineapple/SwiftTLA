@@ -33,6 +33,7 @@ extension Model {
         for group in fairnessGroups {
             try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
         }
+        try require(Self.actionOrder(actions, queries: Self.helperQueries(helpers)) != nil, "a cycle in enabledness queries")
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {
@@ -101,6 +102,22 @@ extension Model {
                     try require(members.type.element == parameter.type, "\(parameter.name.swift) does not range over \(members.type)")
                 }
             }
+            func checkSteps(_ shape: Temporal.Shape) throws(Expr.Malformed) {
+                switch shape {
+                case .conditional(_, let yes, let no):
+                    try checkSteps(yes)
+                    try checkSteps(no)
+                case .alwaysStep(let selected, let before, let after, _):
+                    try check(selected, parameters: temporal.parameters.map(\.type))
+                    try require(before != after, "a step has two distinct bindings")
+                    for id in [before, after] {
+                        try require(locals.indices.contains(id.index), "no local \(id.index)")
+                        try require(locals[id.index].type == selected.type, "a step binds two values of type \(selected.type)")
+                    }
+                default: break
+                }
+            }
+            try checkSteps(temporal.shape)
             for condition in temporal.shape.conditions {
                 try check(condition, parameters: temporal.parameters.map(\.type))
                 try require(condition.type == .bool, "\(temporal.name.swift) holds \(condition.type), not bool")
@@ -177,6 +194,11 @@ extension Model {
         case .local(let id):
             let declared = locals.indices.contains(id.index) ? locals[id.index].type : nil
             try require(declared == expression.type, "local \(id.index) is not \(expression.type)")
+        case .enabled(let id, let arguments):
+            for argument in arguments { try check(argument, parameters: parameters) }
+            try require(actions.indices.contains(id.index), "no action \(id.index)")
+            let action = actions[id.index]
+            try require(action.parameters.map(\.type) == arguments.map(\.type), "\(action.name.swift) does not take these arguments")
         case .call(let id, let arguments):
             for argument in arguments { try check(argument, parameters: parameters) }
             try require(helpers.indices.contains(id.index), "no helper \(id.index)")
@@ -225,7 +247,7 @@ extension Expr {
         switch kind {
         case .bool, .int, .string, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
         case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
-             .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+             .apply(_, let parts), .call(_, let parts), .enabled(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .binding(_, let value, let body): [value, body]

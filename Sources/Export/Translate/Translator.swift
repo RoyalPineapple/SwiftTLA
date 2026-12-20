@@ -273,6 +273,25 @@ final class Translator {
         case .constant(let id): return plain(.name(names.constants[id.index]))
         case .setting(let id): return plain(.name(names.settings[id.index]))
         case .parameter(let id): return plain(scope.parameters[id.index])
+        case .enabled(let id, let arguments):
+            var values: [TLA] = []
+            var defined: [TLA?] = []
+            var allowed: [TLA] = []
+            for (argument, parameter) in zip(arguments, model.actions[id.index].parameters) {
+                let part = try self.expression(argument, scope)
+                defined.append(part.defined)
+                // The argument sees previous assignments. The action and its domain
+                // see the state from which this step started.
+                if case .members(let members) = parameter.domain {
+                    let domain = try self.members(members, .init(parameters: values))
+                    defined.append(domain.defined)
+                    allowed.append(.infix(.isIn, part.tla, domain.tla))
+                }
+                values.append(part.tla)
+            }
+            var query = TLA.prefix(.enabled, .call(names.actions[id.index], values))
+            if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
+            return Translated(tla: query, defined: Defined.all(defined))
         case .call(let id, let arguments):
             var parts: [Translated] = []
             for argument in arguments { parts.append(try self.expression(argument, scope)) }

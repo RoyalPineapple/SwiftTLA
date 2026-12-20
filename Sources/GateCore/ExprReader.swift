@@ -7,6 +7,8 @@ struct ExprReader {
     let file: String
     var modelName: String?
     var readsArrival = false
+    /// The authored actions a claim or another action can ask about.
+    var selectedActions: [FunctionDeclSyntax] = []
     /// In an action constraint, parameter i is field i after the turn.
     var readsNext = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
@@ -377,6 +379,10 @@ struct ExprReader {
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
+        if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
+            scope.functions("isEnabled").isEmpty {
+            return try enabled(call, &scope)
+        }
         // `look($chime.heard)`: a claim reads a linked member's state. Its own code cannot.
         if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "look", call.arguments.count == 1,
             let only = call.arguments.first, only.label == nil {

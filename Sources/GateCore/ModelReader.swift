@@ -233,6 +233,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        var steps: [FunctionDeclSyntax] = []
         /// `@In` parameters: each with the values it can take. Leaves them in scope.
         func domains(_ list: FunctionParameterListSyntax) throws(Refusal) -> [Model.Parameter] {
             var parameters: [Model.Parameter] = []
@@ -276,29 +277,13 @@ struct ModelReader {
             }
             return parameters
         }
-        /// The body of `@Temporal`: `.eventually(p)`, `.always(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)`, `.leadsTo(p, q)`.
         func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
-            let form = "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`."
-            guard body.count == 1, let call = value?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-                let callee = call.calledExpression.as(MemberAccessExprSyntax.self), callee.base == nil,
-                call.arguments.allSatisfy({ $0.label == nil })
-            else { throw expressions.refuse(node, form) }
-            var conditions: [Expr] = []
-            for argument in call.arguments {
-                let read = try expressions.read(argument.expression, &scope, expecting: .bool)
-                guard read.type == .bool else { throw expressions.refuse(argument, "This is \(read.type), not a Bool.") }
-                conditions.append(read)
-            }
-            switch (callee.declName.baseName.text, conditions.count) {
-            case ("always", 1): return .always(conditions[0])
-            case ("eventually", 1): return .eventually(conditions[0])
-            case ("alwaysEventually", 1): return .alwaysEventually(conditions[0])
-            case ("eventuallyAlways", 1): return .eventuallyAlways(conditions[0])
-            case ("leadsTo", 2): return .leadsTo(conditions[0], conditions[1])
-            default: throw expressions.refuse(call, form)
-            }
+            guard body.count == 1, let value else { throw expressions.refuse(node, TemporalReader.form) }
+            var reader = expressions
+            reader.selectedActions = steps
+            return try TemporalReader(expressions: reader).read(value, &scope)
         }
         var temporals: [Model.Temporal] = []
         var refinements: [Model.Refinement] = []
@@ -410,6 +395,11 @@ struct ModelReader {
                 guard member.model.temporals.isEmpty else {
                     throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
                 }
+                guard !member.model.actions.contains(where: { !$0.queriedActions.isEmpty }),
+                    !member.model.helpers.contains(where: { !$0.value.queriedActions.isEmpty }),
+                    !member.model.claims.contains(where: { !$0.condition.queriedActions.isEmpty }) else {
+                    throw expressions.refuse(node, "A member that queries its own actions cannot move those queries into a holder.")
+                }
                 let outputs = member.outputs.map(\.index)
                 for helper in member.model.helpers {
                     guard outputs.map({ !helper.value.readFields.contains($0) }) ?? true else {
@@ -456,7 +446,6 @@ struct ModelReader {
                 try declare(name, nil, [], try types.read(annotation.type), body, variable, variable.attributes)
             } catch { refusals.append(error) }
         }
-        var steps: [FunctionDeclSyntax] = []
         var temporalFunctions: [FunctionDeclSyntax] = []
         var actionConstraints: [FunctionDeclSyntax] = []
         var processFunction: FunctionDeclSyntax?
@@ -562,7 +551,9 @@ struct ModelReader {
                 scope.parameters = signatures[index] ?? []
                 scope.library = node.parent.flatMap { owners[$0.id] }
                 defer { scope.library = nil }
-                let read = try HelperReader(expressions: expressions).value(of: body, &scope, giving: declared.result, at: node)
+                var reader = expressions
+                if scope.library == nil { reader.selectedActions = steps }
+                let read = try HelperReader(expressions: reader).value(of: body, &scope, giving: declared.result, at: node)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
                 let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
                 helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
@@ -748,6 +739,7 @@ struct ModelReader {
                 }
                 var claim = expressions
                 claim.readsArrival = true
+                if mark != Vocabulary.assumption { claim.selectedActions = steps }
                 let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
                 let roles: [String: Model.Claim.Role] = [
                     Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
@@ -832,6 +824,9 @@ struct ModelReader {
 
         statements.holding = holding
         statements.helpers = HelperFacts.of(helpers)
+        var actionExpressions = expressions
+        actionExpressions.selectedActions = steps
+        let actionReader = StmtReader(expressions: actionExpressions, holding: statements.holding, helpers: statements.helpers)
         for function in steps {
             do throws(Refusal) {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }), let body = function.body else {
@@ -842,12 +837,17 @@ struct ModelReader {
                 }
                 let parameters = try domains(function.signature.parameterClause.parameters)
                 let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty)
-                let read = try statements.read(body.statements, &scope, action: true)
+                let read = try actionReader.read(body.statements, &scope, action: true)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions)), parameters: parameters,
                         fairness: fairness, body: reset + read, span: expressions.span(function)))
             } catch { refusals.append(error) }
+        }
+
+        if actions.count == steps.count, Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
+            refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
+            return nil
         }
 
         // Each linked member: a step in which it takes the next message from its inbox, and a

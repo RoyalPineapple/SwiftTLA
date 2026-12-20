@@ -42,6 +42,7 @@ extension Model {
             declarations.append(.define(names.variables, as: .tuple(names.fields.map { .name($0) })))
         }
         // A definition comes before its uses, so a helper is written after the helpers it calls.
+        let queries = Self.helperQueries(helpers)
         var written: Set<Int> = []
         func write(_ index: Int) throws(ExportDefect) {
             guard written.insert(index).inserted else { return }
@@ -49,7 +50,7 @@ extension Model {
             for called in helper.value.calledHelpers.sorted() { try write(called) }
             declarations += try translate.helper(index)
         }
-        for index in helpers.indices { try write(index) }
+        for index in helpers.indices where queries[index].isEmpty { try write(index) }
         // With one variable, `vars` would only rename it.
         let variables = fields.count == 1 ? names.fields[0] : names.variables
 
@@ -67,9 +68,13 @@ extension Model {
         for condition in assumed { declarations.append(.assume(condition)) }
         declarations.append(.define(names.initial, as: .conjunction(starts)))
 
-        var steps: [TLA] = []
-        var fairness: [TLA] = []
-        for (index, action) in actions.enumerated() {
+        guard let order = Self.actionOrder(actions, queries: queries) else { throw ExportDefect("cyclic enabledness queries") }
+        var stepsByIndex = [TLA?](repeating: nil, count: actions.count)
+        var promises = Array(repeating: [TLA](), count: actions.count)
+        for index in order {
+            let action = actions[index]
+            for called in action.calledHelpers.sorted() { try write(called) }
+            var fairness: [TLA] = []
             let parameters = names.parameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
             let body = try sequencer.step(action.body, scope)
@@ -96,7 +101,7 @@ extension Model {
                 declarations.append(.define(names.actionsDefined[index], as: defined))
                 checks.invariants.append(names.actionsDefined[index])
             }
-            steps.append(step)
+            stepsByIndex[index] = step
             switch action.fairness {
             case .none: break
             case .weak: fairness.append(.fairness(.weak, variables, step))
@@ -107,7 +112,11 @@ extension Model {
                 for position in parameters.indices.reversed() { each = .quantified(.forAll, parameters[position], in: domains[position], each) }
                 fairness.append(each)
             }
+            promises[index] = fairness
         }
+        var steps = stepsByIndex.compactMap { $0 }
+        var fairness = promises.flatMap { $0 }
+        for index in helpers.indices { try write(index) }
         // Once every process has returned, the model may stay as it is: that is an end, not a
         // stop. While a process still waits and nothing can happen, TLC reports a deadlock.
         if !processes.isEmpty {
@@ -187,18 +196,10 @@ extension Model {
         for (index, temporal) in temporals.enumerated() {
             let parameters = names.temporalParameters[index]
             let scope = Translator.Scope(parameters: parameters.map { .name($0) })
-            var parts: [Translator.Translated] = []
-            for condition in temporal.shape.conditions { parts.append(try translate.expression(condition, scope)) }
-            var formula: TLA =
-                switch temporal.shape {
-                case .always: .prefix(.always, parts[0].tla)
-                case .eventually: .prefix(.eventually, parts[0].tla)
-                case .alwaysEventually: .prefix(.always, .prefix(.eventually, parts[0].tla))
-                case .eventuallyAlways: .prefix(.eventually, .prefix(.always, parts[0].tla))
-                case .leadsTo: .infix(.leadsTo, parts[0].tla, parts[1].tla)
-                }
-            // Each condition is evaluated in every state, so it must run without a trap in every state.
-            var defined = Defined.all(parts.map(\.defined))
+            let translated = try translate.temporal(temporal.shape, scope, variables: variables)
+            var formula = translated.formula
+            var defined = translated.statesDefined
+            var stepsDefined = translated.stepsDefined
             for (position, parameter) in temporal.parameters.enumerated().reversed() {
                 let domain: Translator.Translated
                 switch parameter.domain {
@@ -208,10 +209,18 @@ extension Model {
                 }
                 formula = .quantified(.forAll, parameters[position], in: domain.tla, formula)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
+                stepsDefined = Defined.forEach(parameters[position], in: domain.tla, stepsDefined)
             }
-            if let defined {
+            if let stepsDefined {
+                let safety = TLA.prefix(.always, .stepOrStutter(stepsDefined, variables))
+                let combined = defined.map { TLA.infix(.and, .prefix(.always, $0), safety) } ?? safety
+                declarations.append(.define(names.temporalsDefined[index], as: combined))
+                actionProperties.append(names.temporalsDefined[index])
+            } else if let defined {
                 declarations.append(.define(names.temporalsDefined[index], as: defined))
                 checks.invariants.append(names.temporalsDefined[index])
+            }
+            if defined != nil || stepsDefined != nil {
                 checks.definedness[names.temporalsDefined[index]] = names.temporals[index]
             }
             checks.claims[names.temporals[index]] = .temporal

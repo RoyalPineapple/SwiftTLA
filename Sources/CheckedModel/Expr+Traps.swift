@@ -38,6 +38,7 @@ extension Expr {
     /// dictionary literal whose keys are not written out and different.
     public var canTrapItself: Bool {
         switch kind {
+        case .enabled: return true
         case .apply(let op, _) where op.canTrap: return true
         case .quantified(.choose, _, _, _): return true
         case .dictionaryLiteral(let parts) where parts.count > 2:

@@ -54,14 +54,21 @@ extension Model {
         }
         for temporal in temporals {
             let names = temporal.parameters.map(\.name)
-            let shape =
-                switch temporal.shape {
+            func describe(_ shape: Temporal.Shape) -> String {
+                switch shape {
                 case .always(let one): "always(\(text(one, names)))"
                 case .eventually(let one): "eventually(\(text(one, names)))"
                 case .alwaysEventually(let one): "alwaysEventually(\(text(one, names)))"
                 case .eventuallyAlways(let one): "eventuallyAlways(\(text(one, names)))"
                 case .leadsTo(let from, let to): "leadsTo(\(text(from, names)), \(text(to, names)))"
+                case .conditional(let condition, let yes, let no):
+                    "conditional(\(text(condition, names)), then: \(describe(yes)), else: \(describe(no)))"
+                case .alwaysStep(let selected, let before, let after, let predicate):
+                    "alwaysStep(on: \(text(selected, names))) { \(locals[before.index].name.swift), \(locals[after.index].name.swift) in "
+                        + "\(text(predicate, names)) }"
                 }
+            }
+            let shape = describe(temporal.shape)
             lines.append("temporal \(temporal.name.swift)(\(names.map(\.swift).joined(separator: ", "))) = \(shape)")
         }
         return lines.joined(separator: "\n") + "\n"
@@ -131,6 +138,8 @@ extension Model {
         case .setting(let id): settings[id.index].name.swift
         case .parameter(let id): parameters[id.index].swift
         case .local(let id): locals[id.index].name.swift
+        case .enabled(let id, let arguments):
+            "isEnabled(\(actions[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", "))))"
         case .call(let id, let arguments):
             "\(helpers[id.index].name.swift)(\(arguments.map { text($0, parameters) }.joined(separator: ", ")))"
         case .apply(let op, let operands):

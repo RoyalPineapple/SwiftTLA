@@ -57,11 +57,18 @@ public struct Model: Hashable, Sendable {
         public enum Shape: Hashable, Sendable {
             case always(Expr), eventually(Expr), alwaysEventually(Expr), eventuallyAlways(Expr)
             case leadsTo(Expr, Expr)
+            /// The initial state chooses one temporal obligation for the entire run.
+            indirect case conditional(Expr, then: Shape, else: Shape)
+            /// Test the two selected values only on steps where the value changes.
+            case alwaysStep(on: Expr, before: LocalID, after: LocalID, predicate: Expr)
 
+            /// The Boolean predicates, in the order the authored property evaluates them.
             public var conditions: [Expr] {
                 switch self {
                 case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
                 case .leadsTo(let from, let to): [from, to]
+                case .conditional(let test, let yes, let no): [test] + yes.conditions + no.conditions
+                case .alwaysStep(_, _, _, let predicate): [predicate]
                 }
             }
         }
