@@ -26,15 +26,16 @@ extension SwiftBackend {
 
     /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
     /// members are emitted next to the system's.
-    package static func systemMembers(_ system: WiredSystemSyntax.System, typeName: String, own: MacroCompilation?) throws
+    package static func systemMembers(_ system: WiredSystemSyntax.System, typeName: String, own: MacroCompilation?,
+                                      sites: [String: String] = [:]) throws
         -> [DeclSyntax] {
-        guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName)) }
+        guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName, sites: sites)) }
         guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
             throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
                 + "no Configuration and no @Process. A member may have a @Process.",
                 source: Syntax(SwiftSyntax.TokenSyntax.identifier(typeName)))
         }
-        return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))
+        return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName, sites: sites))
     }
 
     /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
@@ -50,7 +51,7 @@ extension SwiftBackend {
         return system.handlers.filter { linked.contains($0.memberHandle) }
     }
 
-    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String) -> String {
+    static func systemSource(_ system: WiredSystemSyntax.System, typeName: String, sites: [String: String]) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         // A `@Linked` member's property locks its getter: generated code reaches its storage, `_name`.
@@ -74,6 +75,7 @@ extension SwiftBackend {
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
                 capacity: \(handler.capacity), delivery: .\(name(delivery)))
@@ -85,6 +87,7 @@ extension SwiftBackend {
             let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
             return """
             SwiftTLA.SystemHandler(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                method: \(String(reflecting: handler.method)), location: \(sites[handler.memberHandle] ?? "nil"),
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
             """
@@ -226,6 +229,9 @@ extension SwiftBackend {
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
         let loads = configured ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
+        let parameters = system.configuration.map { field in
+            "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self.\(name(field.name)))"
+        }
         let configurationType = configured ? """
             /// The model's own configuration: its `let` fields without a value, from which it builds its members.
             public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
@@ -235,8 +241,9 @@ extension SwiftBackend {
                 }
                 public static var modelCompilationIdentity: SwiftTLA.TLAValue.StringLiteralType? { nil }
                 public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [:] }
-                /// A model with members has no TLA+ export yet, so its configuration has no formal parameters.
-                public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try .init(validating: []) }
+                public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
+                    try SwiftTLA._nativeFormalProjection([\(parameters.joined(separator: ",\n"))])
+                }
             }
 
             """ : ""
@@ -397,7 +404,9 @@ extension SwiftBackend {
             public static func requesting(_ _model: \(typeName), base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> \(typeName) {
                 var _system = _model
                 \(marks.joined(separator: "\n"))
-                \(sendTargets(system).map { "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: 0)" }.joined(separator: "\n"))
+                \(sendTargets(system).map {
+                    "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: 0)"
+                }.joined(separator: "\n"))
                 return _system
             }
 

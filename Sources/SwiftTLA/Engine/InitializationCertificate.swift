@@ -679,6 +679,14 @@ package struct InitializationCertificate {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.reason, InitializationCertificate.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "InitializationCertificate.swift", line: 173, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "admit": .init(file: "InitializationCertificate.swift", line: 106, column: 5, endLine: 125, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "certify": .init(file: "InitializationCertificate.swift", line: 138, column: 5, endLine: 146, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "compare": .init(file: "InitializationCertificate.swift", line: 148, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "cover": .init(file: "InitializationCertificate.swift", line: 127, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                "finish": .init(file: "InitializationCertificate.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

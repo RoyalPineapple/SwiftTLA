@@ -247,7 +247,7 @@ extension SystemSpecification {
             for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.row) }, into: stored) {
                 steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
                     SystemBoxState(box: $0.offset, member: $0.element)
-                }, requests: absorbed.requests))
+                }, requests: absorbed.requests, moves: absorbed.moves))
             }
         })
         return steps
@@ -257,7 +257,7 @@ extension SystemSpecification {
     /// made inside a member with members, which that member takes onto its own queues (`_systemAbsorbing`) and which
     /// becomes the member's request when it leaves it. One result for each way the members take theirs.
     static func absorb(_ made: [(mark: Int, request: TransitionEffectObservation)], into stored: [SystemMemberState])
-        throws -> [(members: [SystemMemberState], requests: [SystemBoxRequest])] {
+        throws -> [(members: [SystemMemberState], requests: [SystemBoxRequest], moves: [RecordedTurn.Move])] {
         var requests: [SystemBoxRequest] = []
         var inside: [Int: [(mark: Int, request: TransitionEffectObservation)]] = [:]
         for request in made {
@@ -269,14 +269,16 @@ extension SystemSpecification {
                 inside[box, default: []].append((mark: rest, request: request.request))
             }
         }
-        var results = [(members: stored, requests: requests)]
+        var results = [(members: stored, requests: requests, moves: [RecordedTurn.Move]())]
         for (box, made) in inside.sorted(by: { $0.key < $1.key }) {
             results = try results.flatMap { result in
                 try members[box].absorbing(result.members[box], made).map { absorbed in
                     var members = result.members
                     members[box] = absorbed.member
+                    let nested = (absorbed.member.base as? any RecordedSystem)?.turnMoves ?? []
+                    let moves = nested.isEmpty ? [] : RecordedTurn.Events(moves: nested).under(Self.members[box].role).moves
                     return (members: members, requests: result.requests
-                        + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) })
+                        + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) }, moves: result.moves + moves)
                 }
             }
         }
@@ -300,7 +302,7 @@ extension SystemSpecification {
               let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
-            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, configuration, handlers,
+            return try settled(SystemBoxStep(members: step.members, requests: requests, moves: step.moves), from: states, configuration, handlers,
                 budget: &budget)
         }
         budget -= 1
@@ -312,7 +314,7 @@ extension SystemSpecification {
             var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
             for box in handled.members { changed[box.box] = box.member }
             let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
-                requests: requests + handled.requests)
+                requests: requests + handled.requests, moves: step.moves + handled.moves)
             result += try settled(next, from: states, configuration, handlers, budget: &budget)
         }
         return result
@@ -332,14 +334,27 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let run: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep]
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = []
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { states, configuration, message in
+        run = Self.steps(from: sender, Sender.self, method: method, location: location, handler: handler)
+    }
+
+    static func steps<Sender: SystemMemberMachine & LiveMachine>(
+        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void
+    ) -> @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep] {
+        { states, configuration, message in
             let output = try Sender._liveOutput(message)
-            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
+            let steps = try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
+            guard RecordedTurn.collecting else { return steps }
+            let source = RecordedTurn.Message(sender: Spec.members[sender].role, receiver: "self",
+                                              effect: String(message.baseName), arguments: message.arguments.map(\.formalValue))
+            let move = RecordedTurn.Move(kind: .handler, path: "self", action: method, location: location, output: source)
+            return steps.map { $0.prepending(move) }
         }
     }
 }
@@ -488,13 +503,21 @@ struct SystemBoxStep: Sendable {
     let members: [SystemBoxState]
     let requests: [SystemBoxRequest]
 
-    init(members: [SystemBoxState], requests: [SystemBoxRequest]) {
+    let moves: [RecordedTurn.Move]
+
+    func prepending(_ move: RecordedTurn.Move) -> Self {
+        Self(members: members, requests: requests, moves: [move] + moves)
+    }
+
+    init(members: [SystemBoxState], requests: [SystemBoxRequest], moves: [RecordedTurn.Move] = []) {
+        self.moves = moves
         self.members = members
         self.requests = requests
     }
 
     /// The step `step` of the box at `box` alone.
     init(box: Int, _ step: SystemMemberStep) {
+        moves = []
         members = [SystemBoxState(box: box, member: step.member)]
         requests = step.requests.map { SystemBoxRequest(box: box, request: $0) }
     }
@@ -513,7 +536,7 @@ private func boxSteps<Spec: SystemSpecification, Machine: SystemMemberMachine>(
     }
 }
 
-private extension TransitionEffectObservation.Argument {
+extension TransitionEffectObservation.Argument {
     /// The value an action of the receiver takes the argument as.
     var formalValue: TLAValue {
         switch self {
@@ -546,6 +569,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
     let role: String
+    let trace: @Sendable (SystemMemberState?, SystemMemberState, Int, Spec.Action?) throws -> RecordedTurn.Events
     let checksDeadlock: Bool
     let hasProcess: Bool
     /// The member's claims, as the system names them.
@@ -684,15 +708,29 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return result
         }
+        /// The member's action that the system's action takes: one of the member's inside steps, or the action
+        /// the system's action passes through.
+        @Sendable func memberStep(_ selected: Spec.Action, _ index: Int) -> Machine.Action? {
+            if let inside = memberAction(selected) { return inside }
+            return Spec.passthroughs.lazy.filter { $0.member == index }
+                .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
+        }
+        trace = { before, after, index, selected in
+            let machine = try after.machine(as: Machine.self)
+            let previous = try before?.machine(as: Machine.self)
+            let action = selected.flatMap { memberStep($0, index) }
+            if let nested = try machine._recordedTurn(action, from: previous?.snapshot, to: machine.snapshot) {
+                return nested.events.under(role)
+            }
+            guard let action else { return .init() }
+            let name = String(describing: action)
+            let method = String(name.prefix { $0 != "(" })
+            let move = RecordedTurn.Move(kind: role == "self" ? .parent : .member, path: role,
+                                         action: name, location: Machine._actionLocations[method])
+            return .init(moves: [move])
+        }
         fairness = { state, index in
             typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
-            /// The member's action that the system's action takes: one of the member's inside steps, or the action
-            /// the system's action passes through.
-            @Sendable func memberStep(_ selected: Spec.Action) -> Machine.Action? {
-                if let inside = memberAction(selected) { return inside }
-                return Spec.passthroughs.lazy.filter { $0.member == index }
-                    .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
-            }
             return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
                 let matches = condition.matches
                 let changes: TemporalPredicate
@@ -705,7 +743,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                     changes = { current, next in current.members[index] != next.members[index] }
                 }
                 return (name: role + "." + condition.name, isStrong: condition.isStrong,
-                    matches: { memberStep($0).map(matches) ?? false }, changes: changes)
+                    matches: { memberStep($0, index).map(matches) ?? false }, changes: changes)
             }
         }
         projection = { state in
@@ -790,7 +828,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             var steps: [SystemBoxStep] = []
             for candidate in try machine.actionCandidates() {
                 guard try machine.formalCall(for: candidate) == call else { continue }
-                steps += try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
+                let taken = try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
+                if RecordedTurn.collecting {
+                    let method = String(String(describing: candidate).prefix { $0 != "(" })
+                    let move = RecordedTurn.Move(kind: .delivery, path: role, action: method,
+                                                 location: Receiver._actionLocations[method])
+                    steps += taken.map { $0.prepending(move) }
+                } else {
+                    steps += taken
+                }
             }
             return steps
         }
@@ -799,7 +845,8 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
     /// method on the whole model with the output as the member's typed `Output`, as a step of the model's own (box 0).
     public init<Sender: SystemMemberMachine & LiveMachine>(
-        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
@@ -808,10 +855,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         receiver = 0
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, configuration, message in
-            let output = try Sender._liveOutput(message)
-            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
-        }
+        deliver = SystemHandler<Spec>.steps(from: sender, Sender.self, method: method, location: location, handler: handler)
     }
 }
 

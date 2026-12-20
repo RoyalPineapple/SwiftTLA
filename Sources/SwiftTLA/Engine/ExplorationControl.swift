@@ -639,6 +639,26 @@ struct ExplorationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["admitInitial": .init(file: "ExplorationControl.swift", line: 37, column: 5, endLine: 40, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "discoverSuccessor": .init(file: "ExplorationControl.swift", line: 90, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaust": .init(file: "ExplorationControl.swift", line: 133, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "exhaustAfterFailure": .init(file: "ExplorationControl.swift", line: 140, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishAdmission": .init(file: "ExplorationControl.swift", line: 66, column: 5, endLine: 69, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "finishSource": .init(file: "ExplorationControl.swift", line: 128, column: 5, endLine: 131, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialEvaluationFailure": .init(file: "ExplorationControl.swift", line: 60, column: 5, endLine: 64, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialOverBudget": .init(file: "ExplorationControl.swift", line: 42, column: 5, endLine: 46, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialReachability": .init(file: "ExplorationControl.swift", line: 54, column: 5, endLine: 58, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "initialViolation": .init(file: "ExplorationControl.swift", line: 48, column: 5, endLine: 52, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "noInitialStates": .init(file: "ExplorationControl.swift", line: 71, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "recordEvaluationFailure": .init(file: "ExplorationControl.swift", line: 123, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "startLayer": .init(file: "ExplorationControl.swift", line: 77, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorEvaluationFailure": .init(file: "ExplorationControl.swift", line: 116, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorOverBudget": .init(file: "ExplorationControl.swift", line: 95, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorReachability": .init(file: "ExplorationControl.swift", line: 109, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "successorViolation": .init(file: "ExplorationControl.swift", line: 102, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                "takeSource": .init(file: "ExplorationControl.swift", line: 84, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

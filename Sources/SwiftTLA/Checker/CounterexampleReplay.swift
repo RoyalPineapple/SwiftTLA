@@ -1,6 +1,8 @@
 /// The first point where a recorded counterexample cannot be reproduced.
 public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible {
     case malformedTrace(step: Int)
+    case findingMismatch(step: Int)
+    case turnMismatch(step: Int)
     case configurationMismatch(step: Int)
     case snapshotMismatch(step: Int)
     case disabledAction(step: Int)
@@ -10,11 +12,13 @@ public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible 
 
     public var description: String {
         switch self {
+        case .findingMismatch(let step): "The recorded violation did not recur at step \(step)."
+        case .turnMismatch(let step): "The recorded move or message order differs at step \(step)."
         case .malformedTrace(let step): "The counterexample has an invalid action at step \(step)."
         case .configurationMismatch(let step): "The machine configuration differs at step \(step)."
         case .snapshotMismatch(let step): "The complete execution snapshot differs at step \(step)."
         case .disabledAction(let step): "The recorded action is disabled at step \(step)."
-        case .ambiguousAction(let step): "The action at step \(step) has several distinct successors. Public send cannot choose the recorded one."
+        case .ambiguousAction(let step): "The action at step \(step) has several distinct successors. Public step cannot choose the recorded one."
         case .sendFailed(let step, let reason): "Dispatch failed at step \(step) with \(reason)."
         case .branchEvidenceMismatch(let step): "The checking run's recorded yields disagree with its recorded arm at step \(step)."
         }
@@ -30,13 +34,13 @@ public protocol PublicDispatchMachine: GeneratedModelMachine {
 /// The endpoint after checking the snapshots and configuration of a recorded counterexample.
 public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
     public enum Dispatch: Equatable, Sendable {
-        /// For each recorded action, replay called the machine's public `send` requirement.
+        /// Replay called the machine's public `step` once per action.
         case publicSend
         /// The supplied callback determined how each recorded action was handled.
         case callerSupplied
     }
 
-    /// Endpoint evidence issued after replay through public send matched every complete snapshot and configuration.
+    /// Endpoint evidence issued after replay through public step matched every complete snapshot and configuration.
     public struct PublicSendEvidence: Sendable {
         public let machine: Machine
         public let stepCount: Int
@@ -52,7 +56,7 @@ public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
     fileprivate let stepCount: Int
     fileprivate let branchEvidence: [Int: ObservedBranchEvidence]
 
-    /// Available for an invocation that used the machine's public send requirement throughout the replay.
+    /// Available for an invocation that used the machine's public step requirement throughout the replay.
     public var publicSendEvidence: PublicSendEvidence? {
         guard dispatch == .publicSend else { return nil }
         return .init(machine: machine, stepCount: stepCount)
@@ -87,40 +91,59 @@ extension SafetyCounterexample {
         guard let initial = trace.first, initial.action == nil else {
             throw CounterexampleReplayError.malformedTrace(step: 0)
         }
-        guard start.hasSameConfiguration(as: configurationSource) else {
-            throw CounterexampleReplayError.configurationMismatch(step: 0)
-        }
-        guard start.snapshot == initial.state else {
-            throw CounterexampleReplayError.snapshotMismatch(step: 0)
-        }
-
         var current = start
-        for step in transitions {
-            try Task.checkCancellation()
-            let index = step.id
-            guard let action = step.action else { throw CounterexampleReplayError.malformedTrace(step: index) }
+        try current.replaySteps(from: initial.state, configuration: configurationSource, count: trace.count - 1,
+                                action: { index in
+            guard let action = trace[index].action else { throw CounterexampleReplayError.malformedTrace(step: index) }
             if let arm = branchIDs[index], let evidence = branchEvidence[index],
                !evidence.yields.contains(where: { $0.retained && $0.arm == arm }) {
                 throw CounterexampleReplayError.branchEvidenceMismatch(step: index)
             }
-            try applyReplayAction(action, to: &current, step: index, applying: apply)
-            guard current.hasSameConfiguration(as: configurationSource) else {
-                throw CounterexampleReplayError.configurationMismatch(step: index)
-            }
-            guard current.snapshot == step.after else {
-                throw CounterexampleReplayError.snapshotMismatch(step: index)
-            }
-        }
+            return action
+        }, arrival: { trace[$0].state }, applying: apply)
         return CounterexampleReplay(machine: current, dispatch: dispatch, stepCount: trace.count - 1, branchEvidence: branchEvidence)
     }
 }
 
-func applyReplayAction<Machine: StateMachine>(
+extension StateMachine {
+    /// Step zero checks the start. Only a temporal witness can supply a stutter.
+    mutating func replaySteps(from initial: Snapshot, configuration: Self, count: Int,
+                              action: (Int) throws -> Action?, arrival: (Int) -> Snapshot,
+                              applying apply: (inout Self, Action) throws -> Void) throws {
+        try replaySteps(count: count, action: { _, index in try action(index) },
+                        applying: { current, action, _ in try apply(&current, action) }) { machine, _, _, index in
+            guard machine.hasSameConfiguration(as: configuration) else {
+                throw CounterexampleReplayError.configurationMismatch(step: index)
+            }
+            guard machine.snapshot == (index == 0 ? initial : arrival(index)) else {
+                throw CounterexampleReplayError.snapshotMismatch(step: index)
+            }
+        }
+    }
+
+    mutating func replaySteps(count: Int, action: (Self, Int) throws -> Action?,
+                              applying apply: (inout Self, Action, Int) throws -> Void,
+                              check: (Self, Snapshot?, Action?, Int) throws -> Void) throws {
+        try check(self, nil, nil, 0)
+        for offset in 0..<count {
+            try Task.checkCancellation()
+            let index = offset + 1
+            let before = snapshot
+            let next = try action(self, index)
+            if let next { try applyReplayAction(next, to: &self, step: index, applying: apply) }
+            try check(self, before, next, index)
+        }
+    }
+}
+
+private func applyReplayAction<Machine: StateMachine>(
     _ action: Machine.Action, to machine: inout Machine, step: Int,
-    applying apply: (inout Machine, Machine.Action) throws -> Void
+    applying apply: (inout Machine, Machine.Action, Int) throws -> Void
 ) throws {
     do {
-        try apply(&machine, action)
+        try apply(&machine, action, step)
+    } catch let error as CounterexampleReplayError {
+        throw error
     } catch GeneratedMachineError.noMatchingSuccessor {
         throw CounterexampleReplayError.disabledAction(step: step)
     } catch GeneratedMachineError.ambiguousAction {
@@ -133,10 +156,9 @@ func applyReplayAction<Machine: StateMachine>(
 }
 
 extension SafetyCounterexample where Machine: PublicDispatchMachine {
-    /// Sends each recorded action through the machine's public `send`.
+    /// Takes each recorded action through the machine's public `step`.
     /// The start and every arrival must match the recorded complete snapshot and configuration.
     /// The original check supplies the property verdict and any authored branch evidence.
-    /// Calls public send and compares the complete snapshot at every recorded step.
     /// A refused or ambiguous action stops replay at that step.
     public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
         try replay(from: start, dispatch: .publicSend) { try $0.step($1) }

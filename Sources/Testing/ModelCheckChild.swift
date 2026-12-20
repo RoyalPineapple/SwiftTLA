@@ -219,19 +219,22 @@ struct SearchTraces<Machine: StateMachine> {
     }
 
     func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
-        CheckReport.Trace(steps: try path.map { try step($0.action, $0.state) }, cycleStart: cycleStart)
+        var previous: Machine.Snapshot?
+        let steps = try path.map { entry in
+            defer { previous = entry.state }
+            let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state)
+            return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
+        }
+        return CheckReport.Trace(steps: steps, cycleStart: cycleStart)
     }
 
-    func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> CheckReport.Step {
-        try Self.step(action, state, describedBy: machine)
-    }
-
-    static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine) throws
+    static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
+                     turn: RecordedTurn? = nil) throws
         -> CheckReport.Step {
         let call = action.map { String(describing: $0) }
         let fields = try machine.describeFieldsForReport(state)
         return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
-                                state: Dictionary(fields.map { ($0.name, $0.value) }) { first, _ in first })
+                                state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
     }
 }
 

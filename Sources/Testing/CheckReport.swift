@@ -82,7 +82,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         /// `phone.state`, and the messages waiting on a wire are `phone.pairRequest waiting`.
         public let state: [String: String]
 
-        public init(action: String?, arguments: [String: String], state: [String: String]) {
+        /// The actual moves and FIFO events of this turn of a composed model, including its initial queues.
+        public let turn: RecordedTurn?
+
+        public init(action: String?, arguments: [String: String], state: [String: String], turn: RecordedTurn? = nil) {
+            self.turn = turn
             self.action = action
             self.arguments = arguments
             self.state = state

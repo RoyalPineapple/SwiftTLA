@@ -710,6 +710,18 @@ package struct DependencyOrder {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.rank, DependencyOrder.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "DependencyOrder.swift", line: 175, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "advance": .init(file: "DependencyOrder.swift", line: 122, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "check": .init(file: "DependencyOrder.swift", line: 101, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "copy": .init(file: "DependencyOrder.swift", line: 162, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "enterPath": .init(file: "DependencyOrder.swift", line: 138, column: 5, endLine: 149, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "finish": .init(file: "DependencyOrder.swift", line: 96, column: 5, endLine: 99, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "follow": .init(file: "DependencyOrder.swift", line: 151, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "place": .init(file: "DependencyOrder.swift", line: 115, column: 5, endLine: 120, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "scan": .init(file: "DependencyOrder.swift", line: 86, column: 5, endLine: 94, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                "startCycle": .init(file: "DependencyOrder.swift", line: 132, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

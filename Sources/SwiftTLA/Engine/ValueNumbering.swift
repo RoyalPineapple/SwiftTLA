@@ -788,6 +788,15 @@ package struct ValueNumbering {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, ValueNumbering.Machine._nativeFormalVisit16)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "ValueNumbering.swift", line: 200, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "admit": .init(file: "ValueNumbering.swift", line: 107, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "descend": .init(file: "ValueNumbering.swift", line: 131, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "finish": .init(file: "ValueNumbering.swift", line: 126, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "numberNode": .init(file: "ValueNumbering.swift", line: 155, column: 5, endLine: 177, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "price": .init(file: "ValueNumbering.swift", line: 179, column: 5, endLine: 189, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                "record": .init(file: "ValueNumbering.swift", line: 191, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

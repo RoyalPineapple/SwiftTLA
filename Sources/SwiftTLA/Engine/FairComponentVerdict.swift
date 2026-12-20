@@ -645,6 +645,12 @@ package struct FairComponentVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.verdict, FairComponentVerdict.Machine._nativeFormalVisit16)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "FairComponentVerdict.swift", line: 139, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                "checkAll": .init(file: "FairComponentVerdict.swift", line: 124, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                "checkStrong": .init(file: "FairComponentVerdict.swift", line: 103, column: 5, endLine: 115, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
+                "reduce": .init(file: "FairComponentVerdict.swift", line: 117, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

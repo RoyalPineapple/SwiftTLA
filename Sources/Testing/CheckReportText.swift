@@ -1,3 +1,5 @@
+import SwiftTLA
+
 /// The text of a `CheckReport`: the report's `description` and the issue `#check` records.
 ///
 /// The outcome comes first, then what was checked under which limits, what the search reached, where a crash stopped
@@ -29,6 +31,13 @@ enum CheckReportText {
         }
         if let trace = report.trace {
             sections.append(lines("Trace", steps(trace, verbose: verbose)))
+            if case .violated = report.outcome, let parameters = trace.steps.first?.turn?.configuration {
+                let configuration = parameters.isEmpty ? "" : ", configuration: configuration"
+                sections.append(lines("Replay in Swift", [
+                    "let value = try report.replay(on: \(report.model).Machine.self\(configuration))",
+                    "let actorValue = try await report.replay(on: \(report.model).Machine.Actor.self\(configuration))"
+                ]))
+            }
         }
         for name in report.witnesses.keys.sorted() {
             if let witness = report.witnesses[name] {
@@ -69,9 +78,16 @@ enum CheckReportText {
                 fields = whole(step.state)
             }
             // A step without an action inside a trace is a step where the state stays, in a cycle that stutters.
-            var line = "\(index). \(step.action ?? (index == 0 ? "start" : "the state stays")): \(fields)"
+            let moves = step.turn?.events.moves.map(move) ?? []
+            let label = moves.isEmpty ? step.action ?? (index == 0 ? "start" : "the state stays") : moves.joined(separator: " → ")
+            var line = "\(index). \(label): \(fields)"
             if index == trace.cycleStart { line += "  ← the cycle starts here" }
             result.append(line)
+            if let events = step.turn?.events {
+                for item in events.delivered { result.append("   delivered " + message(item)) }
+                for item in events.queued { result.append("   queued " + message(item)) }
+                result.append("   in flight: " + (events.pending.isEmpty ? "none" : events.pending.map(message).joined(separator: ", ")))
+            }
             previous = step.state
         }
         if let start = trace.cycleStart, trace.steps.count > start + 1 {
@@ -79,6 +95,18 @@ enum CheckReportText {
                 + "repeat forever.")
         }
         return result
+    }
+
+    private static func move(_ step: RecordedTurn.Move) -> String {
+        let label = step.kind == .delivery ? "deliver to " : step.kind == .handler ? "handle " : ""
+        let site = step.location.map { " (\($0))" } ?? ""
+        let source = step.output.map { " for " + message($0) } ?? ""
+        return label + step.path + "." + step.action + site + source
+    }
+
+    private static func message(_ item: RecordedTurn.Message) -> String {
+        let values = item.arguments.isEmpty ? "" : "(" + item.arguments.map(\.description).joined(separator: ", ") + ")"
+        return "\(item.sender).\(item.effect)\(values) → \(item.receiver)"
     }
 
     static func whole(_ state: [String: String]) -> String {

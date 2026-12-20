@@ -285,12 +285,18 @@ extension ModelExpansion {
             do {
                 guard let system = try WiredSystemSyntax.read(declaration), let host = declaration.as(StructDeclSyntax.self)
                 else { return [] }
+                let sites = Dictionary(uniqueKeysWithValues: system.handlers.compactMap { handler -> (String, String)? in
+                    let method = handler.declaration
+                    return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
+                })
                 guard let own = system.own else {
-                    return try SwiftBackend.systemMembers(system, typeName: host.name.text, own: nil)
+                    return try SwiftBackend.systemMembers(system, typeName: host.name.text, own: nil, sites: sites)
                 }
+                // Blanking the members preserves offsets but creates a new syntax tree.
+                let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(of: node, model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, in: context) { model in
-                    try SwiftBackend.systemMembers(system, typeName: host.name.text, own: model)
+                    includeSurface: includeSurface, ownPart: true, in: ownContext) { model in
+                    try SwiftBackend.systemMembers(system, typeName: host.name.text, own: model, sites: sites)
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))
@@ -301,6 +307,22 @@ extension ModelExpansion {
             in: context) { try SwiftBackend.members(for: $0) }
     }
 
+    private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,
+                                 in context: any MacroExpansionContext) -> String? {
+        guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
+              let end = context.location(of: last, at: .beforeTrailingTrivia, filePathMode: .filePath),
+              let path = start.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+              let line = start.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
+              let column = start.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
+              let endLine = end.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
+              let endColumn = end.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
+              let line = Int(line), let column = Int(column), let endLine = Int(endLine), let endColumn = Int(endColumn)
+        else { return nil }
+        let fileID = context.location(of: first)?.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+        return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
+            endLine: endLine, endColumn: endColumn, fileID: fileID)
+    }
+
     /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
     /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
@@ -308,23 +330,9 @@ extension ModelExpansion {
         ownPart: Bool = false, in context: any MacroExpansionContext, emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
-            func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
-                guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
-                      let end = context.location(of: last, at: .beforeTrailingTrivia, filePathMode: .filePath),
-                      let path = start.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                      let line = start.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
-                      let column = start.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
-                      let endLine = end.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
-                      let endColumn = end.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
-                      let line = Int(line), let column = Int(column), let endLine = Int(endLine), let endColumn = Int(endColumn)
-                else { return nil }
-                let fileID = context.location(of: first)?.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue
-                return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
-                    endLine: endLine, endColumn: endColumn, fileID: fileID)
-            }
             let compiled = try ModelSourceCompiler.parseAndVerify(model, linked: linked,
-                armLocation: { location(from: $0, through: $1) },
-                invariantLocation: { location(from: $0, through: $0) }, ownPart: ownPart)
+                armLocation: { location(from: $0, through: $1, in: context) },
+                invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart)
             let surface = includeSurface ? try structModelDeclarations(of: node, model, in: context) : []
             return try surface + emit(compiled)
         } catch let diagnostic as SourceParseDiagnostic {

@@ -16,7 +16,8 @@ extension LinkedExpansion {
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             """
-            @available(*, unavailable, message: "'\(raw: name)' is @Linked: the model does not own it. Send it an action with $\(raw: name).send(_:); a claim reads it with look($\(raw: name).field)")
+            @available(*, unavailable, message: "'\(raw: name)' is @Linked: the model does not own it. \
+            Send it an action with $\(raw: name).send(_:); a claim reads it with look($\(raw: name).field)")
             get { _\(raw: name) }
             """
         ]

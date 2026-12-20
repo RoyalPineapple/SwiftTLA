@@ -86,6 +86,21 @@ public actor MachineActor<Machine: ActorMachine> {
     /// one) one at a time, and lets other calls in between.
     private var flying = false
 
+    /// Replay takes the recorded startup turns itself. No flight task or external inbox can race it.
+    private init(replaying machine: Machine) {
+        self.machine = machine
+        handler = nil
+    }
+
+    package static func replay<Spec>(_ plan: SystemReplay<Spec>) async throws -> Machine where Machine == SystemMachine<Spec> {
+        try await Self(replaying: plan.start).runReplay(plan)
+    }
+
+    private func runReplay<Spec>(_ plan: SystemReplay<Spec>) throws -> Machine where Machine == SystemMachine<Spec> {
+        try plan.run(&machine)
+        return machine
+    }
+
     /// Makes the actor and runs the model's inside steps until none can run, so a process is at its first wait when
     /// the actor is returned. The initializer is `async` so that it runs on the actor: a reply sent through the inbox
     /// during startup waits until the whole startup run has ended. If the startup run stops after a committed step,

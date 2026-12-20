@@ -756,6 +756,15 @@ package struct PostOrderClosure {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.stack, PostOrderClosure.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "copy": .init(file: "PostOrderClosure.swift", line: 171, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "enter": .init(file: "PostOrderClosure.swift", line: 125, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "finish": .init(file: "PostOrderClosure.swift", line: 120, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "leave": .init(file: "PostOrderClosure.swift", line: 159, column: 5, endLine: 169, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "nextRoot": .init(file: "PostOrderClosure.swift", line: 107, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                "scan": .init(file: "PostOrderClosure.swift", line: 136, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

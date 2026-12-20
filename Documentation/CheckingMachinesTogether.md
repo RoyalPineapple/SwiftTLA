@@ -7,7 +7,7 @@ Each part is a model of its own. To check them together, write one more model
 that holds them as members, and say in plain Swift what happens to each of
 their outputs.
 
-Every example on this page is a fixture under `Tests/SwiftTLATests/Semantics`
+The composition examples live under `Tests/SwiftTLATests/Semantics`
 (`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
 `OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
 `LinkedMemberFixtures.swift` and `PendingDeliveriesAndIdleFixtures.swift`).
@@ -306,6 +306,47 @@ and the claims of every member at every depth. A member's claim is reported,
 and selected with `claims:`, under its path: `room.litAtMostTwice`
 (`claims: \.room.litAtMostTwice`), or `counting.counter.belowTwo` two walls in.
 A trace shows each member's fields under its role, such as `lamp.lit`.
+
+## Replaying a violation
+
+When a claim fails, the trace names the member and the Swift method that ran.
+Each turn lists the messages delivered and queued, then the messages still in
+flight. A receiver that refuses a message leaves it at the front of its queue.
+The trace marks where a repeating behavior starts and includes the step back
+to that state.
+
+In [BrokenDoorbell](../Tests/TestingTests/ComposedCounterexampleFixtures.swift),
+the chime counts a ring twice. The counterexample shows where the extra
+count appeared. Each turn links to the Swift declarations that ran.
+
+| Turn | What ran | In flight after the turn |
+| --- | --- | --- |
+| 0 | Start with zero presses and zero chimes. | Nothing |
+| 1 | `press()` calls the owned bell. Its `ring` output runs `bellSaid(_:)` in this turn. | `hear` to the chime |
+| 2 | The linked chime receives `hear` once. Its count goes from zero to two. | `heard(count: 2)` to the parent |
+| 3 | The parent runs `chimeSaid(_:)` and confirms two chimes for one press. | Nothing |
+
+`#check` records a Swift Testing issue and returns the report. Use it to
+[run the same turns again](../Tests/TestingTests/ComposedCounterexampleTests.swift).
+
+```swift
+let report = try await #check(BrokenDoorbell.self)
+let value = try report.replay(on: BrokenDoorbell.Machine.self)
+let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
+#expect(value.snapshot == actorValue.snapshot)
+```
+
+For a configured model, pass the same `configuration:` to replay. Replay checks
+the starting state, takes the recorded actions and deliveries, and checks each
+arrival and the failing claim. A mismatch throws at the first differing step.
+The actor starts without an automatic startup run or a background delivery task.
+It takes the recorded turns in order and returns its final machine value.
+The model's `@Outputs` methods run during replay. Application callbacks stay
+disconnected.
+
+For a temporal violation, replay checks the formula on the prefix and one
+closed loop. The original check supplies the fairness finding. Replaying a
+schedule does not establish how often a normally scheduled actor will take it.
 
 ## What a model with members cannot do yet
 

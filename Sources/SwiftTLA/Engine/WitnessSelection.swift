@@ -390,6 +390,11 @@ package struct WitnessSelection {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.selected, WitnessSelection.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "WitnessSelection.swift", line: 53, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
+                "consider": .init(file: "WitnessSelection.swift", line: 37, column: 5, endLine: 45, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
+                "finish": .init(file: "WitnessSelection.swift", line: 47, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

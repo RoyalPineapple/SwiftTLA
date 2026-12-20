@@ -335,6 +335,15 @@ extension SwiftEmitter {
             configurationArguments: configurationArguments)
         declarations += try formalProjectionDeclarations()
         declarations += try actionDeclarations()
+        let sites = model.surface.actionLocations.sorted { $0.key < $1.key }
+        if !sites.isEmpty {
+            let entries = sites.map { "\(String(reflecting: $0.key)): \($0.value)" }.joined(separator: ",\n")
+            declarations += try nativeDeclarations("""
+            public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+                [\(entries)]
+            }
+            """)
+        }
         declarations += try branchLocationDeclarations()
         declarations += try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
         let emitted = emittedActions

@@ -853,6 +853,17 @@ package struct VisibleSymbols {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.value, VisibleSymbols.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "VisibleSymbols.swift", line: 266, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "finish": .init(file: "VisibleSymbols.swift", line: 150, column: 5, endLine: 154, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "insert": .init(file: "VisibleSymbols.swift", line: 249, column: 5, endLine: 263, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "intern": .init(file: "VisibleSymbols.swift", line: 230, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextEdge": .init(file: "VisibleSymbols.swift", line: 196, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextLocal": .init(file: "VisibleSymbols.swift", line: 181, column: 5, endLine: 194, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextMember": .init(file: "VisibleSymbols.swift", line: 207, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextModule": .init(file: "VisibleSymbols.swift", line: 136, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "qualify": .init(file: "VisibleSymbols.swift", line: 220, column: 5, endLine: 228, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
