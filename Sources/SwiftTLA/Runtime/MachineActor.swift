@@ -92,10 +92,13 @@ public actor MachineActor<Machine: ActorMachine> {
     /// The inside steps the members' actors take: this actor's runs leave them alone.
     private let held: Set<Int>
 
-    /// Replay takes the recorded startup turns itself. No flight task or external inbox can race it.
+    /// Replay takes the recorded startup turns itself, members' steps included: no member actor or external inbox can
+    /// race it.
     private init(replaying machine: Machine) {
-        self.machine = machine
+        shared = SharedMachine(machine)
         handler = nil
+        members = []
+        held = []
     }
 
     package static func replay<Spec>(_ plan: SystemReplay<Spec>) async throws -> Machine where Machine == SystemMachine<Spec> {
@@ -103,6 +106,7 @@ public actor MachineActor<Machine: ActorMachine> {
     }
 
     private func runReplay<Spec>(_ plan: SystemReplay<Spec>) throws -> Machine where Machine == SystemMachine<Spec> {
+        var machine = shared.machine
         try plan.run(&machine)
         return machine
     }
