@@ -224,9 +224,9 @@ What to notice:
 
 Wait, how does `run()` await `takeRequest()` when `takeRequest()` is sync? `run()` is `static`, so in there `takeRequest()` can’t mean the instance method. The macro writes a `static async` twin for each step. Awaiting the twin tells the machine “the process waits here”, and when the step runs, the machine calls your own sync method on the state. You write the step once as plain sync code, and the process still reads like plain async code.
 
-## Effects
+## Outputs
 
-A machine sometimes needs to call things outside its scope or control: start a camera, write a file, send a packet. For this we use `@Outputs`. Effects are your model’s outputs, the same way actions are its inputs.
+A machine sometimes needs to call things outside its scope or control: start a camera, write a file, send a packet. For this we use `@Outputs`: the model’s outputs, the same way actions are its inputs.
 
 Rules
 
@@ -235,8 +235,8 @@ Rules
 - Inside a step, call `outputs.startCapture()`. The arguments are captured right at that line.
 - Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
 - The checker writes down every request but never calls your receiver. Checking, replaying or refusing an action never touches the real world.
-- The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs leave through effects, and everything comes back in through actions.
-- Effects carry only what the machine needs to decide. File URLs, buffers and handles stay in your app.
+- The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs go out, and everything comes back in through actions.
+- Outputs carry only what the machine needs to decide. File URLs, buffers and handles stay in your app.
 
 Example
 
