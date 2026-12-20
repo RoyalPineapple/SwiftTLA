@@ -32,3 +32,22 @@ struct AtomicCommitCorpusDecisionTests {
         }
     }
 }
+
+extension AtomicCommitCorpusDecisionTests {
+    @Test func raynalReadsANoVoteOnTheFollowingStep() throws {
+        let initial = try #require(RaynalAtomicCommitChecks.oneProcess.request.initialMachines().first {
+            $0.state.phases[1] == .no && !$0.state.suspectsFailure[1]
+        })
+        let sent = try #require(initial.successors().first {
+            $0.machine.state.phases[1] == .sent && !$0.machine.state.suspectsFailure[1]
+        })
+        let deliveries = try sent.machine.successors().filter {
+            !$0.machine.state.inboxes[1].isEmpty && !$0.machine.state.suspectsFailure[1]
+        }
+        #expect(!deliveries.contains { $0.machine.state.phases[1] == .abort })
+        let received = try #require(deliveries.first { $0.machine.state.phases[1] == .sent })
+        #expect(try received.machine.successors().contains {
+            $0.machine.state.phases[1] == .abort && !$0.machine.state.suspectsFailure[1]
+        })
+    }
+}

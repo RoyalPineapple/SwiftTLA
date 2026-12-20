@@ -8,6 +8,10 @@ import UpstreamPorts
 package func publishedPorts() -> PortCatalog {
     let source = "Sources/UpstreamPorts"
     let directory = FileManager.default.fileExists(atPath: source) ? source : "Examples/" + source
+    let raynalVote = ["process", "vote"]
+    let raynal: [String: PortCatalog.TupleRecord] = [
+        "sent": .init(in: [.set], fields: raynalVote), "rcvd": .init(in: [.sequence, .set], fields: raynalVote)
+    ]
     let hunger = PortCatalog.IndexedRecord(field: "hungry", record: "philosopher")
     let request: [String: PortCatalog.TupleRecord] = ["waiting": .init(in: [.sequence], fields: ["kind", "actor"])]
     let vote = ["sender", "echo"]
@@ -19,6 +23,7 @@ package func publishedPorts() -> PortCatalog {
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
+                          "nbacc-ray97-nbacc-ray97": raynal,
                           "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
         unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
                                   "specification-refinement-abstract"])
