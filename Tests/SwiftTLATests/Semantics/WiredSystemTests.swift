@@ -307,11 +307,11 @@ struct WiredSystemTests {
             extra: "@Action mutating func reset() { count = 0 }"), "is not supported yet")
     }
 
-    @Test("Members in a dictionary are not supported yet")
+    @Test("Members in a dictionary are keyed by MemberID")
     func dictionaryMembers() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var phones: [Int: Phone] = [:]"),
-            "Members stored in a collection")
+            "Hold many copies of one model in a dictionary keyed by the ids the app makes")
     }
 
     @Test("A member with a Configuration built without its fields is reported at the member")

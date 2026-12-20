@@ -255,10 +255,12 @@ extension SystemMachine: LiveMachine {
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
+        guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
+            return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+        }
         guard try !insideSteps(checking: &context).busy else { return [] }
-        return try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration).flatMap {
-            try sending($0, onto: snapshot.queues, as: action, checking: &context)
-        }.map { (machine: $0.machine, requests: $0.outputs) }
+        return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
+            .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {

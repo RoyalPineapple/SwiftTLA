@@ -215,17 +215,17 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
-    /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
-    /// member's arguments, with the box it steps.
-    /// The steps of the outside input `action` at `states`, as the app sends it.
+    /// The steps of the outside input `action` at `states`, as the app sends it. Nil when `action` is no input.
     static func sent(_ action: Action, at states: [SystemMemberState], configuration: SystemConfiguration) throws
-        -> [SystemBoxStep] {
+        -> [SystemBoxStep]? {
         for passthrough in passthroughs {
             if let steps = try passthrough.input?.sent(states, configuration, action) { return steps }
         }
-        return []
+        return nil
     }
 
+    /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
+    /// member's arguments, with the box it steps.
     static func inputs(at states: [SystemMemberState], configuration: SystemConfiguration) throws -> [(action: Action, step: SystemBoxStep)] {
         var result: [(action: Action, step: SystemBoxStep)] = []
         for passthrough in passthroughs {
