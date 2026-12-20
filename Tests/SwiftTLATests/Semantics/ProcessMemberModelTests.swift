@@ -24,13 +24,12 @@ struct ProcessMemberModelTests {
         try machine.actionCandidates().first { try machine.formalCall(for: $0).name == name }
     }
 
-    @Test("The process's turns are inside steps: the office takes the steps of the same office written as one model")
-    func processMemberMatchesFlatModel() throws {
+    @Test("The process's turns are inside steps: the office takes a post only when the worker's turns have run")
+    func processMemberTakesInputsWhenQuiet() throws {
         // The hand count. A post hands the worker its job inside the step, so a state is (posted s, where the process
-        // stands p); the worker holds s jobs before `start` and s - 1 after, and done is 1 exactly at finished.
-        //   p = start: s = 0, 1, 2: 3 states. p = finish or finished: s = 1, 2: 2 states each. 7 states.
-        // Transitions: post where s < 2: 2 at start, 1 at finish, 1 at finished: 4; start where s > 0: 2; finish: 2.
-        // 8 transitions.
+        // stands p). The office's actor takes an input only between two runs, when none of the worker's turns can run:
+        //   (0, start) --post--> (1, start) --start--> (1, finish) --finish--> (1, finished) --post--> (2, finished).
+        // At (0, start) `start` waits for a job, so the office is quiet. 5 states, 4 transitions.
         #expect(Worker.Machine._systemInsideStepCount == 2)
         #expect(Office.Interleaving._systemInsideStepCount == 2)
         #expect(WorkDesk.Interleaving._systemInsideStepCount == 2)
@@ -38,16 +37,18 @@ struct ProcessMemberModelTests {
         guard let office = try graph(Office.Interleaving.makeMachine()),
               let nested = try graph(NestedOffice.Interleaving.makeMachine()),
               let flat = try graph(FlatOffice.Machine.makeMachine()) else { return }
-        #expect(office.transitions.count == 7)
-        #expect(edges(office) == 8)
+        #expect(office.transitions.count == 5)
+        #expect(edges(office) == 4)
+        // The office written alone as one model takes a post at any point of its process: each of p = start, finish,
+        // finished with s = 1, 2 and (0, start), 7 states. Posts where s < 2: 2 at start, 1 at finish, 1 at finished;
+        // start where s > 0: 2; finish: 2; and the step that ends a finished process, which leaves the state as it is,
+        // at each of the two finished states: 10 edges. Every state and step of the office is one of the flat model's.
         #expect(flat.transitions.count == 7)
-        // The model written alone also takes the step that ends a finished process, which leaves the state as it is:
-        // one more edge at each of the two finished states. The model with members has no such step.
         #expect(edges(flat) == 10)
         #expect(flat.transitions.reduce(0) { sum, entry in sum + entry.value.filter { $0.target == entry.key }.count } == 2)
         // One wall further in, the worker adds no state and no step.
-        #expect(nested.transitions.count == 7)
-        #expect(edges(nested) == 8)
+        #expect(nested.transitions.count == 5)
+        #expect(edges(nested) == 4)
     }
 
     @Test("A quiet system with finished processes is not stopped, also through nested members")

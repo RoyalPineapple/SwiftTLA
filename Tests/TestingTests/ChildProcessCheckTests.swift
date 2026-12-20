@@ -94,9 +94,10 @@ struct ChildProcessCheckTests {
     func finishedWiredProcess() async throws {
         let report = try await #check(FinishingVisitSystem.self)
         #expect(report.outcome == .held)
-        // The visit's three states times the doorbell's two: the arrival is dropped, and the ring lights the lamp
-        // inside the press.
-        #expect(report.distinctStates == 6)
+        // The model takes an input only when quiet, as its actor does: the press waits until the visit's process has
+        // run to its end. The visit arrives (its arrival is dropped) and departs, then the press rings and lights the
+        // lamp inside its step: 4 states, not the 3 x 2 of a press at any point of the visit.
+        #expect(report.distinctStates == 4)
     }
 
     @Test("a wired model whose process cannot finish is stopped")

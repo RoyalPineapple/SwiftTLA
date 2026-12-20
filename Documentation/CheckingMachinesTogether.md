@@ -81,6 +81,12 @@ An own action may call an owned member's actions in the same step. If the
 member refuses, the whole step is refused. A choice inside the member's action
 is a choice of the step. An own action may not call another own action.
 
+The model takes an input only when it is quiet: when none of its own inside
+steps can run. Its actor runs each input to quiet before it takes the next, so
+the check does the same. Two kinds of inside step do not count: the steps a
+linked member's actor takes, and the delivery of a linked member's output to
+the `@Outputs` method, because a linked member can send one at any time.
+
 ## Outputs: one @Outputs method for each member
 
 Each member with outputs has exactly one `@Outputs(of: \Self.member)` method.
@@ -207,7 +213,9 @@ struct AlarmHome {
 A model with a `@Process` is a member like any other. The steps of its process
 are inside steps: the outer model takes them, and the outer model cannot call
 them. Its outputs go to its `@Outputs` method in the step that made them. The
-member's fairness marks keep their meaning inside the outer model.
+member's fairness marks keep their meaning inside the outer model. While a step
+of its process can run, the outer model takes no input: the process runs to a
+wait or to its end first.
 
 ## What waits, and idle
 
