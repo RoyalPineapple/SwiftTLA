@@ -72,7 +72,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// Every step from this state: each outside input (each passed-through action), then each inside step.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         var steps: [Step] = []
-        for input in try Spec.inputs(at: snapshot.members) {
+        for input in try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) {
             steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
         for number in 1..<Self._systemInsideStepCount + 1 {
@@ -125,7 +125,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func delivery(on index: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         let wire = Spec.wires[index]
         let queue = snapshot.queues[index]
-        let taken = try wire.receiverSteps(snapshot.members, front: queue.first)
+        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: queue.first)
         var rest = snapshot.queues
         rest[index] = Array(queue.dropFirst())
         // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
@@ -145,7 +145,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var steps: [Step] = []
         // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
         // routed.
-        for settled in try Spec.settled(step, from: snapshot.members) {
+        for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
             let routed = Spec.route(settled.requests, onto: queues)
             guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
                                           capacities: Self.capacities) else {

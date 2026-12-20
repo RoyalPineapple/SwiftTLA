@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 // The model macro of this module's plugin, which links `ResetPolicy`. It names `SystemMemberModel` as `@TLAModel` does:
 // a model with members gets its conformances from it.
-// Workaround: the member macros (@Wiring, @Invariant, @Reachable) recognise a model only by the attribute names
+// Workaround: the member macros (@Outputs, @Invariant, @Reachable) recognise a model only by the attribute names
 // `TLAModel` and `PortModel` (`ModelSourceCompiler.modelAttribute`), so the plugin's macro must take one of them
 // until that check accepts a plugin's own model macro.
 @attached(member, names: arbitrary)
@@ -76,24 +76,46 @@ struct AccessoryResetPair {
     @Owned private(set) var hub = Hub()
     @Owned private(set) var accessory = Accessory()
 
-    // A request waits until the hub is powered. A notice is always taken.
-    @Wiring var wires: Wires<Self> {
-        Wire(\.accessory, .requestLink, to: \.hub, .linkRequested)
-        Wire(\.hub, .linkLost, to: \.accessory, .linkLost)
-        Passthrough(\.hub, .installResetNotice)
-        Passthrough(\.hub, .powerOn)
-        Passthrough(\.hub, .reset)
-        Passthrough(\.accessory, .connect)
+    @Action mutating func installResetNotice() throws {
+        try hub.installResetNotice()
     }
 
-    /// The shared rule, once no message waits: a connected accessory needs a powered hub.
+    @Action mutating func powerOn() throws {
+        try hub.powerOn()
+    }
+
+    @Action mutating func reset() throws {
+        try hub.reset()
+    }
+
+    @Action mutating func connect() throws {
+        try accessory.connect()
+    }
+
+    /// The accessory's request reaches the hub inside the connect: a hub without power refuses it, and so the connect.
+    @Outputs(of: \Self.accessory)
+    private mutating func accessorySaid(_ output: ResetAccessoryEffect) throws {
+        switch output {
+        case .requestLink: try hub.linkRequested()
+        }
+    }
+
+    /// A notice is always taken, inside the hub's step.
+    @Outputs(of: \Self.hub)
+    private mutating func hubSaid(_ output: ResetHubEffect) {
+        switch output {
+        case .linkLost: accessory.linkLost()
+        }
+    }
+
+    /// The shared rule: a connected accessory needs a powered hub.
     @Invariant var accessoryNeedsPower: Bool {
-        !isIdle || ResetPolicy.accepts(accessory.connected, hub.powered)
+        ResetPolicy.accepts(accessory.connected, hub.powered)
     }
 
     /// The same rule, once the reset notice is installed.
     @Invariant var installedNoticeKeepsAccessorySafe: Bool {
-        !hub.sendsResetNotice || !isIdle || ResetPolicy.accepts(accessory.connected, hub.powered)
+        !hub.sendsResetNotice || ResetPolicy.accepts(accessory.connected, hub.powered)
     }
 
     @Reachable var resetNoticeInstalled: Bool { hub.sendsResetNotice }

@@ -191,11 +191,11 @@ extension SystemSpecification {
 
     /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
     /// member's arguments, with the box it steps.
-    static func inputs(at states: [SystemMemberState]) throws -> [(action: Action, step: SystemBoxStep)] {
+    static func inputs(at states: [SystemMemberState], configuration: SystemConfiguration) throws -> [(action: Action, step: SystemBoxStep)] {
         var result: [(action: Action, step: SystemBoxStep)] = []
         for passthrough in passthroughs {
             guard let input = passthrough.input else { continue }
-            result += try input.steps(states)
+            result += try input.steps(states, configuration)
         }
         return result
     }
@@ -230,17 +230,17 @@ extension SystemSpecification {
     /// also one inside a member's action that the method calls, is no step. A step stores every box back from the
     /// struct the run left, all at once, and keeps each request with the box that made it: a member's action called
     /// inside the own action requests as the member, as if the member took the action alone.
-    static func ownSteps(_ states: [SystemMemberState], _ action: OwnAction) throws -> [SystemBoxStep] {
-        try ownSteps(states) { try perform(action, on: &$0) }
+    static func ownSteps(_ states: [SystemMemberState], _ configuration: SystemConfiguration, _ action: OwnAction) throws
+        -> [SystemBoxStep] {
+        try ownSteps(states, configuration) { try perform(action, on: &$0) }
     }
 
     /// The steps of `body`, a step of the model's own (an own action, or an `@Outputs` method taking an output) run
     /// on the whole model from `states`, as `ownSteps(_:_:)` describes.
-    static func ownSteps(_ states: [SystemMemberState], running body: (inout Model) throws -> Void) throws
+    static func ownSteps(_ states: [SystemMemberState], _ configuration: SystemConfiguration, running body: (inout Model) throws -> Void) throws
         -> [SystemBoxStep] {
-        // A model with its own actions has no Configuration of its own (the compiler refuses one), so its struct is
-        // built with none.
-        let models = SystemModels(members: states, configuration: SystemConfiguration(value: EmptyModelConfiguration()))
+        // The struct is built from the model's own Configuration too: its `let` fields and the members built from them.
+        let models = SystemModels(members: states, configuration: configuration)
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
             let stored = try store(next, into: models)
@@ -286,21 +286,21 @@ extension SystemSpecification {
     /// `step` from `states` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
     /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
     /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
-    static func settled(_ step: SystemBoxStep, from states: [SystemMemberState]) throws -> [SystemBoxStep] {
+    static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], configuration: SystemConfiguration) throws -> [SystemBoxStep] {
         let handlers = Self.handlers
         guard !handlers.isEmpty else { return [step] }
         var budget = SystemHandler<Self>.runsInOneStep
-        return try settled(step, from: states, handlers, budget: &budget)
+        return try settled(step, from: states, configuration, handlers, budget: &budget)
     }
 
-    private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], _ handlers: [SystemHandler<Self>],
+    private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], _ configuration: SystemConfiguration, _ handlers: [SystemHandler<Self>],
                                 budget: inout Int) throws -> [SystemBoxStep] {
         var requests = step.requests
         guard let index = requests.firstIndex(where: { request in handlers.contains { $0.sender == request.box } }),
               let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
         let request = requests.remove(at: index).request
         guard !handler.dropped.contains(String(request.baseName)) else {
-            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, handlers,
+            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, configuration, handlers,
                 budget: &budget)
         }
         budget -= 1
@@ -308,12 +308,12 @@ extension SystemSpecification {
         var current = states
         for box in step.members { current[box.box] = box.member }
         var result: [SystemBoxStep] = []
-        for handled in try handler.run(current, request) {
+        for handled in try handler.run(current, configuration, request) {
             var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
             for box in handled.members { changed[box.box] = box.member }
             let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
                 requests: requests + handled.requests)
-            result += try settled(next, from: states, handlers, budget: &budget)
+            result += try settled(next, from: states, configuration, handlers, budget: &budget)
         }
         return result
     }
@@ -329,7 +329,7 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let sender: Int
     /// The outputs whose case of the method only breaks: they are dropped.
     let dropped: Set<String>
-    let run: @Sendable ([SystemMemberState], TransitionEffectObservation) throws -> [SystemBoxStep]
+    let run: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep]
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
@@ -337,9 +337,9 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         self.dropped = dropped
-        run = { states, message in
+        run = { states, configuration, message in
             let output = try Sender._liveOutput(message)
-            return try Spec.ownSteps(states) { try handler(&$0, output) }
+            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
         }
     }
 }
@@ -504,9 +504,10 @@ struct SystemBoxStep: Sendable {
 /// its own generated machine. An action of the model's own part (`Spec.OwnAction`) is a step of the whole model,
 /// since it may read and call the members (`SystemSpecification.ownSteps`).
 private func boxSteps<Spec: SystemSpecification, Machine: SystemMemberMachine>(
-    _: Spec.Type, _ states: [SystemMemberState], box: Int, _: Machine.Type, for action: Machine.Action
+    _: Spec.Type, _ states: [SystemMemberState], _ configuration: SystemConfiguration, box: Int, _: Machine.Type,
+    for action: Machine.Action
 ) throws -> [SystemBoxStep] {
-    if let own = action as? Spec.OwnAction { return try Spec.ownSteps(states, own) }
+    if let own = action as? Spec.OwnAction { return try Spec.ownSteps(states, configuration, own) }
     return try states[box].machine(as: Machine.self)._systemSteps(for: action).map {
         SystemBoxStep(box: box, SystemMemberStep(member: SystemMemberState($0.member), requests: $0.requests))
     }
@@ -762,14 +763,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let capacity: Int
     let delivery: Spec.Action
     /// The receiver's steps that take `message`, from the boxes' states. None when the receiver does not accept it.
-    let deliver: @Sendable ([SystemMemberState], TransitionEffectObservation) throws -> [SystemBoxStep]
+    let deliver: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep]
 
     /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
     /// the receiver refuses the message.
-    func receiverSteps(_ members: [SystemMemberState], front: TransitionEffectObservation?) throws
+    func receiverSteps(_ members: [SystemMemberState], configuration: SystemConfiguration, front: TransitionEffectObservation?) throws
         -> [SystemBoxStep] {
         guard let front else { return [] }
-        return try deliver(members, front)
+        return try deliver(members, configuration, front)
     }
 
     /// A wire to an action without arguments. `payload` is the effect's `_Payload` function: it carries no values.
@@ -785,9 +786,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, message in
+        deliver = { states, configuration, message in
             guard message.arguments.isEmpty else { return [] }
-            return try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: action)
+            return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
         }
     }
 
@@ -805,13 +806,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         let label = action.formalLabel
-        deliver = { states, message in
+        deliver = { states, configuration, message in
             let machine = try states[receiver].machine(as: Receiver.self)
             let call = FormalActionCall(name: label, arguments: message.arguments.map(\.formalValue))
             var steps: [SystemBoxStep] = []
             for candidate in try machine.actionCandidates() {
                 guard try machine.formalCall(for: candidate) == call else { continue }
-                steps += try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: candidate)
+                steps += try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
             }
             return steps
         }
@@ -828,13 +829,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, message in
+        deliver = { states, configuration, message in
             let call = try LinkedDoorSend.call(message)
             let machine = try states[receiver].machine(as: Receiver.self)
             var steps: [SystemBoxStep] = []
             for candidate in try machine.actionCandidates() {
                 guard try machine.formalCall(for: candidate) == call else { continue }
-                steps += try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: candidate)
+                steps += try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
             }
             return steps
         }
@@ -852,9 +853,9 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         receiver = 0
         self.capacity = capacity
         self.delivery = delivery
-        deliver = { states, message in
+        deliver = { states, configuration, message in
             let output = try Sender._liveOutput(message)
-            return try Spec.ownSteps(states) { try handler(&$0, output) }
+            return try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
         }
     }
 }
@@ -865,7 +866,7 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
     /// A passed-through action: the system's actions for it at a state of the boxes, each with its step, and the
     /// member's action in one of them.
     struct Input: Sendable {
-        let steps: @Sendable ([SystemMemberState]) throws -> [(action: Spec.Action, step: SystemBoxStep)]
+        let steps: @Sendable ([SystemMemberState], SystemConfiguration) throws -> [(action: Spec.Action, step: SystemBoxStep)]
         let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
         let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
         /// The member's arguments of the system's action, for its formal call. Nil for another action.
@@ -893,8 +894,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         self.name = name
         effect = nil
         let own = entry.action, system = action(own)
-        input = Input(steps: { states in
-            try boxSteps(Spec.self, states, box: member, Machine.self, for: own).map { (action: system, step: $0) }
+        input = Input(steps: { states, configuration in
+            try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: system, step: $0) }
         }, candidates: { _ in [system] }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction),
             sentArguments: { action in try memberAction(action).map { try Machine._systemFormalCall(for: $0).arguments } })
     }
@@ -913,9 +914,9 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         @Sendable func candidates(_ machine: Machine) throws -> [Machine.Action] {
             try machine.actionCandidates().filter(matches)
         }
-        input = Input(steps: { states in
+        input = Input(steps: { states, configuration in
             try candidates(states[member].machine(as: Machine.self)).flatMap { own in
-                try boxSteps(Spec.self, states, box: member, Machine.self, for: own).map { (action: action(own), step: $0) }
+                try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: action(own), step: $0) }
             }
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)

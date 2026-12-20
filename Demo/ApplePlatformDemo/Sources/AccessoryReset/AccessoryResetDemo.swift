@@ -2,8 +2,8 @@ import AccessoryPolicy
 import Foundation
 import SwiftTLA
 
-/// The app's hub and accessory: the machine of `AccessoryResetPair`. Each button sends one input. The machine then
-/// delivers the waiting messages until the two are idle. The checking is in `AccessoryResetPairTests`.
+/// The app's hub and accessory: the machine of `AccessoryResetPair`. Each button sends one input; what the hub and
+/// the accessory say to each other happens inside the same step. The checking is in `AccessoryResetPairTests`.
 struct AccessoryResetDemo {
     typealias Machine = AccessoryResetPair.Machine
 
@@ -13,7 +13,7 @@ struct AccessoryResetDemo {
         machine = try Machine.makeMachine()
     }
 
-    /// The hub and the accessory as the author's struct. No output leaves the model (both are wired), so no
+    /// The hub and the accessory as the author's struct. No output leaves the model (its methods take them all), so no
     /// `connect` handler would ever receive a state: the demo reads the machine after each send.
     var pair: AccessoryResetPair {
         get throws { try machine._systemModel() }

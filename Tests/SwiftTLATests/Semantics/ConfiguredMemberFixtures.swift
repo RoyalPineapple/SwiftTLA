@@ -51,9 +51,15 @@ struct CountedTicks {
         tally = TickTally(cap: ticks)
     }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.ticker, .ticked, to: \.tally, .note)
-        Passthrough(\.ticker, .tick)
+    @Action mutating func tick() throws {
+        try ticker.tick()
+    }
+
+    @Outputs(of: \Self.ticker)
+    private mutating func tickerSaid(_ output: TickSourceOut) throws {
+        switch output {
+        case .ticked: try tally.note()
+        }
     }
 
     @Invariant var tallyFollows: Bool { tally.seen <= ticker.count && ticker.count <= ticks }
@@ -65,8 +71,14 @@ struct LiteralTicks {
     @Owned private(set) var ticker = TickSource(limit: 2)
     @Owned private(set) var tally = TickTally(cap: 2)
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.ticker, .ticked, to: \.tally, .note)
-        Passthrough(\.ticker, .tick)
+    @Action mutating func tick() throws {
+        try ticker.tick()
+    }
+
+    @Outputs(of: \Self.ticker)
+    private mutating func tickerSaid(_ output: TickSourceOut) throws {
+        switch output {
+        case .ticked: try tally.note()
+        }
     }
 }

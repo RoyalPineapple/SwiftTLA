@@ -114,6 +114,10 @@ extension ModelExpansion {
         // The types of a model with members and an own part are the own part's. A model declared inside is a member.
         if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
             if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
+            // A member and an @Outputs method are no part of the own part. Swift's expansion of the member attributes
+            // runs on a copy of the struct, so they are told apart by their marks, not by where they stand.
+            if let variable = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isMarkedMember(variable) { return [] }
+            if let function = member.as(FunctionDeclSyntax.self), WiredSystemSyntax.isHandler(function) { return [] }
             return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
         }
         if let action = member.as(EnumDeclSyntax.self),
@@ -362,7 +366,15 @@ extension ModelExpansion {
     static func structModelDeclarations(
         of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        guard let model = try StructModelSyntax.read(declaration) else { return [] }
+        // A model with members declares the types of its own part: the struct without its members.
+        let view: any DeclGroupSyntax
+        if WiredSystemSyntax.recognizes(declaration) {
+            guard let own = try WiredSystemSyntax.read(declaration)?.own else { return [] }
+            view = own.view
+        } else {
+            view = declaration
+        }
+        guard let model = try StructModelSyntax.read(view) else { return [] }
         return try model.generatedDeclarations().map { generated in
             let attributes = try expansion(of: node, attachedTo: declaration, providingAttributesFor: generated, in: context)
             guard !attributes.isEmpty else { return generated }
@@ -581,9 +593,14 @@ extension ModelExpansion {
             }
             if let own = system?.own, declarationFacts(own.view, ownPart: true)?.loadsAuthoredState == true,
                let syntax = try StructModelSyntax.read(own.view) {
-                // An own part that holds no state loads nothing: its members are loaded one by one.
-                let loading = syntax.loadingInitializer
-                    ?? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) {}"
+                // An own part that holds no state loads nothing: its members are loaded one by one. A configured model
+                // is never loaded from its own part's state alone: its steps load it with its configuration
+                // (`_swiftTLASystemLoading`), and its own part holds no state (the reader refuses any).
+                let configured = !(system?.configuration.isEmpty ?? true)
+                let loading = configured
+                    ? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) { "
+                        + "fatalError(\"A configured model is loaded with its configuration.\") }"
+                    : syntax.loadingInitializer ?? "init(_swiftTLALoading _swiftTLAState: \(StructModelSyntax.stateTypeName)) {}"
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions

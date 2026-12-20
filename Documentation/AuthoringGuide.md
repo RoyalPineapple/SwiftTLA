@@ -287,46 +287,62 @@ An output with no values is a case with no payload:
 
 ## Composing machines
 
-Composing machines is done with wires. Every model is a black box: actions go in, effects come out. Hold models as submodels and plug outputs into inputs, like plumbing.
+Every model is a black box: actions go in, effects come out. Hold models as members and say, in plain Swift, what happens to each output.
 
-Three words, and every submodel output / effect goes through exactly one of them:
+Each member carries one of two marks:
 
-| Word | What it does | Waits? |
+| Mark | What it means | Waits? |
 | --- | --- | --- |
-| `Wire` | A submodel’s output becomes an action (another submodel’s, or the outer model’s own) | Yes, once, in the queue of the receiving action |
-| `Passthrough` | A submodel’s action or output becomes the outer model’s own, same name or renamed | Never |
-| `Ignored` | Drops a submodel’s outputs on purpose | No |
+| `@Owned` | Part of this model. Its own code may call the member's actions and read its state. | Never: its outputs are taken inside the same step |
+| `@Linked` | Runs on its own. Reached only through its front door, `$member.send(...)`. | Yes: what is sent to it and what it says is in flight, taken in a later step |
 
 Rules
 
-- Submodels are private stored properties, and the wiring lives in one `@Wiring` property. Submodels can be declared anywhere: another file, another module, or nested right inside.
-- Wiring is exhaustive and explicit. You can’t hold a submodel without wiring it, and if you forget an output, the compiler tells you which one.
-- A `Wire` is the only place a message ever waits. It’s delivered later as its own step, and the checker tries every order. Wires don’t need a fairness mark: the runtime keeps them fair.
-- A wire can carry a value: name the receiving action’s delivery, `ReadingLog.Action.Delivery.record`.
-- `Passthrough(\.m, .x)` lifts a submodel’s action or output up to the outer model under the same name, in the same step, no queue. Rename it with a string: `Passthrough(\.left, .mute, as: "muteLeft")`.
-- `Ignored(\.phone, .a, .b)` drops the outputs you don’t care about. We require exhaustive coverage . There’s no ignore-everything.
-- Submodels are private. The outside world reaches them only through what you pass through, or through an outer `@Action` that forwards with `try submodel.action()`.
+- Every member is marked. A stored model without a mark is a compile error at its line. Members can be declared anywhere: another file, another module, or nested right inside.
+- Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Effects` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
+- The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
+- An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
+- A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A door holds one message; a linked member's outputs hold one, or `@Outputs(of: \Self.$chime, capacity: 2)`. Deliveries don't need a fairness mark: the runtime keeps them fair.
+- Own code never reads or calls a linked member. Claims read it with `look($chime.heard)`.
 - A model that holds other models can still have its own state, actions and effects.
-- Every submodel’s invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
-- Checked alone, a model gets every input in every order. Wired in, it only gets what its wires deliver, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the wiring never lets happen. Checking the whole can be more accurate, and each submodel explores less. The whole can still have more states than any one submodel, because it combines them with the messages in flight. Liveness is different: a temporal claim that holds alone can fail wired in, if a wire never delivers the input it was waiting for.
+- Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
+- Checked alone, a model gets every input in every order. Held in a model, it only gets what that model sends it, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the composition never lets happen. Liveness is different: a temporal claim that holds alone can fail in the composition, if the input it was waiting for never comes.
 
 Example
 
 ```swift
 @TLAModel
 struct Pairing {
-    @Owned private var phone = Phone()
-    @Owned private var device = Device()
-    @Owned private var server = Server()
+    @Owned private(set) var phone = Phone()
+    @Owned private(set) var device = Device()
+    @Owned private(set) var server = Server()
 
-    @Wiring var wires: Wires<Self> {
-        Passthrough(\.phone, .tapPair)
-        Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
-        Wire(\.device, .check, to: \.server, .check)
-        Wire(\.server, .allowed, to: \.device, .allowed)
-        Wire(\.server, .denied, to: \.device, .denied)
-        Wire(\.device, .accepted, to: \.phone, .paired)
-        Wire(\.device, .refused, to: \.phone, .rejected)
+    @Action mutating func tapPair() throws {
+        try phone.tapPair()
+    }
+
+    @Outputs(of: \Self.phone)
+    private mutating func phoneSaid(_ output: PhoneOut) throws {
+        switch output {
+        case .pairRequest: try device.pairRequested()
+        }
+    }
+
+    @Outputs(of: \Self.device)
+    private mutating func deviceSaid(_ output: DeviceOut) throws {
+        switch output {
+        case .check: try server.check()
+        case .accepted: try phone.paired()
+        case .refused: try phone.rejected()
+        }
+    }
+
+    @Outputs(of: \Self.server)
+    private mutating func serverSaid(_ output: ServerOut) throws {
+        switch output {
+        case .allowed: try device.allowed()
+        case .denied: try device.denied()
+        }
     }
 
     @Invariant var pairedMeansBound: Bool {
@@ -335,24 +351,34 @@ struct Pairing {
 }
 ```
 
-Passing through, renaming and ignoring:
+A linked member, an own effect and a dropped output:
 
 ```swift
-@TLAModel(effects: HeadsetOut.self)
-struct Headset {
-    @Owned private var left = Earbud()
-    @Owned private var right = Earbud()
-    @Owned private var charger = ChargingCase()
+@TLAModel(effects: DoorbellOut.self)
+struct Doorbell {
+    @Owned private(set) var bell = Bell()
+    @Linked var chime = Chime()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.charger, .opened, to: \.left, .wake)
-        Wire(\.charger, .opened, to: \.right, .wake)
-        Passthrough(\.left, .mute, as: "muteLeft")
-        Passthrough(\.right, .mute, as: "muteRight")
-        Passthrough(\.left, .overheated, as: "leftOverheated")
-        Ignored(\.right, .overheated, .battery)
-        Ignored(\.left, .battery)
+    @Action mutating func press() throws {
+        try bell.press()
     }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: BellOut) throws {
+        switch output {
+        case .ring: try $chime.send(.hear)
+        case .battery: break
+        }
+    }
+
+    @Outputs(of: \Self.$chime)
+    private mutating func chimeSaid(_ output: ChimeOut) {
+        switch output {
+        case .chimed(let count): effects.chimed(count: count)
+        }
+    }
+
+    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
 }
 ```
 
@@ -417,7 +443,7 @@ Rules
   - `.eventuallyAlways(p)`: at some point p becomes true and stays true for good. “The system settles.”
   - `.leadsTo(p, q)`: whenever p is true, q is true then or later. “Every request gets an answer.”
 - An `.eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
-- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. A `Passthrough` of a submodel’s action takes its own mark, while wires and processes are already fair.
+- An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark, while deliveries to and from linked members and processes are already fair.
 - A claim reads state. It never changes it.
 
 Example

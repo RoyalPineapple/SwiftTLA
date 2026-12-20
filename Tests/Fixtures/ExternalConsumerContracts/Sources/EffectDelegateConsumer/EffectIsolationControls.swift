@@ -2,8 +2,9 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A sender whose `flush` arrives at a receiver over a wire. The other requests of both leave the model.
-@TLAModel
+/// A sender whose `flush` reaches a receiver inside the same step. The other requests of both leave the model, as its
+/// own outputs: every case of its `@Effects` enum is one it sends.
+@TLAModel(effects: DeviceCommand.self)
 struct RecorderLink {
     @TLAModel(effects: DeviceCommand.self)
     struct Sender {
@@ -33,14 +34,26 @@ struct RecorderLink {
     @Owned private(set) var sender = Sender()
     @Owned private(set) var receiver = Receiver()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.sender, .flush, to: \.receiver, .cancel)
-        Passthrough(\.sender, .cancel, as: "start")
-        Passthrough(\.sender, .mark, as: "senderMark")
-        Ignored(\.sender, .stopWriter)
-        Passthrough(\.receiver, .stopWriter)
-        Passthrough(\.receiver, .mark)
-        Ignored(\.receiver, .flush)
+    @Action mutating func start() throws {
+        try sender.cancel()
+    }
+
+    @Outputs(of: \Self.sender)
+    private mutating func senderSaid(_ output: DeviceCommand) throws {
+        switch output {
+        case .mark(let name, let enabled): effects.mark(name: name, enabled: enabled)
+        case .flush: try receiver.cancel()
+        case .stopWriter: break
+        }
+    }
+
+    @Outputs(of: \Self.receiver)
+    private mutating func receiverSaid(_ output: DeviceCommand) {
+        switch output {
+        case .mark(let name, let enabled): effects.mark(name: name, enabled: enabled)
+        case .stopWriter(let attempt): effects.stopWriter(attempt: attempt)
+        case .flush: effects.flush()
+        }
     }
 }
 
@@ -53,25 +66,17 @@ func recordBoundary(_ message: String) {
     FileHandle.standardOutput.write(Data("Recorder boundary · \(message)\n".utf8))
 }
 
-/// The request each output of `RecorderLink` stands for.
-func command(_ output: RecorderLink.Machine.Output) -> DeviceCommand? {
-    if case .senderMark(let values) = output { return .mark(name: values.0, enabled: values.1) }
-    if case .mark(let values) = output { return .mark(name: values.0, enabled: values.1) }
-    if case .stopWriter(let attempt) = output { return .stopWriter(attempt: attempt) }
-    return nil
-}
-
 @MainActor
 func exerciseWired() throws {
     var observed: [DeviceCommand] = []
     var attempts: [Int] = []
     let session = try RecorderLink.Machine.makeMachine().connect { output, state in
-        observed += command(output).map { [$0] } ?? []
+        observed.append(output)
         attempts.append(state.receiver.attempt)
     }
     try session.send(.start)
-    // The sender's mark leaves with its step; the receiver's three requests leave with the delivery, after it.
-    guard observed == [.mark(name: "queued", enabled: true)] + expectedRecorderRequests, attempts == [7, 8, 8, 8]
+    // The sender's mark and the receiver's three requests leave with the one step of `start`, in the order made.
+    guard observed == [.mark(name: "queued", enabled: true)] + expectedRecorderRequests, attempts == [8, 8, 8, 8]
     else { throw ContractError.failed }
     recordBoundary("wired-main delivered in order after each step")
 }

@@ -4,7 +4,7 @@ import Testing
 
 /// Members with a Configuration: the model holding them builds each from its own configuration or from literals.
 struct ConfiguredMemberTests {
-    @Test("A model's configuration builds its members, and the check follows it", arguments: [(2, 5), (3, 7)])
+    @Test("A model's configuration builds its members, and the check follows it", arguments: [(2, 3), (3, 4)])
     func configurationReachesMembers(ticks: Int, states: Int) throws {
         let report = try CountedTicks.Machine.ValidationScenario.run("ticks", configuration: .init(ticks: ticks),
             checking: Set(CountedTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
@@ -12,6 +12,8 @@ struct ConfiguredMemberTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
+        // The tally notes each tick inside the tick's step: (0, 0), (1, 1), ... up to (ticks, ticks), one transition
+        // into each state, the first from nowhere.
         #expect(graph.transitions.count == states, "\(report)")
     }
 
@@ -32,7 +34,8 @@ struct ConfiguredMemberTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        #expect(graph.transitions.count == 5, "\(report)")
+        // As the configured model with two ticks: (0, 0), (1, 1), (2, 2).
+        #expect(graph.transitions.count == 3, "\(report)")
     }
 
     // MARK: - Diagnostics
@@ -54,9 +57,12 @@ struct ConfiguredMemberTests {
             @TLAModel
             struct Holder {
             \(body)
-                @Wiring var wires: Wires<Self> {
-                    Ignored(\\.ticker, .ticked)
-                    Passthrough(\\.ticker, .tick)
+                @Action mutating func tick() throws { try ticker.tick() }
+                @Outputs(of: \\Self.ticker)
+                private mutating func tickerSaid(_ output: TickSourceOut) {
+                    switch output {
+                    case .ticked: break
+                    }
                 }
             }
             """

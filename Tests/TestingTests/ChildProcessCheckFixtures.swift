@@ -160,16 +160,22 @@ struct DoorbellLamp {
     }
 }
 
-/// A model with members: the button's ring is wired to the lamp. After the press and the delivery nothing is left to
-/// do. No member has a process, so the last state is no stop.
+/// A model with members: the button's ring lights the lamp inside the press. After the press nothing is left to do.
+/// No member has a process, so the last state is no stop.
 @TLAModel
 struct Doorbell {
     @Owned private(set) var button = DoorbellButton()
     @Owned private(set) var lamp = DoorbellLamp()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.button, .ring, to: \.lamp, .light)
-        Passthrough(\.button, .press)
+    @Action mutating func press() throws {
+        try button.press()
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try lamp.light()
+        }
     }
 
     @Invariant var litOnlyAfterPress: Bool { !lamp.lit || button.presses == 1 }
@@ -209,9 +215,15 @@ struct LimitedDoorbell {
         button = LimitedButton(limit: presses)
     }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.button, .ring, to: \.lamp, .light)
-        Passthrough(\.button, .press)
+    @Action mutating func press() throws {
+        try button.press()
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try lamp.light()
+        }
     }
 
     @Invariant var litNoMoreThanPressed: Bool { lamp.lit <= button.presses }
@@ -264,9 +276,15 @@ struct FinishingVisitSystem {
     @Owned private(set) var visit = FinishingVisit()
     @Owned private(set) var doorbell = Doorbell()
 
-    @Wiring var wires: Wires<Self> {
-        Ignored(\.visit, .arrived)
-        Passthrough(\.doorbell, .press)
+    @Action mutating func press() throws {
+        try doorbell.press()
+    }
+
+    @Outputs(of: \Self.visit)
+    private mutating func visitSaid(_ output: VisitOut) {
+        switch output {
+        case .arrived: break
+        }
     }
 }
 
@@ -275,8 +293,14 @@ struct StuckVisitSystem {
     @Owned private(set) var visit = StuckVisit()
     @Owned private(set) var doorbell = Doorbell()
 
-    @Wiring var wires: Wires<Self> {
-        Ignored(\.visit, .arrived)
-        Passthrough(\.doorbell, .press)
+    @Action mutating func press() throws {
+        try doorbell.press()
+    }
+
+    @Outputs(of: \Self.visit)
+    private mutating func visitSaid(_ output: VisitOut) {
+        switch output {
+        case .arrived: break
+        }
     }
 }

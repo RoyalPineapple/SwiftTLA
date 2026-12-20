@@ -63,7 +63,7 @@ identical in a snapshot. They differ when checking whether the system is stuck.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 
-1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` members of one model with a [`@Wiring`](CheckingMachinesTogether.md). SwiftTLA derives the `State`, `Action` and `Machine` types.
+1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` or `@Linked` members of one model with an [`@Outputs` method](CheckingMachinesTogether.md) for each. SwiftTLA derives the `State`, `Action` and `Machine` types.
 2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
 4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `#when` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
@@ -702,7 +702,7 @@ macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyM
 ```
 
 The extension role names the same conformances as `@TLAModel`. A model with
-members (`@Wiring`) gets its `SystemMemberModel` conformance from it. The
+members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it. The
 [accessory reset example](../Demo/ApplePlatformDemo/Sources/AccessoryReset/AccessoryResetPair.swift)
 declares its plugin's macro that way.
 

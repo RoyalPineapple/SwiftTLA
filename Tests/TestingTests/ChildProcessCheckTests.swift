@@ -86,7 +86,9 @@ struct ChildProcessCheckTests {
     func finishedWiredProcess() async throws {
         let report = try await #check(FinishingVisitSystem.self)
         #expect(report.outcome == .held)
-        #expect(report.distinctStates == 9)
+        // The visit's three states times the doorbell's two: the arrival is dropped, and the ring lights the lamp
+        // inside the press.
+        #expect(report.distinctStates == 6)
     }
 
     @Test("a wired model whose process cannot finish is stopped")
@@ -194,7 +196,8 @@ struct ChildProcessCheckTests {
         let report = try await #check(Doorbell.self)
         #expect(report.outcome == .held)
         #expect(report.claims["litOnlyAfterPress"] == .held)
-        #expect(report.distinctStates == 3)
+        // Before and after the press: the ring lights the lamp inside the press's step.
+        #expect(report.distinctStates == 2)
 
         let selected = try await #check(Doorbell.self, claims: \.litOnlyAfterPress)
         #expect(selected.outcome == .held)
@@ -206,7 +209,7 @@ struct ChildProcessCheckTests {
         let one = try await #check(LimitedDoorbell.self, configuration: .init(presses: 1))
         #expect(one.outcome == .held)
         #expect(one.claims["litNoMoreThanPressed"] == .held)
-        #expect(one.distinctStates == 3)
+        #expect(one.distinctStates == 2)
 
         let two = try await #check(LimitedDoorbell.self, configuration: .init(presses: 2))
         #expect(two.outcome == .held)

@@ -233,7 +233,7 @@ package enum WiredSystemSyntax {
     }
 
     /// Whether `variable` carries `@Owned` or `@Linked`: a model holding one has members.
-    private static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
+    package static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
         StructModelSyntax.attribute(named: "Owned", in: variable.attributes) != nil || isLinked(variable)
     }
 
@@ -475,9 +475,14 @@ package enum WiredSystemSyntax {
         try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)),
             removed: removed.subtracting(handlers.map { Syntax($0.declaration).id }))
         let own = try ownPart(of: system, members: members, removed: removed, wires: wires, handlers: handlers)
-        if own != nil, let first = configuration.first {
-            throw SourceParseDiagnostic(message: "A model with members and actions of its own has no configuration yet. "
-                + "Move '\(first.field.name)' into a member, or give it a value.", source: system.name)
+        // A configured model builds its members in its init and is rebuilt from its Configuration for each step, so
+        // its own actions and @Outputs methods may reach its members. State of its own would need the init to start it
+        // too: not yet.
+        if let own, let first = configuration.first,
+           let field = own.view.memberBlock.members.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
+            throw SourceParseDiagnostic(message: "A model with members and a configuration ('\(first.field.name)') holds "
+                + "no state of its own yet. Move '\(field.bindings.first?.pattern.trimmedDescription ?? "")' into a "
+                + "member.", source: field)
         }
         try checkOwnEnds(of: wires, own: own, in: system)
         if let wire = wires.first(where: { $0.actionOwner.map { generatedNames.contains($0.model) } == true }),

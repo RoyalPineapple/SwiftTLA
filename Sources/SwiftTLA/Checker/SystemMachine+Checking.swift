@@ -374,7 +374,7 @@ extension SystemMachine: SystemMemberMachine {
         for absorbed in try Spec.absorb(made, into: snapshot.members) {
             let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
                 requests: absorbed.requests)
-            for settled in try Spec.settled(step, from: snapshot.members) {
+            for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
                 var members = snapshot.members
                 for box in settled.members { members[box.box] = box.member }
                 let routed = Spec.route(settled.requests, onto: snapshot.queues)

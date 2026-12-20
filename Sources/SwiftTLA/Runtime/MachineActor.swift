@@ -262,7 +262,7 @@ extension SystemMachine: ActorMachine {
 
     public func enabledActions() throws -> [Action] {
         var seen: Set<Action> = []
-        return try Spec.inputs(at: snapshot.members).map(\.action).filter { seen.insert($0).inserted }
+        return try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration).map(\.action).filter { seen.insert($0).inserted }
     }
 }
 

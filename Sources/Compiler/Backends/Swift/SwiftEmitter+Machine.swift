@@ -1140,7 +1140,7 @@ extension SwiftEmitter {
         let prefix = Parser.parse(source: """
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
-        \(tracking) evaluatingInitializerOrdinal: \(nativeIntType)? = nil
+        \(tracking) evaluatingInitializerOrdinal: \(nativeIntType)?\(tracking == "let" ? " = nil" : "")
         \(tracking) evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
         """).statements
         let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
