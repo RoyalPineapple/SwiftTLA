@@ -2080,6 +2080,28 @@ package struct ShortestTraceSearch {
         }
     }
 
+    init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int, level: [Int], parent: [Int], parentEdge: [Int], queue: [Int], admitted: Int, head: Int, current: Int, edge: Int, candidate: Int, found: Bool, walker: Int, trace: [Int], traceEdges: [Int], pc: Location) {
+        self.stateCount = stateCount
+        self.offsets = offsets
+        self.targets = targets
+        self.initial = initial
+        self.goal = goal
+        self.level = level
+        self.parent = parent
+        self.parentEdge = parentEdge
+        self.queue = queue
+        self.admitted = admitted
+        self.head = head
+        self.current = current
+        self.edge = edge
+        self.candidate = candidate
+        self.found = found
+        self.walker = walker
+        self.trace = trace
+        self.traceEdges = traceEdges
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

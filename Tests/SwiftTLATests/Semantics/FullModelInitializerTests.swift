@@ -1,0 +1,45 @@
+import SwiftTLA
+import Testing
+
+@Suite struct FullModelInitializerTests {
+    @Test func aMappingSuppliesTheStateInsteadOfRunningTheStart() {
+        let model = StructCountdown(start: 2, count: 7)
+        #expect(model.start == 2)
+        #expect(model.count == 7)
+    }
+
+    @Test func fieldsFollowDeclarationOrderAndKeepTheirTypes() {
+        let model = InterleavedModel(total: 9, limit: 6, stopped: true)
+        #expect(model.total == 9)
+        #expect(model.limit == 6)
+        #expect(model.stopped)
+        let start = InterleavedModel(limit: 6)
+        #expect(start.total == 6)
+        #expect(!start.stopped)
+    }
+
+    @Test func aPrivatePropertyCanBeMappedFromAnotherFile() {
+        let mapped = HiddenCounter(limit: 3, count: 8)
+        #expect(mapped.aboveLimit)
+        #expect(!HiddenCounter(limit: 3).aboveLimit)
+    }
+
+    @Test func theOrdinaryMemberwiseInitializerKeepsItsDefaults() {
+        #expect(StructHandshake().p == 0)
+        #expect(StructHandshake(p: 1).c == 0)
+        #expect(StructHandshake(p: 1, c: 1).c == 1)
+    }
+
+    @Test func aMappingSuppliesTheMembersByTheirAuthoredNames() {
+        let bell = LinkedBell(rings: 2)
+        let chime = LinkedChime(heard: 1)
+        let source = LinkedDoorbell(bell: bell, chime: LinkedDoor(chime, role: "chime"))
+        let mapped = LinkedDoorbell(bell: source.bell, chime: source.$chime)
+        #expect(mapped.bell.rings == 2)
+        #expect(look(mapped.$chime.heard) == 1)
+        let owned = OwnedDoorbell(bell: bell, chime: chime)
+        #expect(owned.bell.rings == 2)
+        #expect(owned.chime.heard == 1)
+        #expect(LinkedDoorbell().bell.rings == 0)
+    }
+}

@@ -1824,6 +1824,25 @@ package struct StronglyConnectedComponents {
         }
     }
 
+    init(count: Int, offsets: [Int], targets: [Int], index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int, discovered: Int, components: Int, root: Int, current: Int, candidate: Int, pc: Location) {
+        self.count = count
+        self.offsets = offsets
+        self.targets = targets
+        self.index = index
+        self.lowlink = lowlink
+        self.component = component
+        self.parent = parent
+        self.cursor = cursor
+        self.stack = stack
+        self.top = top
+        self.discovered = discovered
+        self.components = components
+        self.root = root
+        self.current = current
+        self.candidate = candidate
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

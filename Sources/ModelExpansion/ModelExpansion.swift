@@ -221,22 +221,26 @@ extension ModelExpansion {
             }
         }
         let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
-        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
+        guard !members.isEmpty else { return [] }
+        return try members + authoringMembers(of: declaration) + outputGraph(of: node, original, in: host)
     }
 
-    /// The methods that return the values of each `@In` domain. They are members of the author's struct, so `Self` and a
-    /// name the domain reads resolve as they do where the author wrote them. The machine calls them on the loaded struct.
-    private static func domainMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+    /// Initializers and the methods that read each `@In` domain belong to the author's struct so
+    /// `Self` and the names of stored properties resolve as they do where the author wrote them.
+    private static func authoringMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
+        let initializers = try modelInitializers(model)
         let view: any DeclGroupSyntax
         let ownPart = WiredSystemSyntax.recognizes(declaration)
         if ownPart {
-            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return [] }
+            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return initializers }
             view = own.view
         } else {
             view = declaration
         }
-        guard declarationFacts(view, ownPart: ownPart)?.loadsAuthoredState == true, let syntax = try StructModelSyntax.read(view) else { return [] }
-        return syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+        guard declarationFacts(view, ownPart: ownPart)?.loadsAuthoredState == true,
+              let syntax = try StructModelSyntax.read(view) else { return initializers }
+        return initializers + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
@@ -246,7 +250,8 @@ extension ModelExpansion {
         let declaration = try AuthoredSwiftSource.complete(original)
         let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface,
             in: host)
-        return try members + domainMembers(of: declaration) + (members.isEmpty ? [] : outputGraph(of: node, original, in: host))
+        guard !members.isEmpty else { return [] }
+        return try members + authoringMembers(of: declaration) + outputGraph(of: node, original, in: host)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each

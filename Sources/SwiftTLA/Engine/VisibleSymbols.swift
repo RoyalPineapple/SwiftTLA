@@ -1807,6 +1807,33 @@ package struct VisibleSymbols {
         }
     }
 
+    init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, position: Int, low: Int, probe: Int, clash: Int, pc: Location) {
+        self.atomCount = atomCount
+        self.chainOffsets = chainOffsets
+        self.chainAtoms = chainAtoms
+        self.moduleCount = moduleCount
+        self.localOffsets = localOffsets
+        self.locals = locals
+        self.edgeOffsets = edgeOffsets
+        self.edgeTargets = edgeTargets
+        self.edgeChains = edgeChains
+        self.start = start
+        self.members = members
+        self.pairAtoms = pairAtoms
+        self.pairSymbols = pairSymbols
+        self.module = module
+        self.local = local
+        self.edge = edge
+        self.member = member
+        self.fromEdge = fromEdge
+        self.value = value
+        self.position = position
+        self.low = low
+        self.probe = probe
+        self.clash = clash
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

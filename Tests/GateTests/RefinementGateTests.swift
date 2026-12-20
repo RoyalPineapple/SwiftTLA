@@ -63,6 +63,69 @@ import Testing
         #expect(!tla.contains("simple_target!Spec"))
     }
 
+    @Test func aLinkedMemberKeepsItsOwnDoorAndInbox() throws {
+        let dispatcher = try String(contentsOf: Self.folder.appendingPathComponent("Models/Dispatcher.swift"), encoding: .utf8)
+        let source = dispatcher + """
+
+            @TLAModel struct DetailedDispatcher {
+                @Linked var worker = Signal()
+
+                @Process private static func run() async throws { try await start() }
+                @Step private mutating func start() throws { try $worker.send(.wake) }
+
+                @Refinement var simple: Dispatcher { Dispatcher(worker: $worker) }
+            }
+            """
+        let result = Gate.check(source: source, file: "D.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.last)
+        let mapping = try #require(model.refinements.first)
+        #expect(mapping.target.fields.map(\.name.swift) == ["$worker", "$worker.inbox", "position"])
+        for (index, field) in mapping.fields.enumerated() {
+            guard case .field(let id) = field.kind else {
+                Issue.record("The mapping must preserve the member, its queue and the waiting position")
+                continue
+            }
+            #expect(id.index == index)
+        }
+        let invalid = source.replacingOccurrences(of: "Dispatcher(worker: $worker)", with: "Dispatcher(worker: worker)")
+        let bad = Gate.check(source: invalid, file: "D.swift")
+        #expect(bad.diagnostics.first?.message.contains("worker: $worker") == true)
+    }
+
+    @Test func processLocalsAreKeptByNameAndType() throws {
+        let source = """
+            @TLAModel struct Target {
+                private(set) var value = 0
+                @Process private static func run() async throws {
+                    let saved = try await read()
+                    try await write(saved)
+                }
+                @Step private mutating func read() -> Int { value }
+                @Step private mutating func write(_ n: Int) { value = n }
+            }
+            """
+        let concrete = source.replacingOccurrences(of: "struct Target", with: "struct Detailed")
+            .replacingOccurrences(of: "private(set) var value = 0", with:
+                "private(set) var value = 0\n    @Refinement var simple: Target { Target(value: value) }")
+        let result = Gate.check(source: source + "\n" + concrete, file: "Saved.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let mapping = try #require(result.models.last?.refinements.first)
+        guard case .field(let saved) = mapping.fields.last?.kind else {
+            Issue.record("The last field must carry the kept value")
+            return
+        }
+        #expect(mapping.target.fields[saved.index].name.swift == "process.saved")
+        let otherName = concrete.replacingOccurrences(of: "saved", with: "other")
+        let otherType = concrete.replacingOccurrences(of: "Int { value }", with: "Bool { true }")
+            .replacingOccurrences(of: "n: Int) { value = n }", with: "n: Bool) { value = n ? 1 : 0 }")
+        for changed in [otherName, otherType] {
+            let bad = Gate.check(source: source + "\n" + changed, file: "Saved.swift")
+            #expect(bad.diagnostics.first?.message.contains("matching generated state for `process.saved`") == true,
+                "\(bad.diagnostics)")
+        }
+    }
+
     @Test(arguments: [
         ("@Refinement var r: Coarse { Coarse(m: n) }",
             "`Coarse` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.", "Coarse"),

@@ -354,9 +354,10 @@ struct ModelReader {
             for (argument, part) in zip(call.arguments, parts) {
                 let read: Expr
                 if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
-                    guard argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == part.name,
-                        let linked = scope.member("$" + part.name, at: expressions.span(argument.expression)) else {
-                        throw expressions.refuse(argument, "Map a linked member with its own queues by the same name.")
+                    let door = "$" + part.name
+                    guard argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == door,
+                        let linked = scope.member(door, at: expressions.span(argument.expression)) else {
+                        throw expressions.refuse(argument, "Map a linked member with its own door and queues. Write `\(part.name): \(door)`.")
                     }
                     read = linked
                 } else {

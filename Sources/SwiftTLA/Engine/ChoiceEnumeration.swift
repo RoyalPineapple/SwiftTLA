@@ -1096,6 +1096,19 @@ package struct ChoiceEnumeration {
         }
     }
 
+    init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
+        self.offered = offered
+        self.first = first
+        self.script = script
+        self.taken = taken
+        self.sizes = sizes
+        self.orderCount = orderCount
+        self.orderNodes = orderNodes
+        self.node = node
+        self.ended = ended
+        self.phase = phase
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

@@ -2204,6 +2204,38 @@ package struct FairCycleSearch {
         }
     }
 
+    init(nodeCount: Int, offsets: [Int], targets: [Int], ranks: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], required: [Bool], root: Int, node: [Int], visited: [Bool], status: [Int], level: [Int], parent: [Int], parentEdge: [Int], numbered: [[Int]: Int], head: Int, current: Int, edge: Int, nextStatus: [Int], nextVisited: Bool, bestParent: Int, bestEdge: Int, found: Bool, walker: Int, cycle: [Int], cycleEdges: [Int], pc: Location) {
+        self.nodeCount = nodeCount
+        self.offsets = offsets
+        self.targets = targets
+        self.ranks = ranks
+        self.conditionCount = conditionCount
+        self.strong = strong
+        self.takes = takes
+        self.enabled = enabled
+        self.required = required
+        self.root = root
+        self.node = node
+        self.visited = visited
+        self.status = status
+        self.level = level
+        self.parent = parent
+        self.parentEdge = parentEdge
+        self.numbered = numbered
+        self.head = head
+        self.current = current
+        self.edge = edge
+        self.nextStatus = nextStatus
+        self.nextVisited = nextVisited
+        self.bestParent = bestParent
+        self.bestEdge = bestEdge
+        self.found = found
+        self.walker = walker
+        self.cycle = cycle
+        self.cycleEdges = cycleEdges
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

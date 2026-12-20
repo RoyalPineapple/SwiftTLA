@@ -125,7 +125,7 @@ package enum WiredSystemSyntax {
         return child != nil || peer != nil
     }
 
-    private static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
+    package static func isLinked(_ variable: VariableDeclSyntax) -> Bool {
         StructModelSyntax.attribute(named: "Linked", in: variable.attributes) != nil
     }
 

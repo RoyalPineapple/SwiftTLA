@@ -1713,6 +1713,22 @@ package struct DependencyOrder {
         }
     }
 
+    init(count: Int, offsets: [Int], targets: [Int], rank: [Int], onPath: [Int], order: [Int], lowest: Int, candidate: Int, edge: Int, path: [Int], cursor: Int, cycle: [Int], pc: Location) {
+        self.count = count
+        self.offsets = offsets
+        self.targets = targets
+        self.rank = rank
+        self.onPath = onPath
+        self.order = order
+        self.lowest = lowest
+        self.candidate = candidate
+        self.edge = edge
+        self.path = path
+        self.cursor = cursor
+        self.cycle = cycle
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

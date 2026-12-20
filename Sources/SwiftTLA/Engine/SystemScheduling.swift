@@ -2184,6 +2184,29 @@ struct SystemScheduling {
         }
     }
 
+    init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, capacities: [Int], oldestFirst: Bool, length: [Int], sent: [Int], removed: [Int], queueIDs: [[Int]], lastRemoved: Int, accepting: Set<Int>, replies: [Int], ready: Set<Int>, order: [Int], ran: Int, outcome: Outcome, ranAccepted: Bool, ranSent: Int, overtaken: [Int]) {
+        self.boxes = boxes
+        self.senders = senders
+        self.receivers = receivers
+        self.processes = processes
+        self.capacities = capacities
+        self.oldestFirst = oldestFirst
+        self.length = length
+        self.sent = sent
+        self.removed = removed
+        self.queueIDs = queueIDs
+        self.lastRemoved = lastRemoved
+        self.accepting = accepting
+        self.replies = replies
+        self.ready = ready
+        self.order = order
+        self.ran = ran
+        self.outcome = outcome
+        self.ranAccepted = ranAccepted
+        self.ranSent = ranSent
+        self.overtaken = overtaken
+    }
+
     private func _swiftTLADomain_input_0() -> [Int] {
         SwiftTLA._authoredDomain(self.boxNumbers)
     }

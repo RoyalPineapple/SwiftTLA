@@ -1120,6 +1120,18 @@ package struct NumericFold {
         }
     }
 
+    init(operands: [Int], minimum: Int, maximum: Int, negative: [Int], nonnegative: [Int], total: Int, position: Int, overflow: Bool, pc: Location) {
+        self.operands = operands
+        self.minimum = minimum
+        self.maximum = maximum
+        self.negative = negative
+        self.nonnegative = nonnegative
+        self.total = total
+        self.position = position
+        self.overflow = overflow
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

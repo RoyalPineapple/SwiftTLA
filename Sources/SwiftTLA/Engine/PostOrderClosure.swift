@@ -1692,6 +1692,27 @@ package struct PostOrderClosure {
         }
     }
 
+    init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int], pc: Location) {
+        self.count = count
+        self.offsets = offsets
+        self.targets = targets
+        self.roots = roots
+        self.discovered = discovered
+        self.onStack = onStack
+        self.cursor = cursor
+        self.foundBy = foundBy
+        self.stack = stack
+        self.depth = depth
+        self.preorder = preorder
+        self.order = order
+        self.edges = edges
+        self.rootsRead = rootsRead
+        self.candidate = candidate
+        self.copied = copied
+        self.cycle = cycle
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

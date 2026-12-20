@@ -125,7 +125,7 @@ Rules
 - Use `for i in 0..<3` to run the same steps in order. The gate accepts integer literals and static integer constants as bounds. Each iteration must await a step.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
-- A procedure is a private `async` instance method. Await it in one place. To pass the last step’s result to the caller, write `return try await read()`. The return takes no extra turn.
+- A procedure is a private `async` instance method. Await it in one place. To pass the last step’s result to the caller, write `return try await read()`. Each branch can return a different awaited step. The return takes no extra turn.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
 - Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
 
@@ -500,6 +500,8 @@ Rules
 - The check asks that the mapped start is a start of `Abstract`, and that each step either is a step of `Abstract` or leaves the mapped state unchanged. It also asks that the mapped run keeps `Abstract`'s fairness, so a refinement is a liveness claim too.
 - Use `@Refinement(behavior: .initialAndNext)` to check the start and steps alone. This leaves out the simpler model’s fairness promises.
 - A setting can depend on another setting, as in `Counter(limit: limit + 1, value: count)`. It stays fixed for the entire run.
+- Pass an owned member by value, as in `House(bell: bell)`. Pass a linked member by its own door, as in `House(chime: $chime)`. Its state, inbox and outbox carry over unchanged. A mapping cannot swap two doors or clear a queue.
+- The process position and any values kept between steps carry over unchanged. The two models must agree on their names and types.
 - The mapping only reads state, like any claim.
 
 Example

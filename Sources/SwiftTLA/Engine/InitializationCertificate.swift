@@ -1415,6 +1415,24 @@ package struct InitializationCertificate {
         }
     }
 
+    init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool], position: [Int], admitted: Int, cursor: Int, candidate: Int, reason: Int, offendingEntry: Int, offender: Int, pc: Location) {
+        self.count = count
+        self.declared = declared
+        self.entries = entries
+        self.offsets = offsets
+        self.reads = reads
+        self.complete = complete
+        self.independent = independent
+        self.position = position
+        self.admitted = admitted
+        self.cursor = cursor
+        self.candidate = candidate
+        self.reason = reason
+        self.offendingEntry = offendingEntry
+        self.offender = offender
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

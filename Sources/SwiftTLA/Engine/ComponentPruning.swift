@@ -1330,6 +1330,23 @@ package struct ComponentPruning {
         }
     }
 
+    init(nodeCount: Int, phase: Phase, requested: Int, budget: [Int], pending: [Int], position: [Int], partitionCounts: [Int], lastVerdict: Verdict, lastRemaining: Int, reductionPending: Bool, classified: Int, accepted: Bool, fairCount: Int, rejectedCount: Int) {
+        self.nodeCount = nodeCount
+        self.phase = phase
+        self.requested = requested
+        self.budget = budget
+        self.pending = pending
+        self.position = position
+        self.partitionCounts = partitionCounts
+        self.lastVerdict = lastVerdict
+        self.lastRemaining = lastRemaining
+        self.reductionPending = reductionPending
+        self.classified = classified
+        self.accepted = accepted
+        self.fairCount = fairCount
+        self.rejectedCount = rejectedCount
+    }
+
     private func _swiftTLADomain_partitioned_0() -> [Int] {
         SwiftTLA._authoredDomain(self.nodeBounds)
     }

@@ -1313,6 +1313,21 @@ package struct FairComponentVerdict {
         }
     }
 
+    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], condition: Int, failing: Int, remaining: Set<Int>, verdict: Verdict, pc: Location) {
+        self.nodeCount = nodeCount
+        self.offsets = offsets
+        self.targets = targets
+        self.conditionCount = conditionCount
+        self.strong = strong
+        self.takes = takes
+        self.enabled = enabled
+        self.condition = condition
+        self.failing = failing
+        self.remaining = remaining
+        self.verdict = verdict
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

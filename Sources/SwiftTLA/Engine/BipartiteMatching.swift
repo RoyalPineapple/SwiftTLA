@@ -1608,6 +1608,26 @@ struct BipartiteMatching {
         }
     }
 
+    init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int], partner: [Int], owner: [Int], seen: [Int], from: [Int], via: [Int], cursor: [Int], root: Int, current: Int, candidate: Int, walker: Int, gift: Int, failed: Bool, pc: Location) {
+        self.leftCount = leftCount
+        self.rightCount = rightCount
+        self.offsets = offsets
+        self.targets = targets
+        self.partner = partner
+        self.owner = owner
+        self.seen = seen
+        self.from = from
+        self.via = via
+        self.cursor = cursor
+        self.root = root
+        self.current = current
+        self.candidate = candidate
+        self.walker = walker
+        self.gift = gift
+        self.failed = failed
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {

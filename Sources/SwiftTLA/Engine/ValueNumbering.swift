@@ -1709,6 +1709,27 @@ package struct ValueNumbering {
         }
     }
 
+    init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int, pc: Location) {
+        self.count = count
+        self.code = code
+        self.offsets = offsets
+        self.targets = targets
+        self.roots = roots
+        self.visited = visited
+        self.value = value
+        self.frames = frames
+        self.cursors = cursors
+        self.admitted = admitted
+        self.classes = classes
+        self.counts = counts
+        self.costs = costs
+        self.order = order
+        self.node = node
+        self.number = number
+        self.edge = edge
+        self.pc = pc
+    }
+
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
