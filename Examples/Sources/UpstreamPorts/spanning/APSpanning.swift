@@ -1,5 +1,4 @@
-// Processes broadcast messages along graph edges to build a spanning tree in the Apalache
-// variant.
+// A node adopts a parent when it receives its first invitation.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/spanning/APspanning.tla
 
 import SwiftTLA
@@ -11,7 +10,6 @@ package struct APSpanningModel {
         case send, report, idle
     }
 
-    /// A message from `sender` to `receiver`.
     package struct Message: Hashable, Sendable {
         package let sender: String
         package let receiver: String
@@ -35,33 +33,28 @@ package struct APSpanningModel {
         reported = TotalMap(keys: processes, repeating: false)
     }
 
-    var missingParent: String { noParent }
-    var links: Set<Message> {
-        Set(processes.flatMap { source in processes.map { destination in Message(sender: source, receiver: destination) } })
-    }
-
     @Assumption var distinctNoParent: Bool { !processes.contains(noParent) }
     @Assumption var neighborsAreProcesses: Bool {
-        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node].isSubset(of: processes) }
+        Set(neighbors.keys) == processes && neighbors.values.allSatisfy { $0.isSubset(of: processes) }
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
         let node = try #oneOf(processes)
         let candidateParent = try #oneOf(processes)
         let incoming = Message(sender: candidateParent, receiver: node)
-        if node != root && parent[node] == missingParent && messages.contains(incoming) {
+        if node != root && parent[node] == noParent && messages.contains(incoming) {
             parent[node] = candidateParent
         } else {
             let move = try #oneOf(Move.allCases)
             switch move {
             case .send:
-                try #when(node == root || parent[node] != missingParent)
-                let destination = try #oneOf(processes)
+                try #when(node == root || parent[node] != noParent)
+                let destination = try #oneOf(neighbors[node])
                 let link = Message(sender: node, receiver: destination)
-                try #when(neighbors[node].contains(destination) && !messages.contains(link))
+                try #when(!messages.contains(link))
                 messages.insert(link)
             case .report:
-                try #when(parent[node] != missingParent && !reported[node])
+                try #when(parent[node] != noParent && !reported[node])
                 reported[node] = true
             case .idle:
                 break
@@ -71,9 +64,9 @@ package struct APSpanningModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
-            parent[node] == missingParent || neighbors[node].contains(parent[node])
+            parent[node] == noParent || neighbors[node].contains(parent[node])
         }
         && Set(reported.keys) == processes
-        && messages.isSubset(of: links)
+        && messages.allSatisfy { processes.contains($0.sender) && processes.contains($0.receiver) }
     }
 }

@@ -11,13 +11,11 @@ package struct SpanningModel {
         @TLAName("NoPrnt") case none
     }
 
-    /// A process's parent: none yet, or the process it adopted.
     package enum Parent: Hashable, Sendable {
         case none
         case node(Int)
     }
 
-    /// A message from `sender` to `receiver`.
     package struct Message: Hashable, Sendable {
         package let sender: Int
         package let receiver: Int
@@ -45,33 +43,27 @@ package struct SpanningModel {
         reported = TotalMap(keys: processes, repeating: false)
     }
 
-    var missingParent: Parent { Parent.none }
-    var links: Set<Message> {
-        Set(processes.flatMap { source in processes.map { destination in Message(sender: source, receiver: destination) } })
-    }
-
-    /// Upstream `nbrs \subseteq Proc \X Proc`: one entry for each process, and every neighbor a process.
     @Assumption var neighborsAreProcesses: Bool {
-        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node].isSubset(of: processes) }
+        Set(neighbors.keys) == processes && neighbors.values.allSatisfy { $0.isSubset(of: processes) }
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
         let node = try #oneOf(processes)
         let candidateParent = try #oneOf(processes)
         let incoming = Message(sender: candidateParent, receiver: node)
-        if node != root && parent[node] == missingParent && messages.contains(incoming) {
+        if node != root && parent[node] == Parent.none && messages.contains(incoming) {
             parent[node] = Parent.node(candidateParent)
         } else {
             let move = try #oneOf(Move.allCases)
             switch move {
             case .send:
-                try #when(node == root || parent[node] != missingParent)
-                let destination = try #oneOf(processes)
+                try #when(node == root || parent[node] != Parent.none)
+                let destination = try #oneOf(neighbors[node])
                 let link = Message(sender: node, receiver: destination)
-                try #when(neighbors[node].contains(destination) && !messages.contains(link))
+                try #when(!messages.contains(link))
                 messages.insert(link)
             case .report:
-                try #when(parent[node] != missingParent && !reported[node])
+                try #when(parent[node] != Parent.none && !reported[node])
                 reported[node] = true
             case .idle:
                 break
@@ -81,19 +73,18 @@ package struct SpanningModel {
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         processes.allSatisfy { node in
-            parent[node] == missingParent || processes.contains { candidate in
-                parent[node] == Parent.node(candidate) && neighbors[node].contains(candidate)
+            switch parent[node] {
+            case .none: return true
+            case .node(let candidate): return neighbors[node].contains(candidate)
             }
         }
         && Set(reported.keys) == processes
-        && messages.isSubset(of: links)
+        && messages.allSatisfy { processes.contains($0.sender) && processes.contains($0.receiver) }
     }
 
     @TLAName("SntMsg") @Invariant var sentByConnectedProcesses: Bool {
-        processes.allSatisfy { node in
-            node == root || parent[node] != missingParent || processes.allSatisfy { destination in
-                !messages.contains(Message(sender: node, receiver: destination))
-            }
+        messages.allSatisfy { message in
+            message.sender == root || parent[message.sender] != Parent.none
         }
     }
 }
