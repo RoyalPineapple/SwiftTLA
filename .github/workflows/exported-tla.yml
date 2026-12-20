@@ -40,6 +40,14 @@ jobs:
           test -x "$JAVA"
           export JAVA
           scripts/check-exported-tla.sh
+      # The word table runs 240 points that stop Swift on purpose. The runner image hands each crash to a
+      # crash reporter through a piped core_pattern, which ignores the script's zero core limit. That made the
+      # rows take up to 20 minutes and the runner shut down. A plain pattern lets the zero limit apply.
+      - name: Let deliberate crashes end without a crash report
+        run: |
+          set -euo pipefail
+          echo "core_pattern was: $(cat /proc/sys/kernel/core_pattern)"
+          sudo sysctl -w kernel.core_pattern=core
       - name: Check every row of the word table against Swift and TLC
         env:
           FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
