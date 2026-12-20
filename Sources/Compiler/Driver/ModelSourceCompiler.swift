@@ -226,7 +226,8 @@ package enum ModelSourceCompiler {
             let resolver = read.sourceTypeResolver
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
-                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps)), evidence)
+                surface: surface(of: read, declaration: declaration, resolver: resolver, inPlaceSteps: inPlaceSteps,
+                                 locate: armLocation)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -236,7 +237,8 @@ package enum ModelSourceCompiler {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
+        locate: ((Syntax, Syntax) -> String?)?
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -271,6 +273,10 @@ package enum ModelSourceCompiler {
             }
         }
         if let authored = try? StructModelSyntax.read(declaration) {
+            for action in authored.actions {
+                let function = Syntax(action.function)
+                surface.actionLocations[action.swiftName] = locate?(function, function)
+            }
             surface.authoredStruct = authored.generatedMachineFacts
             surface.authoredStruct?.process?.handed = facts.processHandedValues
             surface.authoredStruct?.process?.procedures = facts.processProcedureCalls

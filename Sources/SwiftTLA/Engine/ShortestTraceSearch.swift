@@ -831,6 +831,19 @@ package struct ShortestTraceSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.walker, ShortestTraceSearch.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "ShortestTraceSearch.swift", line: 238, column: 5, endLine: 240, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "admit": .init(file: "ShortestTraceSearch.swift", line: 138, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "admitState": .init(file: "ShortestTraceSearch.swift", line: 178, column: 5, endLine: 184, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "discover": .init(file: "ShortestTraceSearch.swift", line: 201, column: 5, endLine: 210, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "endSearch": .init(file: "ShortestTraceSearch.swift", line: 164, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "extendTrace": .init(file: "ShortestTraceSearch.swift", line: 229, column: 5, endLine: 235, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "finish": .init(file: "ShortestTraceSearch.swift", line: 173, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "scan": .init(file: "ShortestTraceSearch.swift", line: 186, column: 5, endLine: 199, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "startTrace": .init(file: "ShortestTraceSearch.swift", line: 212, column: 5, endLine: 218, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "take": .init(file: "ShortestTraceSearch.swift", line: 152, column: 5, endLine: 162, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                "walk": .init(file: "ShortestTraceSearch.swift", line: 220, column: 5, endLine: 227, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

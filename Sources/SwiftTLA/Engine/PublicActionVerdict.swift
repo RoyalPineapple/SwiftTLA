@@ -359,6 +359,10 @@ package struct PublicActionVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.verdict, PublicActionVerdict.Machine._nativeFormalVisit13)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "PublicActionVerdict.swift", line: 66, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
+                "inspect": .init(file: "PublicActionVerdict.swift", line: 55, column: 5, endLine: 63, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

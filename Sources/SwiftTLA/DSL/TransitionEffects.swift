@@ -52,8 +52,10 @@ public struct TransitionEffectObservation: Hashable, Sendable {
 
     @_documentation(visibility: internal)
     public func value<Output>(as _: Output.Type) throws -> Output {
-        guard let typed = output as? Output else { throw TransitionEffectError.invalidRequest }
-        return typed
+        if let typed = output as? Output { return typed }
+        // Only the checker wraps an owned output to observe when its handler reads it.
+        guard let pending = output as? ObservedOutputs.Pending else { throw TransitionEffectError.invalidRequest }
+        return try pending.read(as: Output.self)
     }
 
     public static func == (left: Self, right: Self) -> Bool {

@@ -1515,8 +1515,8 @@
     "id": "wire-queue-rejection-not-counted",
     "construct": "observed queue capacity rejection",
     "file": "Sources/SwiftTLA/Checker/SystemMachine.swift",
-    "find": "                                      capacities: Self.capacities) else {\n            context._recordQueueCapacityRejection()\n",
-    "replace": "                                      capacities: Self.capacities) else {\n",
+    "find": "context._recordQueueCapacityRejection()",
+    "replace": "",
     "expect_layer": "tests",
     "expect_test": "WireCapacityTests/firstViolationAtCapacityThree",
     "why": "A full wire still refuses the step, but the check no longer counts the refusal: the reported capacity-rejection count is zero at capacities one and two."

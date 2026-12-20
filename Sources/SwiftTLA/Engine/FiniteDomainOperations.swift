@@ -519,6 +519,14 @@ package struct FiniteDomainOperations {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "FiniteDomainOperations.swift", line: 151, column: 5, endLine: 151, endColumn: 77, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
+                "begin": .init(file: "FiniteDomainOperations.swift", line: 121, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
+                "draw": .init(file: "FiniteDomainOperations.swift", line: 139, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
+                "enumerate": .init(file: "FiniteDomainOperations.swift", line: 128, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
+                "finishEnumeration": .init(file: "FiniteDomainOperations.swift", line: 134, column: 5, endLine: 137, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
+                "finishSample": .init(file: "FiniteDomainOperations.swift", line: 145, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/FiniteDomainOperations.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

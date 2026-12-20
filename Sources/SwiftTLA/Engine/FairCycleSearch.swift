@@ -981,6 +981,18 @@ package struct FairCycleSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot.state.walker, FairCycleSearch.Machine._nativeFormalVisit4)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "FairCycleSearch.swift", line: 321, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "complete": .init(file: "FairCycleSearch.swift", line: 256, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "discover": .init(file: "FairCycleSearch.swift", line: 266, column: 5, endLine: 277, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "extendCycle": .init(file: "FairCycleSearch.swift", line: 310, column: 5, endLine: 318, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "revisit": .init(file: "FairCycleSearch.swift", line: 279, column: 5, endLine: 289, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "scan": .init(file: "FairCycleSearch.swift", line: 237, column: 5, endLine: 254, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "start": .init(file: "FairCycleSearch.swift", line: 208, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "startCycle": .init(file: "FairCycleSearch.swift", line: 291, column: 5, endLine: 299, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "take": .init(file: "FairCycleSearch.swift", line: 222, column: 5, endLine: 235, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift"),
+                "walk": .init(file: "FairCycleSearch.swift", line: 301, column: 5, endLine: 308, endColumn: 6, fileID: "SwiftTLA/FairCycleSearch.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

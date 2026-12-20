@@ -1,0 +1,159 @@
+/// The checker asks for these sites only when it has a trace to explain.
+@_documentation(visibility: internal)
+public struct SystemOutputSite<Spec: SystemSpecification>: Sendable {
+    let sender: Int
+    let method: String
+    let location: AuthoredBranchLocation?
+    let run: @Sendable (inout Spec.Model, TransitionEffectObservation) throws -> Void
+
+    public init<Sender: SystemMemberMachine & LiveMachine>(
+        from sender: Int, _: Sender.Type, method: String, location: AuthoredBranchLocation?,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void
+    ) {
+        self.sender = sender
+        self.method = method
+        self.location = location
+        run = { try handler(&$0, Sender._liveOutput($1)) }
+    }
+
+    func move(_ output: TransitionEffectObservation) throws -> RecordedTurn.Move {
+        let message = try RecordedTurn.Message.output(output, from: Spec.members[sender].role)
+        return .init(kind: .handler, path: "self", action: method, location: location, output: message)
+    }
+}
+
+/// A checker run uses the same effect log. Keep the outputs taken by the owned accessors as well.
+final class ObservedOutputs: Sendable {
+    @TaskLocal static var current: ObservedOutputs?
+    let log = _AuthoredEffectLog()
+    let taken = Locked<[_AuthoredRequest]>([])
+
+    func take(since start: Int, requester: Int) -> [TransitionEffectObservation] {
+        log.take(since: start, requester: requester).map { output in
+            let pending = Pending(request: .init(requester: requester, output: output), taken: taken)
+            return TransitionEffectObservation(pending, named: output.baseName, fields: output.arguments)
+        }
+    }
+
+    // One call can emit A and B. The handler for A may run other handlers before B is read.
+    struct Pending: Sendable {
+        let request: _AuthoredRequest
+        let taken: Locked<[_AuthoredRequest]>
+
+        func read<Output>(as type: Output.Type) throws -> Output {
+            let value = try request.output.value(as: type)
+            taken.withLock { $0.append(request) }
+            return value
+        }
+    }
+}
+
+private protocol RecordedSystem {
+    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move
+}
+
+extension SystemMachine: RecordedSystem {
+    typealias Selected = (Int, any Hashable & Sendable)
+
+    static func memberAction(_ action: Action) -> Selected? {
+        if let inside = Spec._insideAction(action) { return inside }
+        for entry in Spec.passthroughs {
+            if let input = entry.input?.memberAction(action) { return (entry.member, input) }
+        }
+        return nil
+    }
+
+    static func memberEvents<M: SystemMemberMachine>(
+        _ machine: M, role: String, before: SystemMemberState?, action: (any Hashable & Sendable)?,
+        delivered: TransitionEffectObservation?
+    ) throws -> RecordedTurn.Events {
+        let previous = try before?.machine(as: M.self)
+        let input = try delivered.map { try LinkedDoorSend.action($0, as: M.Action.self) } ?? (action as? M.Action)
+        if let nested = try machine._recordedTurn(input, from: previous?.snapshot, to: machine.snapshot) {
+            var events = nested.events.under(role)
+            if delivered != nil, let first = events.moves.first {
+                events.moves[0] = .init(kind: .delivery, path: first.path, action: first.action, location: first.location)
+            }
+            return events
+        }
+        guard let input else { return .init() }
+        let name = String(describing: input)
+        let method = String(name.prefix { $0 != "(" })
+        let kind: RecordedTurn.Move.Kind = delivered != nil ? .delivery : role == "self" ? .parent : .member
+        let move = RecordedTurn.Move(kind: kind, path: role, action: delivered == nil ? name : method,
+                                     location: M._actionLocations[method])
+        return .init(moves: [move])
+    }
+
+    func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move {
+        let (box, rest) = SystemRequestMarks.split(request.requester)
+        if rest == 0, let site = Spec._outputSites.first(where: { $0.sender == box }) {
+            return try site.move(request.output)
+        }
+        guard rest != 0, let nested = snapshot.members[box].base as? any RecordedSystem else {
+            throw SystemMachineError.memberMismatch
+        }
+        let move = try nested.handler(.init(requester: rest, output: request.output))
+        return RecordedTurn.Events(moves: [move]).under(Spec.members[box].role).moves[0]
+    }
+
+    func handlers(_ action: Action, _ selected: Selected?, _ delivery: Int?, _ after: Snapshot) throws -> [RecordedTurn.Move] {
+        if let delivery {
+            let wire = Spec.wires[delivery]
+            guard wire.carried == nil else { return [] }
+            guard let output = snapshot.queues[delivery].first,
+                  let site = Spec._outputSites.first(where: { $0.sender == wire.sender }) else {
+                throw SystemMachineError.memberMismatch
+            }
+            var queues = snapshot.queues
+            queues[delivery].removeFirst()
+            return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output) }
+        }
+        guard let (index, input) = selected else { return [] }
+        if let own = input as? Spec.OwnAction {
+            return try inlineHandlers(action, snapshot.queues, after) { try Spec.perform(own, on: &$0) }
+        }
+        guard let site = Spec._outputSites.first(where: { $0.sender == index }),
+              let handler = Spec.handlers.first(where: { $0.sender == index }) else { return [] }
+        // An owned process emits its requests outside the parent's accessor.
+        for number in 1..<(Spec.members[index].insideStepCount + 1) {
+            for inside in try Spec.members[index].inside(snapshot.members[index], number) where inside.action == action {
+                let step = SystemBoxStep(box: index, inside.step)
+                if try reaches(after, via: step, action, snapshot.queues) {
+                    return try inside.step.requests.filter { !handler.dropped.contains($0.baseName) }.map(site.move)
+                }
+            }
+        }
+        return []
+    }
+
+    private func reaches(_ after: Snapshot, via step: SystemBoxStep, _ action: Action,
+                         _ queues: [[TransitionEffectObservation]]) throws -> Bool {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try sending(step, onto: queues, as: action, checking: &context).contains { $0.machine.snapshot == after }
+    }
+
+    /// The graph keeps the first edge to each distinct arrival. Match that edge before keeping any
+    /// observations. A refused attempt or another choice can run different handlers.
+    private func inlineHandlers(_ action: Action, _ queues: [[TransitionEffectObservation]], _ after: Snapshot,
+                                _ body: (inout Spec.Model) throws -> Void) throws -> [RecordedTurn.Move] {
+        guard Spec.members.contains(where: { !$0.isLinked && $0.role != "self" }) else { return [] }
+        let models = SystemModels(members: snapshot.members, configuration: snapshot.configuration)
+        var match: [RecordedTurn.Move]?
+        var observed = ObservedOutputs()
+        try forEachSuccessor(of: Spec.requesting(Spec.load(models), base: 0), { model in
+            observed = ObservedOutputs()
+            try ObservedOutputs.$current.withValue(observed) { try body(&model) }
+            if let failure = observed.log.takeFailure() { throw failure }
+        }, { model in
+            guard match == nil else { return }
+            var steps: [SystemBoxStep] = []
+            try Spec.appendSteps(model, observed.log.takeRequests(), models, to: &steps)
+            if try steps.contains(where: { try reaches(after, via: $0, action, queues) }) {
+                match = try observed.taken.withLock { $0 }.map(handler)
+            }
+        })
+        guard let match else { throw SystemMachineError.memberMismatch }
+        return match
+    }
+}

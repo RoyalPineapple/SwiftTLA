@@ -516,6 +516,12 @@ package struct ComponentPruning {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.requested, ComponentPruning.Machine._nativeFormalVisit4)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "ComponentPruning.swift", line: 130, column: 5, endLine: 130, endColumn: 77, fileID: "SwiftTLA/ComponentPruning.swift"),
+                "advance": .init(file: "ComponentPruning.swift", line: 88, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
+                "classify": .init(file: "ComponentPruning.swift", line: 102, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift"),
+                "partitioned": .init(file: "ComponentPruning.swift", line: 75, column: 5, endLine: 86, endColumn: 6, fileID: "SwiftTLA/ComponentPruning.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
