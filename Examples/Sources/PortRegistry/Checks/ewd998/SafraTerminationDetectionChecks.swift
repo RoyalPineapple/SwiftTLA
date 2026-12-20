@@ -8,7 +8,7 @@ package enum SafraTerminationDetectionChecks {
     package static var small: Run {
         get throws {
             .init("Small",
-                     configuration: .init(nodeCount: 3),
+                     configuration: .init(n: 3),
                      checking: [.TypeOK, .TerminationDetection, .Inv],
                      deadlock: nil)
         }

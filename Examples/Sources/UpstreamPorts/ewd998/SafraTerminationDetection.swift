@@ -16,7 +16,7 @@ package struct SafraTerminationDetectionModel {
         package let color: Color
     }
 
-    @TLAName("N") package let nodeCount: Int
+    @TLAName("N") package let n: Int
 
     private(set) package var active: TotalMap<Int, Bool>
     private(set) package var color: TotalMap<Int, Color>
@@ -24,23 +24,23 @@ package struct SafraTerminationDetectionModel {
     private(set) package var pending: TotalMap<Int, Int>
     private(set) package var token: Token
 
-    init(nodeCount: Int) {
-        self.nodeCount = nodeCount
-        active = #anyOf(TotalMap.all(from: 0..<nodeCount, to: [true, false]))
-        color = #anyOf(TotalMap.all(from: 0..<nodeCount, to: Color.allCases))
-        counter = TotalMap(keys: 0..<nodeCount, repeating: 0)
-        pending = TotalMap(keys: 0..<nodeCount, repeating: 0)
-        token = #anyOf(Set((0..<nodeCount).map { position in Token(pos: position, q: 0, color: Color.black) }))
+    init(n: Int) {
+        self.n = n
+        active = #anyOf(TotalMap.all(from: 0..<n, to: [true, false]))
+        color = #anyOf(TotalMap.all(from: 0..<n, to: Color.allCases))
+        counter = TotalMap(keys: 0..<n, repeating: 0)
+        pending = TotalMap(keys: 0..<n, repeating: 0)
+        token = #anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
     }
 
-    var nodes: Range<Int> { 0..<nodeCount }
-    var passers: Range<Int> { 1..<nodeCount }
+    var nodes: Range<Int> { 0..<n }
+    var passers: Range<Int> { 1..<n }
 
-    @Assumption var validPopulation: Bool { nodeCount > 0 }
+    @Assumption var validPopulation: Bool { n > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
         try #when(token.pos == 0 && (token.color == .black || color[0] == .black || counter[0] + token.q > 0))
-        token = Token(pos: nodeCount - 1, q: 0, color: .white)
+        token = Token(pos: n - 1, q: 0, color: .white)
         color[0] = .white
     }
 
@@ -88,7 +88,7 @@ package struct SafraTerminationDetectionModel {
         token.pos == 0 && token.color == .white && token.q + counter[0] == 0
             && color[0] == .white && !active[0]
     }
-    var passed: Range<Int> { (token.pos + 1)..<nodeCount }
+    var passed: Range<Int> { (token.pos + 1)..<n }
     var remaining: ClosedRange<Int> { 0...token.pos }
 
     @TLAName("TerminationDetection") @Invariant var detectsOnlyTermination: Bool {
@@ -96,7 +96,7 @@ package struct SafraTerminationDetectionModel {
     }
     var probeIsAccurate: Bool {
         passed.allSatisfy { !active[$0] }
-            && token.q == (token.pos == nodeCount - 1 ? 0 : sum(counter, over: Set(passed)))
+            && token.q == (token.pos == n - 1 ? 0 : sum(counter, over: Set(passed)))
     }
 
     @TLAName("Inv") @Invariant var invariant: Bool {
