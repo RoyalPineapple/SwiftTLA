@@ -1720,6 +1720,34 @@ package struct ValueNumbering {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_admit() throws {
+        try SwiftTLA._when(pc == .admit)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_descend() throws {
+        try SwiftTLA._when(pc == .descend)
+    }
+
+    func _swiftTLAChecks_numberNode() throws {
+        try SwiftTLA._when(pc == .number)
+    }
+
+    func _swiftTLAChecks_price() throws {
+        try SwiftTLA._when(pc == .price)
+    }
+
+    func _swiftTLAChecks_record() throws {
+        try SwiftTLA._when(pc == .record)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension ValueNumbering.Configuration {

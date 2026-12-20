@@ -1358,6 +1358,34 @@ package struct CandidateIndex {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_begin() throws {
+        try SwiftTLA._when(phase == .start)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(phase == .scan)
+    }
+
+    func _swiftTLAChecks_probe() throws {
+        try SwiftTLA._when(phase == .probe)
+    }
+
+    func _swiftTLAChecks_append() throws {
+        try SwiftTLA._when(phase == .append)
+    }
+
+    func _swiftTLAChecks_rebuild() throws {
+        try SwiftTLA._when(phase == .rebuild)
+    }
+
+    func _swiftTLAChecks_place() throws {
+        try SwiftTLA._when(phase == .place)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension CandidateIndex.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

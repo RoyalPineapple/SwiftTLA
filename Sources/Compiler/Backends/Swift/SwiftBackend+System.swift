@@ -284,10 +284,23 @@ extension SwiftBackend {
             let values = labels.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return "case .\(name(action))\(pattern): try SwiftTLA._authoredStep(_model.\(name(action))("
+            // The checks of member calls written after other member calls run first (`MovedChecksSyntax`).
+            let moved = "try _model._swiftTLAMovedChecks_\(action)(_moving" + values.map { ", " + $0 }.joined() + ")"
+            return "case .\(name(action))\(pattern): \(moved)\ntry SwiftTLA._authoredStep(_model.\(name(action))("
                 + arguments.joined(separator: ", ") + "))"
         }
+        let movedNames = (system.own?.actions ?? []).map { action in
+            "case .\(name(action)): \(typeName)._swiftTLAMovedChecks(of: \(String(reflecting: action)))"
+        }
+
         let ownAction = system.own == nil ? "Never" : "OwnAction"
+        // A model without own actions keeps the protocol's answer: no check moves.
+        var movedChecks = ""
+        if !movedNames.isEmpty {
+            let cases = movedNames.joined(separator: "\n")
+            movedChecks = "public static func movedChecks(of _action: \(ownAction)) -> [SwiftTLA.MovedCheck] {\n"
+            movedChecks += "switch _action {\n\(cases)\n}\n}"
+        }
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
@@ -454,9 +467,10 @@ extension SwiftBackend {
                 return _system
             }
 
-            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws {
+            public static func perform(_ _action: \(ownAction), moving _moving: Int, on _model: inout \(typeName)) throws {
                 \(performs.isEmpty ? "" : "switch _action {\n" + performs.joined(separator: "\n") + "\n}")
             }
+            \(movedChecks)
 
             public static func store(_ _model: \(typeName), into _models: SwiftTLA.SystemModels) throws
                 -> [SwiftTLA.SystemMemberState] {

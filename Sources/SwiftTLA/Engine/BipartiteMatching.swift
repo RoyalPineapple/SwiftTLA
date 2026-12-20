@@ -1619,6 +1619,30 @@ struct BipartiteMatching {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_nextLeft() throws {
+        try SwiftTLA._when(pc == .nextLeft)
+    }
+
+    func _swiftTLAChecks_finish() throws {
+        try SwiftTLA._when(pc == .finish)
+    }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(pc == .scan)
+    }
+
+    func _swiftTLAChecks_descend() throws {
+        try SwiftTLA._when(pc == .descend)
+    }
+
+    func _swiftTLAChecks_augment() throws {
+        try SwiftTLA._when(pc == .augment)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(pc == .done)
+    }
 }
 
 extension BipartiteMatching.Configuration {

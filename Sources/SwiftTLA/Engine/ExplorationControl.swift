@@ -1969,6 +1969,81 @@ struct ExplorationControl {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_admitInitial() throws {
+        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
+    }
+
+    func _swiftTLAChecks_initialOverBudget() throws {
+        try SwiftTLA._when(phase == .admitting && discovered == budget)
+    }
+
+    func _swiftTLAChecks_initialViolation() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_initialReachability() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_initialEvaluationFailure() throws {
+        try SwiftTLA._when(phase == .admitting)
+    }
+
+    func _swiftTLAChecks_finishAdmission() throws {
+        try SwiftTLA._when(phase == .admitting && discovered > 0)
+    }
+
+    func _swiftTLAChecks_noInitialStates() throws {
+        try SwiftTLA._when(phase == .admitting && discovered == 0)
+    }
+
+    func _swiftTLAChecks_startLayer() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting
+                && head == layerEnd && head < discovered)
+    }
+
+    func _swiftTLAChecks_takeSource() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd)
+    }
+
+    func _swiftTLAChecks_discoverSuccessor() throws {
+        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
+    }
+
+    func _swiftTLAChecks_successorOverBudget() throws {
+        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget)
+    }
+
+    func _swiftTLAChecks_successorViolation() throws {
+        try SwiftTLA._when(phase == .expanding && visiting)
+    }
+
+    func _swiftTLAChecks_successorReachability() throws {
+        try SwiftTLA._when(phase == .expanding && visiting)
+    }
+
+    func _swiftTLAChecks_successorEvaluationFailure() throws {
+        try SwiftTLA._when(phase == .expanding && visiting)
+    }
+
+    func _swiftTLAChecks_recordEvaluationFailure() throws {
+        try SwiftTLA._when(phase != .done && !failureRecorded)
+    }
+
+    func _swiftTLAChecks_finishSource() throws {
+        try SwiftTLA._when(phase == .expanding && visiting)
+    }
+
+    func _swiftTLAChecks_exhaust() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
+                && !failureRecorded)
+    }
+
+    func _swiftTLAChecks_exhaustAfterFailure() throws {
+        try SwiftTLA._when(phase == .expanding && !visiting
+                && head == discovered && failureRecorded)
+    }
 }
 
 extension ExplorationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

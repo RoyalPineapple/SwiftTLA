@@ -799,6 +799,14 @@ package struct OrderedSelection {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_scan() throws {
+        try SwiftTLA._when(!finished)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(finished)
+    }
 }
 
 extension OrderedSelection.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {

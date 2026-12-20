@@ -1365,6 +1365,30 @@ package struct ComponentPruning {
             members: [:]
         )
     }
+
+    func _swiftTLAChecks_partitioned(count: @autoclosure () -> Int) throws {
+        let count = count()
+        try SwiftTLA._when(phase == .partition && count <= requested && (count == 0) == (requested == 0))
+    }
+
+    func _swiftTLAChecks_advance() throws {
+        try SwiftTLA._when(phase == .advance)
+    }
+
+    func _swiftTLAChecks_classify(size: @autoclosure () -> Int, verdict: @autoclosure () -> Verdict, remaining: @autoclosure () -> Int) throws {
+        let size = size()
+        let verdict = verdict()
+        let remaining = remaining()
+        try SwiftTLA._when(phase == .component)
+        let last = pending.count - 1
+        try SwiftTLA._when(size > 0 && size <= budget[last] - pending[last] + 1
+                    && (pending[last] != 1 || size == budget[last]))
+        try SwiftTLA._when(verdict == .reducible ? remaining < size : remaining == 0)
+    }
+
+    func _swiftTLAChecks_Terminating() throws {
+        try SwiftTLA._when(phase == .done)
+    }
 }
 
 extension ComponentPruning.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
