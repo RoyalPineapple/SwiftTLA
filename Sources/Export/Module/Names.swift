@@ -13,6 +13,7 @@ struct Names {
     /// `<helper>_defined`: the condition under which the helper runs without a Swift trap.
     let helpersDefined: [TLAName]
     let actions: [TLAName]
+    let groups: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
     let unreached: [Int: TLAName]
@@ -97,6 +98,7 @@ struct Names {
         settings = try names(model.settings.map(\.name))
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
+        groups = try names(model.fairnessGroups.map(\.name))
         actions = try names(model.actions.map(\.name))
         claims = try names(model.claims.map(\.name))
         temporals = try names(model.temporals.map(\.name))
@@ -109,7 +111,7 @@ struct Names {
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes, refinements, refinementsDefined
+            temporalsDefined, takes, refinements, refinementsDefined, groups
         ]
         for list in declaredLists {
             authored += list

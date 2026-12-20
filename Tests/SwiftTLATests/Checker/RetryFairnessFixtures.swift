@@ -70,6 +70,5 @@ struct IntermittentRetryFairness {
         completed = true
     }
 
-    @Fairness var retryScheduling: FairnessRule<Action> { .weak(.retry) }
     @TLAName("Finishes") @Temporal var finishes: TemporalProperty { .eventually(position == .finished) }
 }

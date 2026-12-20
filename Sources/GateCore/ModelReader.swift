@@ -710,10 +710,11 @@ struct ModelReader {
             }
         }
 
+        var groups: [VariableDeclSyntax] = []
         for variable in others {
             do throws(Refusal) {
                 let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal,
-                    Vocabulary.refinement, Vocabulary.reachable]
+                    Vocabulary.refinement, Vocabulary.reachable, Vocabulary.fairness]
                 let marks = known.filter { variable.attributes.has($0) }
                 guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
                     let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
@@ -725,6 +726,7 @@ struct ModelReader {
                 else { throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.") }
                 let label = Name(name, tla: try ModelReader.rename(variable.attributes, expressions))
                 scope.parameters = []
+                if mark == Vocabulary.fairness { groups.append(variable); continue }
                 if mark == Vocabulary.temporal {
                     temporals.append(.init(name: label, parameters: [], shape: try shape(body, variable), span: expressions.span(variable)))
                     continue
@@ -828,10 +830,7 @@ struct ModelReader {
                     throw expressions.refuse(function.signature, "An action returns nothing and is not `async`.")
                 }
                 let parameters = try domains(function.signature.parameterClause.parameters)
-                var fairness = Model.Fairness.none
-                if let mark = function.attributes.attribute(Vocabulary.fair) {
-                    fairness = mark.argumentList?.first?.expression.trimmedDescription == ".strong" ? .strong : .weak
-                }
+                let fairness = try expressions.fairness(function.attributes, hasParameters: !parameters.isEmpty)
                 let read = try statements.read(body.statements, &scope, action: true)
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
@@ -1020,6 +1019,12 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        var promises: [Model.FairnessGroup] = []
+        var nextFairness = Model.Fairness.none
+        do throws(Refusal) {
+            nextFairness = try expressions.fairness(declaration.attributes, hasParameters: false)
+            for variable in groups { promises.append(try expressions.fairnessGroup(variable, actions: actions)) }
+        } catch { refusals.append(error) }
         guard refusals.isEmpty else { return nil }
         do {
             let name = Name(declaration.name.text, tla: try ModelReader.rename(declaration.attributes, expressions))
@@ -1028,7 +1033,7 @@ struct ModelReader {
             func made(_ actions: [Model.Action]) throws -> Model {
                 try Model(name: name, span: expressions.span(declaration), constants: constants, fields: fields, locals: scope.locals,
                     helpers: helpers.compactMap { $0 }, actions: actions, claims: claims, temporals: temporals, settings: settings,
-                    takes: takes, processes: processList, refinements: refinements)
+                    takes: takes, processes: processList, refinements: refinements, nextFairness: nextFairness, fairnessGroups: promises)
             }
             let model = try made(admitted)
             var member = Member(try made(actions), authored: authored, outputGraph: outputGraph)

@@ -1,0 +1,10 @@
+{
+  "module": "SimpleSwitch",
+  "variables": {
+    "on": "on",
+    "requestedEffects": "$effects"
+  },
+  "actions": {
+    "light": "light"
+  }
+}

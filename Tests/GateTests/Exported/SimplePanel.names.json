@@ -1,0 +1,9 @@
+{
+  "module": "SimplePanel",
+  "variables": {
+    "lamp": "lamp"
+  },
+  "actions": {
+    "light": "light"
+  }
+}

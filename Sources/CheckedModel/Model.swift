@@ -22,6 +22,21 @@ public struct Model: Hashable, Sendable {
     public let locals: [Local]
     public let helpers: [Helper]
     public let actions: [Action]
+    public let nextFairness: Fairness
+    public let fairnessGroups: [FairnessGroup]
+
+    /// One promise over the disjunction of the listed action families.
+    public struct FairnessGroup: Hashable, Sendable {
+        public let name: Name, strong: Bool, actions: [Int], span: SourceSpan
+
+        package init(name: Name, strong: Bool, actions: [Int], span: SourceSpan) {
+            self.name = name
+            self.strong = strong
+            self.actions = actions
+            self.span = span
+        }
+    }
+
     public let claims: [Claim]
     public let temporals: [Temporal]
     /// The step that takes the message at the front of each queue, without the room check. A message waits for
@@ -177,8 +192,11 @@ public struct Model: Hashable, Sendable {
     package init(
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
-        processes: [Process] = [], refinements: [Refinement] = []
+        processes: [Process] = [], refinements: [Refinement] = [],
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = []
     ) throws(Expr.Malformed) {
+        self.nextFairness = nextFairness
+        self.fairnessGroups = fairnessGroups
         self.processes = processes
         self.refinements = refinements
         self.takes = takes

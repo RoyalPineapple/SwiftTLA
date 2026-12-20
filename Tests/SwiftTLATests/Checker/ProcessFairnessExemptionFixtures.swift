@@ -111,10 +111,10 @@ struct WaitingLockModel {
 /// The caller can keep sending an input forever. It cannot satisfy the process's own promise.
 @TLAModel
 struct SoloWorker {
-    private(set) var posted = false
+    private(set) var posted = 0
     private(set) var done = false
 
-    @Action mutating func post() { posted = !posted }
+    @Action mutating func post() { posted = 1 - posted }
 
     @Process private static func run() async throws {
         try await finish()

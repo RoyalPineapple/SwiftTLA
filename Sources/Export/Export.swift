@@ -127,6 +127,14 @@ extension Model {
         }
         declarations.append(.define(names.next, as: .disjunction(steps)))
 
+        if nextFairness != .none {
+            fairness.append(.fairness(nextFairness == .strong ? .strong : .weak, variables, .name(names.next)))
+        }
+        for (index, group) in fairnessGroups.enumerated() {
+            let alternatives = group.actions.map { steps[$0] }
+            declarations.append(.define(names.groups[index], as: .disjunction(alternatives)))
+            fairness.append(.fairness(group.strong ? .strong : .weak, variables, .name(names.groups[index])))
+        }
         let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
         declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 

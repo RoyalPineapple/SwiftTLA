@@ -29,6 +29,10 @@ extension Model {
             try check(helper.value, parameters: helper.parameters.map(\.type))
             try require(!reaches(index, from: index) || helper.descends(at: index), "\(helper.name.swift) calls itself")
         }
+        try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
+        for group in fairnessGroups {
+            try require(!group.actions.isEmpty && group.actions.allSatisfy(actions.indices.contains), "unknown action in fairness group")
+        }
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
                 switch parameter.domain {

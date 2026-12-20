@@ -10,6 +10,8 @@ Counter ok 11
 Crossing ok 16
 Decisions ok 6
 Depot ok 25
+DetailedPanel ok 2
+DetailedSwitch ok 2
 DetailedWorker ok 3
 Digits ok 9
 DigitsSkipping violates asTally
@@ -22,8 +24,10 @@ EdgeBound.reach.canReachFive ok 3
 EdgeBound.reach.canReachFour violates canReachFour_unreached
 EdgeBound.reach.canReachTwo violates canReachTwo_unreached
 FixedGrid ok 25
+GroupFairness ok 3
 Handshake ok 12
 KeyTree ok 15
+Lamp ok 2
 Lift ok 24
 LiftUnfair violates theCallIsServed
 MissingRead violates read_defined
@@ -47,6 +51,8 @@ SharedCounter ok 4
 Shelf ok 624
 ShelfUnguarded violates take_defined
 Signal ok 3
+SimplePanel ok 2
+SimpleSwitch ok 2
 SimpleWorker ok 3
 Stuck deadlocks
 Tally ok 9

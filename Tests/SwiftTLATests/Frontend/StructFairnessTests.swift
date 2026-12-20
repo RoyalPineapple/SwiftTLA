@@ -143,19 +143,19 @@ struct StructFairnessTests {
     private static func family(mark: String, extra: String = "", restMark: String = "") -> String {
         """
         @TLAModel struct FairFamily {
-            var value = 0
+            private(set) var value = 0
             var members: ClosedRange<Int> { 1...2 }
 
             \(mark)@TLAName("Visits") @Process
-            static func visit(@In(\\Self.members) member: Int) async throws {
+            private static func visit(@In(\\Self.members) member: Int) async throws {
                 while true {
                     try await rest(member)
                     try await work(member)
                 }
             }
 
-            \(restMark)@Step func rest(_ member: Int) {}
-            @Step mutating func work(_ member: Int) { value = member }
+            \(restMark)@Step private func rest(_ member: Int) {}
+            @Step private mutating func work(_ member: Int) { value = member }
             \(extra)
         }
         """
@@ -246,6 +246,31 @@ struct StructFairnessTests {
         let model = try CompiledModel(source: source, declarationNamed: "FairProcedure")
         let fairness = try model.parsedSpecification.loweredSourceModel().fairness
         #expect(fairness == [.weakFairnessActionGroup(["start", "procedure.handle.Commit"])])
+    }
+
+    @Test("A procedure shares its caller's family even when the member list is unsorted")
+    func familyProcedureFairness() throws {
+        let source = """
+        @TLAModel struct FairFamilyProcedure {
+            private(set) var value = 0
+
+            @Fair(.strong) @Process private static func run(@In(Set<Int>([2, 1])) id: Int) async throws {
+                try await start(id)
+                try await handle(id)
+            }
+
+            @Step private func start(_ id: Int) {}
+            private mutating func handle(_ id: Int) async { await apply(id) }
+            @Step private mutating func apply(_ id: Int) { value = id }
+        }
+        """
+        let model = try CompiledModel(source: source, declarationNamed: "FairFamilyProcedure")
+        let fairness = try model.parsedSpecification.loweredSourceModel().fairness
+        #expect(fairness == [.strongFairnessEachActionGroup(["start", "procedure.handle.apply"])])
+        let obligations = try model.render().tlaBundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
+        try #require(obligations.count == 1)
+        #expect(obligations[0].contains("start(process)"))
+        #expect(obligations[0].contains("apply(process)"))
     }
 
     @Test("A single process also rejects redundant marks and the old spelling", arguments: [
