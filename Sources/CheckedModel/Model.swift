@@ -152,6 +152,8 @@ public struct Model: Hashable, Sendable {
     public struct Process: Hashable, Sendable {
         /// One copy for each value of `family`, or a single process.
         public let name: Name, family: Parameter?, position: FieldID
+        /// Record fields from a held member down to its position. Empty for this model's own process.
+        public let path: [Int]
         /// The case of the position that each step waits at, in reading order, and the case
         /// that means the process has returned.
         public let positions: ModelType.Enumeration
@@ -161,9 +163,10 @@ public struct Model: Hashable, Sendable {
         public let finished: Expr
         public let span: SourceSpan
         public init(
-            name: Name, family: Parameter?, position: FieldID, positions: ModelType.Enumeration, steps: [Int], finished: Expr, span: SourceSpan
+            name: Name, family: Parameter?, position: FieldID, path: [Int] = [], positions: ModelType.Enumeration,
+            steps: [Int], finished: Expr, span: SourceSpan
         ) {
-            self.name = name; self.family = family; self.position = position; self.positions = positions; self.steps = steps
+            self.name = name; self.family = family; self.position = position; self.path = path; self.positions = positions; self.steps = steps
             self.finished = finished; self.span = span
         }
     }

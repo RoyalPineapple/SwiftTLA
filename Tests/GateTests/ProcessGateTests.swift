@@ -8,7 +8,7 @@ import Testing
 @Suite struct ProcessGateTests {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
-    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake"])
+    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake", "Selection"])
     func aProcessBecomesTheCommittedModule(file: String) throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/\(file).swift"), encoding: .utf8)
         let result = Gate.check(source: source, file: "\(file).swift")
@@ -60,7 +60,7 @@ import Testing
             "The process keeps what `a` returns, so it returns a value that is not optional.", "a()"),
         ("@Process static func run() async throws { while let v = try await a() { try await b(v) } }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
-            "`while let` goes round while `a` gives a value, so it returns an optional.", "a()"),
+            "The process binds `a` in a condition, so it returns an optional.", "a()"),
         ("@Process static func run() async throws { let x = try await a(); try await b(x) }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
             "`x` is a property already; give the kept value another name.", "x"),
@@ -85,10 +85,10 @@ import Testing
         ("@Process static func run() async throws { let v = try await p(); try await b(v) }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "@Step private mutating func b(_ v: Int) { x = v }",
-            "A procedure is awaited on its own line; it gives no value yet.", "p()"),
+            "The procedure `p` returns nothing. Await it on its own line.", "p()"),
         ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "static func p() async throws { try await a() }",
-            "A procedure is a `private func name() async throws` that returns nothing.", "p"),
+            "A procedure is a `private func name() async throws` with an optional return type.", "p"),
     ] as [(String, String, String)])
     func aProcessOutsideTheSubsetIsRefused(members: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    var x = 0\n\(members)\n}\n"

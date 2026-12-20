@@ -358,7 +358,6 @@ struct ModelReader {
                 let name = queues == nil ? name : String(name.dropFirst())
                 let at = expressions.span(node)
                 guard member.model.settings.isEmpty else { throw expressions.refuse(node, "A member made with values is not exported to TLA+ yet.") }
-                guard member.model.processes.isEmpty else { throw expressions.refuse(node, "A member with a process is not exported to TLA+ yet.") }
                 guard member.model.temporals.isEmpty else {
                     throw expressions.refuse(node, "A member with temporal claims is not exported to TLA+ yet.")
                 }
@@ -454,9 +453,9 @@ struct ModelReader {
                     }
                     guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) }),
                         !function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
-                        function.signature.returnClause == nil, function.genericParameterClause == nil
+                        function.genericParameterClause == nil
                     else {
-                        throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` that returns nothing.")
+                        throw expressions.refuse(function.name, "A procedure is a `private func name() async throws` with an optional return type.")
                     }
                     procedureFunctions[function.name.text] = function
                     continue
@@ -805,8 +804,17 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        // The process's steps come last: they are neither inputs nor a member's carried steps.
+        // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            for memberProcess in held.member.model.processes {
+                do throws(Refusal) {
+                    let (carried, steps) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
+                    processList.append(carried)
+                    actions += steps
+                } catch { refusals.append(error) }
+            }
+        }
         if let (shape, position) = process {
             do throws(Refusal) {
                 let read = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
