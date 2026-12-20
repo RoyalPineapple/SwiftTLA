@@ -233,7 +233,17 @@ struct NestedWiredModelTests {
 
         \(WiredSystemSourceFixture.phone)
 
-        \(WiredSystemSourceFixture.device)
+        /// Takes every request: a refused one would fail `NoUnacceptedMessage`.
+        @TLAModel(outputs: DeviceOut.self)
+        struct Device {
+            fileprivate(set) var checking = false
+            @Action mutating func pairRequested() {
+                if !checking {
+                    checking = true
+                    outputs.accepted()
+                }
+            }
+        }
 
         @TLAModel(outputs: HandsetOut.self)
         struct Handset {
