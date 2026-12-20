@@ -329,7 +329,7 @@ struct ModelReader {
             var values: [Expr] = []
             for (argument, (name, wanted)) in zip(call.arguments, parts) {
                 let read = try expressions.read(argument.expression, &scope, expecting: wanted)
-                guard read.type == wanted else { throw expressions.refuse(argument, "`\(name)` is \(wanted), not \(read.type).") }
+                guard read.type == wanted else { throw expressions.refuse(argument.expression, "`\(name)` is \(wanted), not \(read.type).") }
                 values.append(read)
             }
             return .init(name: label, target: target, settings: Array(values.prefix(target.settings.count)),

@@ -45,7 +45,7 @@ import Testing
             "`Coarse` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.", "Coarse"),
         ("@Refinement var r: Target { Target(m: n) }",
             "Give every setting and state property of `Target`, by name, in the order declared: `Target(limit:m:)`.", "Target(m: n)"),
-        ("@Refinement var r: Target { Target(limit: true, m: n) }", "`limit` is int, not bool.", "limit: true"),
+        ("@Refinement var r: Target { Target(limit: true, m: n) }", "`limit` is int, not bool.", "true"),
         ("@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }",
             "A refinement is `@Refinement var name: Model { Model(setting: value, field: value) }`.", "@Refinement var r: Target { let t = Target(limit: 1, m: n); return t }"),
     ] as [(String, String, String)])
