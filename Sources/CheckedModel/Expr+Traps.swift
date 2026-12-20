@@ -53,7 +53,7 @@ extension Stmt {
     /// Every expression the statement evaluates, on any path.
     public var expressions: [Expr] {
         switch self {
-        case .when(let test, _): [test]
+        case .when(let test, _), .assertion(let test, _): [test]
         case .assign(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
         case .branch(let test, let then, let otherwise, _): [test] + (then + otherwise).flatMap(\.expressions)
         }
@@ -63,7 +63,7 @@ extension Stmt {
     public var writtenFields: Set<Int> {
         switch self {
         case .assign(let field, _, _): [field.index]
-        case .when, .local, .pick: []
+        case .when, .assertion, .local, .pick: []
         case .branch(_, let then, let otherwise, _): Set((then + otherwise).flatMap(\.writtenFields))
         }
     }
@@ -72,7 +72,7 @@ extension Stmt {
     public var refuses: Bool {
         switch self {
         case .when, .pick: true
-        case .assign, .local: false
+        case .assign, .assertion, .local: false
         case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.refuses)
         }
     }

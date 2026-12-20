@@ -38,8 +38,8 @@ public enum Gate {
             files[tree.id] = file
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { !$0.attributes.has(Vocabulary.model) }
-            var world = ClosedWorld(file: file, hasModel: structs.contains { $0.attributes.has(Vocabulary.model) })
+            plain += structs.filter { modelAttribute(in: $0) == nil }
+            var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0) != nil })
             world.scan(tree)
             diagnostics += world.refusals.map { Diagnostic($0, converter) }
         }
@@ -49,7 +49,7 @@ public enum Gate {
         var waiting: [(file: String, declaration: StructDeclSyntax)] = []
         for (file, tree) in trees {
             for item in tree.statements {
-                guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
+                guard let declaration = item.item.as(StructDeclSyntax.self), modelAttribute(in: declaration) != nil else { continue }
                 waiting.append((file, declaration))
             }
         }

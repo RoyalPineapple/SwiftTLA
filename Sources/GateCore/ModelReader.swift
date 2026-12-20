@@ -696,7 +696,7 @@ struct ModelReader {
         }
 
         var reset: [Stmt] = []
-        if let argument = declaration.attributes.attribute(Vocabulary.model)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+        if let argument = Gate.modelAttribute(in: declaration)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
                 let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
                 let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
@@ -1086,7 +1086,7 @@ struct ModelReader {
         var formal: String?
         var label: String?
         for attribute in attributes {
-            guard let mark = attribute.as(AttributeSyntax.self), mark.attributeName.trimmedDescription == Vocabulary.rename else { continue }
+            guard let mark = attribute.as(AttributeSyntax.self), attributeName(mark) == Vocabulary.rename else { continue }
             let argument = mark.argumentList?.first
             let text = argument?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
             if argument?.label?.text == "label" {

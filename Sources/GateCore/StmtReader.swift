@@ -57,7 +57,7 @@ struct StmtReader {
             case .when(_, let at):
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign: assigned = true
-            case .local: break
+            case .local, .assertion: break
             case .branch(_, let then, let otherwise, _):
                 var inThen = assigned
                 var inElse = assigned
@@ -98,6 +98,16 @@ struct StmtReader {
                 throw expressions.refuse(macro, "Write `try #when(condition)`.")
             }
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
+        }
+        if let call = expression.as(FunctionCallExprSyntax.self),
+            call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert" {
+            guard !scope.helpers.contains(where: { $0.name == "assert" }), call.arguments.count == 1,
+                let only = call.arguments.first, only.label == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw expressions.refuse(call, "Write `assert(condition)` with a Boolean condition.")
+            }
+            let test = try expressions.read(only.expression, &scope, expecting: .bool)
+            guard test.type == .bool else { throw expressions.refuse(only, "An assertion checks a Boolean condition.") }
+            return [.assertion(test, at)]
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
             do {
@@ -428,7 +438,7 @@ struct EnumReader {
     /// Payload fields use the same type reader as stored properties.
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
-        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement"]
+        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement", "FiniteTLAValueDomain"]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
         }

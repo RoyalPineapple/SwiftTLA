@@ -5,6 +5,8 @@
 public indirect enum Stmt: Hashable, Sendable {
     /// `try #when(condition)`: the action is not possible unless the condition holds.
     case when(Expr, SourceSpan)
+    /// `assert(condition)` is a safety check at this point, including after an assignment.
+    case assertion(Expr, SourceSpan)
     /// `field = value`. A compound assignment such as `count += 1` arrives as this, with the
     /// value spelled out, which is what Swift means by it.
     case assign(FieldID, Expr, SourceSpan)
@@ -17,7 +19,8 @@ public indirect enum Stmt: Hashable, Sendable {
 
     public var span: SourceSpan {
         switch self {
-        case .when(_, let span), .assign(_, _, let span), .local(_, _, let span), .pick(_, _, let span), .branch(_, _, _, let span): span
+        case .when(_, let span), .assertion(_, let span), .assign(_, _, let span), .local(_, _, let span),
+            .pick(_, _, let span), .branch(_, _, _, let span): span
         }
     }
 }

@@ -2,6 +2,18 @@ import SwiftTLAGateCore
 import Testing
 
 @Suite struct AuthoringGateTests {
+    @Test(arguments: ["@TLAModel enum Wrong {}", "@SwiftTLAMacros.TLAModel class Wrong {}", "@PortModel actor Wrong {}"])
+    func aWrongHostCannotReceiveASuccessRecord(_ source: String) {
+        let result = Gate.check(source: source, file: "Wrong.swift")
+        #expect(result.diagnostics.map(\.message) == ["@TLAModel requires a struct."])
+    }
+
+    @Test(arguments: ["enum Outer { @TLAModel struct Hidden {} }", "#if DEBUG\n@TLAModel struct Hidden {}\n#endif"])
+    func aModelCannotBeSilentlySkipped(_ source: String) {
+        let result = Gate.check(source: source, file: "Hidden.swift")
+        #expect(result.diagnostics.first?.message.contains("file scope") == true)
+    }
+
     @Test(arguments: [
         ("mutating func reset() { count = 0 }", "mutating method", "reset"),
         ("var exposed = 0", "can be set", "exposed"),

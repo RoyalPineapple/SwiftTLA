@@ -73,6 +73,8 @@ extension Model {
             switch statement {
             case .when(let condition, _):
                 return ["\(pad)when \(text(condition, parameters))"]
+            case .assertion(let condition, _):
+                return ["\(pad)assert \(text(condition, parameters))"]
             case .assign(let id, let value, _):
                 return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
             case .pick(let id, let values, _):

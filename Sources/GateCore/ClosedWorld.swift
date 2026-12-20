@@ -25,7 +25,7 @@ struct ClosedWorld {
         "IntegerLiteralType", "BooleanLiteralType", "StringLiteralType", "FloatLiteralType", "ExtendedGraphemeClusterLiteralType",
         "UnicodeScalarLiteralType"
     ]
-    static let freeWords: Set<String> = ["min", "max", "abs"]
+    static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
@@ -46,7 +46,13 @@ struct ClosedWorld {
     /// Every `typealias` of the file by its bare name, wherever it is written.
     private(set) var aliases: [String: TypeSyntax] = [:]
 
-    private final class Aliases: SyntaxVisitor {
+    private final class Declarations: SyntaxVisitor {
+        var models: [AttributeSyntax] = []
+        override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+            if let name = attributeName(node), name == Vocabulary.model || name == "PortModel" { models.append(node) }
+            return .visitChildren
+        }
+
         var found: [String: TypeSyntax] = [:]
         override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
             found[node.name.text] = node.initializer.value
@@ -55,9 +61,20 @@ struct ClosedWorld {
     }
 
     mutating func scan(_ tree: SourceFileSyntax) {
-        let all = Aliases(viewMode: .sourceAccurate)
+        let all = Declarations(viewMode: .sourceAccurate)
         all.walk(tree)
         aliases = all.found
+        // Every model in a successful module check needs a record. Never silently omit a
+        // declaration the top-level reader cannot see, including one hidden by #if.
+        for mark in all.models {
+            guard let model = mark.parent?.parent?.as(StructDeclSyntax.self) else {
+                refuse(mark, Gate.modelHostMessage)
+                continue
+            }
+            if model.parent?.parent?.parent?.id != tree.id {
+                refuse(mark, "Declare the model at file scope, outside conditional compilation, so the gate can check it.")
+            }
+        }
         for item in tree.statements { scan(item.item, inExtension: false) }
     }
 

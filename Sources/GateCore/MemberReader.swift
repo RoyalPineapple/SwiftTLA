@@ -234,6 +234,7 @@ extension StmtReader {
         var pending = pending
         for (position, statement) in body.enumerated() {
             switch statement {
+            case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
@@ -415,7 +416,7 @@ extension Stmt {
         }
         for statement in body {
             switch statement {
-            case .when(let test, _): expression(test)
+            case .when(let test, _), .assertion(let test, _): expression(test)
             case .assign(_, let value, _): expression(value)
             case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
@@ -437,7 +438,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .local, .pick: break
+            case .when, .assertion, .local, .pick: break
             }
         }
         return result

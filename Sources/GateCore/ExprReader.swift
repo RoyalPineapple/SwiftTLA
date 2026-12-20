@@ -394,15 +394,32 @@ struct ExprReader {
                 return try construct(family, name, call, &scope)
             }
         }
+        // A specialization supplies the type of an empty collection or unqualified enum cases.
+        func setElement(_ base: ExprSyntax) throws(Refusal) -> ModelType? {
+            guard let generic = base.as(GenericSpecializationExprSyntax.self),
+                generic.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set", generic.genericArgumentClause.arguments.count == 1,
+                case .type(let type)? = generic.genericArgumentClause.arguments.first?.argument else { return nil }
+            return try TypeReader(expressions: self).read(type)
+        }
         if let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "all",
-            let base = access.base?.as(GenericSpecializationExprSyntax.self),
-            base.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set", base.genericArgumentClause.arguments.count == 1,
-            case .type(let type)? = base.genericArgumentClause.arguments.first?.argument,
-            call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "subsetsOf", call.trailingClosure == nil {
-            let element = try TypeReader(expressions: self).read(type)
-            let domain = try collection(argument.expression, &scope, element: element)
-            guard domain.type == .set(element) else { throw refuse(argument, "Give the values of the set's element type.") }
-            return try apply(.powerSet, [domain], call, at)
+            let base = access.base, call.arguments.count == 1, let argument = call.arguments.first,
+            argument.label?.text == "subsetsOf", call.trailingClosure == nil {
+            let element = try setElement(base)
+            if element != nil || base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set" {
+                let domain = try collection(argument.expression, &scope, element: element)
+                if let element, domain.type != .set(element) { throw refuse(argument, "Give the values of the set's element type.") }
+                return try apply(.powerSet, [domain], call, at)
+            }
+        }
+        if let element = try setElement(call.calledExpression), call.trailingClosure == nil {
+            if call.arguments.isEmpty {
+                return try malformed(call) { () throws(Expr.Malformed) in try .setLiteral([], of: element, at: at) }
+            }
+            if call.arguments.count == 1, let only = call.arguments.first, only.label == nil {
+                let members = try collection(only.expression, &scope, element: element)
+                guard members.type == .set(element) else { throw refuse(only, "Give the values of the set's element type.") }
+                return members
+            }
         }
         // `Set(1...3)` and `Set(array)` take the members, ignoring order.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,

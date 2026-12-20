@@ -1,10 +1,12 @@
 # The numbers for ok rows were counted separately from TLC; see the pull request that added them.
 # What TLC must report for each exported module: `ok <distinct states>`, `violates <claim>` or `deadlocks`.
+Alternatives ok 16
 ArrayWritePastEnd violates write_defined
 ArrayWrites ok 3
 BadChoice violates divide_defined
 Ballot ok 88
 BallotUnguarded violates look_defined
+CheckedChoice violates choose_defined
 Countdown ok 6
 Counter ok 11
 Crossing ok 16
@@ -65,4 +67,3 @@ ThermostatUnguarded violates shareIsOne_defined
 Tickets ok 13
 WindowCheck ok 2
 Workers ok 9
-Alternatives ok 16

@@ -37,6 +37,12 @@ struct Sequencer {
             return Step(
                 transition: .guarded(test.tla, after.transition),
                 defined: Defined.all([test.defined, Defined.when(test.tla, after.defined)]))
+        case .assertion(let condition, _):
+            let test = try translate.expression(condition, scope)
+            let after = try step(rest, scope)
+            // A failed assertion violates the invariant, even when a later guard
+            // refuses the step or a different choice can complete it.
+            return Step(transition: after.transition, defined: Defined.all([test.defined, test.tla, Defined.when(test.tla, after.defined)]))
         case .assign(let field, let value, _):
             var next = scope
             let assigned = try translate.expression(value, scope)

@@ -3,15 +3,13 @@ import SwiftSyntax
 import SwiftTLA
 @_exported import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 // MARK: - Shared parsing and verification
 
 package enum ModelSourceCompiler {
     package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
-        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first {
-            let name = SourceDeclarationTypes.attributeName($0)
-            return name == "TLAModel" || name == "PortModel"
-        }
+        Gate.modelAttribute(in: declaration)
     }
 
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
@@ -99,22 +97,10 @@ package enum ModelSourceCompiler {
                 + "declare a Boolean @Assumption property.")
     }
 
-    private static func modelHostDiagnostic(at source: some DeclGroupSyntax) -> SourceParseDiagnostic {
-        SourceParseDiagnostic(message: "@TLAModel requires a struct.", source: source,
-            expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
-    }
-
     package static func requireStructAuthoring(_ declaration: some DeclGroupSyntax) throws {
-        guard declaration.is(StructDeclSyntax.self) else { throw modelHostDiagnostic(at: declaration) }
-        // A model may declare other models inside it. Check nested declarations before any lowering.
-        var groups: [any DeclGroupSyntax] = [declaration]
-        while let group = groups.popLast() {
-            if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) {
-                throw modelHostDiagnostic(at: group)
-            }
-            for member in group.memberBlock.members {
-                if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
-            }
+        if let source = Gate.invalidModelHost(in: declaration) {
+            throw SourceParseDiagnostic(message: Gate.modelHostMessage, source: source,
+                expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
         }
     }
 

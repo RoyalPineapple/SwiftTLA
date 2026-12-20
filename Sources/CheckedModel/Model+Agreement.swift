@@ -118,6 +118,9 @@ extension Model {
             case .when(let condition, _):
                 try check(condition, parameters: parameters)
                 try require(condition.type == .bool, "#when takes bool, not \(condition.type)")
+            case .assertion(let condition, _):
+                try check(condition, parameters: parameters)
+                try require(condition.type == .bool, "assert takes bool, not \(condition.type)")
             case .assign(let id, let value, _):
                 try check(value, parameters: parameters)
                 try require(fields.indices.contains(id.index), "no field \(id.index)")

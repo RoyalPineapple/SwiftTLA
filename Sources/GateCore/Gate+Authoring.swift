@@ -2,6 +2,25 @@ import SwiftDiagnostics
 import SwiftSyntax
 
 extension Gate {
+    package static let modelHostMessage = "@TLAModel requires a struct."
+
+    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
+        declaration.attributes.attribute(Vocabulary.model) ?? declaration.attributes.attribute("PortModel")
+    }
+
+    /// The macro may be invoked under a custom name. It always supplies a model at the root.
+    package static func invalidModelHost(in declaration: some DeclGroupSyntax) -> (any DeclGroupSyntax)? {
+        guard declaration.is(StructDeclSyntax.self) else { return declaration }
+        var groups: [any DeclGroupSyntax] = [declaration]
+        while let group = groups.popLast() {
+            if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) { return group }
+            for member in group.memberBlock.members {
+                if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
+            }
+        }
+        return nil
+    }
+
     /// The authoring checks shared by the macro and the module reader. Swift diagnostics retain the
     /// author's syntax so the macro can offer fixes at the original tokens.
     /// `nestedInModel` is true for a model declared inside another model. The outer
@@ -516,7 +535,7 @@ private extension TokenSyntax {
     var spelling: String { identifier?.name ?? text }
 }
 
-private func attributeName(_ attribute: AttributeSyntax) -> String? {
+func attributeName(_ attribute: AttributeSyntax) -> String? {
     if let name = attribute.attributeName.as(IdentifierTypeSyntax.self) { return name.name.spelling }
     guard let name = attribute.attributeName.as(MemberTypeSyntax.self),
         name.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "SwiftTLAMacros" else { return nil }

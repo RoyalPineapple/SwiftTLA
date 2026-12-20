@@ -31,7 +31,7 @@ enum Vocabulary {
 extension AttributeListSyntax {
     func attribute(_ name: String) -> AttributeSyntax? {
         for element in self {
-            if let attribute = element.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == name { return attribute }
+            if let attribute = element.as(AttributeSyntax.self), attributeName(attribute) == name { return attribute }
         }
         return nil
     }
@@ -40,7 +40,7 @@ extension AttributeListSyntax {
 
     /// The names of the marks that are not in `known`.
     func unknown(besides known: [String]) -> [AttributeSyntax] {
-        compactMap { $0.as(AttributeSyntax.self) }.filter { !known.contains($0.attributeName.trimmedDescription) }
+        compactMap { $0.as(AttributeSyntax.self) }.filter { !known.contains(attributeName($0) ?? $0.attributeName.trimmedDescription) }
     }
 }
 
