@@ -69,7 +69,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The inside steps the run has taken.
     private(set) var taken = 0
     /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
-    let held: Set<Int>
+    var held: Set<Int>
 
     init(holding held: Set<Int> = []) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
@@ -83,7 +83,8 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The inside step the model picks from `machine`, with its number, or nil when none can run.
     mutating func next(after machine: Machine) throws -> (number: Int, outcome: Outcome)? {
-        let inside = try (0..<Machine._liveInsideStepCount).flatMap { number -> [[Outcome]] in
+        let count = (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
+        let inside = try (0..<count).flatMap { number -> [[Outcome]] in
             let outcomes = try machine._liveMemberOutcomes(number + 1)
             return held.contains(number + 1) ? outcomes.map { _ in [] } : outcomes
         }

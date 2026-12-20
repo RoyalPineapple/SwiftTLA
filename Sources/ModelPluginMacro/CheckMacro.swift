@@ -107,7 +107,8 @@ public struct CheckMacro: ExpressionMacro {
         }
         let bounds = try elements.map { element in
             let name = try propertyName(element.key, of: "copies")
-            return StringLiteralExprSyntax(content: name).description + ": " + element.value.trimmedDescription
+            let role = name.hasPrefix("$") ? String(name.dropFirst()) : name
+            return StringLiteralExprSyntax(content: role).description + ": " + element.value.trimmedDescription
         }
         return "[" + bounds.joined(separator: ", ") + "]"
     }

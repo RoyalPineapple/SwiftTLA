@@ -374,6 +374,39 @@ most two lights at once, however many ids the application makes over time. The
 report says so: `Hub held, bounded: 2 lights at once.` A trace shows each
 copy's fields under its id, such as `lights[HubLight1].on`.
 
+### Linked copies
+
+Use the projected property to add a copy, send it an action or remove it.
+A missing id has no door. Inserting an existing id leaves its copy alone.
+
+```swift
+@Linked var lights: [MemberID<HubLight>: HubLight] = [:]
+
+@Action mutating func pair(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] == nil)
+    $lights.insert(HubLight(), forKey: id)
+}
+
+@Action mutating func toggle(_ id: MemberID<HubLight>) throws {
+    try #when($lights[id] != nil)
+    try $lights[id]?.send(.toggle)
+}
+
+@Action mutating func unpair(_ id: MemberID<HubLight>) {
+    $lights.removeValue(forKey: id)
+}
+```
+
+Name the door in both `@Outputs(of: \Self.$lights)` and
+`#check(LinkedHub.self, copies: [\.$lights: 2])`. The handler takes
+`from id: MemberID<HubLight>`, just as it does for owned copies.
+
+Each copy has its own actor, inbox and outbox. The capacity applies to
+each queue separately. Removing a copy discards its pending inputs and
+outputs. A claim can unwrap a door and read `look(door.on)`. In
+`pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
+identify the copy whose queue holds the message.
+
 ## Checking the outer model
 
 Check only the outermost model, with `#check` like any model:
@@ -470,7 +503,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - A model with members and a configuration holds no state of its own.
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Copies of a `@Linked` member, copies with a `@Process`, copies with
+- Copies with a `@Process`, copies with
   temporal claims, and copies that hold members of their own.
 - The TLA+ export of copies.
 - The outer model's own part has no `@Process` of its own next to members.
