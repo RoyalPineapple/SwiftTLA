@@ -912,9 +912,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                         guard let (copy, turn) = memberAction($0) else { return false }
                         return copy == id && matches(turn)
                     }, changes: { before, after in
-                        guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine,
-                              let last = after.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
+                        guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
                         else { return false }
+                        // An owned handler can remove its sender in the same turn.
+                        guard let last = after.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
+                        else { return true }
                         return try changes?(first.snapshot, last.snapshot) ?? (first.snapshot != last.snapshot)
                     })
                 }
