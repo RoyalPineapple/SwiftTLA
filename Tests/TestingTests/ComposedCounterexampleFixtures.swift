@@ -315,3 +315,37 @@ struct LinkedEntrance {
         try $door.send(.press)
     }
 }
+
+@Effects enum BatchReply: Sendable { case echoed(items: [Int]) }
+
+@TLAModel(effects: BatchReply.self)
+struct BatchEcho {
+    private(set) var received: [Int] = []
+
+    @Action mutating func echo(@In(Set<[Int]>([[1, 2], [2, 1]])) items: [Int]) {
+        received = items
+        effects.echoed(items: items)
+    }
+}
+
+@TLAModel
+struct BatchRoundTrip {
+    @Linked var peer = BatchEcho()
+    private(set) var sent = false
+    private(set) var reply: [Int] = []
+
+    @Action mutating func start() throws {
+        try #when(!sent)
+        sent = true
+        try $peer.send(.echo(items: [2, 1]))
+    }
+
+    @Outputs(of: \Self.$peer)
+    private mutating func peerSaid(_ output: BatchReply) {
+        switch output {
+        case .echoed(let items): reply = items
+        }
+    }
+
+    @Invariant var noReply: Bool { reply == [] }
+}

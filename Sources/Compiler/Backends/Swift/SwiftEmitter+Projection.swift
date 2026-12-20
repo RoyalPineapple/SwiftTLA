@@ -30,6 +30,9 @@ extension SwiftEmitter {
             let field = fields[index]
             let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
             let read = try stateValue(field.id, prefix: "snapshot.")
+            if program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root {
+                return "try sink.field(\(token), \(read)) { try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+            }
             return "try sink.field(\(token), \(read), \(try formalVisit(field.type)))"
         }
         var sinkType = "__SwiftTLAProjectionSink"
@@ -42,7 +45,7 @@ extension SwiftEmitter {
         }
         """)
         let projection: DeclSyntax
-        if fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
+        if model.effectsType != nil || fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
             projection = DeclSyntax(stringLiteral: """
             public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
                 var sink = SwiftTLA._NativeProjectionCollector()

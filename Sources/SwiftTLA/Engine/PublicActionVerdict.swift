@@ -603,7 +603,6 @@ package struct PublicActionVerdict {
                     try SwiftTLA._authoredStep($0.`inspect`(expected: _expected_0, observed: _observed_1, matches: _matches_2, unchanged: _unchanged_3))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(expectedKind: _next.expectedKind, observedKind: _next.observedKind, payloadMatches: _next.payloadMatches, snapshotUnchanged: _next.snapshotUnchanged, evaluated: _next.evaluated, verdict: _next.verdict))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -629,7 +628,6 @@ package struct PublicActionVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(expectedKind: _next.expectedKind, observedKind: _next.observedKind, payloadMatches: _next.payloadMatches, snapshotUnchanged: _next.snapshotUnchanged, evaluated: _next.evaluated, verdict: _next.verdict))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

@@ -28,6 +28,11 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
         public let effect: String
         public let arguments: [TLAValue]
 
+        static func output(_ request: TransitionEffectObservation, from sender: String) throws -> Self {
+            try .init(sender: sender, receiver: "self", effect: request.baseName,
+                      arguments: request.arguments.map { try $0.formalValue })
+        }
+
         package var label: String {
             arguments.isEmpty ? effect : effect + "(" + arguments.map(\.description).joined(separator: ", ") + ")"
         }
@@ -83,11 +88,13 @@ protocol RecordedSystem {
 extension SystemWire {
     func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
         if carried != nil {
-            let call = try LinkedDoorSend.call(request)
-            return .init(sender: "self", receiver: receiverRole(in: members), effect: call.name, arguments: call.arguments)
+            // LinkedDoor puts the action name before its checked arguments.
+            guard let action = request.arguments.first, action.label == "action",
+                  case .string(let name) = try action.formalValue else { throw TransitionEffectError.invalidRequest }
+            return try .init(sender: "self", receiver: receiverRole(in: members), effect: name,
+                             arguments: request.arguments.dropFirst().map { try $0.formalValue })
         }
-        return .init(sender: senderRole(in: members), receiver: "self", effect: String(request.baseName),
-                     arguments: request.arguments.map(\.formalValue))
+        return try .output(request, from: senderRole(in: members))
     }
 }
 

@@ -1028,7 +1028,6 @@ struct BipartiteMatching {
                     try SwiftTLA._authoredStep($0.`nextLeft`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1054,7 +1053,6 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1082,7 +1080,6 @@ struct BipartiteMatching {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1108,7 +1105,6 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`descend`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1136,7 +1132,6 @@ struct BipartiteMatching {
                     try SwiftTLA._authoredStep($0.`augment`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1162,7 +1157,6 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

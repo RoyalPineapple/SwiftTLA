@@ -1425,7 +1425,6 @@ struct SystemScheduling {
                     try SwiftTLA._authoredStep($0.`input`(box: _box_24, first: _first_25, second: _second_26))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1451,7 +1450,6 @@ struct SystemScheduling {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`accept`(wire: _wire_36))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1479,7 +1477,6 @@ struct SystemScheduling {
                     try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_39))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1505,7 +1502,6 @@ struct SystemScheduling {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answer`(step: _step_41, sending: _sending_42))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1533,7 +1529,6 @@ struct SystemScheduling {
                     try SwiftTLA._authoredStep($0.`enable`(step: _step_44))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1560,7 +1555,6 @@ struct SystemScheduling {
                     try SwiftTLA._authoredStep($0.`disable`(step: _step_46))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1586,7 +1580,6 @@ struct SystemScheduling {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`pick`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

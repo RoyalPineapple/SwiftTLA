@@ -1151,7 +1151,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`scanInitial`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1177,7 +1176,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scanEdge`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1205,7 +1203,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`answerTransition`(allowed: _allowed_22))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1231,7 +1228,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerFairness`(holds: _holds_30))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1259,7 +1255,6 @@ package struct RefinementSearch {
                     try SwiftTLA._authoredStep($0.`answerFairBehavior`(exists: _exists_39))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1285,7 +1280,6 @@ package struct RefinementSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, initial: _next.initial, source: _next.source, edge: _next.edge, condition: _next.condition, approvedEdges: _next.approvedEdges, approvedConditions: _next.approvedConditions, approvedProbes: _next.approvedProbes, rejectedEdge: _next.rejectedEdge, rejectedCondition: _next.rejectedCondition, behaviorAnswer: _next.behaviorAnswer))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

@@ -209,7 +209,7 @@ extension SystemSpecification {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let wires = Self.wires, passthroughs = Self.passthroughs
         for made in requests {
-            let request = made.request, effect = String(request.baseName)
+            let request = made.request, effect = request.baseName
             let destination = SystemScheduling.requestRoute(
                 wireMatches: wires.map { $0.sender == made.box && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
@@ -219,9 +219,7 @@ extension SystemSpecification {
                 queues[index].insert(request, at: position - 1)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
-                outputs.append(TransitionEffectObservation(
-                    signature: passthrough.name + request.signature.dropFirst(request.baseName.count),
-                    arguments: request.arguments))
+                outputs.append(request.renamed(passthrough.name))
             }
         }
         return (queues, outputs)
@@ -246,7 +244,7 @@ extension SystemSpecification {
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
             let stored = try store(next, into: models)
-            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.row) }, into: stored) {
+            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
                 steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
                     SystemBoxState(box: $0.offset, member: $0.element)
                 }, requests: absorbed.requests, moves: absorbed.moves))
@@ -355,8 +353,7 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
             let output = try Sender._liveOutput(message)
             let steps = try Spec.ownSteps(states, configuration) { try handler(&$0, output) }
             guard RecordedTurn.collecting else { return steps }
-            let source = RecordedTurn.Message(sender: Spec.members[sender].role, receiver: "self",
-                                              effect: String(message.baseName), arguments: message.arguments.map(\.formalValue))
+            let source = try RecordedTurn.Message.output(message, from: Spec.members[sender].role)
             let move = RecordedTurn.Move(kind: .handler, path: "self", action: method, location: location, output: source)
             return steps.map { $0.prepending(move) }
         }
@@ -543,33 +540,6 @@ private func boxSteps<Spec: SystemSpecification, Machine: SystemMemberMachine>(
     return try states[box].machine(as: Machine.self)._systemSteps(for: action).map {
         SystemBoxStep(box: box, SystemMemberStep(member: SystemMemberState($0.member), requests: $0.requests))
     }
-}
-
-extension TransitionEffectObservation.Argument {
-    /// The value an action of the receiver takes the argument as.
-    var formalValue: TLAValue {
-        switch self {
-        case .integer(let value): .int(value)
-        case .string(let value): .string(value)
-        case .boolean(let value): .bool(value)
-        }
-    }
-
-    /// The argument's lanes, as the requests of a formal model hold them.
-    var formalLanes: TLAValue {
-        switch self {
-        case .integer(let value): .tuple([.int(0), .int(value), .string(""), .bool(false)])
-        case .string(let value): .tuple([.int(1), .int(0), .string(value), .bool(false)])
-        case .boolean(let value): .tuple([.int(2), .int(0), .string(""), .bool(value)])
-        }
-    }
-}
-
-extension TransitionEffectObservation {
-    var formalValue: TLAValue { .tuple([.string(signature), .tuple(arguments.map(\.formalLanes))]) }
-
-    /// The effect's name without its argument labels: a wire names an effect by it.
-    var baseName: Substring { signature.prefix { $0 != "(" } }
 }
 
 /// One box of a system: a member, or the model's own part, the box `self`. Its role and what the system asks of its
@@ -838,26 +808,19 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         deliver = { states, configuration, message in
-            let call = try LinkedDoorSend.call(message)
+            let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let machine = try states[receiver].machine(as: Receiver.self)
-            var steps: [SystemBoxStep] = []
-            for candidate in try machine.actionCandidates() {
-                guard try machine.formalCall(for: candidate) == call else { continue }
-                let taken = try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
-                if RecordedTurn.collecting {
-                    let method = String(String(describing: candidate).prefix { $0 != "(" })
-                    let move = RecordedTurn.Move(kind: .delivery, path: role, action: method,
-                                                 location: Receiver._actionLocations[method])
-                    steps += taken.map { step in
-                        // A linked receiver can be a system. Its owned handlers finish inside this delivery.
-                        let nested = step.members.flatMap { $0.member.moves(under: role) }
-                        return SystemBoxStep(members: step.members, requests: step.requests, moves: [move] + nested)
-                    }
-                } else {
-                    steps += taken
-                }
+            guard try machine.actionCandidates().contains(action) else { return [] }
+            let taken = try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
+            guard RecordedTurn.collecting else { return taken }
+            let method = String(String(describing: action).prefix { $0 != "(" })
+            let move = RecordedTurn.Move(kind: .delivery, path: role, action: method,
+                                         location: Receiver._actionLocations[method])
+            return taken.map { step in
+                // A linked receiver can be a system. Its owned handlers finish inside this delivery.
+                let nested = step.members.flatMap { $0.member.moves(under: role) }
+                return SystemBoxStep(members: step.members, requests: step.requests, moves: [move] + nested)
             }
-            return steps
         }
     }
 

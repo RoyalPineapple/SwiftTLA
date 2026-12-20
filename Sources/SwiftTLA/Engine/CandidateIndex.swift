@@ -776,7 +776,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -802,7 +801,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -830,7 +828,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`probe`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -856,7 +853,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`append`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -884,7 +880,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`rebuild`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -911,7 +906,6 @@ package struct CandidateIndex {
                     try SwiftTLA._authoredStep($0.`place`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -937,7 +931,6 @@ package struct CandidateIndex {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, consumed: _next.consumed, kept: _next.kept, slots: _next.slots, position: _next.position, rebuilding: _next.rebuilding))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

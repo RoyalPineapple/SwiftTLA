@@ -991,7 +991,6 @@ package struct AdmissionPolicy {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(viewFirst: _next.viewFirst, checkInitial: _next.checkInitial, beforeIdentity: _next.beforeIdentity, afterIdentity: _next.afterIdentity, claims: _next.claims, finding: _next.finding, sampled: _next.sampled, fingerprint: _next.fingerprint, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)

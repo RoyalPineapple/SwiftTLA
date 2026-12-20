@@ -793,7 +793,6 @@ package struct FairComponentVerdict {
                     try SwiftTLA._authoredStep($0.`checkStrong`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -819,7 +818,6 @@ package struct FairComponentVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reduce`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -847,7 +845,6 @@ package struct FairComponentVerdict {
                     try SwiftTLA._authoredStep($0.`checkAll`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -873,7 +870,6 @@ package struct FairComponentVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(condition: _next.condition, failing: _next.failing, remaining: _next.remaining, verdict: _next.verdict, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

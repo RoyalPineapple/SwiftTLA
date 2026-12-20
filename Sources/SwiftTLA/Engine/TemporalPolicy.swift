@@ -1121,7 +1121,6 @@ package struct TemporalPolicy {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(plan: _next.plan, failure: _next.failure, selection: _next.selection, shape: _next.shape, nonviolating: _next.nonviolating, result: _next.result, behaviorRequest: _next.behaviorRequest, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1147,7 +1146,6 @@ package struct TemporalPolicy {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(plan: _next.plan, failure: _next.failure, selection: _next.selection, shape: _next.shape, nonviolating: _next.nonviolating, result: _next.result, behaviorRequest: _next.behaviorRequest, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

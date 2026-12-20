@@ -759,7 +759,6 @@ package struct LiveExecution {
                     try SwiftTLA._authoredStep($0.`begin`(inDomain: _inDomain_2))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -785,7 +784,6 @@ package struct LiveExecution {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`commit`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -813,7 +811,6 @@ package struct LiveExecution {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -839,7 +836,6 @@ package struct LiveExecution {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`fail`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, committed: _next.committed, failed: _next.failed, everStopped: _next.everStopped))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

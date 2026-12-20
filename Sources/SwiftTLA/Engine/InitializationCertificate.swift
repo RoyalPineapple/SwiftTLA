@@ -847,7 +847,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`admit`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -873,7 +872,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`cover`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -901,7 +899,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`certify`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -927,7 +924,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`compare`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -955,7 +951,6 @@ package struct InitializationCertificate {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -981,7 +976,6 @@ package struct InitializationCertificate {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(position: _next.position, admitted: _next.admitted, cursor: _next.cursor, candidate: _next.candidate, reason: _next.reason, offendingEntry: _next.offendingEntry, offender: _next.offender, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

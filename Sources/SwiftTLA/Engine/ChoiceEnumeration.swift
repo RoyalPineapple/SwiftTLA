@@ -737,7 +737,6 @@ package struct ChoiceEnumeration {
                     try SwiftTLA._authoredStep($0.`ask`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(script: _next.script, taken: _next.taken, sizes: _next.sizes, orderCount: _next.orderCount, orderNodes: _next.orderNodes, node: _next.node, ended: _next.ended, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -764,7 +763,6 @@ package struct ChoiceEnumeration {
                     try SwiftTLA._authoredStep($0.`endRun`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(script: _next.script, taken: _next.taken, sizes: _next.sizes, orderCount: _next.orderCount, orderNodes: _next.orderNodes, node: _next.node, ended: _next.ended, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -790,7 +788,6 @@ package struct ChoiceEnumeration {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(script: _next.script, taken: _next.taken, sizes: _next.sizes, orderCount: _next.orderCount, orderNodes: _next.orderNodes, node: _next.node, ended: _next.ended, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

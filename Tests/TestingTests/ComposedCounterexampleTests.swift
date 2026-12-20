@@ -37,6 +37,28 @@ struct ComposedCounterexampleTests {
         #expect(try !actorValue._liveState.oneChimePerRing)
     }
 
+    @Test("An array keeps its order through a linked action and its reply")
+    func checkedPayload() async throws {
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(BatchRoundTrip.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated noReply") } }
+        let report = try #require(finding)
+        let events = try #require(report.trace).steps.compactMap { $0.turn?.events }
+        #expect(events.map { $0.pending.map(\.effect) } == [[], ["echo"], ["echoed"], []])
+        let queued = events.flatMap(\.queued)
+        let pair = TLAValue.tuple([.int(2), .int(1)])
+        #expect(queued.map(\.arguments) == [[pair], [pair]])
+        #expect(events.flatMap(\.pending) == queued)
+        #expect(events.flatMap(\.delivered) == queued)
+        #expect(events.last?.moves.first?.output == queued.last)
+        let value = try report.replay(on: BatchRoundTrip.Machine.self)
+        let actorValue = try await report.replay(on: BatchRoundTrip.Machine.Actor.self)
+        #expect(value.snapshot == actorValue.snapshot)
+        #expect(look(try actorValue._liveState.$peer.received) == [2, 1])
+        #expect(try actorValue._liveState.reply == [2, 1])
+    }
+
     @Test("Two owned handlers run in order inside a single press, with no messages in flight")
     func ownedCascade() async throws {
         var finding: SwiftTLATesting.CheckReport?

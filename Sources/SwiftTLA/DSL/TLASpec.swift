@@ -323,7 +323,7 @@ public struct TLASpec: Sendable {
   package var symmetrySets: [SymmetrySet]
   /// The authored Algorithm declaration that the compiler lowers to actions over the program counter.
   package var sourceAlgorithms: [Algorithm]
-  package var observesTransitionEffects = false
+  package var outputCases: [CompiledValueType]?
   package var sourceAtomicSteps: [AtomicStep] = []
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.

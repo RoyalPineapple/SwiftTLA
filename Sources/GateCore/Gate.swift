@@ -17,27 +17,43 @@ public enum Gate {
     /// `values` gives a setting its value for this export, by name, as Swift text (`"3"`,
     /// `"[.a, .b]"`). How values are passed is provisional; nothing else depends on it.
     public static func check(source: String, file: String, values: [String: String] = [:]) -> Result {
-        let parsed = Parser.parse(source: source)
-        // Fold `a + b * c` into a tree once, with Swift's own precedence table.
-        let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
-        let tree = folded.as(SourceFileSyntax.self) ?? parsed
-        let locations = SourceLocationConverter(fileName: file, tree: tree)
-        var models: [Model] = []
+        check(sources: [(file, source)], values: values)
+    }
+
+    /// Resolve file-level declarations in the target before reading any model body.
+    public static func check(sources: [(file: String, source: String)], values: [String: String] = [:]) -> Result {
+        var trees: [(file: String, tree: SourceFileSyntax)] = []
+        var locations: [String: SourceLocationConverter] = [:]
+        var files: [SyntaxIdentifier: String] = [:]
+        var shared: [EnumDeclSyntax] = []
+        var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
-        let shared = tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-        let plain = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { !$0.attributes.has(Vocabulary.model) }
-        let hasModel = tree.statements.contains { $0.item.as(StructDeclSyntax.self)?.attributes.has(Vocabulary.model) == true }
-        var world = ClosedWorld(file: file, hasModel: hasModel)
-        world.scan(tree)
-        diagnostics += world.refusals.map { Diagnostic($0, locations) }
-        // With a standard word redefined, nothing read from this file can be trusted.
-        guard world.refusals.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
-        for item in tree.statements {
-            guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
-            var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
-            reader.values = values
-            if let model = reader.read(declaration) { models.append(model) }
-            diagnostics += reader.refusals.map { Diagnostic($0, locations) }
+        for (file, source) in sources {
+            let parsed = Parser.parse(source: source)
+            let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
+            let tree = folded.as(SourceFileSyntax.self) ?? parsed
+            let converter = SourceLocationConverter(fileName: file, tree: tree)
+            trees.append((file, tree))
+            locations[file] = converter
+            files[tree.id] = file
+            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            plain += structs.filter { !$0.attributes.has(Vocabulary.model) }
+            var world = ClosedWorld(file: file, hasModel: structs.contains { $0.attributes.has(Vocabulary.model) })
+            world.scan(tree)
+            diagnostics += world.refusals.map { Diagnostic($0, converter) }
+        }
+        guard diagnostics.isEmpty else { return Result(models: [], diagnostics: diagnostics) }
+        var models: [Model] = []
+        for (file, tree) in trees {
+            for item in tree.statements {
+                guard let declaration = item.item.as(StructDeclSyntax.self), declaration.attributes.has(Vocabulary.model) else { continue }
+                var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
+                reader.declarationFiles = files
+                reader.values = values
+                if let model = reader.read(declaration) { models.append(model) }
+                diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]!) }
+            }
         }
         return Result(models: models, diagnostics: diagnostics)
     }

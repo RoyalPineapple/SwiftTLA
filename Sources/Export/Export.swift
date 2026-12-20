@@ -221,7 +221,9 @@ extension Expr {
     /// What a TLC configuration file can hold: numbers, strings, booleans and sets of them.
     var isConfigurationValue: Bool {
         switch kind {
-        case .bool, .int, .string, .enumCase: true
+        case .bool, .int, .string: true
+        case .enumCase:
+            if case .enumeration(let declared) = type { !declared.tagged } else { false }
         case .setLiteral(let elements): elements.allSatisfy(\.isConfigurationValue)
         case .apply(.intNegate, let operands): operands[0].isConfigurationValue
         default: false

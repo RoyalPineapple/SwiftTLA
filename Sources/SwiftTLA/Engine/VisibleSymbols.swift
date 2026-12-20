@@ -1081,7 +1081,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextModule`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1107,7 +1106,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1135,7 +1133,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextLocal`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1161,7 +1158,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`nextEdge`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1189,7 +1185,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`nextMember`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1215,7 +1210,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`qualify`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1243,7 +1237,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`intern`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1270,7 +1263,6 @@ package struct VisibleSymbols {
                     try SwiftTLA._authoredStep($0.`insert`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1296,7 +1288,6 @@ package struct VisibleSymbols {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(start: _next.start, members: _next.members, pairAtoms: _next.pairAtoms, pairSymbols: _next.pairSymbols, module: _next.module, local: _next.local, edge: _next.edge, member: _next.member, fromEdge: _next.fromEdge, value: _next.value, position: _next.position, low: _next.low, probe: _next.probe, clash: _next.clash, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

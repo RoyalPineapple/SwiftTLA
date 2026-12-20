@@ -1050,7 +1050,6 @@ package struct CheckVerdict {
                     try SwiftTLA._authoredStep($0.`record`(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1077,7 +1076,6 @@ package struct CheckVerdict {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1103,7 +1101,6 @@ package struct CheckVerdict {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(recorded: _next.recorded, selectedRequirements: _next.selectedRequirements, lastObservation: _next.lastObservation, lastExplicit: _next.lastExplicit, lastWasGoal: _next.lastWasGoal, lastExpectation: _next.lastExpectation, lastClaim: _next.lastClaim, firstViolation: _next.firstViolation, firstUndetermined: _next.firstUndetermined, mismatches: _next.mismatches, unknown: _next.unknown, summary: _next.summary, report: _next.report))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

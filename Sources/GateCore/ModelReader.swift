@@ -10,8 +10,9 @@ struct ModelReader {
     private(set) var refusals: [Refusal] = []
     /// Values for settings, by name, as Swift text.
     var values: [String: String] = [:]
+    var declarationFiles: [SyntaxIdentifier: String] = [:]
 
-    /// The enums and plain structs declared beside the model, at the top of the file.
+    /// The target’s file-level enum and struct declarations.
     let shared: [EnumDeclSyntax]
     let sharedStructs: [StructDeclSyntax]
 
@@ -22,25 +23,33 @@ struct ModelReader {
     }
 
     mutating func read(_ declaration: StructDeclSyntax) -> Model? {
-        var expressions = ExprReader(file: file)
-        // Types first, so a property can be of an enum declared below it. A file's enum that
-        // the model cannot use is refused only if the model names it.
+        var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
-        for (position, declared) in (shared + nested).enumerated() {
-            do throws(Refusal) {
-                expressions.enums[declared.name.text] = try EnumReader(expressions: expressions).read(declared)
-            } catch where position >= shared.count {
-                refusals.append(error)
-            } catch {}
-        }
-        // Structs in the order written: one may hold another declared above it.
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-        for (position, declared) in (sharedStructs + ownStructs).enumerated() {
-            do throws(Refusal) {
-                expressions.records[declared.name.text] = try RecordReader(expressions: expressions).read(declared)
-            } catch where position >= sharedStructs.count {
-                refusals.append(error)
-            } catch {}
+        let enums = shared + nested
+        var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init)
+        var problems: [SyntaxIdentifier: Refusal] = [:]
+        while !waiting.isEmpty {
+            let count = waiting.count
+            waiting = waiting.filter { node in
+                do throws(Refusal) {
+                    if let item = node.as(EnumDeclSyntax.self) {
+                        expressions.enums[item.name.text] = try EnumReader(expressions: expressions).read(item)
+                    } else if let item = node.as(StructDeclSyntax.self) {
+                        expressions.records[item.name.text] = try RecordReader(expressions: expressions).read(item)
+                    }
+                    return false
+                } catch {
+                    problems[node.id] = error
+                    return true
+                }
+            }
+            if waiting.count == count { break }
+        }
+        let own = Set(nested.map(\.id) + ownStructs.map(\.id))
+        for node in waiting where own.contains(node.id) {
+            if let problem = problems[node.id] { refusals.append(problem) }
         }
         // Other names for those types, in the order written: one may use another above it.
         for member in declaration.memberBlock.members {
@@ -380,6 +389,31 @@ struct ModelReader {
             fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at))
         }
 
+        var reset: [Stmt] = []
+        if let argument = declaration.attributes.attribute(Vocabulary.model)?.argumentList?.first(where: { $0.label?.text == "effects" }) {
+            guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
+                let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
+                let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.effects) }) else {
+                refusals.append(expressions.refuse(argument, "Name an @Effects enum with effects: Output.self."))
+                return nil
+            }
+            guard let resolved = expressions.enums[name] else {
+                refusals.append(problems[family.id] ?? expressions.refuse(argument, "Check the output declaration."))
+                return nil
+            }
+            let at = expressions.span(argument)
+            do {
+                let empty = try Expr.arrayLiteral([], of: .enumeration(resolved.type), at: at)
+                var name = "requestedEffects"
+                while slots.contains(where: { ($0.name.tla ?? $0.name.swift) == name }) { name += "_" }
+                reset = [.assign(FieldID(fields.count), empty, at)]
+                fields.append(.init(name: Name("$effects", tla: name), type: empty.type, start: .value(empty), span: at))
+                scope.declare(field: "$effects", empty.type)
+            } catch {
+                refusals.append(expressions.refuse(argument, error.description))
+            }
+        }
+
         for variable in others {
             do throws(Refusal) {
                 let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal]
@@ -401,7 +435,9 @@ struct ModelReader {
                 guard body.count == 1, let only = body.first?.item.as(ExprSyntax.self) else {
                     throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.")
                 }
-                let condition = try expressions.read(only, &scope, expecting: .bool)
+                var claim = expressions
+                claim.readsArrival = true
+                let condition = try claim.read(only, &scope, expecting: .bool)
                 guard condition.type == .bool else { throw expressions.refuse(only, "A claim is a Bool, not \(condition.type).") }
                 let roles: [String: Model.Claim.Role] = [
                     Vocabulary.invariant: .invariant, Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
@@ -453,7 +489,7 @@ struct ModelReader {
                 if let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: Name(function.name.text, tla: try rename(function.attributes, expressions)), parameters: parameters,
-                        fairness: fairness, body: read, span: expressions.span(function)))
+                        fairness: fairness, body: reset + read, span: expressions.span(function)))
             } catch { refusals.append(error) }
         }
 
