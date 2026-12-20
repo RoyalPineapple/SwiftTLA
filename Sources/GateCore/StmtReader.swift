@@ -151,6 +151,13 @@ struct StmtReader {
                         return try Expr.apply(.arraySetting, [first, j, left], at: at)
                     }
                     return [.assign(target.id, changed, at)]
+                case (.array, "append", ["contentsOf"]):
+                    let contents = try expressions.read(arguments[0], &scope, expecting: target.type)
+                    return [try change(target, .arrayConcat, [contents], call, at)]
+                case (.dictionary(let key, let value), "updateValue", [nil, "forKey"]):
+                    let new = try expressions.read(arguments[0], &scope, expecting: value)
+                    let index = try expressions.read(arguments[1], &scope, expecting: key)
+                    return [try change(target, .dictSetting, [index, new], call, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):

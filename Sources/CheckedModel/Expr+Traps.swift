@@ -12,7 +12,7 @@ extension Op {
             true
         case .intAdd, .intSubtract, .intMultiply, .intNegate, .intMinimum, .intMaximum, .intAbsolute, .intLess,
              .intLessOrEqual, .intGreater, .intGreaterOrEqual, .equal, .notEqual, .and, .or, .not, .setContains,
-             .setUnion, .setIntersection, .setSubtracting, .setCount, .setIsEmpty, .setIsSubset,
+             .powerSet, .setUnion, .setIntersection, .setSubtracting, .setCount, .setIsEmpty, .setIsSubset,
              .setSymmetricDifference, .arrayCount, .arrayAppending, .arrayDroppingLast, .arrayReversed, .arraySorted,
              .setSorted, .arrayConcat, .arrayDroppingFirst, .arrayElements, .dictLookup, .dictValueOrDefault,
              .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .fixedDomain, .optionalSome,

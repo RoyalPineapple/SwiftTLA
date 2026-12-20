@@ -11,7 +11,7 @@ struct HelperReader {
     static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
 
     func value(
-        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType, at node: some SyntaxProtocol
+        of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol
     ) throws(Refusal) -> Expr {
         let read = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in
             try value(Array(body)[...], &inner, result)
@@ -21,7 +21,7 @@ struct HelperReader {
     }
 
     /// The value the statements give, or nil when they end without one.
-    private func value(_ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+    private func value(_ items: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr? {
         guard let first = items.first else { return nil }
         let rest = items.dropFirst()
         let at = expressions.span(first.item)
@@ -61,13 +61,13 @@ struct HelperReader {
         return try final(expression, &scope, result)
     }
 
-    private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr {
+    private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr {
         let read = try expressions.read(value, &scope, expecting: result)
-        guard read.type == result else { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
+        if let result, read.type != result { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
         return read
     }
 
-    private func block(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope, _ result: ModelType) throws(Refusal) -> Expr? {
+    private func block(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr? {
         try scope.block { (inner: inout Scope) throws(Refusal) -> Expr? in try value(Array(statements)[...], &inner, result) }
     }
 
@@ -77,7 +77,7 @@ struct HelperReader {
 
     /// `if c { a } else { b }`, or `if c { return a }` in front of the rest.
     private func branch(
-        _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+        _ node: IfExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr? {
         guard node.conditions.count == 1, case .expression(let condition)? = node.conditions.first?.condition else {
             throw expressions.refuse(node.conditions, "An `if` in a helper has one plain condition in the subset; join several with `&&`.")
@@ -100,7 +100,7 @@ struct HelperReader {
 
     /// `switch subject { case a, b: ...; default: ... }` over values that can be compared.
     private func choice(
-        _ node: SwitchExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType
+        _ node: SwitchExprSyntax, _ rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr? {
         guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
         let subject = try expressions.read(node.subject, &scope)
@@ -147,7 +147,7 @@ extension HelperReader {
     /// evaluate a projection that is undefined in all the other cases.
     private func taggedChoice(
         _ node: SwitchExprSyntax, _ subject: Expr, _ family: ModelType.Enumeration,
-        _ scope: inout Scope, _ result: ModelType
+        _ scope: inout Scope, _ result: ModelType?
     ) throws(Refusal) -> Expr {
         let patterns = StmtReader(expressions: expressions)
         var rest: Expr?

@@ -733,13 +733,9 @@ struct ModelReader {
                     refinements.append(try refinement(variable, body, label))
                     continue
                 }
-                guard body.count == 1, let only = body.first?.item.as(ExprSyntax.self) else {
-                    throw expressions.refuse(variable, "A claim is one expression: `@Invariant var name: Bool { condition }`.")
-                }
                 var claim = expressions
                 claim.readsArrival = true
-                let condition = try claim.read(only, &scope, expecting: .bool)
-                guard condition.type == .bool else { throw expressions.refuse(only, "A claim is a Bool, not \(condition.type).") }
+                let condition = try HelperReader(expressions: claim).value(of: body, &scope, giving: .bool, at: variable)
                 let roles: [String: Model.Claim.Role] = [
                     Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
                     Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
@@ -755,7 +751,7 @@ struct ModelReader {
                         waiting += helper.value.calledHelpers
                     }
                     guard reads.isEmpty else {
-                        throw expressions.refuse(only, "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
+                        throw expressions.refuse(body, "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
                     }
                 }
                 claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))

@@ -107,8 +107,14 @@ struct ExprReader {
         if let infix = node.as(InfixOperatorExprSyntax.self) { return try self.infix(infix, &scope) }
         if let ternary = node.as(TernaryExprSyntax.self) {
             let condition = try read(ternary.condition, &scope, expecting: .bool)
-            let yes = try read(ternary.thenExpression, &scope, expecting: expecting)
-            let no = try read(ternary.elseExpression, &scope, expecting: yes.type)
+            let yes: Expr, no: Expr
+            if expecting == nil, ternary.thenExpression.as(ArrayExprSyntax.self)?.elements.isEmpty == true {
+                no = try read(ternary.elseExpression, &scope)
+                yes = try read(ternary.thenExpression, &scope, expecting: no.type)
+            } else {
+                yes = try read(ternary.thenExpression, &scope, expecting: expecting)
+                no = try read(ternary.elseExpression, &scope, expecting: yes.type)
+            }
             return try malformed(node) { () throws(Expr.Malformed) in try .conditional(condition, yes, no, at: at) }
         }
         if let call = node.as(FunctionCallExprSyntax.self) { return try self.call(call, &scope, expecting: expecting) }
@@ -352,6 +358,16 @@ struct ExprReader {
             if member.base == nil, case .enumeration(let family) = wanted {
                 return try construct(family, name, call, &scope)
             }
+        }
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "all",
+            let base = access.base?.as(GenericSpecializationExprSyntax.self),
+            base.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Set", base.genericArgumentClause.arguments.count == 1,
+            case .type(let type)? = base.genericArgumentClause.arguments.first?.argument,
+            call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "subsetsOf", call.trailingClosure == nil {
+            let element = try TypeReader(expressions: self).read(type)
+            let domain = try collection(argument.expression, &scope, element: element)
+            guard domain.type == .set(element) else { throw refuse(argument, "Give the values of the set's element type.") }
+            return try apply(.powerSet, [domain], call, at)
         }
         // `Set(1...3)` and `Set(array)` take the members, ignoring order.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Set", call.trailingClosure == nil,
@@ -632,9 +648,6 @@ struct ExprReader {
         over collection: Expr, _ closure: ClosureExprSyntax, scope: inout Scope, whole: ExprSyntax, flatten: Bool
     ) throws(Refusal) -> Expr {
         guard let element = collection.type.element else { throw refuse(whole, "\(collection.type) has no elements to go over.") }
-        guard closure.statements.count == 1, let body = closure.statements.first?.item.as(ExprSyntax.self) else {
-            throw refuse(closure, "The closure is one expression in the subset.")
-        }
         var name = "$0"
         if let signature = closure.signature {
             guard case .simpleInput(let names) = signature.parameterClause, names.count == 1, let only = names.first else {
@@ -646,18 +659,21 @@ struct ExprReader {
         return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
             let id = inner.bind(name, element, at: span(closure))
             let value: Expr
-            if flatten, case .set = collection.type {
+            if flatten, case .set = collection.type, closure.statements.count == 1,
+                let body = closure.statements.first?.item.as(ExprSyntax.self) {
                 value = try self.collection(body, &inner)
             } else {
-                let read = try read(body, &inner)
-                if flatten, case .range = read.type {
-                    value = try apply(.rangeArray, [read], body, span(body))
+                let read = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: nil, at: closure)
+                if flatten, case .set = collection.type {
+                    value = try asSet(read, at: closure)
+                } else if flatten, case .range = read.type {
+                    value = try apply(.rangeArray, [read], closure, span(closure))
                 } else { value = read }
             }
             let result = try malformed(whole) { () throws(Expr.Malformed) in try .mapped(id, over: collection, body: value, at: at) }
             guard flatten else { return result }
             if case .set = collection.type { return try apply(.setFlatten, [result], whole, at) }
-            guard case .array = value.type else { throw refuse(body, "An ordered `flatMap` returns an array or range for each element.") }
+            guard case .array = value.type else { throw refuse(closure, "An ordered `flatMap` returns an array or range for each element.") }
             return try apply(.arrayFlatten, [result], whole, at)
         }
     }
@@ -666,9 +682,6 @@ struct ExprReader {
         _ quantifier: Expr.Quantifier, over collection: Expr, _ closure: ClosureExprSyntax, scope: inout Scope, whole: ExprSyntax
     ) throws(Refusal) -> Expr {
         guard let element = collection.type.element else { throw refuse(whole, "\(collection.type) has no elements to go over.") }
-        guard closure.statements.count == 1, let body = closure.statements.first?.item.as(ExprSyntax.self) else {
-            throw refuse(closure, "The closure is one expression in the subset.")
-        }
         var name = "$0"
         if let signature = closure.signature {
             guard case .simpleInput(let names) = signature.parameterClause, names.count == 1, let only = names.first else {
@@ -679,7 +692,7 @@ struct ExprReader {
         let at = span(whole)
         return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
             let id = inner.bind(name, element, at: span(closure))
-            let condition = try read(body, &inner, expecting: .bool)
+            let condition = try HelperReader(expressions: self).value(of: closure.statements, &inner, giving: .bool, at: closure)
             return try malformed(whole) { () throws(Expr.Malformed) in
                 try .quantified(quantifier, id, over: collection, body: condition, at: at)
             }

@@ -56,4 +56,5 @@ Teams ok 162
 Thermostat ok 23
 ThermostatUnguarded violates shareIsOne_defined
 Tickets ok 13
+WindowCheck ok 2
 Workers ok 9

@@ -18,7 +18,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// Materialize a range as a set or as an ascending array.
     case rangeMembers, rangeArray
     case setFlatten, arrayFlatten
-    case setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty, setIsSubset
+    case powerSet, setContains, setUnion, setIntersection, setSubtracting, setCount, setIsEmpty, setIsSubset
     /// `s.symmetricDifference(t)`; `s.min()!` and `s.max()!` on a set of `Int`, which trap on an
     /// empty set.
     case setSymmetricDifference, setMinimum, setMaximum
@@ -109,6 +109,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 2, case .dictionary(let key, _) = operands[0], key == operands[1] { operands[0] } else { nil }
         case .arrayDroppingFirst, .arrayRemovingFirst, .arrayDroppingLast, .arrayRemovingLast, .arrayReversed:
             if operands.count == 1, case .array = operands[0] { operands[0] } else { nil }
+        case .powerSet:
+            if operands.count == 1, case .set = operands[0] { .set(operands[0]) } else { nil }
         case .setContains:
             if operands.count == 2, case .set(let element) = operands[0], element == operands[1] { .bool } else { nil }
         case .setUnion, .setIntersection, .setSubtracting, .setSymmetricDifference:

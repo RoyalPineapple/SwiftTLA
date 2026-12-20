@@ -110,6 +110,7 @@ extension Op {
                     let after = Self.subSeq($0[0], .infix(.plus, $0[2], .int(1)), Self.len($0[0]))
                     return .infix(.concatenation, .infix(.concatenation, before, .tuple([$0[1]])), after)
                 }, module: .sequences, definedWhen: { .infix(.isIn, $0[2], .infix(.range, .int(0), Self.len($0[0]))) })
+        case .powerSet: Rule(tla: { .prefix(.powerSet, $0[0]) })
         case .setContains: Rule(tla: { .infix(.isIn, $0[1], $0[0]) })
         case .setUnion: Rule(tla: { .infix(.union, $0[0], $0[1]) })
         case .setIntersection: Rule(tla: { .infix(.intersection, $0[0], $0[1]) })

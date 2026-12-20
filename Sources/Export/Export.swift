@@ -200,9 +200,8 @@ extension Model {
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
                 }
-                guard domain.defined == nil else { throw ExportDefect("a temporal claim's values that can trap are not written yet") }
                 formula = .quantified(.forAll, parameters[position], in: domain.tla, formula)
-                defined = Defined.forEach(parameters[position], in: domain.tla, defined)
+                defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])
             }
             if let defined {
                 declarations.append(.define(names.temporalsDefined[index], as: defined))
