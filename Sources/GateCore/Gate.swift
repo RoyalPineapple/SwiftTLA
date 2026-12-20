@@ -3,11 +3,11 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACheckedModel
 
-/// The only place a model is accepted or refused.
+/// Checks all model declarations in a target before export.
 ///
 /// Swift source goes in. For each `@TLAModel` struct, either a checked `Model` comes out or one
-/// or more diagnostics do, each at the authored code it is about. The macro and the export
-/// command both call this, so they cannot disagree about what the subset is.
+/// or more diagnostics do, each at the authored code it is about. The attached macro shares
+/// declaration checks, while the build plugin also sees sibling files and library sources.
 public enum Gate {
     public struct Result: Sendable {
         public let models: [Model]
@@ -21,13 +21,42 @@ public enum Gate {
     }
 
     /// Resolve file-level declarations in the target before reading any model body.
-    public static func check(sources: [(file: String, source: String)], values: [String: String] = [:]) -> Result {
+    public static func check(
+        sources: [(file: String, source: String)], values: [String: String] = [:],
+        libraries: [String: [(file: String, source: String)]] = [:]
+    ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
         var files: [SyntaxIdentifier: String] = [:]
         var shared: [EnumDeclSyntax] = []
         var plain: [StructDeclSyntax] = []
         var diagnostics: [Diagnostic] = []
+        // Only a dependency made entirely of @TLALibrary enums supplies model words.
+        // An import cannot make a replacement for a standard operation visible to the gate.
+        var external: [String: [EnumDeclSyntax]] = [:]
+        for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
+            var declarations: [EnumDeclSyntax] = []
+            var valid = true
+            for (file, source) in inputs {
+                let parsed = Parser.parse(source: source)
+                let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+                locations[file] = SourceLocationConverter(fileName: file, tree: tree)
+                files[tree.id] = file
+                var world = ClosedWorld(file: file, hasModel: true)
+                world.scan(tree)
+                if !world.refusals.isEmpty || tree.hasError { valid = false }
+                for statement in tree.statements {
+                    if statement.item.is(ImportDeclSyntax.self) { continue }
+                    guard let library = statement.item.as(EnumDeclSyntax.self), library.attributes.has(Vocabulary.library) else {
+                        valid = false
+                        continue
+                    }
+                    declarations.append(library)
+                }
+            }
+            if valid && !declarations.isEmpty { external[module] = declarations }
+        }
+        var imported: [String: [EnumDeclSyntax]] = [:]
         for (file, source) in sources {
             let parsed = Parser.parse(source: source)
             let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
@@ -40,6 +69,9 @@ public enum Gate {
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             plain += structs.filter { modelAttribute(in: $0) == nil }
             var world = ClosedWorld(file: file, hasModel: structs.contains { modelAttribute(in: $0) != nil })
+            let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
+            world.libraries = imports.intersection(external.keys)
+            imported[file] = world.libraries.sorted().flatMap { external[$0] ?? [] }
             world.scan(tree)
             diagnostics += world.refusals.map { Diagnostic($0, converter) }
         }
@@ -82,7 +114,7 @@ public enum Gate {
             var ready = waiting.filter { pending.isDisjoint(with: dependencies[$0.declaration.id, default: [:]].values) }
             if ready.isEmpty { ready = waiting }
             for (file, declaration) in ready {
-                var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
+                var reader = ModelReader(file: file, shared: shared + (imported[file] ?? []), sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
                 for (name, id) in dependencies[declaration.id, default: [:]] {

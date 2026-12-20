@@ -76,6 +76,21 @@ Here `scores[player]` gives you an `Int`. Reading or writing `scores[3]` traps b
 
 To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For a `CaseIterable` enum, `TotalMap<Player, Int>(repeating: 0)` covers every case.
 
+### Sharing helpers between models
+
+Put shared static functions in an enum marked `@TLALibrary`. A model can call them by name, as in `ResetPolicy.accepts(accessory.connected, hub.powered)`.
+
+```swift
+@TLALibrary
+public enum ResetPolicy {
+    public static func accepts(_ connected: Bool, _ powered: Bool) -> Bool {
+        !connected || powered
+    }
+}
+```
+
+For a separate local library, give the models target a direct dependency on the library target and import it in the model file. The build plugin reads the library’s Swift sources too. Keep that target to SwiftTLA imports and `@TLALibrary` enums. The accessory reset demo shows how to use the same policy in the macro and the export.
+
 ## Actions
 
 So your model needs a way to take steps and change this state. In SwiftTLA we call them actions. All input to your model comes in through an action.

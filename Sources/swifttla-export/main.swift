@@ -27,6 +27,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
 var output: URL?
 var inputs: [URL] = []
+var libraries: [String: [(file: String, source: String)]] = [:]
 var values: [String: String] = [:]
 var record: URL?
 while !arguments.isEmpty {
@@ -39,6 +40,12 @@ while !arguments.isEmpty {
     case "--record":
         guard !arguments.isEmpty else { fail("--record needs a file") }
         record = URL(fileURLWithPath: arguments.removeFirst())
+    case "--library-source":
+        guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
+        let module = arguments.removeFirst()
+        let path = arguments.removeFirst()
+        guard let source = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
+        libraries[module, default: []].append((path, source))
     case "--set":
         guard !arguments.isEmpty, let equals = arguments[0].firstIndex(of: "=") else { fail("--set needs name=value") }
         let pair = arguments.removeFirst()
@@ -70,7 +77,7 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let result = Gate.check(sources: target, values: values)
+let result = Gate.check(sources: target, values: values, libraries: libraries)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1

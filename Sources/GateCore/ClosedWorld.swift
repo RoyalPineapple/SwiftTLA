@@ -32,6 +32,7 @@ struct ClosedWorld {
 
     let file: String
     let hasModel: Bool
+    var libraries: Set<String> = []
     private(set) var refusals: [Refusal] = []
 
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
@@ -125,7 +126,7 @@ struct ClosedWorld {
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription
-            if hasModel, !Self.modules.contains(name) {
+            if hasModel, !Self.modules.contains(name), !libraries.contains(name) {
                 refuse(fileImport.path, "A file with a model imports only SwiftTLA: `\(name)` can give standard words another meaning.")
             }
         } else if let declared = node.as(OperatorDeclSyntax.self) {

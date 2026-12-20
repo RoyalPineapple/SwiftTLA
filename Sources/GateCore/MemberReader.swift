@@ -274,6 +274,16 @@ extension StmtReader {
                 return result
             }
         }
+        // An owned handler can refuse the entire attempted turn. A leading check independent
+        // of the output payload may run first under the same rules as two consecutive calls.
+        if let check = pending.first, case .when = check, Stmt.locals(in: [check]).isEmpty {
+            let order = CallOrder(reader: self, fields: scope.fields.map(\.name))
+            let checked = try order.order([
+                .init(statements: result, text: held.name, span: result.first?.span ?? check.span),
+                .init(statements: [check], text: "output handler", span: check.span)
+            ])
+            return checked + pending.dropFirst()
+        }
         return result + pending
     }
 

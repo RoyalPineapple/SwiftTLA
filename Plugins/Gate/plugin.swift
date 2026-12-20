@@ -13,6 +13,18 @@ import PackagePlugin
         guard let module = target as? SourceModuleTarget else { return [] }
         let sources = module.sourceFiles(withSuffix: "swift").map(\.url)
         if sources.isEmpty { return [] }
+        // Direct local targets can provide @TLALibrary declarations. The gate checks
+        // their complete sources before admitting the import.
+        var libraries: [URL] = []
+        var arguments: [String] = []
+        for dependency in module.dependencies {
+            guard case .target(let target) = dependency, let source = target as? SourceModuleTarget,
+                  !["SwiftTLA", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLATesting"].contains(source.name) else { continue }
+            for file in source.sourceFiles(withSuffix: "swift") {
+                libraries.append(file.url)
+                arguments += ["--library-source", source.name, file.url.path]
+            }
+        }
         let output = context.pluginWorkDirectoryURL.appending(path: "Exported")
         // The tool writes this file last and only when nothing was refused. It is compiled into the
         // target, so the target itself carries the fact that its whole module went through the gate.
@@ -20,8 +32,8 @@ import PackagePlugin
         return [.buildCommand(
             displayName: "Checking the models of \(target.name) and writing their TLA+",
             executable: try context.tool(named: "swifttla-export").url,
-            arguments: ["--output", output.path, "--record", record.path] + sources.map(\.path),
-            inputFiles: sources,
+            arguments: ["--output", output.path, "--record", record.path] + arguments + sources.map(\.path),
+            inputFiles: sources + libraries,
             outputFiles: [record])]
     }
 }
