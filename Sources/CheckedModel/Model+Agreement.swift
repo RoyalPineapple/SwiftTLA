@@ -27,7 +27,7 @@ extension Model {
         }
         for (index, helper) in helpers.enumerated() {
             try check(helper.value, parameters: helper.parameters.map(\.type))
-            try require(!reaches(index, from: index) || helper.descends(at: index), "\(helper.name.swift) calls itself")
+            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
         }
         try require(nextFairness != .weakEach && nextFairness != .strongEach, "Next has no parameters")
         for group in fairnessGroups {
@@ -203,6 +203,7 @@ extension Model {
     private func reaches(_ target: Int, from start: Int) -> Bool {
         var seen: Set<Int> = []
         var pending = Array(helpers[start].value.calledHelpers)
+        if helpers[start].recursion(at: start) != nil { pending.removeAll { $0 == start } }
         while let next = pending.popLast() {
             if next == target { return true }
             if seen.insert(next).inserted, helpers.indices.contains(next) { pending += helpers[next].value.calledHelpers }

@@ -94,7 +94,7 @@ struct Names {
         for field in model.fields { try properties(field.type) }
         module = try name(model.name)
         constants = try names(model.constants.map(\.name))
-        fields = try names(model.fields.map(\.name))
+        var wantedFields = try names(model.fields.map(\.name))
         settings = try names(model.settings.map(\.name))
         helpers = try names(model.helpers.map(\.name))
         helpersDefined = helpers.map { TLAName($0.text + "_defined")! }
@@ -110,12 +110,26 @@ struct Names {
         refinementsDefined = refinements.map { TLAName($0.text + "_defined")! }
         var authored: [TLAName] = []
         let declaredLists = [
-            Prelude.names, constants, fields, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
+            Prelude.names, constants, settings, helpers, helpersDefined, actions, claims, actionsDefined, claimsDefined, temporals,
             temporalsDefined, takes, refinements, refinementsDefined, groups
         ]
         for list in declaredLists {
             authored += list
         }
+        // A renamed action may have the Swift name of a field. Give the field a fresh
+        // spelling only when its author left the TLA+ name open. Reserve every field
+        // up front so the new name cannot displace another one later in the list.
+        let explicit = wantedFields.indices.filter { model.fields[$0].name.tla != nil }
+        let reserved = Set(authored + explicit.map { wantedFields[$0] })
+        var occupied = reserved.union(wantedFields)
+        for index in wantedFields.indices where model.fields[index].name.tla == nil && reserved.contains(wantedFields[index]) {
+            let base = wantedFields[index].text
+            var suffix = 2
+            while !occupied.insert(TLAName("\(base)\(suffix)")!).inserted { suffix += 1 }
+            wantedFields[index] = TLAName("\(base)\(suffix)")!
+        }
+        fields = wantedFields
+        authored += fields
         guard Set(authored).count == authored.count else { throw ExportDefect("two declarations share a TLA+ name") }
         declared = Set(authored.map(\.text))
 

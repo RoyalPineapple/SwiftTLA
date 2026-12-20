@@ -23,9 +23,12 @@ struct Scope {
     mutating func declare(setting name: String, _ type: ModelType) { settings.append((name, type)) }
     mutating func declare(helper: Helper) { helpers.append(helper) }
 
-    func function(_ name: String) -> (HelperID, Helper)? {
+    func functions(_ name: String) -> [(HelperID, Helper)] {
         let qualified = library.flatMap { name.contains(".") ? nil : "\($0).\(name)" } ?? name
-        return helpers.firstIndex { $0.name == qualified && $0.labels != nil }.map { (HelperID($0), helpers[$0]) }
+        return helpers.indices.compactMap { index in
+            let helper = helpers[index]
+            return helper.name == qualified && helper.labels != nil ? (HelperID(index), helper) : nil
+        }
     }
 
     func field(_ name: String) -> (FieldID, ModelType)? {

@@ -166,7 +166,7 @@ extension FormalNameExpansion {
             guard declaration.is(VariableDeclSyntax.self) || declaration.is(FunctionDeclSyntax.self),
                   isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription
-                throw SourceParseDiagnostic(message: "Put @\(name) on a property or single-parameter method of a @TLAModel struct.",
+                throw SourceParseDiagnostic(message: "Put @\(name) on a property or method of a @TLAModel struct.",
                     source: node.trimmedDescription)
             }
             return []

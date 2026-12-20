@@ -1,0 +1,100 @@
+import SwiftTLACheckedModel
+
+/// The operators behind a TLC run. A comparison can select claims without reading the
+/// configuration back, or guessing what the writer called an operator.
+package struct ExportedConfiguration: Equatable, Sendable {
+    package enum Claim: Equatable, Sendable {
+        case invariant
+        case reachable(probe: TLAName)
+        case temporal
+        case refinement(instance: TLAName, behavior: Model.Refinement.Behavior)
+    }
+
+    package enum SelectionError: Error, Equatable {
+        case unknownClaims(Set<TLAName>)
+        case multipleWitnesses
+        case witnessWithDeadlockCheck
+    }
+
+    package enum Behavior: Sendable { case specification, initialAndNext }
+
+    package let specification: TLAName
+    package let initial: TLAName
+    package let next: TLAName
+    package let checksDeadlock: Bool
+    package internal(set) var claims: [TLAName: Claim] = [:]
+    package internal(set) var constraints: [TLAName] = []
+    package internal(set) var actionConstraints: [TLAName] = []
+    package internal(set) var invariants: [TLAName] = []
+    package internal(set) var properties: [TLAName] = []
+    /// A check for a trap in a claim is needed only when evaluating that claim.
+    package internal(set) var definedness: [TLAName: TLAName] = [:]
+
+    struct Constant: Equatable, Sendable {
+        let name: TLAName
+        let value: String?
+    }
+    var constants: [Constant] = []
+
+    init(_ names: Names, checksDeadlock: Bool) {
+        specification = names.specification
+        initial = names.initial
+        next = names.next
+        self.checksDeadlock = checksDeadlock
+    }
+
+    /// The full configuration, and a separate search for each reachability witness.
+    var configuration: String { render(.specification, selected: nil, probe: nil, deadlock: checksDeadlock) }
+    var reachability: [String: String] {
+        var result: [String: String] = [:]
+        for (name, claim) in claims {
+            if case .reachable(let probe) = claim {
+                result[name.text] = render(.specification, selected: nil, probe: probe, deadlock: false)
+            }
+        }
+        return result
+    }
+
+    /// No selected checks means a graph search. Type, action and constraint checks still run.
+    package func selecting(
+        _ names: Set<TLAName>, checkDeadlock: Bool, behavior: Behavior = .specification
+    ) throws(SelectionError) -> String {
+        let unknown = names.subtracting(claims.keys)
+        guard unknown.isEmpty else { throw .unknownClaims(unknown) }
+        var witness: TLAName?
+        for name in names {
+            if case .reachable(let probe) = claims[name] {
+                guard witness == nil else { throw .multipleWitnesses }
+                witness = probe
+            }
+        }
+        guard witness == nil || !checkDeadlock else { throw .witnessWithDeadlockCheck }
+        return render(behavior, selected: names, probe: witness, deadlock: checkDeadlock)
+    }
+
+    private func render(_ behavior: Behavior, selected: Set<TLAName>?, probe: TLAName?, deadlock: Bool) -> String {
+        func include(_ name: TLAName) -> Bool {
+            let owner = definedness[name] ?? name
+            return claims[owner] == nil || selected?.contains(owner) != false
+        }
+        var lines: [String]
+        switch behavior {
+        case .specification: lines = ["SPECIFICATION \(specification.text)"]
+        case .initialAndNext: lines = ["INIT \(initial.text)", "NEXT \(next.text)"]
+        }
+        for constant in constants {
+            if let value = constant.value {
+                lines.append("CONSTANT \(constant.name.text) = \(value)")
+            } else {
+                lines.append("\\* CONSTANT \(constant.name.text) = (give a value)")
+            }
+        }
+        lines += invariants.filter(include).map { "INVARIANT \($0.text)" }
+        lines += properties.filter(include).map { "PROPERTY \($0.text)" }
+        lines += constraints.map { "CONSTRAINT \($0.text)" }
+        lines += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
+        if let probe { lines.append("INVARIANT \(probe.text)") }
+        lines.append(deadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE")
+        return lines.joined(separator: "\n") + "\n"
+    }
+}

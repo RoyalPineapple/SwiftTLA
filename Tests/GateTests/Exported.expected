@@ -37,6 +37,7 @@ MutexIdle violates eachTakesTheLock
 Parcel ok 183
 ParcelUnguarded violates eachIsSmall_defined
 PickPair ok 4
+PrefixSum ok 3
 Printer ok 55
 PrinterUnguarded violates print_defined
 RangeOrder ok 3

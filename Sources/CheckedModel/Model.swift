@@ -72,8 +72,8 @@ public struct Model: Hashable, Sendable {
     }
 
     /// A value computed from the state and its parameters. It changes nothing. Inside its
-    /// `value`, a `ParameterID` is a position in `parameters`. Self-calls descend through an
-    /// indirect enum payload.
+    /// `value`, a `ParameterID` is a position in `parameters`. Self-calls need a finite path,
+    /// checked by `recursion(at:)`.
     public struct Helper: Hashable, Sendable {
         public struct Parameter: Hashable, Sendable {
             public let name: Name, type: ModelType

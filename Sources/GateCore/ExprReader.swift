@@ -340,6 +340,41 @@ struct ExprReader {
         return false
     }
 
+    /// Resolve a helper first by argument labels, then by the types of its arguments.
+    /// A failed candidate's closure bindings must not enter the selected call's scope.
+    private func helperCall(_ name: String, _ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+        let functions = scope.functions(name)
+        guard !functions.isEmpty, call.trailingClosure == nil else {
+            throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
+        }
+        let labels = call.arguments.map { $0.label?.text }
+        let candidates = functions.filter { $0.1.labels == labels }
+        if candidates.isEmpty, functions.count == 1, let expected = functions[0].1.labels {
+            throw refuse(call, "`\(name)` is called as `\(name)(\(expected.map { "\($0 ?? "_"):" }.joined()))`.")
+        }
+        func resolve(_ id: HelperID, _ helper: Scope.Helper, _ scope: inout Scope) throws(Refusal) -> Expr {
+            var arguments: [Expr] = []
+            for (argument, type) in zip(call.arguments, helper.types) {
+                let read = try read(argument.expression, &scope, expecting: type)
+                guard read.type == type else { throw refuse(argument, "`\(name)` takes \(type) here, not \(read.type).") }
+                arguments.append(read)
+            }
+            return .call(id, arguments, result: helper.result, at: span(call))
+        }
+        if candidates.count == 1 { return try resolve(candidates[0].0, candidates[0].1, &scope) }
+        var match: (Expr, Scope)?
+        for (id, helper) in candidates {
+            var trial = scope
+            if let result = try? resolve(id, helper, &trial) {
+                guard match == nil else { throw refuse(call, "More than one `\(name)` takes these arguments. Give the argument an explicit type.") }
+                match = (result, trial)
+            }
+        }
+        guard let (result, selected) = match else { throw refuse(call, "No `\(name)` takes these argument labels and types.") }
+        scope = selected
+        return result
+    }
+
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
         // `look($chime.heard)`: a claim reads a linked member's state. Its own code cannot.
@@ -428,7 +463,7 @@ struct ExprReader {
         }
         // `min(a, b)`, `max(a, b)` and `abs(x)`, unless the model has a function of that name.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), let op = Subset.free[callee.baseName.text],
-            scope.function(callee.baseName.text) == nil {
+            scope.functions(callee.baseName.text).isEmpty {
             let wanted = op == .intAbsolute ? 1 : 2
             guard call.trailingClosure == nil, call.arguments.count == wanted, call.arguments.allSatisfy({ $0.label == nil }) else {
                 throw refuse(call, "`\(callee.baseName.text)` takes \(wanted == 1 ? "one `Int`" : "two `Int`s") in the subset.")
@@ -455,22 +490,8 @@ struct ExprReader {
             let owner = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, ["self", "Self"].contains(owner) {
             own = access.declName.baseName.text
         }
-        if let name = LibraryReader.name(call, owner: scope.library), scope.function(name) != nil { own = name }
-        if let own {
-            guard let (id, helper) = scope.function(own), let labels = helper.labels, call.trailingClosure == nil else {
-                throw refuse(call.calledExpression, "`\(own)` is not a function of this model that returns a value.")
-            }
-            guard call.arguments.map({ $0.label?.text }) == labels else {
-                throw refuse(call, "`\(own)` is called as `\(own)(\(labels.map { "\($0 ?? "_"):" }.joined()))`.")
-            }
-            var arguments: [Expr] = []
-            for (argument, type) in zip(call.arguments, helper.types) {
-                let read = try read(argument.expression, &scope, expecting: type)
-                guard read.type == type else { throw refuse(argument, "`\(own)` takes \(type) here, not \(read.type).") }
-                arguments.append(read)
-            }
-            return .call(id, arguments, result: helper.result, at: at)
-        }
+        if let name = LibraryReader.name(call, owner: scope.library), !scope.functions(name).isEmpty { own = name }
+        if let own { return try helperCall(own, call, &scope) }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }

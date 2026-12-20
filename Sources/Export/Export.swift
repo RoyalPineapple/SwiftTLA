@@ -3,12 +3,16 @@ import SwiftTLACheckedModel
 /// A model as a TLA+ module and the configuration that tells TLC what to check.
 public struct ExportedModule: Sendable, Equatable {
     public let tla: String
-    public let configuration: String
+    package let checks: ExportedConfiguration
+    package let identifiers: ExportedNames
+    /// The module each INSTANCE declaration needs, indexed by the instance operator.
+    package let imports: [TLAName: ExportedModule]
+    public var configuration: String { checks.configuration }
     /// TLC stops at its first counterexample. Search for each witness separately.
-    public let reachability: [String: String]
+    public var reachability: [String: String] { checks.reachability }
     /// The Swift name behind each TLA+ variable and action, as JSON: what a tool comparing
     /// TLC's states with the Swift checker's reads, so that names are decided here only.
-    public let names: String
+    public var names: String { identifiers.json }
     /// Whether the module declares the model value `None`, which a module that instantiates it
     /// must then declare too.
     let declaresNone: Bool
@@ -26,7 +30,9 @@ extension Model {
         if !settings.isEmpty { declarations.append(.constants(names.settings)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
-        var invariants: [TLAName] = []
+        // A process waiting with no possible turn is stuck. An action can wait for a caller.
+        var checks = ExportedConfiguration(names, checksDeadlock: !processes.isEmpty)
+        var imports: [TLAName: ExportedModule] = [:]
         // What must hold of the settings for the constants and starting values to exist at all.
         var assumed: [TLA] = []
         for (index, constant) in constants.enumerated() {
@@ -41,19 +47,7 @@ extension Model {
             guard written.insert(index).inserted else { return }
             let helper = helpers[index]
             for called in helper.value.calledHelpers.sorted() { try write(called) }
-            let parameters = names.helperParameters[index]
-            let recursive = helper.value.calledHelpers.contains(index)
-            if recursive {
-                declarations.append(.recursive(names.helpers[index], arity: parameters.count))
-                translate.helperTraps[index] = true
-            }
-            let value = try translate.expression(helper.value, .init(parameters: parameters.map { .name($0) }))
-            declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
-            if let defined = value.defined {
-                if recursive { declarations.append(.recursive(names.helpersDefined[index], arity: parameters.count)) }
-                declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
-            }
-            translate.helperTraps[index] = value.defined != nil
+            declarations += try translate.helper(index)
         }
         for index in helpers.indices { try write(index) }
         // With one variable, `vars` would only rename it.
@@ -100,7 +94,7 @@ extension Model {
             }
             if let defined {
                 declarations.append(.define(names.actionsDefined[index], as: defined))
-                invariants.append(names.actionsDefined[index])
+                checks.invariants.append(names.actionsDefined[index])
             }
             steps.append(step)
             switch action.fairness {
@@ -138,8 +132,6 @@ extension Model {
         let behaviour = [.name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables))] + fairness
         declarations.append(.define(names.specification, as: behaviour.dropFirst().reduce(behaviour[0]) { .infix(.and, $0, $1) }))
 
-        var constraints: [TLAName] = []
-        var actionConstraints: [TLAName] = []
         var actionProperties: [TLAName] = []
         for (index, claim) in claims.enumerated() {
             let next: [TLA] = claim.role == .actionConstraint ? names.fields.map { .prime(.name($0)) } : []
@@ -153,17 +145,23 @@ extension Model {
                 } else if claim.role == .assumption {
                     declarations.append(.assume(.name(names.claimsDefined[index])))
                 } else {
-                    invariants.append(names.claimsDefined[index])
+                    checks.invariants.append(names.claimsDefined[index])
+                    if claim.role == .invariant || claim.role == .reachable {
+                        checks.definedness[names.claimsDefined[index]] = names.claims[index]
+                    }
                 }
             }
             declarations.append(.define(names.claims[index], as: condition.tla))
             switch claim.role {
             case .assumption: declarations.append(.assume(.name(names.claims[index])))
-            case .invariant: invariants.append(names.claims[index])
-            case .constraint: constraints.append(names.claims[index])
-            case .actionConstraint: actionConstraints.append(names.claims[index])
+            case .invariant:
+                checks.claims[names.claims[index]] = .invariant
+                checks.invariants.append(names.claims[index])
+            case .constraint: checks.constraints.append(names.claims[index])
+            case .actionConstraint: checks.actionConstraints.append(names.claims[index])
             case .reachable:
                 guard let probe = names.unreached[index] else { throw ExportDefect("missing reachability probe") }
+                checks.claims[names.claims[index]] = .reachable(probe: probe)
                 declarations.append(.define(probe, as: .prefix(.not, .name(names.claims[index]))))
             }
         }
@@ -184,7 +182,7 @@ extension Model {
         }
         if !takers.isEmpty {
             declarations.append(.define(names.unaccepted, as: .conjunction(takers)))
-            invariants.append(names.unaccepted)
+            checks.invariants.append(names.unaccepted)
         }
         for (index, temporal) in temporals.enumerated() {
             let parameters = names.temporalParameters[index]
@@ -213,8 +211,10 @@ extension Model {
             }
             if let defined {
                 declarations.append(.define(names.temporalsDefined[index], as: defined))
-                invariants.append(names.temporalsDefined[index])
+                checks.invariants.append(names.temporalsDefined[index])
+                checks.definedness[names.temporalsDefined[index]] = names.temporals[index]
             }
+            checks.claims[names.temporals[index]] = .temporal
             declarations.append(.define(names.temporals[index], as: formula))
         }
         // A refinement: the target's own module, its settings and variables replaced by what this
@@ -230,16 +230,20 @@ extension Model {
                 defined.append(translated.defined)
             }
             // The target's own `None` is this module's.
-            if try target.exported().declaresNone {
+            let imported = try target.exported()
+            imports[names.refinementTargets[index]] = imported
+            if imported.declaresNone {
                 translate.needsNone()
                 substitutions.append((Prelude.none, .name(Prelude.none)))
             }
             if let defined = Defined.all(defined) {
                 declarations.append(.define(names.refinementsDefined[index], as: defined))
-                invariants.append(names.refinementsDefined[index])
+                checks.invariants.append(names.refinementsDefined[index])
+                checks.definedness[names.refinementsDefined[index]] = names.refinements[index]
             }
             declarations.append(.instance(names.refinementTargets[index], of: targetNames.module, with: substitutions))
             let instance = names.refinementTargets[index]
+            checks.claims[names.refinements[index]] = .refinement(instance: instance, behavior: refinement.behavior)
             let property: TLA
             switch refinement.behavior {
             case .specification:
@@ -268,13 +272,12 @@ extension Model {
         if translate.usesNone { declarations.insert(.constants([Prelude.none]), at: 0) }
         let extending = translate.modules.sorted().map { TLAName($0.rawValue)! }
         let module = TLAModule(name: names.module, extending: extending, declarations)
-        var configuration = ["SPECIFICATION \(names.specification.text)"]
-        if translate.usesNone { configuration.append("CONSTANT \(Prelude.none.text) = \(Prelude.none.text)") }
+        if translate.usesNone { checks.constants.append(.init(name: Prelude.none, value: Prelude.none.text)) }
         // A setting with a value is fixed for this run of TLC. One without is left to whoever
         // runs TLC, and the configuration says so.
         for (index, setting) in settings.enumerated() {
             guard let value = setting.value else {
-                configuration.append("\\* CONSTANT \(names.settings[index].text) = (give a value)")
+                checks.constants.append(.init(name: names.settings[index], value: nil))
                 continue
             }
             guard value.isConfigurationValue else {
@@ -283,41 +286,12 @@ extension Model {
             var traps: [TLA] = []
             let written = try translate.fixed(value, &traps)
             guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
-            configuration.append("CONSTANT \(names.settings[index].text) = \(written.text)")
+            checks.constants.append(.init(name: names.settings[index], value: written.text))
         }
-        configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
-        configuration += (names.temporals + names.refinements + actionProperties).map { "PROPERTY \($0.text)" }
-        configuration += constraints.map { "CONSTRAINT \($0.text)" }
-        configuration += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
-        var reachability: [String: String] = [:]
-        for (index, probe) in names.unreached {
-            reachability[names.claims[index].text] = (configuration + ["INVARIANT \(probe.text)", "CHECK_DEADLOCK FALSE"])
-                .joined(separator: "\n") + "\n"
-        }
-        // An action that is not possible is a caller waiting, not a stuck machine. A process that
-        // waits while nothing can happen is stuck.
-        configuration.append(processes.isEmpty ? "CHECK_DEADLOCK FALSE" : "CHECK_DEADLOCK TRUE")
-        func table(_ pairs: [(TLAName, Name)]) -> String {
-            pairs.sorted { $0.0.text < $1.0.text }.map { "    \(quoted($0.0.text)): \(quoted($0.1.swift))" }.joined(separator: ",\n")
-        }
-        func quoted(_ text: String) -> String {
-            "\"" + text.flatMap { $0 == "\"" || $0 == "\\" ? ["\\", $0] : [$0] } + "\""
-        }
-        let listing = """
-            {
-              "module": \(quoted(names.module.text)),
-              "variables": {
-            \(table(Array(zip(names.fields, fields.map(\.name)))))
-              },
-              "actions": {
-            \(table(Array(zip(names.actions, actions.map(\.name)))))
-              }
-            }
-
-            """
-        return ExportedModule(
-            tla: module.text, configuration: configuration.joined(separator: "\n") + "\n", reachability: reachability,
-            names: listing, declaresNone: translate.usesNone)
+        checks.invariants.append(names.typeInvariant)
+        checks.properties = names.temporals + names.refinements + actionProperties
+        return ExportedModule(tla: module.text, checks: checks, identifiers: ExportedNames(names, self),
+            imports: imports, declaresNone: translate.usesNone)
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest

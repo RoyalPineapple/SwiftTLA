@@ -12,7 +12,7 @@ final class Translator {
 
     /// Whether each helper written so far can trap, by position. `Export` writes helpers before
     /// their callers and records each one here.
-    var helperTraps: [Int: Bool] = [:]
+    private var helperTraps: [Int: Bool] = [:]
     /// The fields each helper reads, itself or through the helpers it calls.
     private let reads: [Set<Int>]
 
@@ -32,6 +32,99 @@ final class Translator {
         self.reads = reads
     }
 
+    /// A recursive call cannot inline its own body after an assignment. Pass the fields
+    /// it reads explicitly so every recursive call sees the state at the original call.
+    private struct RecursiveHelper {
+        let rule: Model.Helper.Recursion
+        let fields: [(id: Int, name: TLAName)]
+        let auxiliary: TLAName?
+    }
+    private var recursive: [Int: RecursiveHelper] = [:]
+
+    func helper(_ index: Int) throws(ExportDefect) -> [TLADeclaration] {
+        let helper = model.helpers[index]
+        var parameters = names.helperParameters[index]
+        var scope = Scope(parameters: parameters.map { .name($0) })
+        var declarations: [TLADeclaration] = []
+        if let rule = helper.recursion(at: index) {
+            let fields = reads[index].sorted().map { (id: $0, name: fresh("current_" + names.fields[$0].text)) }
+            let auxiliary: TLAName? = switch rule {
+            case .lookup: fresh("visited")
+            case .doubling: fresh("remaining")
+            default: nil
+            }
+            recursive[index] = RecursiveHelper(rule: rule, fields: fields, auxiliary: auxiliary)
+            scope.caller = index
+            for field in fields {
+                scope.assigned[field.id] = .name(field.name)
+                parameters.append(field.name)
+            }
+            if let auxiliary { parameters.append(auxiliary) }
+            declarations.append(.recursive(names.helpers[index], arity: parameters.count))
+            helperTraps[index] = true
+        }
+        let value = try expression(helper.value, scope)
+        declarations.append(.define(names.helpers[index], parameters: parameters, as: value.tla))
+        if let defined = value.defined {
+            if recursive[index] != nil { declarations.append(.recursive(names.helpersDefined[index], arity: parameters.count)) }
+            declarations.append(.define(names.helpersDefined[index], parameters: parameters, as: defined))
+        }
+        helperTraps[index] = value.defined != nil
+        return declarations
+    }
+
+    private func recursiveCall(
+        _ index: Int, _ helper: RecursiveHelper, _ parts: [Translated], _ scope: Scope
+    ) throws(ExportDefect) -> Translated {
+        var next = parts.map(\.tla)
+        next += helper.fields.map { scope.assigned[$0.id] ?? .name(names.fields[$0.id]) }
+        var conditions = parts.map(\.defined)
+        var progress: TLA?
+        if scope.caller == index {
+            let current = scope.parameters
+            switch helper.rule {
+            case .subtree: break
+            case .step(let position, let ascending, let bound):
+                let limit = try expression(bound, scope)
+                conditions.append(limit.defined)
+                progress = .infix(ascending ? .less : .greater, current[position], limit.tla)
+            case .split(let lower, let upper):
+                let contained = TLA.infix(.and, .infix(.lessOrEqual, current[lower], next[lower]),
+                    .infix(.lessOrEqual, next[upper], current[upper]))
+                let smaller = TLA.infix(.or, .infix(.less, current[lower], next[lower]), .infix(.less, next[upper], current[upper]))
+                progress = .infix(.and, .infix(.lessOrEqual, next[lower], next[upper]), .infix(.and, contained, smaller))
+            case .doubling(let position):
+                guard let remaining = helper.auxiliary else { throw ExportDefect("missing bound for doubling") }
+                progress = .infix(.and, .infix(.greater, .name(remaining), .int(0)), .infix(.notEqual, current[position], .int(0)))
+                next.append(.infix(.minus, .name(remaining), .int(1)))
+            case .lookup(let positions):
+                guard let visited = helper.auxiliary else { throw ExportDefect("missing recursion path") }
+                let here = TLA.tuple(positions.map { current[$0] })
+                let path = TLA.infix(.union, .name(visited), .set([here]))
+                progress = .infix(.notIn, .tuple(positions.map { next[$0] }), path)
+                next.append(path)
+            }
+        } else {
+            switch helper.rule {
+            case .lookup: next.append(.set([]))
+            case .doubling: next.append(.int(Int.bitWidth - 1))
+            default: break
+            }
+        }
+        let value = TLA.call(names.helpers[index], next)
+        let defined = TLA.call(names.helpersDefined[index], next)
+        if let progress {
+            // The action may be evaluated before the invariant. Never evaluate an
+            // unbounded call, even if TLC starts with the action.
+            modules.insert(.tlc)
+            let stopped = TLA.call(TLAName("Assert")!, [.bool(false), .string("No progress in " + names.helpers[index].text)])
+            conditions.append(.ifThenElse(progress, defined, .bool(false)))
+            return Translated(tla: .ifThenElse(progress, value, stopped), defined: Defined.all(conditions))
+        }
+        conditions.append(defined)
+        return Translated(tla: value, defined: Defined.all(conditions))
+    }
+
     /// What the names in an expression stand for at one point of a body.
     struct Scope {
         /// What each parameter of the action or helper being written stands for: its name, or
@@ -41,6 +134,7 @@ final class Translator {
         var assigned: [Int: TLA] = [:]
         /// A `let` holds its value; a bound variable is absent here and is written by name.
         var locals: [Int: TLA] = [:]
+        var caller: Int?
     }
 
     /// An expression as TLA+, and the condition under which Swift evaluates it without a trap.
@@ -182,6 +276,7 @@ final class Translator {
         case .call(let id, let arguments):
             var parts: [Translated] = []
             for argument in arguments { parts.append(try self.expression(argument, scope)) }
+            if let helper = recursive[id.index] { return try recursiveCall(id.index, helper, parts, scope) }
             let values = parts.map(\.tla)
             // A helper's definition reads the state before the step. After an assignment to a
             // field it reads, Swift sees the new value, so its body is written here instead.

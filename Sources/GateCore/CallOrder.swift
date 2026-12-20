@@ -16,7 +16,7 @@ struct HelperFacts {
                 guard seen.insert(next).inserted, helpers.indices.contains(next) else { continue }
                 guard let value = helpers[next]?.value else { canTrap = true; continue }
                 reads.formUnion(value.readFields)
-                canTrap = canTrap || value.canTrapItself
+                canTrap = canTrap || value.canTrapItself || value.calledHelpers.contains(next)
                 pending += value.calledHelpers
             }
             return HelperFacts(reads: reads, canTrap: canTrap)

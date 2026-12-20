@@ -381,11 +381,19 @@ struct ModelReader {
             _ name: String, _ labels: [String?]?, _ parameters: [(name: String, type: ModelType)], _ result: ModelType,
             _ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol, _ marks: AttributeListSyntax
         ) throws(Refusal) {
-            guard scope.member(name, at: expressions.span(node)) == nil, scope.function(name) == nil else {
-                throw expressions.refuse(node, "`\(name)` is declared twice; a function has one form in the subset.")
+            let types = parameters.map(\.type)
+            let property = scope.member(name, at: expressions.span(node)) != nil
+            let functions = scope.functions(name)
+            guard !(property && labels == nil), !functions.contains(where: { $0.1.labels == labels && $0.1.types == types }) else {
+                throw expressions.refuse(node, "`\(name)` is declared twice with the same argument labels and types.")
             }
-            scope.declare(helper: .init(name: name, labels: labels, types: parameters.map(\.type), result: result))
-            pending.append((helpers.count, body, Syntax(node), try ModelReader.rename(marks, expressions)))
+            var tla = try ModelReader.rename(marks, expressions)
+            if tla == nil, property || !functions.isEmpty {
+                let base = name.split(separator: ".").joined(separator: "_")
+                tla = base + "_function" + (functions.isEmpty ? "" : String(functions.count + 1))
+            }
+            scope.declare(helper: .init(name: name, labels: labels, types: types, result: result))
+            pending.append((helpers.count, body, Syntax(node), tla))
             helpers.append(nil)
         }
         // Each member: its helpers and claims carried in, and its starting state.
@@ -559,11 +567,11 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
-        // The only recursive calls go to children bound by a switch on an indirect enum.
+        // A bounded direct call is allowed. A cycle through another helper is not.
         for (index, _, node, _) in pending {
-            if helpers[index]?.descends(at: index) == true { continue }
             var seen: Set<Int> = []
             var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
+            if helpers[index]?.recursion(at: index) != nil { reached.removeAll { $0 == index } }
             while let next = reached.popLast() {
                 if next == index {
                     let name = scope.helpers[index].name

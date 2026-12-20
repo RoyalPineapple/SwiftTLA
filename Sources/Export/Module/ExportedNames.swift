@@ -1,0 +1,35 @@
+import SwiftTLACheckedModel
+
+/// Swift names indexed by their exact TLA+ spelling. The same mapping goes to the names file.
+package struct ExportedNames: Equatable, Sendable {
+    package let module: TLAName
+    package let variables: [TLAName: String]
+    package let actions: [TLAName: String]
+
+    init(_ names: Names, _ model: Model) {
+        module = names.module
+        variables = Dictionary(uniqueKeysWithValues: zip(names.fields, model.fields.map(\.name.swift)))
+        actions = Dictionary(uniqueKeysWithValues: zip(names.actions, model.actions.map(\.name.swift)))
+    }
+
+    var json: String {
+        func table(_ pairs: [TLAName: String]) -> String {
+            pairs.sorted { $0.key.text < $1.key.text }.map { "    \(quoted($0.key.text)): \(quoted($0.value))" }.joined(separator: ",\n")
+        }
+        func quoted(_ text: String) -> String {
+            "\"" + text.flatMap { $0 == "\"" || $0 == "\\" ? ["\\", $0] : [$0] } + "\""
+        }
+        return """
+            {
+              "module": \(quoted(module.text)),
+              "variables": {
+            \(table(variables))
+              },
+              "actions": {
+            \(table(actions))
+              }
+            }
+
+            """
+    }
+}

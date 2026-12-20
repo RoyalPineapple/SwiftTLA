@@ -6,7 +6,7 @@ import SwiftTLAGateCore
 import Testing
 
 /// The Swift checker's graph of a composed model is the graph TLC finds for its export: every
-/// state and every labeled edge, after the export's names file maps the names. TLC's graph is
+/// state and every labeled edge, using the export's declared names. TLC's graph is
 /// held to the same files in Tests/GateTests (`CheckedOutputTLCTests`), so the two agree.
 struct ComposedGraphComparisonTests {
     @Test("The Swift checker's linked doorbell is TLC's, state for state and edge for edge")
@@ -21,11 +21,6 @@ struct ComposedGraphComparisonTests {
         try compare(TallyWatcher.Machine.self, "TallyWatcher", in: "OwnedMemberExportFixtures.swift")
     }
 
-    struct NamesFile: Decodable {
-        let variables: [String: String]
-        let actions: [String: String]
-    }
-
     func compare<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String) throws
     where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
         typealias M = SystemMachine<Spec>
@@ -34,7 +29,7 @@ struct ComposedGraphComparisonTests {
         let result = Gate.check(source: try String(contentsOf: source, encoding: .utf8), file: source.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == name })
-        let names = try JSONDecoder().decode(NamesFile.self, from: Data(model.exported().names.utf8))
+        let names = try model.exported().identifiers
         let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
@@ -60,7 +55,7 @@ struct ComposedGraphComparisonTests {
 /// The Swift checker's states and steps, written as the export writes them.
 struct Rendering {
     let model: SwiftTLACheckedModel.Model
-    let names: ComposedGraphComparisonTests.NamesFile
+    let names: ExportedNames
 
     struct Unmapped: Error, CustomStringConvertible { let description: String }
 
@@ -74,7 +69,7 @@ struct Rendering {
             return value
         }
         var parts: [String] = []
-        for (variable, swift) in names.variables.sorted(by: { $0.key < $1.key }) {
+        for (variable, swift) in names.variables.sorted(by: { $0.key.text < $1.key.text }) {
             guard let field = model.fields.first(where: { $0.name.swift == swift }) else { throw Unmapped(description: swift) }
             let role = swift.hasPrefix("$") ? String(swift.dropFirst().prefix { $0 != "." }) : swift
             let text: String
@@ -90,7 +85,7 @@ struct Rendering {
             } else {
                 text = render(try take(SystemFormalNames.variableName(role: "self", field: swift)))
             }
-            parts.append("\(variable)=\(text)")
+            parts.append("\(variable.text)=\(text)")
         }
         // Whatever else the Swift checker holds must be what the export leaves out: outputs, and
         // none are waiting between steps.
@@ -121,7 +116,7 @@ struct Rendering {
             } else {
                 checker = swift
             }
-            if checker == label { return tla }
+            if checker == label { return tla.text }
         }
         throw Unmapped(description: "no TLA+ action for the Swift step `\(label)`")
     }
