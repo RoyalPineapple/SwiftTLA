@@ -28,8 +28,14 @@ extension LinkedExpansion {
         return [
             "private var _\(raw: name): \(raw: type)",
             """
+            /// The mark of the model's own part, which sends through the door: set by a step of the model's own.
+            private var _swiftTLASender_\(raw: name): SwiftTLA.TLAValue.IntegerLiteralType = 1
+            """,
+            """
             /// The front door of the `@Linked` member `\(raw: name)`: send it actions; a claim reads it with `look`.
-            var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { SwiftTLA.LinkedDoor(_\(raw: name), role: \(literal: name)) }
+            var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> {
+                SwiftTLA.LinkedDoor(_\(raw: name), role: \(literal: name), sender: _swiftTLASender_\(raw: name))
+            }
             """
         ]
     }

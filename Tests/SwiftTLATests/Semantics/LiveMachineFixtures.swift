@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Models an application runs with `send` and `connect`: one with members and a wire, and one without members whose
+// Models an application runs with `send` and `connect`: one with a linked member, and one without members whose
 // process changes its state after an output.
 
 @Effects enum DoorButtonOut: Hashable, Sendable {
@@ -41,18 +41,38 @@ struct Chime {
     }
 }
 
-/// A button wired to a chime on a wire that holds one message. Both the click and the ring leave the model.
-@TLAModel
+@Effects enum DoorbellOut: Hashable, Sendable {
+    case clicked
+    case rang(count: Int)
+}
+
+/// A button and a linked chime, whose door holds one message. Both the click and the ring leave the model.
+@TLAModel(effects: DoorbellOut.self)
 struct Doorbell {
     @Owned private(set) var button = DoorButton()
-    @Owned private(set) var chime = Chime()
+    @Linked var chime = Chime()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.button, .pressed, to: \.chime, .ring)
-        Passthrough(\.button, .press)
-        Passthrough(\.button, .clicked)
-        Passthrough(\.chime, .mute)
-        Passthrough(\.chime, .rang)
+    @Action mutating func press() throws {
+        try button.press()
+    }
+
+    @Action mutating func mute() throws {
+        try $chime.send(.mute)
+    }
+
+    @Outputs(of: \Self.button)
+    private mutating func buttonSaid(_ output: DoorButtonOut) throws {
+        switch output {
+        case .clicked: effects.clicked()
+        case .pressed: try $chime.send(.ring)
+        }
+    }
+
+    @Outputs(of: \Self.$chime)
+    private mutating func chimeSaid(_ output: ChimeOut) {
+        switch output {
+        case .rang(let count): effects.rang(count: count)
+        }
     }
 }
 

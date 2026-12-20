@@ -7,10 +7,11 @@ struct LiveMachineTests {
     @Test("Send on a model with members returns the outputs that leave it, in the order its steps made them")
     func wiredSendReturnsTopOutputsInOrder() throws {
         var machine = try Doorbell.Machine.makeMachine()
-        // The press clicks (the input step), then the wire delivers to the chime, which rings (an inside step).
-        #expect(try machine.send(.press) == [.clicked(()), .rang(1)])
-        #expect(try machine.send(.press) == [.clicked(()), .rang(2)])
-        #expect(try machine._systemModel().chime.rings == 2)
+        // The press clicks (the input step), then the chime takes the ring at its door and rings (an inside step),
+        // and the doorbell passes its answer out (another).
+        #expect(try machine.send(.press) == [.clicked, .rang(count: 1)])
+        #expect(try machine.send(.press) == [.clicked, .rang(count: 2)])
+        #expect(look(try machine._systemModel().$chime.rings) == 2)
     }
 
     @MainActor
@@ -18,11 +19,11 @@ struct LiveMachineTests {
     func connectDeliversPerStep() throws {
         var received: [(output: Doorbell.Machine.Output, rings: Int)] = []
         let session = try Doorbell.Machine.makeMachine().connect { output, state in
-            received.append((output: output, rings: state.chime.rings))
+            received.append((output: output, rings: look(state.$chime.rings)))
         }
         try session.send(.press)
         // The click leaves before the chime rings; the ring leaves after it.
-        #expect(received.map(\.output) == [.clicked(()), .rang(1)])
+        #expect(received.map(\.output) == [.clicked, .rang(count: 1)])
         #expect(received.map(\.rings) == [0, 1])
     }
 
@@ -43,12 +44,12 @@ struct LiveMachineTests {
         #expect(received.map(\.boiling) == [false, true])
     }
 
-    @Test("A full wire refuses the input that would write to it, and nothing changes")
+    @Test("A full door refuses the input that would write to it, and nothing changes")
     func fullWireRefuses() throws {
         var machine = try Doorbell.Machine.makeMachine()
         try machine.send(.mute)
-        // The muted chime refuses the ring, so the message waits and fills the wire.
-        #expect(try machine.send(.press) == [.clicked(())])
+        // The muted chime refuses the ring, so the message waits and fills the door.
+        #expect(try machine.send(.press) == [.clicked])
         let before = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.press) }
         #expect(machine.snapshot == before)

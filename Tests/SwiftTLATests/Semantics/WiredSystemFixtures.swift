@@ -1,27 +1,48 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The phone, device and server of the wiring proposal, as three models and six wires. `PairingByHand` writes the
-/// same system by hand as one model, so the two must reach the same states.
+/// The phone, device and server of the wiring proposal, as three members and their `@Outputs` methods.
+/// `PairingByHand` writes the same system by hand as one model, so the two must reach the same states.
 ///
-/// The three models are ordinary models declared in another file. The system names each one by its type. Its outside
-/// inputs are the two actions `PairingByHand` takes from outside: the phone's `tapPair` and the server's `block`. Every
-/// effect is wired, so nothing leaves the system.
+/// The three models are ordinary models declared in another file. The model names each one by its type. Its inputs
+/// are the two actions `PairingByHand` takes from outside: the phone's `tapPair` and the server's `block`. Every output
+/// reaches another member, so nothing leaves the model.
 @TLAModel
 struct Pairing {
     @Owned private(set) var phone = Phone()
     @Owned private(set) var device = Device()
     @Owned private(set) var server = Server()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.phone, .pairRequest, to: \.device, .pairRequested)
-        Wire(\.device, .check, to: \.server, .check)
-        Wire(\.server, .allowed, to: \.device, .allowed)
-        Wire(\.server, .denied, to: \.device, .denied)
-        Wire(\.device, .accepted, to: \.phone, .paired)
-        Wire(\.device, .refused, to: \.phone, .rejected)
-        Passthrough(\.phone, .tapPair)
-        Passthrough(\.server, .block)
+    @Action mutating func tapPair() throws {
+        try phone.tapPair()
+    }
+
+    @Action mutating func block() {
+        server.block()
+    }
+
+    @Outputs(of: \Self.phone)
+    private mutating func phoneSaid(_ output: PhoneOut) throws {
+        switch output {
+        case .pairRequest: try device.pairRequested()
+        }
+    }
+
+    @Outputs(of: \Self.device)
+    private mutating func deviceSaid(_ output: DeviceOut) throws {
+        switch output {
+        case .check: try server.check()
+        case .accepted: try phone.paired()
+        case .refused: try phone.rejected()
+        }
+    }
+
+    @Outputs(of: \Self.server)
+    private mutating func serverSaid(_ output: ServerOut) throws {
+        switch output {
+        case .allowed: try device.allowed()
+        case .denied: try device.denied()
+        }
     }
 
     @Invariant var pairedMeansBound: Bool { phone.state != .paired || device.state == .bound }
@@ -29,16 +50,22 @@ struct Pairing {
     @Temporal var requestIsAnswered: TemporalProperty { .leadsTo(phone.state == .waiting, phone.state != .waiting) }
 }
 
-/// A wire that carries a value: each reading arrives as the argument of the log's action. The wire holds two readings,
-/// so both may wait at once, in the order they were sent.
+/// An output that carries a value: each reading arrives in the `@Outputs` method, which records it in the log. The
+/// queue holds two readings, so both may wait at once, in the order they were sent.
 @TLAModel
 struct MeteredLog {
     @Owned private(set) var meter = ReadingMeter()
     @Owned private(set) var log = ReadingLog()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.meter, .reading, to: \.log, ReadingLog.Action.Delivery.record, capacity: 2)
-        Passthrough(\.meter, .tick)
+    @Action mutating func tick() throws {
+        try meter.tick()
+    }
+
+    @Outputs(of: \Self.meter)
+    private mutating func meterSaid(_ output: MeterOut) {
+        switch output {
+        case .reading(let value): log.record(value: value)
+        }
     }
 
     @Reachable var bothRecorded: Bool { log.last == 2 && log.total == 3 }
@@ -47,9 +74,9 @@ struct MeteredLog {
 
 @Effects enum TickerOut: Hashable, Sendable { case tick }
 
-/// A member's own invariant is checked on every state of the system and reported under the member's role.
-/// Its members are declared inside it: a nested model is a member like any other. The ticker's action is not named
-/// `tick` like its effect: `Passthrough(\.ticker, .tick)` would name both.
+/// A member's own invariant is checked on every state of the model and reported under the member's role.
+/// Its members are declared inside it: a nested model is a member like any other. Each tick waits at the linked
+/// counter's door.
 @TLAModel
 struct TickCounting {
     @TLAModel(effects: TickerOut.self)
@@ -76,49 +103,93 @@ struct TickCounting {
     }
 
     @Owned private(set) var ticker = Ticker()
-    @Owned private(set) var counter = Counter()
+    @Linked var counter = Counter()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.ticker, .tick, to: \.counter, .increment)
-        Passthrough(\.ticker, .advance)
+    @Action mutating func advance() throws {
+        try ticker.advance()
+    }
+
+    @Outputs(of: \Self.ticker)
+    private mutating func tickerSaid(_ output: TickerOut) throws {
+        switch output {
+        case .tick: try $counter.send(.increment)
+        }
     }
 }
 
-/// `as:` gives a passed-through action and a passed-through effect a public name of the system's own.
-@TLAModel
+@Effects enum SplitOut: Hashable, Sendable { case done }
+
+/// A forwarding action and an own output give the model public names of its own: `start` and `done`.
+@TLAModel(effects: SplitOut.self)
 struct RenamedSplit {
     @Owned private(set) var splitter = Splitter()
     @Owned private(set) var left = Echo()
     @Owned private(set) var right = Echo()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.splitter, .left, to: \.left, .hear)
-        Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
-        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
-        Passthrough(\.splitter, .split, as: "start")
-        Passthrough(\.splitter, .bothBack, as: "done")
+    @Action mutating func start() throws {
+        try splitter.split()
+    }
+
+    @Outputs(of: \Self.splitter)
+    private mutating func splitterSaid(_ output: SplitterOut) {
+        switch output {
+        case .left: left.hear()
+        case .right: right.hear()
+        case .bothBack: effects.done()
+        }
+    }
+
+    @Outputs(of: \Self.left)
+    private mutating func leftSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
+    }
+
+    @Outputs(of: \Self.right)
+    private mutating func rightSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
     }
 }
 
-/// An effect the system drops on purpose: the splitter's `bothBack` leaves no output.
+/// An output the model drops on purpose: the splitter's `bothBack` leaves no output and waits in no queue.
 @TLAModel
 struct QuietSplit {
     @Owned private(set) var splitter = Splitter()
     @Owned private(set) var left = Echo()
     @Owned private(set) var right = Echo()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.splitter, .left, to: \.left, .hear)
-        Wire(\.splitter, .right, to: \.right, .hear)
-        Wire(\.left, .back, to: \.splitter, .acknowledge, as: "leftBack")
-        Wire(\.right, .back, to: \.splitter, .acknowledge, as: "rightBack")
-        Passthrough(\.splitter, .split)
-        Ignored(\.splitter, .bothBack)
+    @Action mutating func split() throws {
+        try splitter.split()
+    }
+
+    @Outputs(of: \Self.splitter)
+    private mutating func splitterSaid(_ output: SplitterOut) {
+        switch output {
+        case .left: left.hear()
+        case .right: right.hear()
+        case .bothBack: break
+        }
+    }
+
+    @Outputs(of: \Self.left)
+    private mutating func leftSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
+    }
+
+    @Outputs(of: \Self.right)
+    private mutating func rightSaid(_ output: EchoOut) {
+        switch output {
+        case .back: splitter.acknowledge()
+        }
     }
 }
 
-/// The source of a small system, for its diagnostics. `models`, `stored` and `wires` replace the defaults.
+/// The source of a small model with members, for its diagnostics. `models`, `stored` and `body` replace the defaults.
 enum WiredSystemSourceFixture {
     static let phone = """
         @TLAModel(effects: PhoneOut.self)
@@ -161,15 +232,59 @@ enum WiredSystemSourceFixture {
         @Owned private(set) var device = Device()
         """
 
-    static let wires = """
-        Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-        Wire(\\.device, .accepted, to: \\.phone, .paired)
-        Passthrough(\\.phone, .tapPair)
+    /// The phone's input, and an `@Outputs` method for each member: the phone's request reaches the device, the
+    /// device's answer the phone.
+    static let tapPair = """
+        @Action mutating func tapPair() throws { try phone.tapPair() }
         """
 
-    /// `models` are declared inside the system, `outside` beside it.
+    static let phoneSaid = """
+        @Outputs(of: \\Self.phone)
+        private mutating func phoneSaid(_ output: PhoneOut) throws {
+            switch output {
+            case .pairRequest: try device.pairRequested()
+            }
+        }
+        """
+
+    static let deviceSaid = """
+        @Outputs(of: \\Self.device)
+        private mutating func deviceSaid(_ output: DeviceOut) throws {
+            switch output {
+            case .accepted: try phone.paired()
+            }
+        }
+        """
+
+    static let body = [tapPair, phoneSaid, deviceSaid].joined(separator: "\n")
+
+    /// The same with the device linked: the request waits at its door, its answer on the wire to `deviceSaid`.
+    static let linkedStored = """
+        @Owned private(set) var phone = Phone()
+        @Linked var device = Device()
+        """
+
+    static func linkedBody(capacity: String? = nil) -> String {
+        """
+        @Action mutating func tapPair() throws { try phone.tapPair() }
+        @Outputs(of: \\Self.phone)
+        private mutating func phoneSaid(_ output: PhoneOut) throws {
+            switch output {
+            case .pairRequest: try $device.send(.pairRequested)
+            }
+        }
+        @Outputs(of: \\Self.$device\(capacity.map { ", capacity: " + $0 } ?? ""))
+        private mutating func deviceSaid(_ output: DeviceOut) throws {
+            switch output {
+            case .accepted: try phone.paired()
+            }
+        }
+        """
+    }
+
+    /// `models` are declared inside the model, `outside` beside it.
     static func source(models: [String] = [phone, device], outside: [String] = [], stored: String = stored,
-                       wires: String = wires, extra: String = "") -> String {
+                       body: String = body, extra: String = "") -> String {
         """
         import SwiftTLA
         import SwiftTLAMacros
@@ -185,9 +300,7 @@ enum WiredSystemSourceFixture {
 
             \(stored)
 
-            @Wiring var wires: Wires<Self> {
-                \(wires)
-            }
+            \(body)
 
             \(extra)
         }

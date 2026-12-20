@@ -119,13 +119,18 @@ package enum WiredSystemSyntax {
     }
 
     /// One `@Outputs(of: \.member) mutating func name(_ output: Member.Output)` method: it takes every output of the
-    /// member, as the member's typed `Output`, and runs as a step of the whole model. For an `@Owned` member the step
-    /// runs in the same run as the output; for a `@Linked` member it is in flight, a later step of the model's own.
+    /// member, as the member's typed `Output`, on the whole model. For an `@Owned` member it runs inside the step that
+    /// makes the output; for a `@Linked` member the output is in flight, and the method is a later step of its own.
     package struct Handler {
         package let memberHandle: String
         /// The method's Swift name.
         package let method: String
         package let declaration: FunctionDeclSyntax
+        /// The number of outputs that wait for the method: the `capacity:` literal, or 1.
+        package let capacity: Int
+        /// The outputs whose case of the method's `switch` only breaks: they wait in no queue and make no step, as
+        /// the member had not made them.
+        package var dropped: [String] { WiredSystemSyntax.droppedOutputs(of: declaration) }
     }
 
     /// One `Passthrough(\.member, .name)` or `Passthrough(\.member, .name, as: "publicName")` statement, or the
@@ -222,8 +227,14 @@ package enum WiredSystemSyntax {
     /// Whether `declaration` is a system: it has a `@Wiring` property.
     package static func recognizes(_ declaration: some DeclGroupSyntax) -> Bool {
         declaration.memberBlock.members.contains {
-            $0.decl.as(VariableDeclSyntax.self).map(isWiring) == true || $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true
+            $0.decl.as(VariableDeclSyntax.self).map { isWiring($0) || isMarkedMember($0) } == true
+                || $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true
         }
+    }
+
+    /// Whether `variable` carries `@Owned` or `@Linked`: a model holding one has members.
+    private static func isMarkedMember(_ variable: VariableDeclSyntax) -> Bool {
+        StructModelSyntax.attribute(named: "Owned", in: variable.attributes) != nil || isLinked(variable)
     }
 
     package static func isHandler(_ function: FunctionDeclSyntax) -> Bool {
@@ -237,10 +248,12 @@ package enum WiredSystemSyntax {
         return try system.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(isHandler).map { function in
             let form = "@Outputs(of: \\.member) mutating func name(_ output: Member.Output)"
             guard let attribute = StructModelSyntax.attribute(named: "Outputs", in: function.attributes),
-                  case .argumentList(let arguments)? = attribute.arguments, arguments.count == 1,
-                  let argument = arguments.first, argument.label?.text == "of" else {
+                  case .argumentList(let arguments)? = attribute.arguments, (1...2).contains(arguments.count),
+                  let argument = arguments.first, argument.label?.text == "of",
+                  arguments.count == 1 || arguments.last?.label?.text == "capacity" else {
                 throw SourceParseDiagnostic(message: "Write a handler as \(form).", source: function.attributes)
             }
+            let capacity = try arguments.count == 2 ? Self.capacity(arguments.last!) : 1
             // An owned member is named by its property, a linked one by its door: Swift locks a linked property.
             guard let path = keyPathMember(argument.expression, qualifiers: qualifiers),
                   let member = members.first(where: { $0.handle == (path.hasPrefix("$") ? String(path.dropFirst()) : path) })
@@ -256,6 +269,11 @@ package enum WiredSystemSyntax {
                     source: argument)
             }
             let handle = member.handle
+            if arguments.count == 2, !member.isLinked {
+                throw SourceParseDiagnostic(message: "'\(handle)' is @Owned: its outputs wait nowhere, since the method "
+                    + "takes each inside the step that makes it. Remove 'capacity:'; it is for a @Linked member's outputs, "
+                    + "which are in flight.", source: arguments.last!)
+            }
             guard handled.insert(handle).inserted else {
                 throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
                     + "output of a member: switch over it.", source: function.name)
@@ -273,8 +291,41 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "A handler is not also @\(marked): it runs when its member's output "
                     + "arrives.", source: function.attributes)
             }
-            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function)
+            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function,
+                           capacity: capacity)
         }
+    }
+
+    /// The outputs that `handler` drops: each `.name` or `.name(_)` pattern of a case of its body's one `switch` over
+    /// its parameter whose only statement is `break`. A `default:` case drops nothing: only a named output is dropped.
+    static func droppedOutputs(of handler: FunctionDeclSyntax) -> [String] {
+        guard let parameter = handler.signature.parameterClause.parameters.first,
+              let statements = handler.body?.statements, statements.count == 1,
+              let switched = statements.first?.item.as(ExpressionStmtSyntax.self)?.expression.as(SwitchExprSyntax.self)
+                ?? statements.first?.item.as(SwitchExprSyntax.self),
+              switched.subject.as(DeclReferenceExprSyntax.self)?.baseName.text
+                == (parameter.secondName ?? parameter.firstName).text else { return [] }
+        var dropped: [String] = []
+        for element in switched.cases {
+            guard let switchCase = element.as(SwitchCaseSyntax.self),
+                  case .case(let label) = switchCase.label,
+                  switchCase.statements.count == 1,
+                  switchCase.statements.first?.item.as(BreakStmtSyntax.self) != nil else { continue }
+            for item in label.caseItems where item.whereClause == nil {
+                guard let pattern = item.pattern.as(ExpressionPatternSyntax.self) else { continue }
+                var expression = pattern.expression
+                if let call = expression.as(FunctionCallExprSyntax.self) {
+                    guard call.arguments.allSatisfy({ $0.expression.is(DiscardAssignmentExprSyntax.self)
+                        || $0.expression.as(PatternExprSyntax.self)?.pattern.is(WildcardPatternSyntax.self) == true })
+                    else { continue }
+                    expression = call.calledExpression
+                }
+                if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil {
+                    dropped.append(member.declName.baseName.text)
+                }
+            }
+        }
+        return dropped
     }
 
     private static func claimKind(_ variable: VariableDeclSyntax) -> System.ClaimKind? {
@@ -330,8 +381,7 @@ package enum WiredSystemSyntax {
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
             stored.append((variable, binding, name))
         }
-        let hasHandlers = system.memberBlock.members.contains { $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true }
-        guard wirings.first != nil || hasHandlers else { return nil }
+        guard recognizes(system) else { return nil }
         // The system's own claims and its built-in checks share one property type. Swift keeps a claim's name apart
         // from the roles: both are properties of the system.
         for claim in claims where builtInCheckNames.contains(claim.name) {
@@ -877,7 +927,10 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "The action '\(function.name.text)' reads pendingDeliveries or isIdle. "
                 + "They are for the model's claims: an action does not read them.", source: function.name)
         }
-        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)).union(observedNames))
+        // A linked member's door, `$chime`, is a use of the member too: an action that sends through it runs on the
+        // whole model.
+        let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
+        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)).union(observedNames).union(doors))
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {

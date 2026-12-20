@@ -3,57 +3,45 @@
 import Testing
 
 struct WiredSystemTests {
-    @Test("The wired pairing system, with its members at file scope, reaches the states of the one written by hand")
+    @Test("The pairing model, with its members at file scope: each answer is taken inside the step that asks")
     func pairingMatchesHandWrittenSystem() throws {
-        let wired = try Pairing.Machine.ValidationScenario.run("pairing", checking: Set(Pairing.Machine.Property.allCases))
+        let report = try Pairing.Machine.ValidationScenario.run("pairing", checking: Set(Pairing.Machine.Property.allCases))
             .checkReport(maximumStates: 100_000)
-        guard case .exhausted(let graph) = wired.outcome else {
-            Issue.record("exploration did not finish without a finding:\n\(wired)")
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        #expect(wired.description.contains("pairedMeansBound"))
-        let byHand = try PairingByHand.Machine.ValidationScenario.run("pairing",
-            checking: Set(PairingByHand.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
-        guard case .exhausted(let handGraph) = byHand.outcome else {
-            Issue.record("the hand-written system did not finish:\n\(byHand)")
-            return
-        }
+        #expect(report.description.contains("pairedMeansBound"))
+        // The hand count. Every member is owned, so a tap runs the request, the check, the server's answer and the
+        // device's answer inside one step: the phone ends paired with the device bound, or, when the server is
+        // blocked, idle again with the device free. A state is (phone, device, blocked): (idle, free, no),
+        // (paired, bound, no), (idle, free, yes), (paired, bound, yes): 4. Transitions: from the start `tapPair` and
+        // `block`; from paired and not blocked `block` (the paired phone refuses `tapPair`); from idle and blocked
+        // `tapPair` and `block`, each back to the same state; from paired and blocked `block`: 6.
         let edges = graph.transitions.values.reduce(0) { $0 + $1.count }
-        let handEdges = handGraph.transitions.values.reduce(0) { $0 + $1.count }
-        #expect(graph.transitions.count == 14)
-        #expect(edges == 26)
-        #expect(graph.transitions.count == handGraph.transitions.count)
-        #expect(edges == handEdges)
-
-        func projected(_ fields: [String: TLAValue], _ names: [String]) -> String {
-            names.map { fields[$0].map { "\($0)" } ?? "?" }.joined(separator: "/")
-        }
+        #expect(graph.transitions.count == 4)
+        #expect(edges == 6)
         let states = try Set(graph.transitions.keys.map { snapshot in
             let projection = try graph.formalProjection(of: snapshot)
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
-            return projected(fields, ["phoneState", "deviceState", "serverBlocked"])
+            return ["phoneState", "deviceState", "serverBlocked"].map { fields[$0].map { "\($0)" } ?? "?" }
+                .joined(separator: "/")
         })
-        let handStates = try Set(handGraph.transitions.keys.map { snapshot in
-            let projection = try handGraph.formalProjection(of: snapshot)
-            let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
-            return projected(fields, ["phone", "device", "blocked"])
-        })
-        #expect(states == handStates)
+        #expect(states.count == 4, "\(states)")
     }
 
-    @Test("A wire carries the effect's value to the receiving action, in the order it was sent")
+    @Test("An output carries its value to the @Outputs method, in the step that makes it")
     func payloadWire() throws {
-        let initial = try MeteredLog.Interleaving.makeMachine()
-        var path = initial
-        try #require(try !path.isEnabled(.deliver_meter_reading))
+        var path = try MeteredLog.Interleaving.makeMachine()
         try path.step(.tick)
+        #expect(try path._systemModel().log.last == 1)
         try path.step(.tick)
-        try path.step(.deliver_meter_reading)
-        try path.step(.deliver_meter_reading)
-        #expect(try !path.isEnabled(.deliver_meter_reading))
+        let model = try path._systemModel()
+        #expect(model.log.last == 2 && model.log.total == 3)
 
-        let report = try initial.checkReport(properties: [.bothRecorded], checkDeadlock: false, maximumStates: 1_000)
-        guard case .reached? = report.goals[.bothRecorded] else {
+        let report = try MeteredLog.Interleaving.makeMachine().checkReport(properties: [.bothRecorded, .inOrder],
+            checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted = report.outcome, case .reached? = report.goals[.bothRecorded] else {
             Issue.record("the log never stored both readings in order:\n\(report)")
             return
         }
@@ -71,30 +59,27 @@ struct WiredSystemTests {
         #expect(report.description.contains("counter.belowTwo"))
     }
 
-    @Test("as: gives a passed-through action and a passed-through effect the system's own names")
+    @Test("A forwarding action and an own output give the model public names of its own")
     func renamedPassthroughs() throws {
-        var system = try RenamedSplit.Interleaving.makeMachine()
+        let system = try RenamedSplit.Interleaving.makeMachine()
         #expect(try system.isEnabled(.start))
-        let outputs = try system.send(.start)
-        #expect(outputs == [.done(())])
         #expect(try system.formalCall(for: .start).name == "start")
     }
 
-    @Test("An ignored effect is dropped, and a passed-through effect leaves the system in the same step")
+    @Test("A case that only breaks drops the output, and an own output leaves the model in the step that makes it")
     func ignoredEffectLeavesNoOutput() throws {
         var quiet = try QuietSplit.Interleaving.makeMachine()
         #expect(try quiet.send(.split).isEmpty)
-        #expect(quiet.snapshot.queues.allSatisfy { $0.isEmpty })
+        let model = try quiet._systemModel()
+        #expect(model.splitter.acknowledged == 2 && model.left.heard == 1 && model.right.heard == 1)
 
-        // The splitter's second acknowledgement is the step that sends `bothBack`: the output is that step's.
-        var loud = try SplitAndEcho.Interleaving.makeMachine()
-        try loud.step(.split)
-        try loud.step(.deliver_splitter_left)
-        try loud.step(.deliver_splitter_right)
-        try loud.step(.deliver_left_back)
-        var context = CheckingContext(registers: SplitAndEcho.Interleaving.CheckingRegisters())
-        let last = try loud.steps(checking: &context).filter { $0.action == .deliver_right_back }
-        #expect(last.map { $0.outputs.map(\.signature) } == [["bothBack()"]])
+        // The splitter's two outputs, the echoes' answers and the splitter's `bothBack` are all taken inside the step
+        // of `start`, whose output is the model's own `done`.
+        var renamed = try RenamedSplit.Interleaving.makeMachine()
+        var context = CheckingContext(registers: RenamedSplit.Interleaving.CheckingRegisters())
+        let start = try renamed.steps(checking: &context).filter { $0.action == .start }
+        #expect(start.map { $0.outputs.map(\.signature) } == [["done()"]])
+        #expect(try renamed.send(.start) == [.done])
     }
 
     // MARK: - Diagnostics
@@ -123,30 +108,19 @@ struct WiredSystemTests {
             ("Client.swift", "@main struct Client { static func main() {} }")], run: false)
     }
 
-    @Test("A system reads, and compiling it to one formal model is reported as not supported yet")
+    @Test("A model with members reads, and compiling it to one formal model is reported as not supported yet")
     func defaultSourceReads() {
         expectDiagnostic(WiredSystemSourceFixture.source(), "is not supported yet")
     }
 
-    @Test("A member model may be declared outside the system")
+    @Test("A member model may be declared outside the model")
     func memberDeclaredOutside() {
         expectDiagnostic(WiredSystemSourceFixture.source(models: [WiredSystemSourceFixture.phone],
             outside: [WiredSystemSourceFixture.device]), "is not supported yet")
     }
 
-    @Test("A system whose members are declared in another file runs in a client")
+    @Test("A model whose members are declared in another file runs in a client")
     func membersInAnotherFile() throws {
-        let members = """
-            import SwiftTLA
-            import SwiftTLAMacros
-
-            @Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
-            @Effects enum DeviceOut: Hashable, Sendable { case accepted }
-
-            \(WiredSystemSourceFixture.phone)
-
-            \(WiredSystemSourceFixture.device)
-            """
         let system = """
             import SwiftTLA
             import SwiftTLAMacros
@@ -155,9 +129,7 @@ struct WiredSystemTests {
             struct Linked {
                 \(WiredSystemSourceFixture.stored)
 
-                @Wiring var wires: Wires<Self> {
-                    \(WiredSystemSourceFixture.wires)
-                }
+                \(WiredSystemSourceFixture.body)
             }
             """
         let client = """
@@ -171,42 +143,34 @@ struct WiredSystemTests {
                 }
             }
             """
-        let result = try runExternalGeneratedConsumer(files: [("Members.swift", members), ("System.swift", system),
+        let result = try runExternalGeneratedConsumer(files: [("Members.swift", Self.membersFile), ("System.swift", system),
             ("Client.swift", client)])
         #expect(result.status == 0, "\(result.output)")
-        // The device never leaves `checking`, so the second request waits for ever: the client must find that.
-        #expect(result.output.contains("5 distinct states"), "\(result.output)")
+        // The tap, the device's check and the phone's pairing are one step. The device never leaves `checking`, so a
+        // second tap is refused inside its step and nothing else can run: the client must find that, after 2 states.
+        #expect(result.output.contains("2 distinct states"), "\(result.output)")
         #expect(result.output.contains("DEADLOCK"), "\(result.output)")
     }
 
-    @Test("Rule 1, checked by Swift: a wire names an action of the receiver")
-    func wireToUnknownAction() throws {
-        let result = try typeCheck(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .sleep)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            """))
+    @Test("Checked by Swift: an @Outputs method calls an action the member has")
+    func handlerCallsUnknownAction() throws {
+        let result = try typeCheck(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair, """
+            @Outputs(of: \\Self.phone)
+            private mutating func phoneSaid(_ output: PhoneOut) throws {
+                switch output {
+                case .pairRequest: try device.sleep()
+                }
+            }
+            """, WiredSystemSourceFixture.deviceSaid].joined(separator: "\n")))
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("error:") && result.output.contains("sleep"), "\(result.output)")
     }
 
-    @Test("Rule 1, checked by Swift: a wire's payload matches the receiving action's parameters")
-    func wireWithMismatchedPayload() throws {
-        let result = try typeCheck(WiredSystemSourceFixture.source(
-            models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, WiredSystemSourceFixture.logger],
-            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var logger = Logger()",
-            wires: """
-            Wire(\\.phone, .pairRequest, to: \\.logger, Logger.Action.Delivery.record)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            """))
-        #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:"), "\(result.output)")
-    }
-
-    @Test("Checked by Swift: a member declared elsewhere with a Configuration is not a system member")
+    @Test("Checked by Swift: a member declared elsewhere with a Configuration is built with its fields")
     func outsideMemberWithConfiguration() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
-            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"))
+            extra: "@Action mutating func finish() throws { try worker.finish() }"))
         // The member cannot be made without its Configuration, and Swift says so first.
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("missing argument for parameter 'limit'"), "\(result.output)")
@@ -225,7 +189,7 @@ struct WiredSystemTests {
         }
         """
 
-    /// The members of the default system in a file of their own, so that the system cannot read them.
+    /// The members of the default model in a file of their own, so that the model cannot read them.
     private static let membersFile = """
         import SwiftTLA
         import SwiftTLAMacros
@@ -238,8 +202,8 @@ struct WiredSystemTests {
         \(WiredSystemSourceFixture.device)
         """
 
-    /// A system of the members in `membersFile`, with `wires`, and a client that uses it with `client`.
-    private func typeCheckAcrossFiles(wires: String, client: String = "") throws -> (status: Int32, output: String) {
+    /// A model of the members in `membersFile`, with `body`, and a client that uses it with `client`.
+    private func typeCheckAcrossFiles(body: String, client: String = "") throws -> (status: Int32, output: String) {
         let system = """
             import SwiftTLA
             import SwiftTLAMacros
@@ -248,9 +212,7 @@ struct WiredSystemTests {
             struct Linked {
                 \(WiredSystemSourceFixture.stored)
 
-                @Wiring var wires: Wires<Self> {
-                    \(wires)
-                }
+                \(body)
             }
             """
         let main = """
@@ -266,25 +228,36 @@ struct WiredSystemTests {
             ("Client.swift", main)], run: false)
     }
 
-    @Test("Checked by Swift: a wiring names every effect of every member, also of a member declared in another file")
+    @Test("Checked by Swift: an @Outputs method's switch names every output, also of a member in another file")
     func forgottenEffect() throws {
-        let result = try typeCheckAcrossFiles(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Passthrough(\\.phone, .tapPair)
-            """)
+        let result = try typeCheckAcrossFiles(body: [WiredSystemSourceFixture.tapPair, WiredSystemSourceFixture.phoneSaid,
+            """
+            @Outputs(of: \\Self.device)
+            private mutating func deviceSaid(_ output: DeviceOut) {
+                switch output {
+                }
+            }
+            """].joined(separator: "\n"))
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:") && result.output.contains("_EveryEffect")
-            && result.output.contains("'accepted'"), "\(result.output)")
+        #expect(result.output.contains("error:") && result.output.contains("accepted"), "\(result.output)")
     }
 
-    @Test("Checked by Swift: an action that no Passthrough names cannot be sent from outside")
-    func actionNotPassedThrough() throws {
-        let passed = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
+    @Test("Checked by Swift: a member with outputs has an @Outputs method, reported at the member")
+    func memberWithoutHandler() throws {
+        let result = try typeCheck(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
+            WiredSystemSourceFixture.phoneSaid].joined(separator: "\n")))
+        #expect(result.status != 0, "\(result.output)")
+        #expect(result.output.contains("System.swift:") && result.output.contains("accepted"), "\(result.output)")
+    }
+
+    @Test("Checked by Swift: only the model's own actions are its inputs")
+    func actionNotForwarded() throws {
+        let passed = try typeCheckAcrossFiles(body: WiredSystemSourceFixture.body, client: """
             var system = try Linked.Interleaving.makeMachine()
             try system.step(.tapPair)
             """)
         #expect(passed.status == 0, "\(passed.output)")
-        let result = try typeCheckAcrossFiles(wires: WiredSystemSourceFixture.wires, client: """
+        let result = try typeCheckAcrossFiles(body: WiredSystemSourceFixture.body, client: """
             var system = try Linked.Interleaving.makeMachine()
             try system.step(.paired)
             """)
@@ -292,69 +265,39 @@ struct WiredSystemTests {
         #expect(result.output.contains("error:") && result.output.contains("paired"), "\(result.output)")
     }
 
-    @Test("Checked by Swift: a passed-through effect is no action of the system")
-    func effectIsNoAction() throws {
-        let result = try typeCheckAcrossFiles(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Passthrough(\\.device, .accepted, as: "linked")
-            Passthrough(\\.phone, .tapPair)
-            """, client: """
-            var system = try Linked.Interleaving.makeMachine()
-            try system.step(.linked)
-            """)
-        #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error:"), "\(result.output)")
+    @Test("A member has one @Outputs method")
+    func twoHandlers() {
+        expectDiagnostic(WiredSystemSourceFixture.source(extra: """
+            @Outputs(of: \\Self.device)
+            private mutating func deviceAgain(_ output: DeviceOut) {
+                switch output {
+                case .accepted: break
+                }
+            }
+            """), "'device' already has an @Outputs method")
     }
 
-    @Test("A public name is used once in a system")
-    func duplicatePublicName() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: WiredSystemSourceFixture.wires + """
-
-            Passthrough(\\.phone, .paired, as: "tapPair")
-            """), "is used twice")
-    }
-
-    @Test("The name given with as: is a Swift identifier")
-    func invalidPublicName() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            Passthrough(\\.phone, .tapPair, as: "tap pair")
-            """), "is not a valid Swift identifier")
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            Passthrough(\\.phone, .tapPair, as: "default")
-            """), "is not a valid Swift identifier")
-    }
-
-    @Test("An effect is named in one line of the wiring")
-    func effectNamedInTwoWords() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: WiredSystemSourceFixture.wires + """
-
-            Ignored(\\.device, .accepted)
-            """), "is already named in the wiring")
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Passthrough(\\.device, .accepted)
-            Ignored(\\.device, .accepted)
-            Passthrough(\\.phone, .tapPair)
-            """), "is already named in the wiring")
-    }
-
-    @Test("Rule 2: an effect has at most one wire")
-    func effectWiredTwice() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            """), "An effect has at most one wire")
-    }
-
-    @Test("A stored property that no wiring line names, in a model without actions of its own, is reported")
-    func storedPropertyWithoutAction() {
-        expectDiagnostic(WiredSystemSourceFixture.source(
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0"), "'count' is not named in the wiring")
+    @Test("An @Outputs method takes one output, returns nothing and is not async")
+    func handlerForm() {
+        expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
+            WiredSystemSourceFixture.phoneSaid, """
+            @Outputs(of: \\Self.device)
+            private mutating func deviceSaid(_ output: DeviceOut, again: Bool) {}
+            """].joined(separator: "\n")), "one parameter, the member's output")
+        expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
+            WiredSystemSourceFixture.phoneSaid, """
+            @Outputs(of: \\Self.device)
+            private mutating func deviceSaid(_ output: DeviceOut) async {}
+            """].joined(separator: "\n")), "one parameter, the member's output")
+        expectDiagnostic(WiredSystemSourceFixture.source(body: [WiredSystemSourceFixture.tapPair,
+            WiredSystemSourceFixture.phoneSaid, """
+            @Outputs(of: \\Self.device, capacity: 2)
+            private mutating func deviceSaid(_ output: DeviceOut) {
+                switch output {
+                case .accepted: break
+                }
+            }
+            """].joined(separator: "\n")), "Remove 'capacity:'; it is for a @Linked member's outputs")
     }
 
     @Test("Own state and actions next to the members compile as the model's own part")
@@ -363,32 +306,11 @@ struct WiredSystemTests {
             extra: "@Action mutating func reset() { count = 0 }"), "is not supported yet")
     }
 
-    @Test("A stored property the wiring names is marked @Owned")
-    func unmarkedMember() {
-        expectDiagnostic(WiredSystemSourceFixture.source(stored: """
-            private(set) var phone = Phone()
-            @Owned private(set) var device = Device()
-            """), "Mark 'phone' @Owned")
-    }
-
     @Test("Members in a dictionary are not supported yet")
     func dictionaryMembers() {
         expectDiagnostic(WiredSystemSourceFixture.source(
-            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var phones: [Int: Phone] = [:]",
-            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.phones, .tapPair)"),
+            stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var phones: [Int: Phone] = [:]"),
             "Members stored in a collection")
-    }
-
-    @Test("A wire delivers every message: it has no lossy: or unaccepted: argument")
-    func lossyWire() {
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested, lossy: true)
-            Wire(\\.device, .accepted, to: \\.phone, .paired)
-            """), "A wire delivers every message")
-        expectDiagnostic(WiredSystemSourceFixture.source(wires: """
-            Wire(\\.phone, .pairRequest, to: \\.device, .pairRequested)
-            Wire(\\.device, .accepted, to: \\.phone, .paired, unaccepted: .discard)
-            """), "Remove 'unaccepted'")
     }
 
     @Test("A member with a Configuration built without its fields is reported at the member")
@@ -396,7 +318,7 @@ struct WiredSystemTests {
         expectDiagnostic(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
-            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"),
+            extra: "@Action mutating func finish() throws { try worker.finish() }"),
             "The member 'worker' has a Configuration. Build it with a value for each configuration field")
     }
 

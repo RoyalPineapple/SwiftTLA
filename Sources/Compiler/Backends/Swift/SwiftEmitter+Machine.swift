@@ -1135,11 +1135,13 @@ extension SwiftEmitter {
         let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
         let unselectedArguments = "_selectedInitial: nil as State?\(hasRandomSubset ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
         let body = try initialBody(source.code, scopes: source.scopes, fragments: fragments)
+        // A model with no state of its own (only members) never sets these: `let` keeps the client's build quiet.
+        let tracking = program.behavior.initializations.isEmpty ? "let" : "var"
         let prefix = Parser.parse(source: """
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
-        var evaluatingInitializerOrdinal: \(nativeIntType)?
-        var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
+        \(tracking) evaluatingInitializerOrdinal: \(nativeIntType)? = nil
+        \(tracking) evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
         """).statements
         let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
         let returning = Parser.parse(source: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)")

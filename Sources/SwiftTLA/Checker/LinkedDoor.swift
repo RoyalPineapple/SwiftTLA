@@ -6,11 +6,14 @@
 public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Sendable {
     let member: Member
     let role: String
+    /// The mark of the model's own part, whose step sends: see `SystemRequestMarks`.
+    let sender: Int
 
     @_documentation(visibility: internal)
-    public init(_ member: Member, role: String) {
+    public init(_ member: Member, role: String, sender: Int = 1) {
         self.member = member
         self.role = role
+        self.sender = sender
     }
 
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
@@ -25,8 +28,8 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
             default: throw LinkedDoorError.unsupportedValue(call.name)
             }
         }
-        // The own part is the first box of its model: a step of the model's own marks its requests with 1.
-        _recordAuthoredEffect(LinkedDoorSend.effectName(role), [.string(call.name)] + arguments, requester: 1)
+        // The own part is the first box of its model: a step of the model's own marks it, also two walls in.
+        _recordAuthoredEffect(LinkedDoorSend.effectName(role), [.string(call.name)] + arguments, requester: sender)
     }
 
     /// The member's state at `path`, for a claim to read with `look`.

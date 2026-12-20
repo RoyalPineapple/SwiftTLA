@@ -44,6 +44,13 @@ extension SwiftBackend {
         system.own == nil ? [] : system.members.filter(\.isLinked)
     }
 
+    /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
+    /// `@Owned` member's method takes its outputs inside the step that makes them (`SystemHandler`).
+    static func inFlightHandlers(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.Handler] {
+        let linked = Set(system.members.filter(\.isLinked).map(\.handle))
+        return system.handlers.filter { linked.contains($0.memberHandle) }
+    }
+
     static func systemSource(_ system: WiredSystemSyntax.System, typeName: String) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -74,7 +81,7 @@ extension SwiftBackend {
         }
         // An `@Outputs` method takes every output of its member through a wire of its own, after the written wires: its
         // step runs the method on the whole model with the member's typed `Output`.
-        for handler in system.handlers {
+        for handler in inFlightHandlers(system) {
             let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
             actionCases.append("case \(name(delivery))")
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
@@ -82,8 +89,19 @@ extension SwiftBackend {
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
-                capacity: 1, delivery: .\(name(delivery)))
+                dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))],
+                capacity: \(handler.capacity), delivery: .\(name(delivery)))
             """)
+        }
+        // An `@Owned` member's `@Outputs` method runs inside the step that makes the output: no wire, no queue.
+        let linkedHandles = Set(system.members.filter(\.isLinked).map(\.handle))
+        let handlers = system.handlers.filter { !linkedHandles.contains($0.memberHandle) }.map { handler in
+            let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
+            return """
+            SwiftTLA.SystemHandler(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
+                dropping: [\(handler.dropped.map { String(reflecting: $0) }.joined(separator: ", "))])
+            """
         }
         // The model's own code sends to a `@Linked` member through its door, `$member.send(_:)`: a wire of its own from
         // the own part, after the `@Outputs` wires.
@@ -172,7 +190,7 @@ extension SwiftBackend {
         }
 
         var ownProperties = system.claims.map(\.name)
-        let overfill = !system.wires.isEmpty || !system.handlers.isEmpty || !sendTargets(system).isEmpty
+        let overfill = !system.wires.isEmpty || !inFlightHandlers(system).isEmpty || !sendTargets(system).isEmpty
         if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
@@ -246,10 +264,10 @@ extension SwiftBackend {
         // A step of an own action runs the author's method on the whole struct, with each box's requests marked with
         // the box's number plus one, and stores each box back from the struct it leaves.
         let marks = boxes.enumerated().map { position, member in
-            member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(position + 1))"
+            let mark = "SwiftTLA.SystemRequestMarks.mark(_base, box: \(position))"
+            return member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(mark))"
                 : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
-                    + "_system.\(name(storage(member.handle))), "
-                    + "as: \(position + 1))"
+                    + "_system.\(name(storage(member.handle))), as: \(mark))"
         }
         let stores = boxes.enumerated().map { position, member in
             "try _models.stored(\(position), as: \(member.machine).self, _model"
@@ -266,6 +284,28 @@ extension SwiftBackend {
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
+        // A model whose outputs are all its own leaves them as its own `@Effects` enum, as a model without members
+        // does: a model holding it switches over that enum in its `@Outputs` method.
+        let ownOutputsOnly = system.own != nil && system.passthroughs.allSatisfy { $0.memberHandle == ownRole }
+        let outputDeclaration = ownOutputsOnly ? """
+            public typealias Output = \(typeName).\(ownMachineName).Output
+
+            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+                try \(typeName).\(ownMachineName)._liveOutput(_request)
+            }
+            """ : """
+            public enum Output: Equatable, Sendable {
+                \(outputCases.joined(separator: "\n"))
+                \(outputEquality)
+            }
+
+            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+                switch SwiftTLA._systemOutputName(_request) {
+                \(outputReads.joined(separator: "\n"))
+                default: throw SwiftTLA.TransitionEffectError.invalidRequest
+                }
+            }
+            """
 
         return observed.declarations + configurationType + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -313,17 +353,7 @@ extension SwiftBackend {
             /// passed-through output, by its public name, with the output's values (one value is itself, more are a
             /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
             /// leaves it out.
-            public enum Output: Equatable, Sendable {
-                \(outputCases.joined(separator: "\n"))
-                \(outputEquality)
-            }
-
-            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                switch SwiftTLA._systemOutputName(_request) {
-                \(outputReads.joined(separator: "\n"))
-                default: throw SwiftTLA.TransitionEffectError.invalidRequest
-                }
-            }
+            \(outputDeclaration)
 
             /// One action for each passed-through action, by its public name, the deliveries of the wires,
             /// and the inside steps of each member. A member's other actions are not the system's.
@@ -361,6 +391,7 @@ extension SwiftBackend {
             ]
 
             public static let wires: [SwiftTLA.SystemWire<\(specification)>] = [\(list(wires))]
+            public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
 
             public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
 
@@ -379,9 +410,10 @@ extension SwiftBackend {
                 }
             }
 
-            public static func requesting(_ _model: \(typeName)) -> \(typeName) {
+            public static func requesting(_ _model: \(typeName), base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> \(typeName) {
                 var _system = _model
                 \(marks.joined(separator: "\n"))
+                \(sendTargets(system).map { "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: 0)" }.joined(separator: "\n"))
                 return _system
             }
 
@@ -414,7 +446,7 @@ extension SwiftBackend {
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
         let sends = sendTargets(system)
-        guard !system.wires.isEmpty || !system.handlers.isEmpty || !sends.isEmpty else { return (declarations, loads) }
+        guard !system.wires.isEmpty || !inFlightHandlers(system).isEmpty || !sends.isEmpty else { return (declarations, loads) }
         // One case for each wire, in the order written, named after its effect or its `as:` name. A wire to an action
         // with arguments carries the values the receiver's `_DeliveryValues` names.
         var cases: [String] = [], reads: [String] = [], equal: [String] = [], hashes: [String] = []
@@ -436,7 +468,7 @@ extension SwiftBackend {
             hashes.append("case .\(delivery): hasher.combine(\(index))")
         }
         // An output waiting for an `@Outputs` method, after the written wires. It names the member, not the output.
-        for (offset, handler) in system.handlers.enumerated() {
+        for (offset, handler) in inFlightHandlers(system).enumerated() {
             let delivery = name(handler.memberHandle + "Output"), index = system.wires.count + offset
             cases.append("case \(delivery)")
             reads.append("case \(index): self = .\(delivery)")
@@ -446,7 +478,7 @@ extension SwiftBackend {
         // A message sent through a `@Linked` member's door, after the `@Outputs` wires. It names the member.
         for (offset, member) in sends.enumerated() {
             let delivery = name("sentTo_" + member.handle)
-            let index = system.wires.count + system.handlers.count + offset
+            let index = system.wires.count + inFlightHandlers(system).count + offset
             cases.append("case \(delivery)")
             reads.append("case \(index): self = .\(delivery)")
             equal.append("case (.\(delivery), .\(delivery)): true")
@@ -458,7 +490,7 @@ extension SwiftBackend {
                 static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
                     switch (lhs, rhs) {
                     \(equal.joined(separator: "\n"))
-                    \(system.wires.count + system.handlers.count + sends.count > 1 ? "default: false" : "")
+                    \(system.wires.count + inFlightHandlers(system).count + sends.count > 1 ? "default: false" : "")
                     }
                 }
 

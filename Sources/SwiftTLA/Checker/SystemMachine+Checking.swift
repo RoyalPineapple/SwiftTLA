@@ -86,6 +86,16 @@ extension SystemMachine {
         return result
     }
 
+    /// The model's input `action` as a message through a `@Linked` door names it: its public name and its values.
+    public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
+        for passthrough in Spec.passthroughs {
+            if let arguments = try passthrough.input?.sentArguments(action) {
+                return FormalActionCall(name: passthrough.name, arguments: arguments)
+            }
+        }
+        throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
+    }
+
     public func formalCall(for action: Action) throws -> FormalActionCall {
         let members = Spec.members
         for wire in Spec.wires {
@@ -349,8 +359,32 @@ extension SystemMachine: SystemMemberMachine {
             queues: snapshot.queues, configuration: snapshot.configuration)
     }
 
-    /// The marks inside a wired model stay 0: a request made inside it is no request of a box of the model holding it.
-    public static func _systemRequesting(_ model: Spec.Model, as _: Int) -> Spec.Model { model }
+    /// Each box of the model is marked below `requester`, so that the model holding it can hand back a request made
+    /// inside it (`_systemAbsorbing`).
+    public static func _systemRequesting(_ model: Spec.Model, as requester: Int) -> Spec.Model {
+        Spec.requesting(model, base: requester)
+    }
+
+    /// The requests made inside the model by an own action of the model holding it: each box's own request goes onto
+    /// the model's queues as its own step would send it, and what the model passes out leaves it, as its outputs. A
+    /// request made inside a member with members is that member's to take first.
+    public func _systemAbsorbing(_ made: [(mark: Int, request: TransitionEffectObservation)]) throws
+        -> [(member: Self, outputs: [TransitionEffectObservation])] {
+        var results: [(member: Self, outputs: [TransitionEffectObservation])] = []
+        for absorbed in try Spec.absorb(made, into: snapshot.members) {
+            let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
+                requests: absorbed.requests)
+            for settled in try Spec.settled(step, from: snapshot.members) {
+                var members = snapshot.members
+                for box in settled.members { members[box.box] = box.member }
+                let routed = Spec.route(settled.requests, onto: snapshot.queues)
+                guard SystemScheduling.withinCapacity(routed.queues.map(\.count), capacities: Self.capacities) else { continue }
+                results.append((Self(members: members, queues: routed.queues, configuration: snapshot.configuration),
+                    routed.outputs))
+            }
+        }
+        return results
+    }
 
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")

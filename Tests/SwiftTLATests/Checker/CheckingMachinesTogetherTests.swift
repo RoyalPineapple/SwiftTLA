@@ -43,7 +43,11 @@ struct CheckingMachinesTogetherTests {
             return
         }
         // The desk lends, then closes without a recall: the borrower still waits for a book of a closed desk.
-        #expect(actions(together) == [.open, .ask, .deliver_borrower_request, .close])
+        // The book is lent while the desk is open; the desk's close then says only `notice`, never `recall`.
+        #expect(actions(together) == [
+            .open, .deliver_self__send_desk, .ask, .deliver_self__send_desk, .close, .deliver_desk_outputs,
+            .deliver_self__send_desk, .deliver_desk_outputs,
+        ])
         #expect(together.description.contains("heldBookNeedsOpenDesk"))
     }
 
@@ -57,9 +61,9 @@ struct CheckingMachinesTogetherTests {
             return
         }
         #expect(report.coverage.propertyResults[.recallArrives]?.observed == .satisfied)
-        #expect(report.coverage.context.wireQueueCapacity == 1)
-        // The only fairness is the wires': each delivery, weakly.
-        #expect(report.effectiveFairness?.map(\.name) == ["deliver_borrower_request", "deliver_desk_recall"])
+        #expect(report.coverage.context.wireQueueCapacity == 2)
+        // The only fairness is the wires': the desk's outputs and its door, each weakly.
+        #expect(report.effectiveFairness?.map(\.name) == ["deliver_desk_outputs", "deliver_self__send_desk"])
         #expect(report.coverage.effectiveFairness?.allSatisfy { !$0.isStrong } == true)
     }
 
@@ -68,8 +72,13 @@ struct CheckingMachinesTogetherTests {
         let report = try StuckRally.Interleaving.makeMachine()
             .checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
 
-        // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
-        #expect(actions(report) == [.serve, .serverHit, .returnerHit, .returnerHit])
+        // At the end each door holds one message and the returner's outputs hold two balls: the server's door holds a
+        // second serve, which the server refuses; the returner's door holds a hit that would be a third ball; each
+        // waiting ball needs room at a full door. Nothing can move and nothing can be sent.
+        #expect(actions(report) == [
+            .serve, .returnerHit, .deliver_self__send_server, .serve, .deliver_self__send_returner, .returnerHit,
+            .deliver_self__send_returner, .returnerHit,
+        ])
         #expect(report.coverage.deadlockResult?.observed == .violated)
         #expect(try #require(report.coverage.context.traversal?.queueCapacityRejections) > 0)
         #expect(report.description.contains("DEADLOCK"))

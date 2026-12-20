@@ -168,38 +168,39 @@ struct SystemFollowsSchedulingModelTests {
     func runningSystemPicksTheModelsSteps() throws {
         let split = try runSideBySide(SplitAndEcho._SwiftTLASystem.self,
                                       [(0, .split), (0, .split)])
-        // Both echoes, then both answers, in the order of the wires: round robin from wire 1.
-        #expect(split.picks == [[1, 2, 3, 4], [1, 2, 3, 4]])
-        // The second answer of the first round sends `bothBack`, which the system passes through.
+        // The split sends through both echoes' doors (wires 3 and 4) inside the input's step. Round robin from wire 1:
+        // the left echo hears (3), then the right (4), then the left answer (1), then the right (2).
+        #expect(split.picks == [[3, 4, 1, 2], [3, 4, 1, 2]])
+        // The second answer of the first round makes the splitter's `bothBack`, which the model passes out.
         #expect(split.outputs.map(\.count) == [1, 0])
 
         let pairing = try runSideBySide(Pairing._SwiftTLASystem.self,
-                                        [(2, .block), (0, .tapPair), (0, .tapPair)])
-        // Request, check, denial, refusal: the phone is idle again and may ask again.
-        #expect(pairing.picks == [[], [1, 2, 4, 6], [1, 2, 4, 6]])
+                                        [(0, .block), (0, .tapPair), (0, .tapPair)])
+        // Every member is owned: the request, the check, the denial and the refusal are all inside the tap's step.
+        #expect(pairing.picks == [[], [], []])
 
         let bell = try runSideBySide(StuckBell._SwiftTLASystem.self, [(0, .press), (0, .press)])
         // The lamp takes the first ring and refuses the second, which waits: no step is picked after the second press.
         #expect(bell.picks == [[1], []])
 
-        // The tap waits on the inner wire. Its delivery, inside step 2, is an inside step that sends on the outer
-        // wire 1, under the same capacity rule as an input; then the outer wire delivers.
+        // The tap waits at the pair's door, wire 2. Its delivery presses the button two walls in, and the echo's answer
+        // leaves the pair inside that step, onto wire 1, under the same capacity rule as an input; then wire 1 delivers.
         let echo = try runSideBySide(EchoLamp._SwiftTLASystem.self, [(0, .tap), (0, .tap)])
         #expect(echo.picks == [[2, 1], [2, 1]])
 
-        // The job waits on the wire, then the worker's two process turns run, inside steps 2 and 3. The second job is
-        // delivered and nothing more runs: the process has finished.
+        // The job is the worker's inside the post's step; then the worker's two process turns run, inside steps 1 and
+        // 2. The second job is held and nothing more runs: the process has finished.
         let office = try runSideBySide(Office._SwiftTLASystem.self, [(0, .post), (0, .post)])
-        #expect(office.picks == [[1, 2, 3], [1]])
+        #expect(office.picks == [[1, 2], []])
     }
 
     @Test("send(_:) takes the input and then the picked steps until the system is quiet")
     func sendEndsQuiet() throws {
         var system = try SplitAndEcho.Interleaving.makeMachine()
         let outputs = try system.send(.split)
-        #expect(outputs == [.bothBack(())])
+        #expect(outputs == [.bothBack])
         #expect(system.snapshot.queues.allSatisfy { $0.isEmpty })
-        #expect(try !system.isEnabled(.deliver_splitter_left))
+        #expect(try !system.isEnabled(.deliver_self__send_left))
         #expect(try system.isEnabled(.split))
     }
 }

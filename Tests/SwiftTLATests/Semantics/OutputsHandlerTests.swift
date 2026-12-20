@@ -3,7 +3,7 @@ import Testing
 
 /// `@Outputs(of:)` methods: a model takes every output of a member in a method of its own, with a switch Swift checks.
 struct OutputsHandlerTests {
-    @Test("An owned member's output reaches the @Outputs method in the run of the input")
+    @Test("An owned member's output reaches the @Outputs method inside the step that makes it")
     func ownedRun() throws {
         var machine = try HandledDoorbell.Machine.makeMachine()
         _ = try machine.send(.press)
@@ -19,11 +19,12 @@ struct OutputsHandlerTests {
         try MachineRun.run(&machine, input: .press, committed: &committed,
                            holding: HandledLinkedDoorbell.Machine._liveInFlightInsideSteps) { _, _ in }
         #expect(try machine._liveState.chimes == 0)
-        _ = try machine.send(.press)
-        #expect(try machine._liveState.chimes == 2)
+        // The door holds one message, so a second press waits for the chime: a run without the hold takes it.
+        try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+        #expect(try machine._liveState.chimes == 1)
     }
 
-    @Test("The check of an owned member's outputs: five states")
+    @Test("The check of an owned member's outputs: three states")
     func ownedCheck() throws {
         let report = try HandledDoorbell.Machine.ValidationScenario.run("owned",
             checking: Set(HandledDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
@@ -31,12 +32,11 @@ struct OutputsHandlerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        // rings, waiting, heard: (0,0,0) (1,1,0) (1,0,1) (2,1,1) (2,0,2). The check takes an input at every state.
-        #expect(graph.transitions.count == 5, "\(report)")
-        print("OWNED", HandledDoorbell.Machine.Property.allCases)
+        // rings, heard: the ring is heard inside the press, so heard = rings: (0,0) (1,1) (2,2).
+        #expect(graph.transitions.count == 3, "\(report)")
     }
 
-    @Test("The check of a linked member's outputs: the method's step is a step of its own, twelve states")
+    @Test("The check of a linked member's outputs: the method's step is a step of its own, eight states")
     func linkedCheck() throws {
         let report = try HandledLinkedDoorbell.Machine.ValidationScenario.run("linked",
             checking: Set(HandledLinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
@@ -44,12 +44,9 @@ struct OutputsHandlerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        // As LinkedDoorbell's check: the doorbell's count is heard minus the chime outputs waiting, so it adds no state.
-        // rings r, rings waiting for the doorbell's bell method b, rings at the chime's door d, heard h, chime outputs
-        // waiting c; each queue holds one, and a full queue holds back the step that fills it. r = b + d + h, so
-        // (r, b, d, h, c) names a state, with c = 0 unless h > 0. r = 0: 1. r = 1: b, d, or h = 1 with c 0 or 1: 4.
-        // r = 2: b and d, h = 2 with c 0 or 1, or h = 1 beside b or d with c 0 or 1: 7. Twelve states.
-        #expect(graph.transitions.count == 12, "\(report)")
+        // As LinkedDoorbell's check (LinkedMemberTests): eight states. The doorbell's count is heard minus the chime
+        // outputs waiting, so it adds no state.
+        #expect(graph.transitions.count == 8, "\(report)")
     }
 }
 
@@ -61,6 +58,9 @@ extension OutputsHandlerTests {
         try MachineRun.run(&machine, input: .press, committed: &committed,
                            holding: HandledLinkedDoorbell.Machine._liveInFlightInsideSteps) { _, _ in }
         #expect(look(try machine._liveState.$chime.heard) == 0)
+        try MachineRun.run(&machine, input: nil, committed: &committed) { _, _ in }
+        #expect(look(try machine._liveState.$chime.heard) == 1)
+        #expect(try machine._liveState.chimes == 1)
         _ = try machine.send(.press)
         #expect(look(try machine._liveState.$chime.heard) == 2)
         #expect(try machine._liveState.chimes == 2)

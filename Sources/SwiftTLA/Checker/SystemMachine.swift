@@ -73,7 +73,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         var steps: [Step] = []
         for input in try Spec.inputs(at: snapshot.members) {
-            steps += sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
+            steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
         for number in 1..<Self._systemInsideStepCount + 1 {
             steps += try insideStep(number, checking: &context)
@@ -113,7 +113,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             guard rest > member.insideStepCount else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
-                    sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
+                    try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
                 }
             }
             rest -= member.insideStepCount
@@ -131,7 +131,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
         case .deliver:
-            return taken.flatMap { sending($0, onto: rest, as: wire.delivery, checking: &context) }
+            return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
         case .discard, .wait:
             return []
         }
@@ -141,17 +141,23 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// out of the system when it is passed through, or dropped when it is ignored. No step when the model does not
     /// admit the queues it would leave.
     func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
-                 checking context: inout CheckingContext<CheckingRegisters>) -> [Step] {
-        let routed = Spec.route(step.requests, onto: queues)
-        guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: Self.capacities) else {
-            context._recordQueueCapacityRejection()
-            return []
+                 checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        var steps: [Step] = []
+        // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
+        // routed.
+        for settled in try Spec.settled(step, from: snapshot.members) {
+            let routed = Spec.route(settled.requests, onto: queues)
+            guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
+                                          capacities: Self.capacities) else {
+                context._recordQueueCapacityRejection()
+                continue
+            }
+            var members = snapshot.members
+            for box in settled.members { members[box.box] = box.member }
+            steps.append(Step(action: action, machine: SystemMachine(members: members, queues: routed.queues,
+                configuration: snapshot.configuration), outputs: routed.outputs))
         }
-        var members = snapshot.members
-        for box in step.members { members[box.box] = box.member }
-        return [Step(action: action, machine: SystemMachine(members: members, queues: routed.queues, configuration: snapshot.configuration),
-                     outputs: routed.outputs)]
+        return steps
     }
 
     // MARK: Running

@@ -49,9 +49,17 @@ public protocol SystemMemberMachine: StateMachine {
     @_documentation(visibility: internal)
     func _systemStored(_ model: SystemModel) throws -> Self
     /// `model` with its requests marked as made by `requester`, for a step of an own action of a model holding this
-    /// one. A wired model leaves the marks inside it at 0: a request made inside it has no box of the holder.
+    /// one. A model with members marks each of its own boxes below `requester` (`SystemRequestMarks`), so that a request
+    /// made inside it finds its box when the holder hands it back (`_systemAbsorbing`).
     @_documentation(visibility: internal)
     static func _systemRequesting(_ model: SystemModel, as requester: Int) -> SystemModel
+    /// The machine after the requests made inside it by an own action of a model holding it: each marked relative to
+    /// this model. A model with members routes them onto its own queues; what leaves it is returned, as its outputs.
+    /// One result for each way the model's `@Outputs` methods take them; none when a queue would hold more than its
+    /// capacity, or a method refuses: the step that makes them is held back.
+    @_documentation(visibility: internal)
+    func _systemAbsorbing(_ requests: [(mark: Int, request: TransitionEffectObservation)]) throws
+        -> [(member: Self, outputs: [TransitionEffectObservation])]
     /// The member's state for a report, each part under its path from the top model: `home.phone: ...`.
     @_documentation(visibility: internal)
     func _systemDescription(at path: String) throws -> [String]
@@ -76,6 +84,14 @@ extension SystemMemberMachine {
 
     /// A model without members has no peer, so none of its inside steps is in flight.
     public static var _systemInFlightInsideSteps: Set<Int> { [] }
+
+    /// A model without members has no box inside it to make a request.
+    @_documentation(visibility: internal)
+    public func _systemAbsorbing(_ requests: [(mark: Int, request: TransitionEffectObservation)]) throws
+        -> [(member: Self, outputs: [TransitionEffectObservation])] {
+        guard requests.isEmpty else { throw SystemMachineError.requestInsideWiredMember }
+        return [(self, [])]
+    }
 
     public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: try initialCheckingRegisters())
@@ -150,6 +166,9 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
     static var wires: [SystemWire<Self>] { get }
+    /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
+    /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
+    static var handlers: [SystemHandler<Self>] { get }
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
@@ -157,8 +176,9 @@ public protocol SystemSpecification: Sendable {
     static var queueOverfill: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
-    /// `model` with the requests of each box marked with the box's number plus one: the own part, then each member.
-    static func requesting(_ model: Model) -> Model
+    /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
+    /// then each member. The top model's base is 0, so box `n` is marked `n + 1`.
+    static func requesting(_ model: Model, base: Int) -> Model
     /// Runs the own action `action` on `model`: the author's method.
     static func perform(_ action: OwnAction, on model: inout Model) throws
     /// Each box's machine at the state that `model` holds: the own part, then each member, as `members` has the rest.
@@ -222,17 +242,128 @@ extension SystemSpecification {
         // built with none.
         let models = SystemModels(members: states, configuration: SystemConfiguration(value: EmptyModelConfiguration()))
         var steps: [SystemBoxStep] = []
-        try _forEachAuthoredSuccessor(of: requesting(load(models)), body, requests: { next, made in
+        try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
             let stored = try store(next, into: models)
-            let requests = try made.map { request in
-                // `requesting` marks box `n` with `n + 1`. A request inside a wired member keeps its mark 0.
-                guard stored.indices.contains(request.requester - 1) else { throw SystemMachineError.requestInsideWiredMember }
-                return SystemBoxRequest(box: request.requester - 1, request: request.row)
+            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.row) }, into: stored) {
+                steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
+                    SystemBoxState(box: $0.offset, member: $0.element)
+                }, requests: absorbed.requests))
             }
-            steps.append(SystemBoxStep(members: stored.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
-                requests: requests))
         })
         return steps
+    }
+
+    /// The requests `made` by the boxes of one step, each marked as `requesting` marks it: a request of a box, or one
+    /// made inside a member with members, which that member takes onto its own queues (`_systemAbsorbing`) and which
+    /// becomes the member's request when it leaves it. One result for each way the members take theirs.
+    static func absorb(_ made: [(mark: Int, request: TransitionEffectObservation)], into stored: [SystemMemberState])
+        throws -> [(members: [SystemMemberState], requests: [SystemBoxRequest])] {
+        var requests: [SystemBoxRequest] = []
+        var inside: [Int: [(mark: Int, request: TransitionEffectObservation)]] = [:]
+        for request in made {
+            let (box, rest) = SystemRequestMarks.split(request.mark)
+            guard stored.indices.contains(box) else { throw SystemMachineError.requestInsideWiredMember }
+            if rest == 0 {
+                requests.append(SystemBoxRequest(box: box, request: request.request))
+            } else {
+                inside[box, default: []].append((mark: rest, request: request.request))
+            }
+        }
+        var results = [(members: stored, requests: requests)]
+        for (box, made) in inside.sorted(by: { $0.key < $1.key }) {
+            results = try results.flatMap { result in
+                try members[box].absorbing(result.members[box], made).map { absorbed in
+                    var members = result.members
+                    members[box] = absorbed.member
+                    return (members: members, requests: result.requests
+                        + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) })
+                }
+            }
+        }
+        return results
+    }
+
+    /// `step` from `states` with every output of an `@Owned` member taken inside it: each by its `@Outputs` method,
+    /// oldest first, also those the methods make in turn, or dropped when the method's case only breaks. One step for
+    /// each way the methods run; none when a method refuses. What is left is the step's requests to route.
+    static func settled(_ step: SystemBoxStep, from states: [SystemMemberState]) throws -> [SystemBoxStep] {
+        let handlers = Self.handlers
+        guard !handlers.isEmpty else { return [step] }
+        var budget = SystemHandler<Self>.runsInOneStep
+        return try settled(step, from: states, handlers, budget: &budget)
+    }
+
+    private static func settled(_ step: SystemBoxStep, from states: [SystemMemberState], _ handlers: [SystemHandler<Self>],
+                                budget: inout Int) throws -> [SystemBoxStep] {
+        var requests = step.requests
+        guard let index = requests.firstIndex(where: { request in handlers.contains { $0.sender == request.box } }),
+              let handler = handlers.first(where: { $0.sender == requests[index].box }) else { return [step] }
+        let request = requests.remove(at: index).request
+        guard !handler.dropped.contains(String(request.baseName)) else {
+            return try settled(SystemBoxStep(members: step.members, requests: requests), from: states, handlers,
+                budget: &budget)
+        }
+        budget -= 1
+        guard budget >= 0 else { throw SystemMachineError.ownedOutputsWithoutEnd(SystemHandler<Self>.runsInOneStep) }
+        var current = states
+        for box in step.members { current[box.box] = box.member }
+        var result: [SystemBoxStep] = []
+        for handled in try handler.run(current, request) {
+            var changed = Dictionary(step.members.map { ($0.box, $0.member) }, uniquingKeysWith: { $1 })
+            for box in handled.members { changed[box.box] = box.member }
+            let next = SystemBoxStep(members: changed.sorted { $0.key < $1.key }.map { SystemBoxState(box: $0.key, member: $0.value) },
+                requests: requests + handled.requests)
+            result += try settled(next, from: states, handlers, budget: &budget)
+        }
+        return result
+    }
+}
+
+/// The `@Outputs` method of an `@Owned` member: it takes each output of the member at `sender` inside the step that
+/// makes it, as a step of the model's own (box 0) on the whole model.
+public struct SystemHandler<Spec: SystemSpecification>: Sendable {
+    /// How many outputs the methods of one model may take inside one step before the check stops: owned members that
+    /// answer each other without end never finish the step.
+    static var runsInOneStep: Int { 10_000 }
+
+    let sender: Int
+    /// The outputs whose case of the method only breaks: they are dropped.
+    let dropped: Set<String>
+    let run: @Sendable ([SystemMemberState], TransitionEffectObservation) throws -> [SystemBoxStep]
+
+    public init<Sender: SystemMemberMachine & LiveMachine>(
+        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        dropping dropped: Set<String> = []
+    ) {
+        self.sender = sender
+        self.dropped = dropped
+        run = { states, message in
+            let output = try Sender._liveOutput(message)
+            return try Spec.ownSteps(states) { try handler(&$0, output) }
+        }
+    }
+}
+
+/// The mark of a request made inside a step of an own action: one digit for each model on the path from the model
+/// that takes the step down to the box that made it, each the box's number plus one. A model holding members inside
+/// members reaches each box through the digits.
+@_documentation(visibility: internal)
+public enum SystemRequestMarks {
+    /// Room for 255 boxes in each model.
+    static let radix = 256
+
+    /// The mark of box `box` of a model whose own mark is `base` (0 for the model taking the step).
+    public static func mark(_ base: Int, box: Int) -> Int { base * radix + box + 1 }
+
+    /// The box the mark names in the model taking the step, and the rest of the mark below it: 0 when the box made the
+    /// request itself.
+    static func split(_ mark: Int) -> (box: Int, rest: Int) {
+        var top = mark, scale = 1
+        while top >= radix {
+            top /= radix
+            scale *= radix
+        }
+        return (box: top - 1, rest: mark - top * scale)
     }
 }
 
@@ -242,6 +373,9 @@ public enum SystemMachineError: Error, Equatable, Sendable {
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
     case requestInsideWiredMember
+    /// The `@Owned` members' outputs and the `@Outputs` methods that take them answered each other more often than
+    /// this inside one step: the step would never finish.
+    case ownedOutputsWithoutEnd(Int)
 }
 
 /// One member's machine at one state of a system.
@@ -449,6 +583,9 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let isLinked: Bool
     /// The numbers of the member's own inside steps that are in flight: those of its peers, at any depth.
     let inFlightInsideSteps: Set<Int>
+    /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
+    let absorbing: @Sendable (SystemMemberState, [(mark: Int, request: TransitionEffectObservation)]) throws
+        -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
 
     /// The box `role` whose machine is `Machine`. `action` and `memberAction` name the box's inside steps in the system
     /// (the case of the system's `Action`) and take them back; `property` names the box's claims in the system (the
@@ -490,6 +627,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         inFlightInsideSteps = Machine._systemInFlightInsideSteps
+        absorbing = { state, made in
+            try state.machine(as: Machine.self)._systemAbsorbing(made).map {
+                (member: SystemMemberState($0.member), outputs: $0.outputs)
+            }
+        }
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)
         reachabilityProperties = Machine.reachabilityProperties.map(property)
@@ -611,8 +753,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// The effect's name, or `outputs` for the wire to an `@Outputs` method: the name of the wire's step and queue.
     var effect: String { carried ?? Self.outputsName }
     static var outputsName: String { "outputs" }
-    /// Whether the wire carries the effect `name` of its sender.
-    func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? true }
+    /// The outputs the wire to an `@Outputs` method does not carry: its switch only breaks for them.
+    let dropped: Set<String>
+    /// Whether the wire carries the effect `name` of its sender. An output no wire carries is dropped.
+    func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
     let receiver: Int
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
@@ -637,6 +781,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         carried = effect
+        dropped = []
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -655,6 +800,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) {
         self.sender = sender
         carried = effect
+        dropped = []
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -678,6 +824,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     ) {
         sender = 0
         carried = LinkedDoorSend.effectName(role)
+        dropped = []
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -697,10 +844,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// method on the whole model with the output as the member's typed `Output`, as a step of the model's own (box 0).
     public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
-        capacity: Int, delivery: Spec.Action
+        dropping dropped: Set<String> = [], capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
         carried = nil
+        self.dropped = dropped
         receiver = 0
         self.capacity = capacity
         self.delivery = delivery
@@ -722,6 +870,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
         /// The member's arguments of the system's action, for its formal call. Nil for another action.
         let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
+        /// The same without a state, for a message sent to the system through a `@Linked` door. Nil for another action.
+        let sentArguments: @Sendable (Spec.Action) throws -> [TLAValue]?
     }
 
     let member: Int
@@ -745,7 +895,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         let own = entry.action, system = action(own)
         input = Input(steps: { states in
             try boxSteps(Spec.self, states, box: member, Machine.self, for: own).map { (action: system, step: $0) }
-        }, candidates: { _ in [system] }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction))
+        }, candidates: { _ in [system] }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction),
+            sentArguments: { action in try memberAction(action).map { try Machine._systemFormalCall(for: $0).arguments } })
     }
 
     /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
@@ -768,7 +919,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             }
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
-        }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction))
+        }, memberAction: memberAction, arguments: Self.arguments(Machine.self, memberAction),
+            sentArguments: { action in try memberAction(action).map { try Machine._systemFormalCall(for: $0).arguments } })
     }
 
     /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.
