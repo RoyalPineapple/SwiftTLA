@@ -398,6 +398,20 @@ public struct SystemHandler<Spec: SystemSpecification>: Sendable {
     let run: @Sendable ([SystemMemberState], SystemConfiguration, TransitionEffectObservation) throws -> [SystemBoxStep]
 
     public init<Sender: SystemMemberMachine & LiveMachine>(
+        copiesFrom sender: Int, _: Sender.Type,
+        handler: @escaping @Sendable (inout Spec.Model, Sender.Output, MemberID<Sender.SystemModel>) throws -> Void,
+        dropping dropped: Set<String> = []
+    ) {
+        self.sender = sender
+        self.dropped = dropped
+        run = { states, configuration, message in
+            guard let number = message.copyNumber else { throw SystemMachineError.memberMismatch }
+            let output = try Sender._liveOutput(message)
+            return try Spec.ownSteps(states, configuration) { try handler(&$0, output, MemberID(number: number)) }
+        }
+    }
+
+    public init<Sender: SystemMemberMachine & LiveMachine>(
         from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
         dropping dropped: Set<String> = []
     ) {
@@ -808,10 +822,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let copyRoles: [(role: String, model: ObjectIdentifier)]
 
     /// The box `role`: a dictionary of copies of the model whose machine is `Machine`, keyed by `MemberID`, which starts
-    /// empty. Own code adds and removes copies and calls them; each copy's claims hold for every copy. A copy takes no
-    /// step of its own: copies of a model with a `@Process`, and `@Linked` copies, are not built yet.
+    /// empty. Each live id contributes one block of process turns, in the same order as the stored copies.
     public init<Machine: UnconfiguredSystemMemberMachine>(
-        copiesOf _: Machine.Type, role: String, linked: Bool = false,
+        copiesOf _: Machine.Type, role: String, linked: Bool,
+        action: @escaping @Sendable (MemberID<Machine.SystemModel>, Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> (MemberID<Machine.SystemModel>, Machine.Action)?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
         self.role = role
@@ -820,7 +835,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         isCopies = true
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
-        insideStepCount = 0
+        insideStepCount = Machine._systemInsideStepCount
         linkedRunners = []
         answerSteps = []
         properties = Machine.Property.allCases.map(property)
@@ -851,8 +866,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         let template = try? Machine.initialMachines().first
         let fieldOrder = (try? template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) }) ?? []
         initial = { _ in
-            guard Machine._systemInsideStepCount == 0 else {
-                throw SystemMachineError.copiesNotBuilt(role, "copies of a model with a @Process")
+            guard !(Machine.self is any ScheduledSystem.Type) else {
+                throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
             }
             return [SystemMemberState(copies: [])]
         }
@@ -886,9 +901,25 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return [:]
         }
-        // A copy takes no step of its own, so no step of the system is a copy's step: a fairness mark on a copy's action
-        // has nothing to promise.
-        fairness = { _, _ in [] }
+        // A fair turn of one copy does not discharge another copy's obligation.
+        fairness = { _, index in
+            guard let template, Machine._systemInsideStepCount > 0 else { return [] }
+            let conditions = try template.fairnessConditions()
+            return _memberIDPool(MemberID<Machine.SystemModel>.self).flatMap { id in
+                conditions.map { condition -> MachineFairnessCondition<SystemSnapshot, Spec.Action> in
+                    let matches = condition.matches, changes = condition.changes
+                    return (name: path(id.number) + "." + condition.name, isStrong: condition.isStrong, matches: {
+                        guard let (copy, turn) = memberAction($0) else { return false }
+                        return copy == id && matches(turn)
+                    }, changes: { before, after in
+                        guard let first = before.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine,
+                              let last = after.members[index].copies.first(where: { $0.number == id.number })?.machine as? Machine
+                        else { return false }
+                        return try changes?(first.snapshot, last.snapshot) ?? (first.snapshot != last.snapshot)
+                    })
+                }
+            }
+        }
         projection = { state in
             let copies = try state.copies(as: Machine.self)
             var fields: [String: [TLAValue: TLAValue]] = [:]
@@ -919,9 +950,29 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 }
             }
         }
-        inside = { _, _ in [] }
-        candidates = { _ in [] }
-        formalCall = { _, _ in nil }
+        inside = { state, number in
+            let count = Machine._systemInsideStepCount
+            guard count > 0, number > 0 else { return [] }
+            let index = (number - 1) / count
+            guard state.copies.indices.contains(index), let machine = state.copies[index].machine as? Machine else { return [] }
+            let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
+            return try machine._systemInsideSteps((number - 1) % count + 1).map { step in
+                (action: action(id, step.action), step: state.replacing(index, with: step.member, requests: step.requests))
+            }
+        }
+        candidates = { state in
+            guard Machine._systemInsideStepCount > 0 else { return [] }
+            return try state.copies(as: Machine.self).flatMap { copy in
+                try copy.machine.actionCandidates().map { action(MemberID(number: copy.number), $0) }
+            }
+        }
+        formalCall = { state, selected in
+            guard let (id, turn) = memberAction(selected),
+                  let machine = state.copies.first(where: { $0.number == id.number })?.machine as? Machine else { return nil }
+            let call = try machine.formalCall(for: turn)
+            return FormalActionCall(name: SystemFormalNames.stepName(role: role, label: call.name),
+                                    arguments: [id.tlaValue] + call.arguments)
+        }
         idle = { state in try state.copies(as: Machine.self).allSatisfy { try $0.machine.isIdle } }
         // A request made inside a copy is marked with the copy's place among the copies, by id number, and then the
         // rest of the mark inside it. A copy's own outputs are taken by the model's `@Outputs` method inside the call.
