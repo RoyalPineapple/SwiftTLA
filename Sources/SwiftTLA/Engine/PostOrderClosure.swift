@@ -1048,7 +1048,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`nextRoot`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1074,7 +1073,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1102,7 +1100,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`enter`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1128,7 +1125,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1156,7 +1152,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`leave`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1183,7 +1178,6 @@ package struct PostOrderClosure {
                     try SwiftTLA._authoredStep($0.`copy`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1209,7 +1203,6 @@ package struct PostOrderClosure {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

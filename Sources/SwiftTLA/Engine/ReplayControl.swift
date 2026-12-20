@@ -900,7 +900,6 @@ package struct ReplayControl {
                     try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, step: _next.step, dispatched: _next.dispatched, matched: _next.matched, shapesAccepted: _next.shapesAccepted, branchesAccepted: _next.branchesAccepted, configurationsAccepted: _next.configurationsAccepted, observedAction: _next.observedAction, observedBranchEvidence: _next.observedBranchEvidence, observedBranchMatch: _next.observedBranchMatch, observedDispatch: _next.observedDispatch, observedConfiguration: _next.observedConfiguration, observedSnapshot: _next.observedSnapshot))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -926,7 +925,6 @@ package struct ReplayControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, step: _next.step, dispatched: _next.dispatched, matched: _next.matched, shapesAccepted: _next.shapesAccepted, branchesAccepted: _next.branchesAccepted, configurationsAccepted: _next.configurationsAccepted, observedAction: _next.observedAction, observedBranchEvidence: _next.observedBranchEvidence, observedBranchMatch: _next.observedBranchMatch, observedDispatch: _next.observedDispatch, observedConfiguration: _next.observedConfiguration, observedSnapshot: _next.observedSnapshot))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -954,7 +952,6 @@ package struct ReplayControl {
                     try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, step: _next.step, dispatched: _next.dispatched, matched: _next.matched, shapesAccepted: _next.shapesAccepted, branchesAccepted: _next.branchesAccepted, configurationsAccepted: _next.configurationsAccepted, observedAction: _next.observedAction, observedBranchEvidence: _next.observedBranchEvidence, observedBranchMatch: _next.observedBranchMatch, observedDispatch: _next.observedDispatch, observedConfiguration: _next.observedConfiguration, observedSnapshot: _next.observedSnapshot))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -981,7 +978,6 @@ package struct ReplayControl {
                     try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, step: _next.step, dispatched: _next.dispatched, matched: _next.matched, shapesAccepted: _next.shapesAccepted, branchesAccepted: _next.branchesAccepted, configurationsAccepted: _next.configurationsAccepted, observedAction: _next.observedAction, observedBranchEvidence: _next.observedBranchEvidence, observedBranchMatch: _next.observedBranchMatch, observedDispatch: _next.observedDispatch, observedConfiguration: _next.observedConfiguration, observedSnapshot: _next.observedSnapshot))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1007,7 +1003,6 @@ package struct ReplayControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, verdict: _next.verdict, step: _next.step, dispatched: _next.dispatched, matched: _next.matched, shapesAccepted: _next.shapesAccepted, branchesAccepted: _next.branchesAccepted, configurationsAccepted: _next.configurationsAccepted, observedAction: _next.observedAction, observedBranchEvidence: _next.observedBranchEvidence, observedBranchMatch: _next.observedBranchMatch, observedDispatch: _next.observedDispatch, observedConfiguration: _next.observedConfiguration, observedSnapshot: _next.observedSnapshot))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

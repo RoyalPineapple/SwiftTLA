@@ -874,7 +874,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`advanceRoot`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -900,7 +899,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerCycle`(found: _found_8))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -928,7 +926,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`answerPrefix`(found: _found_21))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -954,7 +951,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`answerContinuation`(found: _found_39))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -982,7 +978,6 @@ package struct LassoCandidateControl {
                     try SwiftTLA._authoredStep($0.`advancePrefix`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1008,7 +1003,6 @@ package struct LassoCandidateControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, component: _next.component, root: _next.root, initial: _next.initial, required: _next.required, cyclesAnswered: _next.cyclesAnswered, prefixesAnswered: _next.prefixesAnswered, producedCandidate: _next.producedCandidate, candidateCount: _next.candidateCount, cycleFound: _next.cycleFound, prefixFound: _next.prefixFound, continuationFound: _next.continuationFound, continuationAnswered: _next.continuationAnswered, successfulAnswers: _next.successfulAnswers))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

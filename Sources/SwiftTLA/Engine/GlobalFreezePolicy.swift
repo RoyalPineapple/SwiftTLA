@@ -533,7 +533,6 @@ package struct GlobalFreezePolicy {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(admitted: _next.admitted, result: _next.result, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)

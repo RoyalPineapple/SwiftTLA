@@ -603,7 +603,6 @@ package struct WitnessSelection {
                     try SwiftTLA._authoredStep($0.`consider`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -630,7 +629,6 @@ package struct WitnessSelection {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -656,7 +654,6 @@ package struct WitnessSelection {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(considered: _next.considered, selected: _next.selected, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

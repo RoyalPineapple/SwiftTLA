@@ -918,6 +918,10 @@ package struct TypeChecker: Sendable {
             let checked = try checkOperand(condition, expected: .bool)
             return .children([lhs, rhs]) { _, children in .ifElse(checked, children[0], children[1]) }
         case .define(let definition, let value, let body):
+            // A scheduled write still has the destination's element type, even for an empty sequence.
+            if let target = definition.target, case .array(.union) = variables[target] {
+                bindings[definition.binder] = variables[target]
+            }
             return try boundNode(definition.binder, source: value, isDomain: false, children: [body]) {
                 .define(definition, $0, $1[0])
             }

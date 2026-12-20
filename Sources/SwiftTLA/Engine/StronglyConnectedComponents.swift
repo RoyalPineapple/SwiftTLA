@@ -1145,7 +1145,6 @@ package struct StronglyConnectedComponents {
                     try SwiftTLA._authoredStep($0.`nextRoot`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1171,7 +1170,6 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1199,7 +1197,6 @@ package struct StronglyConnectedComponents {
                     try SwiftTLA._authoredStep($0.`discover`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1225,7 +1222,6 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1253,7 +1249,6 @@ package struct StronglyConnectedComponents {
                     try SwiftTLA._authoredStep($0.`pop`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1280,7 +1275,6 @@ package struct StronglyConnectedComponents {
                     try SwiftTLA._authoredStep($0.`leave`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1306,7 +1300,6 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

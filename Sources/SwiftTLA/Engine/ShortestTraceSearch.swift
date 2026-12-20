@@ -1176,7 +1176,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`admit`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1202,7 +1201,6 @@ package struct ShortestTraceSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`take`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1230,7 +1228,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`endSearch`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1256,7 +1253,6 @@ package struct ShortestTraceSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1284,7 +1280,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`admitState`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1310,7 +1305,6 @@ package struct ShortestTraceSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1338,7 +1332,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`discover`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1364,7 +1357,6 @@ package struct ShortestTraceSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`startTrace`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1392,7 +1384,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`walk`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1419,7 +1410,6 @@ package struct ShortestTraceSearch {
                     try SwiftTLA._authoredStep($0.`extendTrace`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1445,7 +1435,6 @@ package struct ShortestTraceSearch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(level: _next.level, parent: _next.parent, parentEdge: _next.parentEdge, queue: _next.queue, admitted: _next.admitted, head: _next.head, current: _next.current, edge: _next.edge, candidate: _next.candidate, found: _next.found, walker: _next.walker, trace: _next.trace, traceEdges: _next.traceEdges, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

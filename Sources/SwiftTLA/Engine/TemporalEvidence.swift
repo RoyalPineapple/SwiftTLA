@@ -750,7 +750,6 @@ package struct TemporalEvidence {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(missing: _next.missing, request: _next.request, decision: _next.decision, validIdentity: _next.validIdentity, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -776,7 +775,6 @@ package struct TemporalEvidence {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(missing: _next.missing, request: _next.request, decision: _next.decision, validIdentity: _next.validIdentity, finished: _next.finished))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

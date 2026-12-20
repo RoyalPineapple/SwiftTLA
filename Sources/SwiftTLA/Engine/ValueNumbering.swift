@@ -1028,7 +1028,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`admit`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1054,7 +1053,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1082,7 +1080,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`descend`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1108,7 +1105,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`numberNode`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1136,7 +1132,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`price`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1163,7 +1158,6 @@ package struct ValueNumbering {
                     try SwiftTLA._authoredStep($0.`record`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1189,7 +1183,6 @@ package struct ValueNumbering {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

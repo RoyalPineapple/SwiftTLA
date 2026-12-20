@@ -237,14 +237,9 @@ public func _systemPassthroughDescription(_ name: String, _ action: some Sendabl
 
 /// The value at `index` of an output's recorded values, typed as the receiving handler takes it.
 @_documentation(visibility: internal)
-public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservation.Argument], _ index: Int) throws -> Value {
+public func _systemDeliveryValue<Value>(_ arguments: [OutputField], _ index: Int) throws -> Value {
     guard arguments.indices.contains(index) else { throw TransitionEffectError.invalidRequest }
-    let value: Any = switch arguments[index] {
-    case .integer(let integer): integer
-    case .string(let string): string
-    case .boolean(let boolean): boolean
-    }
-    guard let typed = value as? Value else { throw TransitionEffectError.invalidRequest }
+    guard let typed = arguments[index].value as? Value else { throw TransitionEffectError.invalidRequest }
     return typed
 }
 
@@ -257,11 +252,11 @@ public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservatio
 
 /// The values one case of a model's `Output` carries, and how to read and compare them.
 public struct SystemOutputPayload<Value>: Sendable {
-    let decode: @Sendable ([TransitionEffectObservation.Argument]) throws -> Value
+    let decode: @Sendable ([OutputField]) throws -> Value
     let equal: @Sendable (Value, Value) -> Bool
 
     /// The case `wrap` of the output whose values are `arguments`.
-    public func output<Output>(_ arguments: [TransitionEffectObservation.Argument], _ wrap: (Value) -> Output) throws
+    public func output<Output>(_ arguments: [OutputField], _ wrap: (Value) -> Output) throws
         -> Output {
         wrap(try decode(arguments))
     }
@@ -314,5 +309,5 @@ public protocol _SystemOutputPayloadProbe {
 /// The name of a request without its argument labels, as a case of a model's `Output` is named.
 @_documentation(visibility: internal)
 public func _systemOutputName(_ request: TransitionEffectObservation) -> String {
-    String(request.signature.prefix { $0 != "(" })
+    request.baseName
 }

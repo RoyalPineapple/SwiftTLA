@@ -735,7 +735,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -761,7 +760,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`enumerate`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -789,7 +787,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`finishEnumeration`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -815,7 +812,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`draw`(choice: _choice_13))
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -843,7 +839,6 @@ package struct FiniteDomainOperations {
                     try SwiftTLA._authoredStep($0.`finishSample`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -869,7 +864,6 @@ package struct FiniteDomainOperations {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, rank: _next.rank, points: _next.points, picked: _next.picked))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

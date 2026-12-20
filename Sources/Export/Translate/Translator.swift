@@ -69,9 +69,30 @@ final class Translator {
         case .none:
             usesNone = true
             return plain(.name(Prelude.none))
-        case .enumCase(let index):
+        case .enumCase(let index, let arguments):
             guard case .enumeration(let declared) = expression.type else { throw ExportDefect("an enum case without its enum") }
-            return plain(.string(declared.cases[index].text))
+            let item = declared.cases[index]
+            guard declared.tagged else { return plain(.string(item.text)) }
+            var fields: [(TLAName, TLA)] = []
+            var defined: [TLA?] = []
+            for (field, argument) in zip(item.fields, arguments) {
+                let part = try self.expression(argument, scope)
+                fields.append((try property(field.name), part.tla))
+                defined.append(part.defined)
+            }
+            let payload = fields.isEmpty ? TLA.tuple([]) : .record(fields)
+            return Translated(tla: .record([(try property(item.text), payload)]), defined: Defined.all(defined))
+        case .isCase(let base, let index), .caseField(let base, let index, _):
+            guard case .enumeration(let family) = base.type else { throw ExportDefect("Expected an enum") }
+            let value = try self.expression(base, scope)
+            let item = family.cases[index]
+            let matches = family.tagged ? Self.hasTag(value.tla, item, in: family) : TLA.infix(.equal, value.tla, .string(item.text))
+            if case .caseField(_, _, let field) = expression.kind {
+                let payload = TLA.field(value.tla, try property(item.text))
+                return Translated(tla: .field(payload, try property(item.fields[field].name)),
+                    defined: Defined.all([value.defined, matches]))
+            }
+            return Translated(tla: matches, defined: value.defined)
         case .allCases:
             guard case .array(.enumeration(let declared)) = expression.type else { throw ExportDefect("allCases without its enum") }
             return plain(.tuple(declared.cases.map { .string($0.text) }))
@@ -240,6 +261,15 @@ final class Translator {
     }
 
     /// A stored property's name as a record field. Field names are their own namespace in TLA+.
+    private static func hasTag(_ value: TLA, _ item: ModelType.Enumeration.Case, in family: ModelType.Enumeration) -> TLA {
+        let matches = TLA.infix(.equal, .prefix(.domain, value), .set([.string(item.text)]))
+        guard family.cases.contains(where: { $0.text == item.text && $0 != item }) else { return matches }
+        // Overloads share a base name. Inspect their argument labels only after the outer field exists.
+        let payload = TLA.field(value, TLAName(item.text)!)
+        let labels = TLA.set(item.fields.map { .string($0.name) })
+        return .ifThenElse(matches, .infix(.equal, .prefix(.domain, payload), labels), .bool(false))
+    }
+
     private func property(_ name: String) throws(ExportDefect) -> TLAName {
         guard let checked = TLAName(name) else { throw ExportDefect("`\(name)` is not a TLA+ identifier") }
         return checked
@@ -284,9 +314,18 @@ final class Translator {
     /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
     /// so it is tested key by key.
     func belongs(_ value: TLA, to type: ModelType) -> TLA {
-        guard type.holdsDictionary else { return .infix(.isIn, value, values(of: type)) }
+        guard type.needsStructuralCheck else { return .infix(.isIn, value, values(of: type)) }
         switch type {
-        case .bool, .int, .string, .enumeration: return .infix(.isIn, value, values(of: type))
+        case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
+        case .enumeration(let declared):
+            // Only project a case after checking its domain. Cases can have unrelated field types.
+            return declared.cases.reversed().reduce(TLA.bool(false)) { other, item in
+                let matches = Self.hasTag(value, item, in: declared)
+                let payload = TLA.field(value, TLAName(item.text)!)
+                let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
+                    : belongs(payload, to: .record(.init(name: item.name, fields: item.fields)))
+                return .ifThenElse(matches, valid, other)
+            }
         case .optional(let wrapped):
             usesNone = true
             return .infix(.or, .infix(.equal, value, .name(Prelude.none)), belongs(value, to: wrapped))
@@ -333,13 +372,14 @@ final class Translator {
 }
 
 extension ModelType {
-    /// Whether a dictionary appears anywhere in the type.
-    var holdsDictionary: Bool {
+    /// Dictionaries and tagged cases need a membership test at the actual value.
+    var needsStructuralCheck: Bool {
         switch self {
-        case .bool, .int, .string, .enumeration: false
+        case .bool, .int, .string: false
+        case .enumeration(let declared): declared.tagged
         case .dictionary: true
-        case .set(let inner), .array(let inner), .optional(let inner): inner.holdsDictionary
-        case .record(let declared): declared.fields.contains { $0.type.holdsDictionary }
+        case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
+        case .record(let declared): declared.fields.contains { $0.type.needsStructuralCheck }
         }
     }
 }
@@ -348,7 +388,9 @@ extension Expr {
     /// A literal or an enum case: its value is in the source.
     var isWrittenOut: Bool {
         switch kind {
-        case .bool, .int, .string, .enumCase: true
+        case .bool, .int, .string: true
+        case .enumCase:
+            if case .enumeration(let declared) = type { !declared.tagged } else { false }
         default: false
         }
     }

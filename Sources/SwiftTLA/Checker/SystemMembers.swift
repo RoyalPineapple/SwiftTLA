@@ -209,7 +209,7 @@ extension SystemSpecification {
         var queues = queues, outputs: [TransitionEffectObservation] = []
         let wires = Self.wires, passthroughs = Self.passthroughs
         for made in requests {
-            let request = made.request, effect = String(request.baseName)
+            let request = made.request, effect = request.baseName
             let destination = SystemScheduling.requestRoute(
                 wireMatches: wires.map { $0.sender == made.box && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
@@ -219,9 +219,7 @@ extension SystemSpecification {
                 queues[index].insert(request, at: position - 1)
             } else if destination < 0 {
                 let passthrough = passthroughs[-destination - 1]
-                outputs.append(TransitionEffectObservation(
-                    signature: passthrough.name + request.signature.dropFirst(request.baseName.count),
-                    arguments: request.arguments))
+                outputs.append(request.renamed(passthrough.name))
             }
         }
         return (queues, outputs)
@@ -246,7 +244,7 @@ extension SystemSpecification {
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
             let stored = try store(next, into: models)
-            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.row) }, into: stored) {
+            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
                 steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
                     SystemBoxState(box: $0.offset, member: $0.element)
                 }, requests: absorbed.requests))
@@ -516,33 +514,6 @@ private func boxSteps<Spec: SystemSpecification, Machine: SystemMemberMachine>(
     }
 }
 
-private extension TransitionEffectObservation.Argument {
-    /// The value an action of the receiver takes the argument as.
-    var formalValue: TLAValue {
-        switch self {
-        case .integer(let value): .int(value)
-        case .string(let value): .string(value)
-        case .boolean(let value): .bool(value)
-        }
-    }
-
-    /// The argument's lanes, as the requests of a formal model hold them.
-    var formalLanes: TLAValue {
-        switch self {
-        case .integer(let value): .tuple([.int(0), .int(value), .string(""), .bool(false)])
-        case .string(let value): .tuple([.int(1), .int(0), .string(value), .bool(false)])
-        case .boolean(let value): .tuple([.int(2), .int(0), .string(""), .bool(value)])
-        }
-    }
-}
-
-extension TransitionEffectObservation {
-    var formalValue: TLAValue { .tuple([.string(signature), .tuple(arguments.map(\.formalLanes))]) }
-
-    /// The effect's name without its argument labels: a wire names an effect by it.
-    var baseName: Substring { signature.prefix { $0 != "(" } }
-}
-
 /// One box of a system: a member, or the model's own part, the box `self`. Its role and what the system asks of its
 /// generated machine.
 public struct SystemMember<Spec: SystemSpecification>: Sendable {
@@ -788,14 +759,10 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.capacity = capacity
         self.delivery = delivery
         deliver = { states, configuration, message in
-            let call = try LinkedDoorSend.call(message)
+            let action = try LinkedDoorSend.action(message, as: Receiver.Action.self)
             let machine = try states[receiver].machine(as: Receiver.self)
-            var steps: [SystemBoxStep] = []
-            for candidate in try machine.actionCandidates() {
-                guard try machine.formalCall(for: candidate) == call else { continue }
-                steps += try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: candidate)
-            }
-            return steps
+            guard try machine.actionCandidates().contains(action) else { return [] }
+            return try boxSteps(Spec.self, states, configuration, box: receiver, Receiver.self, for: action)
         }
     }
 

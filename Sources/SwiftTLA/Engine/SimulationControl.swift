@@ -1244,7 +1244,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`admitInitial`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1270,7 +1269,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`initialViolation`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1298,7 +1296,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`initialFailure`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1324,7 +1321,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishAdmission`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1352,7 +1348,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`noInitialStates`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1378,7 +1373,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`startTrace`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1406,7 +1400,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`inspectAction`(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1432,7 +1425,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`step`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1460,7 +1452,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`successorViolation`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1486,7 +1477,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`deadlock`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1514,7 +1504,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`deadEnd`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1540,7 +1529,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reachMaximumDepth`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1568,7 +1556,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`walkFailure`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1594,7 +1581,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishInconclusive`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1622,7 +1608,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`temporalViolation`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1648,7 +1633,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishFailure`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -1676,7 +1660,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`reportFailure`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1703,7 +1686,6 @@ struct SimulationControl {
                     try SwiftTLA._authoredStep($0.`continueRun`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -1729,7 +1711,6 @@ struct SimulationControl {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`returnResult`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, result: _next.result, eligible: _next.eligible, tracesDone: _next.tracesDone, depth: _next.depth, inspection: _next.inspection, rawSuccessorSeen: _next.rawSuccessorSeen, observedRawSinceLastStep: _next.observedRawSinceLastStep))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

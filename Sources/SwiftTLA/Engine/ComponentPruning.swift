@@ -816,7 +816,6 @@ package struct ComponentPruning {
                     try SwiftTLA._authoredStep($0.`partitioned`(count: _count_1))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -842,7 +841,6 @@ package struct ComponentPruning {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`advance`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
@@ -870,7 +868,6 @@ package struct ComponentPruning {
                     try SwiftTLA._authoredStep($0.`classify`(size: _size_18, verdict: _verdict_19, remaining: _remaining_20))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -896,7 +893,6 @@ package struct ComponentPruning {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(phase: _next.phase, requested: _next.requested, budget: _next.budget, pending: _next.pending, position: _next.position, partitionCounts: _next.partitionCounts, lastVerdict: _next.lastVerdict, lastRemaining: _next.lastRemaining, reductionPending: _next.reductionPending, classified: _next.classified, accepted: _next.accepted, fairCount: _next.fairCount, rejectedCount: _next.rejectedCount))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

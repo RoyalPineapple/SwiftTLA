@@ -79,8 +79,11 @@ extension Model {
         case .int(let value): "\(value)"
         case .string(let value): "\"\(value)\""
         case .none: "nil"
-        case .enumCase(let index):
-            if case .enumeration(let declared) = expression.type { "\(declared.name).\(declared.cases[index].name)" } else { "?" }
+        case .enumCase(let index, let values):
+            if case .enumeration(let declared) = expression.type {
+                "\(declared.name).\(declared.cases[index].name)"
+                    + (values.isEmpty ? "" : "(" + values.map { text($0, parameters) }.joined(separator: ", ") + ")")
+            } else { "?" }
         case .allCases:
             if case .array(.enumeration(let declared)) = expression.type { "\(declared.name).allCases" } else { "?" }
         case .setLiteral(let elements): "set[\(elements.map { text($0, parameters) }.joined(separator: ", "))]"
@@ -95,6 +98,8 @@ extension Model {
             if case .record(let declared) = expression.type {
                 "\(declared.name)(\(zip(declared.fields, values).map { "\($0.name): \(text($1, parameters))" }.joined(separator: ", ")))"
             } else { "?" }
+        case .isCase(let base, let index): "isCase(\(text(base, parameters)), \(index))"
+        case .caseField(let base, let index, let field): "caseField(\(text(base, parameters)), \(index), \(field))"
         case .recordField(let base, let index):
             if case .record(let declared) = base.type { "\(text(base, parameters)).\(declared.fields[index].name)" } else { "?" }
         case .recordWith(let base, let index, let value):

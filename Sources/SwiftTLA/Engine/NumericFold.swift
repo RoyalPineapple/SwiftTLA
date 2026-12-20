@@ -695,7 +695,6 @@ package struct NumericFold {
                     try SwiftTLA._authoredStep($0.`cancel`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -722,7 +721,6 @@ package struct NumericFold {
                     try SwiftTLA._authoredStep($0.`accumulate`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -748,7 +746,6 @@ package struct NumericFold {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(negative: _next.negative, nonnegative: _next.nonnegative, total: _next.total, position: _next.position, overflow: _next.overflow, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

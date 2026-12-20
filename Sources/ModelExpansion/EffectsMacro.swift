@@ -47,52 +47,22 @@ extension EffectsExpansion {
         let access = modifiers.contains { $0.name.text == "public" } ? "public " :
             modifiers.contains { $0.name.text == "package" } ? "package " :
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
-        var builders: [String] = [], decoders: [String] = []
         var modelMethods: [String] = []
-        var payloadTypes: [(name: String, types: [String])] = []
         var signatures: Set<String> = []
         for (methodName, parameters) in operations {
-            var inputs: [String] = [], payload: [String] = [], operands: [String] = []
-            var tests: [String] = [], calls: [String] = [], labels: [String] = []
-            var recorded: [String] = []
-            for (i, parameter) in parameters.enumerated() {
-                let (label, spelling) = parameter
-                let type = spelling.hasPrefix("Swift.") ? String(spelling.dropFirst(6)) : spelling
-                guard label != "_", let tag = ["Int": "integer", "Bool": "boolean", "String": "string"][type] else {
-                    throw InvalidRequirement("\(methodName) requires labeled Int, String, or Bool arguments")
-                }
-                labels.append(label)
-                inputs.append("`\(label)` arg\(i): some SwiftTLA.TypedExpression<Swift.\(type)>")
-                payload.append("`\(label)`: Swift.\(type)")
-                operands.append(".\(tag)(arg\(i).stateExpr)")
-                recorded.append(".\(tag)(`\(label)`)")
-                tests.append("case .\(tag)(let arg\(i)) = row.arguments[\(i)]")
-                calls.append("\(label): arg\(i)")
-            }
-            payloadTypes.append((methodName, parameters.map { parameter in
-                parameter.type.hasPrefix("Swift.") ? parameter.type : "Swift." + parameter.type
-            }))
+            let labels = parameters.map(\.label)
+            guard !labels.contains("_") else { throw InvalidRequirement("Give each output argument a label.") }
             let signature = "\(methodName)(" + labels.map { $0 + ":" }.joined() + ")"
             guard signatures.insert(signature).inserted else { throw InvalidRequirement("duplicate effect \(signature)") }
-            let caseName = "`\(methodName)`"
-            let args = calls.joined(separator: ", ")
-            let value = "." + caseName + (calls.isEmpty ? "" : "(\(args))")
-            let conditions = (["row.arguments.count == \(labels.count)"] + tests).joined(separator: ", ")
-            decoders.append("""
-            case \(String(reflecting: signature)):
-                guard \(conditions) else { throw SwiftTLA.TransitionEffectError.invalidRequest }
-                return \(value)
-            """)
-            builders.append("""
-            \(access)func \(caseName)(\(inputs.joined(separator: ", "))) -> SwiftTLA.TransitionEffectCall {
-                .init(\(String(reflecting: signature)), arguments: [\(operands.joined(separator: ", "))])
-            }
-            """)
+            let inputs = parameters.enumerated().map { "`\($0.element.label)` _arg\($0.offset): \($0.element.type)" }
+            let values = labels.enumerated().map { "\($0.element): _arg\($0.offset)" }
+            let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element)), _arg\($0.offset))" }
+            let constructor = "\(name).`\(methodName)`" + (values.isEmpty ? "" : "(\(values.joined(separator: ", ")))")
             modelMethods.append("""
-            @discardableResult \(access)func \(caseName)(\(payload.joined(separator: ", "))) -> _Request {
-                SwiftTLA._recordAuthoredEffect(\(String(reflecting: signature)), [\(recorded.joined(separator: ", "))],
-                    requester: _requester)
-                return _Request()
+            @discardableResult \(access)func `\(methodName)`(\(inputs.joined(separator: ", "))) -> _Request {
+                let request = SwiftTLA.TransitionEffectObservation(\(constructor), named: \(String(reflecting: methodName)),
+                    fields: [\(fields.joined(separator: ", "))])
+                return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
             """)
         }
@@ -103,11 +73,11 @@ extension EffectsExpansion {
         // The types an effect carries, as a function that a system's generated wire passes beside the receiving action,
         // so that Swift checks that the two take the same values. An ambiguous base name has none, and its wire fails.
         // Any other name, such as an action that a wired model passes through, has `SystemNoPayload`.
-        let payloads = payloadTypes.filter { entry in payloadTypes.filter { $0.name == entry.name }.count == 1 }.map { entry in
-            "\(access)func `\(entry.name)`(\(entry.types.map { "_: " + $0 }.joined(separator: ", "))) {}"
+        let payloads = operations.filter { entry in operations.filter { $0.name == entry.name }.count == 1 }.map { entry in
+            "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
         }
         return [DeclSyntax(stringLiteral: """
-        \(access)struct \(name)Requests: SwiftTLA.TransitionEffects, SwiftTLA.WiredEffects {
+        \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
             \(access)init() {}
             /// The family's effects, as a wire of a system names one: `.name`.
             \(access)struct Effect: Sendable {
@@ -132,28 +102,21 @@ extension EffectsExpansion {
             /// action of the model holding it calls requests as itself.
             \(access)struct _ModelBinding {
                 private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-                \(access)init(_requester: SwiftTLA.TLAValue.IntegerLiteralType = 0) { self._requester = _requester }
+                private let _arriving: [SwiftTLA.TransitionEffectObservation]?
+                \(access)init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
+                    self._requester = _requester
+                    self._arriving = arriving
+                }
                 \(access)struct _Request {
-                    fileprivate init() {}
-                    \(access)var wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType {
-                        Swift.preconditionFailure("Check transition effects through the generated machine.")
-                    }
+                    \(access)let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
                 }
                 \(modelMethods.joined(separator: "\n"))
             }
-            \(builders.joined(separator: "\n"))
-            private static func decode(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
-                switch row.signature {
-                \(decoders.joined(separator: "\n"))
-                default: throw SwiftTLA.TransitionEffectError.invalidRequest
-                }
+            \(access)static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
+                try request.value(as: \(name).self)
             }
-            /// One request as the application receives it: a case of the enum.
-            \(access)static func _output(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
-                try decode(row)
-            }
-            \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
-                SwiftTLA.TLAValue.StringLiteralType(describing: try decode(row))
+            \(access)static func describe(_ request: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
+                SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
             }
         }
         """)]

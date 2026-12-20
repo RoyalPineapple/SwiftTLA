@@ -691,7 +691,6 @@ package struct OutcomeDispatch {
                     try SwiftTLA._authoredStep($0.`visit`(succeeds: _succeeds_2))
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -718,7 +717,6 @@ package struct OutcomeDispatch {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
 
-
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
@@ -744,7 +742,6 @@ package struct OutcomeDispatch {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-
 
                 let candidate = Snapshot(state: State(visited: _next.visited, observations: _next.observations, successes: _next.successes, failures: _next.failures, firstFailure: _next.firstFailure, outcome: _next.outcome, phase: _next.phase))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)

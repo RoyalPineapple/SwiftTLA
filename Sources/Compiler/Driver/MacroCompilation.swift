@@ -215,7 +215,7 @@ package final class MacroCompilation: Sendable {
         let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in
             state.contains(variable.id) || hasProcess
-                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectOperand.root)
+                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectCall.root)
         }
     }
     let api: GeneratedMachineAPI
@@ -279,7 +279,7 @@ package final class MacroCompilation: Sendable {
         }
         for variable in program.layout.variables {
             let declaration = variable.declaration
-            if declaration.origin == .source || declaration.name == TransitionEffectOperand.root
+            if declaration.origin == .source || declaration.name == TransitionEffectCall.root
                 || (declaration.origin == .programCounter && authored.process != nil)
                 || isProcedureVariable(variable, program: program, calls: authored.process?.procedures) { continue }
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,

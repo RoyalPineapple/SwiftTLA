@@ -19,17 +19,13 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
     public func send(_ action: Member.Machine.Action) throws {
+        // The message carries the action itself; its checked fields are the action's name and its values.
         let call = try Member.Machine._systemFormalCall(for: action)
-        let arguments = try call.arguments.map { value -> TransitionEffectObservation.Argument in
-            switch value {
-            case .int(let value): .integer(value)
-            case .string(let value): .string(value)
-            case .bool(let value): .boolean(value)
-            default: throw LinkedDoorError.unsupportedValue(call.name)
-            }
-        }
+        let fields = [OutputField("action", TLAValue.string(call.name))]
+            + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
+        let message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
         // The own part is the first box of its model: a step of the model's own marks it, also two walls in.
-        _recordAuthoredEffect(LinkedDoorSend.effectName(role), [.string(call.name)] + arguments, requester: sender)
+        _ = _recordAuthoredEffect(message, requester: sender, arriving: nil)
     }
 
     /// The member's state at `path`, for a claim to read with `look`.
@@ -52,22 +48,14 @@ public func look<Value>(_ observed: Observed<Value>) -> Value {
 public enum LinkedDoorError: Error, Equatable, Sendable {
     /// The member's actions cannot be named for a wire: a model with members cannot be sent to yet.
     case cannotSend(String)
-    /// The action carries a value a wire cannot carry yet: only Int, String and Bool.
-    case unsupportedValue(String)
 }
 
 /// How a message sent through a door waits on its wire: the request `_send_<role>` with the action's name first.
 enum LinkedDoorSend {
     static func effectName(_ role: String) -> String { "_send_" + role }
 
-    static func call(_ message: TransitionEffectObservation) throws -> FormalActionCall {
-        guard case .string(let name)? = message.arguments.first else { throw TransitionEffectError.invalidRequest }
-        return FormalActionCall(name: name, arguments: message.arguments.dropFirst().map { argument in
-            switch argument {
-            case .integer(let value): .int(value)
-            case .string(let value): .string(value)
-            case .boolean(let value): .bool(value)
-            }
-        })
+    /// The action a message sent through a door carries.
+    static func action<Action>(_ message: TransitionEffectObservation, as _: Action.Type) throws -> Action {
+        try message.value(as: Action.self)
     }
 }

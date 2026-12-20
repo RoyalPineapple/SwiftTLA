@@ -155,7 +155,6 @@ package enum ModelSourceCompiler {
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration.map { _ in "effects" }
-        input.observesTransitionEffects = model.effectDeclaration != nil
         return ParsedModel(typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
