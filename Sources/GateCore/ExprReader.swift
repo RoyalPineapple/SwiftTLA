@@ -329,6 +329,12 @@ struct ExprReader {
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let at = span(call)
+        // `look($chime.heard)`: a claim reads a linked member's state. Its own code cannot.
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "look", call.arguments.count == 1,
+            let only = call.arguments.first, only.label == nil {
+            guard readsArrival else { throw refuse(call, "Read a linked member with `look` in a claim.") }
+            return try read(only.expression, &scope, expecting: expecting)
+        }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
             let name = member.declName.baseName.text
             if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text] {
