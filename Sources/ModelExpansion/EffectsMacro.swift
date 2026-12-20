@@ -77,7 +77,7 @@ extension EffectsExpansion {
             "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
         }
         return [DeclSyntax(stringLiteral: """
-        \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
+        nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
             \(access)init() {}
             /// The family's effects, as a wire of a system names one: `.name`.
             \(access)struct Effect: Sendable {
