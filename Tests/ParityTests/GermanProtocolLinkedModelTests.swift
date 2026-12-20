@@ -50,7 +50,7 @@ struct GermanProtocolLinkedModelTests {
                     awaitingInvalidation: initial.awaitingInvalidation, sharers: initial.sharers,
                     exclusiveGranted: initial.exclusiveGranted, currentCommand: initial.currentCommand,
                     requester: initial.requester)
-                let machine = try APGermanControlModel.Machine.makeMachine(state, configuration: scenario.configuration)
+                let machine = APGermanControlModel.Machine._machineForRefinement(state, configuration: scenario.configuration)
                 let conflicts = (first == .exclusive && second != .invalid) || (second == .exclusive && first != .invalid)
                 let violations = try machine.violatedInvariants(checking: [.Coherence], atLevel: 1)
                 #expect(violations.contains(.Coherence) == conflicts)
