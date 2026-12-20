@@ -51,3 +51,25 @@ extension AtomicCommitCorpusDecisionTests {
         })
     }
 }
+
+extension AtomicCommitCorpusDecisionTests {
+    @Test func simpleBroadcastRequiresAllThreeVotes() throws {
+        for scenario in try AtomicCommitProtocolChecks.scenarios {
+            let starts = try scenario.request.initialMachines()
+            #expect(starts.count == 8)
+            for start in starts {
+                var machine = start
+                let members = machine.state.participant.keys.sorted { $0.rawValue < $1.rawValue }
+                for member in members { try machine.send(.requestVote(member: member)) }
+                for member in members {
+                    #expect(try !machine.isEnabled(.decideFromVotes))
+                    try machine.send(.sendVote(member: member))
+                    try machine.send(.recordVote(member: member))
+                }
+                try machine.send(.decideFromVotes)
+                let unanimous = start.state.participant.values.allSatisfy { $0.vote == .yes }
+                #expect(machine.state.coordinator.decision == (unanimous ? .commit : .abort))
+            }
+        }
+    }
+}
