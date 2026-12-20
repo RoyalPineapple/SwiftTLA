@@ -39,7 +39,7 @@ struct JobWorker {
 @Outputs enum ShiftOut: Hashable, Sendable { case finished }
 
 /// Takes a job as an input and reports it finished from the second turn of its process.
-@TLAModel(outputs: ShiftOut.self)
+@Fair @TLAModel(outputs: ShiftOut.self)
 struct ShiftWorker {
     fileprivate(set) var jobs = 0
 
