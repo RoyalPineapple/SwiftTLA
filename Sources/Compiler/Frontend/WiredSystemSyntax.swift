@@ -676,8 +676,10 @@ package enum WiredSystemSyntax {
         let labels = actions.map { action in
             action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
         }
-        return System.Own(view: try blanked(system, removing: removed.union(users.helpers), emptying: users.actions),
-            actions: names, actionLabels: labels, outputs: requests.found)
+        let view = try blanked(system, removing: removed.union(users.helpers), emptying: users.actions)
+        // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
+        if !handlers.isEmpty, requests.found.isEmpty, !StructModelSyntax.recognizes(view) { return nil }
+        return System.Own(view: view, actions: names, actionLabels: labels, outputs: requests.found)
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such

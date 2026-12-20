@@ -329,6 +329,9 @@ package struct GlobalFreezePolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.result, GlobalFreezePolicy.Machine._nativeFormalVisit4)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["decide": .init(file: "GlobalFreezePolicy.swift", line: 72, column: 5, endLine: 77, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

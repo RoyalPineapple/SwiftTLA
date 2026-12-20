@@ -92,8 +92,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var _systemLinkedRunners: [Set<Int>] {
         let members = Spec.members
         var into: [Int: Set<Int>] = [:]
-        for (index, wire) in Spec.wires.enumerated() where members[wire.receiver].isLinked {
-            into[wire.receiver, default: []].insert(index + 1)
+        // A wire that carries a named message is a door: it delivers into its linked member.
+        for (index, wire) in Spec.wires.enumerated() where wire.carried != nil && members[wire.linkedMember].isLinked {
+            into[wire.linkedMember, default: []].insert(index + 1)
         }
         var runners: [Set<Int>] = []
         var offset = Spec.wires.count

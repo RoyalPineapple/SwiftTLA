@@ -79,3 +79,26 @@ extension OutputsHandlerTests {
         #expect(try machine._liveState.chimes == 2)
     }
 }
+
+extension OutputsHandlerTests {
+    @Test("Live machines and steps have no trace storage and leave the checker log untouched")
+    func liveExecution() async throws {
+        typealias Machine = HandledLinkedDoorbell.Machine
+        #expect(MemoryLayout<Machine>.size == MemoryLayout<SystemSnapshot>.size)
+        #expect(MemoryLayout<SystemBoxStep>.size == MemoryLayout<([SystemBoxState], [SystemBoxRequest])>.size)
+
+        let observer = ObservedOutputs()
+        try await ObservedOutputs.$current.withValue(observer) {
+            var machine = try Machine.makeMachine()
+            _ = try machine.send(.press)
+            #expect(try machine._liveState.chimes == 1)
+
+            let actor = try await Machine.Actor()
+            try await actor.send(.press)
+            try await actor.settle()
+            #expect(try await actor.model.chimes == 1)
+        }
+        #expect(observer.log.count == 0)
+        #expect(observer.taken.withLock { $0.isEmpty })
+    }
+}

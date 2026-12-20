@@ -36,7 +36,7 @@ struct _AuthoredRequest: Sendable {
 }
 
 /// The requests the author's method made through `effects` during one run, in order.
-private final class _AuthoredEffectLog: Sendable {
+final class _AuthoredEffectLog: Sendable {
     @TaskLocal static var current: _AuthoredEffectLog?
     private let pending = Locked<[_AuthoredRequest]>([])
 
@@ -81,24 +81,28 @@ private final class _AuthoredEffectLog: Sendable {
     }
 }
 
+// A live step already has an effect log. Return through it before looking for a checker scope.
 /// Where the log stands before a call into an `@Owned` member: the member's outputs are the requests after it.
 @_documentation(visibility: internal)
 public func _ownedOutputsStart() -> Int {
-    _AuthoredEffectLog.current?.count ?? 0
+    if let log = _AuthoredEffectLog.current { return log.count }
+    return ObservedOutputs.current?.log.count ?? 0
 }
 
 /// The outputs the `@Owned` member marked `requester` made since `start`, taken out of the step's requests: the model's
 /// `@Outputs` method takes them right after the call into the member returns.
 @_documentation(visibility: internal)
 public func _takeOwnedOutputs(since start: Int, requester: Int) -> [TransitionEffectObservation] {
-    _AuthoredEffectLog.current?.take(since: start, requester: requester) ?? []
+    if let log = _AuthoredEffectLog.current { return log.take(since: start, requester: requester) }
+    return ObservedOutputs.current?.take(since: start, requester: requester) ?? []
 }
 
 /// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
 /// method runs inside the member property's accessor, which cannot throw.
 @_documentation(visibility: internal)
 public func _failOwnedOutputs(_ error: any Error) {
-    guard let log = _AuthoredEffectLog.current else { preconditionFailure("Send the action to the machine: \(error)") }
+    if let log = _AuthoredEffectLog.current { return log.fail(error) }
+    guard let log = ObservedOutputs.current?.log else { preconditionFailure("Send the action to the machine: \(error)") }
     log.fail(error)
 }
 
@@ -107,6 +111,10 @@ public func _failOwnedOutputs(_ error: any Error) {
 public func _recordAuthoredEffect(_ request: TransitionEffectObservation, requester: Int,
                                   arriving: [TransitionEffectObservation]?) -> Bool {
     if let log = _AuthoredEffectLog.current {
+        log.append(_AuthoredRequest(requester: requester, output: request))
+        return false
+    }
+    if let log = ObservedOutputs.current?.log {
         log.append(_AuthoredRequest(requester: requester, output: request))
         return false
     }

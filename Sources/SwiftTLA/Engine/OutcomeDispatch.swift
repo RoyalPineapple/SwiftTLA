@@ -445,6 +445,11 @@ package struct OutcomeDispatch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, OutcomeDispatch.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "OutcomeDispatch.swift", line: 91, column: 5, endLine: 91, endColumn: 77, fileID: "SwiftTLA/OutcomeDispatch.swift"),
+                "finish": .init(file: "OutcomeDispatch.swift", line: 84, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift"),
+                "visit": .init(file: "OutcomeDispatch.swift", line: 72, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/OutcomeDispatch.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

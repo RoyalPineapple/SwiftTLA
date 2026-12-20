@@ -568,6 +568,14 @@ package struct LassoCandidateControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.successfulAnswers, LassoCandidateControl.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "LassoCandidateControl.swift", line: 159, column: 5, endLine: 159, endColumn: 77, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "advancePrefix": .init(file: "LassoCandidateControl.swift", line: 142, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "advanceRoot": .init(file: "LassoCandidateControl.swift", line: 85, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerContinuation": .init(file: "LassoCandidateControl.swift", line: 132, column: 5, endLine: 140, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerCycle": .init(file: "LassoCandidateControl.swift", line: 97, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift"),
+                "answerPrefix": .init(file: "LassoCandidateControl.swift", line: 116, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/LassoCandidateControl.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
