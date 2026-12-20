@@ -11,15 +11,15 @@ struct OwnedMemberExportTests {
     static let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("SwiftTLATests/Semantics/OwnedMemberExportFixtures.swift")
 
-    static func read(replacing original: String = "", with mutant: String = "") throws -> Gate.Result {
+    static func read(replacing original: String = "", with mutant: String = "", copies: [String: Int] = [:]) throws -> Gate.Result {
         let source = try String(contentsOf: file, encoding: .utf8)
         let input = original.isEmpty ? source : source.replacingOccurrences(of: original, with: mutant)
         try #require(original.isEmpty || input != source, "the mutation did not apply")
-        return Gate.check(source: input, file: file.path)
+        return Gate.check(source: input, file: file.path, copies: copies)
     }
 
-    static func model(_ name: String) throws -> Model {
-        let result = try read()
+    static func model(_ name: String, copies: [String: Int] = [:]) throws -> Model {
+        let result = try read(copies: copies)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         return try #require(result.models.first { $0.name.swift == name })
     }

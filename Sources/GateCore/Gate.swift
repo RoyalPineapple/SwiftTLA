@@ -16,12 +16,13 @@ public enum Gate {
 
     /// `values` gives a setting its value for this export, by name, as Swift text (`"3"`,
     /// `"[.a, .b]"`). How values are passed is provisional; nothing else depends on it.
-    public static func check(source: String, file: String, values: [String: String] = [:]) -> Result {
-        check(sources: [(file, source)], values: values)
+    /// `copies` bounds each property that holds copies of a member, by name, as `#check` does.
+    public static func check(source: String, file: String, values: [String: String] = [:], copies: [String: Int] = [:]) -> Result {
+        check(sources: [(file, source)], values: values, copies: copies)
     }
 
     /// Resolve file-level declarations in the target before reading any model body.
-    public static func check(sources: [(file: String, source: String)], values: [String: String] = [:]) -> Result {
+    public static func check(sources: [(file: String, source: String)], values: [String: String] = [:], copies: [String: Int] = [:]) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
         var files: [SyntaxIdentifier: String] = [:]
@@ -66,6 +67,7 @@ public enum Gate {
                 var reader = ModelReader(file: file, shared: shared, sharedStructs: plain)
                 reader.declarationFiles = files
                 reader.values = values
+                reader.copies = copies
                 reader.members = members
                 if let result = reader.read(declaration) {
                     read[declaration.id] = result.model

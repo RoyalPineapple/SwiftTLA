@@ -354,7 +354,9 @@ final class Translator {
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
         // The pool of ids a check takes, a constant set of model values: `HubLightIDs`.
-        case .identifier(let model): return .name(TLAName(model + "IDs")!)
+        case .identifier(let model):
+            // The model has a pool for every id type it holds: `Model` checks so.
+            return .name(names.pools[self.model.pools.firstIndex { $0.model == model }!])
         case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
         case .dictionary(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.

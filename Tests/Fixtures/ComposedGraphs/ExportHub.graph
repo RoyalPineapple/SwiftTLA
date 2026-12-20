@@ -1,0 +1,25 @@
+lights=(ExportLight1:>[on|->FALSE]),lit=0 -pair-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->FALSE]),lit=0 -toggle-> lights=(ExportLight1:>[on|->TRUE]),lit=1
+lights=(ExportLight1:>[on|->FALSE]),lit=0 -unpair-> lights=<<>>,lit=0
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0 -toggle-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0 -toggle-> lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0 -unpair-> lights=(ExportLight1:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0 -unpair-> lights=(ExportLight2:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1 -toggle-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1 -toggle-> lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->TRUE]),lit=2
+lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1 -unpair-> lights=(ExportLight2:>[on|->TRUE]),lit=1
+lights=(ExportLight1:>[on|->TRUE]),lit=1 -pair-> lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1
+lights=(ExportLight1:>[on|->TRUE]),lit=1 -toggle-> lights=(ExportLight1:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1 -toggle-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0
+lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1 -toggle-> lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->TRUE]),lit=2
+lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1 -unpair-> lights=(ExportLight1:>[on|->TRUE]),lit=1
+lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->TRUE]),lit=2 -toggle-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1
+lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->TRUE]),lit=2 -toggle-> lights=(ExportLight1:>[on|->TRUE]@@ExportLight2:>[on|->FALSE]),lit=1
+lights=(ExportLight2:>[on|->FALSE]),lit=0 -pair-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->FALSE]),lit=0
+lights=(ExportLight2:>[on|->FALSE]),lit=0 -toggle-> lights=(ExportLight2:>[on|->TRUE]),lit=1
+lights=(ExportLight2:>[on|->FALSE]),lit=0 -unpair-> lights=<<>>,lit=0
+lights=(ExportLight2:>[on|->TRUE]),lit=1 -pair-> lights=(ExportLight1:>[on|->FALSE]@@ExportLight2:>[on|->TRUE]),lit=1
+lights=(ExportLight2:>[on|->TRUE]),lit=1 -toggle-> lights=(ExportLight2:>[on|->FALSE]),lit=0
+lights=<<>>,lit=0
+lights=<<>>,lit=0 -pair-> lights=(ExportLight1:>[on|->FALSE]),lit=0
+lights=<<>>,lit=0 -pair-> lights=(ExportLight2:>[on|->FALSE]),lit=0

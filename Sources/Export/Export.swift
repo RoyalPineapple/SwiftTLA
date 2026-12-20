@@ -18,7 +18,7 @@ extension Model {
         let sequencer = Sequencer(translate: translate)
         var declarations: [TLADeclaration] = []
 
-        if !settings.isEmpty { declarations.append(.constants(names.settings)) }
+        if !settings.isEmpty || !pools.isEmpty { declarations.append(.constants(names.settings + names.pools)) }
         if !fields.isEmpty { declarations.append(.variables(names.fields)) }
         let preludeAt = declarations.count
         var invariants: [TLAName] = []
@@ -195,6 +195,14 @@ extension Model {
             let written = try translate.fixed(value, &traps)
             guard traps.isEmpty else { throw ExportDefect("the value given for `\(setting.name.swift)` can trap") }
             configuration.append("CONSTANT \(names.settings[index].text) = \(written.text)")
+        }
+        // A pool of ids is a set of model values, `{Light1, Light2}`: ids are equal or not, and nothing else.
+        for (index, pool) in pools.enumerated() {
+            guard pool.size != nil else {
+                configuration.append("\\* CONSTANT \(names.pools[index].text) = (give a set of model values)")
+                continue
+            }
+            configuration.append("CONSTANT \(names.pools[index].text) = {\(pool.ids.joined(separator: ", "))}")
         }
         configuration += (invariants + [names.typeInvariant]).map { "INVARIANT \($0.text)" }
         configuration += names.temporals.map { "PROPERTY \($0.text)" }
