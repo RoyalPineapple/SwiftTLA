@@ -39,6 +39,8 @@ public struct OutputField: Hashable, Sendable {
 public struct TransitionEffectObservation: Hashable, Sendable {
     private let output: any Sendable
     let baseName: String
+    /// Address of a linked copy while routing. Its queue carries the address after routing.
+    var copyNumber: Int?
     public let arguments: [OutputField]
 
     @_documentation(visibility: internal)
@@ -59,10 +61,11 @@ public struct TransitionEffectObservation: Hashable, Sendable {
     }
 
     public static func == (left: Self, right: Self) -> Bool {
-        left.baseName == right.baseName && left.arguments == right.arguments
+        left.copyNumber == right.copyNumber && left.baseName == right.baseName && left.arguments == right.arguments
     }
 
     public func hash(into hasher: inout Hasher) {
+        if let copyNumber { hasher.combine(copyNumber) }
         hasher.combine(baseName)
         hasher.combine(arguments)
     }

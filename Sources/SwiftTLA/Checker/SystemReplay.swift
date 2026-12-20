@@ -6,12 +6,14 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     let cycleStart: Int?
     let property: Spec.Property
 
-    package init(configuration: Spec.Configuration, turns: [RecordedTurn], cycleStart: Int?, property: Spec.Property) throws {
+    /// `copies` is the check's bound on each dictionary member, by name.
+    package init(configuration: Spec.Configuration, copies: [String: Int] = [:], turns: [RecordedTurn], cycleStart: Int?,
+                 property: Spec.Property) throws {
         guard let first = turns.first, first.call == nil else { throw CounterexampleReplayError.malformedTrace(step: 0) }
         guard try first.configuration == configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
             throw CounterexampleReplayError.configurationMismatch(step: 0)
         }
-        let starts = try Machine.initialMachines(configuration: configuration).filter {
+        let starts = try Machine.initialMachines(configuration: configuration, copies: copies).filter {
             try $0._recordedTurn(nil, from: nil, to: $0.snapshot) == first
         }
         guard let start = starts.first, starts.allSatisfy({ $0.snapshot == start.snapshot }) else {

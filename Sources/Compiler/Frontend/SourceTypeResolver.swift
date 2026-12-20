@@ -184,7 +184,7 @@ package final class SourceTypeResolver {
         if let reference = type.as(IdentifierTypeSyntax.self) {
             name = reference.name.sourceIdentifierName
             arguments = reference.genericArgumentClause
-            if metadata.typeParameters.contains(name) {
+            if metadata.typeParameters.contains(name) || CompiledValueType.memberIDModel(parameter: name) != nil {
                 guard arguments == nil else {
                     throw CompiledValueType.diagnostic("types.\(name)", "a type parameter does not accept generic arguments")
                 }
@@ -250,6 +250,14 @@ package final class SourceTypeResolver {
             case "String": return .init(type: .string, view: .string, authored: .swiftString)
             default: return .init(type: .string, view: .string, authored: .formalString)
             }
+        case "MemberID":
+            // The key of one copy of a member: equality only, like a type parameter. Its values are model values.
+            guard let model = arguments?.arguments.first?.argument.as(TypeSyntax.self), arguments?.arguments.count == 1 else {
+                throw CompiledValueType.diagnostic("types.MemberID", "MemberID takes the member's model type: MemberID<Device>")
+            }
+            let parameter = CompiledValueType.memberIDParameter(model: model.trimmedDescription)
+            return .init(type: .parameter(parameter), view: .unsupported("member id"),
+                         authored: .nominal("SwiftTLA.MemberID<\(model.trimmedDescription)>"))
         case "Optional": return try optional(resolveArguments(expecting: 1)[0])
         case "Set", "SetExpr", "FormalSet":
             let element = try resolveArguments(expecting: 1)[0]

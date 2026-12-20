@@ -15,7 +15,7 @@ enum CheckReportText {
             "Constraints: " + list(report.constraintsApplied),
             "Fairness: " + (report.fairnessAssumed.map(list) ?? "not known: the check crashed before the search began"),
             "State limit: \(report.maximumStates)"
-        ]))
+        ] + (report.bounds.isEmpty ? [] : ["Bounded: " + list(report.bounds)])))
         if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
             sections.append(lines("Reached", [
                 "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
@@ -52,6 +52,9 @@ enum CheckReportText {
         let model = report.model
         switch report.outcome {
         case .held:
+            guard report.bounds.isEmpty else {
+                return "\(model) held, bounded: \(list(report.bounds)). Every checked claim holds within the bound."
+            }
             return "\(model) held: every checked claim holds."
         case .violated(let claim):
             return "\(model) violated \(claim)."
