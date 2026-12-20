@@ -157,8 +157,7 @@ extension NativeSwiftEmitter {
     /// Reads, literals, comparisons and Boolean connectives. Arithmetic, application and membership can fail.
     private func cannotFail(_ expression: CompiledExpression) -> Bool {
         switch expression.operation {
-        case .value, .boundValue: return true
-        case .stateVariable(let id): return !needsStateProjection(id)
+        case .value, .boundValue, .stateVariable: return true
         case .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .not,
              .ifThenElse, .recordAccess, .tupleAccess, .recordLiteral, .tupleLiteral, .setLiteral:
             return expression.children.allSatisfy(cannotFail)

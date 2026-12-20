@@ -224,17 +224,6 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     }
 }
 
-extension _NativeSet {
-    /// The same members under this set's identity, or nil when two source
-    /// members are one member under it.
-    @inlinable
-    init?<Source>(relabeling source: _NativeSet<Source>) where Source.IdentifiedValue == Element {
-        var seen = Set<_NativeIdentityKey<Identity>>(minimumCapacity: source.count)
-        for member in source where !seen.insert(_NativeIdentityKey(value: member)).inserted { return nil }
-        self.init(distinctMembers: Array(source))
-    }
-}
-
 extension _NativeSet: _NativeSetIdentity, FormalCollectionElement where Identity: FormalCollectionElement {
     @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
     @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }

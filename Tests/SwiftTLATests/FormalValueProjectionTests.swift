@@ -63,20 +63,6 @@ struct FormalValueProjectionTests {
         #expect([ZeroBasedSequence<Int>: Int](formalValue: .function([tuple: .int(1), function: .int(2)])) == nil)
     }
 
-    // A stored type compares by its formal identity (R3), so no two distinct formal keys share a Swift identity.
-    @Test("native storage conversion keeps every formal key")
-    func nativeDictionaryConversionKeepsFormalKeys() throws {
-        typealias Key = GeneratedSwiftRecord.Packet
-        typealias Authored = [Key: Int]
-        let first = Key(count: 0, ready: false)
-        let different = Key(count: 1, ready: true)
-
-        let valid: FormalDictionary<Key, Int> = [first: 7, different: 9]
-        let projected: Authored = try _NativeMachineOperations.checkedProjection(valid)
-        #expect(projected == [first: 7, different: 9])
-        #expect(projected.tlaValue == valid.tlaValue)
-    }
-
     @Test("generated set projection rejects colliding formal members")
     func rejectsGeneratedSetProjectionCollisions() throws {
         let source: Set<CollidingSetMember> = [.init(id: 1), .init(id: 2)]

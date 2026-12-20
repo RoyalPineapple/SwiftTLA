@@ -51,12 +51,8 @@ extension NativeSwiftEmitter {
             checkingLevelName = "level"
             defer { checkingLevelName = previousCheckingLevelName }
             // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
-            let identity = try projectingStateOnce(of: "machine.snapshot.", expression: { emitter in
-                try emitter.expression(view, state: "machine.snapshot.")
-            })
-            let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
-                try emitter.expression(view, state: "snapshot.")
-            }
+            let identity = try expression(view, state: "machine.snapshot.")
+            let projected = try expression(view, state: "snapshot.")
             let slots = view.children.compactMap { child -> Int? in
                 guard case .stateVariable(let id) = child.operation,
                       program.variableTypes[id] == child.resultType else { return nil }
@@ -98,7 +94,6 @@ extension NativeSwiftEmitter {
             """)
             viewProjections.append("""
             case \(index):
-                \(projections.joined(separator: "\n"))
                 return try SwiftTLA._nativeFormalProjection([
                     .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
                           value: \(try formalValue(projected, type: view.resultType)))])
@@ -129,9 +124,7 @@ extension NativeSwiftEmitter {
                     throw unsupported("missing scenario binding: \(parameter.reference.name)")
                 }
                 let field = parameter.reference.name
-                let native = try expression(value, state: "")
-                let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
-                return "\(field): \(authored)"
+                return "\(field): \(try expression(value, state: ""))"
             }.joined(separator: ", ")
             let selected = zip(properties, identifiers).filter { scenario.checks.contains($0.0.id) }
             let expectations = selected.map { property, identifier in
@@ -180,7 +173,7 @@ extension NativeSwiftEmitter {
         let hasRandomSubset = hasRandomSubsetInitializer
         let publicFields = try (model.supportsPublicActions ? model.api.variables : []).map { field in
             let name = program.layout.variables[field.id.ordinal].formalName
-            let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!), type: program.variableTypes[field.id]!)
+            let value = try formalValue("state." + stateMemberNames[field.id]!, type: program.variableTypes[field.id]!)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
         }.joined(separator: ",\n")
         let interactions = model.supportsPublicActions ? """

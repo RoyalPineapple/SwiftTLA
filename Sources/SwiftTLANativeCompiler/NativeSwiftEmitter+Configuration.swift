@@ -14,29 +14,6 @@ extension NativeSwiftEmitter {
         program.layout.parameters.isEmpty ? [] : ["configuration"]
     }
 
-    /// The configuration field `field` is stored as a Swift type other than the one generated code computes with.
-    func needsConfigurationProjection(_ field: String) -> Bool {
-        guard let authored = model.authoredConfigurationTypes[field],
-              let parameter = program.layout.parameters.first(where: { $0.reference.name == field }),
-              let type = program.bindingTypes[parameter.binder] else { return false }
-        if case .builder = authored { return false }
-        return authored != computedSwiftType(type)
-    }
-
-    var projectsConfiguration: Bool {
-        program.layout.parameters.contains { needsConfigurationProjection($0.reference.name) }
-    }
-
-    func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard needsConfigurationProjection(field) else { return value }
-        return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(try swiftType(type)))"
-    }
-
-    func authoredConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard needsConfigurationProjection(field) else { return value }
-        return "try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(try swiftType(type)))"
-    }
-
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
         guard !program.layout.parameters.isEmpty else { return [] }
         let fragments = NativeExpressionFragments()
@@ -46,10 +23,6 @@ extension NativeSwiftEmitter {
         let isAuthored = model.authoredHeader?.configuration != nil
         let inputs = Dictionary(uniqueKeysWithValues: parameters.map {
             ($0.binder, isAuthored ? "input.`\($0.reference.name)`" : "_parameter\($0.binder.ordinal)")
-        })
-        let nativeInputs = Dictionary(uniqueKeysWithValues: try parameters.map { parameter in
-            (parameter.binder, try nativeConfigurationValue(inputs[parameter.binder]!,
-                field: parameter.reference.name, type: program.bindingTypes[parameter.binder]!))
         })
         let fields = try parameters.map {
             "public let `\($0.reference.name)`: \(try swiftType(program.bindingTypes[$0.binder]!))"
@@ -70,9 +43,7 @@ extension NativeSwiftEmitter {
         let formalParameters = try parameters.map { parameter in
             let name = String(reflecting: parameter.reference.name)
             let type = program.bindingTypes[parameter.binder]!
-            let input = try nativeConfigurationValue(owner + ".`" + parameter.reference.name + "`",
-                field: parameter.reference.name, type: type)
-            let value = try formalValue(input, type: type)
+            let value = try formalValue(owner + ".`" + parameter.reference.name + "`", type: type)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
         }.joined(separator: ",\n")
         let storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
@@ -88,7 +59,7 @@ extension NativeSwiftEmitter {
                 domain
             ])
             body.append("""
-            guard \(try expression(membership, state: "", substitutions: nativeInputs)) else {
+            guard \(try expression(membership, state: "", substitutions: inputs)) else {
                 throw GeneratedMachineStateDiagnostic.typeMismatch(
                     path: \(String(reflecting: "configuration." + parameter.reference.name)),
                     expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))

@@ -61,16 +61,7 @@ final class NativeCheckingGuards {
         }
         guard !helpers.isEmpty, var result = rewrite.rewrite(body).as(CodeBlockSyntax.self),
               rewrite.remaining.values.allSatisfy({ $0 == 0 }) else { return declaration }
-        // A helper reads projected state through the visitor's lazy locals, so it follows their declarations.
-        let statements = Array(result.statements)
-        let projections = statements.prefix { item in
-            if let function = item.item.as(FunctionDeclSyntax.self) {
-                return function.name.text.hasPrefix(nativeStateProjectionPrefix)
-            }
-            return item.item.as(VariableDeclSyntax.self)?.bindings.first?.pattern
-                .as(IdentifierPatternSyntax.self)?.identifier.text.hasPrefix(nativeStateProjectionPrefix) == true
-        }.count
-        result.statements = CodeBlockItemListSyntax(Array(statements.prefix(projections)) + helpers + Array(statements.dropFirst(projections)))
+        result.statements = CodeBlockItemListSyntax(helpers + Array(result.statements))
         method.body = result
         return DeclSyntax(method)
     }

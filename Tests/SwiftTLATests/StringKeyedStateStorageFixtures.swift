@@ -1,11 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Authored `[String: Int]` storage keys its values by Swift strings, which compare canonically equivalent
-/// spellings as equal; generated code computes with formal strings. Every read of `values` is a projection,
-/// and each evaluation reads it several times.
+/// Authored `[String: Int]` storage, read several times by each guard, invariant and action constraint.
 @TLAModel
-enum ProjectedStatePerEvaluationModel {
+enum StringKeyedStateStorageModel {
     struct State {
         var values: [String: Int] = ["a": 0, "b": 1]
         var rounds: Int = 0

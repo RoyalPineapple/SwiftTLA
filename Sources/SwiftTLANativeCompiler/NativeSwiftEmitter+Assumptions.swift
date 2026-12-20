@@ -19,10 +19,9 @@ extension NativeSwiftEmitter {
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
         let parameterCall = configured ? "configuration: configuration" : ""
-        let substitutions = Dictionary(uniqueKeysWithValues: try program.layout.parameters.map { parameter in
+        let substitutions = Dictionary(uniqueKeysWithValues: program.layout.parameters.map { parameter in
             let field = parameter.reference.name
-            return (parameter.binder, try nativeConfigurationValue("configuration.`\(field)`",
-                field: field, type: program.bindingTypes[parameter.binder]!))
+            return (parameter.binder, "configuration.`\(field)`")
         })
         printTOutputName = "_evaluatedValues"
         defer { printTOutputName = nil }
@@ -52,9 +51,7 @@ extension NativeSwiftEmitter {
                     throw unsupported("missing assumption scenario binding: \(parameter.reference.name)")
                 }
                 let field = parameter.reference.name
-                let native = try expression(value, state: "")
-                let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
-                return "\(field): \(authored)"
+                return "\(field): \(try expression(value, state: ""))"
             }.joined(separator: ", ")
             return "ValidationScenario(name: \(String(reflecting: scenario.name)), displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name))\(configured ? ", configuration: try Configuration(\(bindings))" : ""))"
         }

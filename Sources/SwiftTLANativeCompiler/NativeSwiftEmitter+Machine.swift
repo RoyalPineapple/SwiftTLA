@@ -39,14 +39,8 @@ extension NativeSwiftEmitter {
         let configurationComparison: String
         if program.layout.parameters.isEmpty {
             configurationComparison = "true"
-        } else if !projectsConfiguration {
-            configurationComparison = "configuration == other.configuration"
         } else {
-            configurationComparison = """
-            guard let left = try? configuration.formalParameters(),
-                  let right = try? other.configuration.formalParameters() else { return false }
-            return left == right
-            """
+            configurationComparison = "configuration == other.configuration"
         }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
@@ -149,7 +143,7 @@ extension NativeSwiftEmitter {
     }
 
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
-        try verifyAuthoredRecordFields()
+        try verifyAuthoredStorage()
         var declarations = try machineBody(nested: nested)
         if !nested {
             // A pair has no actor: the application runs the pair on the main actor through its session.
@@ -311,7 +305,7 @@ extension NativeSwiftEmitter {
         guard model.authoredHeader?.state != nil,
               program.layout.variables[id.ordinal].authoredSwiftType?.isSwiftDictionaryOfFormalValues == true,
               let type = program.variableTypes[id] else { return false }
-        return containsSourceNominal(type) || needsStateProjection(id)
+        return containsSourceNominal(type)
     }
 
     private func snapshotPublicFields() -> [(name: String, formal: Bool)] {
@@ -730,11 +724,9 @@ extension NativeSwiftEmitter {
             let previous = "state.state.\(field.swiftIdentifier)"
             let slot = variable(field.id)
             let value: String
-            if zeroBasedStateFields.contains(field.id) || needsStateProjection(field.id) {
+            if zeroBasedStateFields.contains(field.id) {
                 let replacement = "(try \(slot).map { \(authoredStateValue(field.id, from: "$0")) }) ?? \(previous)"
-                value = zeroBasedStateFields.contains(field.id)
-                    ? "_carry_\(slot) ? \(previous) : \(replacement)"
-                    : replacement
+                value = "_carry_\(slot) ? \(previous) : \(replacement)"
             } else {
                 value = "\(slot) ?? \(previous)"
             }
@@ -785,14 +777,6 @@ extension NativeSwiftEmitter {
         case branch(prefix: String, variable: String, candidates: String, ordinal: Int, bound: [(name: String, type: String)])
     }
 
-    private func selectedInitialRead(_ id: VariableID, field: String) throws -> String {
-        if needsStateProjection(id) {
-            let value = try nativeStateValue(id, from: "$0.\(field)")
-            return "try _selectedInitial.map { \(value) }"
-        }
-        return "_selectedInitial.map(\\.\(field))"
-    }
-
     private mutating func initialStateSource(arguments: String, fragments: NativeExpressionFragments) throws -> (
         code: String, scopes: [InitialScope]
     ) {
@@ -808,11 +792,7 @@ extension NativeSwiftEmitter {
                 code += "let \(name): \(try swiftType(type)) = \(try self.expression(expression, state: ""))\n"
                 code += "evaluatingInitializerOrdinal = nil\n"
                 if let field = stateMemberNames[initialization.variable] {
-                    let id = initialization.variable
-                    let selectedValue = needsStateProjection(id) ? "_selectedValue\(id.ordinal)!" : "_selectedInitial!.\(field)"
-                    if needsStateProjection(id) {
-                        code += "let _selectedValue\(id.ordinal) = \(try selectedInitialRead(id, field: field))\n"
-                    }
+                    let selectedValue = "_selectedInitial!.\(field)"
                     let condition: String
                     if type == .int {
                         condition = "SwiftTLA._nativeIntInitialMatches(_selectedInitial?.\(field), \(name))"
@@ -862,7 +842,7 @@ extension NativeSwiftEmitter {
                 }
                 let candidates: String
                 if let field = stateMemberNames[initialization.variable] {
-                    let selecting = try selectedInitialRead(initialization.variable, field: field)
+                    let selecting = "_selectedInitial.map(\\.\(field))"
                     let membershipDomain = randomSubsetOperands?.domain ?? expression
                     let membership = CompiledExpression(operation: .in, resultType: .bool, children: [
                         CompiledExpression(operation: .stateVariable(initialization.variable), resultType: type, children: []),
@@ -1001,8 +981,7 @@ extension NativeSwiftEmitter {
                 throw unsupported("preferred initial state field " + name)
             }
             let value = try literal(value, as: type)
-            let native = needsStateProjection(field.id) ? "(\(value) as \(try swiftType(type)))" : value
-            return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
+            return field.argumentLabel + ": " + authoredStateValue(field.id, from: value)
         }
         if let values = preferredFields {
             makeDefault = "return try Self.makeMachine(State(" + values.joined(separator: ", ") + ")" + appendedArguments + ")"
@@ -1296,11 +1275,8 @@ extension NativeSwiftEmitter {
         case .inPlace, .tree: break
         }
         let fragments = NativeExpressionFragments()
-        // Every action part reads the visitor's one snapshot `state`.
-        let (projections, parts) = try projectingStateOnce { emitter in
-            try emitter.actionFunctions(action, guards: guards, fragments: fragments)
-        }
-        let source = "\(signature) {\n    \((projections + [parts.source]).joined(separator: "\n"))\n}"
+        let parts = try actionFunctions(action, guards: guards, fragments: fragments)
+        let source = "\(signature) {\n    \(parts.source)\n}"
         // SwiftParser defaults to 20 levels in Debug and 256 in Release. Generated visitors use the Release limit in both.
         var parser = Parser(source, maximumNestingLevel: 256)
         let file = SourceFileSyntax.parse(from: &parser)
@@ -1338,16 +1314,13 @@ extension NativeSwiftEmitter {
             var closing = ""
             var arguments: [String] = []
             var selectedMembership: (name: String, source: String)?
-            // The domains and the selected argument's membership read the one snapshot `state`.
-            let (projections, domains) = try projectingStateOnce { emitter in
-                try action.bindings.map { binding in
-                    let name = emitter.binder(binding.binder)
-                    if unary, let plan = emitter.argumentMembership(of: binding) {
-                        selectedMembership = (name, try emitter.membershipSource(plan, candidate: name,
-                            type: emitter.program.bindingTypes[binding.binder]!, state: "state."))
-                    }
-                    return try emitter.actionDomain(binding, state: "state.")
+            let domains = try action.bindings.map { binding in
+                let name = binder(binding.binder)
+                if unary, let plan = argumentMembership(of: binding) {
+                    selectedMembership = (name, try membershipSource(plan, candidate: name,
+                        type: program.bindingTypes[binding.binder]!, state: "state."))
                 }
+                return try actionDomain(binding, state: "state.")
             }
             for (binding, domain) in zip(action.bindings, domains) {
                 let name = binder(binding.binder)
@@ -1388,7 +1361,6 @@ extension NativeSwiftEmitter {
                 """
             }
             let evaluation = """
-                \(projections.joined(separator: "\n"))
                 \(selectedStep)
                 \(loops)
                 \(step)
@@ -1755,7 +1727,7 @@ extension NativeSwiftEmitter {
         if let constraint = program.behavior.constraint {
             declarations += try fragments.declarations("""
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try projectingStateOnce { emitter in try emitter.expression(constraint.expression) })
+                \(try expression(constraint.expression))
             }
             public func satisfiesStateConstraint() throws -> \(nativeBoolType) {
                 try Self._constraintHolds(in: _execution\(arguments))
@@ -1767,7 +1739,7 @@ extension NativeSwiftEmitter {
         if let actionConstraint = program.behavior.actionConstraint {
             let previousCheckingContextName = checkingContextName
             checkingContextName = "context"
-            let body = try projectingTransitionOnce(expression: { emitter in try emitter.expression(actionConstraint.expression) })
+            let body = try expression(actionConstraint.expression)
             checkingContextName = previousCheckingContextName
             declarations += try fragments.declarations("""
             private static func _actionConstraintHolds(in state: Snapshot, nextState: Snapshot,
@@ -1811,7 +1783,7 @@ extension NativeSwiftEmitter {
         for property in program.behavior.reachabilityProperties {
             declarations += try fragments.declarations("""
             private static func _reachable\(property.id.ordinal)(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try projectingStateOnce { emitter in try emitter.expression(property.predicate.expression) })
+                \(try expression(property.predicate.expression))
             }
             """)
             reachabilityChecks.append("if checking.contains(.\(propertyCases[property.id]!)), try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) { result.append(.\(propertyCases[property.id]!)) }")
@@ -1839,7 +1811,7 @@ extension NativeSwiftEmitter {
                 index += 1
                 declarations += try fragments.declarations("""
                 private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) throws -> \(nativeBoolType) {
-                    \(try projectingTransitionOnce(expression: { emitter in try emitter.expression(query.expression) }))
+                    \(try expression(query.expression))
                 }
                 """)
                 return fragments.insert("{ \(propertyCaptureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }")
@@ -1898,7 +1870,7 @@ extension NativeSwiftEmitter {
         if let assume = program.behavior.assume {
             declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try projectingStateOnce { emitter in try emitter.expression(assume.expression) })
+                \(try expression(assume.expression))
             }
             public func assumptionsHold() throws -> \(nativeBoolType) {
                 try Self._assumptionsHold(in: _execution\(arguments))
@@ -1923,18 +1895,13 @@ extension NativeSwiftEmitter {
             let matcher: String
             let changes: String
             if condition.projection != nil || condition.preserved != nil {
-                let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
-                    let changed = try condition.projection.map {
-                        "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? "state != nextState"
-                    let preserved = try condition.preserved.map {
-                        "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
-                    }
-                    return (changed, preserved)
+                let changed = try condition.projection.map {
+                    "\(try expression($0)) != \(try expression($0, state: "nextState."))"
+                } ?? "state != nextState"
+                let preserved = try condition.preserved.map {
+                    "\(try expression($0)) == \(try expression($0, state: "nextState."))"
                 }
-                let result = preserved.map { "guard \(changed) else { return false }\nreturn \($0)" }
-                    ?? (projections.isEmpty ? changed : "return " + changed)
-                let body = (projections + [result]).joined(separator: "\n")
+                let body = preserved.map { "guard \(changed) else { return false }\nreturn \($0)" } ?? changed
                 let function = "_fairnessChanges\(suffix)_\(index)"
                 declarations += try fragments.declarations("""
                 private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
@@ -2328,9 +2295,6 @@ extension NativeSwiftEmitter {
             let canThrow: Bool
         }
         let operands = NativeExpressionFragments()
-        // Every operand reads the one snapshot `state`, the visitor's parameter.
-        let projection = enterStateProjection()
-        defer { leaveStateProjection() }
         var choice: Choice?
         var lines: [String] = []
         var mutable = false
@@ -2405,12 +2369,11 @@ extension NativeSwiftEmitter {
             """ : evaluation
         }
         let initialise = "\(mutable ? "var" : "let") updates = _Updates()"
-        let projections = try stateProjectionDeclarations(projection).map { $0 + "\n" }.joined()
         let code: String
         if let choice {
             let prepare = choice.preparation + "\nchoices = " + operands.insert(choice.domain.syntax)
             code = """
-            \(projections)let choices: [\(choice.element)]
+            let choices: [\(choice.element)]
             \(catching(prepare, choice.canThrow))
             return try SwiftTLA._NativeMachineOperations.visitCandidates(choices, emit: _emit) { \(choice.binder) in
                 \(initialise)
@@ -2420,7 +2383,7 @@ extension NativeSwiftEmitter {
             """
         } else {
             code = """
-            \(projections)\(initialise)
+            \(initialise)
             \(catching(evaluation, canThrow))
             try _emit(updates)
             return []
