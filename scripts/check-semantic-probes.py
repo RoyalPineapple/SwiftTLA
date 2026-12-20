@@ -143,7 +143,7 @@ def cases():
     yield ("CheckedOutputTLCTests/handlerRunsAfterTheCallReturns",
            "Semantic probe · owned-handler-after-return · TLC=three states, exact labeled edges")
     yield ("CheckedOutputTLCTests/linkedMessagesWaitInFlight",
-           "Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two")
+           "Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
     yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",
            "Semantic probe · refused-linked-message · TLC=NoUnacceptedMessage violated where the chime refuses a ring")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),

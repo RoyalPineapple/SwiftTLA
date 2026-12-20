@@ -122,8 +122,14 @@ extension Model {
         for (index, take) in takes.enumerated() {
             let body = try sequencer.step(take.body, .init())
             declarations.append(.define(names.takes[index], as: formula(body.transition, names)))
-            takers.append(.infix(.or, .infix(.equal, .name(names.fields[take.queue.index]), .tuple([])),
-                                 .prefix(.enabled, .name(names.takes[index]))))
+            var queue = TLA.name(names.fields[take.field.index])
+            var type = fields[take.field.index].type
+            for position in take.path {
+                guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
+                queue = .field(queue, TLAName(declared.fields[position].name)!)
+                type = declared.fields[position].type
+            }
+            takers.append(.infix(.or, .infix(.equal, queue, .tuple([])), .prefix(.enabled, .name(names.takes[index]))))
         }
         if !takers.isEmpty {
             declarations.append(.define(names.unaccepted, as: .conjunction(takers)))

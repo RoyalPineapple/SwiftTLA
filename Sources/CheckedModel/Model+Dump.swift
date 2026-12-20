@@ -34,7 +34,7 @@ extension Model {
             lines += text(action.body, action.parameters.map(\.name), indent: 1)
         }
         for take in takes {
-            lines.append("take \(take.name.swift) from \(fields[take.queue.index].name.swift)")
+            lines.append("take \(take.name.swift) from \(fields[take.field.index].name.swift)\(take.path)")
             lines += text(take.body, [], indent: 1)
         }
         for claim in claims {

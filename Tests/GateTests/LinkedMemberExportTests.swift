@@ -20,9 +20,7 @@ struct LinkedMemberExportTests {
 
     static func model(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
         let result = try read(replacing: original, with: mutant)
-        // The house holds a model with a linked member; that waits for a later export.
-        try #require(result.diagnostics.map(\.message).contains("A member that holds linked members is not exported to TLA+ yet."),
-            "\(result.diagnostics)")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         return try #require(result.models.first { $0.name.swift == name })
     }
 
@@ -36,7 +34,7 @@ struct LinkedMemberExportTests {
     }
 
     /// Each queue's take, without the room check, and the built-in claim that it is possible
-    /// whenever the queue holds a message.
+    /// whenever the queue holds a message, also for the queues of a member's linked member.
     @Test func refusalIsAnInvariant() throws {
         let module = try Self.model("LinkedDoorbell").exported()
         #expect(module.tla.contains("chime_inbox_takes =="))
@@ -47,6 +45,12 @@ struct LinkedMemberExportTests {
                 /\\ chime_outbox = <<>> \\/ ENABLED chime_outbox_takes
             """), "\(module.tla)")
         #expect(module.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
+        let house = try Self.model("LinkedDoorbellHouse").exported().tla
+        #expect(house.contains("""
+            NoUnacceptedMessage ==
+                /\\ door.chime_inbox = <<>> \\/ ENABLED door_chime_inbox_takes
+                /\\ door.chime_outbox = <<>> \\/ ENABLED door_chime_outbox_takes
+            """), "\(house)")
     }
 
     @Test func aMissingHandlerIsRefused() throws {
@@ -61,25 +65,33 @@ struct LinkedMemberExportTests {
 }
 
 extension CheckedOutputTLCTests {
-    /// Hand-derived, as LinkedMemberTests.checkInterleaves counts it: rings r, rings at the door,
-    /// heard h, the chime's answer waiting. A queue holds one, so a press while a ring waits at
-    /// the door is no step, and the chime hears only when no answer of its waits.
     @Test func linkedMessagesWaitInFlight() throws {
-        let model = try LinkedMemberExportTests.model("LinkedDoorbell")
-        let ring = "<<[hear|-><<>>]>>"
         func state(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
             "bell=[rings|->\(rings)],chime=[heard|->\(heard)],chime_inbox=\(door),chime_outbox=\(answer)"
         }
+        #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbell"), count: 8) == Self.doorbell(state, prefix: ""))
+        // Room for two each way: both rings at the door at once, and both answers waiting at once.
+        _ = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
+        // Held by a house, the doorbell's steps that move the chime's messages are the house's.
+        func held(_ rings: Int, _ door: String, _ heard: Int, _ answer: String) -> String {
+            "door=[bell|->[rings|->\(rings)],chime|->[heard|->\(heard)],chime_inbox|->\(door),chime_outbox|->\(answer)]"
+        }
+        #expect(try graph(LinkedMemberExportTests.model("LinkedDoorbellHouse"), count: 8) == Self.doorbell(held, prefix: "door_"))
+        print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two, eight held")
+    }
+
+    /// Hand-derived, as LinkedMemberTests.checkInterleaves counts it: rings, rings at the door,
+    /// heard, the chime's answer waiting. A queue holds one, so a press while a ring waits at the
+    /// door is no step, and the chime hears only when no answer of its waits.
+    static func doorbell(_ state: (Int, String, Int, String) -> String, prefix: String) -> Set<String> {
+        let ring = "<<[hear|-><<>>]>>"
         func said(_ count: Int) -> String { "<<[chimed|->[count|->\(count)]]>>" }
         let s0 = state(0, "<<>>", 0, "<<>>"), s1 = state(1, ring, 0, "<<>>"), s2 = state(1, "<<>>", 1, said(1))
         let s3 = state(2, ring, 1, said(1)), s4 = state(1, "<<>>", 1, "<<>>"), s5 = state(2, ring, 1, "<<>>")
         let s6 = state(2, "<<>>", 2, said(2)), s7 = state(2, "<<>>", 2, "<<>>")
-        #expect(try graph(model, count: 8) == Set([s0,
-            "\(s0) -press-> \(s1)", "\(s1) -chime_receive-> \(s2)", "\(s2) -press-> \(s3)", "\(s2) -chimeSaid-> \(s4)",
-            "\(s3) -chimeSaid-> \(s5)", "\(s4) -press-> \(s5)", "\(s5) -chime_receive-> \(s6)", "\(s6) -chimeSaid-> \(s7)"]))
-        // Room for two each way: both rings at the door at once, and both answers waiting at once.
-        _ = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
-        print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two")
+        let receive = prefix + "chime_receive", answer = prefix + "chimeSaid"
+        return [s0, "\(s0) -press-> \(s1)", "\(s1) -\(receive)-> \(s2)", "\(s2) -press-> \(s3)", "\(s2) -\(answer)-> \(s4)",
+            "\(s3) -\(answer)-> \(s5)", "\(s4) -press-> \(s5)", "\(s5) -\(receive)-> \(s6)", "\(s6) -\(answer)-> \(s7)"]
     }
 
     /// A chime that hears only once refuses the second ring, which would wait at its door for

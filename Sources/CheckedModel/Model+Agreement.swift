@@ -47,10 +47,16 @@ extension Model {
             try check(action.body, parameters: action.parameters.map(\.type))
         }
         for take in takes {
-            try require(fields.indices.contains(take.queue.index), "no field \(take.queue.index)")
-            let queue = fields[take.queue.index]
-            guard case .array = queue.type else {
-                throw Expr.Malformed(description: "\(take.name.swift) takes from \(queue.name.swift), which is no queue")
+            try require(fields.indices.contains(take.field.index), "no field \(take.field.index)")
+            var type = fields[take.field.index].type
+            for position in take.path {
+                guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
+                    throw Expr.Malformed(description: "\(take.name.swift) has no queue at \(take.path)")
+                }
+                type = declared.fields[position].type
+            }
+            guard case .array = type else {
+                throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")
             }
             try check(take.body, parameters: [])
         }

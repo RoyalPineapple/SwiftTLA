@@ -28,11 +28,12 @@ public struct Model: Hashable, Sendable {
     /// good when its step is not possible: the built-in claim `NoUnacceptedMessage` says each nonempty queue's step is.
     public let takes: [Take]
 
-    /// The step that takes the front message of `queue`, as its receiver runs it.
+    /// The step that takes the front message of a queue, as its receiver runs it. The queue is
+    /// `field`, or a property inside it along `path`, for a queue of a member that is a record.
     public struct Take: Hashable, Sendable {
-        public let name: Name, queue: FieldID, body: [Stmt], span: SourceSpan
-        public init(name: Name, queue: FieldID, body: [Stmt], span: SourceSpan) {
-            self.name = name; self.queue = queue; self.body = body; self.span = span
+        public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
+        public init(name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan) {
+            self.name = name; self.field = field; self.path = path; self.body = body; self.span = span
         }
     }
 
