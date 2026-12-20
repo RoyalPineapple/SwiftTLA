@@ -1,0 +1,44 @@
+name: Temporary macOS validators for rebased 522
+on:
+  push:
+    branches: [codex/522-parity-523-macos-build]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: baseline
+            revision: 08c4fdc9d61bacede05ee89018a7da5e7af9ba3d
+          - side: candidate
+            revision: 8ca80929d53f06033078d156ffcc9bd60be5a91d
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - name: Build pinned macOS validator
+        run: |
+          set -euo pipefail
+          uname -m
+          swift --version
+          validator="$(scripts/local-validation.sh port-build 4 release)"
+          file "$validator"
+          lipo -verify_arch arm64 "$validator"
+          mkdir -p "$RUNNER_TEMP/validator"
+          cp "$validator" "$RUNNER_TEMP/validator/tlc-validate"
+          git rev-parse HEAD > "$RUNNER_TEMP/validator/revision.txt"
+          swift --version > "$RUNNER_TEMP/validator/toolchain.txt"
+          (cd Examples && "$validator" native check --case nano-small --maximum-states 10000 --comparison exact)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-validator-${{ matrix.side }}
+          path: ${{ runner.temp }}/validator
+          if-no-files-found: error
+          retention-days: 7
