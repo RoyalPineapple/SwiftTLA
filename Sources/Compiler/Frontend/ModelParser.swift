@@ -1077,26 +1077,33 @@ package final class ParserSession {
         return false
     }
 
-    /// Swift `+` preserves the element type of concatenated arrays, including a contextually typed empty literal.
-    private func concatenatedArrayType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
-        guard decodesHelperBody else { return nil }
+    /// Arithmetic preserves Int; Swift `+` also preserves the type of concatenated arrays. Resolve each operand
+    /// once because repeating the type lookup for each possibility duplicates work at every nested expression.
+    private func arithmeticValueType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
         let operands: [ExprSyntax]
+        let operators: [String]
         if let sequence = expression.as(SequenceExprSyntax.self) {
             let elements = Array(sequence.elements)
-            guard elements.count >= 3, elements.count % 2 == 1,
-                  stride(from: 1, to: elements.count, by: 2).allSatisfy({ index in
-                      elements[index].as(BinaryOperatorExprSyntax.self)?.operator.text == "+"
-                  }) else { return nil }
+            guard elements.count >= 3, elements.count % 2 == 1 else { return nil }
             operands = stride(from: 0, to: elements.count, by: 2).map { elements[$0] }
+            operators = stride(from: 1, to: elements.count, by: 2).compactMap {
+                elements[$0].as(BinaryOperatorExprSyntax.self)?.operator.text
+            }
         } else if let infix = expression.as(InfixOperatorExprSyntax.self),
-                  infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "+" {
+                  let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text {
             operands = [infix.leftOperand, infix.rightOperand]
+            operators = [operation]
         } else {
             return nil
         }
-        let nonempty = operands.filter { unparenthesized($0).as(ArrayExprSyntax.self)?.elements.isEmpty != true }
-        guard let first = nonempty.first, let type = typedFacadeValueType(first, scope: scope), case .array = type,
-              nonempty.dropFirst().allSatisfy({ typedFacadeValueType($0, scope: scope) == type }) else { return nil }
+        let integerOperators = ["+", "-", "*", "/", "%"]
+        guard operators.count == operands.count - 1, operators.allSatisfy(integerOperators.contains) else { return nil }
+        let types = operands.map { typedFacadeValueType($0, scope: scope) }
+        if types.allSatisfy({ $0 == .int }) { return .int }
+        guard decodesHelperBody, operators.allSatisfy({ $0 == "+" }) else { return nil }
+        let nonempty = zip(operands, types).filter { unparenthesized($0.0).as(ArrayExprSyntax.self)?.elements.isEmpty != true }
+        guard let type = nonempty.first?.1, case .array = type,
+              nonempty.dropFirst().allSatisfy({ $0.1 == type }) else { return nil }
         return type
     }
 
@@ -2623,28 +2630,9 @@ package final class ParserSession {
            infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "..<" {
             return .set(.int)
         }
-        if let concatenated = concatenatedArrayType(expression, scope: scope) { return concatenated }
-        let integerOperations = ["+", "-", "*", "/", "%"]
         // Plain Swift `lower..<upper` and `lower...upper`: a range of Ints, read as the set of its members.
         if decodesHelperBody, Self.integerRangeParts(expression) != nil { return .set(.int) }
-        if let sequence = expression.as(SequenceExprSyntax.self) {
-            let elements = Array(sequence.elements)
-            // Precedence changes values, but these operators all preserve the Int type.
-            if elements.count >= 3, elements.count % 2 == 1,
-               stride(from: 1, to: elements.count, by: 2).allSatisfy({ index in
-                   elements[index].as(BinaryOperatorExprSyntax.self).map {
-                       integerOperations.contains($0.operator.text)
-                   } == true
-               }),
-               stride(from: 0, to: elements.count, by: 2).allSatisfy({
-                   typedFacadeValueType(elements[$0], scope: scope) == .int
-               }) { return .int }
-        }
-        if let infix = expression.as(InfixOperatorExprSyntax.self),
-           let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
-           integerOperations.contains(operation),
-           typedFacadeValueType(infix.leftOperand, scope: scope) == .int,
-           typedFacadeValueType(infix.rightOperand, scope: scope) == .int { return .int }
+        if let type = arithmeticValueType(expression, scope: scope) { return type }
         if let prefix = expression.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-",
            typedFacadeValueType(prefix.expression, scope: scope) == .int { return .int }
         if let reference = expression.as(DeclReferenceExprSyntax.self) {

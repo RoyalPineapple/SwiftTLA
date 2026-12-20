@@ -118,4 +118,11 @@ struct HelperFunctionContractTests {
     func supportedHelperCompiles() throws {
         #expect(try Self.diagnostic(helper: "static func twice(_ value: Int) -> Int { let doubled = value * 2\nreturn doubled }") == nil)
     }
+
+    @Test("nested integer additions in a helper local keep their Int type")
+    func nestedIntegerLocalCompiles() throws {
+        let sum = (0..<22).reduce("value") { expression, _ in "(\(expression) + 1)" }
+        let helper = "static func twice(_ value: Int) -> Int { let total = \(sum)\nreturn total }"
+        #expect(try Self.diagnostic(helper: helper) == nil)
+    }
 }
