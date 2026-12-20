@@ -111,32 +111,44 @@ extension CheckReport {
                                 claims selection: ClaimSelection<Machine>) throws {
         let name = ClaimSelection<Machine>.name
         let goals = Set(Machine.reachabilityProperties)
-        var claims: [String: ClaimResult] = [:]
+        var observations: [String: CheckVerdict.Claim] = [:]
         var named: [String: Machine.Property] = [:]
         for property in search.checking.properties {
             let observed = search.propertyResults[property]?.observed
-            claims[name(property)] = switch (goals.contains(property), observed) {
-            case (true, .some(.satisfied)): .reached
-            case (true, .some(.violated)): .notReached
-            case (false, .some(.satisfied)): .held
-            case (false, .some(.violated)): .violated
-            case (_, .none): .undetermined
-            }
+            observations[name(property)] = CheckVerdict.claim(goal: goals.contains(property), observed: .init(observed))
             named[name(property)] = property
         }
+        let claims: [String: ClaimResult] = observations.mapValues { claim in
+            switch claim {
+            case .reached: .reached
+            case .notReached: .notReached
+            case .held: .held
+            case .violated: .violated
+            case .undetermined: .undetermined
+            }
+        }
         let coverage = search.coverage
-        let outcome: Outcome = if let first = claims.filter({ $0.value == .violated }).keys.min() {
-            .violated(first)
-        } else if search.deadlockResult?.observed == .violated {
-            .stopped
-        } else if coverage.stopReason == .stateLimit {
-            .stateLimitReached
-        } else if let first = claims.filter({ $0.value == .undetermined }).keys.min() {
-            .undetermined(first)
-        } else if search.deadlockResult != nil, search.deadlockResult?.observed == nil {
-            .undetermined("stopping")
-        } else {
-            .held
+        let ordered = observations.sorted { $0.key < $1.key }
+        let rankedClaims = ordered.map(\.value)
+        let firstViolation = CheckVerdict.firstRank(.violated, in: rankedClaims)
+        let firstUndetermined = CheckVerdict.firstRank(.undetermined, in: rankedClaims)
+        let deadlock: CheckVerdict.Deadlock = switch search.deadlockResult {
+        case nil: .notSelected
+        case .some(let result): switch result.observed {
+            case .satisfied: .absent
+            case .violated: .present
+            case nil: .undetermined
+            }
+        }
+        let outcome: Outcome = switch CheckVerdict.chooseReport(firstViolation: firstViolation,
+            firstUndetermined: firstUndetermined, deadlock: deadlock, stateLimit: coverage.stopReason == .stateLimit) {
+        case .violated: .violated(ordered[firstViolation].key)
+        case .deadlock: .stopped
+        case .stateLimit: .stateLimitReached
+        case .undeterminedClaim: .undetermined(ordered[firstUndetermined].key)
+        case .undeterminedDeadlock: .undetermined("stopping")
+        case .held: .held
+        case .pending: preconditionFailure("Check verdict has not been decided")
         }
         let traces = SearchTraces(search: search, machine: machine)
         let trace: Trace? = switch outcome {
@@ -212,9 +224,10 @@ struct SearchTraces<Machine: StateMachine> {
     private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
         let traces = try states.map { try trace(graph.trace(to: $0)) }
         return traces.min { first, second in
-            first.steps.count != second.steps.count
-                ? first.steps.count < second.steps.count
-                : CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
+            let needsText = WitnessSelection.needsTextComparison(candidateLength: first.steps.count, incumbentLength: second.steps.count)
+            let earlier = needsText && CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
+            return WitnessSelection.prefersLengthThenOrder(candidateLength: first.steps.count,
+                incumbentLength: second.steps.count, candidateEarlier: earlier)
         }
     }
 

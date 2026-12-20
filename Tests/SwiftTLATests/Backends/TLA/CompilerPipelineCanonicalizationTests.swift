@@ -260,7 +260,8 @@ struct CompilerPipelineCanonicalizationTests {
                 .forAll(
                     .setLiteral([.value(.int(1))]),
                     "value",
-                    .forAll(.setLiteral([.value(.int(1))]), "value", .value(.bool(true)))
+                    .forAll(.setLiteral([.value(.int(1))]), "value",
+                        .forAll(.setLiteral([.value(.int(1))]), "value", .value(.bool(true))))
                 )
             }
         }
@@ -268,15 +269,49 @@ struct CompilerPipelineCanonicalizationTests {
         let compilation = try spec.compile()
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
         guard case .forAll(let first) = invariant.predicate.expression.operation,
-              case .forAll(let second) = invariant.predicate.expression.children[1].operation else {
+              case .forAll(let second) = invariant.predicate.expression.children[1].operation,
+              case .forAll(let third) = invariant.predicate.expression.children[1].children[1].operation else {
             Issue.record("Expected nested compiled quantifiers")
             return
         }
         let module = try compilation.productExport().tlaBundle.root.tla
 
-        #expect(Set([first, second]).count == 2)
+        #expect(Set([first, second, third]).count == 3)
         #expect(module.contains("\\A value \\in"))
         #expect(module.contains("\\A value_1 \\in"))
+        #expect(module.contains("\\A value_2 \\in"))
+    }
+
+    @Test("Three nested authored array predicates allocate distinct sequence and index names")
+    func nestedArrayPredicatesHaveDistinctRenderedBinders() throws {
+        let model = try CompiledModel(source: """
+            @TLAModel
+            struct NestedArrayPredicates {
+                private(set) var flag: Bool = false
+
+                @Action mutating func toggle() {
+                    flag = !flag
+                }
+
+                @Invariant var safe: Bool {
+                    [false, true].allSatisfy { first in
+                        [false, true].allSatisfy { second in
+                            [false, true].allSatisfy { third in
+                                flag || ((first && second && third) == (third && second && first))
+                            }
+                        }
+                    }
+                }
+            }
+            """, declarationNamed: "NestedArrayPredicates")
+        let module = try model.render().tlaBundle.tla
+
+        #expect(module.contains("LET __sequence =="))
+        #expect(module.contains("LET __sequence_1 =="))
+        #expect(module.contains("LET __sequence_2 =="))
+        #expect(module.contains("\\A __index \\in"))
+        #expect(module.contains("\\A __index_1 \\in"))
+        #expect(module.contains("\\A __index_2 \\in"))
     }
 
     @Test("compiled binder rendered names remain distinct from declarations")
@@ -337,7 +372,8 @@ struct CompilerPipelineCanonicalizationTests {
         let expression = StateExpr.letValue(
             "value",
             .int(1),
-            .letValue("value", .variable("value"), .variable("value"))
+            .letValue("value", .variable("value"),
+                .letValue("value", .variable("value"), .variable("value")))
         )
         let compilation = try TLASpec(name: "NestedBinderIdentity",
             variables: [.init(name: "used", initialization: .expression(
@@ -345,20 +381,25 @@ struct CompilerPipelineCanonicalizationTests {
             actions: [], invariants: [],
             formalOperatorDefinitions: [.init(name: "Value", parameters: [], body: expression)]).compile()
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
-    let definition = try #require(compilation.semantics.operators[definitionID])
+        let definition = try #require(compilation.semantics.operators[definitionID])
+        let middleBody = definition.body.children[1]
+        let innerBody = middleBody.children[1]
         guard case .letValue(let outer, false) = definition.body.operation,
-              case .letValue(let inner, false) = definition.body.children[1].operation,
-              case .boundValue(let outerReference) = definition.body.children[1].children[0].operation,
-              case .boundValue(let innerReference) = definition.body.children[1].children[1].operation else {
+              case .letValue(let middle, false) = middleBody.operation,
+              case .letValue(let inner, false) = innerBody.operation,
+              case .boundValue(let outerReference) = middleBody.children[0].operation,
+              case .boundValue(let middleReference) = innerBody.children[0].operation,
+              case .boundValue(let innerReference) = innerBody.children[1].operation else {
             Issue.record("Expected nested compiled value binders")
             return
         }
         let module = try compilation.productExport().tlaBundle.root.tla
 
-        #expect(Set([outer, inner]).count == 2)
+        #expect(Set([outer, middle, inner]).count == 3)
         #expect(outerReference == outer)
+        #expect(middleReference == middle)
         #expect(innerReference == inner)
-        #expect(module.contains("(LET value == 1 IN (LET value_1 == value IN value_1))"))
+        #expect(module.contains("(LET value == 1 IN (LET value_1 == value IN (LET value_2 == value_1 IN value_2)))"))
     }
 
     @Test("macro compilation uses the explicit formal module name")

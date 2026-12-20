@@ -1,8 +1,42 @@
+import SwiftParser
+import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct OperatorStateDependencyExportTests {
+    @Test("nested recursive eager helpers retain every state dependency and compilation terminates")
+    func nestedEagerRecursion() throws {
+        let source = Parser.parse(source: """
+        @TLAModel
+        struct NumericDependencyRepro {
+            let input: [Int]
+            private(set) var progress: [Int] = []
+            private(set) var right: [Int] = []
+            static func digits(_ count: Int) -> [Int] { count == 0 ? [] : [count] + digits(count - 1) }
+            static func merge(_ lhs: [Int], _ rhs: [Int], at: Int) -> [Int] {
+                let column = at == lhs.count ? 0 : lhs[at] + rhs[at]
+                return at == lhs.count ? [] : [column] + merge(lhs, rhs, at: at + 1)
+            }
+            func fold(_ values: [Int], count: Int) -> [Int] {
+                count == 0 ? [0] : Self.merge(fold(values, count: count - 1), Self.digits(values[count - 1]), at: 0)
+            }
+            var original: [Int] { fold(input, count: input.count) }
+            @Invariant var correct: Bool {
+                original == Self.merge(fold(progress, count: progress.count), fold(right, count: right.count), at: 0)
+            }
+            @Action mutating func advance() throws { try #when(progress.isEmpty); progress.append(1) }
+        }
+        """)
+        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let (_, _, compilation) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration)
+        let invariant = try #require(compilation.semantics.behavior.invariants.first)
+        let dependencies = invariant.predicate.expression.stateRequirements(operators: compilation.semantics.operators)
+        let expected = compilation.layout.variables.filter { ["progress", "right"].contains($0.declaration.name) }.map(\.id)
+        #expect(expected.count == 2)
+        #expect(dependencies.variables == Set(expected))
+    }
+
     @Test("Formal checks preserve state dependency through helper calls and recursive parameter demand")
     func preservesStateDependency() throws {
         func call(_ name: String, _ arguments: StateExpr...) -> StateExpr {

@@ -8,6 +8,47 @@ import sys
 
 
 def cases():
+    for method, engines in (("admissionPolicy", ("admission-view", "admission-boundary")),
+                            ("globalFreezePolicy", ("freeze-rejected", "freeze-first-hit")),
+                            ("replayControl", ("replay-control",))):
+        for engine in engines:
+            yield (f"AdmissionAndReplayTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
+    for suite, method, engines in (("TemporalEnginePolicyTests", "checksPoliciesWithTLC", ("temporal-policy", "temporal-evidence")),
+                                  ("LivenessOrchestrationTests", "checksSearchControlsWithTLC", ("component-pruning", "lasso-candidate-control"))):
+        for engine in engines:
+            yield (f"{suite}/{method}", f"Semantic probe · {engine} · TLC=completed")
+    for suite, method, engines in (("LiveExecutionTLCTests", "checksCommitment", ("live-execution",)),
+                                  ("OutcomeDispatchTLCTests", "checksPriority", ("outcome-dispatch",)),
+                                  ("FiniteDomainOperationsTLCTests", "checksEnumerationAndSampling", ("finite-domain-product", "finite-domain-sample")),
+                                  ("CandidateIndexTLCTests", "checksIndex", ("candidate-index",)),
+                                  ("ChoiceEnumerationTLCTests", "checksCachedOrders", ("choice-enumeration-cache",))):
+        for engine in engines:
+            yield (f"{suite}/{method}", f"Semantic probe · {engine} · TLC=completed")
+    yield ("NumericFoldTLCTests/checksCancellation", "Semantic probe · numeric-fold · TLC=completed")
+    yield ("DictionaryKeyInsertionAndRemovalTLCTests/dictionarySubscriptUpdates",
+           "Semantic probe · dictionary-subscript-updates · TLC=completed")
+    yield ("HelperFunctionTLCTests/localArraySubscripts",
+           "Semantic probe · helper-local-array-subscripts · TLC=completed")
+    yield ("TotalMapReadingTests/tlcAgreesForPresentKeys",
+           "Semantic probe · total-map-present-keys · TLC=completed")
+    yield ("OrderedSelectionTLCTests/checksFirstMatch", "Semantic probe · ordered-selection · TLC=completed")
+    for method, engine in (("checksDependencyOrder", "dependency-order"),
+                           ("checksInitializationCertificate", "initialization-certificate"),
+                           ("checksPostOrderClosure", "post-order-closure"),
+                           ("checksValueNumbering", "value-numbering"),
+                           ("checksVisibleSymbols", "visible-symbols")):
+        yield (f"CompilerEngineTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
+    for method, engine in (("bipartiteMatching", "engine-bipartite-matching"),
+                           ("fairComponentVerdict", "engine-fair-component-verdict"),
+                           ("fairCycleSearch", "engine-fair-cycle-search"),
+                           ("refinementSearch", "engine-refinement-search"),
+                           ("shortestTraceSearch", "engine-shortest-trace-search"),
+                           ("stronglyConnectedComponents", "engine-strongly-connected-components"),
+                           ("systemScheduling", "engine-system-scheduling-fifo"),
+                           ("witnessSelection", "engine-witness-selection")):
+        yield (f"GraphEngineTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
+    for engine in ("check-verdict", "public-action-verdict", "exact-exploration-verdict"):
+        yield ("CheckVerdictTLCTests/checksDecisions", f"Semantic probe · {engine} · TLC=completed")
     yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
            "Semantic probe · field-identity-read-only-write · TLC=changing the preserved input violates the authored frame")
     yield ("TypedProcessTransitionTests/configuredCustomerTurns",
@@ -105,7 +146,7 @@ def cases():
                f"Semantic probe · linked-{link} · TLC={outcome}")
     for budget in (1, 2, 3):
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
-               f"Semantic probe · exploration-budget-{budget} · TLC=completed")
+               f"Semantic probe · exploration-control-{budget} · TLC=completed")
     for depth in (1, 2):
         yield ("SimulationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · simulation-control-{depth} · TLC=completed")

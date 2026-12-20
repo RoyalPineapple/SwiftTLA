@@ -262,6 +262,9 @@ extension SwiftBackend {
                 : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
                     + "_system.\(name(storage(member.handle))), as: \(mark))"
         }
+        let senderMarks = sendTargets(system).map {
+            "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent))"
+        }
         let stores = boxes.enumerated().map { position, member in
             "try _models.stored(\(position), as: \(member.machine).self, _model"
                 + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
@@ -406,9 +409,7 @@ extension SwiftBackend {
             public static func requesting(_ _model: \(typeName), base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> \(typeName) {
                 var _system = _model
                 \(marks.joined(separator: "\n"))
-                \(sendTargets(system).map {
-                    "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent))"
-                }.joined(separator: "\n"))
+                \(senderMarks.joined(separator: "\n"))
                 return _system
             }
 

@@ -161,23 +161,18 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     }
 
     private func invalidGraph(initialStates: [State], isComplete: Bool) -> TemporalDiagnosticReason? {
-        guard isComplete else {
-            return .incompleteExploration
-        }
-        guard !initialStates.isEmpty, initialStates.allSatisfy({ states.contains($0) }) else {
-            return .missingInitialStateIdentity
-        }
-
-        guard transitions.allSatisfy({ source, transitions in
+        let initialsValid = isComplete && !initialStates.isEmpty && initialStates.allSatisfy { states.contains($0) }
+        let topologyValid = initialsValid && transitions.allSatisfy { source, transitions in
             states.contains(source) && transitions.allSatisfy { states.contains($0.target) }
-        }) else {
-            return .invalidGraphTopology
         }
-
-        guard hasValidActions() else {
-            return .unknownAction
+        let actionsValid = topologyValid && hasValidActions()
+        return switch TemporalPolicy.graphFailure(complete: isComplete, initials: initialsValid, topology: topologyValid, actions: actionsValid) {
+        case .none: nil
+        case .incomplete: .incompleteExploration
+        case .initials: .missingInitialStateIdentity
+        case .topology: .invalidGraphTopology
+        case .actions: .unknownAction
         }
-        return nil
     }
 
     package func analyze(
@@ -203,35 +198,42 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         func check(_ condition: TemporalCondition<@Sendable (State, State) throws -> Bool>) throws
             -> TemporalAnalysis<State, Action?> {
-            switch condition {
-            case .always(let predicate):
-                if checkSafetyPrefixes {
-                    return try analyzeSafetyPrefix(predicate, initialStates: initialStates, reachable: reachable)
-                }
-                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+            switch TemporalPolicy.route(condition.policyKind, safetyPrefixes: checkSafetyPrefixes, fairnessAvailable: fairnessAvailable) {
+            case .safetyPrefix:
+                guard case .always(let predicate) = condition else { preconditionFailure("Expected an always predicate") }
+                return try analyzeSafetyPrefix(predicate, initialStates: initialStates, reachable: reachable)
+            case .fairTransition:
+                guard case .always(let predicate) = condition else { preconditionFailure("Expected an always predicate") }
                 return try analyzeAlwaysTransition(predicate, initialStates: initialStates, reachable: reachable,
                     components: fullPopulation(), renderScope: renderScope)
-            case .all(let conditions):
+            case .conjunction:
+                guard case .all(let conditions) = condition else { preconditionFailure("Expected a conjunction") }
                 var pending: TemporalAnalysis<State, Action?>?
                 for condition in conditions {
                     let result = try check(condition)
-                    switch result.status {
-                    case .violated: return result
-                    case .unavailable: pending = result
-                    case .vacuous where pending == nil: pending = result
-                    case .satisfied, .vacuous: break
+                    switch TemporalPolicy.select(previous: pending?.status.policyStatus ?? .none,
+                        child: result.status.policyStatus, conditional: false) {
+                    case .stop: return result
+                    case .replace: pending = result
+                    case .keep: break
                     }
                 }
                 if let pending { return pending }
-                if checkSafetyPrefixes { return .init(status: .satisfied, reason: .satisfied) }
-                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+                switch TemporalPolicy.conjunctionCompletion(safetyPrefixes: checkSafetyPrefixes, fairnessAvailable: fairnessAvailable) {
+                case .safetyPrefix: return TemporalPolicy.Status.satisfied.analysis()
+                case .unavailable: return TemporalPolicy.Status.unavailable.analysis()
+                case .fairTransition: break
+                default: preconditionFailure("Unexpected empty conjunction policy")
+                }
                 let components = try fullPopulation()
-                let inhabited = !components.fair.isEmpty
-                return .init(status: inhabited ? .satisfied : .vacuous, reason: inhabited ? .satisfied : .noFairBehavior,
+                let verdict = TemporalPolicy.nonviolating(safetyPrefixes: checkSafetyPrefixes,
+                    fairnessAvailable: fairnessAvailable, hasBehavior: !components.fair.isEmpty)
+                let analysis: TemporalAnalysis<State, Action?> = verdict.analysis()
+                return .init(status: analysis.status, reason: analysis.reason,
                     enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
                     fairComponents: components.fair, rejectedComponents: components.rejected)
-            case .conditional(let predicate, let yes, let no):
-                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+            case .conditional:
+                guard case .conditional(let predicate, let yes, let no) = condition else { preconditionFailure("Expected a conditional") }
                 var yesStates: [State] = []
                 var noStates: [State] = []
                 for state in initialStates {
@@ -241,27 +243,28 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 for (branch, roots) in [(yes, yesStates), (no, noStates)] where !roots.isEmpty {
                     // TLC treats a conditional enclosing a temporal formula as one temporal obligation.
                     let result = try analyze(branch, initialStates: roots, renderScope: renderScope)
-                    switch result.status {
-                    case .violated, .unavailable: return result
-                    case .satisfied: passing = result
-                    case .vacuous where passing == nil: passing = result
-                    case .vacuous: break
+                    switch TemporalPolicy.select(previous: passing?.status.policyStatus ?? .none,
+                        child: result.status.policyStatus, conditional: true) {
+                    case .stop: return result
+                    case .replace: passing = result
+                    case .keep: break
                     }
                 }
-                return passing ?? nonviolatingTemporalAnalysis(hasFairBehavior: false)
-            default:
-                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
-                let hasFairBehavior = try fairness.isEmpty || !fullPopulation().fair.isEmpty
+                return passing ?? TemporalPolicy.witnessResult(hasWitness: false, hasBehavior: false).analysis()
+            case .lasso:
+                let hasFairBehavior: Bool
+                switch TemporalPolicy.behavior(rootsExist: !initialStates.isEmpty, fairnessEmpty: fairness.isEmpty) {
+                case .absent: hasFairBehavior = false
+                case .stuttering: hasFairBehavior = true
+                case .components: hasFairBehavior = try !fullPopulation().fair.isEmpty
+                }
                 return try analyzeLiveness(condition, initialStates: initialStates, reachable: reachable,
                     hasFairBehavior: hasFairBehavior, renderScope: renderScope)
+            case .unavailable:
+                return .init(status: .unavailable, reason: .fairnessUnavailable)
             }
         }
         return try check(property)
-    }
-
-    private func nonviolatingTemporalAnalysis(hasFairBehavior: Bool) -> TemporalAnalysis<State, Action?> {
-        .init(status: hasFairBehavior ? .satisfied : .vacuous,
-            reason: hasFairBehavior ? .satisfied : .noFairBehavior)
     }
 
     private func analyzeLiveness(
@@ -279,21 +282,22 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         let negative = try reachable.filter { try !predicate($0, $0) }
         let search: LassoSearch<State>
 
-        switch property {
-        case .eventually:
+        switch TemporalPolicy.lassoShape(property.policyKind) {
+        case .negativeThroughout:
             search = .init(cycleStates: negative, prefixContinuationStates: negative)
-        case .alwaysEventually:
+        case .negativeCycle:
             search = .init(cycleStates: negative)
-        case .eventuallyAlways:
+        case .visitsNegative:
             search = .init(cycleStates: reachable, cycleRequiredStates: negative)
-        case .leadsTo(let trigger, _):
+        case .afterTrigger:
+            guard case .leadsTo(let trigger, _) = property else { preconditionFailure("Expected a leads-to trigger") }
             let triggers = Set(try reachable.compactMap { state in
                 try trigger(state, state) ? state : nil
             }).intersection(negative)
             let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
             search = .init(cycleStates: cycleStates, prefixStates: triggers,
                 prefixContinuationStates: negative)
-        case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
+        case .none: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
         let components = try fairComponents(in: search.cycleStates, fairness: fairness, enabled: enabled)
@@ -306,10 +310,11 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             fairness: fairness,
             enabled: enabled
         )
-        let nonviolating = nonviolatingTemporalAnalysis(hasFairBehavior: hasFairBehavior)
+        let verdict: TemporalAnalysis<State, Action?> = TemporalPolicy.witnessResult(
+            hasWitness: witness != nil, hasBehavior: hasFairBehavior).analysis()
         return .init(
-            status: witness == nil ? nonviolating.status : .violated,
-            reason: witness == nil ? nonviolating.reason : .violatingFairLasso,
+            status: verdict.status,
+            reason: verdict.reason,
             witness: witness,
             enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
             fairComponents: components.fair,
@@ -373,18 +378,21 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 }
             }
         }
-        let nonviolating = nonviolatingTemporalAnalysis(hasFairBehavior: !components.fair.isEmpty)
-        return .init(status: witness == nil ? nonviolating.status : .violated,
-            reason: witness == nil ? nonviolating.reason : .violatingFairLasso, witness: witness,
+        let verdict: TemporalAnalysis<State, Action?> = TemporalPolicy.witnessResult(
+            hasWitness: witness != nil, hasBehavior: !components.fair.isEmpty).analysis()
+        return .init(status: verdict.status, reason: verdict.reason, witness: witness,
             enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
             fairComponents: components.fair, rejectedComponents: components.rejected)
     }
 
     package func hasFairBehavior(initialStates: [State]) throws -> Bool {
-        guard !initialStates.isEmpty else { return false }
-        if fairness.isEmpty { return true }
-        let reachable = try traversal.reachable(from: initialStates)
-        return try !fairComponents(in: reachable, fairness: fairness, enabled: enabled).fair.isEmpty
+        switch TemporalPolicy.behavior(rootsExist: !initialStates.isEmpty, fairnessEmpty: fairness.isEmpty) {
+        case .absent: return false
+        case .stuttering: return true
+        case .components:
+            let reachable = try traversal.reachable(from: initialStates)
+            return try !fairComponents(in: reachable, fairness: fairness, enabled: enabled).fair.isEmpty
+        }
     }
 
     /// Finds a concrete fair behavior that eventually stops taking an abstract fair action.
@@ -393,7 +401,17 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         takesAction: @Sendable (State, State) -> Bool
     ) throws -> FairLassoWitness<State, Action?>? {
         guard !enabledStates.isEmpty else { return nil }
-        let cycleStates = isStrong ? states : enabledStates
+        let cycleStates: Set<State>
+        let requiredStates: Set<State>?
+        switch TemporalPolicy.fairnessShape(isStrong: isStrong) {
+        case .visitsNegative:
+            cycleStates = states
+            requiredStates = enabledStates
+        case .negativeCycle:
+            cycleStates = enabledStates
+            requiredStates = nil
+        default: preconditionFailure("Unexpected fairness search shape")
+        }
         func allowsEdge(_ edge: GraphEdge<State, Action>) -> Bool {
             !takesAction(edge.source, edge.target)
         }
@@ -401,7 +419,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             allowsEdge: allowsEdge)
         return try findWitness(components.fair, initialStates: initialStates,
             prefixStates: nil, prefixContinuationStates: nil,
-            cycleRequiredStates: isStrong ? enabledStates : nil,
+            cycleRequiredStates: requiredStates,
             fairness: fairness, enabled: enabled, allowsCycleEdge: allowsEdge)
     }
 
@@ -433,22 +451,39 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     ) throws -> (fair: [Set<State>], rejected: [Set<State>]) {
         var fair: [Set<State>] = []
         var rejected: [Set<State>] = []
-
-        func prune(_ candidates: Set<State>) throws {
-            for component in try stronglyConnectedComponents(in: candidates, allowsEdge: allowsEdge) where !component.isEmpty {
+        var pending = states
+        var frames: [[Set<State>]] = []
+        var engine = try ComponentPruning.Machine.makeMachine(configuration: .init(nodeCount: states.count))
+        while engine.state.phase != .done {
+            switch engine.state.phase {
+            case .partition:
+                let components = try stronglyConnectedComponents(in: pending, allowsEdge: allowsEdge)
+                let depth = engine.state.pending.count
+                try engine.step(.partitioned(count: components.count))
+                if engine.state.pending.count > depth { frames.append(components) }
+            case .advance:
+                try engine.step(.advance)
+                if frames.count > engine.state.pending.count { frames.removeLast() }
+            case .component:
+                let depth = engine.state.pending.count - 1
+                let component = frames[depth][engine.state.position[depth]]
+                let decision: ComponentPruning.Verdict
                 switch try verdict(on: component, fairness: fairness, enabled: enabled, allowsEdge: allowsEdge) {
                 case .fair:
-                    fair.append(component)
+                    decision = .fair
+                    pending = []
                 case .unfair:
-                    rejected.append(component)
+                    decision = .unfair
+                    pending = []
                 case .reducible(let remaining):
-                    rejected.append(component)
-                    if !remaining.isEmpty { try prune(remaining) }
+                    decision = .reducible
+                    pending = remaining
                 }
+                try engine.step(.classify(size: component.count, verdict: decision, remaining: pending.count))
+                if engine.state.accepted { fair.append(component) } else { rejected.append(component) }
+            case .done: break
             }
         }
-
-        try prune(states)
         return (fair, rejected)
     }
 
@@ -502,53 +537,62 @@ extension LivenessChecker {
         allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true },
         sharedRanks: WitnessRanks? = nil
     ) throws -> FairLassoWitness<State, Action?>? {
-        // A required prefix or cycle state must exist before a witness can exist.
-        guard !components.isEmpty, prefixStates?.isEmpty != true, cycleRequiredStates?.isEmpty != true else { return nil }
+        guard LassoCandidateControl.shouldSearch(hasComponents: !components.isEmpty, prefixRequired: prefixStates != nil,
+            prefixExists: prefixStates?.isEmpty == false, cycleRequired: cycleRequiredStates != nil,
+            cycleExists: cycleRequiredStates?.isEmpty == false) else { return nil }
         let ranks = sharedRanks ?? witnessRanks()
         var bestWitness: FairLassoWitness<State, Action?>?
-        func consider(_ candidate: FairLassoWitness<State, Action?>) {
+        func consider(prefix: ([State], [GraphEdge<State, Action>]), cycle: ([State], [GraphEdge<State, Action>])) {
+            let candidate = FairLassoWitness(prefix: prefix.0, cycle: cycle.0, prefixActions: prefix.1.map(\.action),
+                cycleActions: cycle.1.map(\.action))
             if ranks.prefers(candidate, over: bestWitness) { bestWitness = candidate }
         }
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
-        let requiredPrefixStates = prefixStates.map { $0.sorted(by: stateOrder) }
+        let requiredPrefixStates = prefixStates?.sorted(by: stateOrder) ?? []
+        let groups = components.map { component in
+            let required = cycleRequiredStates?.intersection(component) ?? []
+            let eligible = LassoCandidateControl.componentEligible(cycleRequired: cycleRequiredStates != nil,
+                requiredMember: !required.isEmpty)
+            let roots = eligible ? component.sorted(by: stateOrder) : []
+            return (component: component, required: required, roots: roots)
+        }
         var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : nil)
         var continuations = prefixStates.map { _ in traversal.prefixPaths(in: prefixContinuationStates) }
-        for component in components {
-            let requiredCycle = cycleRequiredStates?.intersection(component) ?? []
-            if cycleRequiredStates != nil, requiredCycle.isEmpty { continue }
-            for cycleStart in component.sorted(by: stateOrder) {
-                guard let cycle = try makeCycle(
-                    in: component,
-                    root: cycleStart,
-                    requiredStates: requiredCycle,
-                    fairness: fairness,
-                    enabled: enabled,
-                    allowsEdge: allowsCycleEdge,
-                    ranks: ranks
-                ) else { continue }
-                for initial in orderedInitialStates {
-                    if requiredPrefixStates == nil {
-                        if let prefix = try prefixes.path(from: initial, to: cycleStart) {
-                            consider(.init(
-                                prefix: prefix.0,
-                                cycle: cycle.0,
-                                prefixActions: prefix.1.map(\.action),
-                                cycleActions: cycle.1.map(\.action)
-                            ))
-                        }
-                    } else if let requiredPrefixStates {
-                        for required in requiredPrefixStates {
-                            guard let first = try prefixes.path(from: initial, to: required),
-                                  let second = try continuations?.path(from: required, to: cycleStart) else { continue }
-                            consider(.init(
-                                prefix: first.0 + second.0.dropFirst(),
-                                cycle: cycle.0,
-                                prefixActions: (first.1 + second.1).map(\.action),
-                                cycleActions: cycle.1.map(\.action)
-                            ))
-                        }
-                    }
+        var cycle: ([State], [GraphEdge<State, Action>])?
+        var first: ([State], [GraphEdge<State, Action>])?
+        var engine = try LassoCandidateControl.Machine.makeMachine(configuration: .init(
+            componentSizes: groups.map { $0.roots.count }, initialCount: orderedInitialStates.count,
+            requiresPrefix: prefixStates != nil, requiredPrefixCount: requiredPrefixStates.count))
+        while engine.state.phase != .done {
+            let state = engine.state
+            switch state.phase {
+            case .advanceRoot:
+                try engine.step(.advanceRoot)
+            case .cycle:
+                let group = groups[state.component]
+                cycle = try makeCycle(in: group.component, root: group.roots[state.root], requiredStates: group.required,
+                    fairness: fairness, enabled: enabled, allowsEdge: allowsCycleEdge, ranks: ranks)
+                try engine.step(.answerCycle(found: cycle != nil))
+            case .directPrefix:
+                let prefix = try prefixes.path(from: orderedInitialStates[state.initial], to: groups[state.component].roots[state.root])
+                try engine.step(.answerPrefix(found: prefix != nil))
+                if engine.state.producedCandidate {
+                    guard let prefix, let cycle else { preconditionFailure("Candidate lacks its requested paths") }
+                    consider(prefix: prefix, cycle: cycle)
                 }
+            case .prefixToRequired:
+                first = try prefixes.path(from: orderedInitialStates[state.initial], to: requiredPrefixStates[state.required])
+                try engine.step(.answerPrefix(found: first != nil))
+            case .continuation:
+                let second = try continuations?.path(from: requiredPrefixStates[state.required], to: groups[state.component].roots[state.root])
+                try engine.step(.answerContinuation(found: second != nil))
+                if engine.state.producedCandidate {
+                    guard let first, let second, let cycle else { preconditionFailure("Candidate lacks its requested paths") }
+                    consider(prefix: (first.0 + second.0.dropFirst(), first.1 + second.1), cycle: cycle)
+                }
+            case .advancePrefix:
+                try engine.step(.advancePrefix)
+            case .done: break
             }
         }
         return bestWitness
@@ -841,17 +885,22 @@ extension LivenessChecker {
         /// ranks compare equally retain the earlier candidate, even when their action ranks differ.
         func prefers(_ candidate: FairLassoWitness<State, Action?>, over incumbent: FairLassoWitness<State, Action?>?) -> Bool {
             let lengths = [candidate.prefix.count, candidate.cycleActions.count]
-            guard let incumbent else { return WitnessSelection.prefers(lengths, over: []) }
-            let previousLengths = [incumbent.prefix.count, incumbent.cycleActions.count]
-            if lengths != previousLengths { return WitnessSelection.prefers(lengths, over: previousLengths) }
-            let nodes = candidate.prefix + candidate.cycle
-            let previousNodes = incumbent.prefix + incumbent.cycle
-            if nodes != previousNodes {
+            let previousLengths = incumbent.map { [$0.prefix.count, $0.cycleActions.count] } ?? []
+            // Avoid constructing state/action keys when the lengths already distinguish the witnesses.
+            let sameLengths = lengths == previousLengths
+            let nodes = sameLengths ? candidate.prefix + candidate.cycle : []
+            let previousNodes = sameLengths ? (incumbent.map { $0.prefix + $0.cycle } ?? []) : []
+            switch WitnessSelection.ranking(hasIncumbent: incumbent != nil, lengthsEqual: sameLengths,
+                statesEqual: nodes == previousNodes) {
+            case .lengths: return WitnessSelection.prefers(lengths, over: previousLengths)
+            case .states:
                 return WitnessSelection.prefers(lengths + nodes.map(stateRank),
                     over: previousLengths + previousNodes.map(stateRank))
+            case .actions:
+                guard let incumbent else { preconditionFailure("An action comparison needs an incumbent") }
+                return WitnessSelection.prefers(lengths + (candidate.prefixActions + candidate.cycleActions).map(actionRank),
+                    over: previousLengths + (incumbent.prefixActions + incumbent.cycleActions).map(actionRank))
             }
-            return WitnessSelection.prefers(lengths + (candidate.prefixActions + candidate.cycleActions).map(actionRank),
-                over: previousLengths + (incumbent.prefixActions + incumbent.cycleActions).map(actionRank))
         }
 
         func stateRank(_ state: State) -> Int {
@@ -864,6 +913,43 @@ extension LivenessChecker {
             guard let action else { return actions.count + 1 }
             guard let rank = actions[action] else { preconditionFailure("Witness action is outside its graph") }
             return rank
+        }
+    }
+}
+
+private extension TemporalCondition {
+    var policyKind: TemporalPolicy.Kind {
+        switch self {
+        case .always: .always
+        case .eventually: .eventually
+        case .alwaysEventually: .alwaysEventually
+        case .eventuallyAlways: .eventuallyAlways
+        case .leadsTo: .leadsTo
+        case .all: .conjunction
+        case .conditional: .conditional
+        }
+    }
+}
+
+private extension TemporalAnalysisStatus {
+    var policyStatus: TemporalPolicy.Status {
+        switch self {
+        case .satisfied: .satisfied
+        case .violated: .violated
+        case .unavailable: .unavailable
+        case .vacuous: .vacuous
+        }
+    }
+}
+
+private extension TemporalPolicy.Status {
+    func analysis<State: Hashable & Sendable, Action: Equatable & Sendable>() -> TemporalAnalysis<State, Action> {
+        switch self {
+        case .satisfied: .init(status: .satisfied, reason: .satisfied)
+        case .violated: .init(status: .violated, reason: .violatingFairLasso)
+        case .unavailable: .init(status: .unavailable, reason: .fairnessUnavailable)
+        case .vacuous: .init(status: .vacuous, reason: .noFairBehavior)
+        case .none: preconditionFailure("An absent observation has no verdict")
         }
     }
 }

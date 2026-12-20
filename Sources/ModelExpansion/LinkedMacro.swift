@@ -13,11 +13,12 @@ extension LinkedExpansion {
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         guard let (name, _) = try linkedProperty(declaration) else { return [] }
+        let message = "'\(name)' is @Linked: the model does not own it. "
+            + "Send it an action with $\(name).send(_:); a claim reads it with look($\(name).field)"
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             """
-            @available(*, unavailable, message: "'\(raw: name)' is @Linked: the model does not own it. \
-            Send it an action with $\(raw: name).send(_:); a claim reads it with look($\(raw: name).field)")
+            @available(*, unavailable, message: \(literal: message))
             get { _\(raw: name) }
             """
         ]

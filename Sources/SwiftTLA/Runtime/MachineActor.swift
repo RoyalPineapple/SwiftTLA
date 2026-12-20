@@ -134,9 +134,14 @@ public actor MachineActor<Machine: ActorMachine> {
     /// refusal). In both cases nothing changed and no output was made. After a committed step, any error stops the
     /// actor (`stopped`).
     public func send(_ action: Machine.Action) throws {
-        if let stopReason { throw MachineActorError.stopped(stopReason) }
-        guard try machine.actionCandidates().contains(action) else { throw MachineActorError.outOfDomain }
-        try run(action)
+        let inDomain = stopReason == nil ? try machine.actionCandidates().contains(action) : false
+        switch LiveExecution.actorAdmission(stopped: stopReason != nil, inDomain: inDomain) {
+        case .admit: try run(action)
+        case .stopped:
+            guard let stopReason else { preconditionFailure("The actor has no stop reason.") }
+            throw MachineActorError.stopped(stopReason)
+        case .outOfDomain: throw MachineActorError.outOfDomain
+        }
         startFlight()
     }
 
@@ -156,7 +161,7 @@ public actor MachineActor<Machine: ActorMachine> {
                 try deliver(outputs, after: after)
             }
         } catch {
-            guard committed > 0 else { throw error }
+            guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
             throw stop(error)
         }
     }

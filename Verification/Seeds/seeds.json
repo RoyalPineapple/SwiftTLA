@@ -132,9 +132,9 @@
   {
     "id": "liveness-violation-reported-satisfied",
     "construct": "liveness under fairness",
-    "file": "Sources/SwiftTLA/Checker/LivenessChecker.swift",
-    "find": "status: witness == nil ? nonviolating.status : .violated,\n            reason: witness == nil ? nonviolating.reason : .violatingFairLasso,\n            witness: witness,",
-    "replace": "status: witness == nil ? nonviolating.status : .satisfied,\n            reason: witness == nil ? nonviolating.reason : .satisfied,\n            witness: witness,",
+    "file": "Sources/SwiftTLA/Engine/TemporalPolicy.swift",
+    "find": "hasWitness ? .violated : (hasBehavior ? .satisfied : .vacuous)",
+    "replace": "hasWitness ? .satisfied : (hasBehavior ? .satisfied : .vacuous)",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
@@ -225,8 +225,8 @@
     "id": "effect-session-delivers-before-commit",
     "construct": "machine session: commit before delivery",
     "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
-    "find": "            machine = taken.machine\n            if !outputs.isEmpty {\n                let state = try machine._liveState\n                for output in outputs { receive(output, state) }\n            }\n",
-    "replace": "            if !outputs.isEmpty {\n                let state = try machine._liveState\n                for output in outputs { receive(output, state) }\n            }\n            machine = taken.machine\n",
+    "find": "            machine = after\n            let state = try after._liveState\n            for output in outputs { receive(output, state) }\n",
+    "replace": "            let state = try machine._liveState\n            for output in outputs { receive(output, state) }\n            machine = after\n",
     "expect_layer": "tests",
     "expect_test": "LiveMachineTests",
     "why": "The session hands a step's outputs to the handler before it commits the step, so the handler sees the state before the step."
@@ -235,8 +235,8 @@
     "id": "effect-session-continues-after-failed-step",
     "construct": "machine session: a failed step ends the send",
     "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
-    "find": "        var step: MachineRun<Machine>.Outcome? = try run.input(action, to: machine)\n        while let taken = step {\n            let outputs",
-    "replace": "        var step: MachineRun<Machine>.Outcome? = try? run.input(action, to: machine)\n        while let taken = step {\n            let outputs",
+    "find": "            step = try run.input(input, to: machine)\n",
+    "replace": "            step = try? run.input(input, to: machine)\n",
     "expect_layer": "tests",
     "expect_test": "EffectDeliveryOrderTests",
     "why": "The session swallows a refused input and returns as if the send had succeeded."
@@ -1474,9 +1474,9 @@
   {
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
-    "file": "Sources/SwiftTLA/Checker/ReachabilityGraph.swift",
-    "find": "missing = .notReachedWithinView",
-    "replace": "missing = .unreachable",
+    "file": "Sources/SwiftTLA/Engine/TemporalEvidence.swift",
+    "find": "view ? .view : (traversal || fingerprint ? .traversal : .unreachable)",
+    "replace": "view ? .unreachable : (traversal || fingerprint ? .traversal : .unreachable)",
     "expect_layer": "tests",
     "expect_test": "ViewWitnessReplayTests/projectedGoalRemainsScoped",
     "why": "The missing goal is marked unreachable even when the phase VIEW skips concrete history 2. Equal phase values do not eliminate the terminal concrete witness."
@@ -1494,9 +1494,9 @@
   {
     "id": "traversal-register-read-drops-context-qualification",
     "construct": "Temporal analysis with shared checking registers",
-    "file": "Sources/SwiftTLA/Checker/ReachabilityGraph.swift",
-    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            for property in properties.keys where temporalResults[property] == nil {",
-    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            for property in properties.keys where temporalResults[property] == nil {",
+    "file": "Sources/SwiftTLA/Engine/TemporalEvidence.swift",
+    "find": "traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)",
+    "replace": "!traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
@@ -1515,8 +1515,8 @@
     "id": "wire-queue-rejection-not-counted",
     "construct": "observed queue capacity rejection",
     "file": "Sources/SwiftTLA/Checker/SystemMachine.swift",
-    "find": "                                      capacities: Self.capacities) else {\n            context._recordQueueCapacityRejection()\n",
-    "replace": "                                      capacities: Self.capacities) else {\n",
+    "find": "context._recordQueueCapacityRejection()",
+    "replace": "",
     "expect_layer": "tests",
     "expect_test": "WireCapacityTests/firstViolationAtCapacityThree",
     "why": "A full wire still refuses the step, but the check no longer counts the refusal: the reported capacity-rejection count is zero at capacities one and two."
@@ -1534,9 +1534,9 @@
   {
     "id": "empty-fair-population-reported-satisfied",
     "construct": "existence of a reachable fair behavior",
-    "file": "Sources/SwiftTLA/Checker/LivenessChecker.swift",
-    "find": ".init(status: hasFairBehavior ? .satisfied : .vacuous,\n            reason: hasFairBehavior ? .satisfied : .noFairBehavior)",
-    "replace": ".init(status: .satisfied, reason: .satisfied)",
+    "file": "Sources/SwiftTLA/Engine/TemporalPolicy.swift",
+    "find": "hasWitness ? .violated : (hasBehavior ? .satisfied : .vacuous)",
+    "replace": "hasWitness ? .violated : .satisfied",
     "expect_layer": "tests",
     "expect_test": "ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
     "why": "Without any reachable fair behavior an eventuality can have no refutation, but that cannot establish an inhabited positive result."
@@ -1544,9 +1544,9 @@
   {
     "id": "excluded-arrival-skips-evaluation-check",
     "construct": "evaluation at a reached constraint boundary",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "                if !inspected { try checkArrivalEvaluation(machine, atLevel: level) }\n",
-    "replace": "",
+    "file": "Sources/SwiftTLA/Engine/AdmissionPolicy.swift",
+    "find": "static func needsExcludedEvaluation(alreadyInspected: Bool) -> Bool { !alreadyInspected }",
+    "replace": "static func needsExcludedEvaluation(alreadyInspected: Bool) -> Bool { false }",
     "expect_layer": "tests",
     "expect_test": "ConstraintBoundaryEvaluationTests/reportsFailureOnExcludedSuccessor",
     "why": "A constraint rejects x=3 from the frontier, but the reached boundary still checks the enabled division at that state."

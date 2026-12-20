@@ -28,7 +28,8 @@ final class ChoiceScript: Sendable {
         @inlinable
         mutating func begin() {
             // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
-            if orders.count > script.count { orders.removeSubrange(script.count...) }
+            let retained = ChoiceScript.retainedOrders(orders: orders.count, scriptLength: script.count)
+            orders.removeSubrange(retained...)
             taken.removeAll(keepingCapacity: true)
             sizes.removeAll(keepingCapacity: true)
             callPosition = 0
@@ -85,10 +86,10 @@ final class ChoiceScript: Sendable {
     /// The index of the next choice among `count` values. A choice among no values refuses the action.
     @inlinable
     func choose(among count: Int) throws -> Int {
-        guard count > 0 else { throw Refused() }
+        guard Self.offersChoice(count: count) else { throw Refused() }
         return run.withLock {
             let position = $0.taken.count
-            let index = position < $0.script.count ? $0.script[position] : 0
+            let index = Self.choiceIndex(script: $0.script, position: position)
             precondition(index < count, "A scripted choice names a value that this run of the action does not offer.")
             $0.taken.append(index)
             $0.sizes.append(count)
@@ -112,7 +113,8 @@ final class ChoiceScript: Sendable {
         let kept = _ChoiceOrder(order)
         run.withLock {
             let position = $0.taken.count - 1
-            while $0.orders.count <= position { $0.orders.append(nil) }
+            let count = Self.rememberedOrders(orders: $0.orders.count, position: position)
+            $0.orders.append(contentsOf: repeatElement(nil, count: count - $0.orders.count))
             $0.orders[position] = kept
         }
         return order[index]
@@ -125,7 +127,7 @@ final class ChoiceScript: Sendable {
     func knownOrder<Element: Sendable>(of _: Element.Type) -> [Element]? {
         let known = run.withLock {
             let position = $0.taken.count
-            return position < $0.orders.count ? $0.orders[position] : nil
+            return Self.hasCachedOrder(orders: $0.orders.count, position: position) ? $0.orders[position] : nil
         }
         return (known as? _ChoiceOrder<Element>)?.values
     }
@@ -150,13 +152,35 @@ final class ChoiceScript: Sendable {
         }
     }
 
+    @usableFromInline static func retainedOrders(orders: Int, scriptLength: Int) -> Int {
+        ChoiceEnumeration.retainedOrderCount(orders: orders, scriptLength: scriptLength)
+    }
+
+    @usableFromInline static func offersChoice(count: Int) -> Bool {
+        ChoiceEnumeration.offersChoice(count: count)
+    }
+
+    @usableFromInline static func choiceIndex(script: [Int], position: Int) -> Int {
+        ChoiceEnumeration.choiceIndex(script: script, position: position)
+    }
+
+    @usableFromInline static func rememberedOrders(orders: Int, position: Int) -> Int {
+        ChoiceEnumeration.rememberedOrderCount(orders: orders, position: position)
+    }
+
+    @usableFromInline static func hasCachedOrder(orders: Int, position: Int) -> Bool {
+        ChoiceEnumeration.hasCachedOrder(orders: orders, position: position)
+    }
+
     /// The member this call drew in an earlier run of the step, or a new draw when there is none.
     /// A new draw is also taken when the earlier member is not in `domain`: an earlier `#oneOf` choice changed the set.
     func draw<Member: Sendable>(from domain: Set<Member>) -> Member {
         run.withLock { run in
             let position = run.callPosition
             run.callPosition += 1
-            if let earlier = run.draws[position] as? Member, domain.contains(earlier) { return earlier }
+            let earlier = run.draws[position] as? Member
+            if ChoiceEnumeration.reusesDraw(hasDraw: earlier != nil, stillMember: earlier.map(domain.contains) ?? false),
+               let earlier { return earlier }
             let member = anyMember(of: domain)
             run.draws[position] = member
             return member
@@ -169,6 +193,24 @@ final class ChoiceScript: Sendable {
             let position = run.callPosition
             run.callPosition += 1
             return run.printed.insert(PrintedValue(position: position, text: text)).inserted
+        }
+    }
+}
+
+/// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.
+/// A known cardinality also lets a singleton-width product of many dimensions end without scanning its entire script.
+extension ChoiceEnumeration {
+    static func forEachCombination(sizes: [Int], cardinality: Int? = nil, _ visit: ([Int]) -> Void) {
+        guard hasCombination(sizes: sizes) else { return }
+        var script: [Int] = []
+        var emitted = 0
+        while true {
+            let taken = fullScript(script: script, dimensions: sizes.count)
+            visit(taken)
+            emitted += 1
+            if emitted == cardinality { return }
+            script = nextScript(taken: taken, sizes: sizes)
+            if script.isEmpty { return }
         }
     }
 }

@@ -662,9 +662,21 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
     package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
-        if let failure = refinementFailures[property] { return .violated(failure) }
-        if let reason = refinementUnavailableReasons[property] ?? refinementScopeLimit { return .unavailable(reason) }
-        return .satisfied
+        let failure = refinementFailures[property]
+        let reason = refinementUnavailableReasons[property]
+        let scope = refinementScopeLimit
+        switch RefinementSearch.evidenceSelection(hasFailure: failure != nil, hasSpecificReason: reason != nil, scopeLimited: scope != nil) {
+        case .concreteFailure:
+            guard let failure else { preconditionFailure("Refinement evidence lacks its failure") }
+            return .violated(failure)
+        case .specificUnavailable:
+            guard let reason else { preconditionFailure("Refinement evidence lacks its reason") }
+            return .unavailable(reason)
+        case .scopeUnavailable:
+            guard let scope else { preconditionFailure("Refinement evidence lacks its scope") }
+            return .unavailable(scope)
+        case .satisfied: return .satisfied
+        }
     }
 
     private var refinementScope: RefinementSearch.Scope {
@@ -826,8 +838,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             if let onPartialFindings { onPartialFindings(try capture.partialFindings()) }
             throw limit
         }
-        if summary.stateComparison == .fingerprint64 && summary.identityEvidence == nil,
-           summary.completion == .decisiveViolation || summary.completion == .decisiveReachability {
+        let decisiveFingerprint = summary.stateComparison == .fingerprint64
+            && (summary.completion == .decisiveViolation || summary.completion == .decisiveReachability)
+        guard TemporalEvidence.identityIsValid(required: decisiveFingerprint, available: summary.identityEvidence != nil) else {
             throw ExplorationError.configurationMismatch
         }
         switch summary.completion {
@@ -876,9 +889,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         identityEvidence: ValidationIdentityEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
-        if (stateComparison == .fingerprint64 || searchIdentity == .view) && identityEvidence == nil {
-            throw ExplorationError.configurationMismatch
-        }
+        guard TemporalEvidence.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity == .view,
+            available: identityEvidence != nil) else { throw ExplorationError.configurationMismatch }
         if let enabledness {
             guard enabledness.count == fairness.count,
                   enabledness.allSatisfy({ $0.count == capture.ids.count }) else {
@@ -908,13 +920,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         deadlockedStates = Set(capture.deadlocked.map { snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
-        let missing: ReachabilityOutcome<Machine.Snapshot>
-        if viewOmittedSnapshots {
-            missing = .notReachedWithinView
-        } else if fingerprintOmittedSnapshots || checkingContextAccess?.mayDependOnTraversal == true {
-            missing = .notReachedWithinTraversal
-        } else {
-            missing = .unreachable
+        let missing: ReachabilityOutcome<Machine.Snapshot> = switch TemporalEvidence.missingGoal(
+            traversal: checkingContextAccess?.mayDependOnTraversal == true, view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots) {
+        case .unreachable: .unreachable
+        case .view: .notReachedWithinView
+        case .traversal: .notReachedWithinTraversal
         }
         reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
             (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? missing)
@@ -932,36 +942,47 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
                     isOutsideRetainedGraph: true))
         }
-        if checkingContextAccess?.mayDependOnTraversal == true {
-            for property in properties.keys where temporalResults[property] == nil {
+        var temporalChecker: LivenessChecker<Int, Machine.Action, Int>?
+        let traversalDependent = checkingContextAccess?.mayDependOnTraversal == true
+        for (property, condition) in properties {
+            let boundary = temporalResults[property]?.safetyPrefix
+            let requested = TemporalEvidence.request(traversal: traversalDependent, hasBoundary: boundary != nil)
+            let selected: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>
+            switch requested {
+            case .preserveBoundary: continue
+            case .unavailable:
                 temporalResults[property] = .init(status: .unavailable, reason: .traversalContext)
+                continue
+            case .safetyOnly: selected = .all(condition.safetyPredicates.map { .always($0) })
+            case .evaluate: selected = condition
             }
-        } else if !properties.isEmpty {
-            let checker = try fairnessFailure == nil ? temporalChecker() : livenessChecker(fairness: [], enabledness: nil)
+            let checker: LivenessChecker<Int, Machine.Action, Int>
+            if let temporalChecker {
+                checker = temporalChecker
+            } else {
+                checker = try fairnessFailure == nil ? self.temporalChecker() : livenessChecker(fairness: [], enabledness: nil)
+                temporalChecker = checker
+            }
             let snapshots = snapshots
             let initialIDs = initialIDs
-            for (property, condition) in properties {
-                let boundary = temporalResults[property]?.safetyPrefix
-                let selected = boundary == nil ? condition : .all(condition.safetyPredicates.map { .always($0) })
-                let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
-                    { source, target in try predicate(snapshots[source], snapshots[target]) }
-                }
-                let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
-                    fairnessAvailable: fairnessFailure == nil,
-                    renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
-                if let boundary {
-                    guard let retained = result.safetyPrefix, retained.states.count <= boundary.states.count else { continue }
-                }
-                // A retained concrete lasso can establish a violation. Proving satisfaction needs
-                // the behaviors of the discarded snapshots as well.
-                if viewOmittedSnapshots || fingerprintOmittedSnapshots, result.status == .satisfied || result.status == .vacuous {
-                    let reason: TemporalDiagnosticReason = viewOmittedSnapshots ? .viewOmittedSnapshots : .fingerprintOmittedSnapshots
-                    temporalResults[property] = .init(status: .unavailable, reason: reason,
-                        enabledActions: result.enabledActions, fairComponents: result.fairComponents,
-                        rejectedComponents: result.rejectedComponents)
-                } else {
-                    temporalResults[property] = result
-                }
+            let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
+                { source, target in try predicate(snapshots[source], snapshots[target]) }
+            }
+            let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
+                fairnessAvailable: fairnessFailure == nil, renderScope: { fairness[$0].name })
+                .map(state: { snapshots[$0] }, action: { $0 })
+            let decision = TemporalEvidence.decision(hasBoundary: boundary != nil, boundaryLength: boundary?.states.count ?? 0,
+                hasRetainedSafety: result.safetyPrefix != nil, retainedLength: result.safetyPrefix?.states.count ?? 0,
+                satisfiedOrVacuous: result.status == .satisfied || result.status == .vacuous,
+                view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)
+            switch decision {
+            case .retainBoundary: continue
+            case .retainResult: temporalResults[property] = result
+            case .viewOmitted, .fingerprintOmitted:
+                temporalResults[property] = .init(status: .unavailable,
+                    reason: decision == .viewOmitted ? .viewOmittedSnapshots : .fingerprintOmittedSnapshots,
+                    enabledActions: result.enabledActions, fairComponents: result.fairComponents,
+                    rejectedComponents: result.rejectedComponents)
             }
         }
         refinementFailures = try machine.refinementFailures(in: &self, checking: checking.properties)
@@ -1032,7 +1053,7 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
     ) throws -> Machine {
         // A0 → B1 → terminal A2 looks cyclic under VIEW. Require the complete closing snapshot and replay the closing edge.
         // [Compiler invariants](../../SwiftTLACompiler/README.md#concrete-replay)
-        guard let initial = witness.prefix.first, let cycleStart = witness.cycle.first,
+        guard !witness.prefix.isEmpty, let cycleStart = witness.cycle.first,
               witness.prefixActions.count == witness.prefix.count - 1,
               !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,
               witness.prefix.last == cycleStart, witness.cycle.last == cycleStart else {
@@ -1040,12 +1061,13 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
         }
         var current = start
         let prefix = witness.prefixActions.count
-        try current.replaySteps(from: initial, configuration: machine, count: prefix + witness.cycleActions.count,
-                                action: { index in
+        try current.replaySteps(configuration: machine, count: 1 + prefix + witness.cycleActions.count,
+                                hasCommand: { $0 > 0 }, action: { _, index in
             index <= prefix ? witness.prefixActions[index - 1] : witness.cycleActions[index - prefix - 1]
-        }, arrival: { index in
-            index <= prefix ? witness.prefix[index] : witness.cycle[index - prefix]
-        }, applying: { try $0.step($1) })
+        }, applying: { machine, action, _ in try machine.step(action) }) { machine, _, _, index in
+            let expected = index <= prefix ? witness.prefix[index] : witness.cycle[index - prefix]
+            return machine.snapshot == expected
+        }
         return current
     }
 }

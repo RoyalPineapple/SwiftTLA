@@ -1,27 +1,31 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A depth-first search from roots taken in order: the nodes it reaches in the order it finishes them
-/// (post-order), or the first cycle it meets.
+/// Visit all nodes reachable from an ordered list of roots. Return the order in which the search finishes the nodes, or the first cycle it encounters.
 ///
-/// Nodes are numbered from one. The edges that leave node `n` are positions `offsets[n] + 1` through
-/// `offsets[n + 1]` of `targets`, read in that order. An edge may repeat and may lead to its own source.
+/// ## Where the algorithm is used
 ///
-/// The search is the recursive one, started from each root in turn that it has not entered yet: entering
-/// a node pushes it on the stack and reads its edges in order. An edge to a node not yet entered enters it; an edge to a node already finished is skipped; an
-/// edge to a node on the stack closes a cycle, and the search stops. A node whose edges are all read is
-/// finished: it is popped and appended to `order`. So every edge of a finished node leads to a node
-/// finished before it.
+/// When a module imports another module, the linker must discover that module and its own imports. An import cycle prevents a dependency-first order. For example, if A imports B and B imports C, with no cycle, the linker should finish C before B and B before A. The same kind of search also works for dependencies between variables.
 ///
-/// Output: `preorder` (the nodes in the order they were entered), `order` (post-order), `edges` (the
-/// positions in `targets` of the edges read, in the order they were read), `foundBy` (the edge each
-/// node was entered by, zero for a root), and `cycle`, which is empty when the search finished every
-/// root. With every node as a root, in node order, `order` is an order of all nodes in which each comes
-/// after everything it has an edge to. A cycle starts at the node the closing edge leads to, follows the stack, and ends at that
-/// node again.
+/// The caller supplies numbered nodes and ordered roots. A node ID starts at 1. Its outgoing edges occupy `offsets[n - 1]..<offsets[n]` in the Swift array `targets`. An edge may repeat and may lead back to its source.
 ///
-/// The statements of a step run in order, and each reads what the ones before it wrote: `scan` names
-/// the target `candidate` before it records the edge that entered it.
+/// ## How depth-first search works
+///
+/// The model explores one branch to its end before moving on to the next branch, as a recursive Swift function would. It keeps an explicit stack instead of calling itself recursively. The search starts from each root in order, skipping a root it has already entered.
+///
+/// - Entering a node pushes it onto the stack and starts reading its edges in order.
+/// - An edge to a new node enters that node and suspends the current node's scan.
+/// - An edge to a finished node is skipped. Its dependencies have already been visited.
+/// - An edge to a node still on the stack closes a cycle. The model records the part of the stack from that destination to the current node, plus the destination again, then stops.
+/// - When all edges of a node have been read, the node is popped and appended to `order`. This is post-order, the order in which nodes finish.
+///
+/// Within an action, statements run sequentially. For instance, `scan` identifies `candidate` before recording the edge that entered it.
+///
+/// ## Result and checks
+///
+/// `preorder` is the order in which the nodes were entered. `order` is their finishing order. `edges` contains the IDs of edges read, including repeated edges, in reading order. An edge ID is its position in `targets` starting at 1. `foundBy` stores the edge ID that first entered each node, or zero for a root. `cycle` is empty after successful closure of every root. With every node supplied as a root, a successful `order` contains every node after all nodes it has edges to.
+///
+/// The invariants check that the stack is a path, that every discovered node came from a root or a recorded edge, and that edges are read once and in row order. Completion requires an order for the root closure or a cycle, and the cycle must be the closing edge and corresponding suffix of the stack. `terminates` checks that the finite traversal ends under the model's fairness assumption.
 ///
 /// It replaces the recursive searches in `FormalModule.swift`. Each line of the module closure search
 /// in `ModuleLinker.resolve` maps to a step (`visit` is the recursive function):
@@ -237,6 +241,7 @@ package struct PostOrderClosure {
         }
         && (0..<count).allSatisfy { number in
             discovered[number] >= 0 && discovered[number] <= preorder.count
+                && (discovered[number] == 0 || preorder[discovered[number] - 1] == number + 1)
         }
     }
 
@@ -297,6 +302,26 @@ package struct PostOrderClosure {
                         targets[edge] == cycle[position]
                     }
                 })
+    }
+
+    @Invariant var edgesFromEachNodeAreReadInOrder: Bool {
+        (0..<edges.count).allSatisfy { position in
+            (0..<count).allSatisfy { number in
+                edges[position] <= offsets[number] + 1 || edges[position] > offsets[number + 1]
+                    || (0..<position).contains { previous in edges[previous] == edges[position] - 1 }
+            }
+        }
+    }
+
+    @Invariant var cycleIsClosingEdgeAndStackSuffix: Bool {
+        pc != .done || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
+            && onStack[candidate - 1] > 0 && cycle.count == depth - onStack[candidate - 1] + 2
+            && cycle[cycle.count - 1] == candidate
+            && (0..<cycle.count - 1).allSatisfy { position in
+                cycle[position] == stack[onStack[candidate - 1] + position - 1]
+            }
+            && edges.count > 0 && edges[edges.count - 1] == cursor[stack[depth - 1] - 1]
+            && targets[edges[edges.count - 1] - 1] == candidate)
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

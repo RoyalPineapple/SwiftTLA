@@ -27,8 +27,8 @@ final class GeneratedAppleModelTests: XCTestCase {
         // Losing the radio reaches the device before `send` returns.
         try session.send(.poweredOff)
         XCTAssertTrue(try session.machine.isEnabled(.connect))
-        // Only the outputs that no wire carries leave the model. `requestLink` and `connectionsLost` are wired.
-        XCTAssertEqual(outputs, [.openConnection(())])
+        // Only the outputs the model passes out leave it. `requestLink` and `connectionsLost` are taken by its handlers.
+        XCTAssertEqual(outputs, [.openConnection])
         XCTAssertEqual(devicePhases, [.connecting])
     }
 

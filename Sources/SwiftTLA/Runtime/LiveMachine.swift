@@ -125,9 +125,7 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The one outcome of a step an application takes.
     static func only(_ outcomes: [Outcome]) throws -> Outcome {
-        guard let first = outcomes.first else { throw GeneratedMachineError.noMatchingSuccessor }
-        guard outcomes.count == 1 else { throw GeneratedMachineError.ambiguousAction }
-        return first
+        try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
     }
 }
 
@@ -196,7 +194,7 @@ extension StateMachine {
 ///
 /// A session is not `Sendable`, and neither is its handler: both stay on the actor that made them. A handler is
 /// synchronous. It must not call `send` itself: a send made while the session is running throws
-/// `MachineRunError.sendInsideHandler` and changes nothing, as `SystemScheduling.takesInput` decides. To continue on
+/// `MachineRunError.sendInsideHandler` and changes nothing, as `LiveExecution.sessionAdmission` decides. To continue on
 /// another actor, `close()` the session, read `machine` (a `Sendable` value) and connect it there.
 @Observable
 public final class MachineSession<Machine: LiveMachine> {
@@ -216,8 +214,12 @@ public final class MachineSession<Machine: LiveMachine> {
     /// each output of the step to the handler, in order, with the state after the step. A closed session throws
     /// `CancellationError` and changes nothing.
     public func send(_ action: Machine.Action) throws {
-        guard let receive else { throw CancellationError() }
-        guard SystemScheduling.takesInput(running: running) else { throw MachineRunError.sendInsideHandler }
+        switch LiveExecution.sessionAdmission(connected: receive != nil, running: running) {
+        case .closed: throw CancellationError()
+        case .reentrant: throw MachineRunError.sendInsideHandler
+        case .admit: break
+        }
+        guard let receive else { preconditionFailure("The session has no handler.") }
         running = true
         defer { running = false }
         // The run works on a copy, so a handler may read `machine`, which is already the machine after its step.

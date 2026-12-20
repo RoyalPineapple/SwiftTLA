@@ -56,13 +56,14 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     package func run(_ machine: inout Machine) throws {
         var path: [Machine.Snapshot] = []
         let last = turns.count - 1
-        try machine.replaySteps(count: last, action: action, applying: take) { current, before, action, index in
+        try machine.replaySteps(configuration: start, count: turns.count, hasCommand: { $0 > 0 },
+                                action: action, applying: take) { current, before, action, index in
             guard let actual = try current._recordedTurn(action, from: before, to: current.snapshot),
                   actual.events == turns[index].events, actual.call == turns[index].call else {
                 throw CounterexampleReplayError.turnMismatch(step: index)
             }
-            guard actual.state == turns[index].state else { throw CounterexampleReplayError.snapshotMismatch(step: index) }
             path.append(current.snapshot)
+            return actual.state == turns[index].state
         }
         if let cycleStart, path[cycleStart] != machine.snapshot {
             throw CounterexampleReplayError.snapshotMismatch(step: last)

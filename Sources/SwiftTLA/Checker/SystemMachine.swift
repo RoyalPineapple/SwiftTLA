@@ -127,12 +127,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func delivery(on index: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         let wire = Spec.wires[index]
         let queue = snapshot.queues[index]
-        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: queue.first)
-        var rest = snapshot.queues
-        rest[index] = Array(queue.dropFirst())
+        let front = SystemScheduling.frontIndex(queued: queue.count)
+        let message = front == 0 ? nil : queue[front - 1]
+        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
         // No wire drops a message: a refused message waits. The model answers `.discard` only for a wire that discards.
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: false) {
         case .deliver:
+            var rest = snapshot.queues
+            rest[index].remove(at: front - 1)
             return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
         case .discard, .wait:
             return []
