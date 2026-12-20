@@ -37,6 +37,38 @@ struct ComposedCounterexampleTests {
         #expect(try !actorValue._liveState.oneChimePerRing)
     }
 
+    @Test("Two owned handlers run in order inside a single press, with no messages in flight")
+    func ownedCascade() async throws {
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(OwnedCascade.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated oneConfirmation") } }
+        let report = try #require(finding)
+        let steps = try #require(report.trace).steps
+        #expect(steps.count == 2)
+        let events = try #require(steps.last?.turn?.events)
+        #expect(events.moves.map(\.action) == ["press", "bellSaid", "chimeSaid"])
+        #expect(events.moves.compactMap { $0.output?.effect } == ["ring", "heard"])
+        #expect(events.queued.isEmpty && events.delivered.isEmpty && events.pending.isEmpty)
+        let result = try await report.replay(on: OwnedCascade.Machine.Actor.self)
+        #expect(try result._liveState.confirmed == 2)
+
+        // Keep the command and both states intact. Only the order of the inline handlers changes.
+        let changed = try changingSteps(of: report) { rows in
+            var turn = try #require(rows[1]["turn"] as? [String: Any])
+            var events = try #require(turn["events"] as? [String: Any])
+            var moves = try #require(events["moves"] as? [[String: Any]])
+            moves.swapAt(1, 2)
+            events["moves"] = moves
+            turn["events"] = events
+            rows[1]["turn"] = turn
+        }
+        do {
+            _ = try await changed.replay(on: OwnedCascade.Machine.Actor.self)
+            Issue.record("Accepted the wrong handler order")
+        } catch CounterexampleReplayError.turnMismatch(step: 1) {}
+    }
+
     @Test("Replay stops at a linked process step before startup can finish")
     func startup() async throws {
         var finding: SwiftTLATesting.CheckReport?
@@ -57,6 +89,21 @@ struct ComposedCounterexampleTests {
         #expect(try !actorValue.isIdle)
     }
 
+    @Test("A parent with only handlers can relay a linked output to another member")
+    func relay() async throws {
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(VisitRelay.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated noLease") } }
+        let report = try #require(finding)
+        let steps = try #require(report.trace).steps
+        #expect(steps.compactMap { $0.turn?.events.moves.first?.action } == ["arrive", "visitSaid", "grant"])
+        #expect(steps.compactMap { $0.turn?.events.delivered.first?.sender } == ["visit", "self"])
+        #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["self", "peer"])
+        let actorValue = try await report.replay(on: VisitRelay.Machine.Actor.self)
+        #expect(look(try actorValue._liveState.$peer.ownsLease))
+    }
+
     @Test("A nested delivery retains both member paths")
     func nested() async throws {
         var finding: SwiftTLATesting.CheckReport?
@@ -74,6 +121,21 @@ struct ComposedCounterexampleTests {
         #expect(delivered.receiver == "door")
         let replay = try await report.replay(on: Entrance.Machine.Actor.self)
         #expect(look(try replay._liveState.door.$chime.heard) == 2)
+    }
+
+    @Test("Delivering an action to a composed member runs its inline handler in the same turn")
+    func linkedEntrance() async throws {
+        var finding: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            finding = try await #check(LinkedEntrance.self)
+        } matching: { $0.comments.contains { $0.rawValue.contains("violated door.oneChimePerRing") } }
+        let report = try #require(finding)
+        let steps = try #require(report.trace).steps
+        #expect(steps.map { $0.turn?.events.moves.map { $0.path + "." + $0.action } } ==
+                [[], ["self.press"], ["door.press", "door.bellSaid"], ["door.chime.hear"], ["door.chimeSaid"]])
+        #expect(steps.flatMap { $0.turn?.events.moves.compactMap { $0.location?.line } ?? [] }.suffix(4) == [22, 26, 10, 33])
+        let actorValue = try await report.replay(on: LinkedEntrance.Machine.Actor.self)
+        #expect(look(try actorValue._liveState.$door.confirmed) == 2)
     }
 
     @Test("The payload and the configuration survive the child process")
@@ -151,24 +213,32 @@ struct ComposedCounterexampleTests {
         #expect(reversed.snapshot == actorValue.snapshot)
 
         // Exchange the executable calls while keeping the original expected arrivals. Both calls are enabled.
-        var encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(report)) as? [String: Any])
-        var trace = try #require(encoded["trace"] as? [String: Any])
-        var rows = try #require(trace["steps"] as? [[String: Any]])
-        var left = try #require(rows[2]["turn"] as? [String: Any])
-        var right = try #require(rows[3]["turn"] as? [String: Any])
-        swap(&left["call"], &right["call"])
-        rows[2]["turn"] = left
-        rows[3]["turn"] = right
-        trace["steps"] = rows
-        encoded["trace"] = trace
-        let changed = try JSONDecoder().decode(SwiftTLATesting.CheckReport.self, from: JSONSerialization.data(withJSONObject: encoded))
+        let changed = try changingSteps(of: report) { rows in
+            var left = try #require(rows[2]["turn"] as? [String: Any])
+            var right = try #require(rows[3]["turn"] as? [String: Any])
+            swap(&left["call"], &right["call"])
+            rows[2]["turn"] = left
+            rows[3]["turn"] = right
+        }
         do {
             _ = try await changed.replay(on: SplitLease.Machine.Actor.self)
             Issue.record("Accepted the other peer's delivery")
         } catch CounterexampleReplayError.turnMismatch(step: 2) {}
     }
 
-    @Test("A fair retry loop crosses the two peers and delivers the closing ping")
+    private func changingSteps(
+        of report: SwiftTLATesting.CheckReport, _ edit: (inout [[String: Any]]) throws -> Void
+    ) throws -> SwiftTLATesting.CheckReport {
+        var encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(report)) as? [String: Any])
+        var trace = try #require(encoded["trace"] as? [String: Any])
+        var rows = try #require(trace["steps"] as? [[String: Any]])
+        try edit(&rows)
+        trace["steps"] = rows
+        encoded["trace"] = trace
+        return try JSONDecoder().decode(SwiftTLATesting.CheckReport.self, from: JSONSerialization.data(withJSONObject: encoded))
+    }
+
+    @Test("A fair retry loop crosses both peers and returns to a waiting pong")
     func repeatingProtocol() async throws {
         var finding: SwiftTLATesting.CheckReport?
         try await withKnownIssue {

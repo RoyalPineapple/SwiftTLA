@@ -260,3 +260,58 @@ struct InterruptedVisit {
 
     @Invariant var noVisitors: Bool { look($visit.visits) == 0 }
 }
+
+@TLAModel
+struct OwnedCascade {
+    @Owned private(set) var bell = DoorbellButton()
+    @Owned private(set) var chime = DoubleChime()
+    private(set) var confirmed = 0
+
+    @Action mutating func press() throws {
+        try bell.press()
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: DoorbellOut) throws {
+        switch output {
+        case .ring: try chime.hear()
+        }
+    }
+
+    @Outputs(of: \Self.chime)
+    private mutating func chimeSaid(_ output: ChimeReply) {
+        switch output {
+        case .heard(let count): confirmed = count
+        }
+    }
+
+    @Invariant var oneConfirmation: Bool { confirmed <= 1 }
+}
+
+/// Only the members hold state. A linked reply still has to reach the parent before it can send.
+@TLAModel
+struct VisitRelay {
+    @Linked var visit = FinishingVisit()
+    @Linked var peer = LeasePeer()
+
+    @Outputs(of: \Self.$visit)
+    private mutating func visitSaid(_ output: VisitOut) throws {
+        switch output {
+        case .arrived: try $peer.send(.grant)
+        }
+    }
+
+    @Invariant var noLease: Bool { !look($peer.ownsLease) }
+}
+
+@TLAModel
+struct LinkedEntrance {
+    @Linked var door = BrokenDoorbell()
+    private(set) var pressed = false
+
+    @Action mutating func press() throws {
+        try #when(!pressed)
+        pressed = true
+        try $door.send(.press)
+    }
+}

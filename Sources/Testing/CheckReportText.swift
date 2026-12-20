@@ -105,8 +105,7 @@ enum CheckReportText {
     }
 
     private static func message(_ item: RecordedTurn.Message) -> String {
-        let values = item.arguments.isEmpty ? "" : "(" + item.arguments.map(\.description).joined(separator: ", ") + ")"
-        return "\(item.sender).\(item.effect)\(values) → \(item.receiver)"
+        "\(item.sender).\(item.label) → \(item.receiver)"
     }
 
     static func whole(_ state: [String: String]) -> String {

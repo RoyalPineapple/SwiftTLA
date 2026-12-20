@@ -93,7 +93,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var _systemInFlightInsideSteps: Set<Int> {
         let members = Spec.members
         var numbers: Set<Int> = []
-        for (index, wire) in Spec.wires.enumerated() where members[wire.sender].isLinked || members[wire.receiver].isLinked {
+        for (index, wire) in Spec.wires.enumerated() where members[wire.linkedMember].isLinked {
             numbers.insert(index + 1)
         }
         var offset = Spec.wires.count

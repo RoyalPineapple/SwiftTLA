@@ -41,7 +41,7 @@ extension SwiftBackend {
     /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
     /// code of its own.
     static func sendTargets(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.System.Member] {
-        system.own == nil ? [] : system.members.filter(\.isLinked)
+        system.own == nil && system.handlers.isEmpty ? [] : system.members.filter(\.isLinked)
     }
 
     /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
@@ -64,6 +64,8 @@ extension SwiftBackend {
         let index = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.handle, $0.offset) })
         let machineOf = Dictionary(uniqueKeysWithValues: boxes.map { ($0.handle, $0.machine) })
 
+        // A parent with only handlers still sends. Give it a distinct request mark after the last stored box.
+        let parent = index[ownRole] ?? boxes.count
         var actionCases: [String] = [], descriptions: [String] = []
         var wires: [String] = []
         // The `@Outputs` method of a `@Linked` member takes every output of its member through a wire of its own: its
@@ -99,7 +101,7 @@ extension SwiftBackend {
             actionCases.append("case \(name(delivery))")
             descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
             wires.append("""
-            SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self,
+            SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self, from: \(parent),
                 role: \(String(reflecting: member.handle)), capacity: 1, delivery: .\(name(delivery)))
             """)
         }
@@ -405,7 +407,7 @@ extension SwiftBackend {
                 var _system = _model
                 \(marks.joined(separator: "\n"))
                 \(sendTargets(system).map {
-                    "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: 0)"
+                    "_system._swiftTLASender_\($0.handle) = SwiftTLA.SystemRequestMarks.mark(_base, box: \(parent))"
                 }.joined(separator: "\n"))
                 return _system
             }

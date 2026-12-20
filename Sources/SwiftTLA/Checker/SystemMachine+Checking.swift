@@ -99,7 +99,7 @@ extension SystemMachine {
     public func formalCall(for action: Action) throws -> FormalActionCall {
         let members = Spec.members
         for wire in Spec.wires {
-            let sender = members[wire.sender].role
+            let sender = wire.senderRole(in: members)
             if action == wire.delivery {
                 return FormalActionCall(name: SystemFormalNames.deliveryStepName(from: sender, effect: wire.effect))
             }
@@ -243,7 +243,7 @@ extension SystemMachine {
         let members = Spec.members
         var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = Spec.wires.map { wire in
             let delivery = wire.delivery
-            let name = SystemFormalNames.deliveryStepName(from: members[wire.sender].role, effect: wire.effect)
+            let name = SystemFormalNames.deliveryStepName(from: wire.senderRole(in: members), effect: wire.effect)
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
         for (index, member) in members.enumerated() {
@@ -277,7 +277,7 @@ extension SystemMachine {
             entries += try member.projection(snapshot.members[index])
         }
         for (position, wire) in Spec.wires.enumerated() {
-            let name = "_queue_" + members[wire.sender].role + "_" + wire.effect
+            let name = "_queue_" + wire.senderRole(in: members) + "_" + wire.effect
             guard let token = TLAStateProjection.Token(validating: name) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: name)
             }
@@ -296,8 +296,9 @@ extension SystemMachine {
         let members = Spec.members
         var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
         for (position, wire) in Spec.wires.enumerated() {
-            fields.append((name: members[wire.sender].role + "." + wire.effect + " waiting",
-                           value: "[" + snapshot.queues[position].map(\.signature).joined(separator: ", ") + "]"))
+            let name = members[wire.linkedMember].role + (wire.carried == nil ? ".outputs" : ".inputs")
+            let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).label }
+            fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
         }
         return fields
     }
@@ -308,7 +309,7 @@ extension SystemMachine {
         let members = Spec.members
         var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
         for (position, wire) in Spec.wires.enumerated() where !snapshot.queues[position].isEmpty {
-            parts.append(prefix + members[wire.sender].role + "." + wire.effect + " waits: "
+            parts.append(prefix + wire.senderRole(in: members) + "." + wire.effect + " waits: "
                 + snapshot.queues[position].map(\.signature).joined(separator: ", "))
         }
         return parts

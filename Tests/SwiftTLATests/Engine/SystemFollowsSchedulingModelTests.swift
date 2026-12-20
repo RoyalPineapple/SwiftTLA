@@ -17,8 +17,12 @@ struct SystemFollowsSchedulingModelTests {
     /// holds. No wire drops or fails a refused message: it waits.
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
-        return .init(boxes: Spec.members.count, senders: wires.map { $0.sender + 1 },
-                     receivers: wires.map { $0.receiver + 1 },
+        // A handler can send and receive even when the parent has no stored state or actions.
+        let members = Spec.members
+        let parent = members.firstIndex { $0.role == "self" } ?? members.count
+        let boxes = wires.isEmpty ? members.count : max(members.count, parent + 1)
+        let receivers = wires.map { ($0.carried == nil ? parent : $0.linkedMember) + 1 }
+        return .init(boxes: boxes, senders: wires.map { $0.sender + 1 }, receivers: receivers,
                      processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
                      discarding: [], failing: [],
                      capacities: SystemMachine<Spec>.capacities, oldestFirst: false)

@@ -262,7 +262,9 @@ extension SystemSpecification {
         var inside: [Int: [(mark: Int, request: TransitionEffectObservation)]] = [:]
         for request in made {
             let (box, rest) = SystemRequestMarks.split(request.mark)
-            guard stored.indices.contains(box) else { throw SystemMachineError.requestInsideWiredMember }
+            // A stateless parent can send from a handler without occupying a stored box.
+            let parentSend = rest == 0 && box == stored.count && wires.contains { $0.sender == box }
+            guard stored.indices.contains(box) || parentSend else { throw SystemMachineError.requestInsideWiredMember }
             if rest == 0 {
                 requests.append(SystemBoxRequest(box: box, request: request.request))
             } else {
@@ -275,8 +277,7 @@ extension SystemSpecification {
                 try members[box].absorbing(result.members[box], made).map { absorbed in
                     var members = result.members
                     members[box] = absorbed.member
-                    let nested = (absorbed.member.base as? any RecordedSystem)?.turnMoves ?? []
-                    let moves = nested.isEmpty ? [] : RecordedTurn.Events(moves: nested).under(Self.members[box].role).moves
+                    let moves = absorbed.member.moves(under: Self.members[box].role)
                     return (members: members, requests: result.requests
                         + absorbed.outputs.map { SystemBoxRequest(box: box, request: $0) }, moves: result.moves + moves)
                 }
@@ -407,6 +408,11 @@ public struct SystemMemberState: Hashable, Sendable {
 
     public func hash(into hasher: inout Hasher) {
         hashMemberSnapshot(base, into: &hasher)
+    }
+
+    func moves(under role: @autoclosure () -> String) -> [RecordedTurn.Move] {
+        guard let moves = (base as? any RecordedSystem)?.turnMoves, !moves.isEmpty else { return [] }
+        return RecordedTurn.Events(moves: moves).under(role()).moves
     }
 
     func machine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
@@ -569,6 +575,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
 
     let role: String
+    let locations: @Sendable () -> [String: AuthoredBranchLocation]
     let trace: @Sendable (SystemMemberState?, SystemMemberState, Int, Spec.Action?) throws -> RecordedTurn.Events
     let checksDeadlock: Bool
     let hasProcess: Bool
@@ -647,6 +654,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
         self.role = role
+        locations = { Machine._actionLocations }
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         insideStepCount = Machine._systemInsideStepCount
@@ -796,7 +804,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let dropped: Set<String>
     /// Whether the wire carries the effect `name` of its sender. An output no wire carries is dropped.
     func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
-    let receiver: Int
+    /// Each wire connects a linked member with its parent. The parent may have no stored box.
+    let linkedMember: Int
+    func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? members[linkedMember].role : "self" }
+    func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : members[linkedMember].role }
+
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
     let delivery: Spec.Action
@@ -811,15 +823,15 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         return try deliver(members, configuration, front)
     }
 
-    /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
+    /// The wire from the model's own part to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
-        sendingTo receiver: Int, _: Receiver.Type, role: String, capacity: Int, delivery: Spec.Action
+        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, delivery: Spec.Action
     ) {
-        sender = 0
+        self.sender = sender
         carried = LinkedDoorSend.effectName(role)
         dropped = []
-        self.receiver = receiver
+        linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
         deliver = { states, configuration, message in
@@ -833,7 +845,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                     let method = String(String(describing: candidate).prefix { $0 != "(" })
                     let move = RecordedTurn.Move(kind: .delivery, path: role, action: method,
                                                  location: Receiver._actionLocations[method])
-                    steps += taken.map { $0.prepending(move) }
+                    steps += taken.map { step in
+                        // A linked receiver can be a system. Its owned handlers finish inside this delivery.
+                        let nested = step.members.flatMap { $0.member.moves(under: role) }
+                        return SystemBoxStep(members: step.members, requests: step.requests, moves: [move] + nested)
+                    }
                 } else {
                     steps += taken
                 }
@@ -852,7 +868,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         carried = nil
         self.dropped = dropped
-        receiver = 0
+        linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
         deliver = SystemHandler<Spec>.steps(from: sender, Sender.self, method: method, location: location, handler: handler)

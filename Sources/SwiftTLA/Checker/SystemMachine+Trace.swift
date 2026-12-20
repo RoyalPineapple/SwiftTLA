@@ -27,6 +27,10 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
         public let receiver: String
         public let effect: String
         public let arguments: [TLAValue]
+
+        package var label: String {
+            arguments.isEmpty ? effect : effect + "(" + arguments.map(\.description).joined(separator: ", ") + ")"
+        }
     }
 
     public struct Events: Codable, Equatable, Sendable {
@@ -76,7 +80,22 @@ protocol RecordedSystem {
     var turnMoves: [RecordedTurn.Move]? { get }
 }
 
+extension SystemWire {
+    func message(_ request: TransitionEffectObservation, in members: [SystemMember<Spec>]) throws -> RecordedTurn.Message {
+        if carried != nil {
+            let call = try LinkedDoorSend.call(request)
+            return .init(sender: "self", receiver: receiverRole(in: members), effect: call.name, arguments: call.arguments)
+        }
+        return .init(sender: senderRole(in: members), receiver: "self", effect: String(request.baseName),
+                     arguments: request.arguments.map(\.formalValue))
+    }
+}
+
 extension SystemMachine: RecordedSystem {
+    public static var _actionLocations: [String: AuthoredBranchLocation] {
+        Spec.members.first(where: { $0.role == "self" })?.locations() ?? [:]
+    }
+
     func tracedOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try RecordedTurn.$collecting.withValue(true) { try _liveInputOutcomes(action) }
     }
@@ -98,15 +117,8 @@ extension SystemMachine: RecordedSystem {
         }
         if action != nil { events.moves += turnMoves ?? [] }
         for (index, wire) in Spec.wires.enumerated() {
-            let sender = members[wire.sender].role
-            let receiver = members[wire.receiver].role
             func message(_ request: TransitionEffectObservation) throws -> RecordedTurn.Message {
-                if wire.carried != nil {
-                    let call = try LinkedDoorSend.call(request)
-                    return .init(sender: sender, receiver: receiver, effect: call.name, arguments: call.arguments)
-                }
-                return .init(sender: sender, receiver: receiver, effect: String(request.baseName),
-                      arguments: request.arguments.map(\.formalValue))
+                try wire.message(request, in: members)
             }
             // A delivery can enqueue the same value again. Count the pop before taking the newly appended suffix.
             var retained = before?.queues[index][...] ?? []
