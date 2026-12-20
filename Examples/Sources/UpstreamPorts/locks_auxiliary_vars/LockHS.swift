@@ -106,8 +106,14 @@ package struct LockHSModel {
         }
     }
 
+    var lockPC: TotalMap<Int, String> {
+        locations.mapValues { location in
+            location == .outside ? "l0" : (location == .acquiring ? "l1" : (location == .criticalSection ? "cs" : "l2"))
+        }
+    }
+
     @TLAName("Spec") @Refinement var lockRefinement: LockModel.Machine.RefinementState {
-        .init(lock: lock, pc: SwiftTLA.formalProjection(locations))
+        .init(lock: lock, pc: lockPC)
     }
 
     static func petersonLocation(_ label: Location, history: Stutter, process: Int) -> String {
