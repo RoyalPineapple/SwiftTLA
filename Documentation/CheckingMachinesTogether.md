@@ -363,11 +363,20 @@ schedule does not establish how often a normally scheduled actor will take it.
 
 ## Exporting to TLA+
 
-A model whose members are all owned exports as one TLA+ module. Each member is
+A model with members exports as one TLA+ module. Each owned member is
 one record variable named like the property (`bell`, with fields such as
 `bell.rings`). A call to a member's action is written out where it is made, and
 the `@Outputs(of:)` method runs right after the call returns, in the same step.
 The model keeps no outputs in its state: what it says leaves it.
+
+A linked member is a record variable too, with two queues beside it:
+`chime_inbox` for what the model sent through `$chime.send`, and
+`chime_outbox` for what the chime said back. The chime takes the next message
+in a step of its own (`chime_receive`), and the model's `@Outputs(of:)` method
+takes the next answer in a later step of the model (`chimeSaid`). Both steps
+are weakly fair. A step that adds to a queue that already holds messages may
+not leave more than its room, and `NoQueueOverfill` reports a step that fills
+an empty queue past it, as `#check` does.
 
 ## What a model with members cannot do yet
 
@@ -376,5 +385,5 @@ The model keeps no outputs in its state: what it says leaves it.
   field.
 - Members in a collection.
 - The outer model's own part has no `@Process` of its own next to members.
-- The TLA+ export of a model with a linked member, a member made with values,
-  a member with temporal claims, or a member that starts with `#anyOf`.
+- The TLA+ export of a member that holds linked members, a member made with
+  values, a member with temporal claims, or a member that starts with `#anyOf`.

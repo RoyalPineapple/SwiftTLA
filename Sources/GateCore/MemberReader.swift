@@ -15,9 +15,18 @@ struct Member {
     let record: ModelType.Record
     /// For each field of `model`, its property in `record`; `nil` for `$effects`.
     let positions: [Int?]
+    /// What can be sent to it when it is linked: one case per action, its parameters the values.
+    let inputs: ModelType.Enumeration
+    /// Whether it holds linked members, whose messages are in flight between its own steps.
+    let inFlight: Bool
 
-    init(_ model: Model) {
+    init(_ model: Model, inFlight: Bool) {
         self.model = model
+        self.inFlight = inFlight
+        inputs = ModelType.Enumeration(name: model.name.swift + ".Input", cases: model.actions.map { action in
+            .init(name: action.name.swift, text: action.name.swift,
+                fields: action.parameters.map { .init(name: $0.name.swift, type: $0.type) })
+        }, effects: true)
         outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
         var fields: [ModelType.Record.Field] = []
         var positions: [Int?] = []
@@ -34,13 +43,24 @@ struct Member {
     }
 }
 
-/// An `@Owned` member of the model being read: the property and the member behind it.
+/// An `@Owned` or `@Linked` member of the model being read: the property and the member behind it.
 struct Held {
+    /// `bell` for an owned member, `$chime` for a linked one: how the holder's code names it.
     let name: String
     let field: FieldID
     let member: Member
     /// Where the member's helpers start in the holder's list.
     let helperBase: Int
+    /// A linked member's messages in flight: what the holder sent it, and what it said back.
+    var queues: Queues?
+
+    struct Queues {
+        let inbox: FieldID
+        /// `nil` when the member has no outputs.
+        let outbox: FieldID?
+        /// Room in each queue, set by `@Linked(capacity:)`.
+        let capacity: Int
+    }
 
     var type: ModelType { .record(member.record) }
 
@@ -69,6 +89,7 @@ struct Held {
 
 /// What a body of the holder can reach: its owned members and the methods that take their outputs.
 struct Holding {
+    /// Owned members by property name, linked ones by `$name`.
     var owned: [String: Held] = [:]
     /// `@Outputs(of: \Self.name)` methods, by the member's property name.
     var handlers: [String: FunctionDeclSyntax] = [:]
@@ -76,7 +97,9 @@ struct Holding {
     var active: [String] = []
 
     /// The fields that hold members: changed only through the member's own actions.
-    var memberFields: Set<Int> { Set(owned.values.map(\.field.index)) }
+    var memberFields: Set<Int> {
+        Set(owned.values.flatMap { [$0.field.index] + [$0.queues?.inbox.index, $0.queues?.outbox?.index].compactMap { $0 } })
+    }
 }
 
 extension StmtReader {
@@ -92,6 +115,10 @@ extension StmtReader {
             let held = holding.owned[name] else { return nil }
         let at = expressions.span(call)
         let method = access.declName.baseName.text
+        if held.queues != nil {
+            guard method == "send" else { throw expressions.refuse(access.declName, "A linked member is reached with `\(name).send(...)`.") }
+            return try send(call, to: held, &scope)
+        }
         guard let action = held.member.model.actions.first(where: { $0.name.swift == method }) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
@@ -109,10 +136,27 @@ extension StmtReader {
             statements.append(.local(id, value, at))
             arguments.append(id)
         }
+        return statements + (try carry(action, of: held, arguments: arguments, &scope))
+    }
+
+    /// A member's action as the holder's statements, its parameters read from `arguments`.
+    func carry(_ action: Model.Action, of held: Held, arguments: [LocalID], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let locals = Held.fresh(Stmt.locals(in: action.body), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in .local(arguments[id.index], types[id.index], at: span) }, local: { locals[$0]! })
-        return statements + (try carry(action.body, held, move, pending: [], &scope))
+        return try carry(action.body, held, move, pending: [], &scope)
+    }
+
+    /// `try $chime.send(.hear)`: the message joins the end of the linked member's inbox.
+    private func send(_ call: FunctionCallExprSyntax, to held: Held, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        guard let queues = held.queues, call.arguments.count == 1, let only = call.arguments.first, only.label == nil,
+            call.trailingClosure == nil else { throw expressions.refuse(call, "Send one message: `\(held.name).send(.action)`.") }
+        let at = expressions.span(call)
+        let message = try expressions.read(only.expression, &scope, expecting: .enumeration(held.member.inputs))
+        let type = ModelType.array(.enumeration(held.member.inputs))
+        return [.assign(queues.inbox, try malformed(call) { () throws(Expr.Malformed) in
+            try .apply(.arrayAppending, [.field(queues.inbox, type, at: at), message], at: at)
+        }, at)]
     }
 
     /// The member's statements as the holder's. An output is kept until the member's step ends,
@@ -129,6 +173,16 @@ extension StmtReader {
                     if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
                     guard case .apply(.arrayAppending, let operands) = value.kind, operands.count == 2 else {
                         throw Refusal(message: "The reader met an output it cannot hand on; this is a defect in SwiftTLA.", span: at)
+                    }
+                    if let outbox = held.queues?.outbox {
+                        // A linked member's output waits in its outbox for the holder's later step.
+                        let list = Expr.field(outbox, value.type, at: at)
+                        do {
+                            result.append(.assign(outbox, try .apply(.arrayAppending, [list, operands[1].moved(move)], at: at), at))
+                        } catch {
+                            throw Refusal(message: "The reader could not carry a member's output: \(error.description).", span: at)
+                        }
+                        continue
                     }
                     let (bound, handler) = try take(operands[1].moved(move), from: held, at: at, &scope)
                     result += bound
@@ -291,6 +345,21 @@ extension Stmt {
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
+            }
+        }
+        return result
+    }
+}
+
+extension Stmt {
+    /// The fields these statements assign, at any depth.
+    static func assigned(in body: [Stmt]) -> Set<FieldID> {
+        var result: Set<FieldID> = []
+        for statement in body {
+            switch statement {
+            case .assign(let field, _, _): result.insert(field)
+            case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
+            case .when, .local: break
             }
         }
         return result

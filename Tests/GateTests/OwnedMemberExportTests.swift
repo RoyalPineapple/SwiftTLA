@@ -52,12 +52,6 @@ struct OwnedMemberExportTests {
         let messages = try Self.refusals(replacing: "try tally.tick()", with: "tally.count += 1")
         #expect(messages.contains("`tally` is a member: change it through its own actions."), "\(messages)")
     }
-
-    @Test func aLinkedMemberIsNotExportedYet() throws {
-        let messages = try Self.refusals(replacing: "@Owned private(set) var chime = ExportChime()",
-                                         with: "@Linked var chime = ExportChime()")
-        #expect(messages.contains("A `@Linked` member is not exported to TLA+ yet."), "\(messages)")
-    }
 }
 
 extension CheckedOutputTLCTests {
