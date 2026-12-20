@@ -70,14 +70,13 @@ struct GraphEngineTLCTests {
         try compareEngineWithTLC(scenario, declaration: "StronglyConnectedComponents", id: "engine-strongly-connected-components")
     }
 
-    @Test("TLC agrees on a capacity-two wire's FIFO delivery, discards and replies", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC agrees on a capacity-two wire's FIFO delivery and replies", .enabled(if: pinnedTLCIsInstalled))
     func systemScheduling() throws {
         typealias Model = SwiftTLAEngineModels.SystemScheduling
         // One self-wire permits a delivered message's reply to be appended behind another waiting message.
         // An input sends at most two messages, so capacity two never permits the intentional overfill finding.
         let scenario = CheckRequest<Model.Machine>("systemSchedulingFIFO", configuration: .init(
-            boxes: 1, senders: [1], receivers: [1], processes: 0, discarding: [1], failing: [],
-            capacities: [2], oldestFirst: true), checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+            boxes: 1, senders: [1], receivers: [1], processes: 0, capacities: [2], oldestFirst: true), checking: Set(Model.Machine.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(scenario, declaration: "SystemScheduling", id: "engine-system-scheduling-fifo")
     }
 

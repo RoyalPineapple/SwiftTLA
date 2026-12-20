@@ -25,7 +25,7 @@
 ///
 /// `requestRoute(wireMatches:passthroughMatches:)` selects the first matching wire. If no wire matches, it selects the first matching passthrough to the outside of the system. The caller supplies comparisons of box and effect identity. A positive result is a one-based wire number. A negative result is the negated one-based passthrough number. Zero means ignore the request.
 ///
-/// `delivery(queued:accepted:discards:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. If the receiver refuses, a `.discard` wire removes the first message without changing the box. Other wires keep the message waiting. A refused message on a `.fail` wire violates the system's built-in claim `NoUnacceptedMessage`. The generated `isUnaccepted(queued:accepted:fails:)` implements that decision.
+/// `delivery(queued:accepted:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. A receiver that refuses the message at the front is a defect of the model: the message would wait for good and hold back every message behind it. The system's built-in claim `NoUnacceptedMessage` fails there, through the generated `isUnaccepted(queued:accepted:)`. A step held back by the capacity rule is not a refusal: it waits until the queue it sends on has room.
 ///
 /// `admits(before:after:capacities:)` checks the queue lengths before and after a proposed step. Every wire has a capacity, which defaults to 1. A step is refused if it increases the length of a nonempty queue and the resulting length exceeds capacity. An update to an empty queue is admitted even when it fills the queue past capacity. The built-in claim `NoQueueOverfill` then reports this condition through `withinCapacity(_:capacities:)`. For example, an empty capacity-one wire can receive two messages from the same input. A later step that increases the length of that nonempty, overfilled wire is refused. A step that leaves the length unchanged or reduces it is admitted by this rule. This rule applies equally to outside inputs, replies made by receivers, and process turns.
 ///
@@ -33,15 +33,15 @@
 ///
 /// The actual typed queues use the generated `frontIndex(queued:)` and `appendIndex(queued:)` decisions in `SystemMachine` and `SystemMembers`. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
 ///
-/// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery or discard removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
+/// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
 ///
-/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. Even a capacity-one wire can hold two distinguishable IDs, 0 and 1, when a single input overfills it. `queueWithinCapacity` reports that overfill separately. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptanceOrDiscard` checks when a removal may occur.
+/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. Even a capacity-one wire can hold two distinguishable IDs, 0 and 1, when a single input overfills it. `queueWithinCapacity` reports that overfill separately. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptance` checks when a removal may occur.
 ///
 /// ## Stopping and idleness
 ///
 /// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply.
 ///
-/// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle. For example, its receiver may refuse a message that stays in a queue.
+/// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
 /// `continuesRun(taken:)` checks the limit on the number of inside steps in a single run. Reaching the limit stops the run with an error. A lone process model follows the same running rule as a system with one box.
 ///
@@ -70,19 +70,15 @@ struct SystemScheduling {
     enum Delivery: String, CaseIterable, Sendable {
         /// The receiver takes the message at the front.
         case deliver
-        /// The message at the front leaves the queue and no box changes.
-        case discard
-        /// Nothing: the queue is empty, or the receiver refuses and the wire keeps the message waiting.
+        /// Nothing: the queue is empty, or the receiver refuses the message (`NoUnacceptedMessage` fails).
         case wait
 
         private var _formalSetIndex: Swift.Int {
             switch self {
             case .deliver:
                 return 0
-            case .discard:
-                return 1
             case .wait:
-                return 2
+                return 1
             }
         }
 
@@ -103,7 +99,7 @@ struct SystemScheduling {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.deliver, .discard, .wait] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.deliver, .wait] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -114,12 +110,12 @@ struct SystemScheduling {
         }
 
         public static var finiteValues: [Self] {
-            [.deliver, .discard, .wait]
+            [.deliver, .wait]
         }
     }
 
     /// What the last pick did.
-    enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, discarded, processTurn 
+    enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, processTurn 
 
         private var _formalSetIndex: Swift.Int {
             switch self {
@@ -127,10 +123,8 @@ struct SystemScheduling {
                 return 0
             case .delivered:
                 return 1
-            case .discarded:
-                return 2
             case .processTurn:
-                return 3
+                return 2
             }
         }
 
@@ -151,7 +145,7 @@ struct SystemScheduling {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.nothing, .delivered, .discarded, .processTurn] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.nothing, .delivered, .processTurn] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -162,7 +156,7 @@ struct SystemScheduling {
         }
 
         public static var finiteValues: [Self] {
-            [.nothing, .delivered, .discarded, .processTurn]
+            [.nothing, .delivered, .processTurn]
         }
 }
 
@@ -174,10 +168,6 @@ struct SystemScheduling {
     let receivers: [Int]
     /// The number of process steps, numbered after the wires.
     let processes: Int
-    /// The wires that drop a message their receiver refuses (`unaccepted: .discard`).
-    let discarding: Set<Int>
-    /// The wires on which a refused message is a failure (`unaccepted: .fail`). Every other wire waits.
-    let failing: Set<Int>
     /// For each wire, the number of messages its queue holds.
     let capacities: [Int]
     /// The scheduler's rule: oldest first (strong fairness) when true, round robin (weak fairness) when false.
@@ -222,14 +212,12 @@ struct SystemScheduling {
     /// counted up to the number of steps.
     private(set) var overtaken: [Int]
 
-    init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, discarding: Set<Int>, failing: Set<Int>,
+    init(boxes: Int, senders: [Int], receivers: [Int], processes: Int,
          capacities: [Int], oldestFirst: Bool) {
         self.boxes = boxes
         self.senders = senders
         self.receivers = receivers
         self.processes = processes
-        self.discarding = discarding
-        self.failing = failing
         self.capacities = capacities
         self.oldestFirst = oldestFirst
         length = Array(repeating: 0, count: senders.count)
@@ -267,8 +255,8 @@ struct SystemScheduling {
     static func appendIndex(queued: Int) -> Int { queued + 1 }
 
     /// What a delivery does to a queue holding `queued` messages, when the receiver accepts the front message or not.
-    static func delivery(queued: Int, accepted: Bool, discards: Bool) -> Delivery {
-        queued == 0 ? Delivery.wait : (accepted ? Delivery.deliver : (discards ? Delivery.discard : Delivery.wait))
+    static func delivery(queued: Int, accepted: Bool) -> Delivery {
+        queued > 0 && accepted ? Delivery.deliver : Delivery.wait
     }
 
     /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
@@ -279,10 +267,10 @@ struct SystemScheduling {
         }
     }
 
-    /// Whether a `.fail` wire's receiver refuses the message at the front: the built-in claim `NoUnacceptedMessage`
+    /// Whether a receiver refuses the message at the front of its queue: the built-in claim `NoUnacceptedMessage`
     /// fails.
-    static func isUnaccepted(queued: Int, accepted: Bool, fails: Bool) -> Bool {
-        fails && queued > 0 && !accepted
+    static func isUnaccepted(queued: Int, accepted: Bool) -> Bool {
+        queued > 0 && !accepted
     }
 
     /// Whether every queue holds at most its wire's capacity: the built-in claim `NoQueueOverfill`.
@@ -366,15 +354,12 @@ struct SystemScheduling {
             + (insertion..<kept.count).map { position in kept[position] }
     }
 
-    /// Whether the delivery on `wire` is a step: it drops the front message, or the receiver takes it and the reply
-    /// on wire `reply` (zero: none) is admitted after the front message left.
-    static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, discards: Bool,
-                             capacities: [Int]) -> Bool {
-        let decision = delivery(queued: length[wire - 1], accepted: accepted, discards: discards)
+    /// Whether the delivery on `wire` is a step: the receiver takes the front message and the reply on wire `reply`
+    /// (zero: none) is admitted after the front message left.
+    static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, capacities: [Int]) -> Bool {
         let rest = minus(length, one(on: wire, wires: length.count))
-        return decision == Delivery.discard
-            || (decision == Delivery.deliver
-                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities))
+        return delivery(queued: length[wire - 1], accepted: accepted) == Delivery.deliver
+            && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities)
     }
 
     /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
@@ -383,20 +368,20 @@ struct SystemScheduling {
     }
 
     /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
-    static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], discarding: Set<Int>,
-                             ready: Set<Int>, processes: Int, capacities: [Int]) -> [Int] {
+    static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], ready: Set<Int>, processes: Int,
+                             capacities: [Int]) -> [Int] {
         (1..<length.count + processes + 1).map { step in step }.filter { step in
             step > length.count
                 ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacities: capacities)
                 : deliveryRuns(step, length: length, accepted: accepting.contains(step), reply: replies[step - 1],
-                               discards: discarding.contains(step), capacities: capacities)
+                               capacities: capacities)
         }
     }
 
     /// The inside steps enabled now.
     var enabledNow: [Int] {
-        Self.enabledSteps(length: length, accepting: accepting, replies: replies, discarding: discarding,
-                          ready: ready, processes: processes, capacities: capacities)
+        Self.enabledSteps(length: length, accepting: accepting, replies: replies, ready: ready, processes: processes,
+                          capacities: capacities)
     }
 
     /// The step a running system takes next, or zero when it is quiet.
@@ -408,8 +393,6 @@ struct SystemScheduling {
             && capacities.allSatisfy { capacity in capacity > 0 }
             && senders.allSatisfy { box in box >= 1 && box <= boxes }
             && receivers.allSatisfy { box in box >= 1 && box <= boxes }
-            && discarding.allSatisfy { wire in wireNumbers.contains(wire) && !failing.contains(wire) }
-            && failing.allSatisfy { wire in wireNumbers.contains(wire) }
     }
 
     // MARK: The environment: what the boxes answer
@@ -465,10 +448,9 @@ struct SystemScheduling {
         try SwiftTLA._when(chosen != 0)
         let wires = senders.count
         let decision = chosen > wires ? Delivery.wait
-            : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen),
-                            discards: discarding.contains(chosen))
+            : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen))
         let taken = Self.one(on: decision == Delivery.wait ? 0 : chosen, wires: wires)
-        // A delivery the receiver takes and a process step send what the step answers; a discard sends nothing.
+        // A delivery the receiver takes and a process step send what the step answers.
         let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
         let added = Self.one(on: sending, wires: wires)
         lastRemoved = decision == Delivery.wait ? -1
@@ -488,8 +470,7 @@ struct SystemScheduling {
         ran = chosen
         ranAccepted = accepting.contains(chosen)
         ranSent = sending
-        outcome = chosen > wires ? Outcome.processTurn
-            : (decision == Delivery.deliver ? Outcome.delivered : Outcome.discarded)
+        outcome = chosen > wires ? Outcome.processTurn : Outcome.delivered
     }
 
     // MARK: Claims
@@ -559,7 +540,7 @@ struct SystemScheduling {
     }
 
     // An idle system takes no inside step: a running system stops when it is idle, and may stop before, when a
-    // message waits that its receiver refuses.
+    // message waits that its receiver refuses (`NoUnacceptedMessage` fails there).
     var idleSystemIsQuiet: Bool {
         !Self.isIdle(length: length, enabled: enabledNow, membersIdle: true) || nextStep == 0
     }
@@ -570,7 +551,7 @@ struct SystemScheduling {
     }
 
     // The queued messages are precisely the sequence IDs between the removed and sent counters, in order. A
-    // delivery or discard removes the preceding ID, not any other element of that queue. Modulo capacity plus one
+    // delivery removes the preceding ID, not any other element of that queue. Modulo capacity plus one
     // distinguishes all queued IDs even when a capacity-one wire receives two messages in the same input.
     var firstInFirstOut: Bool {
         let queuesInOrder = queueIDs.count == senders.count && (0..<senders.count).allSatisfy { wire in
@@ -581,16 +562,15 @@ struct SystemScheduling {
                     queueIDs[wire][position] == (removed[wire] + position) % modulus
                 }
         }
-        let removedFront = outcome == Outcome.delivered || outcome == Outcome.discarded
+        let removedFront = outcome == Outcome.delivered
         let correctRemoval = removedFront ? (ran > 0 && ran <= senders.count
             && lastRemoved == (removed[ran - 1] + capacities[ran - 1]) % (capacities[ran - 1] + 1)) : lastRemoved == -1
         return queuesInOrder && correctRemoval
     }
 
-    // A message leaves its queue only when its receiver takes it, or when its receiver refuses it on a discarding wire.
-    var removedOnlyByAcceptanceOrDiscard: Bool {
-        (outcome != Outcome.delivered || ranAccepted)
-            && (outcome != Outcome.discarded || (!ranAccepted && discarding.contains(ran)))
+    // A message leaves its queue only when its receiver takes it.
+    var removedOnlyByAcceptance: Bool {
+        outcome != Outcome.delivered || ranAccepted
     }
 
     // An inside step sends only when its receiver takes the message or it is a process step, and only what the
@@ -656,22 +636,18 @@ struct SystemScheduling {
         let senders: [Int]
         let receivers: [Int]
         let processes: Int
-        let discarding: Set<Int>
-        let failing: Set<Int>
         let capacities: [Int]
         let oldestFirst: Bool
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\Configuration.boxes: "boxes", \Configuration.senders: "senders", \Configuration.receivers: "receivers", \Configuration.processes: "processes", \Configuration.discarding: "discarding", \Configuration.failing: "failing", \Configuration.capacities: "capacities", \Configuration.oldestFirst: "oldestFirst"]
+            [\Configuration.boxes: "boxes", \Configuration.senders: "senders", \Configuration.receivers: "receivers", \Configuration.processes: "processes", \Configuration.capacities: "capacities", \Configuration.oldestFirst: "oldestFirst"]
         }
 
-        public init(`boxes`: Int, `senders`: [Int], `receivers`: [Int], `processes`: Int, `discarding`: Set<Int>, `failing`: Set<Int>, `capacities`: [Int], `oldestFirst`: Bool)  {
+        public init(`boxes`: Int, `senders`: [Int], `receivers`: [Int], `processes`: Int, `capacities`: [Int], `oldestFirst`: Bool)  {
             self.`boxes` = `boxes`
             self.`senders` = `senders`
             self.`receivers` = `receivers`
             self.`processes` = `processes`
-            self.`discarding` = `discarding`
-            self.`failing` = `failing`
             self.`capacities` = `capacities`
             self.`oldestFirst` = `oldestFirst`
          }
@@ -725,15 +701,13 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c94b7ec77b6a5df1c57188cf98ff66b80687c01d498a9b32979f6768a9ce08bd"
+            "473fe7fe2b4325af6a54b1f72f7abefc73651da4eaea609fbd1a9d8ee96a68f8"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
                 \Configuration.`senders`: .init(swiftName: "senders", formalName: "senders"),
                 \Configuration.`receivers`: .init(swiftName: "receivers", formalName: "receivers"),
                 \Configuration.`processes`: .init(swiftName: "processes", formalName: "processes"),
-                \Configuration.`discarding`: .init(swiftName: "discarding", formalName: "discarding"),
-                \Configuration.`failing`: .init(swiftName: "failing", formalName: "failing"),
                 \Configuration.`capacities`: .init(swiftName: "capacities", formalName: "capacities"),
                 \Configuration.`oldestFirst`: .init(swiftName: "oldestFirst", formalName: "oldestFirst")]
         }
@@ -742,8 +716,6 @@ struct SystemScheduling {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "senders")!, value: try SystemScheduling.Machine._nativeFormalValue0(input.`senders`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "receivers")!, value: try SystemScheduling.Machine._nativeFormalValue0(input.`receivers`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "processes")!, value: SwiftTLA._nativeFormalInt(input.`processes`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discarding")!, value: try SystemScheduling.Machine._nativeFormalValue1(input.`discarding`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failing")!, value: try SystemScheduling.Machine._nativeFormalValue1(input.`failing`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "capacities")!, value: try SystemScheduling.Machine._nativeFormalValue0(input.`capacities`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "oldestFirst")!, value: SwiftTLA.TLAValue.bool(input.`oldestFirst`))])
         }
@@ -764,7 +736,7 @@ struct SystemScheduling {
             case idleSystemIsQuiet
             case queueWithinCapacity
             case firstInFirstOut
-            case removedOnlyByAcceptanceOrDiscard
+            case removedOnlyByAcceptance
             case insideSendsAreAdmitted
             case enabledStepRuns
         }
@@ -781,7 +753,7 @@ struct SystemScheduling {
                 .idleSystemIsQuiet: "idleSystemIsQuiet",
                 .queueWithinCapacity: "queueWithinCapacity",
                 .firstInFirstOut: "firstInFirstOut",
-                .removedOnlyByAcceptanceOrDiscard: "removedOnlyByAcceptanceOrDiscard",
+                .removedOnlyByAcceptance: "removedOnlyByAcceptance",
                 .insideSendsAreAdmitted: "insideSendsAreAdmitted",
                 .enabledStepRuns: "enabledStepRuns"]
         }
@@ -798,7 +770,7 @@ struct SystemScheduling {
                 .idleSystemIsQuiet: "idleSystemIsQuiet",
                 .queueWithinCapacity: "queueWithinCapacity",
                 .firstInFirstOut: "firstInFirstOut",
-                .removedOnlyByAcceptanceOrDiscard: "removedOnlyByAcceptanceOrDiscard",
+                .removedOnlyByAcceptance: "removedOnlyByAcceptance",
                 .insideSendsAreAdmitted: "insideSendsAreAdmitted",
                 .enabledStepRuns: "enabledStepRuns"]
         }
@@ -815,31 +787,31 @@ struct SystemScheduling {
                 .idleSystemIsQuiet: "idleSystemIsQuiet",
                 .queueWithinCapacity: "queueWithinCapacity",
                 .firstInFirstOut: "firstInFirstOut",
-                .removedOnlyByAcceptanceOrDiscard: "removedOnlyByAcceptanceOrDiscard",
+                .removedOnlyByAcceptance: "removedOnlyByAcceptance",
                 .insideSendsAreAdmitted: "insideSendsAreAdmitted",
                 .enabledStepRuns: "enabledStepRuns"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 412, column: 5, endLine: 414, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 418, column: 5, endLine: 420, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 422, column: 5, endLine: 424, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 426, column: 5, endLine: 428, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 430, column: 5, endLine: 432, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .overtakingUsesEarlierPositions: .init(file: "SystemScheduling.swift", line: 438, column: 5, endLine: 442, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .oldestFirstChoosesEarliest: .init(file: "SystemScheduling.swift", line: 445, column: 5, endLine: 449, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .routingChoosesFirstMatch: .init(file: "SystemScheduling.swift", line: 453, column: 5, endLine: 463, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .stoppingIsTheRule: .init(file: "SystemScheduling.swift", line: 467, column: 5, endLine: 474, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .idleSystemIsQuiet: .init(file: "SystemScheduling.swift", line: 478, column: 5, endLine: 480, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 483, column: 5, endLine: 485, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 490, column: 5, endLine: 503, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .removedOnlyByAcceptanceOrDiscard: .init(file: "SystemScheduling.swift", line: 506, column: 5, endLine: 509, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 514, column: 5, endLine: 518, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+            [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 397, column: 5, endLine: 399, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 403, column: 5, endLine: 405, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 407, column: 5, endLine: 409, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 411, column: 5, endLine: 413, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 415, column: 5, endLine: 417, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .overtakingUsesEarlierPositions: .init(file: "SystemScheduling.swift", line: 423, column: 5, endLine: 427, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .oldestFirstChoosesEarliest: .init(file: "SystemScheduling.swift", line: 430, column: 5, endLine: 434, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .routingChoosesFirstMatch: .init(file: "SystemScheduling.swift", line: 438, column: 5, endLine: 448, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .stoppingIsTheRule: .init(file: "SystemScheduling.swift", line: 452, column: 5, endLine: 459, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .idleSystemIsQuiet: .init(file: "SystemScheduling.swift", line: 463, column: 5, endLine: 465, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 468, column: 5, endLine: 470, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 475, column: 5, endLine: 488, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .removedOnlyByAcceptance: .init(file: "SystemScheduling.swift", line: 491, column: 5, endLine: 493, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 498, column: 5, endLine: 502, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "SystemScheduling"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c94b7ec77b6a5df1c57188cf98ff66b80687c01d498a9b32979f6768a9ce08bd"
+            "473fe7fe2b4325af6a54b1f72f7abefc73651da4eaea609fbd1a9d8ee96a68f8"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -850,11 +822,11 @@ struct SystemScheduling {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "length")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.length)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sent")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.sent)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "removed")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.removed)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queueIDs")!, value: try SystemScheduling.Machine._nativeFormalValue2(state.queueIDs)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queueIDs")!, value: try SystemScheduling.Machine._nativeFormalValue1(state.queueIDs)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastRemoved")!, value: SwiftTLA._nativeFormalInt(state.lastRemoved)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accepting")!, value: try SystemScheduling.Machine._nativeFormalValue1(state.accepting)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accepting")!, value: try SystemScheduling.Machine._nativeFormalValue2(state.accepting)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "replies")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.replies)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, value: try SystemScheduling.Machine._nativeFormalValue1(state.ready)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, value: try SystemScheduling.Machine._nativeFormalValue2(state.ready)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try SystemScheduling.Machine._nativeFormalValue0(state.order)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ran")!, value: SwiftTLA._nativeFormalInt(state.ran)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, value: try SystemScheduling.Machine._nativeFormalValue3(state.outcome)),
@@ -937,11 +909,11 @@ struct SystemScheduling {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.length)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.sent)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.removed)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue2(snapshot.state.queueIDs)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue1(snapshot.state.queueIDs)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.lastRemoved)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue1(snapshot.state.accepting)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue2(snapshot.state.accepting)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.replies)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue1(snapshot.state.ready)),
+                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue2(snapshot.state.ready)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try Self._nativeFormalValue0(snapshot.state.order)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(snapshot.state.ran)),
                     SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try Self._nativeFormalValue3(snapshot.state.outcome)),
@@ -955,11 +927,11 @@ struct SystemScheduling {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.lastRemoved, SystemScheduling.Machine._nativeFormalVisit4)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.length, SystemScheduling.Machine._nativeFormalVisit6)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.order, SystemScheduling.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.outcome, SystemScheduling.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.outcome, SystemScheduling.Machine._nativeFormalVisit10)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.overtaken, SystemScheduling.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.queueIDs, SystemScheduling.Machine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.queueIDs, SystemScheduling.Machine._nativeFormalVisit11)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.ran, SystemScheduling.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.ranAccepted, SystemScheduling.Machine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.ranAccepted, SystemScheduling.Machine._nativeFormalVisit12)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.ranSent, SystemScheduling.Machine._nativeFormalVisit4)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.ready, SystemScheduling.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.removed, SystemScheduling.Machine._nativeFormalVisit6)
@@ -968,13 +940,13 @@ struct SystemScheduling {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["accept": .init(file: "SystemScheduling.swift", line: 344, column: 5, endLine: 347, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "answer": .init(file: "SystemScheduling.swift", line: 356, column: 5, endLine: 360, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "disable": .init(file: "SystemScheduling.swift", line: 368, column: 5, endLine: 372, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "enable": .init(file: "SystemScheduling.swift", line: 362, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "input": .init(file: "SystemScheduling.swift", line: 333, column: 5, endLine: 342, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "pick": .init(file: "SystemScheduling.swift", line: 377, column: 5, endLine: 408, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                "refuse": .init(file: "SystemScheduling.swift", line: 349, column: 5, endLine: 352, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+            ["accept": .init(file: "SystemScheduling.swift", line: 331, column: 5, endLine: 334, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "answer": .init(file: "SystemScheduling.swift", line: 343, column: 5, endLine: 347, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "disable": .init(file: "SystemScheduling.swift", line: 355, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "enable": .init(file: "SystemScheduling.swift", line: 349, column: 5, endLine: 353, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "input": .init(file: "SystemScheduling.swift", line: 320, column: 5, endLine: 329, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "pick": .init(file: "SystemScheduling.swift", line: 364, column: 5, endLine: 393, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                "refuse": .init(file: "SystemScheduling.swift", line: 336, column: 5, endLine: 339, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -989,17 +961,17 @@ struct SystemScheduling {
                     }
                     evaluatingInitializerOrdinal = 0
                     let _value_length_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_28_0_4_1_8_0_0_2_2_0_e0_8Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_28_0_4_1_8_0_0_2_2_0_e0_8() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_28_0_4_1_8_0_0_2_2_0_e0_8Value {
+                            var ___binder_4_1_26_0_4_1_6_0_0_2_2_0_e0_6Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_26_0_4_1_6_0_0_2_2_0_e0_6() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_26_0_4_1_6_0_0_2_2_0_e0_6Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_28_0_4_1_8_0_0_2_2_0_e0_8Value = value
+                                ___binder_4_1_26_0_4_1_6_0_0_2_2_0_e0_6Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: SwiftTLA._nativeCount(configuration.`senders`))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_28_0_4_1_8_0_0_2_2_0_e0_8())
+                                    (try ___binder_4_1_26_0_4_1_6_0_0_2_2_0_e0_6())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1011,17 +983,17 @@ struct SystemScheduling {
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_sent_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_28_0_4_1_9_0_0_2_2_0_e0_10Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_28_0_4_1_9_0_0_2_2_0_e0_10() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_28_0_4_1_9_0_0_2_2_0_e0_10Value {
+                            var ___binder_4_1_26_0_4_1_7_0_0_2_2_0_e0_8Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_26_0_4_1_7_0_0_2_2_0_e0_8() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_26_0_4_1_7_0_0_2_2_0_e0_8Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_28_0_4_1_9_0_0_2_2_0_e0_10Value = value
+                                ___binder_4_1_26_0_4_1_7_0_0_2_2_0_e0_8Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: SwiftTLA._nativeCount(configuration.`senders`))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_28_0_4_1_9_0_0_2_2_0_e0_10())
+                                    (try ___binder_4_1_26_0_4_1_7_0_0_2_2_0_e0_8())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1033,17 +1005,17 @@ struct SystemScheduling {
                     }
                     evaluatingInitializerOrdinal = 2
                     let _value_removed_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_28_0_4_1_10_0_0_2_2_0_e0_12Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_28_0_4_1_10_0_0_2_2_0_e0_12() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_28_0_4_1_10_0_0_2_2_0_e0_12Value {
+                            var ___binder_4_1_26_0_4_1_8_0_0_2_2_0_e0_10Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_26_0_4_1_8_0_0_2_2_0_e0_10() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_26_0_4_1_8_0_0_2_2_0_e0_10Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_28_0_4_1_10_0_0_2_2_0_e0_12Value = value
+                                ___binder_4_1_26_0_4_1_8_0_0_2_2_0_e0_10Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: SwiftTLA._nativeCount(configuration.`senders`))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_28_0_4_1_10_0_0_2_2_0_e0_12())
+                                    (try ___binder_4_1_26_0_4_1_8_0_0_2_2_0_e0_10())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1055,17 +1027,17 @@ struct SystemScheduling {
                     }
                     evaluatingInitializerOrdinal = 3
                     let _value_queueIDs_3: [[SwiftTLA.TLAValue.IntegerLiteralType]] = (try { () throws -> [[SwiftTLA.TLAValue.IntegerLiteralType]] in
-                            var ___binder_4_1_28_0_4_1_11_0_0_2_2_0_e0_14Value: [SwiftTLA.TLAValue.IntegerLiteralType]?
-                            func ___binder_4_1_28_0_4_1_11_0_0_2_2_0_e0_14() throws -> [SwiftTLA.TLAValue.IntegerLiteralType] {
-                                if let value = ___binder_4_1_28_0_4_1_11_0_0_2_2_0_e0_14Value {
+                            var ___binder_4_1_26_0_4_1_9_0_0_2_2_0_e0_12Value: [SwiftTLA.TLAValue.IntegerLiteralType]?
+                            func ___binder_4_1_26_0_4_1_9_0_0_2_2_0_e0_12() throws -> [SwiftTLA.TLAValue.IntegerLiteralType] {
+                                if let value = ___binder_4_1_26_0_4_1_9_0_0_2_2_0_e0_12Value {
                                     return value
                                 }
                                 let value = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                                ___binder_4_1_28_0_4_1_11_0_0_2_2_0_e0_14Value = value
+                                ___binder_4_1_26_0_4_1_9_0_0_2_2_0_e0_12Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: SwiftTLA._nativeCount(configuration.`senders`))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                                    (try ___binder_4_1_28_0_4_1_11_0_0_2_2_0_e0_14())
+                                    (try ___binder_4_1_26_0_4_1_9_0_0_2_2_0_e0_12())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1073,7 +1045,7 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3))])
                     }
                     evaluatingInitializerOrdinal = 4
                     let _value_lastRemoved_4: SwiftTLA.TLAValue.IntegerLiteralType = -1
@@ -1082,7 +1054,7 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4))])
                     }
                     evaluatingInitializerOrdinal = 5
                     let _value_accepting_5: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
@@ -1091,17 +1063,17 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5))])
                     }
                     evaluatingInitializerOrdinal = 6
                     let _value_replies_6: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_28_0_4_1_12_0_0_2_2_0_e0_16Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_28_0_4_1_12_0_0_2_2_0_e0_16() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_28_0_4_1_12_0_0_2_2_0_e0_16Value {
+                            var ___binder_4_1_26_0_4_1_10_0_0_2_2_0_e0_14Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_26_0_4_1_10_0_0_2_2_0_e0_14() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_26_0_4_1_10_0_0_2_2_0_e0_14Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_28_0_4_1_12_0_0_2_2_0_e0_16Value = value
+                                ___binder_4_1_26_0_4_1_10_0_0_2_2_0_e0_14Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1110,7 +1082,7 @@ struct SystemScheduling {
                                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                 return _arithmetic2
                                             }()))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_28_0_4_1_12_0_0_2_2_0_e0_16())
+                                    (try ___binder_4_1_26_0_4_1_10_0_0_2_2_0_e0_14())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1118,7 +1090,7 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6))])
                     }
                     evaluatingInitializerOrdinal = 7
                     let _value_ready_7: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
@@ -1127,23 +1099,23 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7))])
                     }
                     evaluatingInitializerOrdinal = 8
                     let _value_order_8: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___rangeStart_18Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___rangeStart_18() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___rangeStart_18Value {
+                            var ___rangeStart_16Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___rangeStart_16() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___rangeStart_16Value {
                                     return value
                                 }
                                 let value = 1
-                                ___rangeStart_18Value = value
+                                ___rangeStart_16Value = value
                                 return value
                             }
                             return (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                                    var ___rangeEnd_19Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                    func ___rangeEnd_19() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                        if let value = ___rangeEnd_19Value {
+                                    var ___rangeEnd_17Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                                    func ___rangeEnd_17() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                        if let value = ___rangeEnd_17Value {
                                             return value
                                         }
                                         let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1154,34 +1126,34 @@ struct SystemScheduling {
                                                 let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
                                         return _arithmetic4
                                             }())
-                                        ___rangeEnd_19Value = value
+                                        ___rangeEnd_17Value = value
                                         return value
                                     }
                                     return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_19())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeStart_18())
+                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_17())
+                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeStart_16())
                                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
                                         return _arithmetic2
                                                     }()))) { (_offset: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let ___rangeIndex_20: SwiftTLA.TLAValue.IntegerLiteralType = _offset + 1
+                                        let ___rangeIndex_18: SwiftTLA.TLAValue.IntegerLiteralType = _offset + 1
                                         return (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    var _step_21Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func _step_21() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = _step_21Value {
+                                                    var _step_19Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                                                    func _step_19() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                                        if let value = _step_19Value {
                                                             return value
                                                         }
                                                         let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeStart_18())
-                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = ___rangeIndex_20
+                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeStart_16())
+                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = ___rangeIndex_18
                                                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = 1
                                                                 let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic1, _arithmetic2)
                                                                 let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic3)
                                                         return _arithmetic4
                                                             }())
-                                                        _step_21Value = value
+                                                        _step_19Value = value
                                                         return value
                                                     }
-                                                    return (try _step_21())
+                                                    return (try _step_19())
                                                 }())
                                         })
                                 }())
@@ -1191,7 +1163,7 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7, _value_order_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8))])
                     }
                     evaluatingInitializerOrdinal = 9
                     let _value_ran_9: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -1200,19 +1172,19 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7, _value_order_8, _value_ran_9] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9))])
                     }
                     evaluatingInitializerOrdinal = 10
                     let _value_outcome_10: Outcome = Outcome.`nothing`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder10 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return SystemScheduling.Machine._nativeValueRank14(lhs) < SystemScheduling.Machine._nativeValueRank14(rhs)
+                        return SystemScheduling.Machine._nativeValueRank13(lhs) < SystemScheduling.Machine._nativeValueRank13(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder10(_selectedInitial!.outcome, _value_outcome_10) || _initialValueOrder10(_value_outcome_10, _selectedInitial!.outcome)) else {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7, _value_order_8, _value_ran_9, _value_outcome_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10))])
                     }
                     evaluatingInitializerOrdinal = 11
                     let _value_ranAccepted_11: SwiftTLA.TLAValue.BooleanLiteralType = false
@@ -1221,7 +1193,7 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7, _value_order_8, _value_ran_9, _value_outcome_10, _value_ranAccepted_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(_value_ranAccepted_11))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(_value_ranAccepted_11))])
                     }
                     evaluatingInitializerOrdinal = 12
                     let _value_ranSent_12: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -1230,17 +1202,17 @@ struct SystemScheduling {
                         return
                     }
                     evaluatingInitialBindings = { [_value_length_0, _value_sent_1, _value_removed_2, _value_queueIDs_3, _value_lastRemoved_4, _value_accepting_5, _value_replies_6, _value_ready_7, _value_order_8, _value_ran_9, _value_outcome_10, _value_ranAccepted_11, _value_ranSent_12] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue2(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue1(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue1(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(_value_ranAccepted_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_ranSent_12))])
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try SystemScheduling.Machine._nativeFormalValue0(_value_length_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try SystemScheduling.Machine._nativeFormalValue0(_value_sent_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try SystemScheduling.Machine._nativeFormalValue0(_value_removed_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try SystemScheduling.Machine._nativeFormalValue1(_value_queueIDs_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_lastRemoved_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try SystemScheduling.Machine._nativeFormalValue2(_value_accepting_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try SystemScheduling.Machine._nativeFormalValue0(_value_replies_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try SystemScheduling.Machine._nativeFormalValue2(_value_ready_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try SystemScheduling.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_ran_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try SystemScheduling.Machine._nativeFormalValue3(_value_outcome_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(_value_ranAccepted_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_ranSent_12))])
                     }
                     evaluatingInitializerOrdinal = 13
                     let _value_overtaken_13: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_28_0_4_1_14_0_0_2_2_0_e0_22Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_28_0_4_1_14_0_0_2_2_0_e0_22() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_28_0_4_1_14_0_0_2_2_0_e0_22Value {
+                            var ___binder_4_1_26_0_4_1_12_0_0_2_2_0_e0_20Value: SwiftTLA.TLAValue.IntegerLiteralType?
+                            func ___binder_4_1_26_0_4_1_12_0_0_2_2_0_e0_20() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+                                if let value = ___binder_4_1_26_0_4_1_12_0_0_2_2_0_e0_20Value {
                                     return value
                                 }
                                 let value = 0
-                                ___binder_4_1_28_0_4_1_14_0_0_2_2_0_e0_22Value = value
+                                ___binder_4_1_26_0_4_1_12_0_0_2_2_0_e0_20Value = value
                                 return value
                             }
                             return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1249,7 +1221,7 @@ struct SystemScheduling {
                                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                 return _arithmetic2
                                             }()))) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_28_0_4_1_14_0_0_2_2_0_e0_22())
+                                    (try ___binder_4_1_26_0_4_1_12_0_0_2_2_0_e0_20())
                                 })
                         }())
                     evaluatingInitializerOrdinal = nil
@@ -1295,7 +1267,7 @@ struct SystemScheduling {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _box_24: SwiftTLA.TLAValue.IntegerLiteralType, _first_25: SwiftTLA.TLAValue.IntegerLiteralType, _second_26: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors0(from state: Snapshot, _box_22: SwiftTLA.TLAValue.IntegerLiteralType, _first_23: SwiftTLA.TLAValue.IntegerLiteralType, _second_24: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1308,7 +1280,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`input`(box: _box_24, first: _first_25, second: _second_26))
+                    try SwiftTLA._authoredStep($0.`input`(box: _box_22, first: _first_23, second: _second_24))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1321,7 +1293,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _wire_36: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors1(from state: Snapshot, _wire_34: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1334,7 +1306,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`accept`(wire: _wire_36))
+                    try SwiftTLA._authoredStep($0.`accept`(wire: _wire_34))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1347,7 +1319,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _wire_39: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors2(from state: Snapshot, _wire_37: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1360,7 +1332,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_39))
+                    try SwiftTLA._authoredStep($0.`refuse`(wire: _wire_37))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1373,7 +1345,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _step_41: SwiftTLA.TLAValue.IntegerLiteralType, _sending_42: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors3(from state: Snapshot, _step_39: SwiftTLA.TLAValue.IntegerLiteralType, _sending_40: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1386,7 +1358,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answer`(step: _step_41, sending: _sending_42))
+                    try SwiftTLA._authoredStep($0.`answer`(step: _step_39, sending: _sending_40))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1399,7 +1371,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _step_44: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors4(from state: Snapshot, _step_42: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1412,7 +1384,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`enable`(step: _step_44))
+                    try SwiftTLA._authoredStep($0.`enable`(step: _step_42))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1425,7 +1397,7 @@ struct SystemScheduling {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _step_46: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
+        private static func _visitSuccessors5(from state: Snapshot, _step_44: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
@@ -1438,7 +1410,7 @@ struct SystemScheduling {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`disable`(step: _step_46))
+                    try SwiftTLA._authoredStep($0.`disable`(step: _step_44))
                 }) { _next in
 
                 let candidate = Snapshot(state: State(length: _next.length, sent: _next.sent, removed: _next.removed, queueIDs: _next.queueIDs, lastRemoved: _next.lastRemoved, accepting: _next.accepting, replies: _next.replies, ready: _next.ready, order: _next.order, ran: _next.ran, outcome: _next.outcome, ranAccepted: _next.ranAccepted, ranSent: _next.ranSent, overtaken: _next.overtaken))
@@ -1506,18 +1478,18 @@ struct SystemScheduling {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-                return FormalActionCall(name: "input", arguments: [SwiftTLA._nativeFormalInt(_box_24), SwiftTLA._nativeFormalInt(_first_25), SwiftTLA._nativeFormalInt(_second_26)])
-            case .accept(wire: let _wire_36):
-                return FormalActionCall(name: "accept", arguments: [SwiftTLA._nativeFormalInt(_wire_36)])
-            case .refuse(wire: let _wire_39):
-                return FormalActionCall(name: "refuse", arguments: [SwiftTLA._nativeFormalInt(_wire_39)])
-            case .answer(step: let _step_41, sending: let _sending_42):
-                return FormalActionCall(name: "answer", arguments: [SwiftTLA._nativeFormalInt(_step_41), SwiftTLA._nativeFormalInt(_sending_42)])
-            case .enable(step: let _step_44):
-                return FormalActionCall(name: "enable", arguments: [SwiftTLA._nativeFormalInt(_step_44)])
-            case .disable(step: let _step_46):
-                return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_46)])
+                case .input(box: let _box_22, first: let _first_23, second: let _second_24):
+                return FormalActionCall(name: "input", arguments: [SwiftTLA._nativeFormalInt(_box_22), SwiftTLA._nativeFormalInt(_first_23), SwiftTLA._nativeFormalInt(_second_24)])
+            case .accept(wire: let _wire_34):
+                return FormalActionCall(name: "accept", arguments: [SwiftTLA._nativeFormalInt(_wire_34)])
+            case .refuse(wire: let _wire_37):
+                return FormalActionCall(name: "refuse", arguments: [SwiftTLA._nativeFormalInt(_wire_37)])
+            case .answer(step: let _step_39, sending: let _sending_40):
+                return FormalActionCall(name: "answer", arguments: [SwiftTLA._nativeFormalInt(_step_39), SwiftTLA._nativeFormalInt(_sending_40)])
+            case .enable(step: let _step_42):
+                return FormalActionCall(name: "enable", arguments: [SwiftTLA._nativeFormalInt(_step_42)])
+            case .disable(step: let _step_44):
+                return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_44)])
             case .pick:
                 return FormalActionCall(name: "pick", arguments: [])
             }
@@ -1544,51 +1516,51 @@ struct SystemScheduling {
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .input(box: let _box_24, first: let _first_25, second: let _second_26):
+                case .input(box: let _box_22, first: let _first_23, second: let _second_24):
             let _model = try _loaded.get()
-            guard _model._swiftTLADomain_input_0(contains: _box_24) else {
+            guard _model._swiftTLADomain_input_0(contains: _box_22) else {
                 return []
             }
-            guard _model._swiftTLADomain_input_1(contains: _first_25) else {
+            guard _model._swiftTLADomain_input_1(contains: _first_23) else {
                 return []
             }
-            guard _model._swiftTLADomain_input_2(contains: _second_26) else {
+            guard _model._swiftTLADomain_input_2(contains: _second_24) else {
                 return []
             }
-            return try Self._visitSuccessors0(from: _execution, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .accept(wire: let _wire_36):
+            return try Self._visitSuccessors0(from: _execution, _box_22: _box_22, _first_23: _first_23, _second_24: _second_24, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .accept(wire: let _wire_34):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_accept_0(contains: _wire_36) else {
+            guard _model._swiftTLADomain_accept_0(contains: _wire_34) else {
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _wire_36: _wire_36, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .refuse(wire: let _wire_39):
+                return try Self._visitSuccessors1(from: _execution, _wire_34: _wire_34, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .refuse(wire: let _wire_37):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_refuse_0(contains: _wire_39) else {
+            guard _model._swiftTLADomain_refuse_0(contains: _wire_37) else {
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _wire_39: _wire_39, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .answer(step: let _step_41, sending: let _sending_42):
+                return try Self._visitSuccessors2(from: _execution, _wire_37: _wire_37, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .answer(step: let _step_39, sending: let _sending_40):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_answer_0(contains: _step_41) else {
+            guard _model._swiftTLADomain_answer_0(contains: _step_39) else {
                 return []
             }
-            guard _model._swiftTLADomain_answer_1(contains: _sending_42) else {
+            guard _model._swiftTLADomain_answer_1(contains: _sending_40) else {
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _step_41: _step_41, _sending_42: _sending_42, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .enable(step: let _step_44):
+                return try Self._visitSuccessors3(from: _execution, _step_39: _step_39, _sending_40: _sending_40, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .enable(step: let _step_42):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_enable_0(contains: _step_44) else {
+            guard _model._swiftTLADomain_enable_0(contains: _step_42) else {
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _step_44: _step_44, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .disable(step: let _step_46):
+                return try Self._visitSuccessors4(from: _execution, _step_42: _step_42, configuration: configuration, model: _loaded, checking: &context, visit)
+            case .disable(step: let _step_44):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_disable_0(contains: _step_46) else {
+            guard _model._swiftTLADomain_disable_0(contains: _step_44) else {
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _step_46: _step_46, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, _step_44: _step_44, configuration: configuration, model: _loaded, checking: &context, visit)
             case .pick:
 
                 return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
@@ -1623,44 +1595,44 @@ struct SystemScheduling {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
-                for _box_24 in _model._swiftTLADomain_input_0() {
-                    for _first_25 in _model._swiftTLADomain_input_1() {
-                        for _second_26 in _model._swiftTLADomain_input_2() {
-                            try visit(.input(box: _box_24, first: _first_25, second: _second_26))
+                for _box_22 in _model._swiftTLADomain_input_0() {
+                    for _first_23 in _model._swiftTLADomain_input_1() {
+                        for _second_24 in _model._swiftTLADomain_input_2() {
+                            try visit(.input(box: _box_22, first: _first_23, second: _second_24))
                         }
                     }
                 }
             }
 
             do {
-                for _wire_36 in _model._swiftTLADomain_accept_0() {
-                    try visit(.accept(wire: _wire_36))
+                for _wire_34 in _model._swiftTLADomain_accept_0() {
+                    try visit(.accept(wire: _wire_34))
                 }
             }
 
             do {
-                for _wire_39 in _model._swiftTLADomain_refuse_0() {
-                    try visit(.refuse(wire: _wire_39))
+                for _wire_37 in _model._swiftTLADomain_refuse_0() {
+                    try visit(.refuse(wire: _wire_37))
                 }
             }
 
             do {
-                for _step_41 in _model._swiftTLADomain_answer_0() {
-                    for _sending_42 in _model._swiftTLADomain_answer_1() {
-                        try visit(.answer(step: _step_41, sending: _sending_42))
+                for _step_39 in _model._swiftTLADomain_answer_0() {
+                    for _sending_40 in _model._swiftTLADomain_answer_1() {
+                        try visit(.answer(step: _step_39, sending: _sending_40))
                     }
                 }
             }
 
             do {
-                for _step_44 in _model._swiftTLADomain_enable_0() {
-                    try visit(.enable(step: _step_44))
+                for _step_42 in _model._swiftTLADomain_enable_0() {
+                    try visit(.enable(step: _step_42))
                 }
             }
 
             do {
-                for _step_46 in _model._swiftTLADomain_disable_0() {
-                    try visit(.disable(step: _step_46))
+                for _step_44 in _model._swiftTLADomain_disable_0() {
+                    try visit(.disable(step: _step_44))
                 }
             }
 
@@ -1845,14 +1817,14 @@ struct SystemScheduling {
         }
         private static func _invariant12(in state: Snapshot, model _model: SystemScheduling,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`removedOnlyByAcceptanceOrDiscard`
+            return _model.`removedOnlyByAcceptance`
         }
         private static func _invariant13(in state: Snapshot, model _model: SystemScheduling,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _model.`insideSendsAreAdmitted`
         }
         public static var invariantProperties: [Property] {
-            [.orderIsPermutation, .onlyAnEnabledStepIsPicked, .quietExactlyWhenNothingIsEnabled, .lastToRunEndsTheOrder, .boundedOvertaking, .overtakingUsesEarlierPositions, .oldestFirstChoosesEarliest, .routingChoosesFirstMatch, .stoppingIsTheRule, .idleSystemIsQuiet, .queueWithinCapacity, .firstInFirstOut, .removedOnlyByAcceptanceOrDiscard, .insideSendsAreAdmitted]
+            [.orderIsPermutation, .onlyAnEnabledStepIsPicked, .quietExactlyWhenNothingIsEnabled, .lastToRunEndsTheOrder, .boundedOvertaking, .overtakingUsesEarlierPositions, .oldestFirstChoosesEarliest, .routingChoosesFirstMatch, .stoppingIsTheRule, .idleSystemIsQuiet, .queueWithinCapacity, .firstInFirstOut, .removedOnlyByAcceptance, .insideSendsAreAdmitted]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1895,8 +1867,8 @@ struct SystemScheduling {
             if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant11(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .firstInFirstOut)
             }
-            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptanceOrDiscard), try !Self._invariant12(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptanceOrDiscard)
+            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptance), try !Self._invariant12(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptance)
             }
             if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant13(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .insideSendsAreAdmitted)
@@ -1909,10 +1881,10 @@ struct SystemScheduling {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal14(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_76_0_4_0_1_0_s0_219: SwiftTLA.TLAValue.IntegerLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        private static func _temporal14(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_74_0_4_0_1_0_s0_217: SwiftTLA.TLAValue.IntegerLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
             try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
                 let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`enabledStepRuns`(step: ___binder_4_1_76_0_4_0_1_0_s0_219)
+                return _model.`enabledStepRuns`(step: ___binder_4_1_74_0_4_0_1_0_s0_217)
             }
         }
         public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
@@ -1920,14 +1892,14 @@ struct SystemScheduling {
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
                 var _temporalMembers14: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
-                for ___binder_4_1_76_0_4_0_1_0_s0_219 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                for ___binder_4_1_74_0_4_0_1_0_s0_217 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                 let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                             }()))) {
-                    _temporalMembers14.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_76_0_4_0_1_0_s0_219] state, nextState in
-                            try Self._temporal14(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_76_0_4_0_1_0_s0_219: ___binder_4_1_76_0_4_0_1_0_s0_219)
+                    _temporalMembers14.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_74_0_4_0_1_0_s0_217] state, nextState in
+                            try Self._temporal14(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_74_0_4_0_1_0_s0_217: ___binder_4_1_74_0_4_0_1_0_s0_217)
                         })
                 }
 
@@ -2150,23 +2122,21 @@ struct SystemScheduling {
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-            return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            }
-        }
-        private static func _nativeFormalValue2(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]]) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue1(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     try SystemScheduling.Machine._nativeFormalValue0(element)
                 })
+        }
+        private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
+            return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            }
         }
         private static func _nativeFormalValue3(_ value: Outcome) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
                 case .`delivered`:
                     return SwiftTLA._nativeFormalString("delivered")
-                case .`discarded`:
-                    return SwiftTLA._nativeFormalString("discarded")
                 case .`nothing`:
                     return SwiftTLA._nativeFormalString("nothing")
                 case .`processTurn`:
@@ -2184,37 +2154,32 @@ struct SystemScheduling {
             try out.sequence(value, SystemScheduling.Machine._nativeFormalVisit4)
         }
         private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("delivered"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("discarded"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nothing"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("processTurn"))
-        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nothing"))
+        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("processTurn"))
+        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`delivered`:
                 try out.literal(SystemScheduling.Machine._nativeFormalLiteral7)
-            case .`discarded`:
-                try out.literal(SystemScheduling.Machine._nativeFormalLiteral8)
             case .`nothing`:
-                try out.literal(SystemScheduling.Machine._nativeFormalLiteral9)
+                try out.literal(SystemScheduling.Machine._nativeFormalLiteral8)
             case .`processTurn`:
-                try out.literal(SystemScheduling.Machine._nativeFormalLiteral10)
+                try out.literal(SystemScheduling.Machine._nativeFormalLiteral9)
             }
         }
-        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]], _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, SystemScheduling.Machine._nativeFormalVisit6)
         }
-        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeValueRank14(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank13(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`delivered`:
                 return 0
-            case .`discarded`:
-                return 1
             case .`nothing`:
-                return 2
+                return 1
             case .`processTurn`:
-                return 3
+                return 2
             }
         }
     }
@@ -2339,8 +2304,6 @@ extension SystemScheduling {
         self.`senders` = _swiftTLAConfiguration.`senders`
         self.`receivers` = _swiftTLAConfiguration.`receivers`
         self.`processes` = _swiftTLAConfiguration.`processes`
-        self.`discarding` = _swiftTLAConfiguration.`discarding`
-        self.`failing` = _swiftTLAConfiguration.`failing`
         self.`capacities` = _swiftTLAConfiguration.`capacities`
         self.`oldestFirst` = _swiftTLAConfiguration.`oldestFirst`
     }

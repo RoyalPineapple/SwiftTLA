@@ -298,7 +298,8 @@ package enum WiredSystemSyntax {
     package static let observedNames: Set<String> = ["pendingDeliveries", "isIdle"]
 
     /// The names of the checks every system with wires has.
-    package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName]
+    package static let builtInCheckNames: Set<String> = [SystemFormalNames.overfillCheckName,
+                                                         SystemFormalNames.unacceptedCheckName]
 
     private static let shapeMessage = "A model with members declares each member as `@Owned private(set) var name = Model()` "
         + "and takes its outputs in an @Outputs(of: \\Self.name) method. Its other stored properties and its @Action methods "

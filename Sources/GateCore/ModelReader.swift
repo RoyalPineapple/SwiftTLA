@@ -617,12 +617,20 @@ struct ModelReader {
         }
 
         // Each linked member: a step in which it takes the next message from its inbox, and a
-        // step in which this model's `@Outputs(of:)` method takes the next output it said.
+        // step in which this model's `@Outputs(of:)` method takes the next output it said. Each
+        // is also the queue's take, before the room check: `NoUnacceptedMessage` reads it.
+        var takes: [Model.Take] = []
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             guard let queues = held.queues else { continue }
             do throws(Refusal) {
-                actions.append(try receive(held, queues))
-                if let outbox = queues.outbox { actions.append(try answer(held, outbox)) }
+                var steps = [(queues.inbox, try receive(held, queues))]
+                if let outbox = queues.outbox { steps.append((outbox, try answer(held, outbox))) }
+                for (queue, action) in steps {
+                    actions.append(action)
+                    let field = fields[queue.index].name
+                    takes.append(.init(name: Name(field.swift + ".takes", tla: (field.tla ?? field.swift) + "_takes"),
+                                       queue: queue, body: action.body, span: action.span))
+                }
             } catch { refusals.append(error) }
         }
         func receive(_ held: Held, _ queues: Held.Queues) throws(Refusal) -> Model.Action {
@@ -733,7 +741,7 @@ struct ModelReader {
             let model = try Model(
                 name: Name(declaration.name.text, tla: try rename(declaration.attributes, expressions)), span: expressions.span(declaration),
                 constants: constants, fields: fields, locals: scope.locals, helpers: helpers.compactMap { $0 }, actions: actions,
-                claims: claims, temporals: temporals, settings: settings)
+                claims: claims, temporals: temporals, settings: settings, takes: takes)
             let member = Member(model, inFlight: owned.contains { $0.queues != nil })
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member) }

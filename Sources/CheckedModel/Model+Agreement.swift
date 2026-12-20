@@ -46,6 +46,14 @@ extension Model {
             }
             try check(action.body, parameters: action.parameters.map(\.type))
         }
+        for take in takes {
+            try require(fields.indices.contains(take.queue.index), "no field \(take.queue.index)")
+            let queue = fields[take.queue.index]
+            guard case .array = queue.type else {
+                throw Expr.Malformed(description: "\(take.name.swift) takes from \(queue.name.swift), which is no queue")
+            }
+            try check(take.body, parameters: [])
+        }
         for temporal in temporals {
             for (index, parameter) in temporal.parameters.enumerated() {
                 if case .members(let members) = parameter.domain {

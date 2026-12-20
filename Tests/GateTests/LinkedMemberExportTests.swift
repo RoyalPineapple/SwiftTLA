@@ -18,8 +18,8 @@ struct LinkedMemberExportTests {
         return Gate.check(source: input, file: file.path)
     }
 
-    static func model(_ name: String) throws -> Model {
-        let result = try read()
+    static func model(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
+        let result = try read(replacing: original, with: mutant)
         // The house holds a model with a linked member; that waits for a later export.
         try #require(result.diagnostics.map(\.message).contains("A member that holds linked members is not exported to TLA+ yet."),
             "\(result.diagnostics)")
@@ -33,6 +33,20 @@ struct LinkedMemberExportTests {
         #expect(tla.contains("NoQueueOverfill == Len(chime_inbox) <= 1 /\\ Len(chime_outbox) <= 1"))
         #expect(try Self.model("RoomyLinkedDoorbell").exported().tla.contains("Len(chime_inbox) <= 2 /\\ Len(chime_outbox) <= 2"))
         #expect(!tla.contains("requestedEffects"))
+    }
+
+    /// Each queue's take, without the room check, and the built-in claim that it is possible
+    /// whenever the queue holds a message.
+    @Test func refusalIsAnInvariant() throws {
+        let module = try Self.model("LinkedDoorbell").exported()
+        #expect(module.tla.contains("chime_inbox_takes =="))
+        #expect(module.tla.contains("chime_outbox_takes =="))
+        #expect(module.tla.contains("""
+            NoUnacceptedMessage ==
+                /\\ chime_inbox = <<>> \\/ ENABLED chime_inbox_takes
+                /\\ chime_outbox = <<>> \\/ ENABLED chime_outbox_takes
+            """), "\(module.tla)")
+        #expect(module.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
     }
 
     @Test func aMissingHandlerIsRefused() throws {
@@ -66,5 +80,19 @@ extension CheckedOutputTLCTests {
         // Room for two each way: both rings at the door at once, and both answers waiting at once.
         _ = try graph(LinkedMemberExportTests.model("RoomyLinkedDoorbell"), count: 10)
         print("Semantic probe · linked-messages-in-flight · TLC=eight states with exact labeled edges, ten with room for two")
+    }
+
+    /// A chime that hears only once refuses the second ring, which would wait at its door for
+    /// good: TLC finds `NoUnacceptedMessage` false, as the Swift check does.
+    @Test func refusedMessageIsAFinding() throws {
+        let model = try LinkedMemberExportTests.model("LinkedDoorbell", replacing: "        heard += 1\n",
+                                                      with: "        try #when(heard < 1)\n        heard += 1\n")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, stdout, _) = try runTLC(model, in: directory)
+        #expect(status != 0)
+        #expect(stdout.contains("Invariant NoUnacceptedMessage is violated"), "\(stdout)")
+        print("Semantic probe · refused-linked-message · TLC=NoUnacceptedMessage violated where the chime refuses a ring")
     }
 }
