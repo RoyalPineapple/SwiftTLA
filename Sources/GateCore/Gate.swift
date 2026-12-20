@@ -69,7 +69,12 @@ public enum Gate {
                 reader.values = values
                 reader.members = members
                 reader.targets = targets
-                if let result = reader.read(declaration) {
+                let issues = authoringDiagnostics(in: declaration)
+                for issue in issues {
+                    let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
+                    diagnostics.append(Diagnostic(refusal, locations[file]!))
+                }
+                if issues.isEmpty, let result = reader.read(declaration) {
                     read[declaration.id] = result.model
                     members[declaration.name.text] = result.member
                     targets[declaration.name.text] = result.model

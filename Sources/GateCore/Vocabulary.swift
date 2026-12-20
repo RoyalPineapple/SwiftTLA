@@ -2,10 +2,13 @@ import SwiftSyntax
 
 /// The one list of marks and model words the reader knows.
 enum Vocabulary {
+    static let library = "TLALibrary"
     static let model = "TLAModel"
     static let action = "Action"
     static let invariant = "Invariant"
     static let constraint = "Constraint"
+    static let actionConstraint = "ActionConstraint"
+    static let reachable = "Reachable"
     static let assumption = "Assumption"
     static let temporal = "Temporal"
     static let refinement = "Refinement"
@@ -16,6 +19,7 @@ enum Vocabulary {
     static let step = "Step"
     static let rename = "TLAName"
     static let when = "when"
+    static let oneOf = "oneOf"
     static let anyOf = "anyOf"
     static let choose = "choose"
     static let owned = "Owned"

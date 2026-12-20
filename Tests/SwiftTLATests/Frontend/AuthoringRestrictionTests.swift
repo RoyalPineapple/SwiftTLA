@@ -2,18 +2,18 @@ import SwiftDiagnostics
 import SwiftParser
 import SwiftSyntax
 import Testing
-@testable import SwiftTLAModelExpansion
+import enum SwiftTLAGateCore.Gate
 
 @Suite("The @TLAModel macro rejects a model the shipped machine could run differently from the checked one")
 struct AuthoringRestrictionTests {
     private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [Diagnostic] {
         let file = Parser.parse(source: source)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        return AuthoringRestrictions.diagnostics(in: model, nestedInModel: nestedInModel)
+        return Gate.authoringDiagnostics(in: model, nestedInModel: nestedInModel)
     }
 
     private func rules(_ source: String) throws -> [String] {
-        try diagnostics(source).map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+        try diagnostics(source).map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue ?? $0.message }
     }
 
     /// The source after the first Fix-It of each diagnostic, applied from the end so earlier offsets stay valid.
@@ -40,10 +40,9 @@ struct AuthoringRestrictionTests {
             @TLAName("Increment") @Action mutating func increment(@In(0...1) by step: Int) throws {
                 try #when(count < Self.limit)
                 bump(step)
-                let pick = randomElement(from: [1, 2])
-                let other = SwiftTLA.randomElement(from: [1, 2])
+                let pick = try #oneOf([1, 2])
+                let other = try #oneOf([1, 2])
                 for value in seen.sorted() { log.append(value + pick + other) }
-                _ = printValue(count)
             }
 
             private mutating func bump(_ step: Int) { count += step }
@@ -207,7 +206,7 @@ struct AuthoringRestrictionTests {
             .replacingOccurrences(of: "@Unfair @Step private mutating func take", with: "@Unfair private mutating func take")
             .replacingOccurrences(of: "@TLAName(\"Done\") @Step private", with: "@TLAName(\"Done\") private")
         let found = try diagnostics(source)
-        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue } == ["unmarked-step", "unmarked-step"])
+        #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue } == ["unmarked-step", "unmarked-step"])
         #expect(found.first?.message == "`take` is awaited by the process, so it is a step. Mark it `@Step`.")
         #expect(found.last?.message == "`finish` is awaited by the process, so it is a step. Mark it `@Step`.")
         let result = try fixed(source)
@@ -242,7 +241,7 @@ struct AuthoringRestrictionTests {
             }
             """
         let found = try diagnostics(source)
-        let calls = found.filter { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule == .stepCall }
+        let calls = found.filter { ($0.diagMessage as? Gate.AuthoringMessage)?.rule == .stepCall }
         #expect(calls.count == 5)
         #expect(calls.allSatisfy {
             $0.message == "A step can only be awaited by the process. To share code, make this a plain func."
@@ -258,8 +257,8 @@ struct AuthoringRestrictionTests {
     func stepPlacement(member: String, rule: String, message: String) throws {
         let source = Self.worker.replacingOccurrences(of: "    @Action mutating func submit", with: "    \(member)\n    @Action mutating func submit")
         let found = try diagnostics(source)
-        let marks = found.compactMap { $0.diagMessage as? AuthoringRestrictions.Message }
-            .filter { [AuthoringRestrictions.Rule.stepPlacement, .unawaitedStep].contains($0.rule) }
+        let marks = found.compactMap { $0.diagMessage as? Gate.AuthoringMessage }
+            .filter { [Gate.AuthoringRule.stepPlacement, .unawaitedStep].contains($0.rule) }
         #expect(marks.map(\.rule.rawValue) == [rule])
         #expect(marks.first?.message.hasPrefix(message) == true)
     }
@@ -274,7 +273,7 @@ struct AuthoringRestrictionTests {
             }
             """
         let found = try diagnostics(source)
-        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue } == ["step-placement"])
+        #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue } == ["step-placement"])
         #expect(found.first?.message == "`b` is marked @Step, but this model has no @Process to await it. Remove @Step, or add a @Process.")
     }
 
@@ -314,7 +313,7 @@ struct AuthoringRestrictionTests {
             }
             """
         let found = try diagnostics(source)
-        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+        #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue ?? $0.message }
             == ["action-calls-action"])
         #expect(found.first?.message.contains("`b` calls the @Action `a`") == true, "\(found)")
     }
@@ -334,7 +333,7 @@ struct AuthoringRestrictionTests {
             }
             """
         let found = try diagnostics(source)
-        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+        #expect(found.map { ($0.diagMessage as? Gate.AuthoringMessage)?.rule.rawValue ?? $0.message }
             == ["action-calls-action"])
         #expect(found.first?.message == "The helper `deeper`, which the @Action `b` calls, directly or through other helpers, "
             + "calls the @Action `a`, so one step of the shipped machine is two steps of the checked one. "
@@ -381,6 +380,7 @@ struct AuthoringRestrictionTests {
 
     @Test("A hidden input is rejected", arguments: [
         "let now = Date()",
+        "let now = Date(from: 1)",
         "let id = UUID()",
         "let roll = Int.random(in: 0...3)",
         "let pick = [1, 2].randomElement()",
@@ -412,8 +412,8 @@ struct AuthoringRestrictionTests {
                     task = .random
                     let next = Task.idle
                     _ = next
-                    let pick = SwiftTLA.randomElement(from: Set([1, 2]))
-                    _ = printValue(pick)
+                    let pick = try #oneOf(Set([1, 2]))
+                    time += pick
                 }
             }
             """

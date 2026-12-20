@@ -1,9 +1,9 @@
 // A process: a loop that a step's Bool ends, then one more step, then the end.
 @TLAModel struct Countdown {
-    var left = 3
-    var rung = false
+    private(set) var left = 3
+    private(set) var rung = false
 
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         while try await tick() {}
         try await ring()
     }
@@ -24,9 +24,9 @@
 
 // The process waits for a step that can never run: TLC reports the deadlock.
 @TLAModel struct Stuck {
-    var ready = false
+    private(set) var ready = false
 
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         try await go()
     }
 

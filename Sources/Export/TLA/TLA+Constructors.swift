@@ -175,7 +175,15 @@ extension TLA {
 
     /// `[r EXCEPT !.a = x]`.
     public static func except(_ base: TLA, field name: TLAName, _ value: TLA) -> TLA {
-        let path = ExceptComponentListSyntax([.exceptFieldComponent(ExceptFieldComponentSyntax(field: .identifier(name.text)))])
+        except(base, path: [.exceptFieldComponent(ExceptFieldComponentSyntax(field: .identifier(name.text)))], value)
+    }
+
+    /// `[f EXCEPT ![k] = x]`.
+    public static func except(_ base: TLA, index: TLA, _ value: TLA) -> TLA {
+        except(base, path: [.exceptIndexComponent(ExceptIndexComponentSyntax(indices: exprList([index])))], value)
+    }
+
+    private static func except(_ base: TLA, path: ExceptComponentListSyntax, _ value: TLA) -> TLA {
         let spec = ExceptSpecSyntax(
             components: path, equal: .infixOperator("=", leadingTrivia: .space, trailingTrivia: .space), value: value.syntax)
         return TLA(

@@ -1,0 +1,12 @@
+{
+  "module": "DetailedWorker",
+  "variables": {
+    "first": "first",
+    "position": "position",
+    "second": "second"
+  },
+  "actions": {
+    "begin": "begin",
+    "finish": "finish"
+  }
+}

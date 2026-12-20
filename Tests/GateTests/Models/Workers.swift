@@ -1,9 +1,9 @@
 // Each worker takes two steps. The two workers can advance independently.
 @TLAModel struct Workers {
     static let people: Set<Int> = Set(0...1)
-    var done: Set<Int> = []
+    private(set) var done: Set<Int> = []
 
-    @Process @Fair(.strong) static func run(@In(\Self.people) id: Int) async throws {
+    @Process @Fair(.strong) private static func run(@In(\Self.people) id: Int) async throws {
         let ticket = try await issue(id)
         try await finish(ticket)
     }
@@ -13,14 +13,14 @@
 }
 
 @TLAModel struct Team {
-    @Owned var workers = Workers()
+    @Owned private(set) var workers = Workers()
 }
 
 @TLAModel struct Teams {
-    @Owned var left = Team()
-    @Owned var right = Team()
-    var started = false
+    @Owned private(set) var left = Team()
+    @Owned private(set) var right = Team()
+    private(set) var started = false
 
-    @Process static func run() async throws { try await start() }
+    @Process private static func run() async throws { try await start() }
     @Step private mutating func start() { started = true }
 }

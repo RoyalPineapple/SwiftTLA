@@ -76,8 +76,8 @@ import Testing
     @Test func anEmptyRangeStartsFinished() throws {
         let source = """
             @TLAModel struct Empty {
-                var value = 0
-                @Process static func run() async throws {
+                private(set) var value = 0
+                @Process private static func run() async throws {
                     for i in 1..<1 { try await put(i) }
                 }
                 @Step private mutating func put(_ i: Int) { value = i }
@@ -93,69 +93,69 @@ import Testing
     }
 
     @Test func aModelWithoutAProcessStillDoesNotCheckForDeadlock() throws {
-        let source = "@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() throws { try #when(a == 0); a = 1 }\n}\n"
+        let source = "@TLAModel struct M {\n    private(set) var a = 0\n    @Action mutating func f() throws { try #when(a == 0); a = 1 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
         #expect(try model.exported().configuration.contains("CHECK_DEADLOCK FALSE"))
     }
 
     /// Each refusal names the authored place.
     @Test(arguments: [
-        ("@Process static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
+        ("@Process private static func run() async throws { if let v = try await a() {} }\n@Step private mutating func a() -> Int { 1 }",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
-        ("@Process static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",
+        ("@Process private static func run() async throws { guard let v = try await a() else { return } }\n@Step private mutating func a() {}",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
-        ("@Process static func run() async throws { let v = try await p() }\n"
+        ("@Process private static func run() async throws { let v = try await p() }\n"
             + "private func p() async throws -> Bool { return try await a() }\n@Step private mutating func a() -> Int { 1 }",
             "This procedure must give bool.", "a()"),
-        ("@Process static func run() async throws { let v = try await p() }\nprivate func p() async throws -> Int { return 1 }",
+        ("@Process private static func run() async throws { let v = try await p() }\nprivate func p() async throws -> Int { return 1 }",
             "End a procedure that gives a value with `return try await step()`.", "{ return 1 }"),
-        ("@Process static func run() async throws { for i in 2..<1 { try await a() } }\n@Step private mutating func a() {}",
+        ("@Process private static func run() async throws { for i in 2..<1 { try await a() } }\n@Step private mutating func a() {}",
             "A range starts at or below its upper bound.", "2..<1"),
-        ("@Process static func run() async throws { for i in 1...2 {} }",
+        ("@Process private static func run() async throws { for i in 1...2 {} }",
             "Each iteration of a process loop must await a step.", "for"),
-        ("@Fair @Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
+        ("@Fair @Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "A process is fair already; `@Fair(.strong)` asks for strong fairness.", "@Fair"),
-        ("@Process static func run() async throws { try await a(); try await a() }\n@Step private mutating func a() { x = 1 }",
+        ("@Process private static func run() async throws { try await a(); try await a() }\n@Step private mutating func a() { x = 1 }",
             "`a` is awaited in one place in the process.", "a()"),
-        ("@Process static func run() async throws { try await b() }\n@Step private mutating func a() { x = 1 }",
+        ("@Process private static func run() async throws { try await b() }",
             "`b` is not a `@Step` of this model; a process awaits only its steps.", "b"),
-        ("@Process static func run() async throws { let v = try await a(); try await b(v) }\n"
+        ("@Process private static func run() async throws { let v = try await a(); try await b(v) }\n"
             + "@Step private mutating func a() { x = 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
             "The process keeps what `a` returns, so it returns a value that is not optional.", "a()"),
-        ("@Process static func run() async throws { while let v = try await a() { try await b(v) } }\n"
+        ("@Process private static func run() async throws { while let v = try await a() { try await b(v) } }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
             "The process binds `a` in a condition, so it returns an optional.", "a()"),
-        ("@Process static func run() async throws { let x = try await a(); try await b(x) }\n"
+        ("@Process private static func run() async throws { let x = try await a(); try await b(x) }\n"
             + "@Step private mutating func a() -> Int { 1 }\n@Step private mutating func b(_ v: Int) { x = v }",
             "`x` is a property already; give the kept value another name.", "x"),
-        ("@Process static func run() async throws { while true { } }\n@Step private mutating func a() { x = 1 }",
+        ("@Process private static func run() async throws { while true { } }",
             "A loop in a process awaits a `@Step`; otherwise it never gives way.", "while"),
-        ("@Process static func run() async throws { try await a() }\n@Step mutating func a() { x = 1 }",
-            "A step is `private`: only its process runs it.", "a"),
-        ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() -> Bool { true }",
+        ("@Process private static func run() async throws { try await a() }\n@Step mutating func a() { x = 1 }",
+            "The @Step `a` is not private, so code outside the model can run it out of turn. Mark it `private`.", "a"),
+        ("@Process private static func run() async throws { try await a() }\n@Step private mutating func a() -> Bool { true }",
             "`a` returns a value: keep it with `let`, or test a Bool with `if`, `while` or `guard`.", "a()"),
-        ("@Process static func run() async throws { while try await a() { } }\n@Step private mutating func a() { x = 1 }",
+        ("@Process private static func run() async throws { while try await a() { } }\n@Step private mutating func a() { x = 1 }",
             "The process tests what `a` returns, so it returns `Bool` or `Progress<Bool>`.", "a()"),
         ("@Step private mutating func a() { x = 1 }",
-            "A `@Step` is awaited by the model's `@Process`; this model has none.", "a"),
-        ("var position = 0\n@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
+            "`a` is marked @Step, but this model has no @Process to await it. Remove @Step, or add a @Process.", "@Step"),
+        ("private(set) var position = 0\n@Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "`position` is where the process waits; name the property something else.", "run"),
-        ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
+        ("@Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "@Step private mutating func b() { x = 2 }",
-            "The process never awaits `b`, so it never runs.", "b"),
-        ("@Process static func run() async throws { try await p(); try await p() }\n"
+            "No process awaits the step `b`. Await it in the @Process function or a procedure, or remove @Step.", "@Step"),
+        ("@Process private static func run() async throws { try await p(); try await p() }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }",
             "`p` is awaited in one place in the process.", "p()"),
-        ("@Process static func run() async throws { let v = try await p(); try await b(v) }\n"
+        ("@Process private static func run() async throws { let v = try await p(); try await b(v) }\n"
             + "private func p() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
             + "@Step private mutating func b(_ v: Int) { x = v }",
             "The procedure `p` returns nothing. Await it on its own line.", "p()"),
-        ("@Process static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
-            + "static func p() async throws { try await a() }",
+        ("@Process private static func run() async throws { try await a() }\n@Step private mutating func a() { x = 1 }\n"
+            + "static func p() async throws {}",
             "A procedure is a `private func name() async throws` and may return a value.", "p"),
     ] as [(String, String, String)])
     func aProcessOutsideTheSubsetIsRefused(members: String, message: String, place: String) throws {
-        let source = "@TLAModel struct M {\n    var x = 0\n\(members)\n}\n"
+        let source = "@TLAModel struct M {\n    private(set) var x = 0\n\(members)\n}\n"
         let result = Gate.check(source: source, file: "M.swift")
         #expect(result.models.isEmpty)
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")

@@ -1,9 +1,9 @@
 // A process family: each worker rests, waits for the lock, and gives it back.
 @TLAModel struct Mutex {
     static let workers: Set<Int> = Set(0...1)
-    var holder: Int?
+    private(set) var holder: Int?
 
-    @Process static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process private static func worker(@In(\Self.workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)
@@ -33,9 +33,9 @@
 // one worker may rest for ever: TLC finds that run.
 @TLAModel struct MutexIdle {
     static let workers: Set<Int> = Set(0...1)
-    var holder: Int?
+    private(set) var holder: Int?
 
-    @Process static func worker(@In(\Self.workers) id: Int) async throws {
+    @Process private static func worker(@In(\Self.workers) id: Int) async throws {
         while true {
             try await rest(id)
             try await acquire(id)

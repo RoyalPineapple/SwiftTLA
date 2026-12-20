@@ -8,7 +8,7 @@ import SwiftTLACheckedModel
 struct ClosedWorld {
     /// Standard types whose members the subset gives a meaning to.
     static let standardTypes: Set<String> = [
-        "Int", "Bool", "String", "Set", "Array", "Dictionary", "Optional", "Range", "ClosedRange", "Sequence", "Collection",
+        "Int", "Bool", "String", "Set", "Array", "Dictionary", "TotalMap", "Optional", "Range", "ClosedRange", "Sequence", "Collection",
         "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection", "SetAlgebra",
         "Equatable", "Hashable", "Comparable", "CaseIterable", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "Numeric",
         "AdditiveArithmetic", "ExpressibleByIntegerLiteral", "ExpressibleByArrayLiteral", "ExpressibleByDictionaryLiteral",
@@ -139,8 +139,14 @@ struct ClosedWorld {
                 members(of: extended.memberBlock, owner: name)
             }
         } else if let type = node.as(StructDeclSyntax.self) {
+            if let mark = type.attributes.attribute(Vocabulary.library) {
+                refuse(mark, "Use `@TLALibrary` on an enum with no cases.")
+            }
             members(of: type.memberBlock, owner: type.name.text)
         } else if let type = node.as(EnumDeclSyntax.self) {
+            if type.attributes.has(Vocabulary.library), let item = type.memberBlock.members.first(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) {
+                refuse(item, "A `@TLALibrary` enum has no cases.")
+            }
             members(of: type.memberBlock, owner: type.name.text)
         }
     }

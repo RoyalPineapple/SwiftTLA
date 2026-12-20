@@ -39,6 +39,7 @@ struct IndependentMemberCheckTests {
         let kinds = press.body.map { statement -> String in
             switch statement {
             case .when: "when"
+            case .pick: "pick"
             case .assign: "assign"
             case .local: "let"
             case .branch: "if"

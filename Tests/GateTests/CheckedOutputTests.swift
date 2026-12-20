@@ -37,7 +37,7 @@ extension CheckedOutputTests {
         let sender = """
         @TLAModel(outputs: Out.self)
         struct Sender {
-            var sent = false
+            private(set) var sent = false
             @Action mutating func send() {
                 outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: []), note: nil)
                 sent = true
@@ -59,7 +59,7 @@ extension CheckedOutputTests {
 
     @Test func rejectsUnknownPayloadAtDeclaration() throws {
         let result = Gate.check(sources: [
-            ("Sender.swift", "@TLAModel(outputs: Out.self) struct Sender { var sent = false }"),
+            ("Sender.swift", "@TLAModel(outputs: Out.self) struct Sender { private(set) var sent = false }"),
             ("Values.swift", "@Outputs enum Out { case send(item: Double) }")
         ])
         #expect(result.models.isEmpty)

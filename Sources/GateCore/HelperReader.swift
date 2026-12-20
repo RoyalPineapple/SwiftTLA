@@ -105,6 +105,9 @@ struct HelperReader {
         guard rest.isEmpty else { throw expressions.refuse(node, Self.shape) }
         let subject = try expressions.read(node.subject, &scope)
         let at = expressions.span(node)
+        if case .enumeration(let family) = subject.type, family.tagged {
+            return try taggedChoice(node, subject, family, &scope, result)
+        }
         var arms: [(test: Expr?, value: Expr)] = []
         for element in node.cases {
             guard case .switchCase(let one) = element else { throw expressions.refuse(element, "A conditional case is not in the subset.") }
@@ -136,5 +139,52 @@ struct HelperReader {
             value = try checked(node) { () throws(Expr.Malformed) in try .conditional(test, arm.value, other, at: at) }
         }
         return value
+    }
+}
+
+extension HelperReader {
+    /// Each arm binds only its own payload. Reading it before testing the tag would
+    /// evaluate a projection that is undefined in all the other cases.
+    private func taggedChoice(
+        _ node: SwitchExprSyntax, _ subject: Expr, _ family: ModelType.Enumeration,
+        _ scope: inout Scope, _ result: ModelType
+    ) throws(Refusal) -> Expr {
+        let patterns = StmtReader(expressions: expressions)
+        var rest: Expr?
+        var covered: Set<Int> = []
+        for element in node.cases.reversed() {
+            guard let clause = element.as(SwitchCaseSyntax.self) else { throw expressions.refuse(element, Self.shape) }
+            let at = expressions.span(clause)
+            switch clause.label {
+            case .default:
+                guard rest == nil else { throw expressions.refuse(clause, "`default` comes last.") }
+                covered = Set(family.cases.indices)
+                rest = try value(of: clause.statements, &scope, giving: result, at: clause)
+            case .case(let label):
+                for item in label.caseItems.reversed() {
+                    guard item.whereClause == nil else { throw expressions.refuse(item, "A `where` on a case is not in the subset.") }
+                    let (index, names) = try patterns.casePattern(item.pattern, family)
+                    covered.insert(index)
+                    let arm = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+                        var bindings: [(LocalID, Expr)] = []
+                        for (position, name) in names {
+                            let field = try checked(item) { () throws(Expr.Malformed) in try Expr.caseField(subject, index, position, at: at) }
+                            bindings.append((inner.bind(name, field.type, at: at), field))
+                        }
+                        let answer = try value(of: clause.statements, &inner, giving: result, at: clause)
+                        return bindings.reversed().reduce(answer) { .binding($1.0, value: $1.1, body: $0, at: at) }
+                    }
+                    if let other = rest {
+                        rest = try checked(item) { () throws(Expr.Malformed) in
+                            try .conditional(.isCase(subject, index, at: at), arm, other, at: at)
+                        }
+                    } else { rest = arm }
+                }
+            }
+        }
+        guard let rest, covered.count == family.cases.count else {
+            throw expressions.refuse(node, "Give a value for every case of `\(family.name)`.")
+        }
+        return rest
     }
 }

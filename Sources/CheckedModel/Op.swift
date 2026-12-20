@@ -47,6 +47,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// `Dictionary.all(from: keys, to: values)`: every dictionary with exactly those keys and
     /// each value among those values.
     case dictAll
+    /// Make a `TotalMap` from entries. An update replaces a value and traps if the key is absent.
+    case fixedDomain, replacingValue
     /// `x` used where `T?` is wanted, `x == nil`, and `x!`, which traps on `nil`.
     case optionalSome, optionalIsNil, optionalUnwrap
 
@@ -79,7 +81,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
         case .setSorted:
             operands == [.set(.int)] ? .array(.int) : nil
         case .dictValues:
-            if operands.count == 1, case .dictionary(_, let value) = operands[0] { .set(value) } else { nil }
+            if operands.count == 1, let map = operands[0].mapTypes { .set(map.value) } else { nil }
         case .setMinimum, .setMaximum:
             operands == [.set(.int)] ? .int : nil
         case .arrayPrefix, .arraySuffix, .arrayRemovingAt:
@@ -114,7 +116,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
         case .arrayElements:
             if operands.count == 1, case .array(let element) = operands[0] { .set(element) } else { nil }
         case .dictValue:
-            if operands.count == 2, case .dictionary(let key, let value) = operands[0], key == operands[1] { value } else { nil }
+            if operands.count == 2, let map = operands[0].mapTypes, map.key == operands[1] { map.value } else { nil }
         case .dictLookup:
             if operands.count == 2, case .dictionary(let key, let value) = operands[0], key == operands[1], !value.isOptional {
                 .optional(value)
@@ -128,14 +130,20 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
                 operands[0]
             } else { nil }
         case .dictKeys:
-            if operands.count == 1, case .dictionary(let key, _) = operands[0] { .set(key) } else { nil }
+            if operands.count == 1, let map = operands[0].mapTypes { .set(map.key) } else { nil }
         case .dictCount:
-            if operands.count == 1, case .dictionary = operands[0] { .int } else { nil }
+            operands.count == 1 && operands[0].mapTypes != nil ? .int : nil
         case .dictIsEmpty:
             if operands.count == 1, case .dictionary = operands[0] { .bool } else { nil }
         case .dictAll:
             if operands.count == 2, case .set(let key) = operands[0], case .set(let value) = operands[1] {
                 .set(.dictionary(key, value))
+            } else { nil }
+        case .fixedDomain:
+            if operands.count == 1, case .dictionary(let key, let value) = operands[0] { .totalMap(key, value) } else { nil }
+        case .replacingValue:
+            if operands.count == 3, case .totalMap(let key, let value) = operands[0], key == operands[1], value == operands[2] {
+                operands[0]
             } else { nil }
         case .optionalSome:
             if operands.count == 1, !operands[0].isOptional { .optional(operands[0]) } else { nil }

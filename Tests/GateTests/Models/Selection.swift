@@ -1,9 +1,9 @@
 // Take one optional value, then require a second. Each copy follows a different path.
 @TLAModel struct Selection {
     static let people: Set<Int> = Set(0...2)
-    var seen: [Int: Int] = [:]
+    private(set) var seen: [Int: Int] = [:]
 
-    @Process static func run(@In(\Self.people) id: Int) async throws {
+    @Process private static func run(@In(\Self.people) id: Int) async throws {
         if let first = try await request(id) {
             guard let second = try await confirm(first) else { return }
             try await record(id, second)

@@ -8,14 +8,14 @@ extension Op {
         switch self {
         case .intDivide, .intRemainder, .closedRange, .halfOpenRange, .setMinimum, .setMaximum, .arraySubscript,
              .arrayRemovingLast, .arrayPrefix, .arraySuffix, .arrayRemovingAt, .arrayInserting, .arrayRemovingFirst,
-             .dictValue, .optionalUnwrap:
+             .dictValue, .replacingValue, .optionalUnwrap:
             true
         case .intAdd, .intSubtract, .intMultiply, .intNegate, .intMinimum, .intMaximum, .intAbsolute, .intLess,
              .intLessOrEqual, .intGreater, .intGreaterOrEqual, .equal, .notEqual, .and, .or, .not, .setContains,
              .setUnion, .setIntersection, .setSubtracting, .setCount, .setIsEmpty, .setIsSubset,
              .setSymmetricDifference, .arrayCount, .arrayAppending, .arrayDroppingLast, .arrayReversed, .arraySorted,
              .setSorted, .arrayConcat, .arrayDroppingFirst, .arrayElements, .dictLookup, .dictValueOrDefault,
-             .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .optionalSome,
+             .dictSetting, .dictKeys, .dictCount, .dictIsEmpty, .dictRemoving, .dictValues, .dictAll, .fixedDomain, .optionalSome,
              .optionalIsNil:
             false
         }
@@ -54,7 +54,7 @@ extension Stmt {
     public var expressions: [Expr] {
         switch self {
         case .when(let test, _): [test]
-        case .assign(_, let value, _), .local(_, let value, _): [value]
+        case .assign(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
         case .branch(let test, let then, let otherwise, _): [test] + (then + otherwise).flatMap(\.expressions)
         }
     }
@@ -63,7 +63,7 @@ extension Stmt {
     public var writtenFields: Set<Int> {
         switch self {
         case .assign(let field, _, _): [field.index]
-        case .when, .local: []
+        case .when, .local, .pick: []
         case .branch(_, let then, let otherwise, _): Set((then + otherwise).flatMap(\.writtenFields))
         }
     }
@@ -71,7 +71,7 @@ extension Stmt {
     /// Whether the statement is `try #when`, or holds one on some path.
     public var refuses: Bool {
         switch self {
-        case .when: true
+        case .when, .pick: true
         case .assign, .local: false
         case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.refuses)
         }

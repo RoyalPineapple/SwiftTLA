@@ -10,9 +10,13 @@ public indirect enum ModelType: Hashable, Sendable {
     case optional(ModelType)
     /// An enum with its case declarations in source order.
     case enumeration(Enumeration)
+    /// In the payload of an indirect enum, a reference to its enclosing declaration.
+    case recursiveEnum(String)
 
     /// `[Key: Value]`: a value for each of some keys.
     case dictionary(ModelType, ModelType)
+    /// `TotalMap<Key, Value>` keeps the keys it was given. Both reads and writes require an existing key.
+    case totalMap(ModelType, ModelType)
     /// A Swift `struct` of stored properties: a value with named parts.
     case record(Record)
 
@@ -39,6 +43,18 @@ public indirect enum ModelType: Hashable, Sendable {
         }
         public let name: String, cases: [Case]
         public let tagged: Bool
+
+        public var recursive: Bool {
+            cases.contains { $0.fields.contains { $0.type == .recursiveEnum(name) } }
+        }
+
+        /// Resolve one level of payloads without building an infinite type tree.
+        public func payload(_ index: Int) -> [Record.Field] {
+            cases[index].fields.map { field in
+                field.type == .recursiveEnum(name) ? .init(name: field.name, type: .enumeration(self)) : field
+            }
+        }
+
         public init(name: String, cases: [Case], effects: Bool = false) {
             self.name = name
             self.cases = cases
@@ -49,13 +65,20 @@ public indirect enum ModelType: Hashable, Sendable {
     /// Whether an optional appears directly inside an optional anywhere in the type.
     public var hasNestedOptional: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .recursiveEnum: false
         case .enumeration(let declared): declared.cases.contains { $0.fields.contains { $0.type.hasNestedOptional } }
         case .set(let inner), .array(let inner): inner.hasNestedOptional
         case .record(let declared): declared.fields.contains { $0.type.hasNestedOptional }
-        case .dictionary(let key, let value): key.hasNestedOptional || value.hasNestedOptional
+        case .dictionary(let key, let value), .totalMap(let key, let value): key.hasNestedOptional || value.hasNestedOptional
         case .optional(.optional): true
         case .optional(let inner): inner.hasNestedOptional
+        }
+    }
+
+    package var mapTypes: (key: ModelType, value: ModelType)? {
+        switch self {
+        case .dictionary(let key, let value), .totalMap(let key, let value): (key, value)
+        default: nil
         }
     }
 
@@ -65,7 +88,7 @@ public indirect enum ModelType: Hashable, Sendable {
     public var element: ModelType? {
         switch self {
         case .set(let element), .array(let element): element
-        case .bool, .int, .string, .optional, .enumeration, .record, .dictionary: nil
+        case .bool, .int, .string, .recursiveEnum, .optional, .enumeration, .record, .dictionary, .totalMap: nil
         }
     }
 }
@@ -79,8 +102,10 @@ extension ModelType: CustomStringConvertible {
         case .set(let element): "set(\(element))"
         case .array(let element): "array(\(element))"
         case .optional(let wrapped): "optional(\(wrapped))"
+        case .recursiveEnum(let name): "enum(\(name))"
         case .enumeration(let declared): "enum(\(declared.name))"
         case .record(let declared): "record(\(declared.name))"
+        case .totalMap(let key, let value): "TotalMap(\(key), \(value))"
         case .dictionary(let key, let value): "dictionary(\(key), \(value))"
         }
     }

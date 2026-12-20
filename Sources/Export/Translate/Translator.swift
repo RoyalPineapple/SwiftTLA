@@ -20,7 +20,7 @@ final class Translator {
         self.model = model
         self.names = names
         var reads = model.helpers.map(\.value.readFields)
-        // Calls form no cycle, so this settles.
+        // Each pass can only add fields to these finite sets.
         var changed = true
         while changed {
             changed = false
@@ -312,6 +312,21 @@ final class Translator {
         }
     }
 
+    private var predicates: [ModelType.Enumeration: TLAName] = [:]
+    private(set) var typeDeclarations: [TLADeclaration] = []
+
+    private func tagged(_ value: TLA, _ declared: ModelType.Enumeration) -> TLA {
+        // Only project a case after checking its domain. Cases can have unrelated field types.
+        declared.cases.indices.reversed().reduce(TLA.bool(false)) { other, index in
+            let item = declared.cases[index]
+            let matches = Self.hasTag(value, item, in: declared)
+            let payload = TLA.field(value, TLAName(item.text)!)
+            let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
+                : belongs(payload, to: .record(.init(name: item.name, fields: declared.payload(index))))
+            return .ifThenElse(matches, valid, other)
+        }
+    }
+
     /// Whether `value` is a value of the type, for `TypeOK`. A type whose values form a set TLC
     /// can test membership in is written `value \in S`; a dictionary may have any of its keys,
     /// so it is tested key by key.
@@ -320,14 +335,16 @@ final class Translator {
         switch type {
         case .bool, .int, .string: return .infix(.isIn, value, values(of: type))
         case .enumeration(let declared):
-            // Only project a case after checking its domain. Cases can have unrelated field types.
-            return declared.cases.reversed().reduce(TLA.bool(false)) { other, item in
-                let matches = Self.hasTag(value, item, in: declared)
-                let payload = TLA.field(value, TLAName(item.text)!)
-                let valid = item.fields.isEmpty ? TLA.infix(.equal, payload, .tuple([]))
-                    : belongs(payload, to: .record(.init(name: item.name, fields: item.fields)))
-                return .ifThenElse(matches, valid, other)
-            }
+            guard declared.recursive else { return tagged(value, declared) }
+            if let predicate = predicates[declared] { return .call(predicate, [value]) }
+            let predicate = fresh("IsRecursiveValue")
+            let parameter = fresh("item")
+            predicates[declared] = predicate
+            let body = tagged(.name(parameter), declared)
+            typeDeclarations.append(.recursive(predicate, arity: 1))
+            typeDeclarations.append(.define(predicate, parameters: [parameter], as: body))
+            return .call(predicate, [value])
+        case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
         case .optional(let wrapped):
             usesNone = true
             return .infix(.or, .infix(.equal, value, .name(Prelude.none)), belongs(value, to: wrapped))
@@ -337,7 +354,7 @@ final class Translator {
         case .array(let element):
             let each = fresh("position")
             return .quantified(.forAll, each, in: .prefix(.domain, value), belongs(.apply(value, [.name(each)]), to: element))
-        case .dictionary(let key, let held):
+        case .dictionary(let key, let held), .totalMap(let key, let held):
             let each = fresh("key")
             let both = TLA.infix(.and, belongs(.name(each), to: key), belongs(.apply(value, [.name(each)]), to: held))
             return .quantified(.forAll, each, in: .prefix(.domain, value), both)
@@ -350,13 +367,14 @@ final class Translator {
     /// The set of all values of a type. Only for a type that holds no dictionary.
     func values(of type: ModelType) -> TLA {
         switch type {
+        case .recursiveEnum: preconditionFailure("An indirect payload is resolved in its enum")
         case .bool: return .name(TLAName("BOOLEAN")!)
         case .int:
             modules.insert(.integers)
             return .name(TLAName("Int")!)
         case .string: return .name(TLAName("STRING")!)
         case .enumeration(let declared): return .set(declared.cases.map { .string($0.text) })
-        case .dictionary(let key, let value):
+        case .dictionary(let key, let value), .totalMap(let key, let value):
             // Not every dictionary: only those with every key. `belongs` does not come here.
             return .functionSet(values(of: key), values(of: value))
         case .record(let declared):
@@ -377,9 +395,9 @@ extension ModelType {
     /// Dictionaries and tagged cases need a membership test at the actual value.
     var needsStructuralCheck: Bool {
         switch self {
-        case .bool, .int, .string: false
+        case .bool, .int, .string, .recursiveEnum: false
         case .enumeration(let declared): declared.tagged
-        case .dictionary: true
+        case .dictionary, .totalMap: true
         case .set(let inner), .array(let inner), .optional(let inner): inner.needsStructuralCheck
         case .record(let declared): declared.fields.contains { $0.type.needsStructuralCheck }
         }

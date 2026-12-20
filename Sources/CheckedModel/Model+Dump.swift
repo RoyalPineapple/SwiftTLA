@@ -44,7 +44,8 @@ extension Model {
             lines += text(take.body, [], indent: 1)
         }
         for claim in claims {
-            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, []))")
+            let next = claim.role == .actionConstraint ? fields.map { Name("next." + $0.name.swift) } : []
+            lines.append("\(claim.role.rawValue) \(claim.name.swift) = \(text(claim.condition, next))")
         }
         for refinement in refinements {
             let parts = zip(refinement.target.settings.map(\.name) + refinement.target.fields.map(\.name), refinement.settings + refinement.fields)
@@ -74,6 +75,8 @@ extension Model {
                 return ["\(pad)when \(text(condition, parameters))"]
             case .assign(let id, let value, _):
                 return ["\(pad)assign \(fields[id.index].name.swift) = \(text(value, parameters))"]
+            case .pick(let id, let values, _):
+                return ["\(pad)let \(locals[id.index].name.swift) = oneOf \(text(values, parameters))"]
             case .local(let id, let value, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = \(text(value, parameters))"]
             case .branch(let condition, let yes, let no, _):

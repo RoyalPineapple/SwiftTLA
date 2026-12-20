@@ -25,12 +25,12 @@ import Testing
     @Test func aRefinementMayBeWrittenBeforeItsTarget() throws {
         let source = """
             @TLAModel struct Fine {
-                var n = 0
+                private(set) var n = 0
                 @Action @Fair mutating func up() throws { try #when(n < 2); n += 1 }
                 @Refinement var coarse: Coarse { Coarse(m: n) }
             }
             @TLAModel struct Coarse {
-                var m = 0
+                private(set) var m = 0
                 @Action @Fair mutating func up() throws { try #when(m < 2); m += 1 }
             }
 
@@ -38,6 +38,29 @@ import Testing
         let result = Gate.check(source: source, file: "M.swift")
         #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
         #expect(result.models.map(\.name.swift) == ["Fine", "Coarse"])
+    }
+
+    @Test func aSafetyMappingKeepsTheInitializerOrderAndUsesOnlyStartAndSteps() throws {
+        let source = """
+            @TLAModel struct Target {
+                private(set) var value = 0
+                let limit: Int
+                @Action @Fair mutating func tick() throws { try #when(value < limit); value += 1 }
+            }
+            @TLAModel struct Fine {
+                let bound: Int
+                private(set) var count = 0
+                @Action mutating func add() throws { try #when(count <= bound); count += 1 }
+                @Refinement(behavior: .initialAndNext) var simple: Target { Target(value: count, limit: bound + 1) }
+            }
+            """
+        let result = Gate.check(source: source, file: "M.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.last)
+        let tla = try model.exported().tla
+        #expect(tla.contains("INSTANCE Target WITH limit <- bound + 1, value <- count"))
+        #expect(tla.contains("simple_target!Init /\\ [][simple_target!Next]_simple_state"))
+        #expect(!tla.contains("simple_target!Spec"))
     }
 
     @Test(arguments: [
@@ -53,11 +76,11 @@ import Testing
         let source = """
             @TLAModel struct Target {
                 let limit: Int
-                var m = 0
+                private(set) var m = 0
                 @Action mutating func up() throws { try #when(m < limit); m += 1 }
             }
             @TLAModel struct M {
-                var n = 0
+                private(set) var n = 0
                 \(member)
             }
 

@@ -1,0 +1,11 @@
+{
+  "module": "FixedGrid",
+  "variables": {
+    "count": "count",
+    "marks": "marks"
+  },
+  "actions": {
+    "clear": "clear",
+    "mark": "mark"
+  }
+}

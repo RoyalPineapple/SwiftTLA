@@ -1,6 +1,6 @@
 @TLAModel struct Seats {
-    var free: Set<Int> = Set(1...3)
-    var holder: Int?
+    private(set) var free: Set<Int> = Set(1...3)
+    private(set) var holder: Int?
 
     @Action mutating func take() throws {
         try #when(holder == nil)
@@ -20,8 +20,8 @@
 
 // Several seats match the choice, so which one Swift returns depends on the set's order.
 @TLAModel struct SeatsAmbiguous {
-    var free: Set<Int> = Set(1...3)
-    var holder: Int?
+    private(set) var free: Set<Int> = Set(1...3)
+    private(set) var holder: Int?
 
     @Action mutating func take() throws {
         try #when(holder == nil)

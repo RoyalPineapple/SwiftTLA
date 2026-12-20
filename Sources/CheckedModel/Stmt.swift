@@ -8,6 +8,8 @@ public indirect enum Stmt: Hashable, Sendable {
     /// `field = value`. A compound assignment such as `count += 1` arrives as this, with the
     /// value spelled out, which is what Swift means by it.
     case assign(FieldID, Expr, SourceSpan)
+    /// `let name = try #oneOf(values)`. Each member continues the body once.
+    case pick(LocalID, Expr, SourceSpan)
     /// `let name = value`.
     case local(LocalID, Expr, SourceSpan)
     /// `if condition { ... } else { ... }`.
@@ -15,7 +17,7 @@ public indirect enum Stmt: Hashable, Sendable {
 
     public var span: SourceSpan {
         switch self {
-        case .when(_, let span), .assign(_, _, let span), .local(_, _, let span), .branch(_, _, _, let span): span
+        case .when(_, let span), .assign(_, _, let span), .local(_, _, let span), .pick(_, _, let span), .branch(_, _, _, let span): span
         }
     }
 }

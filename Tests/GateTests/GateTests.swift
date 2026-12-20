@@ -21,7 +21,7 @@ import Testing
     static let counter = """
         @TLAModel struct Counter {
             static let limit = 5
-            var count = 0
+            private(set) var count = 0
 
             @Action mutating func add(@In(1...3) amount: Int) throws {
                 try #when(count + amount <= Self.limit)
@@ -40,8 +40,8 @@ import Testing
         let source = """
             @TLAModel struct Counter {
                 static let limit = 5
-                var count = 0
-                var steps = 0
+                private(set) var count = 0
+                private(set) var steps = 0
 
                 @Action mutating func add(@In(1...3) amount: Int) throws {
                     try #when(count + amount <= Self.limit)
@@ -63,8 +63,8 @@ import Testing
     @Test func divisionSourceBecomesTheGoldenModule() throws {
         let source = """
             @TLAModel struct Divider {
-                var count = 7
-                var last = 0
+                private(set) var count = 7
+                private(set) var last = 0
 
                 @Action mutating func divide(@In(-2...2) by: Int) throws {
                     try #when(by != 0 && count / by > -10)
@@ -83,8 +83,8 @@ import Testing
     @Test func chooseAndOptionalSourceBecomesTheGoldenModule() throws {
         let source = """
             @TLAModel struct Seats {
-                var free: Set<Int> = Set(1...3)
-                var holder: Int?
+                private(set) var free: Set<Int> = Set(1...3)
+                private(set) var holder: Int?
 
                 @Action mutating func take() throws {
                     try #when(holder == nil)
@@ -112,8 +112,8 @@ import Testing
     @Test func ifLetNamesTheValueInsideItsArm() throws {
         let source = """
             @TLAModel struct Slot {
-                var held: Int?
-                var last = 0
+                private(set) var held: Int?
+                private(set) var last = 0
 
                 @Action mutating func clear() throws {
                     if let value = held { last = value }
@@ -134,74 +134,75 @@ import Testing
 
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
-        ("var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
-        ("var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
-        ("var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
-        ("var count: Int", "Give the property its starting value here or in `init`.", "var count: Int"),
-        ("var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
-        ("var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
-        ("var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
-        ("var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
-        ("var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
-        ("var a = 0\n    @Action mutating func f() throws { a += 1; try #when(a < 3) }",
+        ("private(set) var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
+        ("private(set) var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
+        ("private(set) var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
+        ("private(set) var count: Int", "Give the property its starting value here or in `init`.", "private(set) var count: Int"),
+        ("private(set) var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
+        ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
+        ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
+        ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
+        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
+        ("private(set) var a = 0\n    @Action mutating func f() throws { a += 1; try #when(a < 3) }",
             "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
-        ("var a = 0\n    @Action mutating func f() throws { if a > 0 { a = 0 }; try #when(a < 3) }",
+        ("private(set) var a = 0\n    @Action mutating func f() throws { if a > 0 { a = 0 }; try #when(a < 3) }",
             "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
-        ("var a = 0\n    @Action mutating func f() throws { a = 1; if a > 0 { try #when(a < 3) } }",
+        ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; if a > 0 { try #when(a < 3) } }",
             "`try #when` comes before the first assignment: an action that says no must leave the model unchanged.", "try #when(a < 3)"),
-        ("var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
+        ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
-        ("var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
-        ("var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
-        ("var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.shuffled() }", "`.shuffled(...)` on set(int) is not in the subset.",
-            "shuffled"),
-        ("var d: [Int: Int] = [:]\n    var n: Int { d.values.count(where: { $0 > 0 }) }",
+        ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
+        ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
+        ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
+            "unsupported"),
+        ("private(set) var d: [Int: Int] = [:]\n    var n: Int { d.values.count(where: { $0 > 0 }) }",
             "`.values` is asked only which values it holds: `Set(d.values)`, `.contains(v)`, `.allSatisfy { }`, `.contains { }`.", "count"),
-        ("enum E { case a }\n    var e: E = .b", "`E` has no case `b`.", ".b"),
-        ("enum E { case a }\n    var e = E.a\n    @Action mutating func f(x: E) { e = x }",
+        ("enum E { case a }\n    private(set) var e: E = .b", "`E` has no case `b`.", ".b"),
+        ("enum E { case a }\n    private(set) var e = E.a\n    @Action mutating func f(x: E) { e = x }",
             "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
-        ("var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
-        ("var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
+        ("private(set) var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
+        ("private(set) var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
             "var twice: Int { if a > 0 { return 1 } }"),
-        ("var a = 0\n    var twice: Int { var b = a; return b * 2 }", "A local is `let name = value` in the subset.", "var b = a"),
-        ("var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
-        ("var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
-        ("var a = 0\n    mutating func bump() { a += 1 }",
+        ("private(set) var a = 0\n    var twice: Int { var b = a; return b * 2 }", "A local is `let name = value` in the subset.", "var b = a"),
+        ("private(set) var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
+        ("private(set) var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
+        ("private(set) var a = 0\n    private mutating func bump() { a += 1 }",
             "A function that is not an `@Action` returns a value and changes nothing, in the subset.", "bump"),
-        ("struct P: Hashable { var x: Int }\n    var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
+        ("struct P: Hashable { var x: Int }\n    private(set) var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
             "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
-        ("struct P: Hashable { var x: Int }\n    var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
-        ("struct P: Hashable { var x = 0 }\n    var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
-        ("var d: [Int: Int] = [1: 2, 1: 3]", "This key is in the literal twice; Swift stops the program there.", "1"),
-        ("var d = [:]", "An empty literal needs a place that says its type, such as a typed property.", "[:]"),
-        ("var d: [Int: Int] = Dictionary(uniqueKeysWithValues: [1, 2].map { k in (k, k) })",
+        ("struct P: Hashable { var x: Int }\n    private(set) var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
+        ("struct P: Hashable { var x = 0 }\n    private(set) var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
+        ("private(set) var d: [Int: Int] = [1: 2, 1: 3]", "This key is in the literal twice; Swift stops the program there.", "1"),
+        ("private(set) var d = [:]", "An empty literal needs a place that says its type, such as a typed property.", "[:]"),
+        ("private(set) var d: [Int: Int] = Dictionary(uniqueKeysWithValues: [1, 2].map { k in (k, k) })",
             "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set.", "[1, 2]"),
-        ("var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
+        ("private(set) var s: Set<Int> = []\n    var t: [Int] { s.map { $0 + 1 } }",
             "`.map` on a set gives an array in no fixed order; write `Set(values.map { ... })`.", "map"),
-        ("var a: [Int] = []\n    var b: [Int] { a.reversed() }", "`.reversed(...)` on array(int) is not in the subset.", "reversed"),
-        ("var s: Set<Bool> = []\n    var b: Bool { s.min()! }", "`.min()` is for a set or an array of `Int` in the subset.", "min"),
-        ("var a = 0\n    var b: Int { min(a, 1, 2) }", "`min` takes two `Int`s in the subset.", "min(a, 1, 2)"),
-        ("var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
-        ("var a = 0\n    @Assumption var still: Bool { a == 0 }",
+        ("private(set) var a: [Int] = []\n    var b: [Int] { a.reversed() }", "`.reversed(...)` on array(int) is not in the subset.", "reversed"),
+        ("private(set) var s: Set<Bool> = []\n    var b: Bool { s.min()! }", "`.min()` is for a set or an array of `Int` in the subset.", "min"),
+        ("private(set) var a = 0\n    var b: Int { min(a, 1, 2) }", "`min` takes two `Int`s in the subset.", "min(a, 1, 2)"),
+        ("private(set) var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
+        ("private(set) var a = 0\n    @Assumption var still: Bool { a == 0 }",
             "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.", "a == 0"),
-        ("var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
-        ("var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
+        ("private(set) var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
+        ("private(set) var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
             "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
             ".sometimes(a == 0)"),
-        ("var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
+        ("private(set) var a = 0\n    @Reachable var r: Bool { a == 1 }", "`@Reachable` on a computed property is not accepted by the new reader yet.",
             "@Reachable var r: Bool { a == 1 }"),
-        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
-        ("let n: Int\n    var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "var a: Int"),
-        ("var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
-        ("var a = 0\n    @Step func bump() -> Int { a }", "A step is `private`: only its process runs it.", "bump"),
-        ("var window: ClosedRange<Int> = 1...3", "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.",
+        ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
+        ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "private(set) var a: Int"),
+        ("private(set) var a: Int\n    init(m: Int) { a = m }", "A parameter of `init` is a `let m` of the model, with the same name and type.", "m: Int"),
+        ("private(set) var a = 0\n    @Step private func bump() -> Int { a }",
+            "`bump` is marked @Step, but this model has no @Process to await it. Remove @Step, or add a @Process.", "@Step"),
+        ("private(set) var window: ClosedRange<Int> = 1...3", "A range is not kept as a value in the subset; write `Set<Int>` and `Set(low...high)`.",
             "ClosedRange<Int>"),
-        ("var a = 0\n    var same: Bool { (1..<a) == (2..<a) }", "Ranges are not compared in the subset; compare `Set(low...high)`.", "=="),
-        ("var name = \"caf\u{E9}\"", "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently.",
+        ("private(set) var a = 0\n    var same: Bool { (1..<a) == (2..<a) }", "Ranges are not compared in the subset; compare `Set(low...high)`.", "=="),
+        ("private(set) var name = \"caf\u{E9}\"", "A string in a model is plain ASCII in the subset: Swift and TLC compare other text differently.",
             "\"caf\u{E9}\""),
-        ("var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
+        ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
             "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
-        ("var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+        ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    \(member)\n}\n"
@@ -255,7 +256,7 @@ import Testing
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
-        let source = "\(declaration)\n@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() { a = 100 + 100 }\n}\n"
+        let source = "\(declaration)\n@TLAModel struct M {\n    private(set) var a = 0\n    @Action mutating func f() { a = 100 + 100 }\n}\n"
         let result = Gate.check(source: source, file: "M.swift")
         #expect(result.models.isEmpty)
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
@@ -267,8 +268,8 @@ import Testing
     @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {
         let source = """
             @TLAModel struct M {
-                var low = 0
-                var seen: Set<Int> = []
+                private(set) var low = 0
+                private(set) var seen: Set<Int> = []
                 @Action mutating func widen() { seen = Set(low...2); low += 1 }
                 @Action mutating func fixed() { seen = Set(1...3) }
             }
@@ -347,7 +348,7 @@ import Testing
             @TLAModel struct M {
                 static let nodes: Set<Int> = Set(1...3)
                 let other: Int
-                var a = 0
+                private(set) var a = 0
                 @Assumption var validOther: Bool { !Self.nodes.contains(other) && 6 / other > 0 }
                 @Action mutating func f() throws { try #when(a < other); a += 1 }
             }
@@ -363,14 +364,14 @@ import Testing
     }
 
     @Test func aTypeAliasIsAnotherNameForItsType() throws {
-        let source = "@TLAModel struct M {\n    typealias Seat = Int\n    typealias Row = [Seat]\n    var row: Row = [1]\n}\n"
+        let source = "@TLAModel struct M {\n    typealias Seat = Int\n    typealias Row = [Seat]\n    private(set) var row: Row = [1]\n}\n"
         let result = Gate.check(source: source, file: "M.swift")
         #expect(result.diagnostics.isEmpty)
         #expect(try #require(result.models.first).fields.first?.type == .array(.int))
     }
 
     @Test func aNumberTLCCannotHoldIsNotExported() throws {
-        let source = "@TLAModel struct M {\n    var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
+        let source = "@TLAModel struct M {\n    private(set) var a = 0\n    @Invariant var small: Bool { a < 3_000_000_000 }\n}\n"
         let model = try #require(Gate.check(source: source, file: "M.swift").models.first)
         #expect(throws: ExportDefect.self) { try model.exported() }
     }
@@ -443,7 +444,7 @@ import Testing
     }
 
     @Test func aHelperThatCallsItselfIsRefused() {
-        let source = "@TLAModel struct M {\n    var a = 0\n    func f(_ n: Int) -> Int { n == 0 ? 0 : g(n - 1) }\n"
+        let source = "@TLAModel struct M {\n    private(set) var a = 0\n    func f(_ n: Int) -> Int { n == 0 ? 0 : g(n - 1) }\n"
             + "    func g(_ n: Int) -> Int { f(n) }\n}\n"
         let result = Gate.check(source: source, file: "M.swift")
         #expect(result.models.isEmpty)
@@ -455,14 +456,14 @@ import Testing
     }
 
     @Test func aFileEnumTheModelCannotUseIsRefusedOnlyWhenNamed() {
-        let unused = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    var a = 0\n}\n", file: "M.swift")
+        let unused = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    private(set) var a = 0\n}\n", file: "M.swift")
         #expect(unused.diagnostics.isEmpty)
-        let used = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    var a: Odd = .a\n}\n", file: "M.swift")
+        let used = Gate.check(source: "enum Odd { case a(Double) }\n@TLAModel struct M {\n    private(set) var a: Odd = .a\n}\n", file: "M.swift")
         #expect(used.diagnostics.map(\.message) == ["The type `Odd` is not in the subset."])
     }
 
     @Test func aDiagnosticCarriesItsLineAndColumn() {
-        let result = Gate.check(source: "@TLAModel struct M {\n    var a = 0\n    @Action mutating func f() { a = b }\n}\n", file: "M.swift")
+        let result = Gate.check(source: "@TLAModel struct M {\n    private(set) var a = 0\n    @Action mutating func f() { a = b }\n}\n", file: "M.swift")
         #expect(result.diagnostics.map(\.description) == ["M.swift:3:37: error: `b` is not a property, parameter or `let` of this model."])
     }
 

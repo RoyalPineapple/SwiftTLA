@@ -37,8 +37,9 @@ checked=0
 while read -r name verdict detail; do
     case "$name" in ''|'#'*) continue ;; esac
     cp "$EXPORTED/$name.cfg" "$WORK/"
+    module="${name%%.reach.*}"
     log="$WORK/$name.log"
-    (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$name.tla" > "$log" 2>&1) || true
+    (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$module.tla" > "$log" 2>&1) || true
     if grep -q "Model checking completed. No error has been found." "$log"; then
         actual="ok $(sed -n 's/.* \([0-9][0-9]*\) distinct states found.*/\1/p' "$log" | tail -1)"
     elif grep -q "Invariant .* is violated" "$log"; then
@@ -66,9 +67,9 @@ while read -r name verdict detail; do
     fi
     checked=$((checked + 1))
 done < "$EXPECTED"
-count=$(find "$EXPORTED" -name '*.tla' | wc -l | tr -d ' ')
+count=$(find "$EXPORTED" -name '*.cfg' | wc -l | tr -d ' ')
 if [ "$checked" != "$count" ]; then
-    echo "$count modules are exported but $checked have an expectation in Exported.expected" >&2
+    echo "$count configurations are exported but $checked have an expectation in Exported.expected" >&2
     failed=1
 fi
 exit "$failed"

@@ -1,34 +1,47 @@
 # The numbers for ok rows were counted separately from TLC; see the pull request that added them.
 # What TLC must report for each exported module: `ok <distinct states>`, `violates <claim>` or `deadlocks`.
+BadChoice violates divide_defined
 Ballot ok 88
 BallotUnguarded violates look_defined
 Countdown ok 6
 Counter ok 11
 Crossing ok 16
 Depot ok 25
+DetailedWorker ok 3
 Digits ok 9
 DigitsSkipping violates asTally
 DigitsUnfair violates asTally
 Dispatcher ok 4
 Divider ok 17
 DividerUnguarded violates divide_defined
+EdgeBound ok 3
+EdgeBound.reach.canReachFour ok 3
+EdgeBound.reach.canReachTwo violates canReachTwo_unreached
+FixedGrid ok 25
 Handshake ok 12
+KeyTree ok 15
 Lift ok 24
 LiftUnfair violates theCallIsServed
+MissingRead violates read_defined
+MissingWrite violates write_defined
 Mutex ok 8
 MutexIdle violates eachTakesTheLock
 Parcel ok 183
 ParcelUnguarded violates eachIsSmall_defined
+PickPair ok 4
 Printer ok 55
 PrinterUnguarded violates print_defined
 Relay ok 10
 Rounds ok 9
+SafetyCounter ok 10
 Seats ok 2
 SeatsAmbiguous violates take_defined
 Selection ok 80
+SharedCounter ok 4
 Shelf ok 624
 ShelfUnguarded violates take_defined
 Signal ok 3
+SimpleWorker ok 3
 Stuck deadlocks
 Tally ok 9
 Tank ok 8

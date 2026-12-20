@@ -12,8 +12,8 @@ struct Parcel: Hashable {
         var full: Bool
     }
 
-    var shelf = Shelf(parcel: Parcel(size: .small, stamps: 0), full: false)
-    var sent: Set<Parcel> = []
+    private(set) var shelf = Shelf(parcel: Parcel(size: .small, stamps: 0), full: false)
+    private(set) var sent: Set<Parcel> = []
 
     var needed: Int { shelf.parcel.size == .large ? 2 : 1 }
 

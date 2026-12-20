@@ -87,7 +87,9 @@ for model in result.models {
         refused += 1
         continue
     }
-    for (file, content) in [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)] {
+    let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
+    let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
+    for (file, content) in main + searches {
         let target = output.appendingPathComponent(file)
         let current = try? String(contentsOf: target, encoding: .utf8)
         if current == content { continue }

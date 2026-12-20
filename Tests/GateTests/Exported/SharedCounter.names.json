@@ -1,0 +1,9 @@
+{
+  "module": "SharedCounter",
+  "variables": {
+    "count": "count"
+  },
+  "actions": {
+    "advance": "advance"
+  }
+}

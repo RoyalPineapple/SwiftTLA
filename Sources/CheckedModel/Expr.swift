@@ -79,7 +79,7 @@ public struct Expr: Hashable, Sendable {
 
     public static func enumCase(_ declared: ModelType.Enumeration, _ index: Int, values: [Expr] = [], at span: SourceSpan) throws(Malformed) -> Expr {
         guard declared.cases.indices.contains(index) else { throw Malformed(description: "\(declared.name) has no case \(index)") }
-        guard declared.cases[index].fields.map(\.type) == values.map(\.type) else {
+        guard declared.payload(index).map(\.type) == values.map(\.type) else {
             throw Malformed(description: "Wrong arguments for \(declared.name).\(declared.cases[index].name)")
         }
         return Expr(.enumCase(index, values), .enumeration(declared), span)
@@ -97,7 +97,7 @@ public struct Expr: Hashable, Sendable {
             family.cases[index].fields.indices.contains(field) else {
             throw Malformed(description: "No such associated value")
         }
-        return Expr(.caseField(base, index, field), family.cases[index].fields[field].type, span)
+        return Expr(.caseField(base, index, field), family.payload(index)[field].type, span)
     }
 
     public static func allCases(_ declared: ModelType.Enumeration, at span: SourceSpan) -> Expr {

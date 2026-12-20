@@ -59,6 +59,23 @@ struct Foo {
 }
 ```
 
+### A value for every key
+
+Use `TotalMap` when you know all the keys at the start and every key always has a value. For example, each of two players starts with zero points.
+
+```swift
+private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0)
+
+@Action mutating func score(@In(1...2) player: Int) throws {
+    try #when(scores[player] < 5)
+    scores[player] = scores[player] + 1
+}
+```
+
+Here `scores[player]` gives you an `Int`. Reading or writing `scores[3]` traps because the keys stay fixed. Use a Swift dictionary when keys can come and go.
+
+To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For a `CaseIterable` enum, `TotalMap<Player, Int>(repeating: 0)` covers every case.
+
 ## Actions
 
 So your model needs a way to take steps and change this state. In SwiftTLA we call them actions. All input to your model comes in through an action.
@@ -468,6 +485,8 @@ Rules
 - `@Refinement var name: Abstract { Abstract(...) }`. `Abstract` is another `@TLAModel` in the same module.
 - Build it with its full initializer: each `let` setting and each state property, by name, in the order declared. SwiftTLA gives every model this initializer, so the Swift compiler checks that the mapping names every part with the right type.
 - The check asks that the mapped start is a start of `Abstract`, and that each step either is a step of `Abstract` or leaves the mapped state unchanged. It also asks that the mapped run keeps `Abstract`'s fairness, so a refinement is a liveness claim too.
+- Use `@Refinement(behavior: .initialAndNext)` to check the start and steps alone. This leaves out the simpler model’s fairness promises.
+- A setting can depend on another setting, as in `Counter(limit: limit + 1, value: count)`. It stays fixed for the entire run.
 - The mapping only reads state, like any claim.
 
 Example

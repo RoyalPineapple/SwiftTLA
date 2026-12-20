@@ -154,6 +154,9 @@ extension Op {
         case .dictCount: Rule(tla: { .call(TLAName("Cardinality")!, [.prefix(.domain, $0[0])]) }, module: .finiteSets)
         case .dictIsEmpty: Rule(tla: { .infix(.equal, .prefix(.domain, $0[0]), .set([])) })
         case .dictAll: Rule(tla: { .functionSet($0[0], $0[1]) })
+        case .fixedDomain: Rule(tla: { $0[0] })
+        case .replacingValue:
+            Rule(tla: { .except($0[0], index: $0[1], $0[2]) }, definedWhen: { .infix(.isIn, $0[1], .prefix(.domain, $0[0])) })
         // An optional that holds a value is written as the value; `nil` is `None`.
         case .optionalSome: Rule(tla: { $0[0] })
         case .optionalIsNil: Rule(tla: { .infix(.equal, $0[0], .name(Prelude.none)) }, usesNone: true)

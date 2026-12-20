@@ -15,6 +15,7 @@ struct Names {
     let actions: [TLAName]
     let parameters: [[TLAName]]
     let claims: [TLAName]
+    let unreached: [Int: TLAName]
     let temporals: [TLAName]
     let temporalParameters: [[TLAName]]
     let temporalsDefined: [TLAName]
@@ -28,6 +29,7 @@ struct Names {
     /// mapping, and when the mapping can trap, the invariant that it does not.
     let refinements: [TLAName]
     let refinementTargets: [TLAName]
+    let refinementStates: [TLAName]
     let refinementsDefined: [TLAName]
 
     // Names the export defines itself. An authored name always survives unchanged; when one
@@ -71,14 +73,14 @@ struct Names {
         // the export can take these names as given.
         func properties(_ type: ModelType) throws(ExportDefect) {
             switch type {
-            case .bool, .int, .string: break
+            case .bool, .int, .string, .recursiveEnum: break
             case .enumeration(let declared):
                 for item in declared.cases where declared.tagged {
                     guard TLAName(item.text) != nil else { throw ExportDefect("Invalid case name \(item.text)") }
                     try properties(.record(.init(name: item.name, fields: item.fields)))
                 }
             case .set(let inner), .array(let inner), .optional(let inner): try properties(inner)
-            case .dictionary(let key, let value):
+            case .dictionary(let key, let value), .totalMap(let key, let value):
                 try properties(key)
                 try properties(value)
             case .record(let declared):
@@ -162,6 +164,12 @@ struct Names {
         unaccepted = own("NoUnacceptedMessage")
         position = own("i")
         refinementTargets = refinements.map { own($0.text + "_target") }
+        refinementStates = refinements.map { own($0.text + "_state") }
+        var probes: [Int: TLAName] = [:]
+        for (index, claim) in model.claims.enumerated() where claim.role == .reachable {
+            probes[index] = own(claims[index].text + "_unreached")
+        }
+        unreached = probes
         self.taken = taken
     }
 }

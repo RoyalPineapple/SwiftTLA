@@ -1,9 +1,9 @@
 // The last step of an iteration moves straight to the next value or out of the loop.
 @TLAModel struct Rounds {
     static let rounds = 2
-    var values: [Int] = []
+    private(set) var values: [Int] = []
 
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         for round in 1...Self.rounds {
             for index in 0..<3 {
                 try await append(round, index)

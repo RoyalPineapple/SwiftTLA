@@ -29,6 +29,18 @@ public struct TLADeclaration: Sendable {
             constantSpecifier: .keyword(names.count == 1 ? .CONSTANT : .CONSTANTS, trailingTrivia: .space), items: list)))
     }
 
+    /// Declare an operator before its definition so the body may call it.
+    static func recursive(_ name: TLAName, arity: Int) -> TLADeclaration {
+        let parameters = (0..<arity).map { index in
+            PlaceholderSyntax(trailingComma: index + 1 == arity ? nil : .commaToken(trailingTrivia: .space))
+        }
+        let signature = IdentifierDeclaratorSyntax(name: .identifier(name.text),
+            arity: ArityClauseSyntax(placeholders: PlaceholderListSyntax(parameters)))
+        let item = ConstantItemSyntax(declarator: .identifier(signature))
+        return TLADeclaration(syntax: DeclSyntax(RecursiveDeclSyntax(
+            recursiveKeyword: .keyword(.RECURSIVE, trailingTrivia: .space), items: ConstantItemListSyntax([item]))))
+    }
+
     /// `ASSUME condition`: TLC checks it once, before any state.
     public static func assume(_ condition: TLA) -> TLADeclaration {
         TLADeclaration(syntax: DeclSyntax(AssumptionDeclSyntax(

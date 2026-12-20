@@ -7,6 +7,8 @@ struct ExprReader {
     let file: String
     var modelName: String?
     var readsArrival = false
+    /// In an action constraint, parameter i is field i after the turn.
+    var readsNext = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The enums that can be named: the model's own and the file's.
     var enums: [String: EnumReader.Declared] = [:]
@@ -122,6 +124,9 @@ struct ExprReader {
             guard index.arguments.count == 1, let only = index.arguments.first, only.label == nil else {
                 throw refuse(node, "A subscript takes one index here.")
             }
+            if case .totalMap(let key, _) = base.type {
+                return try apply(.dictValue, [base, try read(only.expression, &scope, expecting: key)], node, at)
+            }
             guard case .array = base.type else { throw refuse(node, "Only an array is subscripted in the subset; this is \(base.type).") }
             return try apply(.arraySubscript, [base, try read(only.expression, &scope, expecting: .int)], node, at)
         }
@@ -209,7 +214,7 @@ struct ExprReader {
             throw refuse(call, "Check the case and arguments of \(family.name).\(name).")
         }
         var values: [Expr] = []
-        for (field, argument) in zip(family.cases[index].fields, call.arguments) {
+        for (field, argument) in zip(family.payload(index), call.arguments) {
             let value = try read(argument.expression, &scope, expecting: field.type)
             guard value.type == field.type else {
                 throw refuse(argument.expression, "\(field.name) needs \(field.type), got \(value.type).")
@@ -221,6 +226,12 @@ struct ExprReader {
 
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
+        if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
+            guard let (field, type) = scope.field(name) else {
+                throw refuse(access, "Read a stored state property through `next`.")
+            }
+            return .parameter(ParameterID(field.index), type, at: span(access))
+        }
         if name == "wasOnlyRequest", let call = access.base?.as(FunctionCallExprSyntax.self),
             let output = try output(call, &scope) {
             guard readsArrival else { throw refuse(access, "Read `wasOnlyRequest` in a state claim.") }
@@ -374,6 +385,7 @@ struct ExprReader {
             if case .array = members.type { return try apply(.arrayElements, [members], call, at) }
             throw refuse(call, "`Set(...)` takes a range, a set, an array or a literal in the subset.")
         }
+        if let made = try totalMap(call, &scope, expecting: expecting) { return made }
         if let made = try dictionary(call, &scope) { return made }
         // `Array(xs.dropFirst())` and its kin: a new array from part of another.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array", call.arguments.count == 1,
@@ -424,6 +436,7 @@ struct ExprReader {
             let owner = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, ["self", "Self"].contains(owner) {
             own = access.declName.baseName.text
         }
+        if let name = LibraryReader.name(call, owner: scope.library), scope.function(name) != nil { own = name }
         if let own {
             guard let (id, helper) = scope.function(own), let labels = helper.labels, call.trailingClosure == nil else {
                 throw refuse(call.calledExpression, "`\(own)` is not a function of this model that returns a value.")
@@ -466,6 +479,9 @@ struct ExprReader {
             if labelled || name == "count" {
                 guard labelled else { throw refuse(access.declName, "Write `.count(where: { element in condition })`.") }
                 return try quantified(.countWhere, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
+            }
+            if name == "mapValues", case .totalMap = receiver.type {
+                return try mapValues(receiver, closure, &scope, at: call, expecting: expecting)
             }
             if name == "map" {
                 guard case .array = receiver.type else {
@@ -514,7 +530,7 @@ struct ExprReader {
             !["self", "Self"].contains(base.trimmedDescription)
         else { return nil }
         let receiver = try read(base, &scope)
-        guard case .dictionary = receiver.type else { return nil }
+        guard receiver.type.mapTypes != nil else { return nil }
         return try apply(.dictValues, [receiver], node, span(node))
     }
 
@@ -567,9 +583,9 @@ struct ExprReader {
     }
 
     /// A collection read as the set of its members: a set, or a literal such as `[false, true]`.
-    private func collection(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
+    func collection(_ node: ExprSyntax, _ scope: inout Scope, element: ModelType? = nil) throws(Refusal) -> Expr {
         if let literal = node.as(ArrayExprSyntax.self) {
-            let listed = try read(node, &scope)
+            let listed = try read(node, &scope, expecting: element.map(ModelType.array))
             guard case .arrayLiteral(let elements) = listed.kind, let element = listed.type.element else {
                 throw refuse(literal, "This literal is not a list of values.")
             }
@@ -640,13 +656,13 @@ struct ExprReader {
         }
     }
 
-    private func apply(_ op: Op, _ operands: [Expr], _ node: some SyntaxProtocol, _ at: SourceSpan) throws(Refusal) -> Expr {
+    func apply(_ op: Op, _ operands: [Expr], _ node: some SyntaxProtocol, _ at: SourceSpan) throws(Refusal) -> Expr {
         do { return try Expr.apply(op, operands, at: at) } catch {
             throw refuse(node, "This does not type-check in the subset: \(error.description).")
         }
     }
 
-    private func malformed(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
+    func malformed(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
         do { return try build() } catch { throw refuse(node, "This does not type-check in the subset: \(error.description).") }
     }
 }

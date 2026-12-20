@@ -77,10 +77,15 @@ struct Held {
     /// The member's state as the holder reads it now.
     func state(at span: SourceSpan) -> Expr { .field(field, type, at: span) }
 
-    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], _ scope: inout Scope) -> Expr {
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false, _ scope: inout Scope) -> Expr {
         let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
-        return value.moved(move(parameter: { id, span in .parameter(id, parameters[id.index].type, at: span) },
-            local: { locals[$0]! }))
+        return value.moved(move(parameter: { id, span in
+            guard next else { return .parameter(id, parameters[id.index].type, at: span) }
+            let state = Expr.parameter(ParameterID(field.index), type, at: span)
+            // The checked model's next-state parameters have the same indices as its stored fields.
+            // swiftlint:disable:next force_try
+            return try! .recordField(state, member.positions[id.index]!, at: span)
+        }, local: { locals[$0]! }))
     }
 
     /// How the member's code reads in the holder. `parameter` and `local` depend on where the
@@ -230,6 +235,7 @@ extension StmtReader {
         for (position, statement) in body.enumerated() {
             switch statement {
             case .when(let test, let at): result.append(.when(test.moved(move), at))
+            case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .assign(let field, let value, let at):
                 if field == held.member.outputs {
@@ -358,7 +364,7 @@ extension StmtReader {
     }
 
     /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
-    private func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
+    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
         -> (Int, [(position: Int, name: String)]) {
         let form = "Write a case as `.name` or `.name(let value)`."
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
@@ -411,7 +417,7 @@ extension Stmt {
             switch statement {
             case .when(let test, _): expression(test)
             case .assign(_, let value, _): expression(value)
-            case .local(let id, let value, _):
+            case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
             case .branch(let test, let then, let otherwise, _):
@@ -431,7 +437,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .local: break
+            case .when, .local, .pick: break
             }
         }
         return result

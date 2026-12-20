@@ -63,6 +63,7 @@ let package = Package(
         ], path: "Tests/ExportTests", exclude: ["Goldens"], swiftSettings: settings),
         // The only refuser: Swift source in, checked model or diagnostics out.
         .target(name: "SwiftTLAGateCore", dependencies: [
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLACheckedModel", "SwiftTLAOutputGraph",
             .product(name: "SwiftOperators", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
@@ -135,6 +136,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Sources/DeclarationPlugin", swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
+            "SwiftTLAGateCore",
             "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),

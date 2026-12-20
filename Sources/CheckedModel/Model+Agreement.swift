@@ -27,7 +27,7 @@ extension Model {
         }
         for (index, helper) in helpers.enumerated() {
             try check(helper.value, parameters: helper.parameters.map(\.type))
-            try require(!reaches(index, from: index), "\(helper.name.swift) calls itself")
+            try require(!reaches(index, from: index) || helper.descends(at: index), "\(helper.name.swift) calls itself")
         }
         for action in actions {
             for (index, parameter) in action.parameters.enumerated() {
@@ -103,7 +103,7 @@ extension Model {
             }
         }
         for claim in claims {
-            try check(claim.condition, parameters: [])
+            try check(claim.condition, parameters: claim.role == .actionConstraint ? fields.map(\.type) : [])
             try require(claim.condition.type == .bool, "\(claim.name.swift) is \(claim.condition.type), not bool")
         }
     }
@@ -119,6 +119,10 @@ extension Model {
                 try require(fields.indices.contains(id.index), "no field \(id.index)")
                 let field = fields[id.index]
                 try require(field.type == value.type, "\(field.name.swift) is \(field.type), assigned \(value.type)")
+            case .pick(let id, let values, _):
+                try check(values, parameters: parameters)
+                try require(locals.indices.contains(id.index), "no local \(id.index)")
+                try require(values.type.element == locals[id.index].type, "#oneOf needs a collection of the local's type")
             case .local(let id, let value, _):
                 try check(value, parameters: parameters)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")

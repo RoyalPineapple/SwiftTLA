@@ -57,8 +57,8 @@ public struct Model: Hashable, Sendable {
     }
 
     /// A value computed from the state and its parameters. It changes nothing. Inside its
-    /// `value`, a `ParameterID` is a position in `parameters`. No helper calls itself, directly
-    /// or through another.
+    /// `value`, a `ParameterID` is a position in `parameters`. Self-calls descend through an
+    /// indirect enum payload.
     public struct Helper: Hashable, Sendable {
         public struct Parameter: Hashable, Sendable {
             public let name: Name, type: ModelType
@@ -123,7 +123,7 @@ public struct Model: Hashable, Sendable {
     public struct Claim: Hashable, Sendable {
         /// An invariant holds in every state. A constraint tells the checker which states to
         /// go on from; it says nothing about the app.
-        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption }
+        public enum Role: String, Hashable, Sendable { case invariant, constraint, assumption, actionConstraint, reachable }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
         public init(name: Name, role: Role, condition: Expr, span: SourceSpan) {
             self.name = name; self.role = role; self.condition = condition; self.span = span
@@ -138,9 +138,12 @@ public struct Model: Hashable, Sendable {
         /// The model refined, as it was read on its own.
         public let name: Name, target: Model
         /// What this model's state gives for each of `target`'s settings and fields, in order.
+        public enum Behavior: String, Hashable, Sendable { case specification, initialAndNext }
+        public let behavior: Behavior
         public let settings: [Expr], fields: [Expr]
         public let span: SourceSpan
-        public init(name: Name, target: Model, settings: [Expr], fields: [Expr], span: SourceSpan) {
+        public init(name: Name, target: Model, settings: [Expr], fields: [Expr], behavior: Behavior = .specification, span: SourceSpan) {
+            self.behavior = behavior
             self.name = name; self.target = target; self.settings = settings; self.fields = fields; self.span = span
         }
     }

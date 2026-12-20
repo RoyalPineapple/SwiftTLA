@@ -38,7 +38,7 @@ struct ModelReader {
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-        let enums = shared + nested
+        let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         var waiting = enums.map(DeclSyntax.init) + (sharedStructs + ownStructs).map(DeclSyntax.init)
         var problems: [SyntaxIdentifier: Refusal] = [:]
         while !waiting.isEmpty {
@@ -311,29 +311,67 @@ struct ModelReader {
                 throw expressions.refuse(
                     annotation, "`\(type)` is not a `@TLAModel` of this module that the gate accepted, so nothing can refine it.")
             }
-            guard target.processes.isEmpty, target.takes.isEmpty,
-                target.fields.allSatisfy({ !$0.name.swift.hasPrefix("$") && !$0.name.swift.contains(".") })
-            else { throw expressions.refuse(annotation, "Refining a model with a process, outputs or members is not exported to TLA+ yet.") }
+            var behavior = Model.Refinement.Behavior.specification
+            if let arguments = variable.attributes.attribute(Vocabulary.refinement)?.argumentList, !arguments.isEmpty {
+                guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "behavior",
+                    let access = argument.expression.as(MemberAccessExprSyntax.self), access.base == nil,
+                    let selection = Model.Refinement.Behavior(rawValue: access.declName.baseName.text)
+                else { throw expressions.refuse(arguments, "Choose `.specification` or `.initialAndNext` for the refinement's behavior.") }
+                behavior = selection
+            }
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
             guard body.count == 1, let call = value?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
                 call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == type
             else { throw expressions.refuse(variable, form) }
-            let parts = target.settings.map { ($0.name.swift, $0.type) } + target.fields.map { ($0.name.swift, $0.type) }
-            let expected = parts.map { "\($0.0):" }.joined()
-            guard call.arguments.map({ $0.label?.text ?? "_" }) == parts.map(\.0) else {
+            // Only authored properties have initializer arguments. Carry generated state
+            // through by identity when the two machines have matching layouts.
+            let positions = Set(target.processes.filter { $0.path.isEmpty }.map(\.position.index))
+            var parts = target.settings.enumerated().map { index, setting in
+                (name: setting.name.swift, type: setting.type, span: setting.span, slot: index)
+            }
+            var values: [Int: Expr] = [:]
+            for (index, field) in target.fields.enumerated() {
+                let name = field.name.swift
+                let slot = target.settings.count + index
+                if positions.contains(index) || name == "$effects" || name.contains(".") {
+                    guard let source = scope.member(name, at: expressions.span(annotation)), source.type == field.type else {
+                        throw expressions.refuse(annotation, "The simpler model needs matching generated state for `\(name)`.")
+                    }
+                    values[slot] = source
+                } else {
+                    parts.append((String(name.drop(while: { $0 == "$" })), field.type, field.span, slot))
+                }
+            }
+            parts.sort { $0.span.utf8.lowerBound < $1.span.utf8.lowerBound }
+            let expected = parts.map { "\($0.name):" }.joined()
+            guard call.arguments.map({ $0.label?.text ?? "_" }) == parts.map(\.name) else {
                 throw expressions.refuse(
                     call, "Give every setting and state property of `\(type)`, by name, in the order declared: `\(type)(\(expected))`.")
             }
             scope.parameters = []
-            var values: [Expr] = []
-            for (argument, (name, wanted)) in zip(call.arguments, parts) {
-                let read = try expressions.read(argument.expression, &scope, expecting: wanted)
-                guard read.type == wanted else { throw expressions.refuse(argument.expression, "`\(name)` is \(wanted), not \(read.type).") }
-                values.append(read)
+            for (argument, part) in zip(call.arguments, parts) {
+                let read: Expr
+                if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
+                    guard argument.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == part.name,
+                        let linked = scope.member("$" + part.name, at: expressions.span(argument.expression)) else {
+                        throw expressions.refuse(argument, "Map a linked member with its own queues by the same name.")
+                    }
+                    read = linked
+                } else {
+                    read = try expressions.read(argument.expression, &scope, expecting: part.type)
+                }
+                guard read.type == part.type else {
+                    throw expressions.refuse(argument.expression, "`\(part.name)` is \(part.type), not \(read.type).")
+                }
+                if part.slot < target.settings.count && (!read.readFields.isEmpty || !read.calledHelpers.isEmpty) {
+                    throw expressions.refuse(argument.expression, "A setting of the simpler model must stay fixed throughout the run.")
+                }
+                values[part.slot] = read
             }
-            return .init(name: label, target: target, settings: Array(values.prefix(target.settings.count)),
-                fields: Array(values.dropFirst(target.settings.count)), span: expressions.span(variable))
+            let ordered = values.keys.sorted().compactMap { values[$0] }
+            return .init(name: label, target: target, settings: Array(ordered.prefix(target.settings.count)),
+                fields: Array(ordered.dropFirst(target.settings.count)), behavior: behavior, span: expressions.span(variable))
         }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var helpers: [Model.Helper?] = []
@@ -386,7 +424,8 @@ struct ModelReader {
                         throw expressions.refuse(node, "`\(claim.name.swift)` of `\(name)` reads its outputs; that is not exported yet.")
                     }
                     claims.append(.init(name: Name("\(name).\(claim.name.swift)", tla: "\(name)_\(claim.name.tla ?? claim.name.swift)"),
-                        role: claim.role, condition: held.carried(claim.condition, &scope), span: claim.span))
+                        role: claim.role, condition: held.carried(claim.condition, next: claim.role == .actionConstraint, &scope),
+                        span: claim.span))
                 }
                 holding.owned[held.name] = held
             } catch { refusals.append(error) }
@@ -407,12 +446,22 @@ struct ModelReader {
         }
         var steps: [FunctionDeclSyntax] = []
         var temporalFunctions: [FunctionDeclSyntax] = []
+        var actionConstraints: [FunctionDeclSyntax] = []
         var processFunction: FunctionDeclSyntax?
         var stepFunctions: [String: FunctionDeclSyntax] = [:]
         var procedureFunctions: [String: FunctionDeclSyntax] = [:]
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
-        for function in functions {
+        let libraries = LibraryReader(shared).used(by: declaration)
+        var owners: [SyntaxIdentifier: String] = [:]
+        for method in libraries { owners[method.function.id] = method.owner }
+        for function in functions + libraries.map(\.function) {
             do throws(Refusal) {
+                if owners[function.id] != nil {
+                    guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+                        function.attributes.unknown(besides: [Vocabulary.rename]).isEmpty else {
+                        throw expressions.refuse(function.name, "A `@TLALibrary` helper is a static function.")
+                    }
+                }
                 if let mark = function.attributes.attribute(Vocabulary.outputs) {
                     let form = "Write `@Outputs(of: \\Self.member)`."
                     guard let arguments = mark.argumentList, arguments.count == 1, let only = arguments.first, only.label?.text == "of",
@@ -429,6 +478,10 @@ struct ModelReader {
                 }
                 if function.attributes.has(Vocabulary.action) {
                     steps.append(function)
+                    continue
+                }
+                if function.attributes.has(Vocabulary.actionConstraint) {
+                    actionConstraints.append(function)
                     continue
                 }
                 if function.attributes.has(Vocabulary.temporal) {
@@ -487,21 +540,27 @@ struct ModelReader {
                     parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
                 }
                 signatures[helpers.count] = parameters
-                try declare(function.name.text, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
+                let name = (owners[function.id].map { $0 + "." } ?? "") + function.name.text
+                try declare(name, labels, parameters, try types.read(result), body.statements, function.name, function.attributes)
             } catch { refusals.append(error) }
         }
         for (index, body, node, tla) in pending {
             do throws(Refusal) {
                 let declared = scope.helpers[index]
                 scope.parameters = signatures[index] ?? []
+                scope.library = node.parent.flatMap { owners[$0.id] }
+                defer { scope.library = nil }
                 let read = try HelperReader(expressions: expressions).value(of: body, &scope, giving: declared.result, at: node)
                 let parameters = scope.parameters.map { Model.Helper.Parameter(name: Name($0.name), type: $0.type) }
-                helpers[index] = .init(name: Name(declared.name, tla: tla), parameters: parameters, value: read, span: expressions.span(node))
+                let qualified = scope.library.map { _ in declared.name.split(separator: ".").joined(separator: "_") }
+                helpers[index] = .init(name: Name(declared.name, tla: tla ?? qualified), parameters: parameters,
+                    value: read, span: expressions.span(node))
             } catch { refusals.append(error) }
         }
 
-        // A helper that reaches itself has no TLA+ definition of this plain form.
+        // The only recursive calls go to children bound by a switch on an indirect enum.
         for (index, _, node, _) in pending {
+            if helpers[index]?.descends(at: index) == true { continue }
             var seen: Set<Int> = []
             var reached = helpers[index].map { Array($0.value.calledHelpers) } ?? []
             while let next = reached.popLast() {
@@ -651,7 +710,8 @@ struct ModelReader {
 
         for variable in others {
             do throws(Refusal) {
-                let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal, Vocabulary.refinement]
+                let known = [Vocabulary.invariant, Vocabulary.constraint, Vocabulary.assumption, Vocabulary.temporal,
+                    Vocabulary.refinement, Vocabulary.reachable]
                 let marks = known.filter { variable.attributes.has($0) }
                 guard marks.count == 1, let mark = marks.first, variable.attributes.unknown(besides: [mark, Vocabulary.rename]).isEmpty else {
                     let other = variable.attributes.unknown(besides: marks + [Vocabulary.rename]).first?.attributeName.trimmedDescription
@@ -679,7 +739,8 @@ struct ModelReader {
                 let condition = try claim.read(only, &scope, expecting: .bool)
                 guard condition.type == .bool else { throw expressions.refuse(only, "A claim is a Bool, not \(condition.type).") }
                 let roles: [String: Model.Claim.Role] = [
-                    Vocabulary.invariant: .invariant, Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
+                    Vocabulary.invariant: .invariant, Vocabulary.reachable: .reachable,
+                    Vocabulary.constraint: .constraint, Vocabulary.assumption: .assumption
                 ]
                 guard let role = roles[mark] else { continue }
                 // An assumption is about the constants and settings: it is asked once, before any state.
@@ -696,6 +757,26 @@ struct ModelReader {
                     }
                 }
                 claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
+            } catch { refusals.append(error) }
+        }
+        for function in actionConstraints {
+            do throws(Refusal) {
+                let signature = function.signature
+                let parameters = signature.parameterClause.parameters
+                guard function.attributes.unknown(besides: [Vocabulary.actionConstraint, Vocabulary.rename]).isEmpty,
+                    function.attributes.attribute(Vocabulary.actionConstraint)?.arguments == nil,
+                    !function.modifiers.contains(where: { [.keyword(.static), .keyword(.mutating)].contains($0.name.tokenKind) }),
+                    signature.effectSpecifiers == nil, signature.returnClause?.type.trimmedDescription == "Bool",
+                    parameters.count == 1, let next = parameters.first, next.firstName.text == "next", next.secondName == nil,
+                    next.type.trimmedDescription == "Self", let body = function.body else {
+                    throw expressions.refuse(function.name, "Write `@ActionConstraint func allowed(next: Self) -> Bool`.")
+                }
+                var reader = expressions
+                reader.readsNext = true
+                scope.parameters = []
+                let condition = try HelperReader(expressions: reader).value(of: body.statements, &scope, giving: .bool, at: function.name)
+                let name = Name(function.name.text, tla: try ModelReader.rename(function.attributes, expressions))
+                claims.append(.init(name: name, role: .actionConstraint, condition: condition, span: expressions.span(function)))
             } catch { refusals.append(error) }
         }
         for function in temporalFunctions {

@@ -64,7 +64,7 @@ struct CallOrder {
             }
             let first = call.statements.prefix { statement in
                 switch statement {
-                case .when, .local: true
+                case .when, .local, .pick: true
                 case .assign, .branch: false
                 }
             }

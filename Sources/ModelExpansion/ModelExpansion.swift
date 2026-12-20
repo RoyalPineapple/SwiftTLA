@@ -6,6 +6,7 @@ import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
@@ -210,14 +211,13 @@ extension ModelExpansion {
                 host.diagnose(parserDiagnostic(diagnostic, in: original))
                 return []
             }
-            // The authoring rules read only the author's real declaration. The reader of model source in strings skips them.
-            if let model = original.as(StructDeclSyntax.self), ModelSourceCompiler.isStructModel(model) {
+            if let model = original.as(StructDeclSyntax.self) {
                 let nested = host.lexicalContext.contains { context in
                     guard let outer = context.as(StructDeclSyntax.self), outer.name.text != model.name.text else { return false }
                     // An outer model can carry a macro of the author's own that stands for @TLAModel, so any attribute counts.
                     return !outer.attributes.isEmpty
                 }
-                AuthoringRestrictions.diagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
+                Gate.authoringDiagnostics(in: model, nestedInModel: nested).forEach { host.diagnose($0) }
             }
         }
         let members = try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)

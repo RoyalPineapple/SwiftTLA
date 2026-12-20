@@ -2772,8 +2772,8 @@
         "entryRule": "A supported call binds the declared method and labels; one reached call site defines the label. Fallthrough moves to the next existing position. The awaited method carries @Step, is private, and only the process and its procedures await it.",
         "sources": [
           "Sources/Compiler/Frontend/StructModelSyntax+Process.swift#func turn",
-          "Sources/ModelExpansion/AuthoringRestrictions.swift#checkStepMarks",
-          "Sources/ModelExpansion/AuthoringRestrictions.swift#checkStepCalls",
+          "Sources/GateCore/Gate+Authoring.swift#checkStepMarks",
+          "Sources/GateCore/Gate+Authoring.swift#checkStepCalls",
           "Sources/Compiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site"
         ],
         "relatedConstructs": [

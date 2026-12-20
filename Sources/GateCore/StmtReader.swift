@@ -52,6 +52,8 @@ struct StmtReader {
     private static func lateWhen(_ body: [Stmt], _ assigned: inout Bool) -> Refusal? {
         for statement in body {
             switch statement {
+            case .pick(_, _, let at):
+                if assigned { return Refusal(message: "Choose with `#oneOf` before changing state. An empty choice stops the step.", span: at) }
             case .when(_, let at):
                 if assigned { return Refusal(message: whenAfterAssignment, span: at) }
             case .assign: assigned = true
@@ -77,6 +79,17 @@ struct StmtReader {
             else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
+            if let attempt = value.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
+                let choice = attempt.expression.as(MacroExpansionExprSyntax.self), choice.macroName.text == Vocabulary.oneOf {
+                guard choice.arguments.count == 1, let only = choice.arguments.first, only.label == nil, choice.trailingClosure == nil else {
+                    throw expressions.refuse(choice, "Write `let name = try #oneOf(values)`.")
+                }
+                let values = try expressions.read(only.expression, &scope, expecting: expected.map(ModelType.array))
+                guard let element = values.type.element, expected == nil || element == expected else {
+                    throw expressions.refuse(only, "Choose from a range, set or array of the value's type.")
+                }
+                return [.pick(scope.bind(name, element, at: at), values, at)]
+            }
             let read = try expressions.read(value, &scope, expecting: expected)
             return [.local(scope.bind(name, read.type, at: at), read, at)]
         }
@@ -258,6 +271,7 @@ struct StmtReader {
                 return try .recordWith(whole, index, inner, at: whole.span)
             case .key(let key):
                 let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
+                if case .totalMap = whole.type { return try .apply(.replacingValue, [whole, key, inner], at: whole.span) }
                 return try .apply(.dictSetting, [whole, key, inner], at: whole.span)
             }
         }
@@ -283,9 +297,12 @@ struct StmtReader {
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
         if let keyed {
             let outer = try place(keyed.calledExpression, &scope)
-            guard case .dictionary(let key, let value) = outer.type, keyed.arguments.count == 1, let only = keyed.arguments.first,
+            guard let (key, value) = outer.type.mapTypes, keyed.arguments.count == 1, let only = keyed.arguments.first,
                 only.label == nil
             else { throw refusal }
+            if case .totalMap = outer.type, node.is(ForceUnwrapExprSyntax.self) {
+                throw expressions.refuse(node, "A `TotalMap` subscript gives the value directly. Remove the `!`.")
+            }
             let read = try expressions.read(only.expression, &scope, expecting: key)
             guard read.type == key else { throw expressions.refuse(only, "The key is \(key), not \(read.type).") }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.key(read)], type: value)
@@ -302,7 +319,17 @@ struct StmtReader {
 struct TypeReader {
     let expressions: ExprReader
 
+    func totalMap(_ clause: GenericArgumentClauseSyntax?, at node: some SyntaxProtocol) throws(Refusal) -> ModelType {
+        guard let args = clause?.arguments, args.count == 2,
+            case .type(let key)? = args.first?.argument, case .type(let value)? = args.last?.argument
+        else { throw expressions.refuse(node, "Write `TotalMap<Key, Value>` with the types of its keys and values.") }
+        return .totalMap(try read(key), try read(value))
+    }
+
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), qualified.baseType.trimmedDescription == "SwiftTLA", qualified.name.text == "TotalMap" {
+            return try totalMap(qualified.genericArgumentClause, at: node)
+        }
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
             if owner.name.text == expressions.modelName {
@@ -330,6 +357,7 @@ struct TypeReader {
             case ("Bool", nil): return .bool
             case ("String", nil): return .string
             case ("Set", .type(let element)?): return .set(try read(element))
+            case ("TotalMap", _): return try totalMap(named.genericArgumentClause, at: node)
             case ("Array", .type(let element)?): return .array(try read(element))
             default: break
             }
@@ -374,7 +402,16 @@ struct EnumReader {
                         throw expressions.refuse(parameter, "A case takes required values.")
                     }
                     let name = label == nil || label == "_" ? "value\(index)" : label!
-                    fields.append(.init(name: name, type: try TypeReader(expressions: expressions).read(parameter.type)))
+                    if let type = parameter.type.as(IdentifierTypeSyntax.self), type.genericArgumentClause == nil,
+                        [declaration.name.text, "Self"].contains(type.name.text) {
+                        guard declaration.modifiers.contains(where: { $0.name.tokenKind == .keyword(.indirect) })
+                            || list.modifiers.contains(where: { $0.name.tokenKind == .keyword(.indirect) }) else {
+                            throw expressions.refuse(parameter.type, "Mark this case or its enum `indirect` to hold another value of the same type.")
+                        }
+                        fields.append(.init(name: name, type: .recursiveEnum(declaration.name.text)))
+                    } else {
+                        fields.append(.init(name: name, type: try TypeReader(expressions: expressions).read(parameter.type)))
+                    }
                 }
                 var text = element.name.text
                 // `@TLAName("Done") case done`: what the case is called outside Swift.

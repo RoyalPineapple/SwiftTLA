@@ -1,11 +1,11 @@
 // Values a process keeps between steps: `while let` for each message in turn, `let` for one.
 @TLAModel struct Relay {
     static let messages = [3, 1, 2]
-    var sent = 0
-    var received: [Int] = []
-    var reported: Int?
+    private(set) var sent = 0
+    private(set) var received: [Int] = []
+    private(set) var reported: Int?
 
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         while let message = try await next() {
             try await deliver(message)
         }
@@ -36,10 +36,10 @@
 // A family keeps a value for each member: each person takes a ticket and then uses it.
 @TLAModel struct Tickets {
     static let people: Set<Int> = Set(0...1)
-    var issued = 0
-    var used: [Int: Int] = [:]
+    private(set) var issued = 0
+    private(set) var used: [Int: Int] = [:]
 
-    @Process static func person(@In(\Self.people) id: Int) async throws {
+    @Process private static func person(@In(\Self.people) id: Int) async throws {
         let ticket = try await take(id)
         try await use(id, ticket)
     }
