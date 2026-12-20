@@ -614,6 +614,10 @@ package enum WiredSystemSyntax {
 
     /// The capacity of a linked member's outputs: a whole-number literal of 1 or more.
     private static func capacity(_ argument: LabeledExprSyntax) throws -> Int {
+        if argument.expression.is(KeyPathExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "A capacity read from the model's Configuration is not supported yet. "
+                + "Write the capacity as a number: capacity: 2.", source: argument)
+        }
         guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
               let value = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")), value >= 1 else {
             throw SourceParseDiagnostic(message: "Write the capacity as a whole number of 1 or more: capacity: 2. "
