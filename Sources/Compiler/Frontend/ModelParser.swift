@@ -100,6 +100,7 @@ package final class ParserSession {
     let armLocation: ((Syntax, Syntax) -> String?)?
     let invariantLocation: ((Syntax) -> String?)?
     let effectBinding: String?
+    var outputCases: [CompiledValueType] = []
     let sourceModelTypeName: String?
     let structActions: [StructModelSyntax.ActionMethod]
     private let primitiveBindings: ModelPrimitiveBindings
@@ -3803,7 +3804,6 @@ package enum ModelParser {
         package var importedModules: [String: LinkedDeclarations.FormalModule] = [:]
         package var linkedLibrarySources: [String: LinkedDeclarations.LibrarySource] = [:]
         package var effectBinding: String?
-        package var observesTransitionEffects = false
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((Syntax, Syntax) -> String?)?
         /// The authored declaration range of an invariant, written into the generated machine.

@@ -229,28 +229,42 @@ extension ParserSession {
               let receiver = member.base?.as(DeclReferenceExprSyntax.self),
               receiver.baseName.sourceIdentifierName == effectBinding, !scope.containsBinding(named: effectBinding),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
-        var arguments: [TransitionEffectOperand] = []
-        var labels: [String] = []
+        let name = member.declName.baseName.sourceIdentifierName
+        var fields: [StateRecordExpression.Field] = []
+        var types: [CompiledFieldType] = []
         for argument in call.arguments {
-            guard let label = argument.label,
-                  let value = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
-            labels.append(label.sourceIdentifierName + ":")
-            switch typedFacadeValueType(argument.expression, scope: scope) {
-            case .int: arguments.append(.integer(value))
-            case .string: arguments.append(.string(value))
-            case .bool: arguments.append(.boolean(value))
-            default: return nil
+            guard let label = argument.label else { return nil }
+            let value: StateExpr
+            let type: CompiledValueType
+            // The attached declaration has no access to the peer enum. Swift supplies the argument
+            // type at the call. The formal value of an empty sequence or map is the empty function.
+            if argument.expression.is(NilLiteralExprSyntax.self) {
+                value = .value(.string("none"))
+                type = .string
+            } else if argument.expression.as(ArrayExprSyntax.self)?.elements.isEmpty == true
+                || argument.expression.as(DictionaryExprSyntax.self)?.content.is(TokenSyntax.self) == true {
+                value = .tupleLiteral([])
+                type = .tuple([])
+            } else {
+                guard let expression = decodeAlgorithmStateExpression(argument.expression, scope: scope),
+                      let resolved = typedFacadeValueType(argument.expression, scope: scope) else { return nil }
+                value = expression
+                type = resolved
             }
+            fields.append(.init(name: label.sourceIdentifierName, value: value))
+            types.append(.init(name: label.sourceIdentifierName, type: type))
         }
-        let signature = member.declName.baseName.sourceIdentifierName + "(" + labels.joined() + ")"
-        return TransitionEffectCall(signature, arguments: arguments)
+        let payload = types.isEmpty ? CompiledValueType.tuple([]) : .record(types.sorted { $0.name < $1.name })
+        let message = CompiledValueType.record([.init(name: name, type: payload)])
+        if !outputCases.contains(message) { outputCases.append(message) }
+        return TransitionEffectCall(name, fields: fields)
     }
 
     func effectObservation(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard effectBinding != nil, let member = expression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.text == "wasOnlyRequest",
               let call = member.base?.as(FunctionCallExprSyntax.self) else { return nil }
-        return parseEffectCall(call, scope: scope)?.wasOnlyRequest.stateExpr
+        return parseEffectCall(call, scope: scope)?.wasOnlyRequest
     }
 
     private enum AlgorithmStatementParse {

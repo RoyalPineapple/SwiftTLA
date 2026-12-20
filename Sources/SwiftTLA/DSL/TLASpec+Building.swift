@@ -22,15 +22,6 @@ extension TLASpec {
     parameters = scope.parameters
   }
 
-  package init<Effects: TransitionEffects>(_ name: String, effects: Effects.Type,
-    @SpecBuilder scoped builder: (SpecificationScope, Effects) -> [SpecComponent]) {
-    let scope = SpecificationScope()
-    let body = builder(scope, Effects())
-    self.init(name, components: scope.declarations + body)
-    parameters = scope.parameters
-    observesTransitionEffects = true
-  }
-
   private init(_ name: String, components: [SpecComponent]) {
     self.init(name: name, variables: [], actions: [], invariants: [])
     for comp in components {

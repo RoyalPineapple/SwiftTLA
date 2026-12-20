@@ -38,19 +38,20 @@ extension TLASpec {
 
     // An action clears the requests and appends to them below. A process step assigns its whole list once: the parser
     // wrote it so (`ProcessStepRequests`).
-    if observesTransitionEffects {
+    if let cases = outputCases {
       guard actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
           expected: "@Action methods and process steps", actual: "other action owners",
           nextSafeAction: "Request effects in @Action methods or in the steps of a @Process.")
       }
-      variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
-        tlaName: "requestedEffects", origin: .compiler))
+      let item: CompiledValueType = cases.count > 1 ? .union(cases) : cases.first ?? .tuple([])
+      variables.append(.init(name: TransitionEffectCall.root, initialization: .expression(TransitionEffectCall.empty),
+        tlaName: "requestedEffects", resolvedValueType: .array(item), origin: .compiler))
     }
     for sourceStep in sourceAtomicSteps {
       let step: AtomicStep
-      if observesTransitionEffects {
-        let reset = AlgorithmStatementModel.set(target: .root(TransitionEffectOperand.root), value: TransitionEffectOperand.empty)
+      if outputCases != nil {
+        let reset = AlgorithmStatementModel.set(target: .root(TransitionEffectCall.root), value: TransitionEffectCall.empty)
         step = AtomicStep(model: .init(label: sourceStep.model.label,
           statements: [reset] + sourceStep.model.statements), bindings: sourceStep.bindings)
       } else {

@@ -66,6 +66,11 @@ struct StmtReader {
             }
             return [.when(try expressions.read(only.expression, &scope, expecting: .bool), at)]
         }
+        if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
+            do {
+                return try OutputRoute.standalone(output.field).emit(output.value, at: at)
+            } catch { throw expressions.refuse(call, error.description) }
+        }
         if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
         // `d[k] = nil` takes the key out, whatever the values are.
         if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
@@ -263,6 +268,16 @@ struct TypeReader {
     let expressions: ExprReader
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
+            qualified.genericArgumentClause == nil {
+            if owner.name.text == expressions.modelName {
+                if let record = expressions.records[qualified.name.text] { return .record(record) }
+                if let item = expressions.enums[qualified.name.text] { return .enumeration(item.type) }
+            }
+            if owner.name.text == "Swift" {
+                return try read(TypeSyntax(IdentifierTypeSyntax(name: qualified.name)))
+            }
+        }
         if let optional = node.as(OptionalTypeSyntax.self) {
             let wrapped = try read(optional.wrappedType)
             guard !wrapped.isOptional else { throw expressions.refuse(node, "An optional of an optional is not in the subset.") }
@@ -300,11 +315,10 @@ struct EnumReader {
 
     let expressions: ExprReader
 
-    /// Cases that carry no values, with no raw type or `String`. Other members are refused: the
-    /// subset has no meaning for them yet.
+    /// Payload fields use the same type reader as stored properties.
     func read(_ declaration: EnumDeclSyntax) throws(Refusal) -> Declared {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
-        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable"]
+        let known = ["String", "CaseIterable", "Hashable", "Sendable", "Equatable", "NoneEncodedOptionalElement"]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain or `String` here, and may be `CaseIterable`.")
         }
@@ -315,8 +329,17 @@ struct EnumReader {
                 throw expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
             }
             for element in list.elements {
-                guard element.parameterClause == nil else {
-                    throw expressions.refuse(element, "A case that carries values is not in the subset yet.")
+                var fields: [ModelType.Record.Field] = []
+                for (index, parameter) in (element.parameterClause?.parameters ?? []).enumerated() {
+                    let label = parameter.firstName?.text
+                    if declaration.attributes.has(Vocabulary.effects), label == nil || label == "_" {
+                        throw expressions.refuse(parameter, "Give each output argument a label.")
+                    }
+                    guard parameter.defaultValue == nil, parameter.modifiers.isEmpty else {
+                        throw expressions.refuse(parameter, "A case takes required values.")
+                    }
+                    let name = label == nil || label == "_" ? "value\(index)" : label!
+                    fields.append(.init(name: name, type: try TypeReader(expressions: expressions).read(parameter.type)))
                 }
                 var text = element.name.text
                 // `@TLAName("Done") case done`: what the case is called outside Swift.
@@ -333,14 +356,22 @@ struct EnumReader {
                     text = segment.content.text
                     guard text.unicodeScalars.allSatisfy(\.isASCII) else { throw expressions.refuse(raw, ExprReader.asciiOnly) }
                 }
-                guard !cases.contains(where: { $0.text == text }) else {
+                let labels = Set(fields.map(\.name))
+                guard labels.count == fields.count else { throw expressions.refuse(element, "Each associated value needs a distinct label.") }
+                guard !cases.contains(where: { other in
+                    other.text == text && (other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
+                }) else {
                     throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
                 }
-                cases.append(.init(name: element.name.text, text: text))
+                cases.append(.init(name: element.name.text, text: text, fields: fields))
             }
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
-        return Declared(type: .init(name: declaration.name.text, cases: cases), isCaseIterable: inherited.contains("CaseIterable"))
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: cases, effects: declaration.attributes.has(Vocabulary.effects))
+        if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
+            throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
+        }
+        return Declared(type: type, isCaseIterable: inherited.contains("CaseIterable"))
     }
 }
 

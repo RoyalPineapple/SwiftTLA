@@ -98,14 +98,23 @@ public struct Wire<System>: Sendable {
 /// A generated receiver action and the ordered types of the values it takes. A wire whose effect carries values names
 /// it through the receiver's generated `Action.Delivery` member: `Wire(\.meter, .reading, to: \.log, Log.Action.Delivery.record)`.
 public struct DeliveryAction<Action: Hashable & Sendable, each Value>: Sendable {
-    package let formalLabel: String
+    package let receive: @Sendable ([OutputField]) throws -> Action
 
     /// Implementation entry point for generated delivery members. The generated declaration provides the case's
     /// label and constructor together. Calling this initializer directly does not establish that correspondence.
     @_documentation(visibility: internal)
-    public init<Label: RawRepresentable>(_generated label: Label, declaring _: (repeat each Value) -> Action)
+    public init<Label: RawRepresentable>(_generated _: Label, declaring make: @escaping @Sendable (repeat each Value) -> Action)
     where Label.RawValue == String {
-        formalLabel = label.rawValue
+        receive = { fields in
+            var index = 0
+            func take<T>(_ type: T.Type) throws -> T {
+                defer { index += 1 }
+                return try _systemDeliveryValue(fields, index)
+            }
+            let action = try make(repeat take((each Value).self))
+            guard index == fields.count else { throw TransitionEffectError.invalidRequest }
+            return action
+        }
     }
 }
 
@@ -127,14 +136,6 @@ package enum SystemFormalNames {
     /// The step that delivers the front message of a wire: `deliver_phone_pairRequest`.
     package static func deliveryStepName(from sender: String, effect: String) -> String {
         "deliver_" + sender + "_" + effect
-    }
-
-    /// Whether a value of the Swift type can travel on a wire: `Int`, `String` or `Bool`.
-    package static func isDeliveryPayloadType(_ swiftType: String?) -> Bool {
-        switch swiftType {
-        case "Int", "Swift.Int", "String", "Swift.String", "Bool", "Swift.Bool": true
-        default: false
-        }
     }
 }
 
@@ -389,14 +390,9 @@ public func _systemPassthroughDescription(_ name: String, _ action: some Sendabl
 /// The value at `index` of a message's values, as the receiving action takes it: one value of a case of a wired model's
 /// `Delivery`. The receiver's generated `_DeliveryValues` writes one call for each value of an action with arguments.
 @_documentation(visibility: internal)
-public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservation.Argument], _ index: Int) throws -> Value {
+public func _systemDeliveryValue<Value>(_ arguments: [OutputField], _ index: Int) throws -> Value {
     guard arguments.indices.contains(index) else { throw TransitionEffectError.invalidRequest }
-    let value: Any = switch arguments[index] {
-    case .integer(let integer): integer
-    case .string(let string): string
-    case .boolean(let boolean): boolean
-    }
-    guard let typed = value as? Value else { throw TransitionEffectError.invalidRequest }
+    guard let typed = arguments[index].value as? Value else { throw TransitionEffectError.invalidRequest }
     return typed
 }
 
@@ -409,11 +405,11 @@ public func _systemDeliveryValue<Value>(_ arguments: [TransitionEffectObservatio
 
 /// The values one case of a model's `Output` carries, and how to read and compare them.
 public struct SystemOutputPayload<Value>: Sendable {
-    let decode: @Sendable ([TransitionEffectObservation.Argument]) throws -> Value
+    let decode: @Sendable ([OutputField]) throws -> Value
     let equal: @Sendable (Value, Value) -> Bool
 
     /// The case `wrap` of the output whose values are `arguments`.
-    public func output<Output>(_ arguments: [TransitionEffectObservation.Argument], _ wrap: (Value) -> Output) throws
+    public func output<Output>(_ arguments: [OutputField], _ wrap: (Value) -> Output) throws
         -> Output {
         wrap(try decode(arguments))
     }
@@ -466,5 +462,5 @@ public protocol _SystemOutputPayloadProbe {
 /// The name of a request without its argument labels, as a case of a model's `Output` is named.
 @_documentation(visibility: internal)
 public func _systemOutputName(_ request: TransitionEffectObservation) -> String {
-    String(request.signature.prefix { $0 != "(" })
+    request.baseName
 }

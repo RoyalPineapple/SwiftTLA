@@ -48,8 +48,15 @@ private struct DeclarationFacts {
             if case .nominalRecord(let name, _) = $0 { return name }
             return nil
         })
-        enums = types.enumNames
-        variants = types.enumNames.intersection(model.program.enums.variants.keys)
+        // An external output declaration can name a nested enum even when the action passes only nil or [].
+        let declared = model.program.enums
+        if model.surface.effectsType != nil {
+            enums = types.enumNames.union(declared.cases.keys)
+            variants = Set(declared.variants.keys)
+        } else {
+            enums = types.enumNames
+            variants = types.enumNames.intersection(declared.variants.keys)
+        }
         hasState = !model.program.layout.variables.isEmpty
         hasMachine = hasState || !model.program.behavior.actions.isEmpty
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget

@@ -269,7 +269,7 @@ extension SystemMachine {
             guard let token = TLAStateProjection.Token(validating: name) else {
                 throw TLAStateProjectionDiagnostic.invalidKey(path: name)
             }
-            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(snapshot.queues[position].map(\.formalValue))))
+            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(try snapshot.queues[position].map { try $0.formalValue })))
         }
         return try TLAStateProjection(validating: entries)
     }

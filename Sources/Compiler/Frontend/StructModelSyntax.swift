@@ -170,10 +170,7 @@ package struct StructModelSyntax {
     /// The claims of `role` the machine reads from the author's struct, in source order. Empty when the model keeps
     /// its generated claims.
     private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
-        let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
-        // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
-        guard !tokens.contains("wasOnlyRequest") else { return [] }
-        return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
+        properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if let method = property.declaration.as(FunctionDeclSyntax.self) {
                 return role == .actionConstraint ? (property.name, method.name.sourceIdentifierName) : nil
             }
@@ -600,8 +597,9 @@ package struct StructModelSyntax {
 
             private var effects: \(requests)._ModelBinding {
                 let _: \(requests).Declaration.Type = \(effectDeclaration).self
-                return .init(_requester: _swiftTLARequester)
+                return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
             }
+            var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }

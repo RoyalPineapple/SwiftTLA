@@ -28,7 +28,7 @@ extension ModelParser {
         try parser.registerHelperSignatures(helpers, forStructModel: true)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
         specification.preferredStart = authoredState.preferredStart
-        specification.observesTransitionEffects = input.observesTransitionEffects
+        specification.outputCases = input.effectBinding == nil ? nil : parser.outputCases
         if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.extremumDiagnostic ?? parser.enablednessDiagnostic
             ?? parser.linkedLibraryDiagnostic
             ?? specification.diagnostics.first { throw diagnostic }

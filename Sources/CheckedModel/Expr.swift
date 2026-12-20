@@ -15,7 +15,9 @@ public struct Expr: Hashable, Sendable {
         /// `nil`. Its type says which optional it is.
         case none
         /// A case of an enum, by its position in the enum's list. The type says which enum.
-        case enumCase(Int)
+        case enumCase(Int, [Expr])
+        case isCase(Expr, Int)
+        case caseField(Expr, Int, Int)
         /// `T.allCases`: every case, in the order written.
         case allCases
         /// `[a, b]` where a set is wanted, and where an array is.
@@ -75,9 +77,27 @@ public struct Expr: Hashable, Sendable {
         return Expr(.none, .optional(wrapped), span)
     }
 
-    public static func enumCase(_ declared: ModelType.Enumeration, _ index: Int, at span: SourceSpan) throws(Malformed) -> Expr {
+    public static func enumCase(_ declared: ModelType.Enumeration, _ index: Int, values: [Expr] = [], at span: SourceSpan) throws(Malformed) -> Expr {
         guard declared.cases.indices.contains(index) else { throw Malformed(description: "\(declared.name) has no case \(index)") }
-        return Expr(.enumCase(index), .enumeration(declared), span)
+        guard declared.cases[index].fields.map(\.type) == values.map(\.type) else {
+            throw Malformed(description: "Wrong arguments for \(declared.name).\(declared.cases[index].name)")
+        }
+        return Expr(.enumCase(index, values), .enumeration(declared), span)
+    }
+
+    public static func isCase(_ base: Expr, _ index: Int, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard case .enumeration(let family) = base.type, family.cases.indices.contains(index) else {
+            throw Malformed(description: "No such enum case")
+        }
+        return Expr(.isCase(base, index), .bool, span)
+    }
+
+    public static func caseField(_ base: Expr, _ index: Int, _ field: Int, at span: SourceSpan) throws(Malformed) -> Expr {
+        guard case .enumeration(let family) = base.type, family.cases.indices.contains(index),
+            family.cases[index].fields.indices.contains(field) else {
+            throw Malformed(description: "No such associated value")
+        }
+        return Expr(.caseField(base, index, field), family.cases[index].fields[field].type, span)
     }
 
     public static func allCases(_ declared: ModelType.Enumeration, at span: SourceSpan) -> Expr {

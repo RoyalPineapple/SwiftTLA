@@ -34,7 +34,7 @@ extension Model {
                 switch parameter.domain {
                 case .wholeType:
                     var finite = parameter.type == .bool
-                    if case .enumeration = parameter.type { finite = true }
+                    if case .enumeration(let type) = parameter.type { finite = !type.tagged }
                     try require(finite, "\(parameter.name.swift): only bool and an enum have a whole-type domain")
                 case .members(let members):
                     // A domain may read state and the parameters before it, not its own or later ones.
@@ -92,16 +92,17 @@ extension Model {
     private func check(_ expression: Expr, parameters: [ModelType]) throws(Expr.Malformed) {
         try require(!expression.type.hasNestedOptional, "an optional of an optional is outside the subset")
         switch expression.kind {
-        case .bool, .int, .string, .none, .enumCase, .allCases:
+        case .bool, .int, .string, .none, .allCases:
             break
         case .mapped(let variable, let keys, let value), .dictionaryFrom(let variable, let keys, let value):
             try check(keys, parameters: parameters)
             try check(value, parameters: parameters)
             let declared = locals.indices.contains(variable.index) ? locals[variable.index].type : nil
             try require(declared == keys.type.element, "bound variable \(variable.index) does not match \(keys.type)")
-        case .setLiteral(let elements), .arrayLiteral(let elements), .record(let elements), .dictionaryLiteral(let elements):
+        case .enumCase(_, let elements), .setLiteral(let elements), .arrayLiteral(let elements),
+             .record(let elements), .dictionaryLiteral(let elements):
             for element in elements { try check(element, parameters: parameters) }
-        case .recordField(let base, _):
+        case .isCase(let base, _), .caseField(let base, _, _), .recordField(let base, _):
             try check(base, parameters: parameters)
         case .recordWith(let base, _, let value):
             try check(base, parameters: parameters)
@@ -166,12 +167,13 @@ extension Expr {
     /// The parts this expression is built from, one level down.
     public var children: [Expr] {
         switch kind {
-        case .bool, .int, .string, .none, .enumCase, .allCases, .field, .constant, .setting, .parameter, .local: []
-        case .setLiteral(let parts), .arrayLiteral(let parts), .apply(_, let parts), .call(_, let parts), .record(let parts): parts
+        case .bool, .int, .string, .none, .allCases, .field, .constant, .setting, .parameter, .local: []
+        case .enumCase(_, let parts), .setLiteral(let parts), .arrayLiteral(let parts),
+             .apply(_, let parts), .call(_, let parts), .record(let parts): parts
         case .dictionaryLiteral(let parts): parts
         case .dictionaryFrom(_, let keys, let value), .mapped(_, let keys, let value): [keys, value]
         case .binding(_, let value, let body): [value, body]
-        case .recordField(let base, _): [base]
+        case .isCase(let base, _), .caseField(let base, _, _), .recordField(let base, _): [base]
         case .recordWith(let base, _, let value): [base, value]
         case .conditional(let condition, let yes, let no): [condition, yes, no]
         case .quantified(_, _, let collection, let body): [collection, body]
