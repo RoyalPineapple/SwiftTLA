@@ -1,0 +1,167 @@
+[
+  {
+    "name": "exact-01",
+    "ids": "stale-shrink stale-shrink-v6-wait-2x stale-shrink-v3-cascade stale-shrink-v6-too-short specification-refinement-abstract specification-refinement-bad specification-refinement-good turing-paxos-consensus ap-hour-clock-composing ap-hour-clock-liveness ap-channel ap-channel-composing ap-channel-fifo ap-missionaries-and-cannibals mc-die-harder missionaries-and-cannibals",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-02",
+    "ids": "mc-die-hardest die-hardest-global-freeze die-hardest-parallel die-hardest-parallel-freeze ap-die-harder echo-mc acp-nb acp-nb-wrong acp-sb two-phase-btm transaction-two-phase tcommit simple-allocator paxos-mc-consensus btree-kvstore allocator-refinement",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-03",
+    "ids": "scheduling-allocator voucher-life-cycle byzpaxos-consensus spanning token-ring auxiliary-lock peterson-safety peterson-published auxiliary-lockhs binary-search quicksort find-highest least-circular-substring-small least-circular-substring-medium fork-ordering fork-ordering-animation",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-04",
+    "ids": "dining-philosophers ap-dining-philosophers hour-clock ap-hour-clock ap-hour-clock-2 die-hard elevator-safety-small elevator-liveness-medium coffee-can-100 cigarette-smokers ap-cigarette-smokers coffee-can-1000 coffee-can-ap queens-four n-queens-four asynch-interface",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-05",
+    "ids": "ap-asynch-interface channel bakery majority kvsnap string-literals action-references sums-even-0 game-of-life-0 two-phase-0 teaching-simple-5 teaching-simple-regular-8 chameneos-0 stones-0 prisoners-0 prisoners-single-switch-0",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-06",
+    "ids": "prisoners-single-switch-1 prisoners-single-switch-2 prisoners-single-switch-3 ap-barrier barrier ap-readers-writers readers-writers single-lane-bridge-0 chang-roberts-mc chang-roberts-ap moving-cat-even moving-cat-odd moving-cat-ap ewd840-0 ewd840-ap ewd998-async",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-07",
+    "ids": "sync-termination-detection-0 sync-termination-detection-ap voucher-issue voucher-cancel voucher-redeem voucher-transfer barriers ap-live-hour-clock span-tree span-tree-four span-tree-five ab-correctness mc-inner-fifo ap-span-tree mc-alternating-bit mc-inner-serial",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-08",
+    "ids": "mc-internal-memory mc-live-internal-memory simple-math-0 print-values-0 published-hour-clock-2 ap-mc-inner-fifo ap-spanning glowing-clean glowing-ap-clean glowing-stages glowing-ap-stages glowing-product ap-tcommit ap-token-ring turing-paxos-voting turing-paxos-tiny",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-09",
+    "ids": "car-talk-puzzle-1 car-talk-puzzle-2 ap-acp-sb turing-paxos-small byzpaxos-voteproof ap-german-control ap-german-mutex ap-german-data disruptor-spmc disruptor-mpmc disruptor-mpmc-liveliness sliding-puzzles slush-small hanoi-five ap-flash-mutex flash-mutex",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-10",
+    "ids": "german-control german-data german-mutex tcp-mctcp nano-small nano-medium mc-reachable ap-par-reach multipaxos-smr-multipaxos-mc-small mc-par-reach bcastbyz-bcastbyz bcastbyz-bcastbyznobcast yoyo-mcyoyonopruning yoyo-mcyoyopruning cf1s-folklore-cf1s-folklore mc-lamport-mutex",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-11",
+    "ids": "ewd998-ewd998small nbacg-guer01-nbacg-guer01 ap-nbacg-guer01 nbacc-ray97-nbacc-ray97 paxos-mcvoting paxos-mcpaxos transaction-commit-paxoscommit keyvaluestore-mckvsnap ap-bcastfolklore bcastfolklore yoyo-all-graphs dag-consensus-blockdagtest sailfish-1 tlc-test-graphs misra-reachability-all btree-bounded",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "exact-12",
+    "ids": "mc-write-through-cache ewd998-chan-0 ewd687a-counters",
+    "flags": "--comparison exact"
+  },
+  {
+    "name": "coffee-can-3000",
+    "ids": "coffee-can-3000",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "boulanger",
+    "ids": "boulanger",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "ewd840-anim-0",
+    "ids": "ewd840-anim-0",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "ewd840-json-0",
+    "ids": "ewd840-json-0",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "dijkstra-mutex-0",
+    "ids": "dijkstra-mutex-0",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "dijkstra-mutex-1",
+    "ids": "dijkstra-mutex-1",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "slush-medium",
+    "ids": "slush-medium",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "bosco-bosco",
+    "ids": "bosco-bosco",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "bosco-apbosco",
+    "ids": "bosco-apbosco",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "keyvaluestore-mckvssafetymedium",
+    "ids": "keyvaluestore-mckvssafetymedium",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "keyvaluestore-mckvssafetysmall",
+    "ids": "keyvaluestore-mckvssafetysmall",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "simplifiedfastpaxos-paxos",
+    "ids": "simplifiedfastpaxos-paxos",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "elevator-liveness-large",
+    "ids": "elevator-liveness-large",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "elevator-safety-large",
+    "ids": "elevator-safety-large",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "elevator-safety-medium",
+    "ids": "elevator-safety-medium",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "checkpoint-coordination",
+    "ids": "checkpoint-coordination",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "checkpoint-coordination-failure",
+    "ids": "checkpoint-coordination-failure",
+    "flags": "--comparison default"
+  },
+  {
+    "name": "keyvaluestore-mckvssafetylarge",
+    "ids": "keyvaluestore-mckvssafetylarge",
+    "flags": "--prefix"
+  },
+  {
+    "name": "sailfish-2",
+    "ids": "sailfish-2",
+    "flags": "--prefix"
+  },
+  {
+    "name": "slush-large",
+    "ids": "slush-large",
+    "flags": "--prefix"
+  },
+  {
+    "name": "tlc-test-mc-reachability",
+    "ids": "tlc-test-mc-reachability",
+    "flags": "--prefix"
+  }
+]
