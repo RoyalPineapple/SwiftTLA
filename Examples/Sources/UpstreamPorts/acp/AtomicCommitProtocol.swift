@@ -80,7 +80,7 @@ package struct AtomicCommitProtocolModel {
     var abort: Decision { Self.abortDecision(stringTags) }
     var notsent: Decision { Self.unsentDecision(stringTags) }
     var collecting: Bool { coordinator.alive && coordinator.decision == undecided }
-    var allRequested: Bool { participants.allSatisfy { member in coordinator.request[member] } }
+    var allRequested: Bool { coordinator.request.values.allSatisfy { $0 } }
 
     init(participants: Set<Member>, stringTags: Bool) {
         self.participants = participants
@@ -139,8 +139,8 @@ package struct AtomicCommitProtocolModel {
     }
     @TLAName("makeDecision") @Action mutating func decideFromVotes() throws {
         try #when(collecting)
-        try #when(participants.allSatisfy { member in coordinator.vote[member] != waiting })
-        if participants.allSatisfy({ member in coordinator.vote[member] == yes }) {
+        try #when(!coordinator.vote.values.contains(waiting))
+        if coordinator.vote.values.allSatisfy({ $0 == yes }) {
             coordinator.decision = commit
         } else {
             coordinator.decision = abort
@@ -193,14 +193,16 @@ package struct AtomicCommitProtocolModel {
     }
 
     @TLAName("TypeInv") @Invariant var typeInvariant: Bool {
-        Set(participant.keys) == participants && participants.allSatisfy { member in
-            Set([yes, no]).contains(participant[member].vote)
-                && Set([undecided, commit, abort]).contains(participant[member].decision)
-        } && Set(coordinator.request.keys) == participants && Set(coordinator.vote.keys) == participants
-            && Set(coordinator.broadcast.keys) == participants && participants.allSatisfy { member in
-                Set([waiting, yes, no]).contains(coordinator.vote[member])
-                    && Set([commit, abort, notsent]).contains(coordinator.broadcast[member])
-            }
-            && Set([commit, abort, undecided]).contains(coordinator.decision)
+        let decisions = Set([undecided, commit, abort])
+        let votes = Set([yes, no])
+        let replies = Set([commit, abort, notsent])
+        return Set(participant.keys) == participants && participant.values.allSatisfy { member in
+            votes.contains(member.vote) && decisions.contains(member.decision)
+        } && Set(coordinator.request.keys) == participants
+            && Set(coordinator.vote.keys) == participants
+            && coordinator.vote.values.allSatisfy { $0 == waiting || votes.contains($0) }
+            && Set(coordinator.broadcast.keys) == participants
+            && coordinator.broadcast.values.allSatisfy { replies.contains($0) }
+            && decisions.contains(coordinator.decision)
     }
 }

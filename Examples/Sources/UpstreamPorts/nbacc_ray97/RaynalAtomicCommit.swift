@@ -10,7 +10,6 @@ package struct RaynalAtomicCommitModel {
         case yes = "YES", no = "NO"
     }
 
-    /// A vote message: the process that sent it and its vote.
     package struct Message: Hashable, Sendable {
         package let process: Int
         package let vote: Vote
@@ -34,23 +33,19 @@ package struct RaynalAtomicCommitModel {
     init(processCount: Int) {
         self.processCount = processCount
         phases = #anyOf(TotalMap.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
-        inboxes = TotalMap(keys: 1...processCount) { process in Set<Message>() }
+        inboxes = TotalMap(keys: 1...processCount, repeating: Set<Message>())
         suspectsFailure = #anyOf(TotalMap.all(from: 1...processCount, to: [true, false]))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }
     var crashed: Set<Int> { Set(processes.filter { phases[$0] == .crash }) }
-    var messages: Set<Message> {
-        Set(processes.flatMap { process in [Message(process: process, vote: Vote.yes), Message(process: process, vote: Vote.no)] })
-    }
-
     @Assumption var validProcessCount: Bool { processCount >= 0 }
 
     @TLAName("Step") @Action mutating func advance(@In(\Self.processes) process: Int) throws {
         let phase = phases[process]
         let previouslyReceived = inboxes[process]
         let suspected = try #oneOf([true, false])
-        let incoming = try #oneOf(Set.all(subsetsOf: sent))
+        let incoming = try #oneOf(Set.all(subsetsOf: sent.subtracting(previouslyReceived)))
         let received = previouslyReceived.union(incoming)
         let move = try #oneOf(Move.allCases)
         switch move {
@@ -67,9 +62,7 @@ package struct RaynalAtomicCommitModel {
             sent.insert(Message(process: process, vote: Vote.no))
         case .abort:
             // A NO vote is read from the old inbox. The YES test below uses the new inbox.
-            try #when(phase == .sent && (suspected || processes.contains { sender in
-                previouslyReceived.contains(Message(process: sender, vote: Vote.no))
-            }))
+            try #when(phase == .sent && (suspected || previouslyReceived.contains { $0.vote == .no }))
             phases[process] = .abort
         case .commit:
             try #when(phase == .sent && !suspected && processes.allSatisfy { sender in
@@ -86,8 +79,9 @@ package struct RaynalAtomicCommitModel {
     @Fairness var progress: FairnessRule<Action> { .weak(.next, on: phases, preserving: crashed) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
-        sent.isSubset(of: messages)
-            && Set(phases.keys) == Set(processes) && Set(inboxes.keys) == Set(processes) && Set(suspectsFailure.keys) == Set(processes)
-            && processes.allSatisfy { process in inboxes[process].isSubset(of: messages) }
+        let members = Set(processes)
+        return Set(phases.keys) == members && Set(inboxes.keys) == members && Set(suspectsFailure.keys) == members
+            && sent.allSatisfy { members.contains($0.process) }
+            && inboxes.values.allSatisfy { inbox in inbox.allSatisfy { members.contains($0.process) } }
     }
 }
