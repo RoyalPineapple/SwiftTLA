@@ -117,10 +117,12 @@ package struct WriteThroughCacheModel {
         TotalMap(keys: addresses) { a in latestValue(a, queue, writes, memory) }
     }
 
-    var omem: TotalMap<Atom, Atom> { Self.projectedMemory(addresses, queue, writes, memory) }
-    var octl: TotalMap<Atom, String> {
+    static func projectedPhase(_ phase: TotalMap<Atom, Phase>) -> TotalMap<Atom, String> {
         phase.mapValues { state in state == .ready ? "rdy" : (state == .done ? "done" : "busy") }
     }
+
+    var omem: TotalMap<Atom, Atom> { Self.projectedMemory(addresses, queue, writes, memory) }
+    var octl: TotalMap<Atom, String> { Self.projectedPhase(phase) }
 
     @TLAName("Req") @Action mutating func request(@In(\Self.processes) p: Atom) throws {
         try #when(phase[p] == .ready)
@@ -224,7 +226,7 @@ package struct WriteThroughCacheModel {
     @TLAName("LM_Inner_TypeInvariant") @Invariant var innerTypeInvariant: Bool {
         Set(omem.keys) == addresses && addresses.allSatisfy { a in values.contains(omem[a]) }
             && Set(octl.keys) == processes && bufferOK
-            && processes.allSatisfy { p in Set(["rdy", "busy", "done"]).contains(octl[p]) }
+            && octl.values.allSatisfy { $0 == "rdy" || $0 == "busy" || $0 == "done" }
     }
 
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)
