@@ -1,0 +1,33 @@
+name: Temporary regenerate 522 after 523
+on:
+  push:
+    branches: [codex/522-engine-generation-523]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: eb3534e39e33a7eb22fd2a59eb4794c5f4c1e333
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: 522-engine-generation-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
+      - run: scripts/generate-engine-machines.sh
+      - name: Record regenerated machines
+        run: |
+          git diff --check
+          git diff --name-only
+          git rev-parse HEAD > revision.txt
+          tar -czf engine-machines.tar.gz Sources/SwiftTLA/Engine revision.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: regenerated-engine-machines
+          path: engine-machines.tar.gz
+          if-no-files-found: error
+          retention-days: 7
