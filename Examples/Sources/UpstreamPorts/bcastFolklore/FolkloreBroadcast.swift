@@ -51,18 +51,18 @@ package struct FolkloreBroadcastModel {
     }
 
     @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
-        try #when(correct.contains(process) && phases[process] != .cr)
-        let inbox = inboxes[process]
-        let arrivals = try #oneOf(Set.all(subsetsOf: sent.subtracting(inbox)))
-        let received = inbox.union(arrivals)
         let phase = phases[process]
-        let canAccept = phase == .v1 || (phase == .v0 && !received.isEmpty)
-        let move = try #oneOf(Move.allCases.filter { move in
-            move == .receiveOnly || (move == .accept && canAccept) || (move == .crash && crashes < faultLimit)
-        })
-        inboxes[process] = received
+        try #when(correct.contains(process) && phase != .cr)
+        let move = try #oneOf(Move.allCases)
+        try #when(move != .crash || crashes < faultLimit)
+        try #when(move != .accept || phase == .v0 || phase == .v1)
+
+        let missing = sent.subtracting(inboxes[process])
+        let arrivals = try #oneOf(Set.all(subsetsOf: missing))
+        inboxes[process].formUnion(arrivals)
         switch move {
         case .accept:
+            try #when(phase == .v1 || !inboxes[process].isEmpty)
             phases[process] = .ac
             sent.insert(Message(sender: process, kind: MessageKind.echo))
         case .crash:

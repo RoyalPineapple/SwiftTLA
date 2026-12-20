@@ -1,10 +1,19 @@
 import PortRegistry
+import PortTestScope
 import SwiftTLA
 import Testing
-import UpstreamParity
+@testable import UpstreamParity
 import UpstreamPorts
 
+@Suite(PublishedPortsScope())
 struct BroadcastAndConsensusTests {
+    @Test func bothDeliveryProtocolsExportTheirChecks() throws {
+        let broadcast = try renderCorpusValidation(FolkloreBroadcastChecks.upstream.request)
+        let consensus = try renderCorpusValidation(BoscoChecks.fourProcesses.request)
+        #expect(Set(broadcast.checkNames) == ["TypeOK", "UnforgLtl", "CorrLtl", "RelayLtl", "ReliableChan"])
+        #expect(Set(consensus.checkNames) == ["TypeOK", "Lemma3_0", "Lemma3_1", "Lemma4_0", "Lemma4_1"])
+    }
+
     @Test func receiveCanRelayAnEchoOrCrash() throws {
         let start = try #require(FolkloreBroadcastChecks.threeProcesses.request.initialMachines().first {
             $0.state.phases[1] == .v1 && $0.state.phases[2] == .v0 && $0.state.phases[3] == .v0
