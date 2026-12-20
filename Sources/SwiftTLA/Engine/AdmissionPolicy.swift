@@ -717,6 +717,9 @@ package struct AdmissionPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.viewFirst, AdmissionPolicy.Machine._nativeFormalVisit14)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["decide": .init(file: "AdmissionPolicy.swift", line: 146, column: 5, endLine: 158, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

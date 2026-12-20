@@ -591,6 +591,13 @@ package struct ReplayControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.verdict, ReplayControl.Machine._nativeFormalVisit18)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["answerBranch": .init(file: "ReplayControl.swift", line: 82, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+                "answerConfiguration": .init(file: "ReplayControl.swift", line: 107, column: 5, endLine: 117, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+                "answerDispatch": .init(file: "ReplayControl.swift", line: 95, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+                "answerShape": .init(file: "ReplayControl.swift", line: 70, column: 5, endLine: 80, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
+                "answerSnapshot": .init(file: "ReplayControl.swift", line: 119, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

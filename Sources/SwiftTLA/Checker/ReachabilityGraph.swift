@@ -20,6 +20,10 @@ public protocol StateMachine: Sendable {
     func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool
     /// Reconstructs an independently sampled initial state at the formal JSON boundary.
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
+    @_documentation(visibility: internal)
+    static var _actionLocations: [String: AuthoredBranchLocation] { get }
+    @_documentation(visibility: internal)
+    func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
@@ -147,6 +151,10 @@ extension StateMachine {
                                           unfinishedProcess: unfinished)
     }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
+    public static var _actionLocations: [String: AuthoredBranchLocation] { [:] }
+
+    public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? { nil }
+
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
     public static var stateConstraintNames: [String] { [] }
@@ -1119,7 +1127,7 @@ public struct PublicFairCycleReplayEvidence<Machine: PublicDispatchMachine>: Sen
 
 extension ReachabilityGraph where Machine: PublicDispatchMachine {
     /// Replays the checked fair prefix and one cycle on the supplied machine, including the closing edge.
-    /// Returns nil when a fair cycle or its enabledness evidence is unavailable. Explicit actions perform public sends.
+    /// Returns nil when a fair cycle or its enabledness evidence is unavailable. Explicit actions call public `step`.
     public func replayFairCycle(for property: Machine.Property, from start: Machine) throws -> PublicFairCycleReplayEvidence<Machine>? {
         guard let analysis = temporalResults[property], analysis.status == .violated,
               analysis.reason == .violatingFairLasso, let witness = analysis.witness, fairnessFailure == nil,
@@ -1134,30 +1142,21 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
     ) throws -> Machine {
         // A0 → B1 → terminal A2 looks cyclic under VIEW. Require the complete closing snapshot and replay the closing edge.
         // [Compiler invariants](../../SwiftTLACompiler/README.md#concrete-replay)
-        guard let initial = witness.prefix.first, let cycleStart = witness.cycle.first,
+        guard !witness.prefix.isEmpty, let cycleStart = witness.cycle.first,
               witness.prefixActions.count == witness.prefix.count - 1,
               !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,
               witness.prefix.last == cycleStart, witness.cycle.last == cycleStart else {
             throw CounterexampleReplayError.malformedTrace(step: 0)
         }
-        guard start.hasSameConfiguration(as: machine) else { throw CounterexampleReplayError.configurationMismatch(step: 0) }
-        guard start.snapshot == initial else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
-
         var current = start
-        var step = 0
-        func replay(_ actions: [Machine.Action?], arrivingAt snapshots: ArraySlice<Machine.Snapshot>) throws {
-            for (action, expected) in zip(actions, snapshots) {
-                try Task.checkCancellation()
-                step += 1
-                if let action { try applyReplayAction(action, to: &current, step: step) { try $0.step($1) } }
-                guard current.hasSameConfiguration(as: machine) else {
-                    throw CounterexampleReplayError.configurationMismatch(step: step)
-                }
-                guard current.snapshot == expected else { throw CounterexampleReplayError.snapshotMismatch(step: step) }
-            }
+        let prefix = witness.prefixActions.count
+        try current.replaySteps(configuration: machine, count: 1 + prefix + witness.cycleActions.count,
+                                hasCommand: { $0 > 0 }, action: { _, index in
+            index <= prefix ? witness.prefixActions[index - 1] : witness.cycleActions[index - prefix - 1]
+        }, applying: { machine, action, _ in try machine.step(action) }) { machine, _, _, index in
+            let expected = index <= prefix ? witness.prefix[index] : witness.cycle[index - prefix]
+            return machine.snapshot == expected
         }
-        try replay(witness.prefixActions, arrivingAt: witness.prefix.dropFirst())
-        try replay(witness.cycleActions, arrivingAt: witness.cycle.dropFirst())
         return current
     }
 }

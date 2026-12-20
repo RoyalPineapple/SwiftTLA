@@ -412,6 +412,10 @@ package struct ExactExplorationVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "ExactExplorationVerdict.swift", line: 90, column: 5, endLine: 90, endColumn: 71, fileID: "SwiftTLA/ExactExplorationVerdict.swift"),
+                "assess": .init(file: "ExactExplorationVerdict.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

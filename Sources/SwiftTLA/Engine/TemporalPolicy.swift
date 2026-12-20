@@ -847,6 +847,10 @@ package struct TemporalPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.shape, TemporalPolicy.Machine._nativeFormalVisit37)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "TemporalPolicy.swift", line: 169, column: 5, endLine: 169, endColumn: 71, fileID: "SwiftTLA/TemporalPolicy.swift"),
+                "decide": .init(file: "TemporalPolicy.swift", line: 156, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/TemporalPolicy.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

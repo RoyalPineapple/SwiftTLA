@@ -1,0 +1,101 @@
+/// A replay starts at the checked initial state, even when the model declares several.
+package struct SystemReplay<Spec: SystemSpecification>: Sendable {
+    package typealias Machine = SystemMachine<Spec>
+    package let start: Machine
+    let turns: [RecordedTurn]
+    let cycleStart: Int?
+    let property: Spec.Property
+
+    package init(configuration: Spec.Configuration, turns: [RecordedTurn], cycleStart: Int?, property: Spec.Property) throws {
+        guard let first = turns.first, first.call == nil else { throw CounterexampleReplayError.malformedTrace(step: 0) }
+        guard try first.configuration == configuration.formalParameters().entries.map(RecordedTurn.Field.init) else {
+            throw CounterexampleReplayError.configurationMismatch(step: 0)
+        }
+        let starts = try Machine.initialMachines(configuration: configuration).filter {
+            try $0._recordedTurn(nil, from: nil, to: $0.snapshot) == first
+        }
+        guard let start = starts.first, starts.allSatisfy({ $0.snapshot == start.snapshot }) else {
+            throw CounterexampleReplayError.snapshotMismatch(step: 0)
+        }
+        if let cycleStart, !(0..<(turns.count - 1)).contains(cycleStart) {
+            throw CounterexampleReplayError.malformedTrace(step: 0)
+        }
+        self.start = start
+        self.turns = turns
+        self.cycleStart = cycleStart
+        self.property = property
+    }
+
+    private func action(on machine: Machine, at index: Int) throws -> Spec.Action? {
+        guard let call = turns[index].call else {
+            guard let cycleStart, index > cycleStart else { throw CounterexampleReplayError.malformedTrace(step: index) }
+            return nil
+        }
+        let matches = try Set(machine.actionCandidates().filter { try machine.formalCall(for: $0) == call })
+        guard let selected = matches.first else { throw CounterexampleReplayError.disabledAction(step: index) }
+        guard matches.count == 1 else { throw CounterexampleReplayError.ambiguousAction(step: index) }
+        return selected
+    }
+
+    /// Choose only among outcomes of the real turn. A choice can have one recorded arrival even when
+    /// the application would have to refuse an ambiguous action.
+    private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws {
+        var outcomes = try machine._liveInputOutcomes(action)
+        if outcomes.count > 1 {
+            let expected = turns[index]
+            outcomes = try outcomes.filter {
+                try $0.machine._recordedTurn(action, from: machine.snapshot, to: $0.machine.snapshot) == expected
+            }
+            guard !outcomes.isEmpty else { throw CounterexampleReplayError.snapshotMismatch(step: index) }
+        }
+        let outcome = try MachineRun<Machine>.only(outcomes)
+        for request in outcome.requests { _ = try Machine._liveOutput(request) }
+        machine = outcome.machine
+    }
+
+    package func run(_ machine: inout Machine) throws {
+        var path: [Machine.Snapshot] = []
+        let last = turns.count - 1
+        try machine.replaySteps(configuration: start, count: turns.count, hasCommand: { $0 > 0 },
+                                action: action, applying: take) { current, before, action, index in
+            guard let actual = try current._recordedTurn(action, from: before, to: current.snapshot),
+                  actual.events == turns[index].events, actual.call == turns[index].call else {
+                throw CounterexampleReplayError.turnMismatch(step: index)
+            }
+            path.append(current.snapshot)
+            return actual.state == turns[index].state
+        }
+        if let cycleStart, path[cycleStart] != machine.snapshot {
+            throw CounterexampleReplayError.snapshotMismatch(step: last)
+        }
+        if let formula = try start.temporalProperties(checking: [property])[property] {
+            guard try violates(formula, on: path) else { throw CounterexampleReplayError.findingMismatch(step: last) }
+        } else {
+            guard cycleStart == nil,
+                  try machine.violatedInvariants(checking: [property], atLevel: turns.count).contains(property) else {
+                throw CounterexampleReplayError.findingMismatch(step: last)
+            }
+        }
+    }
+
+    /// Check the formula on this path only. Positions distinguish repeated visits to a state.
+    /// Require progress along the recorded edges so implicit stuttering cannot replace the loop.
+    /// The original check supplies the fairness verdict for the recorded schedule.
+    private func violates(_ formula: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>,
+                          on path: [SystemSnapshot]) throws -> Bool {
+        let count = cycleStart == nil ? path.count : path.count - 1
+        var edges = [Int: [GraphEdge<Int, Int>]]()
+        for index in 0..<count {
+            guard let next = index + 1 < count ? index + 1 : cycleStart else { break }
+            edges[index] = [.init(source: index, action: index, target: next)]
+        }
+        let checker = LivenessChecker<Int, Int, Int>(states: Set(0..<count), transitions: edges,
+            fairness: [(scope: 0, isStrong: false)], matches: { _, _ in true }, changes: { _, _, _ in true },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        let indexed = formula.map { predicate -> @Sendable (Int, Int) throws -> Bool in
+            { try predicate(path[$0], path[$1]) }
+        }
+        return try checker.analyze(indexed, initialStates: [0], checkSafetyPrefixes: cycleStart == nil,
+                                   renderScope: { _ in "recorded step" }).status == .violated
+    }
+}

@@ -31,6 +31,8 @@ package struct GeneratedSurface: Sendable {
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
+    /// The Swift method of each action or process turn.
+    package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?

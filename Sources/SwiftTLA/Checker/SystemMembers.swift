@@ -165,6 +165,9 @@ public protocol SystemSpecification: Sendable {
     /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
     static func output(_ request: TransitionEffectObservation) throws -> Output
     static var members: [SystemMember<Self>] { get }
+    /// Source information used only when explaining a counterexample.
+    static var _outputSites: [SystemOutputSite<Self>] { get }
+    static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
@@ -245,14 +248,19 @@ extension SystemSpecification {
         let models = SystemModels(members: states, configuration: configuration)
         var steps: [SystemBoxStep] = []
         try _forEachAuthoredSuccessor(of: requesting(load(models), base: 0), body, requests: { next, made in
-            let stored = try store(next, into: models)
-            for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
-                steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
-                    SystemBoxState(box: $0.offset, member: $0.element)
-                }, requests: absorbed.requests))
-            }
+            try appendSteps(next, made, models, to: &steps)
         })
         return steps
+    }
+
+    @inline(__always)
+    static func appendSteps(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, to steps: inout [SystemBoxStep]) throws {
+        let stored = try store(next, into: models)
+        for absorbed in try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
+            steps.append(SystemBoxStep(members: absorbed.members.enumerated().map {
+                SystemBoxState(box: $0.offset, member: $0.element)
+            }, requests: absorbed.requests))
+        }
     }
 
     /// The requests `made` by the boxes of one step, each marked as `requesting` marks it: a request of a box, or one
@@ -264,7 +272,10 @@ extension SystemSpecification {
         var inside: [Int: [(mark: Int, request: TransitionEffectObservation)]] = [:]
         for request in made {
             let (box, rest) = SystemRequestMarks.split(request.mark)
-            guard stored.indices.contains(box) else { throw SystemMachineError.requestInsideWiredMember }
+            // A stateless parent can send from a handler without occupying a stored box.
+            guard stored.indices.contains(box) || (rest == 0 && box == stored.count && wires.contains { $0.sender == box }) else {
+                throw SystemMachineError.requestInsideWiredMember
+            }
             if rest == 0 {
                 requests.append(SystemBoxRequest(box: box, request: request.request))
             } else {
@@ -725,7 +736,11 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let dropped: Set<String>
     /// Whether the wire carries the effect `name` of its sender. An output no wire carries is dropped.
     func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? !dropped.contains(name) }
-    let receiver: Int
+    /// Each wire connects a linked member with its parent. The parent may have no stored box.
+    let linkedMember: Int
+    func senderRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? members[linkedMember].role : "self" }
+    func receiverRole(in members: [SystemMember<Spec>]) -> String { carried == nil ? "self" : members[linkedMember].role }
+
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
     let delivery: Spec.Action
@@ -743,12 +758,12 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
     /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
     /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
     public init<Receiver: SystemMemberMachine>(
-        sendingTo receiver: Int, _: Receiver.Type, role: String, capacity: Int, delivery: Spec.Action
+        sendingTo receiver: Int, _: Receiver.Type, from sender: Int, role: String, capacity: Int, delivery: Spec.Action
     ) {
-        sender = 0
+        self.sender = sender
         carried = LinkedDoorSend.effectName(role)
         dropped = []
-        self.receiver = receiver
+        linkedMember = receiver
         self.capacity = capacity
         self.delivery = delivery
         deliver = { states, configuration, message in
@@ -768,7 +783,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         self.sender = sender
         carried = nil
         self.dropped = dropped
-        receiver = 0
+        linkedMember = sender
         self.capacity = capacity
         self.delivery = delivery
         deliver = { states, configuration, message in

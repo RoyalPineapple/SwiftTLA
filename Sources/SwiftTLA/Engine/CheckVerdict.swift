@@ -733,6 +733,11 @@ package struct CheckVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.unknown, CheckVerdict.Machine._nativeFormalVisit6)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "CheckVerdict.swift", line: 146, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
+                "finish": .init(file: "CheckVerdict.swift", line: 137, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
+                "record": .init(file: "CheckVerdict.swift", line: 121, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

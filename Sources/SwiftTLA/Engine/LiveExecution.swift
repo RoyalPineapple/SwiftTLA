@@ -537,6 +537,12 @@ package struct LiveExecution {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, LiveExecution.Machine._nativeFormalVisit6)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["begin": .init(file: "LiveExecution.swift", line: 77, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+                "commit": .init(file: "LiveExecution.swift", line: 84, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+                "fail": .init(file: "LiveExecution.swift", line: 94, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
+                "finish": .init(file: "LiveExecution.swift", line: 89, column: 5, endLine: 92, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

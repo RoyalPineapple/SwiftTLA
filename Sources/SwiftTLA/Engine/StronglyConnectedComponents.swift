@@ -770,6 +770,15 @@ package struct StronglyConnectedComponents {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.top, StronglyConnectedComponents.Machine._nativeFormalVisit2)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "StronglyConnectedComponents.swift", line: 209, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "discover": .init(file: "StronglyConnectedComponents.swift", line: 139, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "finish": .init(file: "StronglyConnectedComponents.swift", line: 134, column: 5, endLine: 137, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "leave": .init(file: "StronglyConnectedComponents.swift", line: 192, column: 5, endLine: 206, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "nextRoot": .init(file: "StronglyConnectedComponents.swift", line: 121, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "pop": .init(file: "StronglyConnectedComponents.swift", line: 177, column: 5, endLine: 190, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                "scan": .init(file: "StronglyConnectedComponents.swift", line: 152, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

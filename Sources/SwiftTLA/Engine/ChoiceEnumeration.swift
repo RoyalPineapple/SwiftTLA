@@ -467,6 +467,11 @@ package struct ChoiceEnumeration {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.taken, ChoiceEnumeration.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "ChoiceEnumeration.swift", line: 158, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+                "ask": .init(file: "ChoiceEnumeration.swift", line: 128, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift"),
+                "endRun": .init(file: "ChoiceEnumeration.swift", line: 141, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/ChoiceEnumeration.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

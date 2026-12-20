@@ -533,6 +533,15 @@ package struct CandidateIndex {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.slots, CandidateIndex.Machine._nativeFormalVisit3)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "CandidateIndex.swift", line: 189, column: 5, endLine: 189, endColumn: 77, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "append": .init(file: "CandidateIndex.swift", line: 143, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "begin": .init(file: "CandidateIndex.swift", line: 98, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "place": .init(file: "CandidateIndex.swift", line: 172, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "probe": .init(file: "CandidateIndex.swift", line: 131, column: 5, endLine: 141, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "rebuild": .init(file: "CandidateIndex.swift", line: 162, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift"),
+                "scan": .init(file: "CandidateIndex.swift", line: 119, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/CandidateIndex.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

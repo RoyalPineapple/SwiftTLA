@@ -519,6 +519,10 @@ package struct TemporalEvidence {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
             return true
         }
+        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+            ["Terminating": .init(file: "TemporalEvidence.swift", line: 100, column: 5, endLine: 100, endColumn: 71, fileID: "SwiftTLA/TemporalEvidence.swift"),
+                "decide": .init(file: "TemporalEvidence.swift", line: 89, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift")]
+        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
