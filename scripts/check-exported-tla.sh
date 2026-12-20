@@ -30,11 +30,13 @@ fi
 JAVA="${JAVA:-java}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+# A refinement can INSTANCE any exported module, including one checked later.
+cp "$EXPORTED"/*.tla "$WORK/"
 failed=0
 checked=0
 while read -r name verdict detail; do
     case "$name" in ''|'#'*) continue ;; esac
-    cp "$EXPORTED/$name.tla" "$EXPORTED/$name.cfg" "$WORK/"
+    cp "$EXPORTED/$name.cfg" "$WORK/"
     log="$WORK/$name.log"
     (cd "$WORK" && "$JAVA" -cp "$TLC_JAR" tlc2.TLC -workers 1 -config "$name.cfg" "$name.tla" > "$log" 2>&1) || true
     if grep -q "Model checking completed. No error has been found." "$log"; then
