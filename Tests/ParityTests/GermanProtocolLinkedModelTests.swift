@@ -1,3 +1,4 @@
+import GermanProtocolTypes
 import PortTestScope
 import PortRegistry
 import SwiftTLA
@@ -34,5 +35,26 @@ struct GermanProtocolLinkedModelTests {
         #expect(outgoing.count == 2)
         #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestShared })
         #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestExclusive })
+    }
+
+    @Test func exclusiveOwnershipRequiresEveryOtherCacheToBeInvalid() throws {
+        let scenario = try APGermanControlChecks.mcGermanControl.request
+        let start = try #require(scenario.initialMachines().first)
+        let initial = start.state
+        for first in [CacheState.invalid, .shared, .exclusive] {
+            for second in [CacheState.invalid, .shared, .exclusive] {
+                let state = APGermanControlModel.State(
+                    cache: TotalMap([.n1: first, .n2: second]),
+                    requestChannel: initial.requestChannel, responseChannel: initial.responseChannel,
+                    acknowledgementChannel: initial.acknowledgementChannel,
+                    awaitingInvalidation: initial.awaitingInvalidation, sharers: initial.sharers,
+                    exclusiveGranted: initial.exclusiveGranted, currentCommand: initial.currentCommand,
+                    requester: initial.requester)
+                let machine = try APGermanControlModel.Machine.makeMachine(state, configuration: scenario.configuration)
+                let conflicts = (first == .exclusive && second != .invalid) || (second == .exclusive && first != .invalid)
+                let violations = try machine.violatedInvariants(checking: [.Coherence], atLevel: 1)
+                #expect(violations.contains(.Coherence) == conflicts)
+            }
+        }
     }
 }
