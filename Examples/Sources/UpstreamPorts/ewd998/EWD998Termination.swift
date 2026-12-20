@@ -20,7 +20,7 @@ package struct EWD998TerminationModel {
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
-    var terminated: Bool { active.values.allSatisfy { !$0 } && pendingMessages.values.allSatisfy { $0 == 0 } }
+    var terminated: Bool { nodes.allSatisfy { node in !active[node] && pendingMessages[node] == 0 } }
 
     @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
     @Constraint var boundedPendingMessages: Bool { pendingMessages.values.allSatisfy { $0 <= 3 } }

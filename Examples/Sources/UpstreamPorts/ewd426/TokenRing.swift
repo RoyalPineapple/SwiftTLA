@@ -41,12 +41,12 @@ package struct TokenRingModel {
     }
 
     // A single boundary separates the current value from its predecessor.
+    var previousValue: Int { counters[0] == 0 ? counterModulus - 1 : counters[0] - 1 }
+
     var uniqueToken: Bool {
-        let current = counters[0]
-        let previous = current == 0 ? counterModulus - 1 : current - 1
-        return (0...nodeCount).contains { split in
-            (0..<split).allSatisfy { counters[$0] == current }
-                && (split..<nodeCount).allSatisfy { counters[$0] == previous }
+        (0...nodeCount).contains { split in
+            (0..<split).allSatisfy { counters[$0] == counters[0] }
+                && (split..<nodeCount).allSatisfy { counters[$0] == previousValue }
         }
     }
 
