@@ -150,6 +150,44 @@ package enum WiredSystemSyntax {
         StructModelSyntax.attribute(named: "Peer", in: variable.attributes) != nil
     }
 
+    /// A peer goes through the front door: the model does not own it, so its own actions, steps and helpers reach it
+    /// only through the wiring, never by calling it or reading it. Its claims may read it: the check sees everything.
+    /// `removed` holds the parts that are no own code (members, wiring, claims, the init that builds the members).
+    private static func checkPeersReachedByWires(_ system: StructDeclSyntax, peers: Set<String>,
+                                                 removed: Set<SyntaxIdentifier>) throws {
+        guard !peers.isEmpty else { return }
+        for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
+            let finder = PeerReferenceFinder(peers: peers)
+            finder.walk(item.decl)
+            if let found = finder.found {
+                throw SourceParseDiagnostic(message: "'\(found.baseName.text)' is a @Peer: the model does not own it, "
+                    + "so its own code cannot call it or read it. Reach it through the front door, with a Wire to one "
+                    + "of its actions; a claim may read it. Mark it @Child to own it.", source: found)
+            }
+        }
+    }
+
+    /// Finds the first use of a peer's name as a value: `chime`, `self.chime`, but not `other.chime`.
+    private final class PeerReferenceFinder: SyntaxVisitor {
+        let peers: Set<String>
+        var found: DeclReferenceExprSyntax?
+
+        init(peers: Set<String>) {
+            self.peers = peers
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            guard found == nil, peers.contains(node.baseName.text) else { return .skipChildren }
+            if let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id {
+                guard let base = access.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self)
+                else { return .skipChildren }
+            }
+            found = node
+            return .skipChildren
+        }
+    }
+
     package static func isWiring(_ variable: VariableDeclSyntax) -> Bool {
         StructModelSyntax.attribute(named: "Wiring", in: variable.attributes) != nil
     }
@@ -286,6 +324,7 @@ package enum WiredSystemSyntax {
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
         let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models
             + configuration.map(\.site) + (built.initializer.map { [$0] } ?? []))
+        try checkPeersReachedByWires(system, peers: Set(members.filter(\.isPeer).map(\.handle)), removed: removed)
         let own = try ownPart(of: system, members: members, removed: removed, wires: wires)
         if own != nil, let first = configuration.first {
             throw SourceParseDiagnostic(message: "A model with members and actions of its own has no configuration yet. "

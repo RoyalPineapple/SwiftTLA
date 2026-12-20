@@ -62,6 +62,66 @@ struct PeerMemberTests {
         #expect(try await actor.model.bell.rings == 2)
     }
 
+    private static func door(_ own: String) -> String {
+        """
+        import SwiftTLA
+        @TLAModel(effects: BellOut.self)
+        struct Bell {
+            private(set) var rings = 0
+            @Action mutating func press() throws { effects.ring() }
+        }
+        @Effects enum BellOut { case ring }
+        @TLAModel
+        struct Chime {
+            private(set) var heard = 0
+            @Action mutating func hear() throws { heard += 1 }
+        }
+        @TLAModel
+        struct Door {
+            @Child private(set) var bell = Bell()
+            @Peer private(set) var chime = Chime()
+            private(set) var pokes = 0
+            @Wiring var wires: Wires<Self> {
+                Wire(\\.bell, .ring, to: \\.chime, .hear)
+                Passthrough(\\.bell, .press)
+            }
+            @Invariant var heardNoMoreThanRung: Bool { chime.heard <= bell.rings + 10 }
+        \(own)
+        }
+        """
+    }
+
+    private func diagnostic(_ own: String) -> String? {
+        do {
+            _ = try CompiledModel(source: Self.door(own), declarationNamed: "Door")
+            return nil
+        } catch {
+            return String(describing: error)
+        }
+    }
+
+    @Test("The model's own code reaches a child directly; a claim reads a peer", arguments: [
+        "@Action mutating func poke() throws { pokes += 1; try bell.press() }",
+        "@Action mutating func poke() throws { try #when(bell.rings < 2); pokes += 1 }",
+    ])
+    func ownCodeOwnsChildren(own: String) {
+        // A system compiles only through its generated machine, so the reader stops later, at that rule: not at a peer.
+        let message = diagnostic(own)
+        #expect(message?.contains("is a @Peer") != true, "\(message ?? "compiled")")
+        #expect(message?.contains("checked through its generated machine") == true, "\(message ?? "compiled")")
+    }
+
+    @Test("The model's own code cannot call or read a peer: it goes through the front door", arguments: [
+        "@Action mutating func poke() throws { pokes += 1; try chime.hear() }",
+        "@Action mutating func poke() throws { try #when(chime.heard < 2); pokes += 1 }",
+        "@Action mutating func poke() throws { try #when(self.chime.heard < 2); pokes += 1 }",
+        "@Action mutating func poke() throws { try #when(loud); pokes += 1 }\nvar loud: Bool { chime.heard > 1 }",
+    ])
+    func ownCodeCannotTouchPeers(own: String) {
+        let message = diagnostic(own)
+        #expect(message?.contains("'chime' is a @Peer") == true, "\(message ?? "compiled")")
+    }
+
     @Test("A member is a @Child or a @Peer, not both")
     func bothMarks() {
         let source = """
