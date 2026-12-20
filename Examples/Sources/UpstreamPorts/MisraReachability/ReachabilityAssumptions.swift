@@ -10,7 +10,7 @@ package struct ReachabilityAssumptions {
     }
 
     @TLAName("Nodes") package let nodes: Set<Node>
-    @TLAName("RandomSuccCount") package let samples: Int
+    @TLAName("RandomSuccSet") package let samples: [TotalMap<Node, Set<Node>>]
 
     /// The nodes at the end of a path of at most `nodes.count` nodes that starts in `starts`.
     static func reachableFrom(_ starts: Set<Node>, _ graph: TotalMap<Node, Set<Node>>, _ nodes: Set<Node>) -> Set<Node> {
@@ -40,16 +40,12 @@ package struct ReachabilityAssumptions {
         } && reachableFrom(Set<Node>(), graph, nodes).isEmpty
     }
 
-    static func sampleGraph(_ nodes: Set<Node>, _ subsets: Set<Set<Node>>) -> TotalMap<Node, Set<Node>> {
-        TotalMap(keys: nodes) { node in randomElement(from: subsets) }
-    }
-
     @Assumption var reachabilityIdentities: Bool {
         let subsets = Set.all(subsetsOf: nodes)
-        return samples == 0
+        return samples.isEmpty
             ? TotalMap.all(from: nodes, to: subsets).allSatisfy { graph in Self.checkGraph(graph, nodes) }
-            : Set((1...samples).map { _ in Self.sampleGraph(nodes, subsets) }).allSatisfy { graph in
-                Self.checkGraph(graph, nodes)
+            : samples.allSatisfy { graph in
+                graph.keys == nodes && graph.values.allSatisfy { $0.isSubset(of: nodes) } && Self.checkGraph(graph, nodes)
             }
     }
 }

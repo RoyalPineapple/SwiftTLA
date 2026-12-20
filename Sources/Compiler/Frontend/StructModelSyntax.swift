@@ -121,7 +121,7 @@ package struct StructModelSyntax {
                     .as(IdentifierPatternSyntax.self)?.identifier else { return nil }
                 return (property.name, token.sourceIdentifierName)
             }) { first, _ in first }
-        // A `@Temporal` method takes its `@In` parameter by the label the machine calls it with.
+        // A `@Temporal` method takes its parameters by the labels the machine calls it with.
         facts.temporalLabels = Dictionary(properties.filter { $0.role == .temporal }.compactMap { property -> (String, [String?])? in
             guard let method = property.declaration.as(FunctionDeclSyntax.self) else { return nil }
             return (property.name, method.signature.parameterClause.parameters.map { parameter -> String? in
@@ -730,15 +730,17 @@ package struct StructModelSyntax {
             }
             if let function = declaration.as(FunctionDeclSyntax.self) {
                 let actionConstraint = role == .actionConstraint
+                let arity = function.signature.parameterClause.parameters.count
                 guard [.temporal, .fairness, .actionConstraint].contains(role), actionAttribute(function) == nil,
                       !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }),
                       function.genericParameterClause == nil, function.signature.effectSpecifiers == nil,
-                      function.signature.parameterClause.parameters.count == 1,
+                      role == .temporal ? arity > 0 : arity == 1,
                       !actionConstraint || Self.takesNextState(function),
                       let type = function.signature.returnClause?.type, try matchesResult(type),
                       let statements = function.body?.statements else {
                     let message = actionConstraint ? actionConstraintForm
-                        : "Use @Temporal or @Fairness on a nonmutating method with one parameter and result \(role.result)."
+                        : role == .temporal ? "Use @Temporal on a nonmutating method with finite parameters and result TemporalProperty."
+                        : "Use @Fairness on a nonmutating method with one parameter and result \(role.result)."
                     throw SourceParseDiagnostic(message: message, source: function.signature)
                 }
                 identifier = function.name

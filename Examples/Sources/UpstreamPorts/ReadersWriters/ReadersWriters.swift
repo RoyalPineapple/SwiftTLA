@@ -68,10 +68,9 @@ package struct ReadersWritersModel {
     }
     @TLAName("Safety") @Invariant var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
 
-    @TLAName("Liveness") @Temporal func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
-        .all([
-            .alwaysEventually(readers.contains(actor)), .alwaysEventually(writers.contains(actor)),
-            .alwaysEventually(!readers.contains(actor)), .alwaysEventually(!writers.contains(actor))
-        ])
+    // Each actor must both enter and leave each role infinitely often.
+    @TLAName("Liveness") @Temporal
+    func liveness(@In(\Self.actors) actor: Int, role: RequestKind, active: Bool) -> TemporalProperty {
+        .alwaysEventually((role == RequestKind.read ? readers.contains(actor) : writers.contains(actor)) == active)
     }
 }

@@ -1,7 +1,7 @@
 // The puzzle asks which stone weights can measure every whole weight up to a given total.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_2/CarTalkPuzzle.tla
 
-import SwiftTLA
+@_spi(AssumptionComparison) import SwiftTLA
 import SwiftTLAMacros
 
 @TLAName("CarTalkPuzzle") @TLAModel
@@ -52,7 +52,7 @@ package struct CarTalkPuzzleModel {
     @Assumption var printedSolution: Bool {
         let marker = "$!@$!@$!@$!@$!"
         let threeToTheFourth = 3 * 3 * 3 * 3
-        return findSolutions ? printValue(SolutionsPrintout(marker: marker, solutions: Self.allSolutions(totalWeight, pieceCount)))
-            : printValue(ArithmeticPrintout(marker: marker, weights: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
+        return findSolutions ? TLCComparison.record(SolutionsPrintout(marker: marker, solutions: Self.allSolutions(totalWeight, pieceCount)))
+            : TLCComparison.record(ArithmeticPrintout(marker: marker, weights: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
     }
 }

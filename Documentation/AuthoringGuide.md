@@ -480,6 +480,15 @@ Example
 }
 ```
 
+Give different promises separate names. When the same promise applies to many values, give the temporal method a parameter for each set of values. This claim checks every client and every resource. With three clients and two resources, the checker checks six pairs.
+
+```swift
+@Temporal
+func clientGetsResource(@In(\Self.clients) client: Client, @In(\Self.resources) resource: Resource) -> TemporalProperty {
+    .leadsTo(requested[client].contains(resource), granted[client].contains(resource))
+}
+```
+
 ### Refinement
 
 A refinement says that a detailed model does what a simpler one says, as seen through a mapping. Write a computed property that returns the simpler model itself, built from this model's state.

@@ -19,8 +19,16 @@ package struct ConditionalTemporalClaims {
 
     @Temporal var startsHere: TemporalProperty {
         .conditional(value == 0,
-            then: .all([.eventually(value == 0), .eventuallyAlways(value == 2), .leadsTo(value == 0, value == 2)]),
+            then: .eventually(value == 0),
             else: .conditional(value == 1, then: .eventually(value == 1), else: .always(false)))
+    }
+
+    @Temporal var settlesAfterZero: TemporalProperty {
+        .conditional(value == 0, then: .eventuallyAlways(value == 2), else: .always(true))
+    }
+
+    @Temporal var convergesFromZero: TemporalProperty {
+        .conditional(value == 0, then: .leadsTo(value == 0, value == 2), else: .always(true))
     }
 
     @Temporal var missesOtherInitial: TemporalProperty {
@@ -28,6 +36,7 @@ package struct ConditionalTemporalClaims {
     }
 
     package static func scenarios() -> [CheckRequest<Machine>] {
-        [.init("mergedPaths", label: "Merged paths", checking: [.startsHere], expectingViolations: [.missesOtherInitial])]
+        [.init("mergedPaths", label: "Merged paths", checking: [.startsHere, .settlesAfterZero, .convergesFromZero],
+               expectingViolations: [.missesOtherInitial])]
     }
 }

@@ -38,11 +38,12 @@ package struct TransitionPropertyClaims {
 
     @Temporal var composed: TemporalProperty {
         .conditional(value.count == 0,
-            then: .all([
-                .alwaysStep(on: value.count + 1) { before, after in after > before },
-                .eventually(value.count == limit)
-            ]),
+            then: .alwaysStep(on: value.count + 1) { before, after in after > before },
             else: .eventually(value.count == 1))
+    }
+
+    @Temporal var reachesLimitFromZero: TemporalProperty {
+        .conditional(value.count == 0, then: .eventually(value.count == limit), else: .always(true))
     }
 }
 

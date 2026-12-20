@@ -19,7 +19,7 @@ extension Gate {
     fileprivate static let hiddenInputs: Set<String> = [
         "Date", "UUID", "random", "randomElement", "shuffled", "shuffle", "SystemRandomNumberGenerator",
         "arc4random", "arc4random_uniform", "ProcessInfo", "getenv", "FileManager", "FileHandle", "URLSession",
-        "UserDefaults", "NotificationCenter", "DispatchQueue", "DispatchTime", "Thread", "Task", "print",
+        "UserDefaults", "NotificationCenter", "DispatchQueue", "DispatchTime", "Thread", "Task", "print", "printValue",
         "readLine", "CFAbsoluteTimeGetCurrent", "clock_gettime", "time", "mach_absolute_time",
         "ContinuousClock", "SuspendingClock"
     ]
@@ -762,28 +762,19 @@ private final class HiddenInputReferences: SyntaxVisitor {
         let name = node.baseName.spelling
         guard Gate.hiddenInputs.contains(name) else { return .skipChildren }
         if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
-            // `value.name(...)`: a method of another value. `SwiftTLA.randomElement(from:)` is the model word.
+            // `value.name(...)`: a method of another value.
             guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id else {
                 return .skipChildren
             }
             let module = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-            if module == "SwiftTLA", isModelChoice(name, call) { return .skipChildren }
             if module == "self", declared.contains(name) { return .skipChildren }
             found.append(node)
             return .skipChildren
         }
         // A bare name: `Date()`, `Date.now`, `print(x)`. The author's own declarations of the same name are allowed.
         guard !declared.contains(name) else { return .skipChildren }
-        if let call = node.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == node.id, isModelChoice(name, call) {
-            return .skipChildren
-        }
         found.append(node)
         return .skipChildren
-    }
-
-    /// `randomElement(from: domain)`: the SwiftTLA choice that the checker sees.
-    private func isModelChoice(_ name: String, _ call: FunctionCallExprSyntax) -> Bool {
-        name == "randomElement" && call.arguments.count == 1 && call.arguments.first?.label?.text == "from"
     }
 }
 

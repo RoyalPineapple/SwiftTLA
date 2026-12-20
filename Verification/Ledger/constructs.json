@@ -2384,12 +2384,12 @@
       {
         "id": "E11",
         "family": "Expression",
-        "placement": "randomElement(from:) and Print/printValue",
+        "placement": "Print and PrintT in comparison assumptions",
         "entryDisposition": "supported",
-        "entryRule": "These use checking context or a standard module. Merely accepting syntax does not promise deterministic dispatch or a TLC-visible ordering of observations.",
+        "entryRule": "Comparison fixtures may record formal values in modules of assumptions alone. A running model cannot print or draw a hidden random value.",
         "sources": [
-          "Sources/Compiler/Frontend/ModelParser.swift#randomElement",
-          "Sources/Compiler/Frontend/ModelParser.swift#printValue"
+          "Sources/Compiler/Frontend/ModelParser.swift#recordsEvaluations",
+          "Sources/Compiler/Frontend/ModelParser.swift#printReturning"
         ],
         "relatedConstructs": [
           "M7.3"
@@ -2397,7 +2397,7 @@
         "testLeads": [
           "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift"
         ],
-        "remaining": "Verify target-specific PrintT dependency discovery in assumptions and calls. Document which random observations are available to sampled checking and to public execution."
+        "remaining": "Keep checking the complete sequence of evaluated values against the independent TLC comparison."
       },
       {
         "id": "E12",

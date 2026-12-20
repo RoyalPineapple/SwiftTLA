@@ -112,11 +112,9 @@ package struct SchedulingAllocatorModel {
         .leadsTo(unsat[client].isEmpty, alloc[client].isEmpty)
     }
 
-    @TLAName("ClientsWillObtain") @Temporal func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
-        .all([
-            .leadsTo(unsat[client].contains(Resource.r1), alloc[client].contains(Resource.r1)),
-            .leadsTo(unsat[client].contains(Resource.r2), alloc[client].contains(Resource.r2)),
-        ])
+    @TLAName("ClientsWillObtain") @Temporal
+    func clientsWillObtain(@In(\Self.clients) client: Client, @In(\Self.resources) resource: Resource) -> TemporalProperty {
+        .leadsTo(unsat[client].contains(resource), alloc[client].contains(resource))
     }
 
     @TLAName("InfOftenSatisfied") @Temporal func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {

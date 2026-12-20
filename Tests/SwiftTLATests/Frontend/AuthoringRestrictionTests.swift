@@ -39,10 +39,9 @@ struct AuthoringRestrictionTests {
 
             @TLAName("Increment") @Action mutating func increment(@In(0...1) by step: Int) throws {
                 try #when(count < Self.limit)
-                bump(step)
                 let pick = try #oneOf([1, 2])
-                let other = try #oneOf([1, 2])
-                for value in seen.sorted() { log.append(value + pick + other) }
+                bump(step)
+                for value in seen.sorted() { log.append(value + pick) }
             }
 
             private mutating func bump(_ step: Int) { count += step }
@@ -384,6 +383,11 @@ struct AuthoringRestrictionTests {
         "let id = UUID()",
         "let roll = Int.random(in: 0...3)",
         "let pick = [1, 2].randomElement()",
+        "let pick = randomElement(from: Set([1, 2]))",
+        "let pick = SwiftTLA.randomElement(from: Set([1, 2]))",
+        "let roll = Int.random(from: [1, 2])",
+        "_ = printValue(n)",
+        "_ = SwiftTLA.printValue(n, returning: true)",
         "let order = [1, 2].shuffled()",
         "let home = ProcessInfo.processInfo.environment",
         "print(n)",
@@ -412,8 +416,7 @@ struct AuthoringRestrictionTests {
                     task = .random
                     let next = Task.idle
                     _ = next
-                    let pick = try #oneOf(Set([1, 2]))
-                    time += pick
+                    _ = #choose(from: Set([1, 2])) { $0 == 1 }
                 }
             }
             """

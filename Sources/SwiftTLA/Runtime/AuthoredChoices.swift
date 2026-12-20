@@ -29,8 +29,7 @@ func forEachSuccessor<Model>(
 /// replaces it at once.
 @inlinable
 func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
-    // A load keeps the choices of its own `#anyOf` starts. Its draws and printed values stay with the step it runs in.
-    let script = ChoiceScript(loadingIn: ChoiceScript.current)
+    let script = ChoiceScript()
     return try ChoiceScript.$current.withValue(script, operation: body)
 }
 

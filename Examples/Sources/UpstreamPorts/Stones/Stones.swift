@@ -1,7 +1,7 @@
 // The model evaluates the stone-weighing puzzle with the configured weights.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Stones/Stones.tla
 
-import SwiftTLA
+@_spi(AssumptionComparison) import SwiftTLA
 import SwiftTLAMacros
 
 /// The published stone-scale puzzle, evaluated as a configured assumption.
@@ -48,7 +48,7 @@ package struct StonesModel {
     @Assumption var printedSolution: Bool {
         totalWeight >= 0 && stoneCount >= 1 && stoneCount <= totalWeight
             && (Self.partitions(totalWeight, stoneCount).contains { partition in
-                Self.weighsEveryAmount(partition, totalWeight, stoneCount) ? printValue(partition) : false
-            } || printValue("No solution"))
+                Self.weighsEveryAmount(partition, totalWeight, stoneCount) ? TLCComparison.record(partition) : false
+            } || TLCComparison.record("No solution"))
     }
 }

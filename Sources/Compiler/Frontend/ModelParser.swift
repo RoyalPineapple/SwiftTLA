@@ -104,6 +104,13 @@ package final class ParserSession {
     let sourceModelTypeName: String?
     let structActions: [StructModelSyntax.ActionMethod]
     private let primitiveBindings: ModelPrimitiveBindings
+    /// The comparison tool can observe evaluated values in a module of assumptions alone.
+    var recordsEvaluations = false
+
+    private func observesValue(_ call: FunctionCallExprSyntax) -> Bool {
+        recordsEvaluations && Self.sourceTypePath(call.calledExpression) == ["TLCComparison", "record"]
+    }
+
     var enablednessDiagnostic: SourceParseDiagnostic?
     /// The first `.first` read on a Swift Set or Dictionary in a model body; see `unorderedFirst`.
     var unorderedFirstDiagnostic: SourceParseDiagnostic?
@@ -1309,7 +1316,7 @@ package final class ParserSession {
         if let functions = decodeBoundedFunctionDomain(expression, scope: scope) {
             return functions
         }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "randomElement" : "RandomElement"),
+        if !decodesHelperBody, compilerGrammarName(in: call.calledExpression) == "RandomElement",
            call.arguments.count == 1,
            call.arguments.first?.label?.text == "from",
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -1325,7 +1332,7 @@ package final class ParserSession {
            }) {
             return .functionApply(function, argument)
         }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "printValue" : "Print"),
+        if observesValue(call) || (!decodesHelperBody && compilerGrammarName(in: call.calledExpression) == "Print"),
            call.arguments.count == 2, call.arguments.first?.label == nil,
            call.arguments.last?.label?.text == "returning",
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -1334,7 +1341,7 @@ package final class ParserSession {
            let result = decodeTypedFacadeValue(last.expression, scope: scope) {
             return .printReturning(value, result)
         }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "printValue" : "PrintT"),
+        if observesValue(call) || (!decodesHelperBody && compilerGrammarName(in: call.calledExpression) == "PrintT"),
            call.arguments.count == 1, call.arguments.first?.label == nil,
            call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
            let value = call.arguments.first.flatMap({
@@ -2782,13 +2789,13 @@ package final class ParserSession {
             default: break
             }
         }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "printValue" : "Print"),
+        if observesValue(call) || (!decodesHelperBody && compilerGrammarName(in: call.calledExpression) == "Print"),
            let argument = call.arguments.last, argument.label?.text == "returning" {
             return typedFacadeValueType(argument.expression, scope: scope)
         }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "printValue" : "PrintT") { return .bool }
+        if observesValue(call) || (!decodesHelperBody && compilerGrammarName(in: call.calledExpression) == "PrintT") { return .bool }
         if compilerGrammarName(in: call.calledExpression) == "IntRange" { return .set(.int) }
-        if compilerGrammarName(in: call.calledExpression) == (decodesHelperBody ? "randomElement" : "RandomElement"),
+        if !decodesHelperBody, compilerGrammarName(in: call.calledExpression) == "RandomElement",
            let domain = call.arguments.first(where: { $0.label?.text == "from" })?.expression {
             return typedFacadeValueType(domain, scope: scope)?.selectedElement
         }
@@ -3957,10 +3964,8 @@ extension ParserSession {
                   let no = decodeTemporalCondition(arguments[2].expression, scope: scope) else { return nil }
             return .conditional(predicate, then: yes, else: no)
         case "all":
-            guard arguments.count == 1, arguments[0].label == nil,
-                  let array = arguments[0].expression.as(ArrayExprSyntax.self) else { return nil }
-            let values = array.elements.compactMap { decodeTemporalCondition($0.expression, scope: scope) }
-            return values.count == array.elements.count ? .all(values) : nil
+            algorithmParseFailure = "Give each temporal claim its own @Temporal property, or use a parameter for each value to check."
+            return nil
         case "always", "eventually", "alwaysEventually", "eventuallyAlways", "leadsTo":
             guard arguments.allSatisfy({ $0.label == nil }) else { return nil }
             let values = arguments.compactMap { decodeTypedFacadeValue($0.expression, scope: scope) }
