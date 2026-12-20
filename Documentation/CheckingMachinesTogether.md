@@ -336,6 +336,10 @@ let actorValue = try await report.replay(on: BrokenDoorbell.Machine.Actor.self)
 #expect(value.snapshot == actorValue.snapshot)
 ```
 
+Replay is a testing feature in `SwiftTLATesting`. It runs in the test
+process on a fresh machine. Running the app normally does not record a
+trace, change the actor's delivery order or connect replay to a live actor.
+
 For a configured model, pass the same `configuration:` to replay. Replay checks
 the starting state, takes the recorded actions and deliveries, and checks each
 arrival and the failing claim. A mismatch throws at the first differing step.
