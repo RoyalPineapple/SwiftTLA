@@ -79,17 +79,7 @@ struct StmtReader {
             else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
-            if let attempt = value.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
-                let choice = attempt.expression.as(MacroExpansionExprSyntax.self), choice.macroName.text == Vocabulary.oneOf {
-                guard choice.arguments.count == 1, let only = choice.arguments.first, only.label == nil, choice.trailingClosure == nil else {
-                    throw expressions.refuse(choice, "Write `let name = try #oneOf(values)`.")
-                }
-                let values = try expressions.read(only.expression, &scope, expecting: expected.map(ModelType.array))
-                guard let element = values.type.element, expected == nil || element == expected else {
-                    throw expressions.refuse(only, "Choose from a range, set or array of the value's type.")
-                }
-                return [.pick(scope.bind(name, element, at: at), values, at)]
-            }
+            if let pick = try choice(value, as: name, expecting: expected, &scope) { return [pick.statement] }
             let read = try expressions.read(value, &scope, expecting: expected)
             return [.local(scope.bind(name, read.type, at: at), read, at)]
         }
@@ -114,7 +104,7 @@ struct StmtReader {
                 return try OutputRoute.standalone(output.field).emit(output.value, at: at)
             } catch { throw expressions.refuse(call, error.description) }
         }
-        if let branch = expression.as(IfExprSyntax.self) { return [try self.branch(branch, &scope)] }
+        if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }
         if let choice = expression.as(SwitchExprSyntax.self) { return try switchStatement(choice, &scope) }
         if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) { return carried }
         // `d[k] = nil` takes the key out, whatever the values are.
@@ -151,6 +141,16 @@ struct StmtReader {
                 let labels = call.arguments.map { $0.label?.text }
                 let arguments = call.arguments.map(\.expression)
                 switch (target.type, name, labels) {
+                case (.array, "swapAt", [nil, nil]):
+                    let i = try expressions.read(arguments[0], &scope, expecting: .int)
+                    let j = try expressions.read(arguments[1], &scope, expecting: .int)
+                    let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in
+                        let left = try Expr.apply(.arraySubscript, [old, i], at: at)
+                        let right = try Expr.apply(.arraySubscript, [old, j], at: at)
+                        let first = try Expr.apply(.arraySetting, [old, i, right], at: at)
+                        return try Expr.apply(.arraySetting, [first, j, left], at: at)
+                    }
+                    return [.assign(target.id, changed, at)]
                 case (.array, "removeFirst", []): return [try change(target, .arrayRemovingFirst, [], call, at)]
                 case (.array, "removeLast", []): return [try change(target, .arrayRemovingLast, [], call, at)]
                 case (.array, "remove", ["at"]):
@@ -187,21 +187,48 @@ struct StmtReader {
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }
 
-    private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> Stmt {
-        let at = expressions.span(node)
-        guard node.conditions.count == 1, let only = node.conditions.first else {
-            throw expressions.refuse(node.conditions, "An `if` has one condition in the subset; join several with `&&`.")
+    private func choice(
+        _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
+    ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+        guard let attempt = value.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
+            let choice = attempt.expression.as(MacroExpansionExprSyntax.self), choice.macroName.text == Vocabulary.oneOf else { return nil }
+        guard choice.arguments.count == 1, let only = choice.arguments.first, only.label == nil, choice.trailingClosure == nil else {
+            throw expressions.refuse(choice, "Write `let name = try #oneOf(values)`.")
         }
+        let values = try expressions.read(only.expression, &scope, expecting: type.map(ModelType.array))
+        guard let element = values.type.element, type == nil || element == type else {
+            throw expressions.refuse(only, "Choose from a range, set or array of the value's type.")
+        }
+        let at = expressions.span(value)
+        let id = scope.bind(name, element, at: at)
+        return (.pick(id, values, at), .local(id, element, at: at))
+    }
+
+    private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         var otherwise: [Stmt] = []
         switch node.elseBody {
         case .none: break
         case .codeBlock(let block): otherwise = try read(block.statements, &scope)
-        case .ifExpr(let chained): otherwise = [try branch(chained, &scope)]
+        case .ifExpr(let chained): otherwise = try branch(chained, &scope)
         }
+        return try scope.block { (inner: inout Scope) throws(Refusal) in
+            try conditions(Array(node.conditions)[...], node.body.statements, otherwise, &inner)
+        }
+    }
+
+    // Only the true arm reaches the next condition. An empty choice there blocks that arm alone.
+    private func conditions(
+        _ tests: ArraySlice<ConditionElementSyntax>, _ body: CodeBlockItemListSyntax, _ otherwise: [Stmt], _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
+        guard let only = tests.first else { return try read(body, &scope) }
+        let at = expressions.span(only)
         switch only.condition {
         case .expression(let condition):
-            let test = try expressions.read(condition, &scope, expecting: .bool)
-            return .branch(test, then: try read(node.body.statements, &scope), else: otherwise, at)
+            let pick = try choice(condition, as: "_", expecting: .bool, &scope)
+            let test = if let pick { pick.value } else { try expressions.read(condition, &scope, expecting: .bool) }
+            guard test.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
+            let then = try conditions(tests.dropFirst(), body, otherwise, &scope)
+            return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
         case .optionalBinding(let binding):
             // `if let x = optional { ... }`: test for a value, then name it inside the arm.
             let pattern = binding.pattern.as(IdentifierPatternSyntax.self)
@@ -209,15 +236,17 @@ struct StmtReader {
                 throw expressions.refuse(binding, "Write `if let name = optional`.")
             }
             let source = binding.initializer?.value ?? ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
-            let optional = try expressions.read(source, &scope)
+            let pick = try choice(source, as: "_", expecting: nil, &scope)
+            let optional = if let pick { pick.value } else { try expressions.read(source, &scope) }
             do {
                 let empty = try Expr.apply(.optionalIsNil, [optional], at: at)
                 let value = try Expr.apply(.optionalUnwrap, [optional], at: at)
                 let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                     let id = inner.bind(name, value.type, at: expressions.span(binding))
-                    return [.local(id, value, at)] + (try read(node.body.statements, &inner))
+                    return [.local(id, value, at)] + (try conditions(tests.dropFirst(), body, otherwise, &inner))
                 }
-                return .branch(try Expr.apply(.not, [empty], at: at), then: then, else: otherwise, at)
+                let test = try Expr.apply(.not, [empty], at: at)
+                return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
             } catch let error as Expr.Malformed {
                 throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
             } catch let error as Refusal {
@@ -246,6 +275,7 @@ struct StmtReader {
         enum Step {
             case property(Int)
             case key(Expr)
+            case index(Expr)
         }
         let id: FieldID
         /// The model's property as it is before the assignment.
@@ -269,6 +299,10 @@ struct StmtReader {
             case .property(let index):
                 let inner = try replace(in: try .recordField(whole, index, at: whole.span), path.dropFirst(), new)
                 return try .recordWith(whole, index, inner, at: whole.span)
+            case .index(let index):
+                let old = try Expr.apply(.arraySubscript, [whole, index], at: whole.span)
+                let inner = try replace(in: old, path.dropFirst(), new)
+                return try .apply(.arraySetting, [whole, index, inner], at: whole.span)
             case .key(let key):
                 let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
                 if case .totalMap = whole.type { return try .apply(.replacingValue, [whole, key, inner], at: whole.span) }
@@ -297,9 +331,13 @@ struct StmtReader {
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
         if let keyed {
             let outer = try place(keyed.calledExpression, &scope)
-            guard let (key, value) = outer.type.mapTypes, keyed.arguments.count == 1, let only = keyed.arguments.first,
-                only.label == nil
-            else { throw refusal }
+            guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else { throw refusal }
+            if case .array(let element) = outer.type, !node.is(ForceUnwrapExprSyntax.self) {
+                let index = try expressions.read(only.expression, &scope, expecting: .int)
+                guard index.type == .int else { throw expressions.refuse(only, "An array index is an Int.") }
+                return Place(id: outer.id, root: outer.root, path: outer.path + [.index(index)], type: element)
+            }
+            guard let (key, value) = outer.type.mapTypes else { throw refusal }
             if case .totalMap = outer.type, node.is(ForceUnwrapExprSyntax.self) {
                 throw expressions.refuse(node, "A `TotalMap` subscript gives the value directly. Remove the `!`.")
             }

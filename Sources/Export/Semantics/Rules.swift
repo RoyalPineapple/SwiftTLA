@@ -127,6 +127,9 @@ extension Op {
         case .setIsEmpty: Rule(tla: { .infix(.equal, $0[0], .set([])) })
         case .arrayCount: Rule(tla: { .call(TLAName("Len")!, [$0[0]]) }, module: .sequences)
         // A Swift array counts from 0 and a TLA+ sequence from 1. Swift traps outside the array.
+        case .arraySetting:
+            Rule(tla: { .except($0[0], index: .infix(.plus, $0[1], .int(1)), $0[2]) }, module: .sequences,
+                definedWhen: { .infix(.isIn, $0[1], .infix(.range, .int(0), .infix(.minus, Self.len($0[0]), .int(1)))) })
         case .arraySubscript:
             Rule(
                 tla: { .apply($0[0], [.infix(.plus, $0[1], .int(1))]) }, module: .sequences,

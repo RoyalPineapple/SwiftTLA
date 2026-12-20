@@ -6,7 +6,7 @@ extension Op {
     /// `Int` as the integers, as TLA+ does, and nothing in it is defined by where `Int` ends.
     public var canTrap: Bool {
         switch self {
-        case .intDivide, .intRemainder, .closedRange, .halfOpenRange, .setMinimum, .setMaximum, .arraySubscript,
+        case .intDivide, .intRemainder, .closedRange, .halfOpenRange, .setMinimum, .setMaximum, .arraySubscript, .arraySetting,
              .arrayRemovingLast, .arrayPrefix, .arraySuffix, .arrayRemovingAt, .arrayInserting, .arrayRemovingFirst,
              .dictValue, .replacingValue, .optionalUnwrap:
             true

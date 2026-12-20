@@ -9,7 +9,7 @@ struct ChoiceGateTests {
         let result = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let choice = try #require(result.models.first)
-        let bad = try #require(result.models.last)
+        let bad = try #require(result.models.first { $0.name.swift == "BadChoice" })
         let tla = try choice.exported().tla
         #expect(tla.contains("\\E first \\in 0..2"))
         #expect(tla.contains("\\E second \\in 0.."))

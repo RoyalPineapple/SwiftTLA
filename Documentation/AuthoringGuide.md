@@ -118,13 +118,14 @@ Actions can be called from outside to step through states. But sometimes the mod
 
 Rules
 
-- A process is `@Process static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
+- A process is `@Process private static func name() async throws`. It’s `static` and not `mutating` because it only declares the order of atomic steps. The steps perform the work.
 - The steps it awaits are synchronous `@Step private mutating` methods. Only a process may call a step, with `await`. Calling one from anywhere else, or awaiting a method that isn’t a `@Step`, is a compile error.
 - Each awaited step is one atomic step. Other processes and outside actions can slip in between two steps.
-- Plain Swift control flow (`while`, `if`, `for` over an ordered range) picks the next step.
+- Use `while`, `if`, or `guard` to choose the next step. Use `if let` or `guard let` when a step returns an optional value.
+- Use `for i in 0..<3` to run the same steps in order. The gate accepts integer literals and static integer constants as bounds. Each iteration must await a step.
 - A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
-- Want one copy per member? Give the process a parameter with a domain, `static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
-- A procedure is an `async` instance method that awaits steps. Each procedure is awaited in one place.
+- Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
+- A procedure is a private `async` instance method. Await it in one place. To pass the last step’s result to the caller, write `return try await read()`. The return takes no extra turn.
 - The generated `position` tells you where a process is: an enum of its steps in reading order, plus `.finished`. For a family it’s `position[id]`. You can read it. You can’t set it.
 - Your app moves a process along by sending the machine its actions. Calling the process function yourself stops the program.
 
@@ -136,7 +137,7 @@ struct HourClock {
     private(set) var hr: Int = #anyOf(1...12)
 
     @Process
-    static func clock() async throws {
+    private static func clock() async throws {
         while true {
             try await tick()
         }
@@ -165,7 +166,7 @@ The rule is short: sync is a step, async is an order. A synchronous method runs 
 | --- | --- | --- |
 | `@Action` | sync, `mutating throws` | One call from outside is one atomic step |
 | Process step | sync, `@Step private mutating` | Each awaited step is one atomic step |
-| `@Process` function | `static async throws` | It only orders the steps. Each `await` is a boundary between steps |
+| `@Process` function | `private static async throws` | It only orders the steps. Each `await` is a boundary between steps |
 | Procedure | `async`, private | A small process inside a process. It awaits several steps, so other work can run between them. A process calls it with `try await` |
 | Helper | sync, private | Not a step. Its code becomes part of the step that calls it, so nothing can run in the middle. A step calls it with no `await` |
 | Claims | sync, computed properties | Read one state and change nothing |
@@ -202,7 +203,7 @@ struct Device {
     }
 
     // The order the device works in.
-    @Process static func run() async throws {
+    @Process private static func run() async throws {
         while true {
             try await takeRequest()
             try await bind()
@@ -418,7 +419,7 @@ Rules
 - For the least or greatest Int in a nonempty collection, write `#choose(from: xs) { x in xs.allSatisfy { x <= $0 } }` for the least or use `>=` for the greatest. Guard against an empty collection when the model permits one.
 - Set algebra takes array literals as Swift does: `members.subtracting([x])`, `members.intersection([a, b])`, `members.isSubset(of: [a, b])`. No `Set(...)` around the literal.
 - No logic that depends on the order you walk a `Set` or `Dictionary`.
-- `if ready, let v = try #oneOf(s)` reads left to right: if `ready` is false you take the `else` once, even when `s` is empty.
+- Swift evaluates `if ready, try #oneOf(flags)` from left to right. If `ready` is false, the `else` branch runs once. If `ready` is true and `flags` is empty, the step has no successor.
 
 Example
 
@@ -437,7 +438,7 @@ Example
 
 ## Claims
 
-Claims are what you expect to be true. They’re implemented as computed properties.
+A claim describes what you expect the model to do. Most claims are computed properties.
 
 | Mark | Asks |
 | --- | --- |
@@ -446,12 +447,15 @@ Claims are what you expect to be true. They’re implemented as computed propert
 | `@Temporal` | True of each complete run, over time |
 | `@Assumption` | The configuration is correct before anything runs |
 | `@Constraint` | The checker explores only the states where this is true. This limits a search. It does not limit the app |
+| `@ActionConstraint` | The checker follows only steps for which this method returns true. The app can still take other steps |
 | `@StateView` | Two states with the same view count as one state |
 | `@Symmetry` | These values are interchangeable, so the checker can skip states that are mirror images |
 | `@Refinement` | Every run of this model is also a run of a simpler model, seen through a mapping |
 
 Rules
 
+- In `@ActionConstraint func allowed(next: Self) -> Bool { next.count <= count + 1 }`, `count` is the old value. The new value is `next.count`.
+- The checker tests reachability and invariants on a rejected successor, then stops there. For each `@Reachable` claim, Export writes a separate `.reach.<claim>.cfg` file. A violation of the negated claim gives a witness.
 - A claim only asks. Writing an invariant doesn’t stop your app from breaking it. The check tells you that it can.
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - Temporal claims talk about a whole run instead of a single state, using TLA+’s words for time:
@@ -551,7 +555,7 @@ struct Bakery {
     // ...
 
     @Process
-    static func baker(@In(\Self.processes) id: Int) async throws {
+    private static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             try await nonCritical(id)
             try await takeTicket(id)
@@ -615,7 +619,7 @@ Example
 @TLAName("HourClock") @TLAModel
 struct Clock { ... }
 
-@TLAName("Clock") @Process static func run() async throws { ... }
+@TLAName("Clock") @Process private static func run() async throws { ... }
 
 @TLAName("hr") private(set) var hour: Int = #anyOf(1...12)
 
