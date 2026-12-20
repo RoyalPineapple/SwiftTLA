@@ -1,0 +1,3 @@
+bell=[rings|->0],chime=[heard|->0]
+bell=[rings|->0],chime=[heard|->0] -press-> bell=[rings|->1],chime=[heard|->1]
+bell=[rings|->1],chime=[heard|->1] -press-> bell=[rings|->2],chime=[heard|->2]

@@ -1,0 +1,11 @@
+{
+  "module": "Seats",
+  "variables": {
+    "free": "free",
+    "holder": "holder"
+  },
+  "actions": {
+    "give": "give",
+    "take": "take"
+  }
+}

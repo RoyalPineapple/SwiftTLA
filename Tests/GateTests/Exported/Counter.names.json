@@ -1,0 +1,11 @@
+{
+  "module": "Counter",
+  "variables": {
+    "count": "count",
+    "steps": "steps"
+  },
+  "actions": {
+    "add": "add",
+    "reset": "reset"
+  }
+}

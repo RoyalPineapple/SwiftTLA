@@ -1,0 +1,12 @@
+{
+  "module": "Depot",
+  "variables": {
+    "sent": "sent",
+    "shelf": "shelf"
+  },
+  "actions": {
+    "place": "place",
+    "send": "send",
+    "stamp": "stamp"
+  }
+}

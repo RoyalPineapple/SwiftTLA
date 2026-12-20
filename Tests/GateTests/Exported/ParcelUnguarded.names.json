@@ -1,0 +1,10 @@
+{
+  "module": "ParcelUnguarded",
+  "variables": {
+    "paid": "paid",
+    "weight": "weight"
+  },
+  "actions": {
+    "pay": "pay"
+  }
+}

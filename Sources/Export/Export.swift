@@ -4,6 +4,9 @@ import SwiftTLACheckedModel
 public struct ExportedModule: Sendable, Equatable {
     public let tla: String
     public let configuration: String
+    /// The Swift name behind each TLA+ variable and action, as JSON: what a tool comparing
+    /// TLC's states with the Swift checker's reads, so that names are decided here only.
+    public let names: String
 }
 
 extension Model {
@@ -179,7 +182,25 @@ extension Model {
         configuration += constraints.map { "CONSTRAINT \($0.text)" }
         // An action that is not possible is a caller waiting, not a stuck machine.
         configuration.append("CHECK_DEADLOCK FALSE")
-        return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n")
+        func table(_ pairs: [(TLAName, Name)]) -> String {
+            pairs.sorted { $0.0.text < $1.0.text }.map { "    \(quoted($0.0.text)): \(quoted($0.1.swift))" }.joined(separator: ",\n")
+        }
+        func quoted(_ text: String) -> String {
+            "\"" + text.flatMap { $0 == "\"" || $0 == "\\" ? ["\\", $0] : [$0] } + "\""
+        }
+        let listing = """
+            {
+              "module": \(quoted(names.module.text)),
+              "variables": {
+            \(table(Array(zip(names.fields, fields.map(\.name)))))
+              },
+              "actions": {
+            \(table(Array(zip(names.actions, actions.map(\.name)))))
+              }
+            }
+
+            """
+        return ExportedModule(tla: module.text, configuration: configuration.joined(separator: "\n") + "\n", names: listing)
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest

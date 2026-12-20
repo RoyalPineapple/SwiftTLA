@@ -1,0 +1,11 @@
+{
+  "module": "Thermostat",
+  "variables": {
+    "changes": "changes",
+    "mode": "mode",
+    "room": "room"
+  },
+  "actions": {
+    "drift": "drift"
+  }
+}
