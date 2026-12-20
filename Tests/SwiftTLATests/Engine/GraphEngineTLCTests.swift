@@ -1,0 +1,92 @@
+import SwiftTLA
+@testable import SwiftTLAEngineModels
+import Testing
+
+/// Complete configured graph comparisons, including the selected temporal claims, for the graph and liveness engines.
+/// Each configuration is small enough to run routinely with the pinned independent TLC toolchain.
+struct GraphEngineTLCTests {
+    @Test("TLC agrees on augmenting paths and the final Hall certificate", .enabled(if: pinnedTLCIsInstalled))
+    func bipartiteMatching() throws {
+        typealias Model = SwiftTLAEngineModels.BipartiteMatching
+        // The second left vertex displaces the first. The third cannot be matched to the two right vertices.
+        let scenario = Model.Machine.ValidationScenario.run("bipartiteMatching", configuration: .init(
+            leftCount: 3, rightCount: 2, offsets: [0, 2, 3, 4], targets: [1, 2, 1, 2]),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "BipartiteMatching", id: "engine-bipartite-matching")
+    }
+
+    @Test("TLC agrees on strong component fairness and the first failing condition's reduction", .enabled(if: pinnedTLCIsInstalled))
+    func fairComponentVerdict() throws {
+        typealias Model = SwiftTLAEngineModels.FairComponentVerdict
+        // The action of the first strong condition is taken. The second is enabled only in node 1 and never taken.
+        let scenario = Model.Machine.ValidationScenario.run("fairComponentReduction", configuration: .init(
+            nodeCount: 2, offsets: [0, 1, 2], targets: [2, 1], conditionCount: 2,
+            strong: [true, true], takes: [true, false, false, false], enabled: [true, true, true, false]),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "FairComponentVerdict", id: "engine-fair-component-verdict")
+    }
+
+    @Test("TLC agrees on required-state fair-cycle search and equal-length path ties", .enabled(if: pinnedTLCIsInstalled))
+    func fairCycleSearch() throws {
+        typealias Model = SwiftTLAEngineModels.FairCycleSearch
+        // A diamond whose branches converge at required node 4. The edges to node 2 arrive in reverse rank order.
+        // Both branches return to root 1, taking the strong fair action on the closing edge.
+        let scenario = Model.Machine.ValidationScenario.run("fairCycleSearch", configuration: .init(
+            nodeCount: 4, offsets: [0, 3, 4, 5, 6], targets: [3, 2, 2, 4, 4, 1], ranks: [1, 2, 1, 1, 1, 1],
+            conditionCount: 1, strong: [true], takes: [false, false, false, false, false, true],
+            enabled: [true, true, true, true], required: [false, false, false, true], root: 1),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "FairCycleSearch", id: "engine-fair-cycle-search")
+    }
+
+    @Test("TLC agrees on accepted and rejected abstract observations, including fairness", .enabled(if: pinnedTLCIsInstalled))
+    func refinementSearch() throws {
+        typealias Model = SwiftTLAEngineModels.RefinementSearch
+        // The environment can accept or reject a nonstuttering transition and the abstract fairness checks.
+        let scenario = Model.Machine.ValidationScenario.run("refinementSearch", configuration: .init(
+            initialAllowed: [true], offsets: [0, 2, 3], targets: [0, 1, 1], projections: [0, 1],
+            fairnessCount: 1, scope: .full, fairnessUnavailable: false),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "RefinementSearch", id: "engine-refinement-search")
+    }
+
+    @Test("TLC agrees on the shortest trace with repeated initial states and ordered parallel edges", .enabled(if: pinnedTLCIsInstalled))
+    func shortestTraceSearch() throws {
+        typealias Model = SwiftTLAEngineModels.ShortestTraceSearch
+        // Two initial states can reach node 3 at the same depth. Root 2 wins by input order, then its first edge wins.
+        let scenario = Model.Machine.ValidationScenario.run("shortestTraceSearch", configuration: .init(
+            stateCount: 4, offsets: [0, 1, 3, 4, 4], targets: [3, 3, 3, 4], initial: [2, 1, 2], goal: 4),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "ShortestTraceSearch", id: "engine-shortest-trace-search")
+    }
+
+    @Test("TLC agrees on SCC completion order, including a disconnected singleton", .enabled(if: pinnedTLCIsInstalled))
+    func stronglyConnectedComponents() throws {
+        typealias Model = SwiftTLAEngineModels.StronglyConnectedComponents
+        // SCC {1, 2} reaches {3, 4}; node 5 is disconnected. All three are needed to distinguish finish order.
+        let scenario = Model.Machine.ValidationScenario.run("stronglyConnectedComponents", configuration: .init(
+            count: 5, offsets: [0, 1, 3, 4, 5, 5], targets: [2, 1, 3, 4, 3]),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "StronglyConnectedComponents", id: "engine-strongly-connected-components")
+    }
+
+    @Test("TLC agrees on a capacity-two wire's FIFO delivery, discards and replies", .enabled(if: pinnedTLCIsInstalled))
+    func systemScheduling() throws {
+        typealias Model = SwiftTLAEngineModels.SystemScheduling
+        // One self-wire permits a delivered message's reply to be appended behind another waiting message.
+        // An input sends at most two messages, so capacity two never permits the intentional overfill finding.
+        let scenario = Model.Machine.ValidationScenario.run("systemSchedulingFIFO", configuration: .init(
+            boxes: 1, senders: [1], receivers: [1], processes: 0, discarding: [1], failing: [],
+            capacities: [2], oldestFirst: true), checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "SystemScheduling", id: "engine-system-scheduling-fifo")
+    }
+
+    @Test("TLC agrees on the first minimum witness across shorter, equal and later candidates", .enabled(if: pinnedTLCIsInstalled))
+    func witnessSelection() throws {
+        typealias Model = SwiftTLAEngineModels.WitnessSelection
+        let scenario = Model.Machine.ValidationScenario.run("witnessSelection", configuration: .init(
+            keys: [[3, 1], [2, 1], [2, 2], [2, 1], [1, 3], [1, 2], [1, 2]]),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "WitnessSelection", id: "engine-witness-selection")
+    }
+}

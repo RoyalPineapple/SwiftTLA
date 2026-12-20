@@ -2,7 +2,7 @@ import SwiftTLA
 import Testing
 
 /// A handler must not send: a send made while the session is still running throws and changes nothing, as the engine
-/// model `SystemScheduling` decides (`takesInput(running:)`). The run in progress goes on.
+/// model `LiveExecution` decides (`sessionAdmission(connected:running:)`). The run in progress goes on.
 @MainActor
 struct ReentrantEffectSendTests {
     private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]

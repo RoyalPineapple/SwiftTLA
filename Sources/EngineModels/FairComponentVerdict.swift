@@ -1,24 +1,29 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Whether a strongly connected component can hold a fair behavior, and if a strong condition rules it out, which
-/// states remain to search again.
+/// Check whether a strongly connected component contains a fair repeating behavior. If a strong fairness condition blocks it, identify the smaller graph to search next.
 ///
-/// The component comes from the configuration: nodes numbered from one, in state order, and the edges that stay inside
-/// it, positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`. Fairness comes as `conditionCount` conditions,
-/// in the caller's order, `strong[c]` for a strong one. `takes[(e - 1) * conditionCount + c]` says whether edge `e`
-/// takes condition `c + 1`'s action, and `enabled[(n - 1) * conditionCount + c]` whether that action is enabled in node
-/// `n`.
+/// ## The graph supplied by the caller
 ///
-/// The caller supplies one strongly connected component from StronglyConnectedComponents. Strong connectivity is
-/// necessary for the existence assertion (a closed walk through every node and edge). This model checks the fairness
-/// witnesses for that walk and the conditions excluding all or part of a component, independently of SCC discovery.
-/// A condition holds in the component when its action is taken on an edge inside it, or, for a weak condition, when it
-/// is disabled in some node, and for a strong one, when it is enabled in none.
+/// The liveness checker looks for an infinite behavior by searching for a reachable cycle. A strongly connected component is a set of vertices in which every vertex can reach every other. The caller supplies one such component from `StronglyConnectedComponents`. This assumption makes it possible to construct a closed walk through every node and edge in the component.
 ///
-/// Output: `verdict`. `.fair` when every condition holds. `.reducible` when a strong condition does not hold: the first
-/// such, in the caller's order, is `failing`, and `remaining` lists the nodes where its action is not enabled, which the
-/// caller searches again. `.unfair` when every strong condition holds and a weak one does not.
+/// The nodes have IDs starting at 1 in state order. Only internal edges are included. Outgoing edges of node `n` occupy `offsets[n - 1]..<offsets[n]` in the Swift array `targets`. An edge ID starts at 1.
+///
+/// Fairness conditions are in the caller's order. `strong[c]` says condition index `c` is strong. The flat array `takes[(e - 1) * conditionCount + c]` records whether edge `e` takes the action covered by the condition. `enabled[(n - 1) * conditionCount + c]` records whether that action is enabled in node `n`. The condition index `c` starts at zero.
+///
+/// ## What fairness requires
+///
+/// An infinite behavior that repeats a closed walk satisfies weak fairness for an action if the walk takes the action or visits some state where it is disabled. Weak fairness requires an action that stays enabled to eventually run. Strong fairness requires an action that becomes enabled repeatedly to eventually run. The repeating walk must take that action or visit only states where it is disabled.
+///
+/// Because the input is strongly connected, a walk can visit every supplied edge and node and return to its start. The witnesses above therefore determine whether a walk through the component can be fair. The model checks these witnesses using the given graph and enabledness data.
+///
+/// ## How the verdict is chosen
+///
+/// `checkStrong` visits the strong fairness conditions in caller order. If one fails, any fair walk that avoids taking its action must avoid every state where its action is enabled. The model produces `.reducible`, records the first such condition in `failing`, and puts the disabled states in `remaining`. The caller computes strongly connected components again on this smaller set.
+///
+/// When no strong condition fails, `checkAll` checks fairness in caller order. A failed weak condition produces `.unfair`: its action has no internal taking edge and is enabled in every node. If everything holds, the verdict is `.fair`.
+///
+/// The invariants check the selected condition, the witnesses for a fair verdict, the blocking weak condition for an unfair verdict, and the precise reduced set for a reducible verdict. The reduction must shrink the component. `terminates` checks that the finite scan finishes under the model's fairness assumption.
 ///
 /// The steps of `LivenessChecker.fairComponents` and `isFair` (LivenessChecker.swift) for one component, and where each
 /// one is here:
@@ -149,6 +154,24 @@ package struct FairComponentVerdict {
             && (pc != .checkAll || (1..<conditionCount + 1).allSatisfy { number in
                 !strong[number - 1] || holds(number)
             })
+    }
+
+    /// Reconstruct the condition from the supplied graph facts without using the decision helper. When several
+    /// conditions exclude the component, the verdict must name the first failing strong condition; otherwise an
+    /// unfair verdict names the first failing weak condition.
+    func conditionHasWitness(_ number: Int) -> Bool {
+        let takesAction = (0..<targets.count).contains { edge in takes[edge * conditionCount + number - 1] }
+        let enabledSomewhere = (0..<nodeCount).contains { place in enabled[place * conditionCount + number - 1] }
+        let disabledSomewhere = (0..<nodeCount).contains { place in !enabled[place * conditionCount + number - 1] }
+        return takesAction || (strong[number - 1] ? !enabledSomewhere : disabledSomewhere)
+    }
+
+    @Invariant var failingConditionKeepsInputOrder: Bool {
+        (verdict != .reducible || (failing > 0 && failing <= conditionCount && (1..<failing).allSatisfy { number in
+            !strong[number - 1] || conditionHasWitness(number)
+        })) && (verdict != .unfair || (condition > 0 && condition <= conditionCount && (1..<condition).allSatisfy { number in
+            conditionHasWitness(number)
+        }))
     }
 
     // The verdict says what the definition says.

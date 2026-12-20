@@ -113,6 +113,29 @@ struct FormalSetMembershipTests {
         #expect(Self.hashValue(lhs.union(rhs)) == Self.hashValue(rhs.union(lhs)))
     }
 
+    @Test("collisions preserve insertion order while the index grows, shrinks, and drops cached hashes")
+    func indexTransitions() {
+        let threshold = Self.threshold
+        var set = _NativeSet<Colliding>(0..<threshold)
+        #expect(set.hashes.isEmpty && set.slots.isEmpty)
+        #expect(set.insert(threshold).inserted)
+        #expect(set.hashes.count == threshold + 1)
+        let firstCapacity = set.slots.count
+        #expect(firstCapacity >= 2 * set.count && firstCapacity / 2 < 2 * set.count)
+        let cached = set.hashes
+        for member in (threshold + 1)...(firstCapacity / 2) { #expect(set.insert(member).inserted) }
+        #expect(set.slots.count == 2 * firstCapacity)
+        #expect(Array(set.hashes.prefix(cached.count)) == cached)
+        #expect(Array(set) == Array(0...firstCapacity / 2))
+        for member in threshold...firstCapacity / 2 { #expect(set.remove(member) == member) }
+        #expect(set.hashes.isEmpty && set.slots.isEmpty)
+        #expect(Array(set) == Array(0..<threshold))
+        #expect(set.insert(-1).inserted)
+        #expect(set.last == -1 && set.contains(-1))
+        #expect(set.slots.count == firstCapacity)
+        #expect(set.hashes.count == threshold + 1)
+    }
+
     @Test("equality ignores order and needs every member; colliding hashes leave equality to decide", arguments: sizes)
     func equality(size: Int) {
         let members = Array(0..<size)

@@ -177,6 +177,42 @@ struct SystemSchedulingModelTests {
         #expect(machine.state.sent == [2, 0])
     }
 
+    @Test("FIFO preserves both IDs even on an overfilled capacity-one wire, then rejects reordered or wrong removal evidence")
+    func fifoSequenceWitness() throws {
+        let configuration = Self.twoWires(capacities: [1, 1], processes: 1)
+        var machine = try Machine.makeMachine(configuration: configuration)
+        try machine.send(.input(box: 1, first: 1, second: 1))
+        #expect(machine.state.queueIDs == [[0, 1], []])
+        #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
+        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1) == [.queueWithinCapacity])
+
+        // The counters and length alone are unchanged by this mutation. The queue-order claim must detect it.
+        var reordered = machine.state
+        reordered.queueIDs[0].swapAt(0, 1)
+        let wrongQueue = Machine._machineForRefinement(reordered, configuration: configuration)
+        #expect(try wrongQueue.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
+
+        try machine.send(.accept(wire: 1))
+        try machine.send(.pick)
+        #expect(machine.state.queueIDs == [[1], []])
+        #expect(machine.state.lastRemoved == 0)
+        #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
+        var wrong = machine.state
+        wrong.lastRemoved = 1
+        let wrongRemoval = Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(try wrongRemoval.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
+
+        // An intervening process turn is not a removal. The remaining message is still the next one to deliver.
+        try machine.send(.enable(step: 3))
+        try machine.send(.pick)
+        #expect(machine.state.ran == 3 && machine.state.lastRemoved == -1)
+        #expect(machine.state.queueIDs == [[1], []])
+        try machine.send(.pick)
+        #expect(machine.state.ran == 1 && machine.state.lastRemoved == 1)
+        #expect(machine.state.queueIDs == [[], []])
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+    }
+
     // MARK: The decisions, written out by hand
 
     @Test("A request goes to its first matching wire, otherwise its first matching output, otherwise nowhere")

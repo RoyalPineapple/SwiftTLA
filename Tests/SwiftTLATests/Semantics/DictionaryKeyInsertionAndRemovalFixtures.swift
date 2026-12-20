@@ -115,6 +115,42 @@ struct GrowingDictionary {
     @TLAName("ValuesAreBits") @Invariant var valuesAreBits: Bool { entries.keys.allSatisfy { key in entries[key]! <= 1 } }
 }
 
+/// Direct Swift subscript writes can insert missing keys, including in a dictionary stored in a record field.
+@TLAModel
+struct DictionarySubscriptUpdates {
+    struct Box: Hashable, Sendable {
+        var entries: [[Int]: Int]
+        let tag: Int
+    }
+
+    private(set) var box: Box = Box(entries: [[0]: 10], tag: 7)
+    private(set) var table: [Int: Int] = [0: 10]
+    private(set) var row: [Int] = [10, 20]
+    private(set) var stage: Int = 0
+
+    @Action mutating func insert() throws {
+        try #when(stage == 0)
+        box.entries[[1]] = 20
+        table[1] = 20
+        row[1] = 30
+        stage = 1
+    }
+
+    @Action mutating func overwrite() throws {
+        try #when(stage == 1)
+        box.entries[[0]] = 40
+        table[0] = 40
+        row[0] = 40
+        stage = 2
+    }
+
+    @Invariant var exactUpdates: Bool {
+        box.tag == 7 && (stage == 0 ? box.entries == [[0]: 10] && table == [0: 10] && row == [10, 20]
+            : stage == 1 ? box.entries == [[0]: 10, [1]: 20] && table == [0: 10, 1: 20] && row == [10, 30]
+            : stage == 2 && box.entries == [[0]: 40, [1]: 20] && table == [0: 40, 1: 20] && row == [40, 30])
+    }
+}
+
 /// Counts how often each value occurs in the configured input, then forgets the values that occurred once.
 @TLAModel
 struct SequentialTally {

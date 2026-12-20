@@ -1,11 +1,46 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The control state of breadth-first exploration: admission of initial states, layers,
-/// expansion of one source at a time, the state budget, and the terminal outcomes.
+/// Controls the order of a breadth-first search of the states that an authored machine can reach.
 ///
-/// The model owns order and termination only. Which successor is new, which check fails and
-/// what a snapshot hashes to are answers the driver supplies by choosing the action.
+/// ## Why this matters
+///
+/// A breadth-first search visits all states at one distance from the initial states before it visits the next distance.
+/// For example, the initial state is at level one. Its new successors are at level two, and their new successors are at level three.
+/// This order gives shortest paths from the initial states and keeps the search budget consistent with the number of admitted states.
+///
+/// `MachineValidation.swift` uses the generated `ExplorationControl.Machine` for this search. `ExplorationPrefix` uses it when replay needs an initial part of a search.
+/// The driver owns the Swift machine objects, the identity table, the property results and the actual successors.
+/// The model decides which search step can occur next. Admission and boundary decisions use `AdmissionPolicy`.
+///
+/// ## State and indexing
+///
+/// `budget` is the maximum permitted number of distinct admitted states.
+/// `discovered` is the number of admitted states. Their IDs begin at zero, so the next ID equals `discovered`.
+/// `head` counts the sources already selected for expansion. The next source ID equals `head`.
+/// `layerStart` is the first source ID of the current level. `layerEnd` is one past its last source ID.
+/// `level` is the number of levels that have started. Zero means that expansion has not begun.
+/// `visiting` means the driver currently visits the successors of the source it just selected.
+/// `failureRecorded` means that an evaluation failure occurred but the search continued.
+///
+/// ## Search steps
+///
+/// - The initial states enter during `.admitting`. `admitInitial` increments the count and `finishAdmission` requires at least one admitted state.
+/// - `startLayer` sets the current level boundary to the states already discovered. A later discovery cannot extend this boundary.
+/// - `takeSource` advances `head` and starts a successor visit. Only one source can be active at a time.
+/// - `discoverSuccessor` admits a new successor and increments the count. `finishSource` ends the visit of that source.
+/// - Once `head` reaches `layerEnd`, the next level can start if unexpanded states remain.
+/// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
+///
+/// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
+/// The driver reports the appropriate observation to the model. The action guards reject a transition out of order.
+///
+/// ## What the invariants check
+///
+/// The invariants check the ordering of source and level boundaries and the state budget. They also check that a visiting source belongs to a nonempty active level.
+/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions. An exhausted result requires that no source remains pending.
+/// `exhaustedMeansNoRecordedFailure` distinguishes normal exhaustion from an earlier evaluation failure. The terminal state cannot have an active source.
+/// With `@Fair`, `terminates` requires that every run of the bounded control model eventually ends. The driver supplies every external observation.
 @Fair
 @TLAModel
 struct ExplorationControl {
@@ -23,7 +58,8 @@ struct ExplorationControl {
     private(set) var discovered: Int = 0
     /// The next state to expand.
     private(set) var head: Int = 0
-    /// One past the last state of the current layer.
+    /// First source of the current layer, and one past its last source.
+    private(set) var layerStart: Int = 0
     private(set) var layerEnd: Int = 0
     /// Layers started. Initial states are at level one.
     private(set) var level: Int = 0
@@ -32,10 +68,12 @@ struct ExplorationControl {
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
     private(set) var failureRecorded: Bool = false
 
+    static func hasRoom(discovered: Int, budget: Int) -> Bool { discovered < budget }
+
     @Assumption var positiveBudget: Bool { budget > 0 }
 
     @Action mutating func admitInitial() throws {
-        try #when(phase == .admitting && discovered < budget)
+        try #when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget))
         discovered += 1
     }
 
@@ -78,6 +116,7 @@ struct ExplorationControl {
         try #when(phase == .expanding && !visiting
             && head == layerEnd && head < discovered)
         level += 1
+        layerStart = head
         layerEnd = discovered
     }
 
@@ -88,7 +127,7 @@ struct ExplorationControl {
     }
 
     @Action mutating func discoverSuccessor() throws {
-        try #when(phase == .expanding && visiting && discovered < budget)
+        try #when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget))
         discovered += 1
     }
 
@@ -145,7 +184,8 @@ struct ExplorationControl {
     }
 
     @Invariant var ordered: Bool {
-        head <= layerEnd && layerEnd <= discovered && discovered <= budget
+        head >= 0 && layerStart >= 0 && level >= 0 && layerStart <= head
+            && head <= layerEnd && layerEnd <= discovered && discovered <= budget
     }
 
     @Invariant var doneHasOutcome: Bool {
@@ -165,7 +205,28 @@ struct ExplorationControl {
     }
 
     @Invariant var visitingOnlyWhileExpanding: Bool {
-        !visiting || phase == .expanding
+        !visiting || (phase == .expanding && level > 0 && head > layerStart && head <= layerEnd)
+    }
+
+    @Invariant var admissionHasNoActiveLayer: Bool {
+        phase != .admitting || (head == 0 && layerStart == 0 && layerEnd == 0 && level == 0 && !visiting)
+    }
+
+    @Invariant var startedLayerContainsASource: Bool {
+        level == 0 ? (head == 0 && layerStart == 0 && layerEnd == 0)
+            : (layerStart < layerEnd && level <= layerStart + 1)
+    }
+
+    @Invariant var initialAbsenceHasNoAdmissions: Bool {
+        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0)
+    }
+
+    @Invariant var stateLimitRequiresFullBudget: Bool {
+        (outcome != .stateLimit || discovered == budget) && Self.hasRoom(discovered: discovered, budget: budget) == (discovered != budget)
+    }
+
+    @Invariant var completedSearchHasFinishedLayer: Bool {
+        (phase != .done || !visiting) && (outcome != .exhausted || (level > 0 && layerEnd == head))
     }
 
     // Every run ends: each action moves the run forward within its budget, and until the run is done some action

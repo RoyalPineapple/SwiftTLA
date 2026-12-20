@@ -155,6 +155,13 @@ struct SimulationControlModelTests {
     func rejectsCorruptedInspectionState() throws {
         let configuration = SimulationControl.Configuration(traceCount: 2, maximumDepth: 2)
         let start: [SimulationControl.Action] = [.admitInitial, .finishAdmission, .startTrace]
+        var lostRaw = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false),
+            .inspectAction(raw: false, violation: false, hasEligible: false)])
+        lostRaw.rawSuccessorSeen = false
+        let forgotten = SimulationControl.Machine._machineForRefinement(lostRaw, configuration: configuration)
+        #expect(try forgotten.violatedInvariants(checking: [.rawObservationPersistsUntilStep], atLevel: 1)
+            == [.rawObservationPersistsUntilStep])
+
         var selected = try replay(start + [pick])
         selected.rawSuccessorSeen = false
         let nonexistentSuccessor = SimulationControl.Machine._machineForRefinement(selected, configuration: configuration)

@@ -1077,6 +1077,36 @@ package final class ParserSession {
         return false
     }
 
+    /// Arithmetic preserves Int; Swift `+` also preserves the type of concatenated arrays. Resolve each operand
+    /// once because repeating the type lookup for each possibility duplicates work at every nested expression.
+    private func arithmeticValueType(_ expression: ExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        let operands: [ExprSyntax]
+        let operators: [String]
+        if let sequence = expression.as(SequenceExprSyntax.self) {
+            let elements = Array(sequence.elements)
+            guard elements.count >= 3, elements.count % 2 == 1 else { return nil }
+            operands = stride(from: 0, to: elements.count, by: 2).map { elements[$0] }
+            operators = stride(from: 1, to: elements.count, by: 2).compactMap {
+                elements[$0].as(BinaryOperatorExprSyntax.self)?.operator.text
+            }
+        } else if let infix = expression.as(InfixOperatorExprSyntax.self),
+                  let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text {
+            operands = [infix.leftOperand, infix.rightOperand]
+            operators = [operation]
+        } else {
+            return nil
+        }
+        let integerOperators = ["+", "-", "*", "/", "%"]
+        guard operators.count == operands.count - 1, operators.allSatisfy(integerOperators.contains) else { return nil }
+        let types = operands.map { typedFacadeValueType($0, scope: scope) }
+        if types.allSatisfy({ $0 == .int }) { return .int }
+        guard decodesHelperBody, operators.allSatisfy({ $0 == "+" }) else { return nil }
+        let nonempty = zip(operands, types).filter { unparenthesized($0.0).as(ArrayExprSyntax.self)?.elements.isEmpty != true }
+        guard let type = nonempty.first?.1, case .array = type,
+              nonempty.dropFirst().allSatisfy({ $0.1 == type }) else { return nil }
+        return type
+    }
+
     func decodeTypedInfix(
         _ elements: [ExprSyntax], scope: TypedFacadeScope, expectedEnumType: String? = nil
     ) -> StateExpr? {
@@ -2600,27 +2630,9 @@ package final class ParserSession {
            infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "..<" {
             return .set(.int)
         }
-        let integerOperations = ["+", "-", "*", "/", "%"]
         // Plain Swift `lower..<upper` and `lower...upper`: a range of Ints, read as the set of its members.
         if decodesHelperBody, Self.integerRangeParts(expression) != nil { return .set(.int) }
-        if let sequence = expression.as(SequenceExprSyntax.self) {
-            let elements = Array(sequence.elements)
-            // Precedence changes values, but these operators all preserve the Int type.
-            if elements.count >= 3, elements.count % 2 == 1,
-               stride(from: 1, to: elements.count, by: 2).allSatisfy({ index in
-                   elements[index].as(BinaryOperatorExprSyntax.self).map {
-                       integerOperations.contains($0.operator.text)
-                   } == true
-               }),
-               stride(from: 0, to: elements.count, by: 2).allSatisfy({
-                   typedFacadeValueType(elements[$0], scope: scope) == .int
-               }) { return .int }
-        }
-        if let infix = expression.as(InfixOperatorExprSyntax.self),
-           let operation = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
-           integerOperations.contains(operation),
-           typedFacadeValueType(infix.leftOperand, scope: scope) == .int,
-           typedFacadeValueType(infix.rightOperand, scope: scope) == .int { return .int }
+        if let type = arithmeticValueType(expression, scope: scope) { return type }
         if let prefix = expression.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-",
            typedFacadeValueType(prefix.expression, scope: scope) == .int { return .int }
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
@@ -3864,16 +3876,8 @@ extension ParserSession {
         _ declaration: DeclSyntax,
         scope: TypedFacadeScope
     ) -> (name: String, value: StateExpr, shape: CompiledValueType?)? {
-        guard let variable = declaration.as(VariableDeclSyntax.self),
-              variable.bindingSpecifier.tokenKind == .keyword(.let),
-              variable.bindings.count == 1,
-              let binding = variable.bindings.first,
-              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              let initializer = binding.initializer?.value,
-              let value = decodeTypedFacadeValue(initializer, scope: scope,
-                requiresFormalResult: requiresFormalIntegerResult(binding.typeAnnotation))
-        else { return nil }
-        return (name, value, typedFacadeValueType(initializer, scope: scope))
+        guard let variable = declaration.as(VariableDeclSyntax.self) else { return nil }
+        return parseFormalLet(variable, scope: scope)
     }
 
     /// Binds the predicate parameter in the current lexical scope.

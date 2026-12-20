@@ -1,3 +1,21 @@
+extension CheckVerdict.Observation {
+    package init(_ expectation: ValidationExpectation?) {
+        switch expectation {
+        case .satisfied: self = .satisfied
+        case .violated: self = .violated
+        case nil: self = .undetermined
+        }
+    }
+
+    var validationExpectation: ValidationExpectation? {
+        switch self {
+        case .satisfied: .satisfied
+        case .violated: .violated
+        case .undetermined: nil
+        }
+    }
+}
+
 extension StateMachine {
     public var configurationForReport: String? { nil }
     public static var hasStateConstraintForReport: Bool? { nil }
@@ -195,32 +213,33 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                                                  checkDeadlock: Bool = false) -> [ExactExplorationUnmetReason] {
             // A VIEW can exhaust its representatives while hiding a violating snapshot. Exhaustion alone cannot certify full coverage.
             // [Compiler invariants](../../SwiftTLACompiler/README.md#search-coverage)
-            var reasons: [ExactExplorationUnmetReason] = []
-            if searchIdentity == .view { reasons.append(.projectedSearch) }
-            if stateComparison == .fingerprint64 { reasons.append(.fingerprintComparison) }
-            if !context.enumeratesAllInitialStates || context.startingSelection != .configuredCandidates || !exhaustedStartsMatch {
-                reasons.append(.startsNotExhaustive(context.startingSelection))
-            }
-            if stopReason != .exhausted { reasons.append(.searchStopped(stopReason)) }
-            if let traversal = context.traversal {
-                if traversal.exclusions != NativeConstraintExclusions() { reasons.append(.excludedCandidates(traversal.exclusions)) }
-                if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }
-            }
-            if !traversalMatchesOutcome {
-                reasons.append(.traversalUnavailable)
-            }
+            let traversal = context.traversal
             let missing = properties.subtracting(propertyResults.keys)
-            if !missing.isEmpty { reasons.append(.propertiesNotSelected(missing)) }
             let undetermined = properties.subtracting(missing).filter { propertyResults[$0]?.observed == nil }
-            if !undetermined.isEmpty { reasons.append(.propertiesUndetermined(undetermined)) }
-            if checkDeadlock {
-                if let deadlockResult {
-                    if deadlockResult.observed == nil { reasons.append(.deadlockUndetermined) }
-                } else {
-                    reasons.append(.deadlockNotSelected)
+            return ExactExplorationVerdict.Limit.allCases.compactMap { limit -> ExactExplorationUnmetReason? in
+                let scopeLimit = ExactExplorationVerdict.scopeLimitApplies(limit, projected: searchIdentity == .view,
+                    fingerprints: stateComparison == .fingerprint64, exhaustiveStarts: context.enumeratesAllInitialStates,
+                    configuredStarts: context.startingSelection == .configuredCandidates, startsMatch: exhaustedStartsMatch,
+                    exhausted: stopReason == .exhausted, excluded: traversal.map { $0.exclusions != NativeConstraintExclusions() } == true)
+                let claimLimit = ExactExplorationVerdict.claimLimitApplies(limit,
+                    traversalDependent: traversal?.checkingContextAccess.mayDependOnTraversal == true, traversalAvailable: traversalMatchesOutcome,
+                    missingProperties: !missing.isEmpty, unknownProperties: !undetermined.isEmpty, needsDeadlock: checkDeadlock,
+                    deadlockSelected: deadlockResult != nil, deadlockDefinite: deadlockResult?.observed != nil)
+                guard scopeLimit || claimLimit else { return nil }
+                return switch limit {
+                case .projected: .projectedSearch
+                case .fingerprints: .fingerprintComparison
+                case .starts: .startsNotExhaustive(context.startingSelection)
+                case .stopped: .searchStopped(stopReason)
+                case .excluded: traversal.map { .excludedCandidates($0.exclusions) }
+                case .traversalDependent: .traversalDependentBehavior
+                case .unavailable: .traversalUnavailable
+                case .propertiesNotSelected: .propertiesNotSelected(missing)
+                case .propertiesUndetermined: .propertiesUndetermined(undetermined)
+                case .deadlockNotSelected: .deadlockNotSelected
+                case .deadlockUndetermined: .deadlockUndetermined
                 }
             }
-            return reasons
         }
 
         /// A single line that leads with observations and carries the search scope and stopping reason.
@@ -315,15 +334,17 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case undetermined
 
         fileprivate mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
-            guard self != .failed else { return }
-            guard let observed else {
-                self = .undetermined
-                return
+            let previous: CheckVerdict.Summary = switch self {
+            case .noRequirements: .noRequirements
+            case .metWithinScope: .metWithinScope
+            case .undetermined: .undetermined
+            case .failed: .failed
             }
-            if observed != expected {
-                self = .failed
-            } else if self == .noRequirements {
-                self = .metWithinScope
+            self = switch CheckVerdict.updateSummary(previous, observed: .init(observed), expecting: .init(expected)) {
+            case .noRequirements: .noRequirements
+            case .metWithinScope: .metWithinScope
+            case .undetermined: .undetermined
+            case .failed: .failed
             }
         }
 
@@ -626,7 +647,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                           refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
-            let expected = explicitExpectation ?? (isGoal ? nil : .satisfied)
+            let expected = CheckVerdict.expectedObservation(goal: isGoal, explicit: .init(explicitExpectation)).validationExpectation
             propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason,
                 refinementUnavailableReason: refinementUnavailableReason)
             if let expected { summary.record(observed, expecting: expected) }
@@ -697,13 +718,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
         case .exhausted(let graph):
             lines.append("Search exhausted")
-            deadlockVerdict = if !graph.deadlockedStates.isEmpty {
-                .violated
-            } else if graph.fingerprintOmittedSnapshots {
-                nil
-            } else {
-                .satisfied
-            }
+            deadlockVerdict = CheckVerdict.safety(violation: !graph.deadlockedStates.isEmpty,
+                fingerprintsOmitted: graph.fingerprintOmittedSnapshots).validationExpectation
             if checking.checkDeadlock, deadlockVerdict == .violated { lines.append("DEADLOCK" + deadlockIntent) }
             effectiveFairness = graph.fairnessFailure == nil ? graph.selectedFairness.map(FairnessScope.init) : nil
             if !graph.temporalResults.isEmpty {
@@ -726,7 +742,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                         appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN VIEW")
                     case .notReachedWithinTraversal:
                         goals[property] = .notReachedWithinTraversal
-                        appendResult(property, observed: graph.fingerprintOmittedSnapshots ? nil : .violated,
+                        appendResult(property, observed: CheckVerdict.goalObservation(reached: false, hasResult: true,
+                            fingerprintsOmitted: graph.fingerprintOmittedSnapshots).validationExpectation,
                             verdict: "NOT REACHED WITHIN THIS TRAVERSAL")
                     case nil: appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                     }
@@ -761,11 +778,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     }
                 } else if Machine.invariantProperties.contains(property) {
                     let scope = reportsTraversalContext ? " within this traversal" : searchIdentity == .view ? " within VIEW scope" : ""
-                    let observed: ValidationExpectation? = if graph.safetyViolations.values.contains(where: { $0.contains(.invariant(property)) }) {
-                        .violated
-                    } else {
-                        graph.fingerprintOmittedSnapshots ? nil : .satisfied
-                    }
+                    let violation = graph.safetyViolations.values.contains { $0.contains(.invariant(property)) }
+                    let observed = CheckVerdict.safety(violation: violation,
+                        fingerprintsOmitted: graph.fingerprintOmittedSnapshots).validationExpectation
                     let verdict = switch observed {
                     case .violated: "VIOLATED"
                     case .satisfied: "HELD in every checked state" + scope

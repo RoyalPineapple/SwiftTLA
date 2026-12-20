@@ -17,6 +17,12 @@ while IFS= read -r line; do
     [ -n "$line" ] && SETTINGS+=(--set "$line")
 done < "$MODELS/settings.txt"
 swift run swifttla-export --check "${SETTINGS[@]}" --output "$EXPORTED" "$MODELS"
+# The following hosted word-table step uses the exact exporter just built and checked here.
+if [ -n "${GITHUB_ENV:-}" ]; then
+    exporter="$(swift build --show-bin-path)/swifttla-export"
+    test -x "$exporter"
+    printf 'EXPORT_TOOL=%s\n' "$exporter" >> "$GITHUB_ENV"
+fi
 if [ -z "${TLC_JAR:-}" ]; then
     echo "TLC_JAR is not set: the exported modules were not run through TLC"
     exit 0

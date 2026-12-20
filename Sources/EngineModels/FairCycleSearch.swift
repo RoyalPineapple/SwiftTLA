@@ -1,30 +1,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The shortest fair cycle through one state of a component, and of those the first in state order, then in action
-/// order.
+/// Find the shortest fair closed walk through one chosen state, breaking ties by state order and then action order.
 ///
-/// The graph comes from the configuration and never changes. Nodes are numbered from one, in state order. The edges
-/// that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`. The caller lists only the
-/// edges a cycle may take, inside the component, and adds the stutter edge of each node. `ranks[e]` places the
-/// edge's action in action order, equal actions with equal ranks; the stutter edge ranks after every action.
+/// ## Why search configurations instead of states?
 ///
-/// Fairness comes as `conditionCount` conditions, `strong[c]` for a strong one. `takes[(e - 1) * conditionCount + c]`
-/// says whether edge `e` takes condition `c + 1`'s action, and `enabled[(n - 1) * conditionCount + c]` whether the
-/// action is enabled in node `n`. A cycle is fair when, for each condition, a weak one is taken or disabled somewhere
-/// on it, and a strong one is taken or enabled nowhere on it. When some node is `required`, a fair cycle must also
-/// visit one.
+/// A liveness counterexample ends with a repeatable closed walk. The walk must meet any fairness conditions the author selected. A two-edge walk back to its starting state may be too short because it fails to take a continuously enabled action. Another walk through that same state may be fair. Searching only the states would lose that distinction.
 ///
-/// Output: `found`, and when it is true, `cycle` and `cycleEdges`. `cycle` holds the nodes from `root` around and
-/// back to `root`; `cycleEdges[i]` is the position in `targets` of the edge from `cycle[i]` to `cycle[i + 1]`.
+/// This model searches configurations that include the current state and the facts needed to decide whether the walk is fair. A closed walk can revisit states and edges. The returned cycle is this kind of walk.
 ///
-/// The search is breadth first over configurations: a node, whether a required node was visited, and for each
-/// condition how far the walk so far has gone towards it (`status`). A weak condition is pending (0) or satisfied
-/// (1). A strong one has been enabled nowhere and not taken (0), enabled and not taken (1), or taken (2). What a walk
-/// can still become depends on its configuration alone, so the first way to each configuration is the only one to
-/// keep, and of the ways of the same length, the first in order. Configurations are numbered in the order they are
-/// found, which is the queue. An edge back to `root` that leaves a fair configuration completes a cycle; the search
-/// finishes the level it is reading and keeps the first completion in order.
+/// ## Input and result
+///
+/// The configuration fixes the graph. The caller numbers the allowed states from 1 in state order, includes only the allowed internal edges, and adds a stutter edge for each node. A stutter edge leaves the state unchanged. Edges leaving node `n` occupy `offsets[n - 1]..<offsets[n]` in the Swift array `targets`. Edge ID `e` starts at 1. `ranks[e - 1]` records the action order. Equal actions have equal ranks, and stuttering ranks after every action.
+///
+/// There are `conditionCount` fairness conditions. For a zero-based condition index `c`, `strong[c]` identifies strong fairness. `takes[(e - 1) * conditionCount + c]` says whether edge `e` takes the action. `enabled[(n - 1) * conditionCount + c]` says whether that action is enabled in node `n`.
+///
+/// A fair repeating walk must take each weakly fair action or visit a state where it is disabled. For strong fairness it must take the action or never encounter a state where it is enabled. If the caller marks any node as `required`, the walk must visit at least one of those nodes.
+///
+/// On success, `found` is true. `cycle` holds the state IDs from `root` back to `root`, and `cycleEdges` holds the corresponding edge IDs, each one being a position in the flat target list numbered from 1. On failure, `found` is false.
+///
+/// ## How the search works
+///
+/// The configuration records the current `node`, whether the walk has encountered a required state (`visited`), and its `status` for every fairness condition. A weak condition has two statuses, pending (0) or satisfied (1). A strong condition has three: enabled nowhere and never taken (0), enabled at least once but never taken (1), and taken (2).
+///
+/// The search uses breadth-first search, which visits short walks before longer ones. Two walks reaching the same configuration have identical possible continuations. The model keeps the shortest known walk to each configuration, using the earlier walk in state and action order to resolve equal lengths. Configurations are numbered as they are found and those numbers form the search queue.
+///
+/// An edge returning to `root` completes a cycle if the resulting configuration meets the fairness and required-state conditions. The search finishes the current level before selecting the earliest completion. The final actions reconstruct its state and edge lists.
+///
+/// The invariants check configuration uniqueness, the changes in fairness status along each edge, and that expanded edges are accounted for. A finished witness is a fair closed walk through the root, and the kept completion is shortest. A failure result excludes a fair completion in the supplied search graph. The winning level must have been expanded before the result is chosen. `terminates` checks that the finite configuration search ends under the model's fairness assumption.
 ///
 /// The steps of `LivenessChecker.makeCycle` (LivenessChecker.swift) and where each one is here:
 ///
@@ -486,25 +489,50 @@ package struct FairCycleSearch {
             && cycleEdges == pathEdges(bestParent) + [bestEdge])
     }
 
-    // The finished cycle is fair by the definition, read off the cycle itself: it visits a required node when one is
-    // required, and each condition is taken on it, or for a weak one disabled at some node of it, or for a strong one
-    // enabled at none.
-    @Invariant var finishedCycleIsFairByDefinition: Bool {
-        let finished = pc == .done && found
-        let visitsRequired = !finished || !needsRequired
-            || (0..<cycle.count).contains { position in required[cycle[position] - 1] }
-        return !finished || (visitsRequired && (0..<conditionCount).allSatisfy { condition in
-            let taken = (0..<cycleEdges.count).contains { position in
-                takes[(cycleEdges[position] - 1) * conditionCount + condition]
-            }
-            let enabledSomewhere = (0..<cycle.count).contains { position in
-                enabled[(cycle[position] - 1) * conditionCount + condition]
-            }
-            let disabledSomewhere = (0..<cycle.count).contains { position in
-                !enabled[(cycle[position] - 1) * conditionCount + condition]
-            }
+    /// Independently reconstruct the condition status of each numbered configuration from its actual walk. The
+    /// transition's status update is not used as the specification of its own result.
+    @Invariant var configurationsDescribeTheirWalks: Bool {
+        (1..<node.count + 1).allSatisfy { configuration in
+            let nodes = pathNodes(configuration)
+            let edges = pathEdges(configuration)
+            return visited[configuration - 1] == nodes.contains { place in required[place - 1] }
+                && (0..<conditionCount).allSatisfy { condition in
+                    let taken = edges.contains { position in takes[(position - 1) * conditionCount + condition] }
+                    let enabledSomewhere = nodes.contains { place in enabled[(place - 1) * conditionCount + condition] }
+                    let disabledSomewhere = nodes.contains { place in !enabled[(place - 1) * conditionCount + condition] }
+                    let expected = strong[condition] ? (taken ? 2 : (enabledSomewhere ? 1 : 0))
+                        : (taken || disabledSomewhere ? 1 : 0)
+                    return status[(configuration - 1) * conditionCount + condition] == expected
+                }
+        }
+    }
+
+    /// Fairness read off the walk itself: it visits a required node when one is required, and each condition is
+    /// taken on it, or for a weak one disabled at some node of it, or for a strong one enabled at none.
+    func walkIsFair(nodes: [Int], edges: [Int]) -> Bool {
+        let visitsRequired = !needsRequired || nodes.contains { place in required[place - 1] }
+        return visitsRequired && (0..<conditionCount).allSatisfy { condition in
+            let taken = edges.contains { position in takes[(position - 1) * conditionCount + condition] }
+            let enabledSomewhere = nodes.contains { place in enabled[(place - 1) * conditionCount + condition] }
+            let disabledSomewhere = nodes.contains { place in !enabled[(place - 1) * conditionCount + condition] }
             return taken || (strong[condition] ? !enabledSomewhere : disabledSomewhere)
-        })
+        }
+    }
+
+    /// A rejected edge back to the root cannot be a fair closed walk. This binds the search's coverage proof to the
+    /// fairness definition, even when it reports that no fair cycle exists.
+    @Invariant var completionsMatchFairnessDefinition: Bool {
+        (1..<node.count + 1).allSatisfy { configuration in
+            (offsets[node[configuration - 1] - 1]..<offsets[node[configuration - 1]]).allSatisfy { position in
+                completes(configuration, through: position + 1)
+                    == (targets[position] == root && walkIsFair(nodes: pathNodes(configuration) + [root],
+                        edges: pathEdges(configuration) + [position + 1]))
+            }
+        }
+    }
+
+    @Invariant var finishedCycleIsFairByDefinition: Bool {
+        pc != .done || !found || walkIsFair(nodes: cycle, edges: cycleEdges)
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(pc == .done) }

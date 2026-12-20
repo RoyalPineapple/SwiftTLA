@@ -1,14 +1,9 @@
 import Testing
 @testable import SwiftTLA
 import SwiftTLAMacros
-import Synchronization
 
 /// A value handlers on another isolation can write and a test can read.
-private final class HandlerLog<Value: Sendable>: Sendable {
-    private let value: Mutex<Value>
-    init(_ value: Value) { self.value = Mutex(value) }
-    func withLock<Result: Sendable>(_ body: (inout Value) -> Result) -> Result { value.withLock { body(&$0) } }
-}
+private typealias HandlerLog<Value: Sendable> = Locked<Value>
 
 /// The contracts of `MachineActor`: what a refusal changes, what a stopped run leaves, and how startup meets a reply.
 @Suite("Machine actor contracts")

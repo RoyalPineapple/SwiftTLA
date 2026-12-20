@@ -1,83 +1,71 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Every decision of a system of wired models (`SystemMachine`): which inside step may run, what a delivery does to
-/// the queues, which requests the capacity admits, and which enabled inside step runs next when the system runs.
+/// Decide which inside steps of a wired system can run, how delivery and capacity affect queues, and which enabled step a live system runs next.
 ///
-/// The model knows numbers only. Boxes (the members of a system) are `1...boxes` and wires are `1...wires`, where
-/// `wires` is `senders.count`. `SystemMachine` keeps each box's state and the messages on each wire, and asks this
-/// model, through the generated copy of its functions, what to do with them. A customer's state graph therefore holds
-/// the boxes and the queues and nothing of this model.
+/// ## The system described by the model
 ///
-/// Inside steps are the steps no outside input causes. They are numbered `1...wires + processes`. Step `w`, for `w` in
-/// `1...wires`, delivers on wire `w`. Steps `wires + 1 ... wires + processes` are process steps: the inside steps of the
-/// boxes, box by box. A box's inside step is a turn of its `@Process`, or a delivery on a wire inside a box that is
-/// itself a wired model. A process step is enabled when its box can take it (here the environment sets `ready`) and
-/// the capacity admits the message it sends. Taking it runs the box's step and appends the step's requests to their
-/// wires, as a delivery does.
+/// `SystemMachine` connects typed Swift machines through wires. One machine might send a request and another might handle it later. The wire holds the request in its queue until delivery occurs.
 ///
-/// The environment is everything a box answers: whether the receiver of a wire takes the message at the front of the
-/// wire's queue (`accepting`), whether a process step can run (`ready`), which wire each inside step then sends on
-/// (`replies`: the receiver's step for a delivery, the box's step for a process step), and the outside inputs (`input`)
-/// with the wires their steps send on. The environment changes any answer at any time, so the claims hold whatever the
-/// boxes do. A delivery's receiver sends only on its own wires. The model does not know which box takes a process step,
-/// so a process step may send on any wire: that covers every box. One inside step sends at most one message; an outside
-/// input sends up to two, which is enough to show both sides of the capacity rule.
+/// This model works with numeric IDs. Boxes (members of the system) have IDs from 1 through `boxes`. Wires have IDs from 1 through `senders.count`. `SystemMachine` keeps each member's actual state and the actual messages waiting on each wire. It calls generated functions from this model for decisions. The customer's state graph therefore needs the member states and message queues; the model's counting and scheduling evidence belongs to the engine model.
 ///
-/// The decisions, each a function that `SystemMachine` calls:
+/// An inside step is a step the system can take without receiving an outside input. IDs 1 through the number of wires are deliveries on those wires. The remaining consecutive step IDs identify process turns, in member order. A member's turn can itself be a delivery within a nested wired system. The inside step IDs therefore span 1 through `wires + processes`.
 ///
-/// - `requestRoute(wireMatches:passthroughMatches:)`: the first matching wire carries a request, otherwise
-///   the first matching passthrough carries it out, otherwise the request is ignored.
-/// - `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)`: a state with no successor is a stop unless it
-///   belongs to a model whose processes have all finished. A check of an action-only model may explicitly ask
-///   to detect deadlock.
-/// - `delivery(queued:accepted:discards:)`: a delivery on a wire with an empty queue waits. Otherwise the receiver
-///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
-///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
-///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
-/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`Wire(..., capacity: 3)`, 1 when the
-///   wire does not say). A step that appends to a queue is refused (it is not a step) when that queue held a message
-///   before the step and holds more than its wire's capacity after it. A step may fill an empty queue past the
-///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacities:)`) then reports it. The rule is the
-///   same for every step that sends: an outside input, a delivery whose receiver answers, and a process step.
-/// - `isIdle(length:enabled:membersIdle:)`: a system is idle when no message waits on any of its wires, no inside step
-///   is enabled, and every member is idle (no message waits inside it either). A system can be quiet and not idle: a
-///   message waits that its receiver refuses.
-/// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
-/// - `takesInput(running:)` and `continuesRun(taken:)`: when a running model takes an input, and how many inside
-///   steps one run may take before it stops with an error. A single model runs the same way: it is a system of one box,
-///   whose inside steps are the turns of its process.
+/// ## The environment in the finite model
 ///
-/// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
-/// it explores every order. A running system takes an outside input, then the inside step `pick` takes, again and
-/// again, until no inside step is enabled. `pick` runs only an enabled inside step (`onlyAnEnabledStepIsPicked`), so
-/// every run is one of the checked orders, and the system is quiet exactly when no inside step is enabled
-/// (`quietExactlyWhenNothingIsEnabled`).
+/// The model abstracts what each member can do as a set of answers from an environment. This lets a check exercise all allowed changes to those answers without needing a concrete customer machine.
 ///
-/// The scheduler. `order` holds every inside step once, the one that ran longest ago first. One function chooses
-/// under one of two rules:
+/// - `accepting` lists the wires whose receiver will accept the message at the front of the queue.
+/// - `ready` lists the process steps whose member can run a turn. A ready process is enabled if its requests also meet the capacity rule.
+/// - `replies` records which wire receives a message from each inside step. Zero means no message. A delivery can send through a wire owned by its receiver. A process step may send on any wire in this abstraction, covering the possible members.
+/// - `input` represents an outside input to a box and can request up to two messages through that box's wires. One inside step can send at most one message in this model. This allows a small instance to exercise both sides of the capacity rule.
 ///
-/// - Round robin (`oldestFirst == false`), for weak fairness: the first enabled step after the one that ran last, in
-///   cyclic order of number. Every wire is weakly fair, so a running system uses this rule.
-/// - Oldest first (`oldestFirst == true`), for strong fairness: the enabled step that ran longest ago.
+/// Actions allow the environment to change responses at any time. The member machines in production calculate those responses from their own typed state.
 ///
-/// With weak fairness of `pick` (a running system never stops while an inside step is enabled, which discharges it):
+/// ## The routing, delivery and capacity decisions
 ///
-/// - Both rules: a step that stays enabled runs (`enabledStepRuns`). Each pick that passes it over chooses a step
-///   between the last one to run and it, cyclically for round robin and in the order for oldest first, so it runs
-///   within `wires + processes` picks. That is TLA+ weak fairness of each wire and process.
-/// - Oldest first: a step that is enabled at a pick and passed over moves one place nearer the front of the order,
-///   and no pick moves it back until it runs. So it is passed over at most `wires + processes - 1` times between two
-///   of its runs (`boundedOvertaking`). That is TLA+ strong fairness of each step only when every state in which a
-///   step is enabled is followed by a pick, not by an environment step: a running system meets it, because it runs
-///   inside steps until none is enabled before it takes the next outside input.
-/// - Round robin does not bound overtaking from three steps on: the environment can disable a step exactly at the
-///   picks that would reach it. So round robin gives weak fairness, not strong.
+/// `requestRoute(wireMatches:passthroughMatches:)` selects the first matching wire. If no wire matches, it selects the first matching passthrough to the outside of the system. The caller supplies comparisons of box and effect identity. A positive result is a one-based wire number. A negative result is the negated one-based passthrough number. Zero means ignore the request.
 ///
-/// A queue is a window of sequence numbers counted modulo its wire's capacity plus one: the messages sent and not yet
-/// removed. A push gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the
-/// window is the queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running
-/// system keeps only `order`.
+/// `delivery(queued:accepted:discards:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. If the receiver refuses, a `.discard` wire removes the first message without changing the box. Other wires keep the message waiting. A refused message on a `.fail` wire violates the system's built-in claim `NoUnacceptedMessage`. The generated `isUnaccepted(queued:accepted:fails:)` implements that decision.
+///
+/// `admits(before:after:capacities:)` checks the queue lengths before and after a proposed step. Every wire has a capacity, which defaults to 1. A step is refused if it increases the length of a nonempty queue and the resulting length exceeds capacity. An update to an empty queue is admitted even when it fills the queue past capacity. The built-in claim `NoQueueOverfill` then reports this condition through `withinCapacity(_:capacities:)`. For example, an empty capacity-one wire can receive two messages from the same input. A later step that increases the length of that nonempty, overfilled wire is refused. A step that leaves the length unchanged or reduces it is admitted by this rule. This rule applies equally to outside inputs, replies made by receivers, and process turns.
+///
+/// ## Queue order
+///
+/// The actual typed queues use the generated `frontIndex(queued:)` and `appendIndex(queued:)` decisions in `SystemMachine` and `SystemMembers`. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
+///
+/// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery or discard removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
+///
+/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. Even a capacity-one wire can hold two distinguishable IDs, 0 and 1, when a single input overfills it. `queueWithinCapacity` reports that overfill separately. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptanceOrDiscard` checks when a removal may occur.
+///
+/// ## Stopping and idleness
+///
+/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply.
+///
+/// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle. For example, its receiver may refuse a message that stays in a queue.
+///
+/// `continuesRun(taken:)` checks the limit on the number of inside steps in a single run. Reaching the limit stops the run with an error. A lone process model follows the same running rule as a system with one box.
+///
+/// ## Checking all orders and running one order
+///
+/// A check explores every enabled outside input and every enabled inside step from every state. A running system receives an outside input and then repeatedly selects an enabled inside step until none is enabled. `pick` uses the generated `nextToRun` and `afterRunning` rules to make these selections. Its invariants require that every selected step is enabled and that the system is quiet exactly when none is enabled. Thus the concrete run follows allowed checked steps.
+///
+/// `order` is the list of every inside step, oldest run first and most recent run last. It begins in numeric order. After selecting a step, `afterRunning` moves that step to the end of the list. There are two selection rules.
+///
+/// - Round robin (`oldestFirst == false`) starts after the step that ran most recently and searches cyclically in numeric order for the next enabled step. A running system uses this rule for its weakly fair wires.
+/// - Oldest first (`oldestFirst == true`) selects the earliest enabled step in `order`, which is the one that has waited longest since its last run.
+///
+/// ## What the fairness checks establish
+///
+/// `@Fair` on `pick` expresses weak fairness of the scheduler's step. If a pick stays possible, one eventually occurs. A running system fulfills this assumption by continuing its inside loop while inside steps are enabled.
+///
+/// For either selection rule, an inside step that stays enabled runs within the number of inside steps worth of picks. Each pick that skips it moves closer to it, either cyclically under round robin or through the preceding steps under oldest first. `enabledStepRuns` checks that an enabled step eventually runs or becomes disabled. This is the weak fairness behavior of the system's individual wires and processes.
+///
+/// With oldest first, an enabled step that is passed over moves closer to the front of `order`. No pick moves it farther back before it runs. The invariants `boundedOvertaking` and `overtakingUsesEarlierPositions` check that each step can be passed over at most `wires + processes - 1` times between runs. This gives strong fairness when each state in which a step is enabled is followed by a pick. The running inside loop has that scheduling boundary. The formal environment can also change the enabled set between picks, so strong fairness across arbitrary environment steps requires the stated assumption.
+///
+/// Round robin guarantees weak fairness. With three or more steps, the environment can disable one step at precisely the picks that would reach it, allowing repeated overtaking.
+///
+/// `ran`, `outcome`, `ranAccepted`, `ranSent`, `overtaken`, and the numeric queue evidence support the claims in the engine model. The live scheduler retains `order` and operates on the actual typed queues and member states.
 @TLAModel
 struct SystemScheduling {
     /// What a delivery on a wire does now.
@@ -123,6 +111,10 @@ struct SystemScheduling {
     /// For each wire, the messages removed from it, modulo its capacity plus one: the number of the oldest waiting
     /// message.
     private(set) var removed: [Int]
+    /// Sequence IDs of each queued message, from oldest to newest. IDs wrap at capacity plus one.
+    private(set) var queueIDs: [[Int]]
+    /// The sequence ID of the message removed by the last pick, or -1 when it removed none.
+    private(set) var lastRemoved: Int = -1
     /// The wires whose receiver takes the message at the front now.
     private(set) var accepting: Set<Int> = []
     /// For each inside step, the wire on which it sends, or zero: for a delivery, the receiver's step when it takes the
@@ -158,6 +150,7 @@ struct SystemScheduling {
         length = Array(repeating: 0, count: senders.count)
         sent = Array(repeating: 0, count: senders.count)
         removed = Array(repeating: 0, count: senders.count)
+        queueIDs = Array(repeating: [], count: senders.count)
         replies = Array(repeating: 0, count: senders.count + processes)
         order = (1..<senders.count + processes + 1).map { step in step }
         overtaken = Array(repeating: 0, count: senders.count + processes)
@@ -181,6 +174,12 @@ struct SystemScheduling {
 
     /// `#check` asks for the stopping finding only for a model containing a process.
     static func checksStopping(hasProcess: Bool) -> Bool { hasProcess }
+
+    /// Position of the oldest queued message, numbered from one, or zero when there is no message.
+    static func frontIndex(queued: Int) -> Int { queued > 0 ? 1 : 0 }
+
+    /// Position of a newly appended message, numbered from one, after all messages already present.
+    static func appendIndex(queued: Int) -> Int { queued + 1 }
 
     /// What a delivery does to a queue holding `queued` messages, when the receiver accepts the front message or not.
     static func delivery(queued: Int, accepted: Bool, discards: Bool) -> Delivery {
@@ -236,14 +235,6 @@ struct SystemScheduling {
 
     // MARK: The decisions of a running model
 
-    /// Whether a running model takes a new input now. One `send` is one run: the input, then the inside steps `pick`
-    /// takes, and the application's handler gets each step's outputs as the step ends. A send made while a run is
-    /// still going on, from inside a handler, is refused and changes nothing: it would start a run inside a run. The
-    /// application sends it after `send` returns.
-    static func takesInput(running: Bool) -> Bool {
-        !running
-    }
-
     /// The most inside steps one run takes after its input. A model whose inside steps never stop (a process that
     /// loops forever, two members that answer each other forever) never becomes quiet; that is a modelling error, which
     /// the built-in idle claim is to report in a check. Until then a run that has taken this many inside steps and
@@ -275,6 +266,19 @@ struct SystemScheduling {
     /// Each wire's counter advanced by `change`, modulo the wire's capacity plus one.
     static func counted(_ counters: [Int], _ change: [Int], capacities: [Int]) -> [Int] {
         (0..<counters.count).map { wire in (counters[wire] + change[wire]) % (capacities[wire] + 1) }
+    }
+
+    /// Remove the selected front ID, if any, then insert the next sequence IDs at the append position. The host
+    /// uses the same position functions to update its typed message arrays.
+    func queueAfter(wire: Int, taking: Int, adding: Int) -> [Int] {
+        let current = queueIDs[wire]
+        let front = taking == 0 ? 0 : Self.frontIndex(queued: current.count)
+        let positions = (1..<current.count + 1).map { position in position }.filter { position in position != front }
+        let kept = positions.map { position in current[position - 1] }
+        let appended = (0..<adding).map { offset in (sent[wire] + offset) % (capacities[wire] + 1) }
+        let insertion = Self.appendIndex(queued: kept.count) - 1
+        return (0..<insertion).map { position in kept[position] } + appended
+            + (insertion..<kept.count).map { position in kept[position] }
     }
 
     /// Whether the delivery on `wire` is a step: it drops the front message, or the receiver takes it and the reply
@@ -332,6 +336,7 @@ struct SystemScheduling {
         try #when(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
         try #when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
+        queueIDs = (0..<senders.count).map { wire in queueAfter(wire: wire, taking: 0, adding: added[wire]) }
         length = Self.plus(length, added)
         sent = Self.counted(sent, added, capacities: capacities)
     }
@@ -381,6 +386,9 @@ struct SystemScheduling {
         // A delivery the receiver takes and a process step send what the step answers; a discard sends nothing.
         let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
         let added = Self.one(on: sending, wires: wires)
+        lastRemoved = decision == Delivery.wait ? -1
+            : queueIDs[chosen - 1][Self.frontIndex(queued: queueIDs[chosen - 1].count) - 1]
+        queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
         length = Self.plus(Self.minus(length, taken), added)
         sent = Self.counted(sent, added, capacities: capacities)
         removed = Self.counted(removed, taken, capacities: capacities)
@@ -476,11 +484,22 @@ struct SystemScheduling {
         Self.withinCapacity(length, capacities: capacities)
     }
 
-    // The messages waiting on a wire are those sent and not removed, and a pop takes the oldest.
+    // The queued messages are precisely the sequence IDs between the removed and sent counters, in order. A
+    // delivery or discard removes the preceding ID, not any other element of that queue. Modulo capacity plus one
+    // distinguishes all queued IDs even when a capacity-one wire receives two messages in the same input.
     @Invariant var firstInFirstOut: Bool {
-        (0..<senders.count).allSatisfy { wire in
-            (removed[wire] + length[wire]) % (capacities[wire] + 1) == sent[wire]
+        let queuesInOrder = queueIDs.count == senders.count && (0..<senders.count).allSatisfy { wire in
+            let modulus = capacities[wire] + 1
+            return queueIDs[wire].count == length[wire]
+                && (removed[wire] + length[wire]) % modulus == sent[wire]
+                && (0..<length[wire]).allSatisfy { position in
+                    queueIDs[wire][position] == (removed[wire] + position) % modulus
+                }
         }
+        let removedFront = outcome == Outcome.delivered || outcome == Outcome.discarded
+        let correctRemoval = removedFront ? (ran > 0 && ran <= senders.count
+            && lastRemoved == (removed[ran - 1] + capacities[ran - 1]) % (capacities[ran - 1] + 1)) : lastRemoved == -1
+        return queuesInOrder && correctRemoval
     }
 
     // A message leaves its queue only when its receiver takes it, or when its receiver refuses it on a discarding wire.

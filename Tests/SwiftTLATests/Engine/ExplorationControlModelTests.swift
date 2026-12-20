@@ -36,4 +36,25 @@ struct ExplorationControlModelTests {
         #expect(graph.temporalResults[.terminates]?.status == .violated)
     }
 
+
+    @Test("The control claims reject a premature state-limit result and a source outside its active layer")
+    func rejectsFalseBudgetAndLayerEvidence() throws {
+        let configuration = ExplorationControl.Configuration(budget: 2)
+        var machine = try ExplorationControl.Machine.makeMachine(configuration: configuration)
+        try machine.step(.admitInitial)
+        var premature = machine.state
+        premature.phase = .done
+        premature.outcome = .stateLimit
+        let budget = ExplorationControl.Machine._machineForRefinement(premature, configuration: configuration)
+        #expect(try budget.violatedInvariants(checking: [.stateLimitRequiresFullBudget], atLevel: 1) == [.stateLimitRequiresFullBudget])
+
+        try machine.step(.finishAdmission)
+        try machine.step(.startLayer)
+        try machine.step(.takeSource)
+        var wrongSource = machine.state
+        wrongSource.layerStart = wrongSource.head
+        let layer = ExplorationControl.Machine._machineForRefinement(wrongSource, configuration: configuration)
+        #expect(try layer.violatedInvariants(checking: [.visitingOnlyWhileExpanding], atLevel: 1) == [.visitingOnlyWhileExpanding])
+    }
+
 }
