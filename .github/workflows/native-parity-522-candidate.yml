@@ -1,0 +1,48 @@
+name: Temporary candidate-only corpus parity for 522
+on:
+  push:
+    branches: [codex/522-parity-candidates]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        case: [ewd840-anim-0, ewd840-json-0, elevator-liveness-large, boulanger, slush-medium, checkpoint-coordination-failure, bosco-bosco, bosco-apbosco, slush-large, keyvaluestore-mckvssafetymedium, keyvaluestore-mckvssafetylarge, elevator-safety-large, elevator-safety-medium, sailfish-2]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          ref: e5fc4ae1e3352dcc16b415580ca3b598f840788c
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: validator-candidate
+          run-id: 50565845225
+          github-token: ${{ github.token }}
+          path: validator
+      - name: Check one configuration
+        env:
+          CASE_ID: ${{ matrix.case }}
+        run: |
+          set -euxo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$(cat validator/revision.txt)"
+          chmod +x validator/tlc-validate
+          python3 -u harness/scripts/temporary-parity/native-parity.py source validator/tlc-validate result.jsonl --ids "$CASE_ID" --comparison default --rss-gib 12
+          jq -e 'select(.status == "ok")' result.jsonl
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: result-candidate-${{ matrix.case }}
+          path: result.jsonl
+          if-no-files-found: warn
+          retention-days: 7
