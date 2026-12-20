@@ -20,7 +20,8 @@ struct LinkedMemberExportTests {
 
     static func model(_ name: String, replacing original: String = "", with mutant: String = "") throws -> Model {
         let result = try read(replacing: original, with: mutant)
-        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        // A mutation may make another model of the file wrong; only the unmutated file must be clean.
+        try #require(!original.isEmpty || result.diagnostics.isEmpty, "\(result.diagnostics)")
         return try #require(result.models.first { $0.name.swift == name })
     }
 
