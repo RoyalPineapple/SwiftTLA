@@ -141,12 +141,14 @@ public macro Wiring() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a stored property of a model as a member that runs on its own, reached only through its front door:
-/// `@Linked private(set) var server = Server()`. The model's own code may not call it or read it; claims may read it.
-/// A message on a wire that touches a linked member is in flight. The run of an input ends without delivering it, and a
-/// `MachineActor` delivers it afterwards, letting other inputs in between. The check takes every input at every
-/// state, so it covers every such order; delivery is weakly fair, kept by the actor's round-robin scheduler.
-@attached(peer)
-public macro Linked() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Linked var chime = Chime()`. The property's getter is locked, so the model's own code cannot call the member or
+/// read it. `$chime.send(.hear)` sends it an action: it waits on the member's wire, and the member takes it later.
+/// The model takes the member's outputs in an `@Outputs(of: \Self.chime)` method, also later. A claim reads the member
+/// with `look($chime.heard)`. The check takes every input at every state, so it covers every order of these steps;
+/// delivery is weakly fair, kept by the actor's round-robin scheduler.
+@attached(accessor, names: named(init), named(get))
+@attached(peer, names: prefixed(_), prefixed(`$`))
+public macro Linked() = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
 /// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:
 /// Bell.Output) { switch output { ... } }`. Swift checks that the switch covers every output. The method runs as a step

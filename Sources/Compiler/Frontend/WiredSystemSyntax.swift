@@ -177,9 +177,14 @@ package enum WiredSystemSyntax {
                 finder.walk(item.decl)
             }
             if let found = finder.found {
-                throw SourceParseDiagnostic(message: "'\(found.baseName.text)' is @Linked: the model does not own it, "
-                    + "so its own code cannot call it or read it. Reach it through the front door, with a Wire to one "
-                    + "of its actions; a claim may read it. Mark it @Owned to own it.", source: found)
+                let name = found.baseName.text
+                if name == "look" {
+                    throw SourceParseDiagnostic(message: "Only a claim reads a @Linked member with look: the model's own "
+                        + "code learns about it from its outputs, in an @Outputs method.", source: found)
+                }
+                throw SourceParseDiagnostic(message: "'\(name)' is @Linked: the model does not own it, so its own code "
+                    + "cannot call it or read it. Send it an action with $\(name).send(_:), and take its outputs in an "
+                    + "@Outputs method; a claim reads it with look($\(name).field). Mark it @Owned to own it.", source: found)
             }
         }
     }
@@ -195,6 +200,11 @@ package enum WiredSystemSyntax {
         }
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            // `look` opens what a door shows: a claim's word.
+            if found == nil, node.baseName.text == "look", node.parent?.is(FunctionCallExprSyntax.self) == true {
+                found = node
+                return .skipChildren
+            }
             guard found == nil, peers.contains(node.baseName.text) else { return .skipChildren }
             if let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id {
                 guard let base = access.base?.as(DeclReferenceExprSyntax.self), base.baseName.tokenKind == .keyword(.self)
@@ -231,11 +241,21 @@ package enum WiredSystemSyntax {
                   let argument = arguments.first, argument.label?.text == "of" else {
                 throw SourceParseDiagnostic(message: "Write a handler as \(form).", source: function.attributes)
             }
-            guard let handle = keyPathMember(argument.expression, qualifiers: qualifiers),
-                  members.contains(where: { $0.handle == handle }) else {
+            // An owned member is named by its property, a linked one by its door: Swift locks a linked property.
+            guard let path = keyPathMember(argument.expression, qualifiers: qualifiers),
+                  let member = members.first(where: { $0.handle == (path.hasPrefix("$") ? String(path.dropFirst()) : path) })
+            else {
                 throw SourceParseDiagnostic(message: "Name a member marked @Owned or @Linked with a key path to it: "
-                    + "@Outputs(of: \\.member).", source: argument)
+                    + "@Outputs(of: \\Self.bell) for an owned member, @Outputs(of: \\Self.$chime) for a linked one.",
+                    source: argument)
             }
+            guard member.isLinked == path.hasPrefix("$") else {
+                throw SourceParseDiagnostic(message: member.isLinked
+                    ? "'\(member.handle)' is @Linked: name it by its door, @Outputs(of: \\Self.$\(member.handle))."
+                    : "'\(member.handle)' is @Owned: name it by its property, @Outputs(of: \\Self.\(member.handle)).",
+                    source: argument)
+            }
+            let handle = member.handle
             guard handled.insert(handle).inserted else {
                 throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
                     + "output of a member: switch over it.", source: function.name)
@@ -535,7 +555,8 @@ package enum WiredSystemSyntax {
         if let annotation = binding.typeAnnotation?.type, annotation.trimmedDescription != typeName {
             throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
         }
-        guard variable.bindingSpecifier.tokenKind == .keyword(.var), variable.modifiers.contains(where: {
+        // `@Linked` locks the getter and gives no setter, so it needs no `private(set)`; its macro refuses one.
+        guard variable.bindingSpecifier.tokenKind == .keyword(.var), isLinked(variable) || variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
         }) else {
             throw SourceParseDiagnostic(message: "Declare the member as `private(set) var \(name) = \(typeName)()`: "

@@ -22,25 +22,32 @@ struct HandledDoorbell {
     @Reachable var heardTwice: Bool { heard == 2 }
 }
 
-/// The chime is linked: its output waits in flight, and the doorbell's `@Outputs` method takes it later, as a step of
-/// its own.
+/// The doorbell sends the ring to its linked chime through the door and takes the chime's output later: the sketch's
+/// spelling, with no wiring list.
 @TLAModel
 struct HandledLinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
-    @Linked private(set) var chime = LinkedChime()
+    @Linked var chime = LinkedChime()
     private(set) var chimes = 0
 
-    @Outputs(of: \Self.chime)
+    @Action mutating func press() throws {
+        try bell.press()
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+        switch output {
+        case .ring: try $chime.send(.hear)
+        }
+    }
+
+    @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
         case .chimed: chimes += 1
         }
     }
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.bell, .ring, to: \.chime, .hear, capacity: 2)
-        Passthrough(\.bell, .press)
-    }
-
-    @Invariant var chimesNoMoreThanHeard: Bool { chimes <= chime.heard }
+    @Invariant var chimesNoMoreThanHeard: Bool { chimes <= look($chime.heard) }
+    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
 }

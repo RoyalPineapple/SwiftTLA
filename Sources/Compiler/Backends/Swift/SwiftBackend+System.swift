@@ -38,9 +38,18 @@ extension SwiftBackend {
         return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))
     }
 
+    /// The `@Linked` members the model's own code can send to through their doors: all of them, when the model has
+    /// code of its own.
+    static func sendTargets(_ system: WiredSystemSyntax.System) -> [WiredSystemSyntax.System.Member] {
+        system.own == nil ? [] : system.members.filter(\.isLinked)
+    }
+
     static func systemSource(_ system: WiredSystemSyntax.System, typeName: String) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        // A `@Linked` member's property locks its getter: generated code reaches its storage, `_name`.
+        let peers = Set(system.members.filter(\.isLinked).map(\.handle))
+        func storage(_ handle: String) -> String { peers.contains(handle) ? "_" + handle : handle }
         // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
         let ownRole = WiredSystemSyntax.ownRole
         let boxes = (system.own == nil ? [] : [(handle: ownRole, machine: typeName + "." + ownMachineName)])
@@ -74,6 +83,17 @@ extension SwiftBackend {
             SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
                 handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
                 capacity: 1, delivery: .\(name(delivery)))
+            """)
+        }
+        // The model's own code sends to a `@Linked` member through its door, `$member.send(_:)`: a wire of its own from
+        // the own part, after the `@Outputs` wires.
+        for member in sendTargets(system) {
+            let delivery = SystemFormalNames.deliveryStepName(from: ownRole, effect: "_send_" + member.handle)
+            actionCases.append("case \(name(delivery))")
+            descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
+            wires.append("""
+            SwiftTLA.SystemWire(sendingTo: \(index[member.handle] ?? 0), \(member.typeName).Machine.self,
+                role: \(String(reflecting: member.handle)), capacity: 1, delivery: .\(name(delivery)))
             """)
         }
         let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
@@ -152,7 +172,7 @@ extension SwiftBackend {
         }
 
         var ownProperties = system.claims.map(\.name)
-        let overfill = !system.wires.isEmpty || !system.handlers.isEmpty
+        let overfill = !system.wires.isEmpty || !system.handlers.isEmpty || !sendTargets(system).isEmpty
         if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
@@ -171,7 +191,6 @@ extension SwiftBackend {
                     }.joined(separator: ", ") + ") },")
             }
         })
-        let peers = Set(system.members.filter(\.isLinked).map(\.handle))
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
@@ -204,7 +223,7 @@ extension SwiftBackend {
             ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
                 + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
             : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = configured ? [] : memberLoads.map { "_system.\(name($0.handle)) = \($0.value)" }
+        let loads = configured ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
         let configurationType = configured ? """
             /// The model's own configuration: its `let` fields without a value, from which it builds its members.
             public struct Configuration: SwiftTLA.GeneratedModelConfiguration {
@@ -228,12 +247,13 @@ extension SwiftBackend {
         // the box's number plus one, and stores each box back from the struct it leaves.
         let marks = boxes.enumerated().map { position, member in
             member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(position + 1))"
-                : "_system.\(name(member.handle)) = \(member.machine)._systemRequesting(_system.\(name(member.handle)), "
+                : "_system.\(name(storage(member.handle))) = \(member.machine)._systemRequesting("
+                    + "_system.\(name(storage(member.handle))), "
                     + "as: \(position + 1))"
         }
         let stores = boxes.enumerated().map { position, member in
             "try _models.stored(\(position), as: \(member.machine).self, _model"
-                + (member.handle == ownRole ? ")" : ".\(name(member.handle)))")
+                + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
         }
         let performs = zip(system.own?.actions ?? [], system.own?.actionLabels ?? []).map { action, labels in
             let values = labels.indices.map { "_\($0)" }
@@ -393,7 +413,8 @@ extension SwiftBackend {
 
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
-        guard !system.wires.isEmpty || !system.handlers.isEmpty else { return (declarations, loads) }
+        let sends = sendTargets(system)
+        guard !system.wires.isEmpty || !system.handlers.isEmpty || !sends.isEmpty else { return (declarations, loads) }
         // One case for each wire, in the order written, named after its effect or its `as:` name. A wire to an action
         // with arguments carries the values the receiver's `_DeliveryValues` names.
         var cases: [String] = [], reads: [String] = [], equal: [String] = [], hashes: [String] = []
@@ -422,13 +443,22 @@ extension SwiftBackend {
             equal.append("case (.\(delivery), .\(delivery)): true")
             hashes.append("case .\(delivery): hasher.combine(\(index))")
         }
+        // A message sent through a `@Linked` member's door, after the `@Outputs` wires. It names the member.
+        for (offset, member) in sends.enumerated() {
+            let delivery = name("sentTo_" + member.handle)
+            let index = system.wires.count + system.handlers.count + offset
+            cases.append("case \(delivery)")
+            reads.append("case \(index): self = .\(delivery)")
+            equal.append("case (.\(delivery), .\(delivery)): true")
+            hashes.append("case .\(delivery): hasher.combine(\(index))")
+        }
         // A tuple of values is not `Hashable`: the conformance compares the values and hashes the case.
         let conformance = !carriesValues ? "" : """
 
                 static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
                     switch (lhs, rhs) {
                     \(equal.joined(separator: "\n"))
-                    \(system.wires.count + system.handlers.count > 1 ? "default: false" : "")
+                    \(system.wires.count + system.handlers.count + sends.count > 1 ? "default: false" : "")
                     }
                 }
 

@@ -227,9 +227,18 @@ extension SwiftEmitter {
                 }
             }
             """
+        // A model holding this one as `@Linked` sends it an action through `$member.send(_:)`, which names the action
+        // the way a wire's delivery does.
+        let formalCall = model.supportsPublicActions ? """
+            @_documentation(visibility: internal)
+            public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+                try _formalCall(for: action)
+            }
+            """ : ""
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
+        \(formalCall)
         \(try systemActionsSource())
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {

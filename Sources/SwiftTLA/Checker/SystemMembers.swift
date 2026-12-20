@@ -27,6 +27,9 @@ public protocol SystemMemberMachine: StateMachine {
     /// The number of the member's inside steps, numbered from 1.
     @_documentation(visibility: internal)
     static var _systemInsideStepCount: Int { get }
+    /// The action `action` as a wire's delivery names it: its formal name and values.
+    @_documentation(visibility: internal)
+    static func _systemFormalCall(for action: Action) throws -> FormalActionCall
     /// The machine after a step without the requests the step made, and those requests, in order.
     @_documentation(visibility: internal)
     func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
@@ -64,6 +67,12 @@ public protocol SystemMemberMachine: StateMachine {
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
     public static var _systemInsideStepCount: Int { 0 }
+
+    /// The action `action` as a wire's delivery names it. A model whose actions a holding model cannot name has none.
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
+        throw LinkedDoorError.cannotSend(String(describing: Self.self))
+    }
 
     /// A model without members has no peer, so none of its inside steps is in flight.
     public static var _systemInFlightInsideSteps: Set<Int> { [] }
@@ -653,6 +662,28 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         deliver = { states, message in
             let machine = try states[receiver].machine(as: Receiver.self)
             let call = FormalActionCall(name: label, arguments: message.arguments.map(\.formalValue))
+            var steps: [SystemBoxStep] = []
+            for candidate in try machine.actionCandidates() {
+                guard try machine.formalCall(for: candidate) == call else { continue }
+                steps += try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: candidate)
+            }
+            return steps
+        }
+    }
+
+    /// The wire from the model's own part (box 0) to the `@Linked` member at `receiver`, which its `$member.send(_:)`
+    /// calls fill: each message names one of the member's actions and its values, and its delivery is that action.
+    public init<Receiver: SystemMemberMachine>(
+        sendingTo receiver: Int, _: Receiver.Type, role: String, capacity: Int, delivery: Spec.Action
+    ) {
+        sender = 0
+        carried = LinkedDoorSend.effectName(role)
+        self.receiver = receiver
+        self.capacity = capacity
+        self.delivery = delivery
+        deliver = { states, message in
+            let call = try LinkedDoorSend.call(message)
+            let machine = try states[receiver].machine(as: Receiver.self)
             var steps: [SystemBoxStep] = []
             for candidate in try machine.actionCandidates() {
                 guard try machine.formalCall(for: candidate) == call else { continue }

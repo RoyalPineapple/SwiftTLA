@@ -146,6 +146,10 @@ private struct Pass {
                         + "Declare it `static let`, or move the value into the model's state.", fixIt: fix)
                 continue
             }
+            // `@Linked` locks the getter and gives no setter: nothing outside can set the member.
+            if variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Linked" }) {
+                continue
+            }
             // A computed property with a setter changes state just as a stored `var` does.
             let settable = variable.bindings.contains { isStored($0) || hasSetter($0) }
             guard settable, !isPrivate(variable.modifiers), !hasPrivateSetter(variable.modifiers) else { continue }

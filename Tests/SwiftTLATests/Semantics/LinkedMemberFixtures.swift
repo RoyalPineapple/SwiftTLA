@@ -34,20 +34,32 @@ enum LinkedChimeOut {
     case chimed(count: Int)
 }
 
-/// The bell is a child: a press is one run. The chime is a peer: the ring is in flight on its wire, and the chime
-/// hears it after the run of the press, on its own.
-@TLAModel
+/// The bell is owned: a press is one run. The chime is linked: the ring is sent through its door and waits, the chime
+/// hears it after the run of the press, on its own, and its answer comes back later still.
+@TLAModel(effects: LinkedChimeOut.self)
 struct LinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
-    @Linked private(set) var chime = LinkedChime()
+    @Linked var chime = LinkedChime()
 
-    @Wiring var wires: Wires<Self> {
-        Wire(\.bell, .ring, to: \.chime, .hear, capacity: 2)
-        Passthrough(\.bell, .press)
-        Passthrough(\.chime, .chimed)
+    @Action mutating func press() throws {
+        try bell.press()
     }
 
-    @Invariant var heardNoMoreThanRung: Bool { chime.heard <= bell.rings }
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: LinkedBellOut) throws {
+        switch output {
+        case .ring: try $chime.send(.hear)
+        }
+    }
+
+    @Outputs(of: \Self.$chime)
+    private mutating func chimeSaid(_ output: LinkedChimeOut) {
+        switch output {
+        case .chimed(let count): effects.chimed(count: count)
+        }
+    }
+
+    @Invariant var heardNoMoreThanRung: Bool { look($chime.heard) <= bell.rings }
 }
 
 /// The same two members as children: the ring is heard inside the run of the press.

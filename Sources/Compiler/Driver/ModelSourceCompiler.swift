@@ -37,10 +37,11 @@ package enum ModelSourceCompiler {
     package static func parseAndVerify(
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
-        invariantLocation: ((Syntax) -> String?)? = nil
+        invariantLocation: ((Syntax) -> String?)? = nil,
+        ownPart: Bool = false
     ) throws -> MacroCompilation {
         try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
-            invariantLocation: invariantLocation) { parsed in
+            invariantLocation: invariantLocation, ownPart: ownPart) { parsed in
             (try Pipeline.lower(parsed), ())
         }.model
     }
@@ -188,6 +189,7 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
         inPlaceSteps: Set<String>? = nil,
+        ownPart: Bool = false,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
@@ -198,7 +200,7 @@ package enum ModelSourceCompiler {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
-                inPlaceSteps: inPlaceSteps, compile: compile)
+                inPlaceSteps: inPlaceSteps, ownPart: ownPart, compile: compile)
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
         // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
@@ -206,6 +208,7 @@ package enum ModelSourceCompiler {
         if let wired = try WiredSystemSyntax.read(declaration), let system = declaration.as(StructDeclSyntax.self) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
+                    ownPart: true,
                     compile: compile)
             }
             throw SourceParseDiagnostic(message: "A system is checked through its generated machine "
@@ -217,7 +220,8 @@ package enum ModelSourceCompiler {
         let parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
-            if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
+            // The own part of a model with members may hold no state: its steps change only its members.
+            if !ownPart, parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
             let resolver = read.sourceTypeResolver
