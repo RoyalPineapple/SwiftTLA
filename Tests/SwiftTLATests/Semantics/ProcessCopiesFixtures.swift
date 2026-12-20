@@ -42,14 +42,3 @@ struct LinkedShift {
         }
     }
 }
-
-@TLAModel
-struct FairOffice {
-    @Owned private(set) var workers: [MemberID<Worker>: Worker] = [:]
-
-    @Action mutating func hire(_ id: MemberID<Worker>) throws {
-        try #when(workers[id] == nil)
-        workers[id] = Worker()
-        workers[id]?.assign()
-    }
-}

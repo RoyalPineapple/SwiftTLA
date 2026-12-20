@@ -57,18 +57,28 @@ struct ProcessCopiesTests {
 extension ProcessCopiesTests {
     @Test("Fair turns of distinct copies carry distinct obligations, even at the empty start")
     func fairCopies() throws {
-        let start = try #require(FairOffice.Machine.initialMachines(copies: ["workers": 2]).first)
+        let start = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
         let conditions = try start.fairnessConditions()
-        let ids = MemberID<Worker>.pool(2)
+        let ids = MemberID<ShiftWorker>.pool(2)
         var selected: [Set<String>] = []
         for id in ids {
             var machine = start
             try machine.step(.hire(id: id))
-            let turn = try #require(machine.successors().first)
-            selected.append(Set(conditions.filter { $0.matches(turn.action) }.map(\.name)))
+            var obligations = Set<String>()
+            for _ in 0..<2 {
+                let turn = try #require(machine.successors().first)
+                let matching = conditions.filter { $0.matches(turn.action) }
+                #expect(!matching.isEmpty)
+                for condition in matching {
+                    obligations.insert(condition.name)
+                    // The last turn removes its worker. That also counts as progress.
+                    let changed = try #require(condition.changes)
+                    #expect(try changed(machine.snapshot, turn.machine.snapshot))
+                }
+                machine = turn.machine
+            }
+            selected.append(obligations)
         }
-        #expect(!selected[0].isEmpty)
-        #expect(!selected[1].isEmpty)
         #expect(selected[0].isDisjoint(with: selected[1]))
     }
 }
