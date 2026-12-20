@@ -21,6 +21,10 @@ canReachFour == count = 4
 
 canReachFour_unreached == ~canReachFour
 
+canReachFive == count = 5
+
+canReachFive_unreached == ~canReachFive
+
 smallStep == count' <= count + 1 /\ count' <= 2
 
 TypeOK == count \in Int

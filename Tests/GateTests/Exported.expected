@@ -15,7 +15,8 @@ Dispatcher ok 4
 Divider ok 17
 DividerUnguarded violates divide_defined
 EdgeBound ok 3
-EdgeBound.reach.canReachFour ok 3
+EdgeBound.reach.canReachFive ok 3
+EdgeBound.reach.canReachFour violates canReachFour_unreached
 EdgeBound.reach.canReachTwo violates canReachTwo_unreached
 FixedGrid ok 25
 Handshake ok 12

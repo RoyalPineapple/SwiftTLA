@@ -12,8 +12,8 @@ struct ClaimGateTests {
         #expect(module.tla.contains("smallStep == count' <= count + 1 /\\ count' <= 2"))
         #expect(module.configuration.contains("ACTION_CONSTRAINT smallStep"))
         #expect(!module.configuration.contains("unreached"))
-        #expect(module.reachability.count == 2)
-        for name in ["canReachTwo", "canReachFour"] {
+        #expect(module.reachability.count == 3)
+        for name in ["canReachTwo", "canReachFour", "canReachFive"] {
             let search = try #require(module.reachability[name])
             #expect(search.contains("ACTION_CONSTRAINT smallStep"))
             #expect(search.contains("INVARIANT \(name)_unreached"))
