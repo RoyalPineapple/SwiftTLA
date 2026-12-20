@@ -10,7 +10,7 @@
 // is idle, `isIdle`, which `@TLAModel` writes into the struct: the first private, so that only the model's claims
 // read it.
 
-/// An effect family that a wire can name: `@Effects` gives each family a static member for each of its effects.
+/// An effect family that a wire can name: `@Outputs` gives each family a static member for each of its effects.
 public protocol WiredEffects {
     /// The effects of the family, one static member each: `.pairRequest`.
     associatedtype Effect: Sendable

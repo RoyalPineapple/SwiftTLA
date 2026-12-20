@@ -43,7 +43,7 @@ struct OwnedMemberExportTests {
     }
 
     @Test func handlersThatCallEachOtherForeverAreRefused() throws {
-        let messages = try Self.refusals(replacing: "case .chimed(let count): effects.chimed(count: count)",
+        let messages = try Self.refusals(replacing: "case .chimed(let count): outputs.chimed(count: count)",
                                          with: "case .chimed: try bell.press()")
         #expect(messages.contains { $0.hasPrefix("Outputs of owned members answer each other in a loop") }, "\(messages)")
     }

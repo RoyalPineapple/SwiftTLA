@@ -5,37 +5,37 @@ import SwiftTLAMacros
 // (Tests/GateTests/OwnedMemberExportTests.swift reads this file). Each count is worked out by hand.
 
 /// A bell that rings up to twice.
-@TLAModel(effects: ExportBellOut.self)
+@TLAModel(outputs: ExportBellOut.self)
 struct ExportBell {
     private(set) var rings = 0
 
     @Action mutating func press() throws {
         try #when(rings < 2)
         rings += 1
-        effects.ring()
+        outputs.ring()
     }
 }
 
-@Effects enum ExportBellOut: Hashable, Sendable { case ring }
+@Outputs enum ExportBellOut: Hashable, Sendable { case ring }
 
 /// A chime that counts what it hears and says the count.
-@TLAModel(effects: ExportChimeOut.self)
+@TLAModel(outputs: ExportChimeOut.self)
 struct ExportChime {
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
         heard += 1
-        effects.chimed(count: heard)
+        outputs.chimed(count: heard)
     }
 }
 
-@Effects enum ExportChimeOut: Hashable, Sendable { case chimed(count: Int) }
+@Outputs enum ExportChimeOut: Hashable, Sendable { case chimed(count: Int) }
 
-@Effects enum ExportDoorbellOut: Hashable, Sendable { case chimed(count: Int) }
+@Outputs enum ExportDoorbellOut: Hashable, Sendable { case chimed(count: Int) }
 
 /// Both members owned: a press rings the bell, and the chime hears the ring in the same step.
 /// States: rings = heard = 0, 1, 2. Three.
-@TLAModel(effects: ExportDoorbellOut.self)
+@TLAModel(outputs: ExportDoorbellOut.self)
 struct ExportDoorbell {
     @Owned private(set) var bell = ExportBell()
     @Owned private(set) var chime = ExportChime()
@@ -54,7 +54,7 @@ struct ExportDoorbell {
     @Outputs(of: \Self.chime)
     private mutating func chimeSaid(_ output: ExportChimeOut) {
         switch output {
-        case .chimed(let count): effects.chimed(count: count)
+        case .chimed(let count): outputs.chimed(count: count)
         }
     }
 
@@ -62,20 +62,20 @@ struct ExportDoorbell {
 }
 
 /// A tally that says `ticked` before it counts.
-@TLAModel(effects: ExportTallyOut.self)
+@TLAModel(outputs: ExportTallyOut.self)
 struct ExportTally {
     private(set) var count = 0
 
     @Action mutating func tick() throws {
         try #when(count < 2)
-        effects.ticked()
+        outputs.ticked()
         count += 1
     }
 
     @Invariant var atMostTwo: Bool { count <= 2 }
 }
 
-@Effects enum ExportTallyOut: Hashable, Sendable { case ticked }
+@Outputs enum ExportTallyOut: Hashable, Sendable { case ticked }
 
 /// The holder takes the tally's output when the tick has returned, so it sees the new count,
 /// although the tally said `ticked` before it counted. States: count = seen = 0, 1, 2. Three.

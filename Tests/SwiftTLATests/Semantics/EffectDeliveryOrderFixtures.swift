@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects
+@Outputs
 enum DeliveryCommand: Hashable, Sendable {
     case open(channel: Int)
     case label(name: String, urgent: Bool)
@@ -11,35 +11,35 @@ enum DeliveryCommand: Hashable, Sendable {
 
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
 /// `split` has two successors.
-@TLAModel(effects: DeliveryCommand.self)
+@TLAModel(outputs: DeliveryCommand.self)
 struct EnumEffectDelivery {
     private(set) var stage: Int = 0
 
     @Action mutating func begin() throws {
         try #when(stage == 0)
-        effects.open(channel: stage)
+        outputs.open(channel: stage)
         stage = 1
-        effects.label(name: "ready", urgent: true)
-        effects.close()
+        outputs.label(name: "ready", urgent: true)
+        outputs.close()
     }
 
     @Action mutating func reply() throws {
         try #when(stage == 1)
         stage = 2
-        effects.close()
+        outputs.close()
     }
 
     @Action mutating func split() throws {
         let close = try #oneOf(Set<Bool>([false, true]))
         if close {
-            effects.close()
+            outputs.close()
         } else {
-            effects.open(channel: stage)
+            outputs.open(channel: stage)
         }
     }
 }
 
-@TLAModel(effects: DeliveryCommand.self)
+@TLAModel(outputs: DeliveryCommand.self)
 struct AlternativeEffectCommit {
     private(set) var count: Int = 0
 
@@ -48,10 +48,10 @@ struct AlternativeEffectCommit {
         let first = try #oneOf(Set<Bool>([false, true]))
         if first {
             count = 7
-            effects.open(channel: count)
+            outputs.open(channel: count)
         } else {
             count = 7
-            effects.open(channel: count)
+            outputs.open(channel: count)
         }
     }
 }

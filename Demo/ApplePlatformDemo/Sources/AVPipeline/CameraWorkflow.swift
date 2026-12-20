@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects
+@Outputs
 public enum CameraEffects: Sendable {
     case startCapture, capturePhoto, dismissPreview
     case showPreview(item: Int)
@@ -12,7 +12,7 @@ public enum CameraEffects: Sendable {
     case discardClip(attempt: Int)
 }
 
-@TLAModel(effects: CameraEffects.self)
+@TLAModel(outputs: CameraEffects.self)
 public struct CameraWorkflow {
     public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
         case starting, opening, live, takingPhoto, recording, stopping, cancelling, saving, discarding, reviewing
@@ -42,7 +42,7 @@ public struct CameraWorkflow {
     @Action mutating func start() throws {
         try #when(phase == .starting)
         phase = .opening
-        effects.startCapture()
+        outputs.startCapture()
     }
 
     @Action mutating func startFailed() throws {
@@ -58,7 +58,7 @@ public struct CameraWorkflow {
     @Action mutating func takePhoto() throws {
         try #when(phase == .live)
         phase = .takingPhoto
-        effects.capturePhoto()
+        outputs.capturePhoto()
     }
 
     @Action mutating func photoFinished() throws {
@@ -75,19 +75,19 @@ public struct CameraWorkflow {
         try #when(phase == .live && currentAttempt < attemptLimit)
         currentAttempt += 1
         phase = .recording
-        effects.startWriter(attempt: currentAttempt)
+        outputs.startWriter(attempt: currentAttempt)
     }
 
     @Action mutating func stopRecording() throws {
         try #when(phase == .recording)
         phase = .stopping
-        effects.stopWriter(attempt: currentAttempt)
+        outputs.stopWriter(attempt: currentAttempt)
     }
 
     @Action mutating func cancelRecording() throws {
         try #when(phase == .recording)
         phase = .cancelling
-        effects.stopWriter(attempt: currentAttempt)
+        outputs.stopWriter(attempt: currentAttempt)
     }
 
     @Action mutating func writerFinished(@In(\Self.attempts) attempt: Int) throws {
@@ -95,10 +95,10 @@ public struct CameraWorkflow {
         try #when(phase == .recording || phase == .stopping || phase == .cancelling)
         if phase == .cancelling {
             phase = .discarding
-            effects.discardClip(attempt: attempt)
+            outputs.discardClip(attempt: attempt)
         } else {
             phase = .saving
-            effects.keepClip(attempt: attempt)
+            outputs.keepClip(attempt: attempt)
         }
     }
 
@@ -106,7 +106,7 @@ public struct CameraWorkflow {
         try #when(attempt == currentAttempt)
         try #when(phase == .recording || phase == .stopping || phase == .cancelling)
         phase = .discarding
-        effects.discardClip(attempt: attempt)
+        outputs.discardClip(attempt: attempt)
     }
 
     @Action mutating func saveCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
@@ -133,14 +133,14 @@ public struct CameraWorkflow {
         try #when(phase == .live)
         previewedItem = item
         phase = .reviewing
-        effects.showPreview(item: item)
+        outputs.showPreview(item: item)
     }
 
     @Action mutating func closePreview() throws {
         try #when(phase == .reviewing)
         phase = .live
         previewedItem = 0
-        effects.dismissPreview()
+        outputs.dismissPreview()
     }
 
     @Action mutating func deleteItem(@In(\Self.media) item: Int) throws {
@@ -148,9 +148,9 @@ public struct CameraWorkflow {
         if previewedItem == item {
             phase = .live
             previewedItem = 0
-            effects.dismissPreview()
+            outputs.dismissPreview()
         }
-        effects.removeItem(item: item)
+        outputs.removeItem(item: item)
     }
 
     @Invariant var busyCameraRejectsNewWork: Bool {
@@ -176,11 +176,11 @@ public struct CameraWorkflow {
     }
 
     @Invariant var cancellingDiscardsTheClip: Bool {
-        phase != .discarding || effects.discardClip(attempt: currentAttempt).wasOnlyRequest
+        phase != .discarding || outputs.discardClip(attempt: currentAttempt).wasOnlyRequest
     }
 
     @Invariant var savingRequestsTheClip: Bool {
-        phase != .saving || effects.keepClip(attempt: currentAttempt).wasOnlyRequest
+        phase != .saving || outputs.keepClip(attempt: currentAttempt).wasOnlyRequest
     }
 
     @Temporal var finishingReturnsToLive: TemporalProperty {

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects
+@Outputs
 public enum CentralEffect: Sendable {
     case startScanning, stopScanning
     /// Opens the connection that a device asked for. `connect` is a call on the central manager.
@@ -10,7 +10,7 @@ public enum CentralEffect: Sendable {
     case connectionsLost
 }
 
-@Effects
+@Outputs
 public enum DeviceEffect: Sendable {
     /// Asks the central to open a connection. `BluetoothLink` hands it to the central.
     case requestLink
@@ -18,7 +18,7 @@ public enum DeviceEffect: Sendable {
 }
 
 /// What leaves `BluetoothLink`: the calls on CoreBluetooth that the central and the device ask for.
-@Effects
+@Outputs
 public enum BluetoothLinkEffect: Sendable {
     case startScanning, stopScanning, openConnection, closeConnection, discoverServices
 }
@@ -27,9 +27,9 @@ public enum BluetoothLinkEffect: Sendable {
 ///
 /// The rule of the two: a device that is not disconnected needs a powered radio.
 /// The two models are also checked alone. Only together do they show a radio that goes away without telling the device.
-@TLAModel(effects: BluetoothLinkEffect.self)
+@TLAModel(outputs: BluetoothLinkEffect.self)
 public struct BluetoothLink {
-    @TLAModel(effects: CentralEffect.self)
+    @TLAModel(outputs: CentralEffect.self)
     public struct Central {
         public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case unknown, resetting, unsupported, unauthorized, poweredOff, poweredOn, scanning
@@ -43,7 +43,7 @@ public struct BluetoothLink {
         @Action mutating func unknown() throws {
             try #when(phase != .unknown)
             phase = .unknown
-            effects.connectionsLost()
+            outputs.connectionsLost()
         }
 
         @Action mutating func poweredOn() throws {
@@ -54,51 +54,51 @@ public struct BluetoothLink {
         @Action mutating func poweredOff() throws {
             try #when(phase != .poweredOff)
             phase = .poweredOff
-            effects.connectionsLost()
+            outputs.connectionsLost()
         }
 
         @Action mutating func resetting() throws {
             try #when(phase != .resetting)
             phase = .resetting
-            effects.connectionsLost()
+            outputs.connectionsLost()
         }
 
         @Action mutating func unsupported() throws {
             try #when(phase != .unsupported)
             phase = .unsupported
-            effects.connectionsLost()
+            outputs.connectionsLost()
         }
 
         @Action mutating func unauthorized() throws {
             try #when(phase != .unauthorized)
             phase = .unauthorized
-            effects.connectionsLost()
+            outputs.connectionsLost()
         }
 
         @Action mutating func startScan() throws {
             try #when(phase == .poweredOn)
             phase = .scanning
-            effects.startScanning()
+            outputs.startScanning()
         }
 
         @Action mutating func stopScan() throws {
             try #when(phase == .scanning)
             phase = .poweredOn
-            effects.stopScanning()
+            outputs.stopScanning()
         }
 
         @Action mutating func linkRequested() {
             if phase == .poweredOn || phase == .scanning {
-                effects.openConnection()
+                outputs.openConnection()
             } else {
-                effects.connectionsLost()
+                outputs.connectionsLost()
             }
         }
 
         @Reachable var canScan: Bool { phase == .scanning }
     }
 
-    @TLAModel(effects: DeviceEffect.self)
+    @TLAModel(outputs: DeviceEffect.self)
     public struct Device {
         public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case disconnected, connecting, connected, discovering, ready, disconnecting
@@ -111,7 +111,7 @@ public struct BluetoothLink {
         @Action mutating func connect() throws {
             try #when(phase == .disconnected)
             phase = .connecting
-            effects.requestLink()
+            outputs.requestLink()
         }
 
         @Action mutating func connected() throws {
@@ -122,7 +122,7 @@ public struct BluetoothLink {
         @Action mutating func beginDiscovery() throws {
             try #when(phase == .connected)
             phase = .discovering
-            effects.discoverServices()
+            outputs.discoverServices()
         }
 
         @Action mutating func finishDiscovery() throws {
@@ -138,7 +138,7 @@ public struct BluetoothLink {
         @Action mutating func cancelConnection() throws {
             try #when(phase != .disconnected && phase != .disconnecting)
             phase = .disconnecting
-            effects.closeConnection()
+            outputs.closeConnection()
         }
 
         @Action mutating func disconnect() throws {
@@ -221,9 +221,9 @@ public struct BluetoothLink {
     @Outputs(of: \Self.central)
     private mutating func centralSaid(_ output: CentralEffect) throws {
         switch output {
-        case .startScanning: effects.startScanning()
-        case .stopScanning: effects.stopScanning()
-        case .openConnection: effects.openConnection()
+        case .startScanning: outputs.startScanning()
+        case .stopScanning: outputs.stopScanning()
+        case .openConnection: outputs.openConnection()
         // A device that is already disconnected has nothing to drop.
         case .connectionsLost: if device.phase != .disconnected { try device.disconnect() }
         }
@@ -233,8 +233,8 @@ public struct BluetoothLink {
     private mutating func deviceSaid(_ output: DeviceEffect) {
         switch output {
         case .requestLink: central.linkRequested()
-        case .closeConnection: effects.closeConnection()
-        case .discoverServices: effects.discoverServices()
+        case .closeConnection: outputs.closeConnection()
+        case .discoverServices: outputs.discoverServices()
         }
     }
 

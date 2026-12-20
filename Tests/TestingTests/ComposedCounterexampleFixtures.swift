@@ -1,15 +1,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects enum ChimeReply { case heard(count: Int) }
+@Outputs enum ChimeReply { case heard(count: Int) }
 
-@TLAModel(effects: ChimeReply.self)
+@TLAModel(outputs: ChimeReply.self)
 struct DoubleChime {
     private(set) var heard = 0
 
     @Action mutating func hear() throws {
         heard += 2 // The chime counts a single ring twice.
-        effects.heard(count: heard)
+        outputs.heard(count: heard)
     }
 }
 
@@ -65,31 +65,31 @@ struct SplitLease {
     @Invariant var exclusive: Bool { !look($left.ownsLease) || !look($right.ownsLease) }
 }
 
-@Effects enum RetryRequest { case ping }
-@Effects enum RetryReply { case pong }
+@Outputs enum RetryRequest { case ping }
+@Outputs enum RetryReply { case pong }
 
-@TLAModel(effects: RetryRequest.self)
+@TLAModel(outputs: RetryRequest.self)
 struct RetryingClient {
     private(set) var waiting = false
 
     @Action mutating func begin() throws {
         try #when(!waiting)
         waiting = true
-        effects.ping()
+        outputs.ping()
     }
 
     @Action mutating func acknowledge() throws {
-        effects.ping() // Should clear waiting and stop.
+        outputs.ping() // Should clear waiting and stop.
     }
 }
 
-@TLAModel(effects: RetryReply.self)
+@TLAModel(outputs: RetryReply.self)
 struct ReplyingServer {
     private(set) var received = false
 
     @Action mutating func reply() throws {
         received = true
-        effects.pong()
+        outputs.pong()
     }
 }
 
@@ -131,9 +131,9 @@ struct Entrance {
     }
 }
 
-@Effects enum PacketOutput { case packet(value: Int) }
+@Outputs enum PacketOutput { case packet(value: Int) }
 
-@TLAModel(effects: PacketOutput.self)
+@TLAModel(outputs: PacketOutput.self)
 struct PacketSource {
     let value: Int
     private(set) var sent = false
@@ -141,7 +141,7 @@ struct PacketSource {
     @Action mutating func sendPacket() throws {
         try #when(!sent)
         sent = true
-        effects.packet(value: value)
+        outputs.packet(value: value)
     }
 }
 
@@ -179,15 +179,15 @@ struct ConfiguredLink {
     @Invariant var empty: Bool { look($sink.last) == 0 }
 }
 
-@TLAModel(effects: RetryRequest.self)
+@TLAModel(outputs: RetryRequest.self)
 struct EchoPeer {
     private(set) var started = false
 
     @Action mutating func begin() throws {
         try #when(!started)
         started = true
-        effects.ping()
-        effects.ping()
+        outputs.ping()
+        outputs.ping()
     }
 }
 
@@ -316,15 +316,15 @@ struct LinkedEntrance {
     }
 }
 
-@Effects enum BatchReply: Sendable { case echoed(items: [Int]) }
+@Outputs enum BatchReply: Sendable { case echoed(items: [Int]) }
 
-@TLAModel(effects: BatchReply.self)
+@TLAModel(outputs: BatchReply.self)
 struct BatchEcho {
     private(set) var received: [Int] = []
 
     @Action mutating func echo(@In(Set<[Int]>([[1, 2], [2, 1]])) items: [Int]) {
         received = items
-        effects.echoed(items: items)
+        outputs.echoed(items: items)
     }
 }
 
@@ -350,15 +350,15 @@ struct BatchRoundTrip {
     @Invariant var noReply: Bool { reply == [] }
 }
 
-@TLAModel(effects: DoorbellOut.self)
+@TLAModel(outputs: DoorbellOut.self)
 struct TwoRings {
     private(set) var rang = false
 
     @Action mutating func press() throws {
         try #when(!rang)
         rang = true
-        effects.ring()
-        effects.ring()
+        outputs.ring()
+        outputs.ring()
     }
 }
 

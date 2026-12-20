@@ -136,6 +136,9 @@ extension FormalNameExpansion {
             }
             return []
         case "Outputs":
+            // `@Outputs` alone declares a model's outputs on an enum; `@Outputs(of:)` marks a method that takes a
+            // member's outputs.
+            if node.arguments == nil { return try OutputsEnum.expansion(of: node, providingPeersOf: declaration, in: context) }
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Outputs(of: \\Self.member) on a method of a @TLAModel struct.",
                     source: node)

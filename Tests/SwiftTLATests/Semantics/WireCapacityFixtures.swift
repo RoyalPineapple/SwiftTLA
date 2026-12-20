@@ -4,16 +4,16 @@ import SwiftTLAMacros
 // A linked sender pushes up to three messages to a receiver. The three models differ only in how many of the sender's
 // outputs may wait for the model's `@Outputs` method. The claim fails only when three wait before any is taken.
 
-@Effects enum PushOut: Hashable, Sendable { case message }
+@Outputs enum PushOut: Hashable, Sendable { case message }
 
-@TLAModel(effects: PushOut.self)
+@TLAModel(outputs: PushOut.self)
 struct CapacitySender {
     fileprivate(set) var pushes = 0
 
     @Action mutating func push() throws {
         try #when(pushes < 3)
         pushes += 1
-        effects.message()
+        outputs.message()
     }
 }
 

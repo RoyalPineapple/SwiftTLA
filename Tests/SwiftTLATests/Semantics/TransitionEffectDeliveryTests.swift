@@ -14,7 +14,7 @@ struct TransitionEffectDeliveryTests {
         #expect(run.output.contains("Recorder boundary · neutral-worker delivered in order"))
     }
 
-    @Test("a model cannot register two effect declarations, and @Effects on a protocol is an error")
+    @Test("a model cannot register two effect declarations, and @Outputs on a protocol is an error")
     func rejectsInvalidEffectSurfaces() throws {
         let fixture = packageRoot().appendingPathComponent(
             "Tests/Fixtures/ExternalConsumerContracts/Sources/InvalidEffectRegistration/main.swift")
@@ -22,11 +22,11 @@ struct TransitionEffectDeliveryTests {
             _ = try CompiledModel(contentsOf: fixture, declarationNamed: "Mixed")
             Issue.record("Expected rejection of the second effects declaration")
         } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "Register one @Effects declaration.")
+            #expect(diagnostic.message == "Register one @Outputs declaration.")
         }
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
-        #expect(build.output.contains("@Effects goes on an enum; each case is one output."), "\(build.output)")
+        #expect(build.output.contains("@Outputs goes on an enum; each case is one output."), "\(build.output)")
     }
 
     @Test("struct effect requests are checked against the declared signatures",
@@ -34,22 +34,22 @@ struct TransitionEffectDeliveryTests {
     func rejectsUntypedStructEffect(control: String) throws {
         let source = try String(contentsOf: packageRoot().appendingPathComponent(
             "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
-        let original = "effects.startWriter(attempt: currentAttempt)"
+        let original = "outputs.startWriter(attempt: currentAttempt)"
         try #require(source.components(separatedBy: original).count == 2)
         let bad: String
         let reason: String
         switch control {
         case "missingMember":
-            bad = source.replacingOccurrences(of: original, with: "effects.unregistered(attempt: currentAttempt)")
+            bad = source.replacingOccurrences(of: original, with: "outputs.unregistered(attempt: currentAttempt)")
             reason = "has no member 'unregistered'"
         case "wrongArgument":
-            bad = source.replacingOccurrences(of: original, with: #"effects.startWriter(attempt: "one")"#)
+            bad = source.replacingOccurrences(of: original, with: #"outputs.startWriter(attempt: "one")"#)
             reason = "expected argument type 'Int'"
         default:
             let declaration = "public struct CameraWorkflow {"
             try #require(source.components(separatedBy: declaration).count == 2)
-            bad = source.replacingOccurrences(of: declaration, with: declaration + "\n    var effects = false")
-            reason = "This effectful model already supplies an effects binding"
+            bad = source.replacingOccurrences(of: declaration, with: declaration + "\n    var outputs = false")
+            reason = "A model with outputs cannot declare a member named outputs."
         }
         let client = try runExternalGeneratedConsumer(bad + "\n@main struct Client { static func main() {} }")
         #expect(client.status != 0, "\(client.output)")
@@ -72,7 +72,7 @@ struct TransitionEffectDeliveryTests {
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
         let source = try String(contentsOf: project.appendingPathComponent(
             "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
-        let original = "phase = .discarding\n            effects.discardClip(attempt: attempt)"
+        let original = "phase = .discarding\n            outputs.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
             let code = corrupt ? source.replacingOccurrences(of: original, with:

@@ -172,7 +172,7 @@ A process never awaits an `@Action`. If it did, that one method would mean both 
 Example: a device that answers pairing requests.
 
 ```swift
-@TLAModel(effects: DeviceOut.self)
+@TLAModel(outputs: DeviceOut.self)
 struct Device {
     private(set) var requested = false
     private(set) var checking = false
@@ -201,7 +201,7 @@ struct Device {
     @Step private mutating func bind() {
         checking = false
         bound = true
-        effects.accepted()
+        outputs.accepted()
     }
 }
 ```
@@ -220,19 +220,19 @@ What to notice:
 - At row 0 the process is parked at `takeRequest`. Its `#when(requested)` fails, so the step isn’t enabled and nothing runs. That’s not a deadlock: an action can still show up.
 - After each step the machine replays `run()` to find the next `await`. That’s how `position` moves, and you never write it.
 - Between rows 2 and 3 anything else can happen: another process’s step, a wire delivery, another outside action. The checker tries every order. In the app, the machine runs the enabled steps after each `send`, in a fair order.
-- `effects.accepted()` goes out when `bind()` commits, as part of that step.
+- `outputs.accepted()` goes out when `bind()` commits, as part of that step.
 
 Wait, how does `run()` await `takeRequest()` when `takeRequest()` is sync? `run()` is `static`, so in there `takeRequest()` can’t mean the instance method. The macro writes a `static async` twin for each step. Awaiting the twin tells the machine “the process waits here”, and when the step runs, the machine calls your own sync method on the state. You write the step once as plain sync code, and the process still reads like plain async code.
 
 ## Effects
 
-A machine sometimes needs to call things outside its scope or control: start a camera, write a file, send a packet. For this we use `@Effects`. Effects are your model’s outputs, the same way actions are its inputs.
+A machine sometimes needs to call things outside its scope or control: start a camera, write a file, send a packet. For this we use `@Outputs`. Effects are your model’s outputs, the same way actions are its inputs.
 
 Rules
 
-- Declare the outputs once as an `@Effects` enum, one case per output, and name it on the model: `@TLAModel(effects: CameraEffects.self)`. `@Effects` goes on an enum only.
+- Declare the outputs once as an `@Outputs` enum, one case per output, and name it on the model: `@TLAModel(outputs: CameraEffects.self)`. `@Outputs` goes on an enum only.
 - Your app handles every output in one place: `connect { output, state in switch output { … } }`. You get each output as a value with its arguments, and the state right after the step that made it.
-- Inside a step, call `effects.startCapture()`. The arguments are captured right at that line.
+- Inside a step, call `outputs.startCapture()`. The arguments are captured right at that line.
 - Requests go out only after the step commits, in the order the step made them. A step that fails its `#when` sends nothing.
 - The checker writes down every request but never calls your receiver. Checking, replaying or refusing an action never touches the real world.
 - The answer comes back as an ordinary action: the camera’s callback sends `.writerFinished(attempt:)`. Outputs leave through effects, and everything comes back in through actions.
@@ -241,13 +241,13 @@ Rules
 Example
 
 ```swift
-@Effects
+@Outputs
 enum CameraEffects: Hashable, Sendable {
     case startWriter(attempt: Int)
     case stopWriter(attempt: Int)
 }
 
-@TLAModel(effects: CameraEffects.self)
+@TLAModel(outputs: CameraEffects.self)
 struct Camera {
     private(set) var attempt = 0
     private(set) var recording = false
@@ -256,7 +256,7 @@ struct Camera {
         try #when(!recording && attempt < 2)
         attempt += 1
         recording = true
-        effects.startWriter(attempt: attempt)
+        outputs.startWriter(attempt: attempt)
     }
 
     @Action mutating func writerFinished(@In(1...2) attempt: Int) throws {
@@ -282,7 +282,7 @@ try session.send(.record)
 An output with no values is a case with no payload:
 
 ```swift
-@Effects enum TickerOut: Hashable, Sendable { case tick }
+@Outputs enum TickerOut: Hashable, Sendable { case tick }
 ```
 
 ## Composing machines
@@ -299,7 +299,7 @@ Each member carries one of two marks:
 Rules
 
 - Every member is marked. A stored model without a mark is a compile error at its line. Members can be declared anywhere: another file, another module, or nested right inside.
-- Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Effects` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
+- Each member with outputs has one `@Outputs(of: \Self.member)` method: a plain `switch` over the member's `@Outputs` enum, so the compiler tells you which output you forgot. A case calls another member's action, changes own state, sends an own effect, or sends through a linked member's door. A case that only says `break` drops those outputs on purpose. There's no ignore-everything.
 - The model's inputs are its own `@Action` methods. A forwarding action is one line: `@Action mutating func tapPair() throws { try phone.tapPair() }`.
 - An owned member's outputs are handled inside the step that made them. If the handler refuses, the whole step is refused.
 - A linked member's outputs and the messages at its door wait, and are delivered later as their own steps; the checker tries every order. A linked member's inbox (its door) and its outbox (its outputs) each hold one message, or as many as `@Linked(capacity: 2)` says. Deliveries don't need a fairness mark: the runtime keeps them fair.
@@ -354,7 +354,7 @@ struct Pairing {
 A linked member, an own effect and a dropped output:
 
 ```swift
-@TLAModel(effects: DoorbellOut.self)
+@TLAModel(outputs: DoorbellOut.self)
 struct Doorbell {
     @Owned private(set) var bell = Bell()
     @Linked var chime = Chime()
@@ -374,7 +374,7 @@ struct Doorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: ChimeOut) {
         switch output {
-        case .chimed(let count): effects.chimed(count: count)
+        case .chimed(let count): outputs.chimed(count: count)
         }
     }
 

@@ -7,7 +7,7 @@ import SwiftTLA
 ///
 /// Its members are the stored properties marked `@Owned` or `@Linked`: models declared anywhere, named by their types.
 /// Each member's outputs go to one `@Outputs(of:)` method. Everything else the struct declares (stored state,
-/// `@Action` methods, helpers, the effects in `@TLAModel(effects:)`) is its own part, one more box of the model, with
+/// `@Action` methods, helpers, the effects in `@TLAModel(outputs:)`) is its own part, one more box of the model, with
 /// the role `self`. The own part is compiled as a model of its own, from the struct with the members, the methods and
 /// the claims blanked out (`Own.view`). Own code that reads or calls a member is left out of that model too; Swift
 /// checks it, and the model's step of an own action runs the author's method on the whole struct. The reader reads
@@ -71,7 +71,7 @@ package enum WiredSystemSyntax {
             package let actions: [String]
             /// The argument label of each parameter of each action in `actions`, `nil` for `_`.
             package let actionLabels: [[String?]]
-            /// The effects the own part requests (`effects.name(...)`), in the order first written. Each leaves the
+            /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
         }
@@ -828,7 +828,7 @@ package enum WiredSystemSyntax {
         }
     }
 
-    /// The effects the code it walks requests, `effects.name(...)`, by base name in the order first written.
+    /// The effects the code it walks requests, `outputs.name(...)`, by base name in the order first written.
     private final class EffectRequests: SyntaxVisitor {
         private(set) var found: [String] = []
 
@@ -838,7 +838,7 @@ package enum WiredSystemSyntax {
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects" {
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs" {
                 let name = member.declName.baseName.sourceIdentifierName
                 if !found.contains(name) { found.append(name) }
             }

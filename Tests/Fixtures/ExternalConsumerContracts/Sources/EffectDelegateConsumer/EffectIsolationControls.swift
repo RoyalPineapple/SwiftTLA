@@ -3,31 +3,31 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A sender whose `flush` reaches a receiver inside the same step. The other requests of both leave the model, as its
-/// own outputs: every case of its `@Effects` enum is one it sends.
-@TLAModel(effects: DeviceCommand.self)
+/// own outputs: every case of its `@Outputs` enum is one it sends.
+@TLAModel(outputs: DeviceCommand.self)
 struct RecorderLink {
-    @TLAModel(effects: DeviceCommand.self)
+    @TLAModel(outputs: DeviceCommand.self)
     struct Sender {
         fileprivate(set) var sent: Bool = false
 
         @Action mutating func cancel() throws {
             try #when(!sent)
             sent = true
-            effects.mark(name: "queued", enabled: true)
-            effects.flush()
+            outputs.mark(name: "queued", enabled: true)
+            outputs.flush()
         }
     }
 
-    @TLAModel(effects: DeviceCommand.self)
+    @TLAModel(outputs: DeviceCommand.self)
     struct Receiver {
         fileprivate(set) var attempt: Int = 7
 
         @Action mutating func cancel() throws {
             try #when(attempt == 7)
-            effects.stopWriter(attempt: attempt)
+            outputs.stopWriter(attempt: attempt)
             attempt = 8
-            effects.stopWriter(attempt: attempt)
-            effects.mark(name: "finished", enabled: true)
+            outputs.stopWriter(attempt: attempt)
+            outputs.mark(name: "finished", enabled: true)
         }
     }
 
@@ -41,7 +41,7 @@ struct RecorderLink {
     @Outputs(of: \Self.sender)
     private mutating func senderSaid(_ output: DeviceCommand) throws {
         switch output {
-        case .mark(let name, let enabled): effects.mark(name: name, enabled: enabled)
+        case .mark(let name, let enabled): outputs.mark(name: name, enabled: enabled)
         case .flush: try receiver.cancel()
         case .stopWriter: break
         }
@@ -50,9 +50,9 @@ struct RecorderLink {
     @Outputs(of: \Self.receiver)
     private mutating func receiverSaid(_ output: DeviceCommand) {
         switch output {
-        case .mark(let name, let enabled): effects.mark(name: name, enabled: enabled)
-        case .stopWriter(let attempt): effects.stopWriter(attempt: attempt)
-        case .flush: effects.flush()
+        case .mark(let name, let enabled): outputs.mark(name: name, enabled: enabled)
+        case .stopWriter(let attempt): outputs.stopWriter(attempt: attempt)
+        case .flush: outputs.flush()
         }
     }
 }

@@ -420,7 +420,7 @@ extension SwiftEmitter {
     /// What an application runs the machine with (`SwiftTLA.LiveMachine`): `send(_:)` and `connect(_:isolation:)`
     /// come from the library, which takes the input as one step and then the turns of the process, one at a time, as
     /// the engine model `SystemScheduling` picks them. The machine says what its steps are and what leaves it: the
-    /// requests of a step, as the model's `@Effects` enum.
+    /// requests of a step, as the model's `@Outputs` enum.
     private func liveMachineDeclarations() throws -> [DeclSyntax] {
         let effects = model.effectsType
         let output = effects.map { $0 + ".Declaration" } ?? "Never"

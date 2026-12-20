@@ -136,17 +136,17 @@ struct AlternatingCounter {
     @Reachable var reachesOne: Bool { count == 1 }
 }
 
-@Effects enum DoorbellOut: Hashable, Sendable { case ring }
+@Outputs enum DoorbellOut: Hashable, Sendable { case ring }
 
 /// A bell pressed once; its ring lights the lamp.
-@TLAModel(effects: DoorbellOut.self)
+@TLAModel(outputs: DoorbellOut.self)
 struct DoorbellButton {
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
         try #when(presses < 1)
         presses += 1
-        effects.ring()
+        outputs.ring()
     }
 }
 
@@ -182,7 +182,7 @@ struct Doorbell {
 }
 
 /// A bell pressed up to its limit; each ring lights the lamp up to the same count.
-@TLAModel(effects: DoorbellOut.self)
+@TLAModel(outputs: DoorbellOut.self)
 struct LimitedButton {
     let limit: Int
     fileprivate(set) var presses = 0
@@ -190,7 +190,7 @@ struct LimitedButton {
     @Action mutating func press() throws {
         try #when(presses < limit)
         presses += 1
-        effects.ring()
+        outputs.ring()
     }
 }
 
@@ -229,10 +229,10 @@ struct LimitedDoorbell {
     @Invariant var litNoMoreThanPressed: Bool { lamp.lit <= button.presses }
 }
 
-@Effects enum VisitOut: Hashable, Sendable { case arrived }
+@Outputs enum VisitOut: Hashable, Sendable { case arrived }
 
 /// A process that arrives and departs, then ends. Its end is finished, not stopped.
-@TLAModel(effects: VisitOut.self)
+@TLAModel(outputs: VisitOut.self)
 struct FinishingVisit {
     private(set) var visits = 0
 
@@ -243,7 +243,7 @@ struct FinishingVisit {
 
     @Step private mutating func arrive() {
         visits += 1
-        effects.arrived()
+        outputs.arrived()
     }
 
     @Step private mutating func depart() { visits += 1 }
@@ -251,7 +251,7 @@ struct FinishingVisit {
 
 /// A process that arrives and then waits for a departure that never comes: it has not finished and no step can run, so
 /// the state after the arrival is a stop.
-@TLAModel(effects: VisitOut.self)
+@TLAModel(outputs: VisitOut.self)
 struct StuckVisit {
     private(set) var visits = 0
 
@@ -262,7 +262,7 @@ struct StuckVisit {
 
     @Step private mutating func arrive() {
         visits += 1
-        effects.arrived()
+        outputs.arrived()
     }
 
     @Step private mutating func depart() throws {

@@ -76,17 +76,17 @@ struct HandledLinkedDoorbell {
 }
 
 /// A repeater: each time it hears, it says so.
-@TLAModel(effects: RepeaterOut.self)
+@TLAModel(outputs: RepeaterOut.self)
 struct Repeater {
     private(set) var heard = 0
 
     @Action mutating func hear() {
         heard = (heard + 1) % 2
-        effects.said()
+        outputs.said()
     }
 }
 
-@Effects
+@Outputs
 enum RepeaterOut: Hashable, Sendable {
     case said
 }

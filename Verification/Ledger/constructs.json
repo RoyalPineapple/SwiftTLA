@@ -3370,7 +3370,7 @@
       {
         "id": "L05",
         "family": "Linkage",
-        "placement": "@Effects and effectful independent @Action",
+        "placement": "@Outputs and effectful independent @Action",
         "entryDisposition": "supported",
         "entryRule": "Requests are staged with an actual transition and delivered from a successful committed path. Process and procedure statements do not gain an effect route; refused sends deliver zero requests.",
         "sources": [

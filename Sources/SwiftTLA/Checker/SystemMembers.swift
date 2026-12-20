@@ -17,7 +17,7 @@ public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMac
 public protocol SystemMemberMachine: StateMachine {
     /// The author's model struct.
     associatedtype SystemModel
-    /// The model's effect family, as `@Effects` writes it, `NoWiredEffects`, or a wired model's passed-through
+    /// The model's effect family, as `@Outputs` writes it, `NoWiredEffects`, or a wired model's passed-through
     /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
     /// The model's actions, as a model holding it names them: an instance member for each action (`SystemAction`, or a

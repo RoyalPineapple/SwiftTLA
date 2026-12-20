@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A ticker that ticks up to its configured limit. Swift's memberwise init builds it: `TickSource(limit: 2)`.
-@TLAModel(effects: TickSourceOut.self)
+@TLAModel(outputs: TickSourceOut.self)
 struct TickSource {
     let limit: Int
     private(set) var count = 0
@@ -10,11 +10,11 @@ struct TickSource {
     @Action mutating func tick() throws {
         try #when(count < limit)
         count += 1
-        effects.ticked()
+        outputs.ticked()
     }
 }
 
-@Effects
+@Outputs
 enum TickSourceOut {
     case ticked
 }

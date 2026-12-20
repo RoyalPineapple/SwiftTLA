@@ -2,29 +2,29 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(effects: DeviceCommand.self)
+@TLAModel(outputs: DeviceCommand.self)
 public struct Recorder {
     private(set) public var attempt: Int = 7
 
     @Action public mutating func cancel() throws {
         try #when(attempt == 7)
-        effects.stopWriter(attempt: attempt)
+        outputs.stopWriter(attempt: attempt)
         attempt = 8
-        effects.stopWriter(attempt: attempt)
-        effects.mark(name: "finished", enabled: true)
+        outputs.stopWriter(attempt: attempt)
+        outputs.mark(name: "finished", enabled: true)
     }
 
     @Action public mutating func finished() throws {
         try #when(attempt == 8)
-        effects.flush()
+        outputs.flush()
     }
 
     @Action public mutating func ambiguous() throws {
         let flush = try #oneOf(Set<Bool>([false, true]))
         if flush {
-            effects.flush()
+            outputs.flush()
         } else {
-            effects.stopWriter(attempt: attempt)
+            outputs.stopWriter(attempt: attempt)
         }
     }
 }

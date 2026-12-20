@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects enum CountdownOut: Hashable, Sendable { case began }
+@Outputs enum CountdownOut: Hashable, Sendable { case began }
 
 /// `go` sets a countdown from the configuration; the process then ticks it to zero, one inside step per tick.
-@TLAModel(effects: CountdownOut.self)
+@TLAModel(outputs: CountdownOut.self)
 struct BudgetCountdown {
     let start: Int
     private(set) var remaining = 0
@@ -12,7 +12,7 @@ struct BudgetCountdown {
     @Action mutating func go() throws {
         try #when(remaining == 0)
         remaining = start
-        effects.began()
+        outputs.began()
     }
 
     @Process private static func run() async throws {
@@ -27,11 +27,11 @@ struct BudgetCountdown {
     }
 }
 
-@Effects enum WriterOut: Hashable, Sendable { case startWriter }
+@Outputs enum WriterOut: Hashable, Sendable { case startWriter }
 
 /// At startup the process asks for a writer, then in a second turn gets ready to hear that it started. The reply is
 /// taken only once both startup turns have run.
-@TLAModel(effects: WriterOut.self)
+@TLAModel(outputs: WriterOut.self)
 struct StartupWriter {
     private(set) var asked = false
     private(set) var ready = false
@@ -49,7 +49,7 @@ struct StartupWriter {
 
     @Step private mutating func ask() {
         asked = true
-        effects.startWriter()
+        outputs.startWriter()
     }
 
     @Step private mutating func prepare() {
@@ -59,7 +59,7 @@ struct StartupWriter {
 
 /// At startup the process asks for a writer and then counts down from the configuration, which can run past the
 /// step budget.
-@TLAModel(effects: WriterOut.self)
+@TLAModel(outputs: WriterOut.self)
 struct StartupCountdown {
     let start: Int
     private(set) var remaining = 0
@@ -79,7 +79,7 @@ struct StartupCountdown {
 
     @Step private mutating func ask() {
         remaining = start
-        effects.startWriter()
+        outputs.startWriter()
     }
 
     @Step private mutating func tick() throws {

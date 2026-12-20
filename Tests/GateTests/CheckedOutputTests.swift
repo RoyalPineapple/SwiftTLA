@@ -6,13 +6,13 @@ import Testing
 struct CheckedOutputTests {
     static let source = """
     struct Batch: Hashable, Sendable { let items: [Int] }
-    @Effects enum Out: Sendable { case send(batch: Batch), stop }
-    @TLAModel(effects: Out.self)
+    @Outputs enum Out: Sendable { case send(batch: Batch), stop }
+    @TLAModel(outputs: Out.self)
     struct Batches {
         private(set) var sent = false
         @Action mutating func send(reverse: Bool) throws {
             try #when(!sent)
-            effects.send(batch: Batch(items: reverse ? [2, 1] : [1, 2]))
+            outputs.send(batch: Batch(items: reverse ? [2, 1] : [1, 2]))
             sent = true
         }
     }
@@ -30,16 +30,16 @@ extension CheckedOutputTests {
     @Test func resolvesCasesAcrossFiles() throws {
         let values = """
         enum Packet: Hashable, Sendable { case data(items: [Int]), stop }
-        @Effects enum Out: Sendable {
+        @Outputs enum Out: Sendable {
             case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
         }
         """
         let sender = """
-        @TLAModel(effects: Out.self)
+        @TLAModel(outputs: Out.self)
         struct Sender {
             var sent = false
             @Action mutating func send() {
-                effects.share(members: [2, 1], words: [1: "one"], packet: .data(items: []), note: nil)
+                outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: []), note: nil)
                 sent = true
             }
         }
@@ -51,7 +51,7 @@ extension CheckedOutputTests {
     }
 
     @Test func anActionCannotReadArrivingRequests() {
-        let input = Self.source.replacingOccurrences(of: "sent = true", with: "sent = effects.stop().wasOnlyRequest")
+        let input = Self.source.replacingOccurrences(of: "sent = true", with: "sent = outputs.stop().wasOnlyRequest")
         let result = Gate.check(source: input, file: "Sender.swift")
         #expect(result.models.isEmpty)
         #expect(result.diagnostics.map(\.message) == ["Read `wasOnlyRequest` in a state claim."])
@@ -59,16 +59,16 @@ extension CheckedOutputTests {
 
     @Test func rejectsUnknownPayloadAtDeclaration() throws {
         let result = Gate.check(sources: [
-            ("Sender.swift", "@TLAModel(effects: Out.self) struct Sender { var sent = false }"),
-            ("Values.swift", "@Effects enum Out { case send(item: Double) }")
+            ("Sender.swift", "@TLAModel(outputs: Out.self) struct Sender { var sent = false }"),
+            ("Values.swift", "@Outputs enum Out { case send(item: Double) }")
         ])
         #expect(result.models.isEmpty)
         #expect(result.diagnostics.map(\.span.file) == ["Values.swift"])
     }
 
-    @Test(arguments: ["effects.send(batch: [1])", "effects.send(other: Batch(items: []))", "effects.send()"])
+    @Test(arguments: ["outputs.send(batch: [1])", "outputs.send(other: Batch(items: []))", "outputs.send()"])
     func rejectsBadCalls(_ call: String) {
-        let input = Self.source.replacingOccurrences(of: "effects.send(batch: Batch(items: reverse ? [2, 1] : [1, 2]))", with: call)
+        let input = Self.source.replacingOccurrences(of: "outputs.send(batch: Batch(items: reverse ? [2, 1] : [1, 2]))", with: call)
         let result = Gate.check(source: input, file: "Sender.swift")
         #expect(result.models.isEmpty)
         #expect(!result.diagnostics.isEmpty)
