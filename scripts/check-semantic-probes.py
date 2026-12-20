@@ -146,7 +146,7 @@ def cases():
                f"Semantic probe · linked-{link} · TLC={outcome}")
     for budget in (1, 2, 3):
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
-               f"Semantic probe · exploration-budget-{budget} · TLC=completed")
+               f"Semantic probe · exploration-control-{budget} · TLC=completed")
     for depth in (1, 2):
         yield ("SimulationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · simulation-control-{depth} · TLC=completed")
