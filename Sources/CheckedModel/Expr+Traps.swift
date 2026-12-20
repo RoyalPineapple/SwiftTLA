@@ -7,7 +7,7 @@ extension Op {
     public var canTrap: Bool {
         switch self {
         case .intDivide, .intRemainder, .closedRange, .halfOpenRange, .setMinimum, .setMaximum, .arraySubscript, .arraySetting,
-             .arrayRemovingLast, .arrayPrefix, .arraySuffix, .arrayRemovingAt, .arrayInserting, .arrayRemovingFirst,
+             .arrayRepeating, .arrayRemovingLast, .arrayPrefix, .arraySuffix, .arrayRemovingAt, .arrayInserting, .arrayRemovingFirst,
              .dictValue, .replacingValue, .optionalUnwrap:
             true
         case .intAdd, .intSubtract, .intMultiply, .intNegate, .intMinimum, .intMaximum, .intAbsolute, .intLess,

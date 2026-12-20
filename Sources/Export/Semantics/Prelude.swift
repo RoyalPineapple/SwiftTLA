@@ -7,6 +7,8 @@ enum Prelude: CaseIterable {
     case absolute, quotient, remainder
     /// The least and the greatest member of a set of integers that is not empty.
     case minimum, maximum
+    /// A sequence with the same value at each index.
+    case repeated
     /// A sequence back to front.
     case reversed
     /// The members of a set of integers as a sequence, least first.
@@ -28,6 +30,7 @@ enum Prelude: CaseIterable {
         case .remainder: TLAName("SwiftRem")!
         case .minimum: TLAName("SwiftMin")!
         case .maximum: TLAName("SwiftMax")!
+        case .repeated: TLAName("SwiftRepeated")!
         case .reversed: TLAName("SwiftReversed")!
         case .sorted: TLAName("SwiftSorted")!
         case .sortedSequence: TLAName("SwiftSortedSeq")!
@@ -76,6 +79,8 @@ enum Prelude: CaseIterable {
                 as: .infix(.minus, .name(a), .infix(.times, .name(b), .call(Prelude.quotient.name, [.name(a), .name(b)]))))
         case .minimum: return .define(name, parameters: [s], as: extreme(.lessOrEqual))
         case .maximum: return .define(name, parameters: [s], as: extreme(.greaterOrEqual))
+        case .repeated:
+            return .define(name, parameters: [x, n], as: .function(i, in: .infix(.range, .int(1), .name(n)), .name(x)))
         case .reversed:
             let length = TLA.call(TLAName("Len")!, [.name(s)])
             let mirrored = TLA.infix(.minus, .infix(.plus, length, .int(1)), .name(i))

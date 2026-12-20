@@ -387,6 +387,17 @@ struct ExprReader {
         }
         if let made = try totalMap(call, &scope, expecting: expecting) { return made }
         if let made = try dictionary(call, &scope) { return made }
+        if let array = call.calledExpression.as(ArrayExprSyntax.self), array.elements.count == 1,
+            let named = array.elements.first?.expression.as(DeclReferenceExprSyntax.self), call.arguments.isEmpty, call.trailingClosure == nil {
+            let element = try TypeReader(expressions: self).read(TypeSyntax(IdentifierTypeSyntax(name: named.baseName)))
+            return try malformed(call) { () throws(Expr.Malformed) in try .arrayLiteral([], of: element, at: at) }
+        }
+        if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Array", call.trailingClosure == nil,
+            call.arguments.map({ $0.label?.text }) == ["repeating", "count"], let first = call.arguments.first, let last = call.arguments.last {
+            let value = try read(first.expression, &scope, expecting: expecting?.element)
+            let count = try read(last.expression, &scope, expecting: .int)
+            return try apply(.arrayRepeating, [value, count], call, at)
+        }
         // `Array(xs.dropFirst())` and its kin: a new array from part of another.
         if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Array", call.arguments.count == 1,
             let inner = call.arguments.first?.expression.as(FunctionCallExprSyntax.self), inner.trailingClosure == nil,

@@ -21,7 +21,7 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
     /// `s.symmetricDifference(t)`; `s.min()!` and `s.max()!` on a set of `Int`, which trap on an
     /// empty set.
     case setSymmetricDifference, setMinimum, setMaximum
-    case arrayCount, arraySubscript, arrayAppending, arraySetting
+    case arrayCount, arraySubscript, arrayAppending, arraySetting, arrayRepeating
     /// `Array(a.dropLast())`, empty for an empty array; what `a.removeLast()` leaves, which traps
     /// on an empty array; `Array(a.prefix(n))` and `Array(a.suffix(n))`, which trap on a negative
     /// `n` and take the whole array when `n` is past its length; `Array(a.reversed())`.
@@ -109,6 +109,8 @@ public enum Op: String, Hashable, Sendable, CaseIterable {
             if operands.count == 1, case .set = operands[0] { .bool } else { nil }
         case .arrayCount:
             if operands.count == 1, case .array = operands[0] { .int } else { nil }
+        case .arrayRepeating:
+            operands.count == 2 && operands[1] == .int ? .array(operands[0]) : nil
         case .arraySetting:
             if operands.count == 3, case .array(let element) = operands[0], operands[1] == .int, operands[2] == element {
                 operands[0]

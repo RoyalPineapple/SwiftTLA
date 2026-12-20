@@ -8,7 +8,7 @@ import Testing
 @Suite struct ProcessGateTests {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
-    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake", "Selection", "Workers", "Rounds", "Dispatcher"])
+    @Test(arguments: ["Countdown", "Mutex", "Relay", "Handshake", "Selection", "Workers", "Rounds", "Dispatcher", "Decisions"])
     func aProcessBecomesTheCommittedModule(file: String) throws {
         let source = try String(contentsOf: Self.folder.appendingPathComponent("Models/\(file).swift"), encoding: .utf8)
         let result = Gate.check(source: source, file: "\(file).swift")

@@ -8,6 +8,7 @@ BallotUnguarded violates look_defined
 Countdown ok 6
 Counter ok 11
 Crossing ok 16
+Decisions ok 6
 Depot ok 25
 DetailedWorker ok 3
 Digits ok 9

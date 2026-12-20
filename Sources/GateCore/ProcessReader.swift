@@ -20,6 +20,7 @@ struct ProcessReader {
         /// Entering a range resets its counter. A completed iteration advances it.
         indirect case enter(Int, Next)
         case advance(Int)
+        indirect case test(String, SourceSpan, Next, Next)
 
         var first: Next {
             if case .enter(_, let body) = self { return body.first }
@@ -28,7 +29,7 @@ struct ProcessReader {
     }
 
     struct Iteration {
-        let name: String, lower: Int, last: Int, span: SourceSpan
+        let name: String, lower: Int, last: Int, span: SourceSpan, visible: Range<Int>
         var body: Next, after: Next
     }
 
@@ -83,7 +84,7 @@ struct ProcessReader {
     /// that gives it runs; a later step reads it only where Swift lets the process name it.
     struct Local {
         /// Step results are optional until given. A loop counter starts at its lower bound.
-        let name: String, wrapped: ModelType, span: SourceSpan
+        let name: String, wrapped: ModelType, span: SourceSpan, visible: Range<Int>
     }
 
     /// The process read: its steps in reading order, each with where it goes next, and where
@@ -136,6 +137,10 @@ struct ProcessReader {
         var waiting = [entry]
         while let next = waiting.popLast() {
             let target = flow.resolve(next).first
+            if case .test(_, _, let yes, let no) = target {
+                waiting += [no, yes]
+                continue
+            }
             if case .advance(let range) = target {
                 waiting.append(flow.ranges[range].after)
                 continue
@@ -152,6 +157,7 @@ struct ProcessReader {
         for (new, old) in order.enumerated() { renumbered[old] = new }
         func moved(_ next: Next) -> Next {
             switch flow.resolve(next) {
+            case .test(let name, let at, let yes, let no): .test(name, at, moved(yes), moved(no))
             case .site(let index): .site(renumbered[index]!)
             case .enter(let range, let body): .enter(range, moved(body))
             case .advance(let range): .advance(range)
@@ -160,10 +166,10 @@ struct ProcessReader {
         }
         var sites: [Site] = []
         let ranges = flow.ranges.map { range in
-            Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span,
+            Iteration(name: range.name, lower: range.lower, last: range.last, span: range.span, visible: range.visible,
                 body: moved(range.body), after: moved(range.after))
         }
-        var locals = ranges.map { Local(name: $0.name, wrapped: .int, span: $0.span) }
+        var locals = ranges.map { Local(name: $0.name, wrapped: .int, span: $0.span, visible: $0.visible) }
         for old in order {
             var site = flow.sites[old]
             if let kept = site.kept, var wrapped = site.result.given {
@@ -172,7 +178,8 @@ struct ProcessReader {
                     throw expressions.refuse(kept.node, "`\(kept.name)` is kept once in a process; give the other value another name.")
                 }
                 site.local = locals.count
-                locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node)))
+                locals.append(.init(name: kept.name, wrapped: wrapped, span: expressions.span(kept.node),
+                    visible: visibility(of: kept)))
             }
             switch site.exit {
             case .plain(let next): site.exit = .plain(moved(next))
@@ -197,6 +204,21 @@ struct ProcessReader {
         cases.append(.init(name: "finished", text: "finished"))
         return Shape(process: process, name: name, family: family, fairness: fairness, sites: sites, entry: first,
             positions: .init(name: "Position", cases: cases), locals: locals, ranges: ranges)
+    }
+
+    /// A binding may outlive its Swift scope in the checked state. Only the body that
+    /// introduced the binding may read it. A guard introduces its name after the else block.
+    private func visibility(of kept: Kept) -> Range<Int> {
+        var node = kept.node
+        var start = node.endPosition.utf8Offset
+        while let parent = node.parent {
+            if let branch = parent.as(IfExprSyntax.self) { return expressions.span(branch.body).utf8 }
+            if let loop = parent.as(WhileStmtSyntax.self) { return expressions.span(loop.body).utf8 }
+            if parent.is(GuardStmtSyntax.self) || parent.is(VariableDeclSyntax.self) { start = parent.endPosition.utf8Offset }
+            if parent.is(CodeBlockSyntax.self) { return start..<parent.endPosition.utf8Offset }
+            node = parent
+        }
+        return start..<start
     }
 
     /// The position each copy starts at, and the set of copies for a family.
@@ -306,6 +328,12 @@ struct ProcessReader {
             }
             func move(_ next: Next) throws(Refusal) -> [Stmt] {
                 switch next {
+                case .test(let name, let source, let yes, let no):
+                    guard let index = shape.locals.firstIndex(where: { $0.name == name && $0.visible.contains(source.utf8.lowerBound) }),
+                        shape.locals[index].wrapped == .bool else {
+                        throw Refusal(message: "Test a Bool kept by this process.", span: source)
+                    }
+                    return try [.branch(read(index), then: move(yes), else: move(no), source)]
                 case .enter(let index, let body):
                     return try [write(index, .int(shape.ranges[index].lower, at: at))] + move(body)
                 case .advance(let index):
@@ -353,8 +381,14 @@ struct ProcessReader {
                 }
                 var result: [Stmt] = [.when(waiting, at)]
                 // The kept values this call passes on, by the names the process gave them.
-                let named = Set(site.arguments.flatMap { $0.value.tokens(viewMode: .sourceAccurate).map(\.text) })
-                for (local, value) in shape.locals.enumerated() where named.contains(value.name) {
+                let references = site.arguments.flatMap { $0.value.tokens(viewMode: .sourceAccurate) }.filter { token in
+                    guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return false }
+                    return reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+                }
+                for (local, value) in shape.locals.enumerated() {
+                    guard references.contains(where: {
+                        $0.text == value.name && value.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
+                    }) else { continue }
                     result.append(.local(inner.bind(value.name, value.wrapped, at: value.span), try read(local), at))
                 }
                 result += try bind(site, &inner)
@@ -588,7 +622,7 @@ private struct Flow {
             let index = ranges.count
             let empty = op == .halfOpenRange && lower == upper
             ranges.append(.init(name: name.text, lower: lower, last: op == .closedRange || empty ? upper : upper - 1,
-                span: expressions.span(name), body: .finished, after: next))
+                span: expressions.span(name), visible: expressions.span(loop.body).utf8, body: .finished, after: next))
             let body = try sequence(Array(loop.body.statements), then: .advance(index), breakTo: next)
             guard case .site = body.first else {
                 throw expressions.refuse(loop.forKeyword, "Each iteration of a process loop must await a step.")
@@ -603,7 +637,7 @@ private struct Flow {
             let entry: ProcessReader.Next
             if loop.conditions.count == 1, case .expression(let test)? = loop.conditions.first?.condition,
                 test.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind == .keyword(.true) {
-                guard resolve(body) != .loop(index) else {
+                guard case .site = resolve(body).first else {
                     throw expressions.refuse(loop.whileKeyword, "A loop in a process awaits a `@Step`; otherwise it never gives way.")
                 }
                 entry = body
@@ -638,7 +672,11 @@ private struct Flow {
         let exit = ProcessReader.Exit.decision(onTrue: yes, onFalse: no)
         if conditions.count == 1, let only = conditions.first {
             switch only.condition {
-            case .expression(let test): return try wait(test, exit: exit)
+            case .expression(let test):
+                if let name = test.as(DeclReferenceExprSyntax.self)?.baseName {
+                    return .test(name.text, expressions.span(name), yes, no)
+                }
+                return try wait(test, exit: exit)
             case .optionalBinding(let binding):
                 if binding.bindingSpecifier.tokenKind == .keyword(.let), let name = binding.pattern.as(IdentifierPatternSyntax.self),
                     let source = binding.initializer?.value {
