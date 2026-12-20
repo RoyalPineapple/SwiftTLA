@@ -227,15 +227,15 @@ struct NestedWiredModelTests {
         import SwiftTLA
         import SwiftTLAMacros
 
-        @Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
-        @Effects enum DeviceOut: Hashable, Sendable { case accepted }
-        @Effects enum HandsetOut: Hashable, Sendable { case request }
+        @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
+        @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
+        @Outputs enum HandsetOut: Hashable, Sendable { case request }
 
         \(WiredSystemSourceFixture.phone)
 
         \(WiredSystemSourceFixture.device)
 
-        @TLAModel(effects: HandsetOut.self)
+        @TLAModel(outputs: HandsetOut.self)
         struct Handset {
             @Owned private(set) var phone = Phone()
 
@@ -250,7 +250,7 @@ struct NestedWiredModelTests {
             @Outputs(of: \\Self.phone)
             private mutating func phoneSaid(_ output: PhoneOut) {
                 switch output {
-                case .pairRequest: effects.request()
+                case .pairRequest: outputs.request()
                 }
             }
         }

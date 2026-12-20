@@ -67,7 +67,7 @@ struct Pairing {
 }
 ```
 
-`Phone`, `Device` and `Server` are ordinary models, each with its `@Effects`
+`Phone`, `Device` and `Server` are ordinary models, each with its `@Outputs`
 enum: they can be declared in another file, at file scope or inside `Pairing`.
 
 ## Inputs
@@ -81,15 +81,21 @@ An own action may call an owned member's actions in the same step. If the
 member refuses, the whole step is refused. A choice inside the member's action
 is a choice of the step. An own action may not call another own action.
 
+The model takes an input only when it is quiet: when none of its own inside
+steps can run. Its actor runs each input to quiet before it takes the next, so
+the check does the same. Two kinds of inside step do not count: the steps a
+linked member's actor takes, and the delivery of a linked member's output to
+the `@Outputs` method, because a linked member can send one at any time.
+
 ## Outputs: one @Outputs method for each member
 
 Each member with outputs has exactly one `@Outputs(of: \Self.member)` method.
-It takes the member's `@Effects` enum and switches over it, so Swift checks that
+It takes the member's `@Outputs` enum and switches over it, so Swift checks that
 every output is handled. A case may:
 
 - call another member's action, as `deviceSaid` does;
 - change the model's own state;
-- send an output of the model's own, `effects.done()`;
+- send an output of the model's own, `outputs.done()`;
 - send through a linked member's door, `try $chime.send(.hear)`;
 - drop the output on purpose: a case whose only statement is `break`.
 
@@ -117,7 +123,7 @@ outputs never wait, so it has no capacity.
 ## Linked members
 
 ```swift
-@TLAModel(effects: LinkedChimeOut.self)
+@TLAModel(outputs: LinkedChimeOut.self)
 struct LinkedDoorbell {
     @Owned private(set) var bell = LinkedBell()
     @Linked var chime = LinkedChime()
@@ -136,7 +142,7 @@ struct LinkedDoorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: LinkedChimeOut) {
         switch output {
-        case .chimed(let count): effects.chimed(count: count)
+        case .chimed(let count): outputs.chimed(count: count)
         }
     }
 
@@ -158,7 +164,7 @@ A model with members may also have state, `@Action` methods and outputs of its
 own. Every stored property without a mark is own state.
 
 ```swift
-@TLAModel(effects: AlarmOut.self)
+@TLAModel(outputs: AlarmOut.self)
 struct AlarmHome {
     private(set) var level = 0
     @Owned private(set) var sensor = HomeSensor()
@@ -197,7 +203,7 @@ struct AlarmHome {
 ```
 
 - **An own output leaves the model** in the step that made it. In an app,
-  `try machine.send(.press)` returns the outputs as the model's own `@Effects`
+  `try machine.send(.press)` returns the outputs as the model's own `@Outputs`
   enum.
 - **A claim reads own state and owned members' state** from the same struct.
 - Own stored state may not start from a member's value.
@@ -207,7 +213,9 @@ struct AlarmHome {
 A model with a `@Process` is a member like any other. The steps of its process
 are inside steps: the outer model takes them, and the outer model cannot call
 them. Its outputs go to its `@Outputs` method in the step that made them. The
-member's fairness marks keep their meaning inside the outer model.
+member's fairness marks keep their meaning inside the outer model. While a step
+of its process can run, the outer model takes no input: the process runs to a
+wait or to its end first.
 
 ## What waits, and idle
 
@@ -234,7 +242,7 @@ An own action may call an owned member's action even when that member holds
 members of its own: what happens inside it happens in the same step.
 
 ```swift
-@TLAModel(effects: RemoteOut.self)
+@TLAModel(outputs: RemoteOut.self)
 struct Remote {
     @Owned private(set) var button = Button()
 
@@ -245,7 +253,7 @@ struct Remote {
     @Outputs(of: \Self.button)
     private mutating func buttonSaid(_ output: ButtonOut) {
         switch output {
-        case .pressed: effects.pressed()
+        case .pressed: outputs.pressed()
         }
     }
 }

@@ -509,11 +509,11 @@ struct ModelReader {
         }
 
         var reset: [Stmt] = []
-        if let argument = declaration.attributes.attribute(Vocabulary.model)?.argumentList?.first(where: { $0.label?.text == "effects" }) {
+        if let argument = declaration.attributes.attribute(Vocabulary.model)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             guard let access = argument.expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "self",
                 let name = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.effects) }) else {
-                refusals.append(expressions.refuse(argument, "Name an @Effects enum with effects: Output.self."))
+                let family = enums.first(where: { $0.name.text == name && $0.attributes.has(Vocabulary.outputs) }) else {
+                refusals.append(expressions.refuse(argument, "Name an @Outputs enum with outputs: Output.self."))
                 return nil
             }
             guard let resolved = expressions.enums[name] else {

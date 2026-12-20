@@ -1,7 +1,7 @@
 import SwiftSyntax
 
 /// What a model's methods say and call, as `SwiftTLA.OwnedOutputGraph` reads it when a model holding `@Owned` members
-/// is checked or run: for each `@Action`, the outputs it says (`effects.name(...)`) and the owned members' actions it
+/// is checked or run: for each `@Action`, the outputs it says (`outputs.name(...)`) and the owned members' actions it
 /// calls, also through the model's own methods; for each case of each `@Outputs` method of an owned member, the same.
 /// The graph finds owned members whose outputs answer each other without end, output by output: a request and its
 /// answer, which end, are not a loop.
@@ -153,7 +153,7 @@ package enum OwnedOutputGraphSyntax {
             if let access = node.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base {
                 let name = access.declName.baseName.text
                 let root = Self.selfStripped(base)
-                if root == "effects" {
+                if root == "outputs" {
                     emits.insert(name)
                 } else if let root, owned.contains(root) {
                     calls.insert([root, name])

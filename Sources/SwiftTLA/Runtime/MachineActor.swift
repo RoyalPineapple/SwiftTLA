@@ -193,14 +193,14 @@ public actor MachineActor<Machine: ActorMachine> {
 extension MachineActor: SharedMachineDrainer {
     /// Takes this actor's inside steps until none can run: a member's actor asked, after it published a step that
     /// may have given this actor one, such as a linked member's output that waits for the model's `@Outputs` method.
-    /// Other calls run between two steps. A spare call finds nothing to take.
+    /// Like a `send`, it is one unbroken run of this actor: an input waits until it ends, so the model takes inputs only
+    /// when quiet, as the check does. A spare call finds nothing to take.
     func drain() async {
         defer { shared.drained() }
         var run = MachineRun<Machine>(holding: held)
         do {
             while let (outputs, after) = try shared.step(&run, input: nil, by: self) {
                 try deliver(outputs, after: after)
-                await Task.yield()
             }
         } catch {
             _ = shared.stop(error)

@@ -1,17 +1,17 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Invalid: @Effects goes on an enum.
-@Effects protocol Signals: Sendable { func stop() }
-@Effects enum Commands: Sendable { case stop }
-@Effects enum Message: Sendable { case stop }
+// Invalid: @Outputs goes on an enum.
+@Outputs protocol Signals: Sendable { func stop() }
+@Outputs enum Commands: Sendable { case stop }
+@Outputs enum Message: Sendable { case stop }
 
-@TLAModel(effects: Commands.self, effects: Message.self)
+@TLAModel(outputs: Commands.self, outputs: Message.self)
 struct Mixed {
     private(set) var count: Int = 0
 
     @Action mutating func stop() {
         count = 1
-        effects.stop()
+        outputs.stop()
     }
 }

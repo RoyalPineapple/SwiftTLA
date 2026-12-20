@@ -118,12 +118,12 @@ struct LinkedMemberTests {
     private static func door(_ own: String) -> String {
         """
         import SwiftTLA
-        @TLAModel(effects: BellOut.self)
+        @TLAModel(outputs: BellOut.self)
         struct Bell {
             private(set) var rings = 0
-            @Action mutating func press() throws { effects.ring() }
+            @Action mutating func press() throws { outputs.ring() }
         }
-        @Effects enum BellOut { case ring }
+        @Outputs enum BellOut { case ring }
         @TLAModel
         struct Chime {
             private(set) var heard = 0
@@ -182,12 +182,12 @@ struct LinkedMemberTests {
     func bothMarks() {
         let source = """
             import SwiftTLA
-            @TLAModel(effects: Out.self)
+            @TLAModel(outputs: Out.self)
             struct Bell {
                 private(set) var rings = 0
-                @Action mutating func press() throws { effects.ring() }
+                @Action mutating func press() throws { outputs.ring() }
             }
-            @Effects enum Out { case ring }
+            @Outputs enum Out { case ring }
             @TLAModel
             struct Door {
                 @Owned @Linked var bell = Bell()

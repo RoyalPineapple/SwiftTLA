@@ -6,7 +6,7 @@ and the authoring rules in the [root AGENTS.md](../AGENTS.md#one-way).
 - Declare formal state and claims on a `@TLAModel` struct. Use `@Action`
   for inputs and one `@Process` that awaits `@Step` methods for ordered turns.
   Plain functions are helpers. Let the compiler track process positions.
-- Declare outputs as an `@Effects` enum.
+- Declare outputs as an `@Outputs` enum.
 - Two models that talk to each other are members of one model with an
   `@Outputs` method for each ([Checking machines together](../Documentation/CheckingMachinesTogether.md)).
 - Use a generated machine or generated `Actor` for executable state.

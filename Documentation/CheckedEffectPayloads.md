@@ -1,7 +1,7 @@
 # Checked values in effect payloads
 
 An output is the author’s enum value at the instant of the call. For example,
-`effects.send(batch: batch)` captures the whole batch. A later write to
+`outputs.send(batch: batch)` captures the whole batch. A later write to
 `batch.items` leaves the message unchanged. A refused attempt publishes nothing.
 
 ## Values and identity

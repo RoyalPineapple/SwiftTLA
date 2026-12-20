@@ -116,7 +116,7 @@ struct CheckedOutputTLCTests {
         let mutations = [("Array(items.dropLast())", ["<<1>>", "<<2>>"]),
                          ("items + [items[1]]", ["<<1,2,2>>", "<<2,1,1>>"])]
         for (value, pairs) in mutations {
-            let changed = try sender("ParcelSender", replacing: "effects.send(items: items)", with: "effects.send(items: \(value))")
+            let changed = try sender("ParcelSender", replacing: "outputs.send(items: items)", with: "outputs.send(items: \(value))")
             let observed = try graph(changed, count: 3)
             #expect(observed != array)
             #expect(observed == Set([start] + pairs.map {
@@ -193,17 +193,17 @@ extension CheckedOutputTLCTests {
     @Test func recursiveValuesAndNullaryCases() throws {
         let source = """
         enum Packet: Hashable, Sendable { case data(items: [Int]), stop }
-        @Effects enum Out: Sendable {
+        @Outputs enum Out: Sendable {
             case share(members: Set<Int>, words: [Int: String], packet: Packet, note: String?)
             case stop
         }
-        @TLAModel(effects: Out.self)
+        @TLAModel(outputs: Out.self)
         struct Messages {
             var sent = false
             @Action mutating func send() throws {
                 try #when(!sent)
-                effects.share(members: [2, 1], words: [1: "one"], packet: .data(items: [1, 1]), note: nil)
-                effects.stop()
+                outputs.share(members: [2, 1], words: [1: "one"], packet: .data(items: [1, 1]), note: nil)
+                outputs.stop()
                 sent = true
             }
         }
@@ -221,21 +221,21 @@ extension CheckedOutputTLCTests {
 extension CheckedOutputTLCTests {
     @Test func overloadedCasesAndArrivalClaims() throws {
         let source = """
-        @Effects enum Out: Sendable { case send(items: [Int]), send(note: String) }
-        @TLAModel(effects: Out.self)
+        @Outputs enum Out: Sendable { case send(items: [Int]), send(note: String) }
+        @TLAModel(outputs: Out.self)
         struct Replies {
             var stage = 0
             @Action mutating func begin() throws {
                 try #when(stage == 0)
-                effects.send(items: [3, 5])
+                outputs.send(items: [3, 5])
                 stage = 1
             }
             @Action mutating func finish() throws {
                 try #when(stage == 1)
-                effects.send(note: "ok")
+                outputs.send(note: "ok")
                 stage = 2
             }
-            @Invariant var exact: Bool { stage != 1 || effects.send(items: [3, 5]).wasOnlyRequest }
+            @Invariant var exact: Bool { stage != 1 || outputs.send(items: [3, 5]).wasOnlyRequest }
         }
         """
         let result = Gate.check(source: source, file: "Replies.swift")

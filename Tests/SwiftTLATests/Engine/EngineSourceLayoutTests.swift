@@ -50,23 +50,23 @@ struct EngineSourceLayoutTests {
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
     }
 
-    @Test("An engine model may carry its @Effects enum in its file")
+    @Test("An engine model may carry its @Outputs enum in its file")
     func modelWithEffects() throws {
         let expanded = try Self.expand("""
-            @TLAModel(effects: PingerOut.self)
+            @TLAModel(outputs: PingerOut.self)
             struct Pinger {
                 private(set) var sent = 0
                 @Action mutating func go() throws {
                     try #when(sent < 2)
                     sent += 1
-                    effects.ping()
+                    outputs.ping()
                 }
             }
 
-            @Effects
+            @Outputs
             enum PingerOut { case ping }
             """)
-        #expect(!expanded.contains("@Effects"))
+        #expect(!expanded.contains("@Outputs"))
         #expect(expanded.contains("struct PingerOutRequests"))
         #expect(expanded.contains("struct Machine"))
     }

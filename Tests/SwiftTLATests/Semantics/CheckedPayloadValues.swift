@@ -1,15 +1,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects enum QueueOutput: Sendable { case batch(items: [Int]) }
+@Outputs enum QueueOutput: Sendable { case batch(items: [Int]) }
 
-@TLAModel(effects: QueueOutput.self)
+@TLAModel(outputs: QueueOutput.self)
 struct QueueSender {
     private(set) var sent = false
 
     @Action mutating func send() throws {
         try #when(!sent)
-        effects.batch(items: [1, 1, 2])
+        outputs.batch(items: [1, 1, 2])
         sent = true
     }
 }
@@ -40,27 +40,27 @@ struct ArrayQueue {
     }
 }
 
-@Effects enum ReplyOutput: Sendable {
+@Outputs enum ReplyOutput: Sendable {
     case bytes(value: [Int])
     case note(value: String)
 }
 
-@TLAModel(effects: ReplyOutput.self)
+@TLAModel(outputs: ReplyOutput.self)
 struct ReplySender {
     private(set) var stage = 0
 
     @Action mutating func send() throws {
         try #when(stage == 0)
-        effects.bytes(value: [3, 5])
+        outputs.bytes(value: [3, 5])
         stage = 1
     }
 
     @Action mutating func finish() throws {
         try #when(stage == 1)
-        effects.note(value: "ok")
+        outputs.note(value: "ok")
         stage = 2
     }
 
-    @Invariant var exact: Bool { stage != 1 || effects.bytes(value: [3, 5]).wasOnlyRequest }
-    @Invariant var dropped: Bool { stage != 1 || effects.bytes(value: [3]).wasOnlyRequest }
+    @Invariant var exact: Bool { stage != 1 || outputs.bytes(value: [3, 5]).wasOnlyRequest }
+    @Invariant var dropped: Bool { stage != 1 || outputs.bytes(value: [3]).wasOnlyRequest }
 }

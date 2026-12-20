@@ -291,7 +291,7 @@ extension SwiftBackend {
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
-        // A model whose outputs are all its own leaves them as its own `@Effects` enum, as a model without members
+        // A model whose outputs are all its own leaves them as its own `@Outputs` enum, as a model without members
         // does: a model holding it switches over that enum in its `@Outputs` method.
         let ownOutputsOnly = system.own != nil && system.passthroughs.allSatisfy { $0.memberHandle == ownRole }
         let outputDeclaration = ownOutputsOnly ? """

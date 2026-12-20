@@ -68,16 +68,39 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     // MARK: The steps
 
-    /// Every step from this state: each outside input (each passed-through action), then each inside step.
+    /// Every step from this state: each outside input (each passed-through action), then each inside step. The model's
+    /// actor takes an input only between two runs, so only when it is quiet: none of its own inside steps can run. Steps
+    /// another actor takes do not count, and neither do the deliveries of a `@Linked` member's outputs to the model's
+    /// `@Outputs` methods: a member's actor may make one at any time, also after the model's last run ended.
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        var inside: [Step] = [], busy = false
+        for number in 1..<Self._systemInsideStepCount + 1 {
+            let taken = try insideStep(number, checking: &context)
+            if !taken.isEmpty && !Self.quietExempt.contains(number) { busy = true }
+            inside += taken
+        }
+        guard !busy else { return inside }
         var steps: [Step] = []
         for input in try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) {
             steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
-        for number in 1..<Self._systemInsideStepCount + 1 {
-            steps += try insideStep(number, checking: &context)
+        return steps + inside
+    }
+
+    /// The inside steps that may be enabled when the model's actor takes an input: those the actors of its `@Linked`
+    /// members take, and the deliveries of their outputs to the model's `@Outputs` methods.
+    static var quietExempt: Set<Int> { Set(_systemLinkedRunners.joined()).union(_systemAnswerSteps) }
+
+    /// The deliveries of a `@Linked` member's outputs to the `@Outputs` method of the model holding it, at any depth:
+    /// the model's own actor takes them, but a member's actor may enable one at any time.
+    public static var _systemAnswerSteps: Set<Int> {
+        var answers = Set(Spec.wires.indices.filter { Spec.wires[$0].carried == nil }.map { $0 + 1 })
+        var offset = Spec.wires.count
+        for member in Spec.members {
+            answers.formUnion(member.answerSteps.map { offset + $0 })
+            offset += member.insideStepCount
         }
-        return steps
+        return answers
     }
 
     /// The inside steps of the system, numbered from 1: one delivery for each wire, then each member's inside steps.

@@ -4,12 +4,12 @@ import SwiftSyntaxMacros
 
 private struct InvalidRequirement: Error, CustomStringConvertible {
     let description: String
-    init(_ text: String) { description = "@Effects: " + text }
+    init(_ text: String) { description = "@Outputs: " + text }
 }
 
-/// `@Effects` on anything but an enum, such as a protocol.
+/// `@Outputs` on anything but an enum, such as a protocol.
 private struct InvalidDeclaration: Error, CustomStringConvertible {
-    var description: String { "@Effects goes on an enum; each case is one output." }
+    var description: String { "@Outputs goes on an enum; each case is one output." }
 }
 
 public protocol EffectsExpansion: PeerMacro {}
@@ -122,3 +122,6 @@ extension EffectsExpansion {
         """)]
     }
 }
+
+/// The expansion of `@Outputs` on an enum.
+struct OutputsEnum: EffectsExpansion {}

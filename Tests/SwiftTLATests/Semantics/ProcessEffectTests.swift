@@ -79,14 +79,14 @@ struct ProcessEffectTests {
     @Test("A request between the steps of a process is an error")
     func rejectsRequestBetweenSteps() {
         let source = """
-        @Effects enum Report: Hashable, Sendable { case done }
-        @TLAModel(effects: Report.self)
+        @Outputs enum Report: Hashable, Sendable { case done }
+        @TLAModel(outputs: Report.self)
         struct Reporter {
             private(set) var count = 0
             @Action mutating func bump() { count += 1 }
             @Process private static func run() async throws {
                 try await step()
-                effects.done()
+                outputs.done()
             }
             @Step private mutating func step() { count += 1 }
         }

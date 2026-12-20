@@ -341,7 +341,7 @@ struct EnumReader {
                 var fields: [ModelType.Record.Field] = []
                 for (index, parameter) in (element.parameterClause?.parameters ?? []).enumerated() {
                     let label = parameter.firstName?.text
-                    if declaration.attributes.has(Vocabulary.effects), label == nil || label == "_" {
+                    if declaration.attributes.has(Vocabulary.outputs), label == nil || label == "_" {
                         throw expressions.refuse(parameter, "Give each output argument a label.")
                     }
                     guard parameter.defaultValue == nil, parameter.modifiers.isEmpty else {
@@ -376,7 +376,7 @@ struct EnumReader {
             }
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: cases, effects: declaration.attributes.has(Vocabulary.effects))
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: cases, effects: declaration.attributes.has(Vocabulary.outputs))
         if type.tagged && inherited.contains("CaseIterable") && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }

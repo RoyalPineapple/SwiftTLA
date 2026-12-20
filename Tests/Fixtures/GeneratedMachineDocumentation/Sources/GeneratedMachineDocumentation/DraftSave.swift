@@ -1,13 +1,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects
+@Outputs
 public enum DraftSaveRequest: Hashable, Sendable {
     case write(request: Int, revision: Int)
 }
 
 /// A bounded editor with at most two pending writes.
-@TLAModel(effects: DraftSaveRequest.self)
+@TLAModel(outputs: DraftSaveRequest.self)
 public struct DraftSave {
     public let acknowledgeEveryEdit: Bool
 
@@ -35,7 +35,7 @@ public struct DraftSave {
             secondRequest = nextRequest
             secondRevision = revision
         }
-        effects.write(request: nextRequest, revision: revision)
+        outputs.write(request: nextRequest, revision: revision)
         nextRequest += 1
     }
 

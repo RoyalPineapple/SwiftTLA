@@ -1,28 +1,28 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects enum Parcel: Sendable {
+@Outputs enum Parcel: Sendable {
     case send(items: [Int])
     case finish
 }
 
-@TLAModel(effects: Parcel.self)
+@TLAModel(outputs: Parcel.self)
 struct ParcelSender {
     private(set) var sent = false
 
     @Action mutating func send(reverse: Bool) throws {
         try #when(!sent)
         let items = reverse ? [2, 1] : [1, 2]
-        effects.send(items: items)
+        outputs.send(items: items)
         sent = true
     }
 }
 
-@Effects enum Shipment: Sendable {
+@Outputs enum Shipment: Sendable {
     case dispatched(batch: BatchSender.Batch)
 }
 
-@TLAModel(effects: Shipment.self)
+@TLAModel(outputs: Shipment.self)
 struct BatchSender {
     struct Batch: Hashable, Sendable {
         let items: [Int]
@@ -34,17 +34,17 @@ struct BatchSender {
         try #when(!sent)
         let items = reverse ? [2, 1] : [1, 2]
         let batch = Batch(items: items)
-        effects.dispatched(batch: batch)
+        outputs.dispatched(batch: batch)
         sent = true
     }
 }
 
-@Effects enum CollectionsOutput: Sendable {
+@Outputs enum CollectionsOutput: Sendable {
     case share(members: Set<Int>, words: [Int: String], packet: CollectionsSender.Packet, status: CollectionsSender.Status?)
     case done
 }
 
-@TLAModel(effects: CollectionsOutput.self)
+@TLAModel(outputs: CollectionsOutput.self)
 struct CollectionsSender {
     enum Packet: Hashable, Sendable {
         case data(items: [Int])
@@ -58,23 +58,23 @@ struct CollectionsSender {
     private(set) var status: Status? = nil
 
     @Action mutating func share() {
-        effects.share(members: members, words: words, packet: packet, status: status)
+        outputs.share(members: members, words: words, packet: packet, status: status)
         packet = .empty
-        effects.done()
+        outputs.done()
     }
 }
 
-@Effects enum EmptyOutput: Sendable {
+@Outputs enum EmptyOutput: Sendable {
     case empty(items: [Int], names: [Int: String], status: EmptySender.Status?)
 }
 
-@TLAModel(effects: EmptyOutput.self)
+@TLAModel(outputs: EmptyOutput.self)
 struct EmptySender {
     enum Status: String, NoneEncodedOptionalElement, Sendable { case ready }
     private(set) var sent = false
 
     @Action mutating func begin() {
-        effects.empty(items: [], names: [:], status: nil)
+        outputs.empty(items: [], names: [:], status: nil)
         sent = true
     }
 }

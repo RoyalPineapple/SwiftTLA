@@ -1,18 +1,18 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects enum InitialChoiceOut: Hashable, Sendable { case announced }
+@Outputs enum InitialChoiceOut: Hashable, Sendable { case announced }
 
-@TLAModel(effects: InitialChoiceOut.self)
+@TLAModel(outputs: InitialChoiceOut.self)
 struct TwoInitialChoices {
     private(set) var value: Int = #anyOf(1...2)
-    @Action mutating func announce() { effects.announced() }
+    @Action mutating func announce() { outputs.announced() }
 }
 
-@TLAModel(effects: InitialChoiceOut.self)
+@TLAModel(outputs: InitialChoiceOut.self)
 struct ThreeInitialChoices {
     private(set) var value: Int = #anyOf(3...5)
-    @Action mutating func announce() { effects.announced() }
+    @Action mutating func announce() { outputs.announced() }
 }
 
 @TLAModel

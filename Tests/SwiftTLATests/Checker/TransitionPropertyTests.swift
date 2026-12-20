@@ -139,7 +139,7 @@ struct TransitionPropertyTests {
 
     @Test("A temporal property cannot read wasOnlyRequest, which has no value on a whole behavior")
     func rejectsBehaviorlessWords() {
-        let message = rejection(".always(effects.ping().wasOnlyRequest)")
+        let message = rejection(".always(outputs.ping().wasOnlyRequest)")
         #expect(message?.contains("cannot read `wasOnlyRequest`") == true)
     }
 }

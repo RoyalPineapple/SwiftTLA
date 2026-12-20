@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 // Models whose claims read what waits on their own wires (`pendingDeliveries`) and whether they are idle (`isIdle`).
 
-@Effects enum KnobOut: Hashable, Sendable { case turned(level: Int, loud: Bool) }
+@Outputs enum KnobOut: Hashable, Sendable { case turned(level: Int, loud: Bool) }
 
 /// Turns twice, and says each time to which level and whether it is loud now.
-@TLAModel(effects: KnobOut.self)
+@TLAModel(outputs: KnobOut.self)
 struct Knob {
     fileprivate(set) var level = 0
 
@@ -14,9 +14,9 @@ struct Knob {
         try #when(level < 2)
         level += 1
         if level == 2 {
-            effects.turned(level: level, loud: true)
+            outputs.turned(level: level, loud: true)
         } else {
-            effects.turned(level: level, loud: false)
+            outputs.turned(level: level, loud: false)
         }
     }
 }

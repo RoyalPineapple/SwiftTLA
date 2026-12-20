@@ -353,8 +353,8 @@ package struct StructModelSyntax {
             throw SourceParseDiagnostic(message: "Request an output inside a step. Code between steps is only order.",
                 source: request)
         }
-        if let effects, SourceDeclarationTypes.declaresMember(named: "effects", in: members) {
-            throw SourceParseDiagnostic(message: "This effectful model already supplies an effects binding.", source: effects.syntax)
+        if let effects, SourceDeclarationTypes.declaresMember(named: "outputs", in: members) {
+            throw SourceParseDiagnostic(message: "A model with outputs cannot declare a member named outputs.", source: effects.syntax)
         }
         var state: [MemberBlockItemSyntax] = []
         var configuration: [MemberBlockItemSyntax] = []
@@ -425,7 +425,7 @@ package struct StructModelSyntax {
         // A model with state and no steps is valid: it is checked on its starting states.
         if actions.isEmpty {
             if let effects {
-                throw SourceParseDiagnostic(message: "Effects require independent @Action methods.", source: effects.syntax)
+                throw SourceParseDiagnostic(message: "Outputs require independent @Action methods.", source: effects.syntax)
             }
             if state.isEmpty, let property = properties.first(where: { $0.role != .assumption }) {
                 throw SourceParseDiagnostic(message: "A model without state or actions can only check @Assumption properties.",
@@ -453,14 +453,14 @@ package struct StructModelSyntax {
 
     private static func effectDeclaration(in model: StructDeclSyntax) throws -> (name: String, syntax: LabeledExprSyntax)? {
         let arguments = ModelSourceCompiler.modelAttribute(in: model)?.arguments?.as(LabeledExprListSyntax.self)
-        let effects = arguments?.filter { $0.label?.text == "effects" } ?? []
+        let effects = arguments?.filter { $0.label?.text == "outputs" } ?? []
         guard let argument = effects.first else { return nil }
         guard effects.count == 1 else {
-            throw SourceParseDiagnostic(message: "Register one @Effects declaration.", source: argument)
+            throw SourceParseDiagnostic(message: "Register one @Outputs declaration.", source: argument)
         }
         if argument.expression.is(NilLiteralExprSyntax.self) { return nil }
         guard let name = SpecTypeHeader.metatype(argument.expression) else {
-            throw SourceParseDiagnostic(message: "Use an explicit @Effects declaration metatype, as in effects: CameraEffects.self.",
+            throw SourceParseDiagnostic(message: "Use an explicit @Outputs declaration metatype, as in outputs: CameraOutputs.self.",
                 source: argument)
         }
         return (name, argument)
@@ -596,7 +596,7 @@ package struct StructModelSyntax {
             // takes one of its own actions, which may call this model's actions (`_systemRequesting`).
             source += """
 
-            private var effects: \(requests)._ModelBinding {
+            private var outputs: \(requests)._ModelBinding {
                 let _: \(requests).Declaration.Type = \(effectDeclaration).self
                 return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
             }
@@ -852,7 +852,7 @@ extension AccessorBlockSyntax {
     }
 }
 
-/// Finds a request `effects.name(...)` in the process function or a procedure, outside every step.
+/// Finds a request `outputs.name(...)` in the process function or a procedure, outside every step.
 private final class EffectRequestBetweenSteps: SyntaxVisitor {
     private var found: FunctionCallExprSyntax?
 
@@ -867,7 +867,7 @@ private final class EffectRequestBetweenSteps: SyntaxVisitor {
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         guard found == nil else { return .skipChildren }
         if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects" {
+           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs" {
             found = node
         }
         return .visitChildren

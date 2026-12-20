@@ -12,12 +12,12 @@ import SwiftTLAMacros
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
 macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
-@Effects
+@Outputs
 enum ResetHubEffect: Sendable {
     case linkLost
 }
 
-@Effects
+@Outputs
 enum ResetAccessoryEffect: Sendable {
     case requestLink
 }
@@ -28,7 +28,7 @@ enum ResetAccessoryEffect: Sendable {
 /// installed, every reset tells the accessory that its link is lost.
 @PortModel
 struct AccessoryResetPair {
-    @TLAModel(effects: ResetHubEffect.self)
+    @TLAModel(outputs: ResetHubEffect.self)
     struct Hub {
         fileprivate(set) var powered = false
         fileprivate(set) var sendsResetNotice = false
@@ -37,7 +37,7 @@ struct AccessoryResetPair {
             try #when(!powered && !sendsResetNotice)
             sendsResetNotice = true
             // A reset may already have left the accessory connected while the hub was off.
-            effects.linkLost()
+            outputs.linkLost()
         }
 
         @Action mutating func powerOn() throws {
@@ -48,7 +48,7 @@ struct AccessoryResetPair {
         @Action mutating func reset() throws {
             try #when(powered)
             powered = false
-            if sendsResetNotice { effects.linkLost() }
+            if sendsResetNotice { outputs.linkLost() }
         }
 
         @Action mutating func linkRequested() throws {
@@ -57,14 +57,14 @@ struct AccessoryResetPair {
         }
     }
 
-    @TLAModel(effects: ResetAccessoryEffect.self)
+    @TLAModel(outputs: ResetAccessoryEffect.self)
     struct Accessory {
         fileprivate(set) var connected = false
 
         @Action mutating func connect() throws {
             try #when(!connected)
             connected = true
-            effects.requestLink()
+            outputs.requestLink()
         }
 
         /// The hub's notice. It is accepted in every state: an accessory that is already disconnected has nothing to do.

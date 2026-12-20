@@ -1,18 +1,18 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects
+@Outputs
 enum LampCommand: Hashable, Sendable {
     case light(level: Int)
 }
 
-@TLAModel(effects: LampCommand.self)
+@TLAModel(outputs: LampCommand.self)
 struct Lamp {
     private(set) var level: Int = 0
 
     @Action mutating func brighten() {
         level += 1
-        effects.light(level: level)
+        outputs.light(level: level)
     }
 }
 

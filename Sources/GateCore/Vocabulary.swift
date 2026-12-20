@@ -3,7 +3,6 @@ import SwiftSyntax
 /// The one list of marks and model words the reader knows.
 enum Vocabulary {
     static let model = "TLAModel"
-    static let effects = "Effects"
     static let action = "Action"
     static let invariant = "Invariant"
     static let constraint = "Constraint"

@@ -4,28 +4,28 @@ import SwiftTLAMacros
 // Models an application runs with `send` and `connect`: one with a linked member, and one without members whose
 // process changes its state after an output.
 
-@Effects enum DoorButtonOut: Hashable, Sendable {
+@Outputs enum DoorButtonOut: Hashable, Sendable {
     case clicked
     case pressed
 }
 
 /// Clicks, then asks the chime to ring.
-@TLAModel(effects: DoorButtonOut.self)
+@TLAModel(outputs: DoorButtonOut.self)
 struct DoorButton {
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
         try #when(presses < 3)
         presses += 1
-        effects.clicked()
-        effects.pressed()
+        outputs.clicked()
+        outputs.pressed()
     }
 }
 
-@Effects enum ChimeOut: Hashable, Sendable { case rang(count: Int) }
+@Outputs enum ChimeOut: Hashable, Sendable { case rang(count: Int) }
 
 /// Rings and says how often it has rung. A muted chime refuses to ring.
-@TLAModel(effects: ChimeOut.self)
+@TLAModel(outputs: ChimeOut.self)
 struct Chime {
     fileprivate(set) var rings = 0
     fileprivate(set) var muted = false
@@ -33,7 +33,7 @@ struct Chime {
     @Action mutating func ring() throws {
         try #when(!muted)
         rings += 1
-        effects.rang(count: rings)
+        outputs.rang(count: rings)
     }
 
     @Action mutating func mute() {
@@ -41,13 +41,13 @@ struct Chime {
     }
 }
 
-@Effects enum DoorbellOut: Hashable, Sendable {
+@Outputs enum DoorbellOut: Hashable, Sendable {
     case clicked
     case rang(count: Int)
 }
 
 /// A button and a linked chime, whose door holds one message. Both the click and the ring leave the model.
-@TLAModel(effects: DoorbellOut.self)
+@TLAModel(outputs: DoorbellOut.self)
 struct Doorbell {
     @Owned private(set) var button = DoorButton()
     @Linked var chime = Chime()
@@ -63,7 +63,7 @@ struct Doorbell {
     @Outputs(of: \Self.button)
     private mutating func buttonSaid(_ output: DoorButtonOut) throws {
         switch output {
-        case .clicked: effects.clicked()
+        case .clicked: outputs.clicked()
         case .pressed: try $chime.send(.ring)
         }
     }
@@ -71,18 +71,18 @@ struct Doorbell {
     @Outputs(of: \Self.$chime)
     private mutating func chimeSaid(_ output: ChimeOut) {
         switch output {
-        case .rang(let count): effects.rang(count: count)
+        case .rang(let count): outputs.rang(count: count)
         }
     }
 }
 
-@Effects enum KettleOut: Hashable, Sendable {
+@Outputs enum KettleOut: Hashable, Sendable {
     case started
     case boiled
 }
 
 /// Says it started as soon as it is switched on; its process boils the water in a later turn.
-@TLAModel(effects: KettleOut.self)
+@TLAModel(outputs: KettleOut.self)
 struct Kettle {
     fileprivate(set) var on = false
     fileprivate(set) var boiling = false
@@ -90,7 +90,7 @@ struct Kettle {
     @Action mutating func switchOn() throws {
         try #when(!on)
         on = true
-        effects.started()
+        outputs.started()
     }
 
     @Process private static func run() async throws {
@@ -100,7 +100,7 @@ struct Kettle {
     @Step private mutating func boil() throws {
         try #when(on)
         boiling = true
-        effects.boiled()
+        outputs.boiled()
     }
 }
 

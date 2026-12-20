@@ -194,8 +194,8 @@ struct ExprReader {
     func output(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Output? {
         let at = span(call)
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects",
-            scope.reference("effects", at: at) == nil,
+            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs",
+            scope.reference("outputs", at: at) == nil,
             let (field, type) = scope.field("$effects"), case .array(.enumeration(let family)) = type else { return nil }
         return Output(field: field, list: .field(field, type, at: at),
             value: try construct(family, member.declName.baseName.text, call, &scope))

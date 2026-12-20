@@ -5,16 +5,16 @@ import SwiftTLAMacros
 // reaches the house's `@Outputs` method and crosses the room's wall to the bulb, all inside the step of the tap.
 // `FlatHouse` holds the same two leaf models directly: the two must reach the same states by the same steps.
 
-@Effects enum ButtonOut: Hashable, Sendable { case pressed }
+@Outputs enum ButtonOut: Hashable, Sendable { case pressed }
 
-@TLAModel(effects: ButtonOut.self)
+@TLAModel(outputs: ButtonOut.self)
 struct Button {
     fileprivate(set) var presses = 0
 
     @Action mutating func tap() throws {
         try #when(presses < 2)
         presses += 1
-        effects.pressed()
+        outputs.pressed()
     }
 }
 
@@ -27,10 +27,10 @@ struct Bulb {
     }
 }
 
-@Effects enum RemoteOut: Hashable, Sendable { case pressed }
+@Outputs enum RemoteOut: Hashable, Sendable { case pressed }
 
 /// A model with a member and no state of its own: its button's action is its input, its button's output its own.
-@TLAModel(effects: RemoteOut.self)
+@TLAModel(outputs: RemoteOut.self)
 struct Remote {
     @Owned private(set) var button = Button()
 
@@ -41,7 +41,7 @@ struct Remote {
     @Outputs(of: \Self.button)
     private mutating func buttonSaid(_ output: ButtonOut) {
         switch output {
-        case .pressed: effects.pressed()
+        case .pressed: outputs.pressed()
         }
     }
 }

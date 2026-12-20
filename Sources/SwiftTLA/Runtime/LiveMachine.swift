@@ -21,7 +21,7 @@ import Observation
 /// A machine an application runs: the generated machine of a model, or the `SystemMachine` of a model with members.
 /// `@TLAModel` gives the conformance; the library gives `send(_:)` and `connect(_:isolation:)`.
 public protocol LiveMachine: StateMachine {
-    /// What leaves the model: its `@Effects` enum, or, for a model with members, the generated `Output` enum.
+    /// What leaves the model: its `@Outputs` enum, or, for a model with members, the generated `Output` enum.
     associatedtype Output
     /// The state a handler gets with an output: the model's state right after the step that made it.
     associatedtype LiveState

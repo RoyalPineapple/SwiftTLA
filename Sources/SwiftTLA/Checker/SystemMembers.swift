@@ -17,7 +17,7 @@ public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMac
 public protocol SystemMemberMachine: StateMachine {
     /// The author's model struct.
     associatedtype SystemModel
-    /// The model's effect family, as `@Effects` writes it, `NoWiredEffects`, or a wired model's passed-through
+    /// The model's effect family, as `@Outputs` writes it, `NoWiredEffects`, or a wired model's passed-through
     /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
     /// The model's actions, as a model holding it names them: an instance member for each action (`SystemAction`, or a
@@ -70,6 +70,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// `SystemMachine._systemLinkedRunners`.
     @_documentation(visibility: internal)
     static var _systemLinkedRunners: [Set<Int>] { get }
+    /// The deliveries of `@Linked` members' outputs to `@Outputs` methods, at any depth: see
+    /// `SystemMachine._systemAnswerSteps`.
+    @_documentation(visibility: internal)
+    static var _systemAnswerSteps: Set<Int> { get }
 }
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
@@ -84,6 +88,9 @@ extension SystemMemberMachine {
 
     /// A model without members has no `@Linked` member, so no other actor takes any of its inside steps.
     public static var _systemLinkedRunners: [Set<Int>] { [] }
+
+    /// A model without members has no `@Linked` member whose outputs it takes.
+    public static var _systemAnswerSteps: Set<Int> { [] }
 
     /// A model without members has no box inside it to make a request.
     @_documentation(visibility: internal)
@@ -562,6 +569,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let isLinked: Bool
     /// The member's own inside steps that the actors of its `@Linked` members take, one set for each, at any depth.
     let linkedRunners: [Set<Int>]
+    /// The member's own inside steps that deliver its `@Linked` members' outputs to its `@Outputs` methods.
+    let answerSteps: Set<Int>
     /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
     let absorbing: @Sendable (SystemMemberState, [(mark: Int, request: TransitionEffectObservation)]) throws
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
@@ -606,6 +615,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         insideStepCount = Machine._systemInsideStepCount
         isLinked = linked
         linkedRunners = Machine._systemLinkedRunners
+        answerSteps = Machine._systemAnswerSteps
         absorbing = { state, made in
             try state.machine(as: Machine.self)._systemAbsorbing(made).map {
                 (member: SystemMemberState($0.member), outputs: $0.outputs)

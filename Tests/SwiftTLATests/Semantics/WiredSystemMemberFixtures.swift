@@ -4,11 +4,11 @@ import SwiftTLAMacros
 // The members of the wired systems in `WiredSystemFixtures.swift`: ordinary models at file scope, in a file of their
 // own. A system names each one by its type.
 
-@Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
-@Effects enum DeviceOut: Hashable, Sendable { case check, accepted, refused }
-@Effects enum ServerOut: Hashable, Sendable { case allowed, denied }
+@Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
+@Outputs enum DeviceOut: Hashable, Sendable { case check, accepted, refused }
+@Outputs enum ServerOut: Hashable, Sendable { case allowed, denied }
 
-@TLAModel(effects: PhoneOut.self)
+@TLAModel(outputs: PhoneOut.self)
 struct Phone {
     enum PhoneState: String, CaseIterable, FiniteTLAValueDomain {
         case idle, waiting, paired
@@ -21,7 +21,7 @@ struct Phone {
     @Action mutating func tapPair() throws {
         try #when(state == .idle)
         state = .waiting
-        effects.pairRequest()
+        outputs.pairRequest()
     }
 
     @Action mutating func paired() throws {
@@ -35,7 +35,7 @@ struct Phone {
     }
 }
 
-@TLAModel(effects: DeviceOut.self)
+@TLAModel(outputs: DeviceOut.self)
 struct Device {
     enum DeviceState: String, CaseIterable, FiniteTLAValueDomain {
         case free, checking, bound
@@ -48,23 +48,23 @@ struct Device {
     @Action mutating func pairRequested() throws {
         try #when(state == .free)
         state = .checking
-        effects.check()
+        outputs.check()
     }
 
     @Action mutating func allowed() throws {
         try #when(state == .checking)
         state = .bound
-        effects.accepted()
+        outputs.accepted()
     }
 
     @Action mutating func denied() throws {
         try #when(state == .checking)
         state = .free
-        effects.refused()
+        outputs.refused()
     }
 }
 
-@TLAModel(effects: ServerOut.self)
+@TLAModel(outputs: ServerOut.self)
 struct Server {
     fileprivate(set) var blocked = false
 
@@ -74,23 +74,23 @@ struct Server {
 
     @Action mutating func check() throws {
         if blocked {
-            effects.denied()
+            outputs.denied()
         } else {
-            effects.allowed()
+            outputs.allowed()
         }
     }
 }
 
-@Effects enum MeterOut: Hashable, Sendable { case reading(value: Int) }
+@Outputs enum MeterOut: Hashable, Sendable { case reading(value: Int) }
 
-@TLAModel(effects: MeterOut.self)
+@TLAModel(outputs: MeterOut.self)
 struct ReadingMeter {
     fileprivate(set) var ticks = 0
 
     @Action mutating func tick() throws {
         try #when(ticks < 2)
         ticks += 1
-        effects.reading(value: ticks)
+        outputs.reading(value: ticks)
     }
 }
 
@@ -105,16 +105,16 @@ struct ReadingLog {
     }
 }
 
-@Effects enum BellOut: Hashable, Sendable { case ring }
+@Outputs enum BellOut: Hashable, Sendable { case ring }
 
-@TLAModel(effects: BellOut.self)
+@TLAModel(outputs: BellOut.self)
 struct Bell {
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
         try #when(presses < 2)
         presses += 1
-        effects.ring()
+        outputs.ring()
     }
 }
 

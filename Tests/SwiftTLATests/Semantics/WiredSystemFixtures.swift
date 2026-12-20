@@ -72,21 +72,21 @@ struct MeteredLog {
     @Invariant var inOrder: Bool { log.total != 2 }
 }
 
-@Effects enum TickerOut: Hashable, Sendable { case tick }
+@Outputs enum TickerOut: Hashable, Sendable { case tick }
 
 /// A member's own invariant is checked on every state of the model and reported under the member's role.
 /// Its members are declared inside it: a nested model is a member like any other. Each tick waits at the linked
 /// counter's door.
 @TLAModel
 struct TickCounting {
-    @TLAModel(effects: TickerOut.self)
+    @TLAModel(outputs: TickerOut.self)
     struct Ticker {
         fileprivate(set) var ticks = 0
 
         @Action mutating func advance() throws {
             try #when(ticks < 2)
             ticks += 1
-            effects.tick()
+            outputs.tick()
         }
     }
 
@@ -117,10 +117,10 @@ struct TickCounting {
     }
 }
 
-@Effects enum SplitOut: Hashable, Sendable { case done }
+@Outputs enum SplitOut: Hashable, Sendable { case done }
 
 /// A forwarding action and an own output give the model public names of its own: `start` and `done`.
-@TLAModel(effects: SplitOut.self)
+@TLAModel(outputs: SplitOut.self)
 struct RenamedSplit {
     @Owned private(set) var splitter = Splitter()
     @Owned private(set) var left = Echo()
@@ -135,7 +135,7 @@ struct RenamedSplit {
         switch output {
         case .left: left.hear()
         case .right: right.hear()
-        case .bothBack: effects.done()
+        case .bothBack: outputs.done()
         }
     }
 
@@ -192,13 +192,13 @@ struct QuietSplit {
 /// The source of a small model with members, for its diagnostics. `models`, `stored` and `body` replace the defaults.
 enum WiredSystemSourceFixture {
     static let phone = """
-        @TLAModel(effects: PhoneOut.self)
+        @TLAModel(outputs: PhoneOut.self)
         struct Phone {
             fileprivate(set) var waiting = false
             @Action mutating func tapPair() throws {
                 try #when(!waiting)
                 waiting = true
-                effects.pairRequest()
+                outputs.pairRequest()
             }
             @Action mutating func paired() throws {
                 try #when(waiting)
@@ -208,13 +208,13 @@ enum WiredSystemSourceFixture {
         """
 
     static let device = """
-        @TLAModel(effects: DeviceOut.self)
+        @TLAModel(outputs: DeviceOut.self)
         struct Device {
             fileprivate(set) var checking = false
             @Action mutating func pairRequested() throws {
                 try #when(!checking)
                 checking = true
-                effects.accepted()
+                outputs.accepted()
             }
         }
         """
@@ -289,8 +289,8 @@ enum WiredSystemSourceFixture {
         import SwiftTLA
         import SwiftTLAMacros
 
-        @Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
-        @Effects enum DeviceOut: Hashable, Sendable { case accepted }
+        @Outputs enum PhoneOut: Hashable, Sendable { case pairRequest }
+        @Outputs enum DeviceOut: Hashable, Sendable { case accepted }
 
         \(outside.joined(separator: "\n\n"))
 
