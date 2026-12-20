@@ -15,15 +15,7 @@ struct ExportComparisonTests {
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let model = try #require(result.models.first { $0.name.swift == "SafetyCounter" })
         let exported = try model.exported()
-        let cfg = try exported.checks.selecting([TLAName("asTally")!], checkDeadlock: false)
-        let root = exported.identifiers.module.text
-        let bundle = TLAModuleBundle.external(
-            root: .init(name: root, tla: exported.tla, cfg: cfg),
-            imports: exported.imports.values.map { .init(name: $0.identifiers.module.text, tla: $0.tla) },
-            dependencies: exported.imports.map { instance, target in
-                .init(importingModule: root, importedModule: target.identifiers.module.text, structuralPath: [instance.text])
-            })
-        try bundle.validateDeclaredClosure()
+        let bundle = try exported.comparisonBundle(checking: [TLAName("asTally")!], checkDeadlock: false)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         try GeneratedTLCOracle.retainGeneratedInputs(bundle, in: directory)
@@ -31,5 +23,30 @@ struct ExportComparisonTests {
             ["SafetyCounter.cfg", "SafetyCounter.tla", "Tally.tla"])
         let written = try String(contentsOf: directory.appendingPathComponent("SafetyCounter.cfg"), encoding: .utf8)
         #expect(written == "SPECIFICATION Spec\nCONSTANT limit = 8\nINVARIANT TypeOK\nPROPERTY asTally\nCHECK_DEADLOCK FALSE\n")
+    }
+
+    @Test func sharedTargetsInNestedRefinementsAreWrittenOnce() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Base {
+                private(set) var value = 0
+                @Action mutating func add() { value += 1 }
+            }
+            @TLAModel struct Middle {
+                private(set) var value = 0
+                @Action mutating func add() { value += 1 }
+                @Refinement var base: Base { Base(value: value) }
+            }
+            @TLAModel struct Detailed {
+                private(set) var value = 0
+                @Action mutating func add() { value += 1 }
+                @Refinement var base: Base { Base(value: value) }
+                @Refinement var middle: Middle { Middle(value: value) }
+            }
+            """, file: "Shared.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Detailed" })
+        let bundle = try model.exported().comparisonBundle(checking: [], checkDeadlock: false)
+        #expect(bundle.imports.map(\.name) == ["Base", "Middle"])
+        #expect(bundle.root.cfg?.contains("PROPERTY") == false)
     }
 }
