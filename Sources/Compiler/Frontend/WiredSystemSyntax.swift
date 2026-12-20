@@ -78,6 +78,8 @@ package enum WiredSystemSyntax {
 
         package let members: [Member]
         package let wires: [Wire]
+        /// The `@Outputs(of: \.member)` methods: each takes every output of its member, in a step of the model's own.
+        package let handlers: [Handler]
         /// The `Passthrough` lines, after one implicit passthrough of the box `self` for each own action and output.
         package let passthroughs: [Passthrough]
         package let ignored: [Ignored]
@@ -114,6 +116,16 @@ package enum WiredSystemSyntax {
         /// The number of messages the wire's queue holds: the `capacity:` literal, or 1.
         package let capacity: Int
         package let call: FunctionCallExprSyntax
+    }
+
+    /// One `@Outputs(of: \.member) mutating func name(_ output: Member.Output)` method: it takes every output of the
+    /// member, as the member's typed `Output`, and runs as a step of the whole model. For an `@Owned` member the step
+    /// runs in the same run as the output; for a `@Linked` member it is in flight, a later step of the model's own.
+    package struct Handler {
+        package let memberHandle: String
+        /// The method's Swift name.
+        package let method: String
+        package let declaration: FunctionDeclSyntax
     }
 
     /// One `Passthrough(\.member, .name)` or `Passthrough(\.member, .name, as: "publicName")` statement, or the
@@ -158,7 +170,12 @@ package enum WiredSystemSyntax {
         guard !peers.isEmpty else { return }
         for item in system.memberBlock.members where !removed.contains(Syntax(item.decl).id) {
             let finder = LinkedReferenceFinder(peers: peers)
-            finder.walk(item.decl)
+            // An `@Outputs(of: \Self.chime)` names its member in the attribute: only the method's body is own code.
+            if let function = item.decl.as(FunctionDeclSyntax.self), isHandler(function) {
+                function.body.map { finder.walk($0) }
+            } else {
+                finder.walk(item.decl)
+            }
             if let found = finder.found {
                 throw SourceParseDiagnostic(message: "'\(found.baseName.text)' is @Linked: the model does not own it, "
                     + "so its own code cannot call it or read it. Reach it through the front door, with a Wire to one "
@@ -194,7 +211,50 @@ package enum WiredSystemSyntax {
 
     /// Whether `declaration` is a system: it has a `@Wiring` property.
     package static func recognizes(_ declaration: some DeclGroupSyntax) -> Bool {
-        declaration.memberBlock.members.contains { $0.decl.as(VariableDeclSyntax.self).map(isWiring) == true }
+        declaration.memberBlock.members.contains {
+            $0.decl.as(VariableDeclSyntax.self).map(isWiring) == true || $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true
+        }
+    }
+
+    package static func isHandler(_ function: FunctionDeclSyntax) -> Bool {
+        StructModelSyntax.attribute(named: "Outputs", in: function.attributes) != nil
+    }
+
+    /// The `@Outputs(of: \.member)` methods of `system`, each with the member it takes the outputs of.
+    private static func handlers(of system: StructDeclSyntax, members: [System.Member], qualifiers: Set<String>) throws
+        -> [Handler] {
+        var handled: Set<String> = []
+        return try system.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter(isHandler).map { function in
+            let form = "@Outputs(of: \\.member) mutating func name(_ output: Member.Output)"
+            guard let attribute = StructModelSyntax.attribute(named: "Outputs", in: function.attributes),
+                  case .argumentList(let arguments)? = attribute.arguments, arguments.count == 1,
+                  let argument = arguments.first, argument.label?.text == "of" else {
+                throw SourceParseDiagnostic(message: "Write a handler as \(form).", source: function.attributes)
+            }
+            guard let handle = keyPathMember(argument.expression, qualifiers: qualifiers),
+                  members.contains(where: { $0.handle == handle }) else {
+                throw SourceParseDiagnostic(message: "Name a member marked @Owned or @Linked with a key path to it: "
+                    + "@Outputs(of: \\.member).", source: argument)
+            }
+            guard handled.insert(handle).inserted else {
+                throw SourceParseDiagnostic(message: "'\(handle)' already has an @Outputs method. One method takes every "
+                    + "output of a member: switch over it.", source: function.name)
+            }
+            guard function.signature.parameterClause.parameters.count == 1,
+                  function.signature.effectSpecifiers?.asyncSpecifier == nil,
+                  function.signature.returnClause == nil,
+                  function.modifiers.contains(where: { $0.name.text == "mutating" }) else {
+                throw SourceParseDiagnostic(message: "Write a handler as \(form): one parameter, the member's output, no "
+                    + "result, not async.", source: function.signature)
+            }
+            if let marked = ["Action", "Process", "Step"].first(where: {
+                StructModelSyntax.attribute(named: $0, in: function.attributes) != nil
+            }) {
+                throw SourceParseDiagnostic(message: "A handler is not also @\(marked): it runs when its member's output "
+                    + "arrives.", source: function.attributes)
+            }
+            return Handler(memberHandle: handle, method: function.name.sourceIdentifierName, declaration: function)
+        }
     }
 
     private static func claimKind(_ variable: VariableDeclSyntax) -> System.ClaimKind? {
@@ -250,19 +310,24 @@ package enum WiredSystemSyntax {
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
             stored.append((variable, binding, name))
         }
-        guard let wiring = wirings.first else { return nil }
+        let hasHandlers = system.memberBlock.members.contains { $0.decl.as(FunctionDeclSyntax.self).map(isHandler) == true }
+        guard wirings.first != nil || hasHandlers else { return nil }
         // The system's own claims and its built-in checks share one property type. Swift keeps a claim's name apart
         // from the roles: both are properties of the system.
         for claim in claims where builtInCheckNames.contains(claim.name) {
             throw SourceParseDiagnostic(message: "Give the claim '\(claim.name)' a name that is not a built-in check "
                 + "(\(builtInCheckNames.sorted().joined(separator: ", "))).", source: claim.declaration)
         }
-        guard wirings.count == 1 else {
+        guard wirings.count <= 1 else {
             throw SourceParseDiagnostic(message: "Declare one @Wiring property in a system.", source: wirings[1])
         }
-        guard let binding = wiring.bindings.first, case .getter(let statements)? = binding.accessorBlock?.accessors else {
-            throw SourceParseDiagnostic(message: "Write the wiring as the body of `@Wiring var wires: Wires<Self> { ... }`.",
-                source: wiring)
+        var statements: [CodeBlockItemSyntax] = []
+        if let wiring = wirings.first {
+            guard let binding = wiring.bindings.first, case .getter(let body)? = binding.accessorBlock?.accessors else {
+                throw SourceParseDiagnostic(message: "Write the wiring as the body of `@Wiring var wires: Wires<Self> { ... }`.",
+                    source: wiring)
+            }
+            statements = Array(body)
         }
         let handles = Set(stored.map(\.name))
         let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
@@ -308,6 +373,17 @@ package enum WiredSystemSyntax {
         let members = try marked.map {
             try member($0.variable, binding: $0.binding, name: $0.name, in: system, built: built.members[$0.name])
         }
+        let handlers = try handlers(of: system, members: members, qualifiers: qualifiers)
+        let handled = Set(handlers.map(\.memberHandle))
+        // A member with an @Outputs method gives it every output: no wiring line also takes one.
+        if let wire = wires.first(where: { handled.contains($0.senderHandle) }) {
+            throw SourceParseDiagnostic(message: "'\(wire.senderHandle)' gives its outputs to its @Outputs method. Handle "
+                + "'\(wire.effect)' there instead of in a Wire.", source: wire.call)
+        }
+        if let line = ignored.first(where: { handled.contains($0.memberHandle) }) {
+            throw SourceParseDiagnostic(message: "'\(line.memberHandle)' gives its outputs to its @Outputs method. Drop "
+                + "an output there with `break` instead of Ignored.", source: line.call)
+        }
         let fields = Set(configuration.map(\.field.name))
         for member in members {
             for argument in member.configuration ?? [] {
@@ -322,10 +398,13 @@ package enum WiredSystemSyntax {
         // configuration and the init that builds the members.
         let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
-        let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models
-            + configuration.map(\.site) + (built.initializer.map { [$0] } ?? []))
-        try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), removed: removed)
-        let own = try ownPart(of: system, members: members, removed: removed, wires: wires)
+        let removed = Set(members.map(\.site.id) + wirings.map { Syntax($0).id } + claims.map { Syntax($0.declaration).id }
+            + models + configuration.map(\.site) + (built.initializer.map { [$0] } ?? [])
+            + handlers.map { Syntax($0.declaration).id })
+        // A handler is own code: it may not call or read a linked member either.
+        try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)),
+            removed: removed.subtracting(handlers.map { Syntax($0.declaration).id }))
+        let own = try ownPart(of: system, members: members, removed: removed, wires: wires, handlers: handlers)
         if own != nil, let first = configuration.first {
             throw SourceParseDiagnostic(message: "A model with members and actions of its own has no configuration yet. "
                 + "Move '\(first.field.name)' into a member, or give it a value.", source: system.name)
@@ -381,8 +460,9 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "The name '\(line.publicName)' is used twice in '\(system.name.text)'. "
                 + "Give the passthrough another name with as: \"name\".", source: line.source)
         }
-        return System(members: members, wires: wires, passthroughs: ownLines + lines, ignored: ignored, claims: claims,
-            own: own, configuration: configuration.map(\.field), source: Syntax(wiring))
+        return System(members: members, wires: wires, handlers: handlers, passthroughs: ownLines + lines, ignored: ignored,
+            claims: claims, own: own, configuration: configuration.map(\.field),
+            source: wirings.first.map { Syntax($0) } ?? Syntax(system.name))
     }
 
     /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
@@ -755,11 +835,12 @@ package enum WiredSystemSyntax {
     /// The own part of `system`: the struct with `removed` (its members, its wiring and its claims) blanked out, its
     /// actions and the effects it requests that no wire carries. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
-                                wires: [Wire]) throws -> System.Own? {
+                                wires: [Wire], handlers: [Handler]) throws -> System.Own? {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
-        let steps = actions.count + functions.filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }.count
+        let steps = actions.count + handlers.count
+            + functions.filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }.count
         guard steps > 0 else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is not named "
@@ -781,6 +862,8 @@ package enum WiredSystemSyntax {
             || item.decl.is(InitializerDeclSyntax.self) {
             requests.walk(item)
         }
+        // A handler runs as a step of the model's own: the effects it requests are the own part's too.
+        handlers.forEach { requests.walk($0.declaration) }
         let names = actions.map(\.name.sourceIdentifierName)
         let wired = Set(wires.filter { $0.senderHandle == ownRole }.map(\.effect))
         if let both = names.first(where: { requests.found.contains($0) || wired.contains($0) }) {

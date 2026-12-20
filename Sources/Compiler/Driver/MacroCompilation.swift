@@ -204,12 +204,13 @@ package struct GeneratedSurface: Sendable {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
-    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
+    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
+    /// neither (the own part of a model whose only own steps are `@Outputs` methods),
     /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard namespace, !api.actions.isEmpty, !isParameterlessRefinementTarget else { return false }
+        guard namespace, !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in

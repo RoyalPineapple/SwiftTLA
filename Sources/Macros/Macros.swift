@@ -148,6 +148,14 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Form
 @attached(peer)
 public macro Linked() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Marks the method that takes every output of a member: `@Outputs(of: \Self.bell) mutating func bellSaid(_ output:
+/// Bell.Output) { switch output { ... } }`. Swift checks that the switch covers every output. The method runs as a step
+/// of the model's own, on the whole model: for an `@Owned` member in the same run as the output, for a `@Linked`
+/// member later, as the output arrives. Swift needs the key path's root spelled out: `\Self.bell`.
+@attached(peer)
+public macro Outputs<Root, Member>(of member: KeyPath<Root, Member>) = #externalMacro(module: "SwiftTLAModelPlugin",
+    type: "FormalNameMacro")
+
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

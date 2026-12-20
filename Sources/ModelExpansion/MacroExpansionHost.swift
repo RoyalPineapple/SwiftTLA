@@ -100,6 +100,7 @@ package enum MacroExpansionHost {
         "Wiring": MacroSpec(type: FormalNameMacro.self),
         "Owned": MacroSpec(type: FormalNameMacro.self),
         "Linked": MacroSpec(type: FormalNameMacro.self),
+        "Outputs": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "Fair": MacroSpec(type: FormalNameMacro.self),
         "Unfair": MacroSpec(type: FormalNameMacro.self),

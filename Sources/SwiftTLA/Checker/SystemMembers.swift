@@ -182,7 +182,7 @@ extension SystemSpecification {
         for made in requests {
             let request = made.request, effect = String(request.baseName)
             let destination = SystemScheduling.requestRoute(
-                wireMatches: wires.map { $0.sender == made.box && $0.effect == effect },
+                wireMatches: wires.map { $0.sender == made.box && $0.carries(effect) },
                 passthroughMatches: passthroughs.map { $0.member == made.box && $0.effect == effect })
             if destination > 0 {
                 queues[destination - 1].append(request)
@@ -202,11 +202,18 @@ extension SystemSpecification {
     /// struct the run left, all at once, and keeps each request with the box that made it: a member's action called
     /// inside the own action requests as the member, as if the member took the action alone.
     static func ownSteps(_ states: [SystemMemberState], _ action: OwnAction) throws -> [SystemBoxStep] {
+        try ownSteps(states) { try perform(action, on: &$0) }
+    }
+
+    /// The steps of `body`, a step of the model's own (an own action, or an `@Outputs` method taking an output) run
+    /// on the whole model from `states`, as `ownSteps(_:_:)` describes.
+    static func ownSteps(_ states: [SystemMemberState], running body: (inout Model) throws -> Void) throws
+        -> [SystemBoxStep] {
         // A model with its own actions has no Configuration of its own (the compiler refuses one), so its struct is
         // built with none.
         let models = SystemModels(members: states, configuration: SystemConfiguration(value: EmptyModelConfiguration()))
         var steps: [SystemBoxStep] = []
-        try _forEachAuthoredSuccessor(of: requesting(load(models)), { try perform(action, on: &$0) }, requests: { next, made in
+        try _forEachAuthoredSuccessor(of: requesting(load(models)), body, requests: { next, made in
             let stored = try store(next, into: models)
             let requests = try made.map { request in
                 // `requesting` marks box `n` with `n + 1`. A request inside a wired member keeps its mark 0.
@@ -590,7 +597,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
 /// One wire of a system: an effect of one member arrives as an action of a member.
 public struct SystemWire<Spec: SystemSpecification>: Sendable {
     let sender: Int
-    let effect: String
+    /// The effect the wire carries, or `nil` for the wire to an `@Outputs` method, which carries every output.
+    let carried: String?
+    /// The effect's name, or `outputs` for the wire to an `@Outputs` method: the name of the wire's step and queue.
+    var effect: String { carried ?? Self.outputsName }
+    static var outputsName: String { "outputs" }
+    /// Whether the wire carries the effect `name` of its sender.
+    func carries(_ name: String) -> Bool { carried.map { $0 == name } ?? true }
     let receiver: Int
     /// The number of messages the wire's queue holds: its `capacity:`, or 1.
     let capacity: Int
@@ -614,7 +627,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
-        self.effect = effect
+        carried = effect
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -632,7 +645,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
         capacity: Int, delivery: Spec.Action
     ) {
         self.sender = sender
-        self.effect = effect
+        carried = effect
         self.receiver = receiver
         self.capacity = capacity
         self.delivery = delivery
@@ -646,6 +659,23 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
                 steps += try boxSteps(Spec.self, states, box: receiver, Receiver.self, for: candidate)
             }
             return steps
+        }
+    }
+
+    /// The wire from every output of the member at `sender` to the model's `@Outputs` method: `handler` runs the
+    /// method on the whole model with the output as the member's typed `Output`, as a step of the model's own (box 0).
+    public init<Sender: SystemMemberMachine & LiveMachine>(
+        from sender: Int, _: Sender.Type, handler: @escaping @Sendable (inout Spec.Model, Sender.Output) throws -> Void,
+        capacity: Int, delivery: Spec.Action
+    ) {
+        self.sender = sender
+        carried = nil
+        receiver = 0
+        self.capacity = capacity
+        self.delivery = delivery
+        deliver = { states, message in
+            let output = try Sender._liveOutput(message)
+            return try Spec.ownSteps(states) { try handler(&$0, output) }
         }
     }
 }

@@ -141,6 +141,12 @@ extension FormalNameExpansion {
                     + "another model.", source: node)
             }
             return []
+        case "Outputs":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Outputs(of: \\Self.member) on a method of a @TLAModel struct.",
+                    source: node)
+            }
+            return []
         case "ActionConstraint":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @ActionConstraint on a method of a @TLAModel struct.", source: node)

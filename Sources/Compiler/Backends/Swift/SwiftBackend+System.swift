@@ -63,6 +63,19 @@ extension SwiftBackend {
                 capacity: \(wire.capacity), delivery: .\(name(delivery)))
             """)
         }
+        // An `@Outputs` method takes every output of its member through a wire of its own, after the written wires: its
+        // step runs the method on the whole model with the member's typed `Output`.
+        for handler in system.handlers {
+            let delivery = SystemFormalNames.deliveryStepName(from: handler.memberHandle, effect: "outputs")
+            actionCases.append("case \(name(delivery))")
+            descriptions.append("case .\(name(delivery)): \(String(reflecting: delivery))")
+            let sender = machineOf[handler.memberHandle] ?? handler.memberHandle
+            wires.append("""
+            SwiftTLA.SystemWire(from: \(index[handler.memberHandle] ?? 0), \(sender).self,
+                handler: { _model, _output in try SwiftTLA._authoredStep(_model.\(name(handler.method))(_output)) },
+                capacity: 1, delivery: .\(name(delivery)))
+            """)
+        }
         let observed = observedMembers(system, typeName: typeName, machineOf: machineOf)
 
         // A passthrough line is the system's action `_input_name(member's action)`. Swift tells what the line names
@@ -124,7 +137,9 @@ extension SwiftBackend {
         // Every effect of every member is named once: a type of the member's `_EveryEffect` protocol with a type alias
         // for each name the wiring gives the member. Swift names an effect that it leaves out. A passed-through action
         // is one more alias, which the protocol does not ask for or has a default for.
-        let everyEffect = boxes.map { member in
+        let handled = Set(system.handlers.map(\.memberHandle))
+        // A member with an `@Outputs` method names its outputs there: Swift checks that its switch covers them.
+        let everyEffect = boxes.filter { !handled.contains($0.handle) }.map { member in
             let names = system.wires.filter { $0.senderHandle == member.handle }.map(\.effect)
                 + system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
                 + system.ignored.filter { $0.memberHandle == member.handle }.flatMap(\.effects)
@@ -137,7 +152,7 @@ extension SwiftBackend {
         }
 
         var ownProperties = system.claims.map(\.name)
-        let overfill = !system.wires.isEmpty
+        let overfill = !system.wires.isEmpty || !system.handlers.isEmpty
         if overfill { ownProperties.append(SystemFormalNames.overfillCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
@@ -378,7 +393,7 @@ extension SwiftBackend {
 
             """
         var loads = "if let _idle = _models._isIdle { _system._swiftTLAIsIdle = _idle }"
-        guard !system.wires.isEmpty else { return (declarations, loads) }
+        guard !system.wires.isEmpty || !system.handlers.isEmpty else { return (declarations, loads) }
         // One case for each wire, in the order written, named after its effect or its `as:` name. A wire to an action
         // with arguments carries the values the receiver's `_DeliveryValues` names.
         var cases: [String] = [], reads: [String] = [], equal: [String] = [], hashes: [String] = []
@@ -399,13 +414,21 @@ extension SwiftBackend {
             equal.append("case (.\(delivery)(let _left), .\(delivery)(let _right)): _left == _right")
             hashes.append("case .\(delivery): hasher.combine(\(index))")
         }
+        // An output waiting for an `@Outputs` method, after the written wires. It names the member, not the output.
+        for (offset, handler) in system.handlers.enumerated() {
+            let delivery = name(handler.memberHandle + "Output"), index = system.wires.count + offset
+            cases.append("case \(delivery)")
+            reads.append("case \(index): self = .\(delivery)")
+            equal.append("case (.\(delivery), .\(delivery)): true")
+            hashes.append("case .\(delivery): hasher.combine(\(index))")
+        }
         // A tuple of values is not `Hashable`: the conformance compares the values and hashes the case.
         let conformance = !carriesValues ? "" : """
 
                 static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
                     switch (lhs, rhs) {
                     \(equal.joined(separator: "\n"))
-                    \(system.wires.count > 1 ? "default: false" : "")
+                    \(system.wires.count + system.handlers.count > 1 ? "default: false" : "")
                     }
                 }
 
