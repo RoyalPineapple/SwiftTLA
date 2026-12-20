@@ -12,6 +12,9 @@ struct LinkedCopiesTests {
                 .checkReport(maximumStates: 200)
             guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
             #expect(graph.states.count == (count == 1 ? 9 : 81))
+            // One pair, eight removals, four sends, two accepted inputs and four replies.
+            let edges = graph.transitions.values.reduce(0) { $0 + $1.count }
+            #expect(edges == (count == 1 ? 19 : 342))
         }
     }
 
@@ -48,5 +51,23 @@ struct LinkedCopiesTests {
         try await actor.send(.toggle(id: second))
         try await actor.settle()
         #expect(try await actor.model.lit.isEmpty)
+    }
+}
+
+extension LinkedCopiesTests {
+    @Test("A refused front fails even when a sibling can take its message")
+    func refusedFront() throws {
+        var machine = try LinkedLamps.Machine.makeMachine()
+        let first = MemberID<Lamp>(), second = MemberID<Lamp>()
+        try machine.send(.light(id: second))
+        try machine.step(.light(id: second))
+        try machine.step(.light(id: second))
+        try machine.step(.light(id: first))
+        #expect(machine.snapshot.queues.map(\.count) == [1, 2])
+        #expect(try machine._liveState.waiting)
+        #expect(try machine.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 0) == [.NoUnacceptedMessage])
+        try machine.step(.replace(id: second))
+        #expect(machine.snapshot.queues.map(\.count) == [1, 0])
+        #expect(try !machine.refusesAFront())
     }
 }
